@@ -64,7 +64,7 @@
             <NumericUpDown Value="{Binding LockoutDuration}" Minimum="1" Maximum="99999" FormatString="0"/>
           </StackPanel>
           <StackPanel Classes="un-field">
-            <TextBlock Text="{t:Translate Reset counter after, minutes}"/>
+            <TextBlock Text="{t:Translate Reset counter after (minutes)}"/>
             <NumericUpDown Value="{Binding LockoutWindow}" Minimum="1" Maximum="99999" FormatString="0"/>
           </StackPanel>
         </UniformGrid>
@@ -94,7 +94,8 @@
           <CheckBox Classes="un-toggle" Content="{t:Translate Connect automatically}" IsChecked="{Binding WifiAutoConnect}"/>
         </StackPanel>
         <StackPanel Spacing="4" IsVisible="{Binding IsWifiXml}">
-          <TextBlock Classes="un-hint" Text="{t:Translate Paste the profile exported with: netsh wlan export profile key=clear}"/>
+          <TextBlock Classes="un-hint" Text="{t:Translate Paste the profile exported with this command}"/>
+          <SelectableTextBlock Text="netsh wlan export profile key=clear" FontFamily="Consolas"/>
           <TextBox Text="{Binding WifiProfileXml}" AcceptsReturn="True" MinHeight="140" FontFamily="Consolas"/>
         </StackPanel>
       </StackPanel>

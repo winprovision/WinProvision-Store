@@ -517,7 +517,7 @@ public sealed partial class UnattendViewModel : ObservableObject
         try
         {
             var result = UnattendXmlImporter.ImportFile(path);
-            _selectedPreset = null;
+            SelectedPreset = null;
             LoadPlan(result.Plan);
             StatusMessage = result.Warnings.Count == 0
                 ? Localizer.T("XML imported.")

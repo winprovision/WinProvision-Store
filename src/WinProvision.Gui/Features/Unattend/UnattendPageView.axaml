@@ -84,10 +84,13 @@
 
     <Grid Grid.Row="2" ColumnDefinitions="*,300" ColumnSpacing="16">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <Panel>
+        <Panel Margin="0,0,14,0">
           <vm:UnattendGeneralView IsVisible="{Binding IsGeneralTab}"/>
           <vm:UnattendDiskView IsVisible="{Binding IsDiskTab}"/>
           <vm:UnattendAccountsView IsVisible="{Binding IsAccountsTab}"/>
+          <vm:UnattendAppearanceView IsVisible="{Binding IsAppearanceTab}"/>
+          <vm:UnattendSystemView IsVisible="{Binding IsSystemTab}"/>
+          <vm:UnattendAppsView IsVisible="{Binding IsAppsTab}"/>
         </Panel>
       </ScrollViewer>
 
