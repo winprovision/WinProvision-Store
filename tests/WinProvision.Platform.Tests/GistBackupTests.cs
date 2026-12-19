@@ -166,6 +166,9 @@ public sealed class GistBackupTests : IDisposable
         public string? Invalidated { get; private set; }
         public bool IsConfigured => true;
 
+        public Task<OperationResult<IReadOnlyList<string>>> GetScopesAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Ok<IReadOnlyList<string>>(["read:user", "gist"]));
+
         public Task<OperationResult<string>> GetTokenAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(OperationResults.Ok("token"));
 

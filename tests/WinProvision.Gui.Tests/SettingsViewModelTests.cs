@@ -357,6 +357,9 @@ public sealed class SettingsViewModelTests : IDisposable
         public Task<byte[]?> GetAvatarAsync(string url, CancellationToken cancellationToken = default) =>
             Task.FromResult<byte[]?>(null);
 
+        public Task<OperationResult<IReadOnlyList<string>>> GetScopesAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Ok<IReadOnlyList<string>>(["read:user", "gist"]));
+
         public Task<OperationResult<string>> GetTokenAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task InvalidateAsync(string token, CancellationToken cancellationToken = default) => Task.CompletedTask;

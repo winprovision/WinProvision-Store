@@ -60,6 +60,9 @@ public sealed class GitHubRepoProviderTests
     {
         public bool IsConfigured => true;
 
+        public Task<OperationResult<IReadOnlyList<string>>> GetScopesAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Ok<IReadOnlyList<string>>(["read:user", "gist"]));
+
         public Task<OperationResult<string>> GetTokenAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(token is null
                 ? OperationResults.Fail<string>(OperationErrorCode.InvalidArgument, "entre com o GitHub.")

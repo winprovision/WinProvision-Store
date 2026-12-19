@@ -40,6 +40,9 @@ public interface IGitHubAuthService
 
     Task<OperationResult<string>> GetTokenAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Escopos concedidos à sessão salva (sem rede), como o GitHub os informou.</summary>
+    Task<OperationResult<IReadOnlyList<string>>> GetScopesAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Perfil guardado na sessão (sem rede). Com <paramref name="refresh"/>, consulta a API.</summary>
     Task<OperationResult<GitHubUserProfile>> GetProfileAsync(bool refresh = false, CancellationToken cancellationToken = default);
 

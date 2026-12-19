@@ -144,6 +144,9 @@ public sealed class CloudBackupTests : IDisposable
 
         public Task<OperationResult<GitHubDeviceCode>> BeginSignInAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<OperationResult<GitHubUserProfile>> CompleteSignInAsync(GitHubDeviceCode code, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<OperationResult<IReadOnlyList<string>>> GetScopesAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Ok<IReadOnlyList<string>>(["read:user", "gist"]));
+
         public Task<OperationResult<string>> GetTokenAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<OperationResult<GitHubUserProfile>> GetProfileAsync(bool refresh = false, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<byte[]?> GetAvatarAsync(string url, CancellationToken cancellationToken = default) => throw new NotSupportedException();

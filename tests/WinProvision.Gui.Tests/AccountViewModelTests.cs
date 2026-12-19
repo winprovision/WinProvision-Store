@@ -40,6 +40,9 @@ public sealed class AccountViewModelTests
         Assert.True(vm.IsSignedIn);
         Assert.Equal("Octo", vm.DisplayName);
         Assert.Equal("@octocat", vm.Handle);
+        Assert.Equal("read:user, gist", vm.ScopesText);
+        vm.OpenProfileCommand.Execute(null);
+        Assert.Equal("https://github.com/octocat", _opened[^1].AbsoluteUri);
 
         await vm.LogoutAsync();
 
@@ -116,6 +119,9 @@ public sealed class AccountViewModelTests
 
         public Task<byte[]?> GetAvatarAsync(string url, CancellationToken cancellationToken = default) =>
             Task.FromResult<byte[]?>(null);
+
+        public Task<OperationResult<IReadOnlyList<string>>> GetScopesAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Ok<IReadOnlyList<string>>(["read:user", "gist"]));
 
         public Task<OperationResult<string>> GetTokenAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 

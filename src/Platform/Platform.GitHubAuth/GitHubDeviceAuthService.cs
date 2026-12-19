@@ -142,6 +142,18 @@ public sealed class GitHubDeviceAuthService(
             : OperationResults.Fail<string>(OperationErrorCode.InvalidArgument, "entre com o GitHub.");
     }
 
+    public async Task<OperationResult<IReadOnlyList<string>>> GetScopesAsync(CancellationToken cancellationToken = default)
+    {
+        var loaded = await store.LoadAsync(cancellationToken).ConfigureAwait(false);
+        if (!loaded.IsSuccess)
+            return OperationResults.Fail<IReadOnlyList<string>>(loaded.ErrorCode, loaded.Message!);
+
+        return loaded.Value is { } session
+            ? OperationResults.Ok<IReadOnlyList<string>>(
+                session.Scope.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries))
+            : OperationResults.Fail<IReadOnlyList<string>>(OperationErrorCode.InvalidArgument, "entre com o GitHub.");
+    }
+
     public async Task<OperationResult<GitHubUserProfile>> GetProfileAsync(
         bool refresh = false, CancellationToken cancellationToken = default)
     {

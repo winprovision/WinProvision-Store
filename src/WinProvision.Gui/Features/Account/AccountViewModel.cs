@@ -16,6 +16,7 @@ public sealed partial class AccountViewModel : ObservableObject
     private readonly TimeProvider _time;
     private Uri? _verificationUri;
     private DateTimeOffset _expiresAt;
+    private string _login = string.Empty;
 
     public AccountViewModel(IGitHubAuthService auth, Action<Uri>? openUrl = null, TimeProvider? time = null)
     {
@@ -26,6 +27,7 @@ public sealed partial class AccountViewModel : ObservableObject
         LoginCommand = new AsyncRelayCommand(LoginAsync);
         CancelCommand = new RelayCommand(LoginCommand.Cancel);
         LogoutCommand = new AsyncRelayCommand(() => LogoutAsync());
+        OpenProfileCommand = new RelayCommand(() => _openUrl(new Uri("https://github.com/" + Uri.EscapeDataString(_login))));
         OpenVerificationCommand = new RelayCommand(() =>
         {
             if (_verificationUri is { } url)
@@ -47,6 +49,8 @@ public sealed partial class AccountViewModel : ObservableObject
     public IAsyncRelayCommand LogoutCommand { get; }
 
     public IRelayCommand OpenVerificationCommand { get; }
+
+    public IRelayCommand OpenProfileCommand { get; }
 
     public bool IsConfigured => _auth.IsConfigured;
 
@@ -82,6 +86,9 @@ public sealed partial class AccountViewModel : ObservableObject
     [ObservableProperty]
     private Bitmap? _avatar;
 
+    [ObservableProperty]
+    private string _scopesText = string.Empty;
+
     /// <summary>Conferência do perfil e da foto, em andamento após <see cref="RefreshAsync"/>.</summary>
     public Task PendingProfile { get; private set; } = Task.CompletedTask;
 
@@ -107,11 +114,12 @@ public sealed partial class AccountViewModel : ObservableObject
         if (profile is null)
         {
             Avatar = null;
-            DisplayName = Handle = string.Empty;
+            DisplayName = Handle = ScopesText = _login = string.Empty;
             return;
         }
 
         Show(profile);
+        ScopesText = string.Join(", ", (await _auth.GetScopesAsync(cancellationToken)).Value ?? []);
         PendingProfile = LoadProfileAsync(cancellationToken);
     }
 
@@ -119,6 +127,7 @@ public sealed partial class AccountViewModel : ObservableObject
     {
         DisplayName = string.IsNullOrWhiteSpace(user.Name) ? user.Login : user.Name;
         Handle = "@" + user.Login;
+        _login = user.Login;
     }
 
     /// <summary>Confere a sessão no GitHub e busca a foto; offline, vale o perfil salvo.</summary>

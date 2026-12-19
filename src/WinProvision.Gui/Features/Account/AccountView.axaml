@@ -48,6 +48,26 @@
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Opacity" Value="0.7"/>
     </Style>
+    <Style Selector="Grid.row">
+      <Setter Property="MinHeight" Value="38"/>
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Opacity" Value="0.7"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.value">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Margin" Value="12,4,0,4"/>
+      <Setter Property="TextAlignment" Value="Right"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.danger">
+      <Setter Property="Foreground" Value="#F87171"/>
+      <Setter Property="Background" Value="#33DC2626"/>
+      <Setter Property="BorderBrush" Value="#66DC2626"/>
+    </Style>
     <Style Selector="Arc.spinner">
       <Style.Animations>
         <Animation Duration="0:0:1" IterationCount="INFINITE">
@@ -135,12 +155,64 @@
               <TextBlock FontSize="12" Opacity="0.7" Margin="0,0,6,0" Text="{t:Translate Waiting for authorization...}"/>
               <TextBlock FontSize="12" Opacity="0.7" Text="{Binding ExpiresText}"/>
             </WrapPanel>
-            <Button Classes="link" Content="{t:Translate Cancel}" Command="{Binding CancelCommand}"/>
+            <Button Classes="link" Command="{Binding CancelCommand}">
+              <TextBlock Text="{t:Translate Cancel}" TextDecorations="Underline"/>
+            </Button>
           </StackPanel>
 
-          <StackPanel Spacing="16" IsVisible="{Binding IsSignedIn}">
-            <TextBlock Classes="title" Text="{Binding DisplayName}"/>
-            <Button Classes="wide" Content="{t:Translate Sign out}" Command="{Binding LogoutCommand}"/>
+          <!-- Conectado (login-conectado.jpg). -->
+          <StackPanel Spacing="18" IsVisible="{Binding IsSignedIn}">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+              <Border Width="50" Height="50" CornerRadius="25" ClipToBounds="True" Background="#334CC2FF">
+                <Panel>
+                  <PathIcon Data="{StaticResource UserGlyph}" Width="24" Height="24"/>
+                  <Image Source="{Binding Avatar}" Stretch="UniformToFill"/>
+                </Panel>
+              </Border>
+              <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding DisplayName}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding Handle}" FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+              <Border Grid.Column="2" VerticalAlignment="Center" CornerRadius="10" Padding="8,3" Background="#3316A34A"
+                      BorderBrush="#6616A34A" BorderThickness="1">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Ellipse Width="6" Height="6" Fill="#4ADE80" VerticalAlignment="Center"/>
+                  <TextBlock Text="{t:Translate Connected}" FontSize="11" Foreground="#4ADE80"/>
+                </StackPanel>
+              </Border>
+            </Grid>
+            <Border Classes="inset" Padding="12,0">
+              <StackPanel>
+                <Grid Classes="row" ColumnDefinitions="Auto,*">
+                  <TextBlock Classes="label" Text="{t:Translate Provider:}"/>
+                  <TextBlock Classes="value" Grid.Column="1" Text="GitHub OAuth"/>
+                </Grid>
+                <Separator Margin="0" Opacity="0.4"/>
+                <Grid Classes="row" ColumnDefinitions="Auto,*">
+                  <TextBlock Classes="label" Text="{t:Translate Active scopes:}"/>
+                  <TextBlock Classes="value" Grid.Column="1" Text="{Binding ScopesText}"/>
+                </Grid>
+                <Separator Margin="0" Opacity="0.4"/>
+                <Grid Classes="row" ColumnDefinitions="Auto,*">
+                  <TextBlock Classes="label" Text="{t:Translate Storage:}"/>
+                  <TextBlock Classes="value" Grid.Column="1" Text="{t:Translate Windows credentials (DPAPI)}"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <Button Classes="wide danger" Command="{Binding LogoutCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <PathIcon Width="14" Height="14" Data="M2 2h6v1.5H3.5v9H8V14H2V2Zm8.5 2.5L14 8l-3.5 3.5-1-1 1.8-1.8H6V7.3h5.3L9.5 5.5l1-1Z"/>
+                  <TextBlock Text="{t:Translate Sign out of account}"/>
+                </StackPanel>
+              </Button>
+              <Button Grid.Column="1" Classes="wide" Command="{Binding OpenProfileCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <PathIcon Data="{StaticResource GitHubMark}" Width="14" Height="14"/>
+                  <TextBlock Text="{t:Translate Open on GitHub}"/>
+                </StackPanel>
+              </Button>
+            </Grid>
           </StackPanel>
         </Panel>
       </Border>

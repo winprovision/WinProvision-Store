@@ -1,4 +1,11 @@
 {
+  "Connected": "Connected",
+  "Provider:": "Provider:",
+  "Active scopes:": "Active scopes:",
+  "Storage:": "Storage:",
+  "Windows credentials (DPAPI)": "Windows credentials (DPAPI)",
+  "Sign out of account": "Sign out of account",
+  "Open on GitHub": "Open on GitHub",
   "Connect your account to sign in to WinProvision Store securely.": "Connect your account to sign in to WinProvision Store securely.",
   "Basic profile (name and username)": "Basic profile (name and username)",
   "Access to secret Gists (backup)": "Access to secret Gists (backup)",
