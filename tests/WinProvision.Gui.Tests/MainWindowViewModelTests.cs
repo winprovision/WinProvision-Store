@@ -14,7 +14,7 @@ public sealed class MainWindowViewModelTests
 
     /// <summary>Todas as seções: topo, rodapé e menu "Mais", na ordem em que aparecem na barra lateral.</summary>
     private static List<NavItem> AllSections(MainWindowViewModel vm) =>
-        [.. vm.NavItems, .. vm.FooterNavItems, .. vm.MoreNavItems, .. vm.ToolItems];
+        [.. vm.NavItems, .. vm.FooterNavItems, .. vm.MoreNavItems, .. vm.ToolItems, vm.AccountItem];
 
     [Fact]
     public void NavigationExposesEveryPlannedPageInSidebarOrder()
@@ -73,10 +73,13 @@ public sealed class MainWindowViewModelTests
         Assert.Empty(vm.MoreNavItems);
         vm.SetExtensions(new() { Lan = true });
         Assert.Equal(["Lan"], vm.MoreNavItems.Select(item => item.Key).ToArray());
-        Assert.Equal(["History", "Logs", "Account"], vm.ToolItems.Select(item => item.Key).ToArray());
+        Assert.Equal(["History", "Logs"], vm.ToolItems.Select(item => item.Key).ToArray());
 
         vm.Navigate("Logs");
         Assert.Same(vm.MoreItem, vm.SidebarSelection);
+
+        vm.Navigate("Account");
+        Assert.Same(vm.AccountItem, vm.SidebarSelection);
     }
 
     [Fact]

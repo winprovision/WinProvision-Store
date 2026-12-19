@@ -91,16 +91,24 @@ public partial class SidebarView : UserControl, INavigationDropTarget
 
         var selected = viewModel.SidebarSelection;
         var list = viewModel.NavItems.Contains(selected) ? NavListBox : FooterListBox;
-        var item = list.ContainerFromItem(selected);
+        var isAccount = selected == viewModel.AccountItem;
+        Control? item = isAccount ? AccountButton : list.ContainerFromItem(selected);
         var origin = item?.TranslatePoint(default, SidebarLayout);
         SelectionPill.IsVisible = origin is not null && !_isDragging;
         if (item is null || origin is not { } point)
             return;
 
         var top = point.Y + (item.Bounds.Height - SelectionPill.Height) / 2;
-        Canvas.SetLeft(SelectionPill, point.X);
+        // O botão da conta é recuado: a marca fica alinhada à dos demais itens.
+        Canvas.SetLeft(SelectionPill, point.X - (isAccount ? AccountButton.Margin.Left : 0));
         if (Math.Abs(Canvas.GetTop(SelectionPill) - top) > 0.5 || double.IsNaN(Canvas.GetTop(SelectionPill)))
             Canvas.SetTop(SelectionPill, top);
+    }
+
+    private void AccountButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is { } viewModel)
+            viewModel.SelectNav(viewModel.AccountItem);
     }
 
     private void NavListBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)

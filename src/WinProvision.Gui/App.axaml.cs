@@ -371,6 +371,13 @@ public partial class App : Application
             };
 
             accountModel.SessionChanged += () => _ = settingsModel.RefreshCloudStatusAsync();
+            // A foto do botão da conta acompanha a página Conta; a sessão salva é lida já na abertura.
+            accountModel.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(AccountViewModel.Avatar))
+                    viewModel.AccountAvatar = accountModel.Avatar;
+            };
+            _ = accountModel.RefreshAsync();
             settingsView.AccountRequested += () => viewModel.Navigate(NavKeys.Account);
 
             var window = new MainWindow(
