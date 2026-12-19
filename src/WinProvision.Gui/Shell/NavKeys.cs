@@ -12,6 +12,7 @@ public static class NavKeys
     public const string More = "More";
     public const string Lan = "Lan";
     public const string Office = "Office";
+    public const string Unattend = "Unattend";
     public const string Logs = "Logs";
     public const string Settings = "Settings";
     public const string History = "History";

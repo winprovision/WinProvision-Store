@@ -16,5 +16,6 @@
     <s:ToggleCard Icon="icon:nav.apps" Text="{t:Translate Provisioning}" Description="{t:Translate Apply profiles that install packages and configure the computer.}" IsChecked="{Binding ProvisioningEnabled}"/>
     <s:ToggleCard Icon="icon:object.link" Text="{t:Translate LAN}" Description="{t:Translate Send and receive installers between computers on the local network.}" IsChecked="{Binding LanExtensionEnabled}"/>
     <s:ToggleCard ProviderIconId="extension:office" Text="{t:Translate Office}" Description="{t:Translate Install Microsoft Office or export the configuration.xml.}" IsChecked="{Binding OfficeExtensionEnabled}"/>
+    <s:ToggleCard ProviderIconId="extension:office" Text="{t:Translate Answer file}" Description="{t:Translate Create the autounattend.xml for unattended Windows installations.}" IsChecked="{Binding UnattendExtensionEnabled}"/>
   </s:SettingsSection>
 </s:SettingsLayout>

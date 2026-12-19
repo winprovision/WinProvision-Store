@@ -23,6 +23,7 @@ using WinProvision.Gui.Features.Lan;
 using WinProvision.Gui.Features.Logs;
 using WinProvision.Gui.Features.More;
 using WinProvision.Gui.Features.Office;
+using WinProvision.Gui.Features.Unattend;
 using WinProvision.Gui.Shared.Controls;
 using WinProvision.Gui.Features.Managers;
 using WinProvision.Gui.Features.Provisioning;
@@ -368,6 +369,10 @@ public partial class App : Application
             // Página Office: volta pelo botão do próprio título.
             officeView.Model.GoBack = () => viewModel.NavigateBackCommand.Execute(null);
 
+            // Arquivo de resposta (BLOCO-258): só gera arquivos, sem motor nem rede.
+            var unattendView = new UnattendView();
+            unattendView.Model.GoBack = () => viewModel.NavigateBackCommand.Execute(null);
+
             var accountModel = new AccountViewModel(services.GitHubAuth,
                 url => Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true })?.Dispose())
             {
@@ -407,6 +412,7 @@ public partial class App : Application
                     skillsView,
                     new MoreView { DataContext = viewModel },
                     officeView,
+                    unattendView,
                     new AccountView { DataContext = accountModel })
             { DataContext = viewModel };
 

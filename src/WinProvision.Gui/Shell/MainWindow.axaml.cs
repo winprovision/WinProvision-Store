@@ -33,6 +33,7 @@ using WinProvision.Gui.Features.Lan;
 using WinProvision.Gui.Features.Logs;
 using WinProvision.Gui.Features.More;
 using WinProvision.Gui.Features.Office;
+using WinProvision.Gui.Features.Unattend;
 using WinProvision.Gui.Shared.Controls;
 using WinProvision.Gui.Features.Managers;
 using WinProvision.Gui.Features.Provisioning;
@@ -60,6 +61,7 @@ public partial class MainWindow : Window
         AgentSkillsView agentSkillsPage,
         MoreView morePage,
         OfficeView officePage,
+        UnattendView unattendPage,
         AccountView accountPage)
     {
         InitializeComponent();
@@ -79,6 +81,7 @@ public partial class MainWindow : Window
         SettingsPageHost.Content = settingsPage;
         MorePageHost.Content = morePage;
         OfficePageHost.Content = officePage;
+        UnattendPageHost.Content = unattendPage;
         AccountPageHost.Content = accountPage;
 
         HistoryPageHost.Content = historyPage;

@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:vm="using:WinProvision.Gui.Features.Unattend"
+             x:Class="WinProvision.Gui.Features.Unattend.UnattendAccountEditorView"
+             x:DataType="vm:UnattendAccountEditor">
+  <StackPanel Margin="16,4,16,16" Spacing="12">
+    <StackPanel Spacing="4">
+      <TextBlock Text="{t:Translate Account name}"/>
+      <TextBox Text="{Binding Name}" MaxLength="20" PlaceholderText="Admin"/>
+    </StackPanel>
+    <StackPanel Spacing="4">
+      <TextBlock Text="{t:Translate Display name (optional)}"/>
+      <TextBox Text="{Binding DisplayName}"/>
+    </StackPanel>
+    <StackPanel Spacing="4">
+      <TextBlock Text="{t:Translate Password}"/>
+      <TextBox Text="{Binding Password}" PasswordChar="•"/>
+    </StackPanel>
+    <CheckBox Content="{t:Translate Administrator}" IsChecked="{Binding IsAdministrator}"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Content="{t:Translate Cancel}" Click="OnCancel"/>
+      <Button Classes="accent" Content="{t:Translate Save}" Click="OnSave"/>
+    </StackPanel>
+  </StackPanel>
+</UserControl>
