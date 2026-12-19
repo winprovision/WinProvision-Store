@@ -80,6 +80,7 @@
     <Project Path="src/Extensions/Provisioning/Provisioning.Orchestrator/Provisioning.Orchestrator.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Provisioning.Unattend.Tests/Provisioning.Unattend.Tests.csproj" />
     <Project Path="tests/WinProvision.Architecture.Tests/WinProvision.Architecture.Tests.csproj" />
     <Project Path="tests/WinProvision.Core.Tests/WinProvision.Core.Tests.csproj" />
     <Project Path="tests/WinProvision.Engine.Tests/WinProvision.Engine.Tests.csproj" />

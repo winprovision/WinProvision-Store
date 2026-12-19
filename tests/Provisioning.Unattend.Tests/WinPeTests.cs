@@ -1,0 +1,115 @@
+using System.Text;
+using WinProvision.Providers.Provisioning.Unattend;
+using Xunit;
+using static WinProvision.Provisioning.Unattend.Tests.TestPlans;
+
+namespace WinProvision.Provisioning.Unattend.Tests;
+
+public sealed class WinPeTests
+{
+    private static IReadOnlyList<string> Diskpart(UnattendDiskSection disk, UnattendPartitionLayout layout) =>
+        UnattendWinPeScriptBuilder.BuildDiskpartScript(disk, layout, "0");
+
+    [Fact]
+    public void GptOrderIsEfiMsrWindowsRecovery()
+    {
+        Assert.Equal(
+        [
+            "SELECT DISK=0", "CLEAN", "CONVERT GPT",
+            "CREATE PARTITION EFI SIZE=300", "FORMAT QUICK FS=FAT32 LABEL=\"System\"", "ASSIGN LETTER=S",
+            "CREATE PARTITION MSR SIZE=16",
+            "CREATE PARTITION PRIMARY", "SHRINK MINIMUM=1000", "FORMAT QUICK FS=NTFS LABEL=\"Windows\"", "ASSIGN LETTER=W",
+            "CREATE PARTITION PRIMARY", "FORMAT QUICK FS=NTFS LABEL=\"Recovery\"", "ASSIGN LETTER=R",
+            "SET ID=\"de94bba4-06d1-4d40-a16a-bfd50179d6ac\"", "GPT ATTRIBUTES=0x8000000000000001",
+        ], Diskpart(new(), UnattendPartitionLayout.Gpt));
+    }
+
+    [Fact]
+    public void GptWithoutRecoveryStopsAtWindows()
+    {
+        var script = Diskpart(new() { Recovery = UnattendRecoveryMode.None }, UnattendPartitionLayout.Gpt);
+        Assert.Equal("ASSIGN LETTER=W", script[^1]);
+        Assert.DoesNotContain(script, l => l.StartsWith("SHRINK", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void MbrIsSystemReservedThenWindows()
+    {
+        var script = Diskpart(new() { Recovery = UnattendRecoveryMode.None }, UnattendPartitionLayout.Mbr);
+        Assert.Equal(
+        [
+            "SELECT DISK=0", "CLEAN", "CREATE PARTITION PRIMARY SIZE=300", "FORMAT QUICK FS=NTFS LABEL=\"System\"",
+            "ASSIGN LETTER=S", "ACTIVE", "CREATE PARTITION PRIMARY", "FORMAT QUICK FS=NTFS LABEL=\"Windows\"", "ASSIGN LETTER=W",
+        ], script);
+    }
+
+    private static string Script(UnattendDiskSection disk) =>
+        string.Join('\n', UnattendWinPeScriptBuilder.Build(new UnattendPlan { DiskAndPe = disk with { PeMode = UnattendPeMode.GeneratedScript } }));
+
+    [Fact]
+    public void SafetyFlagsControlTheTargetDiskQuery()
+    {
+        var safe = Script(new() { OnlyFixedDisk = true, OnlySataNvmeScsi = true });
+        Assert.Contains("drive.Partitions", safe);
+        Assert.Contains("drive.MediaType", safe);
+        Assert.Contains("drive.InterfaceType", safe);
+        Assert.Contains("SELECT DISK=%TARGET_DISK%", safe);
+
+        var direct = Script(new() { RequireEmptyDisk = false, DiskIndex = 2 });
+        Assert.DoesNotContain("target.vbs", direct);
+        Assert.Contains("SELECT DISK=2", direct);
+    }
+
+    [Fact]
+    public void FirmwareMismatchAbortsBeforeDiskpart()
+    {
+        var script = Script(new());
+        var guard = script.IndexOf("if not \"%LAYOUT%\" == \"GPT\" call :fail", StringComparison.Ordinal);
+        Assert.InRange(guard, 0, script.IndexOf("diskpart.exe /s", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void CompactModeAndRecovery()
+    {
+        Assert.Contains("/ApplyDir:W:\\ /Compact", Script(new() { CompactOs = true }));
+        Assert.DoesNotContain("/Compact", Script(new()));
+        Assert.Contains("del W:\\Windows\\System32\\Recovery\\winre.wim", Script(new() { Recovery = UnattendRecoveryMode.None }));
+        Assert.DoesNotContain("winre.wim", Script(new()));
+    }
+
+    /// <summary>Executa os <c>echo</c> no cmd.exe (em uma pasta temporária) e compara com o script original.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EchoCommandsRecreateTheScript(bool everything)
+    {
+        var plan = everything ? Everything() : Preset(UnattendPresets.VirtualMachine);
+        var script = UnattendWinPeScriptBuilder.Build(plan);
+        var commands = UnattendWinPeScriptBuilder.ToRunCommands(script);
+        Assert.All(commands, c => Assert.True(c.Length <= UnattendWinPeScriptBuilder.MaxCommandLength, c));
+
+        var folder = Directory.CreateTempSubdirectory("unattendpe");
+        try
+        {
+            var target = Path.Combine(folder.FullName, "pe.cmd");
+            Assert.DoesNotContain(' ', target);
+            var batch = new StringBuilder("@echo off\r\n");
+            foreach (var command in commands.SkipLast(1))
+            {
+                // Dentro de um .cmd o "%" precisaria ser dobrado; o Setup executa a linha diretamente.
+                batch.Append(command["cmd.exe /c ".Length..].Replace(UnattendWinPeScriptBuilder.PeScriptPath, target).Replace("^%", "^%%")).Append("\r\n");
+            }
+
+            var runner = Path.Combine(folder.FullName, "run.cmd");
+            File.WriteAllText(runner, batch.ToString(), Encoding.ASCII);
+            XmlBuilderTests.Run("cmd.exe", ["/d", "/c", runner]);
+
+            var expected = script.Select(l => l.Trim()).Where(l => l.Length > 0);
+            Assert.Equal(expected, File.ReadAllLines(target));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+}

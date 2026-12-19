@@ -1,0 +1,424 @@
+// Adaptado de unattend-generator (modifier/Disk.cs, CommandBuilder e EchoProcessor).
+// Copyright (c) 2024-2026 Christoph Schneegans. MIT License.
+using System.Globalization;
+using System.Text;
+
+namespace WinProvision.Providers.Provisioning.Unattend;
+
+public sealed class UnattendException(string message) : Exception(message);
+
+/// <summary>Gera o <c>pe.cmd</c> que substitui o Setup no Windows PE: diskpart, DISM e bcdboot.</summary>
+public static class UnattendWinPeScriptBuilder
+{
+    public const string PeScriptPath = @"X:\pe.cmd";
+
+    /// <summary>Limite de <c>RunSynchronousCommand/Path</c> usado ao recriar o script dentro do PE.</summary>
+    public const int MaxCommandLength = 255;
+
+    private const string DiskpartScriptPath = @"X:\diskpart.txt";
+    private const string TargetScriptPath = @"X:\target.vbs";
+    private const string TargetOutputPath = @"X:\target.out";
+    private static readonly string[] RecoveryMarkers = ["SET ID=27", "LABEL=\"Recovery\"", "de94bba4-06d1-4d40-a16a-bfd50179d6ac"];
+
+    /// <summary>Passos do diskpart. <paramref name="target"/> é o índice do disco ou <c>%TARGET_DISK%</c>.</summary>
+    public static IReadOnlyList<string> BuildDiskpartScript(UnattendDiskSection disk, UnattendPartitionLayout layout, string target)
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        var recovery = disk.Recovery == UnattendRecoveryMode.Partition;
+        var mbr = layout == UnattendPartitionLayout.Mbr;
+        var lines = new List<string> { $"SELECT DISK={target}", "CLEAN" };
+
+        if (mbr)
+        {
+            lines.Add(Invariant($"CREATE PARTITION PRIMARY SIZE={disk.SystemPartitionMb}"));
+            lines.Add("FORMAT QUICK FS=NTFS LABEL=\"System\"");
+            lines.Add("ASSIGN LETTER=S");
+            lines.Add("ACTIVE");
+        }
+        else
+        {
+            lines.Add("CONVERT GPT");
+            lines.Add(Invariant($"CREATE PARTITION EFI SIZE={disk.SystemPartitionMb}"));
+            lines.Add("FORMAT QUICK FS=FAT32 LABEL=\"System\"");
+            lines.Add("ASSIGN LETTER=S");
+            lines.Add("CREATE PARTITION MSR SIZE=16");
+        }
+
+        lines.Add("CREATE PARTITION PRIMARY");
+        if (recovery)
+            lines.Add(Invariant($"SHRINK MINIMUM={disk.RecoveryPartitionMb}"));
+        lines.Add("FORMAT QUICK FS=NTFS LABEL=\"Windows\"");
+        lines.Add("ASSIGN LETTER=W");
+
+        if (recovery)
+        {
+            lines.Add("CREATE PARTITION PRIMARY");
+            lines.Add("FORMAT QUICK FS=NTFS LABEL=\"Recovery\"");
+            lines.Add("ASSIGN LETTER=R");
+            if (mbr)
+            {
+                lines.Add("SET ID=27");
+            }
+            else
+            {
+                lines.Add("SET ID=\"de94bba4-06d1-4d40-a16a-bfd50179d6ac\"");
+                lines.Add("GPT ATTRIBUTES=0x8000000000000001");
+            }
+        }
+
+        return lines;
+    }
+
+    /// <summary>Há filtro de segurança que exige consultar o WMI antes de apagar o disco.</summary>
+    public static bool NeedsTargetDiskScript(UnattendDiskSection disk)
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        return disk.RequireEmptyDisk || disk.OnlySataNvmeScsi || disk.OnlyFixedDisk;
+    }
+
+    private static List<string> BuildTargetDiskScript(UnattendDiskSection disk)
+    {
+        var lines = new List<string>
+        {
+            "Function Fail(message)",
+            "WScript.Echo message",
+            "WScript.Quit 1",
+            "End Function",
+            "On Error Resume Next",
+            "Set wmi = GetObject(\"winmgmts:\\\\.\\root\\cimv2\")",
+            "Set drives = wmi.InstancesOf(\"Win32_DiskDrive\")",
+            "If Err.Number <> 0 Then",
+            "Fail \"Could not enumerate disks: \" & Err.Description",
+            "End If",
+            "Set accepted = CreateObject(\"Scripting.Dictionary\")",
+            "For Each drive In drives",
+            "accept = True",
+            Invariant($"If drive.Index <> {disk.DiskIndex} Then accept = False"),
+        };
+        if (disk.OnlySataNvmeScsi)
+            lines.Add("If drive.InterfaceType <> \"IDE\" And drive.InterfaceType <> \"SCSI\" Then accept = False");
+        if (disk.OnlyFixedDisk)
+            lines.Add("If drive.MediaType <> \"Fixed hard disk media\" Then accept = False");
+        if (disk.RequireEmptyDisk)
+            lines.Add("If drive.Partitions > 0 Then accept = False");
+        lines.AddRange(
+        [
+            "If accept Then",
+            "accepted.Add drive.Index, \"\"",
+            "End If",
+            "Next",
+            "If accepted.Count <> 1 Then",
+            "Fail \"No disk satisfied the given criteria.\"",
+            "End If",
+            "WScript.Echo Join(accepted.Keys)",
+            "WScript.Quit 0",
+        ]);
+        return lines;
+    }
+
+    /// <summary>Linhas do <c>pe.cmd</c> para o modo de script automático.</summary>
+    public static IReadOnlyList<string> Build(UnattendPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var general = plan.General;
+        var disk = plan.DiskAndPe;
+        var virtIo = plan.AccountsAndNetwork.VirtIoGuestTools;
+        var s = new StringBuilder();
+
+        void Line(string text) => s.Append(text).Append('\n');
+        void Block(string text) => Line(text.ReplaceLineEndings("\n"));
+        void Embed(string path, IEnumerable<string> lines, bool escape)
+        {
+            Line($">{path} (");
+            foreach (var line in Echo(lines, escape))
+                Line($"    {line}");
+            Line(")");
+        }
+
+        Line("@echo off");
+        if (general.DisplayLanguage.Length > 0 && general.Keyboards.Count > 0)
+        {
+            Line("call :print \"Setting keyboard layout for PE session\"");
+            Line($"wpeutil.exe SetKeyboardLayout {general.Keyboards[0]}");
+        }
+
+        Block("""
+            for %%d in (C D E F G H I J K L M N O P Q T U V X Y Z) do (
+                if exist %%d:\sources\install.wim set "IMAGE_FILE=%%d:\sources\install.wim"
+                if exist %%d:\sources\install.esd set "IMAGE_FILE=%%d:\sources\install.esd"
+                if exist %%d:\sources\install.swm set "IMAGE_FILE=%%d:\sources\install.swm" & set "SWM_PARAM=/SWMFile:%%d:\sources\install*.swm"
+                if exist %%d:\autounattend.xml set "XML_FILE=%%d:\autounattend.xml"
+                if exist %%d:\$OEM$ set "OEM_FOLDER=%%d:\$OEM$"
+                if exist %%d:\$WinPEDriver$ set "PEDRIVERS_FOLDER=%%d:\$WinPEDriver$"
+                if exist %%d:\$WinPEPackage$ set "MSU_FOLDER=%%d:\$WinPEPackage$"
+            """);
+        if (virtIo)
+            Line("    if exist %%d:\\virtio-win-guest-tools.exe set \"VIRTIO_DRIVE=%%d:\"");
+        Block("""
+            )
+            for /f "tokens=3" %%t in ('reg.exe query HKLM\System\Setup /v UnattendFile 2^>nul') do ( if exist %%t set "XML_FILE=%%t" )
+            if not defined IMAGE_FILE call :fail "Could not locate install.wim, install.esd or install.swm."
+            if not defined XML_FILE call :fail "Could not locate autounattend.xml."
+            set "OS_VERSION=11"
+            for /f "tokens=3 delims=." %%v in ('ver') do (
+                if %%v LSS 20000 set "OS_VERSION=10"
+            )
+            if defined PEDRIVERS_FOLDER (
+                call :print "Loading drivers from %PEDRIVERS_FOLDER%"
+                for /R %PEDRIVERS_FOLDER% %%f IN (*.inf) do drvload.exe "%%f"
+            )
+            """);
+        if (virtIo)
+        {
+            Block("""
+                if defined VIRTIO_DRIVE (
+                    call :print "Loading VirtIO drivers from %VIRTIO_DRIVE%"
+                    drvload.exe "%VIRTIO_DRIVE%\vioscsi\w%OS_VERSION%\%PROCESSOR_ARCHITECTURE%\vioscsi.inf"
+                    drvload.exe "%VIRTIO_DRIVE%\viostor\w%OS_VERSION%\%PROCESSOR_ARCHITECTURE%\viostor.inf"
+                    drvload.exe "%VIRTIO_DRIVE%\NetKVM\w%OS_VERSION%\%PROCESSOR_ARCHITECTURE%\netkvm.inf"
+                )
+                """);
+        }
+
+        var custom = disk.CustomDiskpartScript.Trim().Length > 0;
+        var target = Invariant($"{disk.DiskIndex}");
+        if (!custom && NeedsTargetDiskScript(disk))
+        {
+            target = "%TARGET_DISK%";
+            Embed(TargetScriptPath, BuildTargetDiskScript(disk), escape: true);
+            Line("call :print \"Determining target disk\"");
+            Line($"(cscript.exe //E:vbscript \"{TargetScriptPath}\" //Nologo >{TargetOutputPath}) || (type {TargetOutputPath} & call :fail \"Could not determine target disk. Windows Setup will halt to avoid potential data loss.\")");
+            Line($"for /f %%t in ({TargetOutputPath}) do set \"TARGET_DISK=%%t\"");
+        }
+
+        Block("""
+            wpeutil.exe UpdateBootInfo
+            for /f "tokens=3" %%t in ('reg.exe query HKLM\System\CurrentControlSet\Control /v PEFirmwareType') do (
+                if %%t == 0x1 (
+                    set "LAYOUT=MBR"
+                    set "FIRMWARE=BIOS"
+                ) else if %%t == 0x2 (
+                    set "LAYOUT=GPT"
+                    set "FIRMWARE=UEFI"
+                ) else (
+                    call :fail "Unexpected PEFirmwareType value %%t."
+                )
+            )
+            """);
+
+        // Layout fixo que não combina com o firmware aborta antes de apagar qualquer coisa.
+        if (!custom && disk.Layout != UnattendPartitionLayout.Automatic)
+        {
+            var expected = disk.Layout == UnattendPartitionLayout.Mbr ? "MBR" : "GPT";
+            Line($"if not \"%LAYOUT%\" == \"{expected}\" call :fail \"The answer file expects a {expected} layout, but the computer booted in %FIRMWARE% mode.\"");
+        }
+
+        void RunDiskpart(string path, string message)
+        {
+            Line($"call :print \"{message}\"");
+            if (disk.PauseBeforePartitioning)
+                Line("pause");
+            Line($"diskpart.exe /s {path} || call :fail \"diskpart.exe encountered an error.\"");
+        }
+
+        if (custom)
+        {
+            Embed(DiskpartScriptPath, SplitLines(disk.CustomDiskpartScript), escape: true);
+            RunDiskpart(DiskpartScriptPath, "diskpart will now execute your script");
+        }
+        else
+        {
+            var message = $"diskpart will now wipe, partition and format disk {target}";
+            if (disk.Layout == UnattendPartitionLayout.Automatic)
+            {
+                Embed(@"X:\GPT.txt", BuildDiskpartScript(disk, UnattendPartitionLayout.Gpt, target), escape: false);
+                Embed(@"X:\MBR.txt", BuildDiskpartScript(disk, UnattendPartitionLayout.Mbr, target), escape: false);
+                RunDiskpart(@"X:\%LAYOUT%.txt", message);
+            }
+            else
+            {
+                Embed(DiskpartScriptPath, BuildDiskpartScript(disk, disk.Layout, target), escape: false);
+                RunDiskpart(DiskpartScriptPath, message);
+            }
+        }
+
+        var edition = UnattendCatalogs.Editions.FirstOrDefault(e => e.Id == general.Edition);
+        if (edition is { GenericKey.Length: > 0 })
+        {
+            Line($"set \"IMG_PARAM=/Name:\"Windows %OS_VERSION% {edition.Name}\"\"");
+        }
+        else
+        {
+            Block("""
+                dism.exe /Get-WimInfo /WimFile:"%IMAGE_FILE%"
+                :choice
+                set /p "CHOICE=Enter index of the image you want to install: " || goto :choice
+                set "IMG_PARAM=/Index:%CHOICE%"
+                """);
+        }
+
+        var compact = disk.CompactOs ? " /Compact" : "";
+        Line("call :print \"Applying Windows image to target disk\"");
+        Line($"dism.exe /Apply-Image /ImageFile:%IMAGE_FILE% %SWM_PARAM% %IMG_PARAM% /ApplyDir:W:\\{compact} /CheckIntegrity /Verify || call :fail \"dism.exe encountered an error.\"");
+        Block("""
+            call :print "Making system partition bootable"
+            bcdboot.exe W:\Windows /s S: || call :fail "bcdboot.exe encountered an error."
+            if %LAYOUT% == GPT (
+                bcdedit.exe /set {fwbootmgr} bootsequence {bootmgr} || call :fail "bcdedit.exe encountered an error."
+            )
+            if defined MSU_FOLDER (
+                call :print "Adding packages from %MSU_FOLDER% to new installation"
+                dism.exe /Add-Package /Image:W:\ /PackagePath:%MSU_FOLDER% /ScratchDir:W:\Windows\Temp || call :fail "dism.exe encountered an error."
+            )
+            """);
+
+        var keepsRecovery = custom
+            ? RecoveryMarkers.Any(k => disk.CustomDiskpartScript.Contains(k, StringComparison.OrdinalIgnoreCase))
+            : disk.Recovery == UnattendRecoveryMode.Partition;
+        if (!keepsRecovery)
+        {
+            Line("call :print \"Deleting winre.wim file to avoid creation of recovery partition\"");
+            Line(@"del W:\Windows\System32\Recovery\winre.wim");
+        }
+
+        Block("""
+            call :print "Copying answer file to target disk"
+            mkdir W:\Windows\Panther
+            copy %XML_FILE% W:\Windows\Panther\unattend.xml
+            if defined PEDRIVERS_FOLDER (
+                call :print "Adding drivers from %PEDRIVERS_FOLDER% to new installation"
+                dism.exe /Add-Driver /Image:W:\ /Driver:"%PEDRIVERS_FOLDER%" /Recurse
+            )
+            """);
+        if (virtIo)
+        {
+            Block("""
+                if defined VIRTIO_DRIVE (
+                    call :print "Adding VirtIO drivers from %VIRTIO_DRIVE% to new installation"
+                    dism.exe /Add-Driver /Image:W:\ /Driver:"%VIRTIO_DRIVE%\vioscsi\w%OS_VERSION%\%PROCESSOR_ARCHITECTURE%\vioscsi.inf"
+                    dism.exe /Add-Driver /Image:W:\ /Driver:"%VIRTIO_DRIVE%\viostor\w%OS_VERSION%\%PROCESSOR_ARCHITECTURE%\viostor.inf"
+                    dism.exe /Add-Driver /Image:W:\ /Driver:"%VIRTIO_DRIVE%\NetKVM\w%OS_VERSION%\%PROCESSOR_ARCHITECTURE%\netkvm.inf"
+                )
+                """);
+        }
+
+        if (general.TimeZone.Length > 0)
+        {
+            Line("call :print \"Setting time zone\"");
+            Line($"dism.exe /Image:W:\\ /Set-TimeZone:\"{general.TimeZone}\"");
+        }
+
+        if (disk.Disable8Dot3Names)
+        {
+            Block("""
+                call :print "Disabling 8.3 file names"
+                fsutil.exe 8dot3name set W: 1
+                fsutil.exe 8dot3name strip /s /f W:\
+                reg.exe LOAD HKLM\mount W:\Windows\System32\config\SYSTEM
+                reg.exe ADD HKLM\mount\ControlSet001\Control\FileSystem /v NtfsDisable8dot3NameCreation /t REG_DWORD /d 1 /f
+                reg.exe UNLOAD HKLM\mount
+                """);
+        }
+
+        if (disk.PagingFile != UnattendPagingFileMode.Automatic)
+        {
+            var data = disk.PagingFile == UnattendPagingFileMode.Custom
+                ? Invariant($" /d \"C:\\pagefile.sys {disk.PagingInitialMb} {disk.PagingMaximumMb}\"")
+                : "";
+            Line("call :print \"Configuring paging file\"");
+            Line(@"reg.exe LOAD HKLM\mount W:\Windows\System32\config\SYSTEM");
+            Line($"reg.exe add \"HKLM\\mount\\ControlSet001\\Control\\Session Manager\\Memory Management\" /v PagingFiles /t REG_MULTI_SZ /f{data}");
+            Line(@"reg.exe UNLOAD HKLM\mount");
+        }
+
+        Block("""
+            set "ROBOCOPY_ARGS=/E /XX /COPY:DAT /DCOPY:DAT /R:0"
+            if defined OEM_FOLDER (
+                call :print "Copying contents of %OEM_FOLDER%"
+                if exist "%OEM_FOLDER%\$$" robocopy.exe "%OEM_FOLDER%\$$" W:\Windows %ROBOCOPY_ARGS%
+                if exist "%OEM_FOLDER%\$1" robocopy.exe "%OEM_FOLDER%\$1" W:\ %ROBOCOPY_ARGS%
+                for %%d in (C D E F G H I J K L M N O P Q R S T U V W X Y Z) do (
+                    if exist "%OEM_FOLDER%\%%d" robocopy.exe "%OEM_FOLDER%\%%d" %%d:\ %ROBOCOPY_ARGS%
+                )
+            )
+            call :print "Computer will now reboot"
+            """);
+        if (disk.PauseBeforeReboot)
+            Line("pause");
+        Block("""
+            wpeutil.exe reboot
+            goto :eof
+            :fail
+            echo:
+            echo:Fatal error: %~1
+            echo:
+            pause
+            exit 1
+            :print
+            echo:
+            echo:*** %~1 ***
+            echo:
+            goto :eof
+            """);
+
+        return SplitLines(s.ToString());
+    }
+
+    /// <summary>
+    /// Comandos <c>echo</c> que recriam o script em <see cref="PeScriptPath"/>, cada um dentro do limite de
+    /// <c>Path</c>, seguidos do comando que o executa.
+    /// </summary>
+    public static IReadOnlyList<string> ToRunCommands(IEnumerable<string> script)
+    {
+        const string prefix = $"cmd.exe /c >>{PeScriptPath} (";
+        var commands = new List<string>();
+        var current = new StringBuilder();
+
+        void Flush()
+        {
+            if (current.Length > 0)
+                commands.Add($"{prefix}{current})");
+            current.Clear();
+        }
+
+        foreach (var segment in Echo(script, escape: true))
+        {
+            if (prefix.Length + segment.Length + 1 > MaxCommandLength)
+                throw new UnattendException($"A line is too long for the Windows PE script, add line breaks: '{segment[..80]}…'");
+
+            if (current.Length > 0 && prefix.Length + current.Length + 1 + segment.Length + 1 > MaxCommandLength)
+                Flush();
+            if (current.Length > 0)
+                current.Append('&');
+            current.Append(segment);
+        }
+
+        Flush();
+        commands.Add($"cmd.exe /c \"{PeScriptPath}\"");
+        return commands;
+    }
+
+    private static IEnumerable<string> Echo(IEnumerable<string> lines, bool escape)
+    {
+        foreach (var raw in lines)
+        {
+            var line = raw.Trim();
+            if (line.Length == 0)
+                continue;
+
+            var sb = new StringBuilder("echo:");
+            foreach (var c in line)
+            {
+                if (escape && c is '^' or '&' or '<' or '>' or '|' or '%' or ')' or '"')
+                    sb.Append('^');
+                sb.Append(c);
+            }
+
+            yield return sb.ToString();
+        }
+    }
+
+    internal static List<string> SplitLines(string text) => [.. text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n')];
+
+    private static string Invariant(FormattableString value) => value.ToString(CultureInfo.InvariantCulture);
+}
