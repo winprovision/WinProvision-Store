@@ -28,6 +28,21 @@ public sealed record OfficeActions(
     Func<IProgress<OperationProgress>, CancellationToken, Task<OperationResult<OdtInstallation>>>? ProvisionOdt = null,
     Func<bool, IProgress<OperationProgress>, CancellationToken, Task<OperationResult>>? Uninstall = null);
 
+/// <summary>O que o modal "Opções avançadas" edita; os valores iniciais são os padrões.</summary>
+public sealed record OfficeAdvancedOptions
+{
+    public IReadOnlyList<string> AdditionalLanguages { get; init; } = [];
+    public string Version { get; init; } = "";
+    public bool MigrateArch { get; init; }
+    public string UpdatePath { get; init; } = "";
+    public bool RemoveMsi { get; init; }
+    public bool ForceShutdown { get; init; }
+    public bool PinTaskbarIcons { get; init; }
+    public string PidKey { get; init; } = "";
+    public bool AutoActivate { get; init; }
+    public bool SharedLicensing { get; init; }
+}
+
 /// <summary>Idioma adicional ao principal.</summary>
 public sealed partial class OfficeLanguageOption(string value, string label) : ObservableObject
 {
@@ -286,6 +301,8 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
                 row.IsSelected = true;
         }
 
+        OnPropertyChanged(nameof(VersionChoices));
+        OnPropertyChanged(nameof(SelectedVersion));
         OnPropertyChanged(nameof(ComputerDetails));
         OnPropertyChanged(nameof(InstalledSummary));
         OnPropertyChanged(nameof(HasInstalledOffice));
@@ -451,7 +468,8 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
     public IReadOnlyList<OfficeLanguageOption> AdditionalLanguages { get; } =
     [
         new("pt-br", Localizer.T("Portuguese (Brazil)")), new("en-us", Localizer.T("English (United States)")),
-        new("es-es", "Español"), new("fr-fr", "Français"), new("de-de", "Deutsch"), new("it-it", "Italiano"),
+        new("es-es", Localizer.T("Spanish")), new("fr-fr", Localizer.T("French")),
+        new("de-de", Localizer.T("German")), new("it-it", Localizer.T("Italian")),
     ];
 
     public IReadOnlyList<OfficeChoice> DisplayLevels { get; } =
@@ -465,9 +483,6 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
 
     [ObservableProperty]
     private string _updatePath = "";
-
-    [ObservableProperty]
-    private string _targetVersion = "";
 
     [ObservableProperty]
     private OfficeChoice? _displayLevel;
@@ -493,13 +508,80 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
     [ObservableProperty]
     private bool _isOdtAvailable;
 
-    partial void OnVersionChanged(string value) => SelectionChanged();
+    partial void OnVersionChanged(string value)
+    {
+        OnPropertyChanged(nameof(VersionChoices));
+        OnPropertyChanged(nameof(SelectedVersion));
+        SelectionChanged();
+    }
+
+    /// <summary>Só seleção, sem texto livre: a mais recente, a build já instalada e a que já estiver escolhida.</summary>
+    public IReadOnlyList<OfficeChoice> VersionChoices =>
+    [
+        new("", Localizer.T("Latest version")),
+        .. new[] { _installed?.Version ?? "", Version }.Where(v => v.Length > 0).Distinct().Select(v => new OfficeChoice(v, v)),
+    ];
+
+    public OfficeChoice? SelectedVersion
+    {
+        get => Pick(VersionChoices, Version);
+        set
+        {
+            // O ComboBox manda nulo enquanto a lista é trocada.
+            if (value is not null)
+                Version = value.Value;
+        }
+    }
+
+    public OfficeAdvancedOptions CaptureAdvanced() => new()
+    {
+        AdditionalLanguages = [.. AdditionalLanguages.Where(option => option.IsSelected).Select(option => option.Value)],
+        Version = Version,
+        MigrateArch = MigrateArch,
+        UpdatePath = UpdatePath,
+        RemoveMsi = RemoveMsi,
+        ForceShutdown = ForceShutdown,
+        PinTaskbarIcons = PinTaskbarIcons,
+        PidKey = PidKey,
+        AutoActivate = AutoActivate,
+        SharedLicensing = SharedLicensing,
+    };
+
+    public void ApplyAdvanced(OfficeAdvancedOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        foreach (var language in AdditionalLanguages)
+            language.IsSelected = options.AdditionalLanguages.Contains(language.Value);
+        Version = options.Version;
+        MigrateArch = options.MigrateArch;
+        UpdatePath = options.UpdatePath;
+        RemoveMsi = options.RemoveMsi;
+        ForceShutdown = options.ForceShutdown;
+        PinTaskbarIcons = options.PinTaskbarIcons;
+        PidKey = options.PidKey;
+        AutoActivate = options.AutoActivate;
+        SharedLicensing = options.SharedLicensing;
+    }
+
+    /// <summary>"Restaurar padrões" do modal; a origem do ODT volta à das variáveis de ambiente.</summary>
+    public void RestoreAdvancedDefaults()
+    {
+        ApplyAdvanced(new OfficeAdvancedOptions());
+        ToolUrl = _defaultToolUrl;
+        ToolSha256 = _defaultToolSha256;
+    }
+
+    /// <summary>Caminho do <c>setup.exe</c> encontrado; vazio sem ODT.</summary>
+    [ObservableProperty]
+    private string _odtPath = "";
+
+    public string UpdatePathHint { get; } = Localizer.T("\\\\server\\office or local path");
+
+    public string OdtDetailText => IsOdtAvailable ? Localizer.T("Available and ready to use") : Localizer.T("ODT not found");
 
     partial void OnMigrateArchChanged(bool value) => SelectionChanged();
 
     partial void OnUpdatePathChanged(string value) => SelectionChanged();
-
-    partial void OnTargetVersionChanged(string value) => SelectionChanged();
 
     partial void OnDisplayLevelChanged(OfficeChoice? value) => SelectionChanged();
 
@@ -518,6 +600,8 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
     private void ShowOdt(OdtInstallation? odt)
     {
         IsOdtAvailable = odt is not null;
+        OdtPath = odt?.SetupPath ?? "";
+        OnPropertyChanged(nameof(OdtDetailText));
         OnPropertyChanged(nameof(OdtBadgeText));
         OnPropertyChanged(nameof(OdtBadgeTone));
         OdtStatus = odt is null
@@ -743,7 +827,6 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         Version = Optional(Version),
         MigrateArch = MigrateArch,
         UpdatePath = Optional(UpdatePath),
-        UpdateTargetVersion = Optional(TargetVersion),
         DisplayLevel = DisplayLevel?.Value ?? "None",
         ForceAppShutdown = ForceShutdown,
         PinIconsToTaskbar = PinTaskbarIcons,

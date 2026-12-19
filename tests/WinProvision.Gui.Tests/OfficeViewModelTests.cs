@@ -257,4 +257,44 @@ public sealed class OfficeViewModelTests
         await vm.InstallAsync(["Word"]);
         Assert.Single(_installed);
     }
+
+    [Fact]
+    public void AdvancedOptionsSnapshotRestoresAndReachesTheXml()
+    {
+        var vm = Create();
+        vm.SelectAllCommand.Execute(null);
+        Assert.False(vm.AutoActivate);
+        Assert.False(vm.SharedLicensing);
+        var before = vm.CaptureAdvanced();
+
+        vm.AdditionalLanguages.Single(l => l.Value == "es-es").IsSelected = true;
+        vm.SharedLicensing = true;
+        Assert.Contains("es-es", vm.ConfigurationXml);
+
+        vm.ApplyAdvanced(before);
+        Assert.DoesNotContain("es-es", vm.ConfigurationXml);
+        Assert.False(vm.SharedLicensing);
+
+        vm.RemoveMsi = true;
+        vm.RestoreAdvancedDefaults();
+        Assert.False(vm.RemoveMsi);
+    }
+
+    [Fact]
+    public void VersionIsChosenFromLatestAndInstalledBuild()
+    {
+        var installed = new OfficeInstallation(
+            ["HomeBusiness2024Retail"], "16.0.1.2", "64", "pt-br", "Current",
+            new Dictionary<string, IReadOnlyList<string>>());
+        var vm = new OfficeViewModel(
+            new OfficeActions((_, _, _, _) => Task.FromResult(OperationResult.Ok()), () => installed),
+            _ => Task.FromResult(true));
+        vm.Refresh();
+
+        Assert.Equal(["", "16.0.1.2"], vm.VersionChoices.Select(c => c.Value));
+        Assert.Equal("Última versão", vm.SelectedVersion!.Label);
+
+        vm.SelectedVersion = vm.VersionChoices[1];
+        Assert.Contains("Version=\"16.0.1.2\"", vm.ConfigurationXml);
+    }
 }

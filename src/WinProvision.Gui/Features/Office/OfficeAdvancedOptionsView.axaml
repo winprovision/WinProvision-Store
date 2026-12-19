@@ -1,0 +1,145 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:vm="using:WinProvision.Gui.Features.Office"
+             x:Class="WinProvision.Gui.Features.Office.OfficeAdvancedOptionsView"
+             x:DataType="vm:OfficeViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.of-row">
+      <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="14,8"/>
+    </Style>
+    <Style Selector="TextBlock.of-section">
+      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="0,6,0,0"/>
+    </Style>
+    <Style Selector="TabItem">
+      <Setter Property="FontSize" Value="14"/>
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Margin="20,4,20,16" Spacing="12">
+    <TabControl>
+      <TabItem Header="{t:Translate Languages and version}">
+        <ScrollViewer Height="440" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="10" Margin="0,8,12,8">
+            <TextBlock Classes="of-section" Text="{t:Translate Additional languages}"/>
+            <TextBlock Text="{t:Translate Extra language packs installed along with the primary language.}" Opacity="0.65" TextWrapping="Wrap"/>
+            <ItemsControl ItemsSource="{Binding AdditionalLanguages}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Columns="2" ColumnSpacing="10" RowSpacing="10"/>
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:OfficeLanguageOption">
+                  <!-- O idioma principal aparece desabilitado: já vai na instalação. -->
+                  <Border Classes="of-row">
+                    <CheckBox Content="{Binding Label}" IsChecked="{Binding IsSelected}" IsEnabled="{Binding IsOffered}"/>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="of-section" Text="{t:Translate Version and migration}"/>
+            <TextBlock Text="{t:Translate Version}"/>
+            <ComboBox ItemsSource="{Binding VersionChoices}" SelectedItem="{Binding SelectedVersion}" MinWidth="280"/>
+            <Border Classes="of-row">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{t:Translate Migrate 32-bit to 64-bit}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                  <TextBlock Text="{t:Translate Replaces an existing 32-bit installation with the 64-bit one.}" FontSize="12" Opacity="0.65" TextWrapping="Wrap"/>
+                </StackPanel>
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding MigrateArch}" OnContent="" OffContent="" MinWidth="0"/>
+              </Grid>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="{t:Translate Updates and behavior}">
+        <ScrollViewer Height="440" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="10" Margin="0,8,12,8">
+            <TextBlock Classes="of-section" Text="{t:Translate Updates}"/>
+            <TextBlock Text="{t:Translate Update path (optional)}"/>
+            <TextBox Text="{Binding UpdatePath}" PlaceholderText="{Binding UpdatePathHint}"/>
+            <TextBlock Classes="of-section" Text="{t:Translate Installation behavior}"/>
+            <Border Classes="of-row">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{t:Translate Remove old versions (MSI)}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                  <TextBlock Text="{t:Translate Uninstalls previous MSI editions before installing.}" FontSize="12" Opacity="0.65" TextWrapping="Wrap"/>
+                </StackPanel>
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding RemoveMsi}" OnContent="" OffContent="" MinWidth="0"/>
+              </Grid>
+            </Border>
+            <Border Classes="of-row">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{t:Translate Close running apps}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                  <TextBlock Text="{t:Translate Closes open Office programs to avoid installation failures.}" FontSize="12" Opacity="0.65" TextWrapping="Wrap"/>
+                </StackPanel>
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding ForceShutdown}" OnContent="" OffContent="" MinWidth="0"/>
+              </Grid>
+            </Border>
+            <Border Classes="of-row">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{t:Translate Pin icons to the taskbar}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                  <TextBlock Text="{t:Translate Adds shortcuts of the installed apps to the taskbar.}" FontSize="12" Opacity="0.65" TextWrapping="Wrap"/>
+                </StackPanel>
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding PinTaskbarIcons}" OnContent="" OffContent="" MinWidth="0"/>
+              </Grid>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="{t:Translate Licensing and ODT}">
+        <ScrollViewer Height="440" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="10" Margin="0,8,12,8">
+            <TextBlock Classes="of-section" Text="{t:Translate Licensing and activation}"/>
+            <TextBlock Text="{t:Translate Product key (optional)}"/>
+            <TextBox Text="{Binding PidKey}" PasswordChar="•" PlaceholderText="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"/>
+            <Border Classes="of-row">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{t:Translate Activate automatically}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                  <TextBlock Text="{t:Translate Tries to activate Office after installation.}" FontSize="12" Opacity="0.65" TextWrapping="Wrap"/>
+                </StackPanel>
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutoActivate}" OnContent="" OffContent="" MinWidth="0"/>
+              </Grid>
+            </Border>
+            <Border Classes="of-row">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{t:Translate Shared computer licensing}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                  <TextBlock Text="{t:Translate Recommended for RDS or machines used by several people.}" FontSize="12" Opacity="0.65" TextWrapping="Wrap"/>
+                </StackPanel>
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding SharedLicensing}" OnContent="" OffContent="" MinWidth="0"/>
+              </Grid>
+            </Border>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+              <TextBlock Classes="of-section" Text="Office Deployment Tool (ODT)" TextWrapping="Wrap"/>
+              <TextBlock Grid.Column="1" Text="{Binding OdtDetailText}" VerticalAlignment="Center"/>
+            </Grid>
+            <TextBox Text="{Binding OdtPath, Mode=OneWay}" IsReadOnly="True" FontFamily="Cascadia Mono,Consolas" FontSize="12"/>
+            <WrapPanel>
+              <Button Content="{t:Translate Open folder}" Click="OnOpenFolder" IsEnabled="{Binding IsOdtAvailable}" Margin="0,0,8,0"/>
+              <Button Content="{t:Translate Update ODT}" Command="{Binding ProvisionOdtCommand}" Margin="0,0,8,0"/>
+              <Button Content="{t:Translate Download offline}" Click="OnDownload" IsVisible="{Binding DownloadCommand, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            </WrapPanel>
+            <TextBlock Text="{Binding StatusMessage}" FontSize="12" Opacity="0.7" TextWrapping="Wrap"/>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+    <Separator/>
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+      <Button Content="{t:Translate Restore defaults}" Click="OnRestore"/>
+      <Button Grid.Column="2" Content="{t:Translate Cancel}" Click="OnCancel"/>
+      <Button Grid.Column="3" Content="{t:Translate Apply changes}" Classes="accent" Click="OnApply"/>
+    </Grid>
+  </StackPanel>
+</UserControl>
