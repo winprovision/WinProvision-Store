@@ -19,7 +19,7 @@ public sealed class AccountViewModelTests
     }
 
     [Fact]
-    public async Task LoginShowsTheCodeOpensTheBrowserOnRequestAndThenSignsOut()
+    public async Task LoginOpensTheBrowserShowsTheCodeAndThenSignsOut()
     {
         var vm = NewViewModel();
 
@@ -28,9 +28,10 @@ public sealed class AccountViewModelTests
         Assert.True(vm.IsAwaiting);
         Assert.False(vm.IsSignedOut);
         Assert.Equal("ABCD-1234", vm.UserCode);
-        Assert.Empty(_opened);
-        vm.OpenVerificationCommand.Execute(null);
+        // O navegador abre sozinho; o botão continua servindo para abrir de novo.
         Assert.Equal("github.com", Assert.Single(_opened).Host);
+        vm.OpenVerificationCommand.Execute(null);
+        Assert.Equal(2, _opened.Count);
 
         _auth.Authorize();
         await login;

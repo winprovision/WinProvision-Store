@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WinProvision.Contracts.Auth;
 using WinProvision.Contracts.Operations;
+using WinProvision.Core.Diagnostics;
 using WinProvision.Platform.Localization;
 
 namespace WinProvision.Gui.Features.Account;
@@ -28,11 +29,7 @@ public sealed partial class AccountViewModel : ObservableObject
         CancelCommand = new RelayCommand(LoginCommand.Cancel);
         LogoutCommand = new AsyncRelayCommand(() => LogoutAsync());
         OpenProfileCommand = new RelayCommand(() => _openUrl(new Uri("https://github.com/" + Uri.EscapeDataString(_login))));
-        OpenVerificationCommand = new RelayCommand(() =>
-        {
-            if (_verificationUri is { } url)
-                _openUrl(url);
-        });
+        OpenVerificationCommand = new RelayCommand(OpenVerification);
     }
 
     public Action GoBack { get; set; } = () => { };
@@ -166,6 +163,22 @@ public sealed partial class AccountViewModel : ObservableObject
         }
     }
 
+    private void OpenVerification()
+    {
+        if (_verificationUri is not { } url)
+            return;
+
+        try
+        {
+            _openUrl(url);
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            // Sem navegador padrão o código continua na tela, para abrir o endereço à mão.
+            AppLog.Error(ex, "abrir-link");
+        }
+    }
+
     /// <summary>Login no GitHub por Device Flow.</summary>
     private async Task LoginAsync(CancellationToken cancellationToken)
     {
@@ -184,6 +197,7 @@ public sealed partial class AccountViewModel : ObservableObject
             IsCodeCopied = false;
             Tick();
             UserCode = device.UserCode;
+            OpenVerification();
 
             var signedIn = await _auth.CompleteSignInAsync(device, cancellationToken);
             if (!signedIn.IsSuccess)
