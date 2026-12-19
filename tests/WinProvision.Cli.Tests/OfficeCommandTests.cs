@@ -29,7 +29,7 @@ public sealed class OfficeCommandTests
     [InlineData("office odt install", "odt install")]
     [InlineData("office install --config a.xml", "install")]
     [InlineData("office download --config a.xml", "download")]
-    [InlineData("office install --product X --version 16.0.1.2 --migrate-arch --display full --force-shutdown --logging standard", "install")]
+    [InlineData("office install --product X --version 16.0.1.2 --migrate-arch --display full --force-shutdown --pin-taskbar --logging standard", "install")]
     public void ParsesNewForms(string line, string subcommand)
     {
         Assert.Equal(subcommand, CliParser.Parse(line.Split(' ')).Subcommand);
@@ -42,12 +42,14 @@ public sealed class OfficeCommandTests
         try
         {
             var code = await Run(["office", "export-xml", "--product", "O365ProPlusRetail", "--add-product", "VisioPro2024Volume",
-                "--shared-licensing", "--target-version", "16.0.1.2", "--out", path], new StringWriter());
+                "--shared-licensing", "--pin-taskbar", "--target-version", "16.0.1.2", "--out", path], new StringWriter());
 
             Assert.Equal(ExitCodes.Success, code);
             var root = XDocument.Load(path).Root!;
             Assert.Equal(2, root.Descendants("Product").Count());
             Assert.Equal("SharedComputerLicensing", root.Element("Property")!.Attribute("Name")!.Value);
+            Assert.Equal("TRUE", root.Elements("Property")
+                .Single(p => p.Attribute("Name")!.Value == "PinIconsToTaskbar").Attribute("Value")!.Value);
             Assert.Equal("16.0.1.2", root.Element("Updates")!.Attribute("TargetVersion")!.Value);
         }
         finally

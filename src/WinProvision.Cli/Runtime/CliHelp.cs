@@ -107,7 +107,7 @@ public static class CliHelp
           winprovision office odt status|install [--json]
           winprovision office export-xml --product <id> --out <arquivo.xml> [opções]
           Opções: [--arch 64|32] [--channel <c>] [--lang pt-br,en-us,MatchOS] [--exclude <app1,app2>] [--remove-msi] [--no-updates]
-                  [--add-product <id1,id2>] [--version 16.0.x.y] [--migrate-arch] [--display none|full] [--force-shutdown]
+                  [--add-product <id1,id2>] [--version 16.0.x.y] [--migrate-arch] [--display none|full] [--force-shutdown] [--pin-taskbar]
                   [--logging standard|off] [--log-path <pasta>] [--shared-licensing] [--auto-activate]
                   [--update-path <caminho>] [--target-version 16.0.x.y]
           Produtos: O365ProPlusRetail, ProPlus2024Volume, ProPlus2021Volume, HomeBusiness2024Retail, VisioPro2024Volume, ProjectPro2024Volume.

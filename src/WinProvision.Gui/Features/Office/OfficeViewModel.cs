@@ -427,6 +427,9 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
     private bool _forceShutdown;
 
     [ObservableProperty]
+    private bool _pinTaskbarIcons;
+
+    [ObservableProperty]
     private bool _sharedLicensing;
 
     [ObservableProperty]
@@ -452,6 +455,8 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
     partial void OnDisplayLevelChanged(OfficeChoice? value) => SelectionChanged();
 
     partial void OnForceShutdownChanged(bool value) => SelectionChanged();
+
+    partial void OnPinTaskbarIconsChanged(bool value) => SelectionChanged();
 
     partial void OnSharedLicensingChanged(bool value) => SelectionChanged();
 
@@ -687,6 +692,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         UpdateTargetVersion = Optional(TargetVersion),
         DisplayLevel = DisplayLevel?.Value ?? "None",
         ForceAppShutdown = ForceShutdown,
+        PinIconsToTaskbar = PinTaskbarIcons,
         SharedComputerLicensing = SharedLicensing,
         AutoActivate = AutoActivate,
     };

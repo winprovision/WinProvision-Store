@@ -178,6 +178,18 @@ public sealed class OfficeViewModelTests
     }
 
     [Fact]
+    public void PinTaskbarChoiceReachesTheXml()
+    {
+        var vm = Create();
+        vm.SelectAllCommand.Execute(null);
+        Assert.Contains("Name=\"PinIconsToTaskbar\" Value=\"FALSE\"", vm.ConfigurationXml);
+
+        vm.PinTaskbarIcons = true;
+
+        Assert.Contains("Name=\"PinIconsToTaskbar\" Value=\"TRUE\"", vm.ConfigurationXml);
+    }
+
+    [Fact]
     public void PrimaryLanguageIsNotOfferedAsAdditional()
     {
         var vm = Create();

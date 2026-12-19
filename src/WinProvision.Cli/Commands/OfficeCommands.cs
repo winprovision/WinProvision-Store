@@ -88,6 +88,7 @@ internal sealed class OfficeCommands(CliContext context)
         MigrateArch = cli.Has("migrate-arch"),
         DisplayLevel = string.Equals(cli.Value("display"), "full", StringComparison.OrdinalIgnoreCase) ? "Full" : "None",
         ForceAppShutdown = cli.Has("force-shutdown"),
+        PinIconsToTaskbar = cli.Has("pin-taskbar"),
         LoggingLevel = cli.Value("logging") is { } level
             ? string.Equals(level, "off", StringComparison.OrdinalIgnoreCase) ? "Off" : "Standard"
             : null,

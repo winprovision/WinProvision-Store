@@ -54,7 +54,7 @@ public static class CliParser
         "exact", "versions", "json", "all", "include-unknown", "silent", "interactive", "force",
         "include-versions", "ignore-unavailable", "ignore-versions", "continue-on-error", "background",
         "check", "apply", "remove-msi", "no-updates",
-        "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate",
+        "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar",
     };
 
     private static readonly Dictionary<string, string[]> AllowedOptions = new(StringComparer.Ordinal)
@@ -80,7 +80,7 @@ public static class CliParser
         ["backup"] = ["name", "slot", "json"],
         ["lan"] = ["to", "from", "out", "dir", "port", "pin", "json"],
         ["office"] = ["product", "arch", "channel", "lang", "exclude", "remove-msi", "no-updates", "out", "odt-url", "odt-sha256", "json",
-            "config", "add-product", "version", "migrate-arch", "display", "force-shutdown", "logging", "log-path",
+            "config", "add-product", "version", "migrate-arch", "display", "force-shutdown", "pin-taskbar", "logging", "log-path",
             "shared-licensing", "auto-activate", "update-path", "target-version"],
         ["completion"] = [],
     };

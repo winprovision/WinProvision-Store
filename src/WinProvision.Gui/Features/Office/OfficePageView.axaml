@@ -283,6 +283,7 @@
                     <TextBlock Text="{t:Translate Display level}"/>
                     <ComboBox ItemsSource="{Binding DisplayLevels}" SelectedItem="{Binding DisplayLevel}" HorizontalAlignment="Stretch"/>
                     <CheckBox Content="{t:Translate Close running apps}" IsChecked="{Binding ForceShutdown}"/>
+                    <CheckBox Content="{t:Translate Pin icons to the taskbar}" IsChecked="{Binding PinTaskbarIcons}"/>
                     <CheckBox Content="{t:Translate Shared computer licensing}" IsChecked="{Binding SharedLicensing}"/>
                     <CheckBox Content="{t:Translate Activate automatically}" IsChecked="{Binding AutoActivate}"/>
                     <TextBlock Text="{t:Translate Product key (optional)}"/>
