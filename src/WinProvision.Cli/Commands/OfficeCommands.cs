@@ -47,18 +47,22 @@ internal sealed class OfficeCommands(CliContext context)
             return context.EmitOperation(cli, command, product, OperationResult.Ok($"Configuração gravada em '{path}'."));
         }
 
-        // O setup.exe roda elevado, então a origem do ODT e o SHA-256 são sempre explícitos.
+        // Origem explícita (modo pinado) vale por inteiro; sem nenhuma, o ODT é localizado ou instalado pelo WinGet.
         var url = cli.Value("odt-url") ?? Environment.GetEnvironmentVariable("WINPROVISION_ODT_URL");
         var sha256 = cli.Value("odt-sha256") ?? Environment.GetEnvironmentVariable("WINPROVISION_ODT_SHA256");
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var toolUrl) || string.IsNullOrWhiteSpace(sha256))
-            return context.EmitOperation(cli, command, product, OperationResult.Fail(OperationErrorCode.InvalidArgument,
-                "Informe o Office Deployment Tool: --odt-url <https> e --odt-sha256 <hash>, ou WINPROVISION_ODT_URL e WINPROVISION_ODT_SHA256."));
+        OfficeDeploymentToolSource? tool = null;
+        if (!string.IsNullOrWhiteSpace(url) || !string.IsNullOrWhiteSpace(sha256))
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var toolUrl) || string.IsNullOrWhiteSpace(sha256))
+                return context.EmitOperation(cli, command, product, OperationResult.Fail(OperationErrorCode.InvalidArgument,
+                    "Origem do ODT incompleta: informe --odt-url <https> junto de --odt-sha256 <hash> (ou WINPROVISION_ODT_URL e WINPROVISION_ODT_SHA256)."));
+            tool = new OfficeDeploymentToolSource(toolUrl, sha256.Trim());
+        }
 
         if (services.Provisioning is not { } provisioning)
             return context.EmitOperation(cli, command, product,
                 OperationResult.Fail(OperationErrorCode.NotSupported, "O motor do Office não está disponível."));
 
-        var tool = new OfficeDeploymentToolSource(toolUrl, sha256.Trim());
         var result = cli.Subcommand == "download"
             ? await provisioning.DownloadOfficeAsync(tool, plan, Path.GetFullPath(cli.Value("out")!), context.ProgressFor(cli), ct)
             : await provisioning.InstallOfficeAsync(tool, plan, context.ProgressFor(cli), ct);

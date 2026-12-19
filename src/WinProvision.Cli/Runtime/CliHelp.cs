@@ -106,7 +106,7 @@ public static class CliHelp
           Opções: [--arch 64|32] [--channel <c>] [--lang pt-br,en-us,MatchOS] [--exclude <app1,app2>] [--remove-msi] [--no-updates]
           Produtos: O365ProPlusRetail, ProPlus2024Volume, ProPlus2021Volume, HomeBusiness2024Retail, VisioPro2024Volume, ProjectPro2024Volume.
           Apps: Word, Excel, PowerPoint, Outlook, OneNote, Access, Publisher, Teams, OneDrive.
-          install e download exigem --odt-url <https> --odt-sha256 <hash> (ou WINPROVISION_ODT_URL e WINPROVISION_ODT_SHA256).
+          install e download usam o ODT instalado (ou o instalam pelo WinGet); --odt-url <https> --odt-sha256 <hash> (ou as variáveis WINPROVISION_ODT_*) fixa a origem.
 
         Diagnóstico e motores:
           winprovision doctor [--json]

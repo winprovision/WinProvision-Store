@@ -46,7 +46,8 @@ public sealed class ProvisioningOrchestrator(
     OfficeInstaller office,
     IRegistryService registry,
     ProvisioningPaths? paths = null,
-    IProfilePackageApplier? packages = null)
+    IProfilePackageApplier? packages = null,
+    IOdtProvisioner? odt = null)
 {
     private readonly SystemTweakEngine _tweaks = tweaks ?? throw new ArgumentNullException(nameof(tweaks));
     private readonly AppxCleanupService _appx = appx ?? throw new ArgumentNullException(nameof(appx));
@@ -58,9 +59,18 @@ public sealed class ProvisioningOrchestrator(
     /// <summary>The Click-to-Run Office on this machine, or <c>null</c>. Read-only.</summary>
     public OfficeInstallation? DetectOffice() => new OfficeInventory(_registry).Read();
 
+    /// <summary>The ODT found on this machine, or <c>null</c>. Read-only.</summary>
+    public OdtInstallation? LocateOdt() => odt?.Locate();
+
+    /// <summary>Returns the present ODT or installs it (<c>winprovision office odt install</c>).</summary>
+    public Task<OperationResult<OdtInstallation>> ProvisionOdtAsync(
+        IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        odt?.ProvisionAsync(progress, cancellationToken)
+        ?? Task.FromResult(OperationResults.Fail<OdtInstallation>(OperationErrorCode.NotSupported, "O provisionamento do ODT não está disponível."));
+
     /// <summary>Installs Office outside a profile (<c>winprovision office install</c>).</summary>
     public Task<OperationResult> InstallOfficeAsync(
-        OfficeDeploymentToolSource tool,
+        OfficeDeploymentToolSource? tool,
         OfficeDeploymentPlan plan,
         IProgress<OperationProgress>? progress = null,
         CancellationToken cancellationToken = default) =>
@@ -68,7 +78,7 @@ public sealed class ProvisioningOrchestrator(
 
     /// <summary>Builds the offline cache (<c>winprovision office download</c>).</summary>
     public Task<OperationResult> DownloadOfficeAsync(
-        OfficeDeploymentToolSource tool,
+        OfficeDeploymentToolSource? tool,
         OfficeDeploymentPlan plan,
         string outputDirectory,
         IProgress<OperationProgress>? progress = null,
@@ -284,7 +294,7 @@ internal sealed record ImmediateWork(
 
 internal sealed record AppxRequest(AppxRemovalScope Scope, List<string> Packages);
 
-internal sealed record OfficeRequest(OfficeDeploymentToolSource Tool, OfficeDeploymentPlan Plan);
+internal sealed record OfficeRequest(OfficeDeploymentToolSource? Tool, OfficeDeploymentPlan Plan);
 
 /// <summary>Immediate work, the user-scoped remainder to defer, and how many items the phase cannot apply.</summary>
 internal sealed record RoutedProfile(ImmediateWork Immediate, ProvisioningProfile DeferredProfile, int IgnoredCount);
@@ -413,7 +423,10 @@ internal static class ProvisioningRouting
 
     private static OfficeRequest ToOfficeRequest(ProfileOffice office)
     {
-        var tool = new OfficeDeploymentToolSource(new Uri(office.OdtUrl, UriKind.Absolute), office.OdtSha256);
+        // Sem origem no perfil, o instalador localiza ou instala o ODT.
+        var tool = string.IsNullOrWhiteSpace(office.OdtUrl)
+            ? null
+            : new OfficeDeploymentToolSource(new Uri(office.OdtUrl, UriKind.Absolute), office.OdtSha256 ?? "");
         var plan = new OfficeDeploymentPlan(
             office.ProductId,
             office.Languages ?? new List<string> { "pt-br" },

@@ -1,3 +1,4 @@
+using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Diagnostics;
 using WinProvision.Core.Diagnostics;
 using WinProvision.Core.Download;
@@ -189,13 +190,20 @@ public static class CliComposition
             async token => (await settings.LoadAsync(token).ConfigureAwait(false)).Value?.InstallOptions ?? new InstallOptionsSettings());
 
         var engines = new ProviderEngines(registry, winGet, store, chocolatey, windowsPowerShell, powerShell7);
+        // ODT: localizado em disco ou instalado pelo mesmo caminho de pacotes dos perfis.
+        var packageApplier = new ProfilePackageApplier(packages);
+        var odt = new OdtProvisioner(
+            (progress, ct) => packageApplier.InstallAsync(
+                new PackageApplyItem("winget", OdtProvisioner.PackageId, null, PackageScope.Machine), progress, ct),
+            toolsRoot);
         var provisioning = new ProvisioningOrchestrator(
             new SystemTweakEngine(registryService),
             new AppxCleanupService(processRunner),
-            new OfficeInstaller(downloads, processRunner, elevation: elevationModule.Elevation),
+            new OfficeInstaller(downloads, processRunner, elevation: elevationModule.Elevation, provisioner: odt),
             registryService,
             paths: null,
-            packages: new ProfilePackageApplier(packages));
+            packages: packageApplier,
+            odt: odt);
 
         var logs = new LogReaderService(logDirectory);
         var diagnostics = new DiagnosticsBundleExporter(logDirectory, toolsRoot);

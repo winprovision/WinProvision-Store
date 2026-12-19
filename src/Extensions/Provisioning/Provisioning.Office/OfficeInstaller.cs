@@ -125,7 +125,8 @@ public sealed class OfficeInstaller(
     IDownloadService downloads,
     IProcessRunner processRunner,
     string? workRootDirectory = null,
-    IElevationService? elevation = null)
+    IElevationService? elevation = null,
+    IOdtProvisioner? provisioner = null)
 {
     private static readonly TimeSpan InstallTimeout = TimeSpan.FromHours(2);
     private static readonly TimeSpan ExtractTimeout = TimeSpan.FromMinutes(5);
@@ -135,7 +136,7 @@ public sealed class OfficeInstaller(
     private readonly string _workRoot = workRootDirectory ?? Path.GetTempPath();
 
     public Task<OperationResult> InstallAsync(
-        OfficeDeploymentToolSource tool,
+        OfficeDeploymentToolSource? tool,
         OfficeDeploymentPlan plan,
         IProgress<OperationProgress>? progress = null,
         CancellationToken cancellationToken = default) =>
@@ -143,7 +144,7 @@ public sealed class OfficeInstaller(
 
     /// <summary>Downloads the Office installation files into <paramref name="outputDirectory"/> without installing.</summary>
     public async Task<OperationResult> DownloadAsync(
-        OfficeDeploymentToolSource tool,
+        OfficeDeploymentToolSource? tool,
         OfficeDeploymentPlan plan,
         string outputDirectory,
         IProgress<OperationProgress>? progress = null,
@@ -156,18 +157,20 @@ public sealed class OfficeInstaller(
     }
 
     private async Task<OperationResult> RunAsync(
-        OfficeDeploymentToolSource tool,
+        OfficeDeploymentToolSource? tool,
         OfficeDeploymentPlan plan,
         string? cacheDirectory,
         IProgress<OperationProgress>? progress,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(tool);
         ArgumentNullException.ThrowIfNull(plan);
 
-        if (tool.Url is null || !tool.Url.IsAbsoluteUri || tool.Url.Scheme != Uri.UriSchemeHttps)
+        if (tool is null && provisioner is null)
+            return OperationResult.Fail(OperationErrorCode.ProviderUnavailable,
+                "Office Deployment Tool não informado: use --odt-url e --odt-sha256.");
+        if (tool is not null && (tool.Url is null || !tool.Url.IsAbsoluteUri || tool.Url.Scheme != Uri.UriSchemeHttps))
             return OperationResult.Fail(OperationErrorCode.InvalidArgument, "O ODT deve ser baixado por HTTPS.");
-        if (!IsSha256(tool.Sha256))
+        if (tool is not null && !IsSha256(tool.Sha256))
             return OperationResult.Fail(OperationErrorCode.InvalidArgument, "SHA-256 do ODT ausente ou inválido.");
 
         var config = OfficeConfigurationBuilder.Build(plan, cacheDirectory);
@@ -191,35 +194,18 @@ public sealed class OfficeInstaller(
             }
 
             var configPath = Path.Combine(workDir, "configuration.xml");
-            var odtExe = Path.Combine(workDir, "officedeploymenttool.exe");
-            var extractDir = Path.Combine(workDir, "odt");
-
             await File.WriteAllTextAsync(configPath, config.Value, cancellationToken).ConfigureAwait(false);
 
-            progress?.Report(new OperationProgress("office-download", Message: "Baixando o Office Deployment Tool."));
-            var download = await _downloads.DownloadAsync(
-                    new DownloadRequest(tool.Url, odtExe, tool.Sha256.ToLowerInvariant()),
-                    progress,
-                    cancellationToken)
-                .ConfigureAwait(false);
-            if (!download.IsSuccess)
-                return download;
-
-            progress?.Report(new OperationProgress("office-extract", Message: "Extraindo o ODT."));
-            var extract = await RunElevatedAsync(
-                    odtExe, [$"/extract:{extractDir}", "/quiet"], ExtractTimeout, cancellationToken)
-                .ConfigureAwait(false);
-            if (extract.Value is null)
-                return OperationResult.Fail(extract.ErrorCode, extract.Message ?? "Elevação exigida.");
-            if (extract.Value.TimedOut || extract.Value.ExitCode != 0)
-                return Native(extract.Value, "Falha ao extrair o ODT.");
+            var setupPath = await ResolveSetupAsync(tool, workDir, progress, cancellationToken).ConfigureAwait(false);
+            if (setupPath.Value is null)
+                return OperationResult.Fail(setupPath.ErrorCode, setupPath.Message ?? "Office Deployment Tool indisponível.");
 
             var downloading = cacheDirectory is not null;
             progress?.Report(downloading
                 ? new OperationProgress("office-cache", Message: "Baixando os arquivos do Office.")
                 : new OperationProgress("office-install", Message: "Instalando o Office (silencioso)."));
             var setup = await RunElevatedAsync(
-                    Path.Combine(extractDir, "setup.exe"), [downloading ? "/download" : "/configure", configPath], InstallTimeout, cancellationToken)
+                    setupPath.Value, [downloading ? "/download" : "/configure", configPath], InstallTimeout, cancellationToken)
                 .ConfigureAwait(false);
             if (setup.Value is null)
                 return OperationResult.Fail(setup.ErrorCode, setup.Message ?? "Elevação exigida.");
@@ -234,6 +220,42 @@ public sealed class OfficeInstaller(
         {
             TryDeleteDirectory(workDir);
         }
+    }
+
+    /// <summary>Com origem explícita: baixa, confere o SHA-256 e extrai. Sem ela: usa o ODT localizado ou instalado.</summary>
+    private async Task<OperationResult<string>> ResolveSetupAsync(
+        OfficeDeploymentToolSource? tool, string workDir, IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
+    {
+        if (tool is null)
+        {
+            var provisioned = await provisioner!.ProvisionAsync(progress, cancellationToken).ConfigureAwait(false);
+            return provisioned.Value is { } odt
+                ? OperationResults.Ok(odt.SetupPath)
+                : OperationResults.Fail<string>(provisioned.ErrorCode, provisioned.Message ?? "Office Deployment Tool indisponível.");
+        }
+
+        var odtExe = Path.Combine(workDir, "officedeploymenttool.exe");
+        var extractDir = Path.Combine(workDir, "odt");
+
+        progress?.Report(new OperationProgress("office-download", Message: "Baixando o Office Deployment Tool."));
+        var download = await _downloads.DownloadAsync(
+                new DownloadRequest(tool.Url, odtExe, tool.Sha256.ToLowerInvariant()), progress, cancellationToken)
+            .ConfigureAwait(false);
+        if (!download.IsSuccess)
+            return OperationResults.Fail<string>(download.ErrorCode, download.Message ?? "Falha ao baixar o ODT.");
+
+        progress?.Report(new OperationProgress("office-extract", Message: "Extraindo o ODT."));
+        var extract = await RunElevatedAsync(odtExe, [$"/extract:{extractDir}", "/quiet"], ExtractTimeout, cancellationToken)
+            .ConfigureAwait(false);
+        if (extract.Value is null)
+            return OperationResults.Fail<string>(extract.ErrorCode, extract.Message ?? "Elevação exigida.");
+        if (extract.Value.TimedOut || extract.Value.ExitCode != 0)
+        {
+            var failure = Native(extract.Value, "Falha ao extrair o ODT.");
+            return OperationResults.Fail<string>(failure.ErrorCode, failure.Message!);
+        }
+
+        return OperationResults.Ok(Path.Combine(extractDir, "setup.exe"));
     }
 
     private async Task<OperationResult<ProcessRunResult>> RunElevatedAsync(

@@ -1,3 +1,4 @@
+using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Auth;
 using WinProvision.Contracts.Gist;
 using WinProvision.Contracts.Diagnostics;
@@ -224,13 +225,20 @@ public static class GuiComposition
 
         var engines = new EngineManagement(registry, winGet, store, chocolatey, windowsPowerShell, powerShell7);
 
+        // ODT: localizado em disco ou instalado pelo mesmo caminho de pacotes dos perfis.
+        var packageApplier = new ProfilePackageApplier(packages);
+        var odt = new OdtProvisioner(
+            (progress, ct) => packageApplier.InstallAsync(
+                new PackageApplyItem("winget", OdtProvisioner.PackageId, null, PackageScope.Machine), progress, ct),
+            toolsRoot);
         var provisioning = new ProvisioningOrchestrator(
             new SystemTweakEngine(registryService),
             new AppxCleanupService(processRunner),
-            new OfficeInstaller(downloads, processRunner, elevation: elevation),
+            new OfficeInstaller(downloads, processRunner, elevation: elevation, provisioner: odt),
             registryService,
             paths: null,
-            packages: new ProfilePackageApplier(packages));
+            packages: packageApplier,
+            odt: odt);
 
         // LAN (BLOCO-35): descoberta, serve e envio/recebimento usando as mesmas pastas da CLI.
         var lanIdentity = LanNodeIdentity.CreateSecure(Environment.MachineName, "WinProvision",
