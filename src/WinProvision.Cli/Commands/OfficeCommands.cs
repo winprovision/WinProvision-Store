@@ -1,3 +1,4 @@
+using WinProvision.Cli.Output;
 using WinProvision.Cli.Parsing;
 using WinProvision.Contracts.Operations;
 using WinProvision.Providers.Provisioning.Office;
@@ -11,22 +12,20 @@ internal sealed class OfficeCommands(CliContext context)
 {
     private readonly CliServices services = context.Services;
 
-    /// <summary><c>winprovision office install|download|export-xml</c> (BLOCO-85).</summary>
+    /// <summary><c>winprovision office install|download|export-xml|odt</c>.</summary>
     public async Task<int> OfficeAsync(CliArguments cli, CancellationToken ct)
     {
         var command = $"office {cli.Subcommand}";
-        var product = cli.Value("product")!;
-        var plan = new OfficeDeploymentPlan(
-            product,
-            cli.Value("lang") is { } languages ? CliParser.SplitList(languages) : ["pt-br"],
-            cli.Value("exclude") is { } excluded ? CliParser.SplitList(excluded) : [],
-            cli.Value("channel") ?? OfficeCatalog.DefaultChannel(product),
-            cli.Value("arch") ?? "64",
-            RemoveMsi: cli.Has("remove-msi"),
-            UpdatesEnabled: !cli.Has("no-updates"));
+        if (cli.Subcommand is "odt status" or "odt install")
+            return await OdtAsync(cli, command, ct);
 
-        // Valida o plano antes de qualquer download; é também o conteúdo do export-xml.
-        var xml = OfficeConfigurationBuilder.Build(plan);
+        var configPath = cli.Value("config") is { } file ? Path.GetFullPath(file) : null;
+        var outputPath = cli.Value("out") is { } output ? Path.GetFullPath(output) : null;
+        var product = cli.Value("product") ?? Path.GetFileName(configPath)!;
+
+        // Valida antes de qualquer download; o XML do plano é também o conteúdo do export-xml.
+        OfficeDeploymentPlan? plan = configPath is null ? PlanFrom(cli, product) : null;
+        var xml = plan is null ? OfficeConfigurationBuilder.Load(configPath!) : OfficeConfigurationBuilder.Build(plan);
         if (!xml.IsSuccess || xml.Value is null)
             return context.EmitOperation(cli, command, product, OperationResult.Fail(xml.ErrorCode, xml.Message ?? "Configuração do Office inválida."));
 
@@ -60,12 +59,73 @@ internal sealed class OfficeCommands(CliContext context)
         }
 
         if (services.Provisioning is not { } provisioning)
-            return context.EmitOperation(cli, command, product,
-                OperationResult.Fail(OperationErrorCode.NotSupported, "O motor do Office não está disponível."));
+            return Unavailable(cli, command, product);
 
-        var result = cli.Subcommand == "download"
-            ? await provisioning.DownloadOfficeAsync(tool, plan, Path.GetFullPath(cli.Value("out")!), context.ProgressFor(cli), ct)
-            : await provisioning.InstallOfficeAsync(tool, plan, context.ProgressFor(cli), ct);
+        var progress = context.ProgressFor(cli);
+        var result = (cli.Subcommand, plan) switch
+        {
+            ("download", null) => await provisioning.DownloadOfficeFromConfigAsync(tool, configPath!, outputPath, progress, ct),
+            ("download", _) => await provisioning.DownloadOfficeAsync(tool, plan, outputPath!, progress, ct),
+            (_, null) => await provisioning.InstallOfficeFromConfigAsync(tool, configPath!, progress, ct),
+            _ => await provisioning.InstallOfficeAsync(tool, plan, progress, ct),
+        };
         return context.EmitOperation(cli, command, product, result);
     }
+
+    private static OfficeDeploymentPlan PlanFrom(CliArguments cli, string product) => new(
+        product,
+        cli.Value("lang") is { } languages ? CliParser.SplitList(languages) : ["pt-br"],
+        cli.Value("exclude") is { } excluded ? CliParser.SplitList(excluded) : [],
+        cli.Value("channel") ?? OfficeCatalog.DefaultChannel(product),
+        cli.Value("arch") ?? "64",
+        RemoveMsi: cli.Has("remove-msi"),
+        UpdatesEnabled: !cli.Has("no-updates"))
+    {
+        AdditionalProducts = cli.Value("add-product") is { } extra
+            ? [.. CliParser.SplitList(extra).Select(id => new OfficeProduct(id))]
+            : [],
+        Version = cli.Value("version"),
+        MigrateArch = cli.Has("migrate-arch"),
+        DisplayLevel = string.Equals(cli.Value("display"), "full", StringComparison.OrdinalIgnoreCase) ? "Full" : "None",
+        ForceAppShutdown = cli.Has("force-shutdown"),
+        LoggingLevel = cli.Value("logging") is { } level
+            ? string.Equals(level, "off", StringComparison.OrdinalIgnoreCase) ? "Off" : "Standard"
+            : null,
+        LoggingPath = cli.Value("log-path"),
+        SharedComputerLicensing = cli.Has("shared-licensing"),
+        AutoActivate = cli.Has("auto-activate"),
+        UpdatePath = cli.Value("update-path"),
+        UpdateTargetVersion = cli.Value("target-version"),
+    };
+
+    private async Task<int> OdtAsync(CliArguments cli, string command, CancellationToken ct)
+    {
+        const string subject = OdtProvisioner.PackageId;
+        if (services.Provisioning is not { } provisioning)
+            return Unavailable(cli, command, subject);
+
+        OdtInstallation? odt;
+        if (cli.Subcommand == "odt install")
+        {
+            var provisioned = await provisioning.ProvisionOdtAsync(context.ProgressFor(cli), ct);
+            if (provisioned.Value is null)
+                return context.EmitOperation(cli, command, subject,
+                    OperationResult.Fail(provisioned.ErrorCode, provisioned.Message ?? "Office Deployment Tool indisponível."));
+            odt = provisioned.Value;
+        }
+        else
+        {
+            odt = provisioning.LocateOdt();
+        }
+
+        var message = odt is null
+            ? "Office Deployment Tool não encontrado. Use 'winprovision office odt install'."
+            : $"Office Deployment Tool disponível em '{odt.SetupPath}' (origem: {(odt.Origin == OdtOrigin.WinGet ? "WinGet" : "Tools")}).";
+        var item = new CliItem("check", "office", subject, "Office Deployment Tool", null, null,
+            odt is null ? "missing" : "available", odt?.SetupPath);
+        return context.Emit(cli, command, ExitCodes.Success, "Succeeded", message, [item]);
+    }
+
+    private int Unavailable(CliArguments cli, string command, string subject) => context.EmitOperation(cli, command, subject,
+        OperationResult.Fail(OperationErrorCode.NotSupported, "O motor do Office não está disponível."));
 }

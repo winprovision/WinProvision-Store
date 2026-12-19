@@ -46,6 +46,7 @@ public static class CliParser
         "source", "query", "limit", "version", "scope", "override", "provider", "name", "url", "phase", "level", "lines",
         "interval", "file", "to", "from", "out", "dir", "port", "pin",
         "product", "arch", "channel", "lang", "exclude", "odt-url", "odt-sha256", "slot",
+        "config", "add-product", "display", "logging", "log-path", "update-path", "target-version",
     };
 
     private static readonly HashSet<string> FlagOptions = new(StringComparer.Ordinal)
@@ -53,6 +54,7 @@ public static class CliParser
         "exact", "versions", "json", "all", "include-unknown", "silent", "interactive", "force",
         "include-versions", "ignore-unavailable", "ignore-versions", "continue-on-error", "background",
         "check", "apply", "remove-msi", "no-updates",
+        "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate",
     };
 
     private static readonly Dictionary<string, string[]> AllowedOptions = new(StringComparer.Ordinal)
@@ -77,7 +79,9 @@ public static class CliParser
         ["self-update"] = ["check", "apply", "json"],
         ["backup"] = ["name", "slot", "json"],
         ["lan"] = ["to", "from", "out", "dir", "port", "pin", "json"],
-        ["office"] = ["product", "arch", "channel", "lang", "exclude", "remove-msi", "no-updates", "out", "odt-url", "odt-sha256", "json"],
+        ["office"] = ["product", "arch", "channel", "lang", "exclude", "remove-msi", "no-updates", "out", "odt-url", "odt-sha256", "json",
+            "config", "add-product", "version", "migrate-arch", "display", "force-shutdown", "logging", "log-path",
+            "shared-licensing", "auto-activate", "update-path", "target-version"],
         ["completion"] = [],
     };
 
@@ -106,7 +110,8 @@ public static class CliParser
         ["backup local"] = LocalBackupActions,
         ["backup gist"] = GistBackupActions,
         ["lan"] = ["peers", "serve", "send", "pull"],
-        ["office"] = ["install", "download", "export-xml"],
+        ["office"] = ["install", "download", "export-xml", "odt"],
+        ["office odt"] = ["status", "install"],
         ["bootstrap"] = BootstrapTargets,
         ["completion"] = ["powershell"],
     };
@@ -121,6 +126,8 @@ public static class CliParser
         ["--phase"] = PhaseValues,
         ["--level"] = LogLevelValues,
         ["--arch"] = ["64", "32"],
+        ["--display"] = ["none", "full"],
+        ["--logging"] = ["standard", "off"],
     };
 
     internal static IReadOnlyDictionary<string, string[]> VerbOptions => AllowedOptions;
@@ -416,32 +423,16 @@ public static class CliParser
         if (verb == "office")
         {
             if (rest.Count == 0)
-                throw new CliUsageException("informe a ação do Office: install, download ou export-xml.");
+                throw new CliUsageException("informe a ação do Office: install, download, export-xml ou odt.");
 
             subcommand = rest[0];
             rest.RemoveAt(0);
-            if (subcommand is not ("install" or "download" or "export-xml"))
-                throw new CliUsageException($"ação do Office desconhecida: '{subcommand}'. Use install, download ou export-xml.");
-
-            Exactly($"office {subcommand}", rest, 0, string.Empty);
-
-            if (!options.ContainsKey("product"))
-                throw new CliUsageException($"'office {subcommand}' exige --product <id>.");
-
-            if (subcommand == "install" && options.ContainsKey("out"))
-                throw new CliUsageException("--out não se aplica a 'office install'.");
-
-            if (subcommand != "install" && !options.ContainsKey("out"))
-                throw new CliUsageException($"'office {subcommand}' exige --out.");
-
-            if (subcommand == "export-xml" && (options.ContainsKey("odt-url") || options.ContainsKey("odt-sha256")))
-                throw new CliUsageException("'office export-xml' não baixa o ODT: remova --odt-url e --odt-sha256.");
-
-            if (options.TryGetValue("arch", out var arch))
-                RequireOneOf("--arch", arch, ["64", "32"]);
-
-            RequireList(options, "lang", OfficeCatalog.Languages, strict: false);
-            RequireList(options, "exclude", OfficeCatalog.Apps, strict: true);
+            if (subcommand == "odt")
+                subcommand = ParseOfficeOdt(rest, options);
+            else if (subcommand is "install" or "download" or "export-xml")
+                ValidateOfficeDeployment(subcommand, rest, options);
+            else
+                throw new CliUsageException($"ação do Office desconhecida: '{subcommand}'. Use install, download, export-xml ou odt.");
         }
 
         if (verb == "completion")
@@ -465,6 +456,61 @@ public static class CliParser
             ValidateArity(verb, rest, options);
 
         return new CliArguments(verb, subcommand, rest.AsReadOnly(), options);
+    }
+
+    private static string ParseOfficeOdt(List<string> rest, Dictionary<string, string?> options)
+    {
+        if (rest.Count == 0 || rest[0] is not ("status" or "install"))
+            throw new CliUsageException("informe a ação do ODT: office odt status|install.");
+
+        var subcommand = $"odt {rest[0]}";
+        rest.RemoveAt(0);
+        Exactly($"office {subcommand}", rest, 0, string.Empty);
+        if (options.Keys.FirstOrDefault(key => key != "json") is { } extra)
+            throw new CliUsageException($"a opção --{extra} não se aplica a 'office {subcommand}'.");
+
+        return subcommand;
+    }
+
+    private static void ValidateOfficeDeployment(string subcommand, List<string> rest, Dictionary<string, string?> options)
+    {
+        Exactly($"office {subcommand}", rest, 0, string.Empty);
+
+        if (options.ContainsKey("config"))
+        {
+            if (subcommand == "export-xml")
+                throw new CliUsageException("--config não se aplica a 'office export-xml'.");
+
+            // O XML pronto descreve tudo: misturá-lo com opções de plano seria ambíguo.
+            if (options.Keys.FirstOrDefault(key => key is not ("config" or "out" or "odt-url" or "odt-sha256" or "json")) is { } extra)
+                throw new CliUsageException($"--config não pode ser combinado com --{extra}.");
+        }
+        else if (!options.ContainsKey("product"))
+        {
+            throw new CliUsageException($"'office {subcommand}' exige --product <id> ou --config <arquivo.xml>.");
+        }
+
+        if (subcommand == "install" && options.ContainsKey("out"))
+            throw new CliUsageException("--out não se aplica a 'office install'.");
+
+        if (subcommand != "install" && !options.ContainsKey("out") && !options.ContainsKey("config"))
+            throw new CliUsageException($"'office {subcommand}' exige --out.");
+
+        if (subcommand == "export-xml" && (options.ContainsKey("odt-url") || options.ContainsKey("odt-sha256")))
+            throw new CliUsageException("'office export-xml' não baixa o ODT: remova --odt-url e --odt-sha256.");
+
+        if (options.TryGetValue("arch", out var arch))
+            RequireOneOf("--arch", arch, ["64", "32"]);
+        if (options.TryGetValue("display", out var display))
+            RequireOneOf("--display", display?.ToLowerInvariant(), ["none", "full"]);
+        if (options.TryGetValue("logging", out var logging))
+            RequireOneOf("--logging", logging?.ToLowerInvariant(), ["standard", "off"]);
+        if (options.ContainsKey("log-path") && !options.ContainsKey("logging"))
+            throw new CliUsageException("--log-path exige --logging.");
+
+        RequireList(options, "lang", OfficeCatalog.Languages, strict: false);
+        RequireList(options, "exclude", OfficeCatalog.Apps, strict: true);
+        RequireList(options, "add-product", [], strict: false);
     }
 
     /// <summary>Verbo canônico da linha de comando, ou <c>null</c> se o token não for um verbo conhecido.</summary>

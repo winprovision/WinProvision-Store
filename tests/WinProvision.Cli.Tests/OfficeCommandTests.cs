@@ -25,6 +25,53 @@ public sealed class OfficeCommandTests
     }
 
     [Theory]
+    [InlineData("office odt status --json", "odt status")]
+    [InlineData("office odt install", "odt install")]
+    [InlineData("office install --config a.xml", "install")]
+    [InlineData("office download --config a.xml", "download")]
+    [InlineData("office install --product X --version 16.0.1.2 --migrate-arch --display full --force-shutdown --logging standard", "install")]
+    public void ParsesNewForms(string line, string subcommand)
+    {
+        Assert.Equal(subcommand, CliParser.Parse(line.Split(' ')).Subcommand);
+    }
+
+    [Fact]
+    public async Task ExportXmlCarriesTheNewOptions()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"office-{Guid.NewGuid():N}.xml");
+        try
+        {
+            var code = await Run(["office", "export-xml", "--product", "O365ProPlusRetail", "--add-product", "VisioPro2024Volume",
+                "--shared-licensing", "--target-version", "16.0.1.2", "--out", path], new StringWriter());
+
+            Assert.Equal(ExitCodes.Success, code);
+            var root = XDocument.Load(path).Root!;
+            Assert.Equal(2, root.Descendants("Product").Count());
+            Assert.Equal("SharedComputerLicensing", root.Element("Property")!.Attribute("Name")!.Value);
+            Assert.Equal("16.0.1.2", root.Element("Updates")!.Attribute("TargetVersion")!.Value);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task MissingConfigFileIsAUsageError()
+    {
+        var code = await Run(["office", "install", "--config", "nao-existe.xml"], new StringWriter());
+
+        Assert.Equal(ExitCodes.Usage, code);
+    }
+
+    [Theory]
+    [InlineData("office odt")]
+    [InlineData("office odt remove")]
+    [InlineData("office odt status --product X")]
+    [InlineData("office install --config a.xml --product X")]
+    [InlineData("office export-xml --config a.xml --out b.xml")]
+    [InlineData("office install --product X --display basic")]
+    [InlineData("office install --product X --log-path c:\\logs")]
     [InlineData("office")]
     [InlineData("office repair --product X")]
     [InlineData("office install")]

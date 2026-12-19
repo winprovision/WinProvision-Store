@@ -101,9 +101,15 @@ public static class CliHelp
 
         Office (Office Deployment Tool oficial da Microsoft):
           winprovision office install --product <id> [opções] [--json]
+          winprovision office install --config <arquivo.xml> [--json]
           winprovision office download --product <id> --out <pasta> [opções] [--json]
+          winprovision office download --config <arquivo.xml> [--out <pasta>] [--json]
+          winprovision office odt status|install [--json]
           winprovision office export-xml --product <id> --out <arquivo.xml> [opções]
           Opções: [--arch 64|32] [--channel <c>] [--lang pt-br,en-us,MatchOS] [--exclude <app1,app2>] [--remove-msi] [--no-updates]
+                  [--add-product <id1,id2>] [--version 16.0.x.y] [--migrate-arch] [--display none|full] [--force-shutdown]
+                  [--logging standard|off] [--log-path <pasta>] [--shared-licensing] [--auto-activate]
+                  [--update-path <caminho>] [--target-version 16.0.x.y]
           Produtos: O365ProPlusRetail, ProPlus2024Volume, ProPlus2021Volume, HomeBusiness2024Retail, VisioPro2024Volume, ProjectPro2024Volume.
           Apps: Word, Excel, PowerPoint, Outlook, OneNote, Access, Publisher, Teams, OneDrive.
           install e download usam o ODT instalado (ou o instalam pelo WinGet); --odt-url <https> --odt-sha256 <hash> (ou as variáveis WINPROVISION_ODT_*) fixa a origem.
