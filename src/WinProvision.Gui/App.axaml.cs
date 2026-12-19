@@ -347,7 +347,8 @@ public partial class App : Application
                     services.Provisioning.DetectOffice,
                     (tool, plan, folder, progress, ct) => services.Provisioning.DownloadOfficeAsync(tool, plan, folder, progress, ct),
                     services.Provisioning.LocateOdt,
-                    (progress, ct) => services.Provisioning.ProvisionOdtAsync(progress, ct)),
+                    (progress, ct) => services.Provisioning.ProvisionOdtAsync(progress, ct),
+                    (aggressive, progress, ct) => services.Provisioning.UninstallOfficeAsync(aggressive, progress, ct)),
                 services.Settings,
                 Environment.GetEnvironmentVariable("WINPROVISION_ODT_URL"),
                 Environment.GetEnvironmentVariable("WINPROVISION_ODT_SHA256"));

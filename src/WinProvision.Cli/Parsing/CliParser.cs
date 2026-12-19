@@ -54,7 +54,7 @@ public static class CliParser
         "exact", "versions", "json", "all", "include-unknown", "silent", "interactive", "force",
         "include-versions", "ignore-unavailable", "ignore-versions", "continue-on-error", "background",
         "check", "apply", "remove-msi", "no-updates",
-        "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar",
+        "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive",
     };
 
     private static readonly Dictionary<string, string[]> AllowedOptions = new(StringComparer.Ordinal)
@@ -81,7 +81,7 @@ public static class CliParser
         ["lan"] = ["to", "from", "out", "dir", "port", "pin", "json"],
         ["office"] = ["product", "arch", "channel", "lang", "exclude", "remove-msi", "no-updates", "out", "odt-url", "odt-sha256", "json",
             "config", "add-product", "version", "migrate-arch", "display", "force-shutdown", "pin-taskbar", "logging", "log-path",
-            "shared-licensing", "auto-activate", "update-path", "target-version"],
+            "shared-licensing", "auto-activate", "update-path", "target-version", "aggressive"],
         ["completion"] = [],
     };
 
@@ -110,7 +110,7 @@ public static class CliParser
         ["backup local"] = LocalBackupActions,
         ["backup gist"] = GistBackupActions,
         ["lan"] = ["peers", "serve", "send", "pull"],
-        ["office"] = ["install", "download", "export-xml", "odt"],
+        ["office"] = ["install", "download", "export-xml", "odt", "uninstall"],
         ["office odt"] = ["status", "install"],
         ["bootstrap"] = BootstrapTargets,
         ["completion"] = ["powershell"],
@@ -423,16 +423,18 @@ public static class CliParser
         if (verb == "office")
         {
             if (rest.Count == 0)
-                throw new CliUsageException("informe a ação do Office: install, download, export-xml ou odt.");
+                throw new CliUsageException("informe a ação do Office: install, download, export-xml, uninstall ou odt.");
 
             subcommand = rest[0];
             rest.RemoveAt(0);
             if (subcommand == "odt")
                 subcommand = ParseOfficeOdt(rest, options);
+            else if (subcommand == "uninstall")
+                ValidateOfficeUninstall(rest, options);
             else if (subcommand is "install" or "download" or "export-xml")
                 ValidateOfficeDeployment(subcommand, rest, options);
             else
-                throw new CliUsageException($"ação do Office desconhecida: '{subcommand}'. Use install, download, export-xml ou odt.");
+                throw new CliUsageException($"ação do Office desconhecida: '{subcommand}'. Use install, download, export-xml, uninstall ou odt.");
         }
 
         if (verb == "completion")
@@ -472,9 +474,19 @@ public static class CliParser
         return subcommand;
     }
 
+    private static void ValidateOfficeUninstall(List<string> rest, Dictionary<string, string?> options)
+    {
+        Exactly("office uninstall", rest, 0, string.Empty);
+        if (options.Keys.FirstOrDefault(key => key is not ("aggressive" or "json")) is { } extra)
+            throw new CliUsageException($"a opção --{extra} não se aplica a 'office uninstall'.");
+    }
+
     private static void ValidateOfficeDeployment(string subcommand, List<string> rest, Dictionary<string, string?> options)
     {
         Exactly($"office {subcommand}", rest, 0, string.Empty);
+
+        if (options.ContainsKey("aggressive"))
+            throw new CliUsageException($"--aggressive não se aplica a 'office {subcommand}'.");
 
         if (options.ContainsKey("config"))
         {

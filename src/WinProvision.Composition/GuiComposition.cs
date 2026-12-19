@@ -240,7 +240,8 @@ public static class GuiComposition
             registryService,
             paths: null,
             packages: packageApplier,
-            odt: odt);
+            odt: odt,
+            uninstaller: new OfficeUninstaller(registryService, processRunner, new GetHelpCmdSource(), elevation));
 
         // LAN (BLOCO-35): descoberta, serve e envio/recebimento usando as mesmas pastas da CLI.
         var lanIdentity = LanNodeIdentity.CreateSecure(Environment.MachineName, "WinProvision",

@@ -12,12 +12,14 @@ internal sealed class OfficeCommands(CliContext context)
 {
     private readonly CliServices services = context.Services;
 
-    /// <summary><c>winprovision office install|download|export-xml|odt</c>.</summary>
+    /// <summary><c>winprovision office install|download|export-xml|uninstall|odt</c>.</summary>
     public async Task<int> OfficeAsync(CliArguments cli, CancellationToken ct)
     {
         var command = $"office {cli.Subcommand}";
         if (cli.Subcommand is "odt status" or "odt install")
             return await OdtAsync(cli, command, ct);
+        if (cli.Subcommand == "uninstall")
+            return await UninstallAsync(cli, command, ct);
 
         var configPath = cli.Value("config") is { } file ? Path.GetFullPath(file) : null;
         var outputPath = cli.Value("out") is { } output ? Path.GetFullPath(output) : null;
@@ -98,6 +100,24 @@ internal sealed class OfficeCommands(CliContext context)
         UpdatePath = cli.Value("update-path"),
         UpdateTargetVersion = cli.Value("target-version"),
     };
+
+    private async Task<int> UninstallAsync(CliArguments cli, string command, CancellationToken ct)
+    {
+        const string subject = "Microsoft Office";
+        if (services.Provisioning is not { } provisioning)
+            return Unavailable(cli, command, subject);
+
+        // Lido antes de remover: é o que a saída mostra como alvo.
+        List<CliItem> items = [.. (provisioning.DetectOffice()?.Products ?? []).Select(product => new CliItem(
+            "check", "office", product.ProductId, product.ProductId, product.Version, null, "detected",
+            $"{product.Architecture} bits, {product.Language}"
+            + (product.ExcludedApps.Count > 0 ? $", sem {string.Join(", ", product.ExcludedApps)}" : "")))];
+
+        var result = await provisioning.UninstallOfficeAsync(cli.Has("aggressive"), context.ProgressFor(cli), ct);
+        return result.IsSuccess
+            ? context.Emit(cli, command, ExitCodes.Success, "Succeeded", result.Message!, items)
+            : context.EmitOperation(cli, command, subject, result);
+    }
 
     private async Task<int> OdtAsync(CliArguments cli, string command, CancellationToken ct)
     {

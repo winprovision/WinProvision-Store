@@ -1,4 +1,3 @@
-using System.Buffers;
 using WinProvision.Contracts.Operations;
 using WinProvision.Core.Elevation;
 using WinProvision.Core.Process;
@@ -27,12 +26,11 @@ public sealed class OdtOfficialDownload(
     Func<string, bool>? isTrusted = null) : IOdtOfficialDownload
 {
     public const long MaxInstallerBytes = 64L * 1024 * 1024;
-    public const string Host = "download.microsoft.com";
+    public const string Host = MicrosoftDownload.Host;
 
     public static Uri Url { get; } = new(
         "https://download.microsoft.com/download/6c1eeb25-cf8b-41d9-8d0d-cc1dbc032140/officedeploymenttool_20430-20146.exe");
 
-    private static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan ExtractTimeout = TimeSpan.FromMinutes(5);
 
     private readonly IProcessRunner _processRunner = processRunner ?? throw new ArgumentNullException(nameof(processRunner));
@@ -52,8 +50,11 @@ public sealed class OdtOfficialDownload(
             Directory.CreateDirectory(work);
             var installer = Path.Combine(work, "officedeploymenttool.exe");
             progress?.Report(new OperationProgress("odt-download", Message: "Baixando o Office Deployment Tool da Microsoft."));
-            if (await FetchAsync(installer, cancellationToken).ConfigureAwait(false) is { } failure)
-                return OperationResults.Fail<string>(failure.ErrorCode, failure.Message!);
+            var fetched = await MicrosoftDownload
+                .FetchAsync(Url, installer, MaxInstallerBytes, "o ODT", handler, cancellationToken)
+                .ConfigureAwait(false);
+            if (!fetched.IsSuccess)
+                return OperationResults.Fail<string>(fetched.ErrorCode, fetched.Message!);
             if (!_isTrusted(installer))
                 return Fail(OperationErrorCode.HashMismatch, "O instalador baixado não tem assinatura válida da Microsoft.");
 
@@ -109,57 +110,6 @@ public sealed class OdtOfficialDownload(
             {
                 await Task.Delay(500, CancellationToken.None).ConfigureAwait(false);
             }
-        }
-    }
-
-    /// <summary><c>null</c> quando o instalador foi gravado em <paramref name="destination"/>.</summary>
-    private async Task<OperationResult?> FetchAsync(string destination, CancellationToken cancellationToken)
-    {
-        using var http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(DownloadTimeout);
-        try
-        {
-            using var response = await http.GetAsync(Url, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
-                .ConfigureAwait(false);
-            if (response.RequestMessage?.RequestUri is not { } final || final.Scheme != Uri.UriSchemeHttps
-                || !final.Host.Equals(Host, StringComparison.OrdinalIgnoreCase))
-                return OperationResult.Fail(OperationErrorCode.InvalidArgument, $"O download do ODT não terminou em https://{Host}.");
-            if (!response.IsSuccessStatusCode)
-                return OperationResult.Fail(OperationErrorCode.NetworkUnavailable, $"HTTP {(int)response.StatusCode} ao baixar o ODT.");
-
-            var tooBig = OperationResult.Fail(OperationErrorCode.InvalidArgument, "O instalador do ODT excede o limite de tamanho.");
-            if (response.Content.Headers.ContentLength > MaxInstallerBytes)
-                return tooBig;
-
-            await using var source = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
-            await using var file = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            var buffer = ArrayPool<byte>.Shared.Rent(81920);
-            try
-            {
-                long total = 0;
-                int read;
-                while ((read = await source.ReadAsync(buffer, timeout.Token).ConfigureAwait(false)) > 0)
-                {
-                    if ((total += read) > MaxInstallerBytes)
-                        return tooBig;
-                    await file.WriteAsync(buffer.AsMemory(0, read), timeout.Token).ConfigureAwait(false);
-                }
-            }
-            finally
-            {
-                ArrayPool<byte>.Shared.Return(buffer);
-            }
-
-            return null;
-        }
-        catch (HttpRequestException ex)
-        {
-            return OperationResult.Fail(OperationErrorCode.NetworkUnavailable, $"Falha de rede ao baixar o ODT: {ex.Message}");
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return OperationResult.Fail(OperationErrorCode.Timeout, "O download do ODT excedeu o tempo limite.");
         }
     }
 

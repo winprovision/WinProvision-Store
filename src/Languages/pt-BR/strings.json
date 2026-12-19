@@ -4174,5 +4174,12 @@
   "Product and architecture": "Produto e arquitetura",
   "Languages and apps": "Idiomas e aplicativos",
   "Updates and removal": "Atualizações e remoção",
-  "Licensing and display": "Licenciamento e exibição"
+  "Licensing and display": "Licenciamento e exibição",
+  "Remove Office": "Remover Office",
+  "Complete cleanup (GetHelpCmd)": "Limpeza completa (GetHelpCmd)",
+  "Office will be removed from this computer. Close the Office programs before continuing.": "O Office será removido deste computador. Feche os programas do Office antes de continuar.",
+  "The complete cleanup removes every Office version and its settings.": "A limpeza completa remove todas as versões do Office e suas configurações.",
+  "Removing Office…": "Removendo o Office…",
+  "Office removed.": "Office removido.",
+  "{0} without: {1}": "{0} sem: {1}"
 }

@@ -25,7 +25,8 @@ public sealed record OfficeActions(
     Func<OfficeInstallation?>? Detect = null,
     Func<OfficeDeploymentToolSource?, OfficeDeploymentPlan, string, IProgress<OperationProgress>, CancellationToken, Task<OperationResult>>? Download = null,
     Func<OdtInstallation?>? LocateOdt = null,
-    Func<IProgress<OperationProgress>, CancellationToken, Task<OperationResult<OdtInstallation>>>? ProvisionOdt = null);
+    Func<IProgress<OperationProgress>, CancellationToken, Task<OperationResult<OdtInstallation>>>? ProvisionOdt = null,
+    Func<bool, IProgress<OperationProgress>, CancellationToken, Task<OperationResult>>? Uninstall = null);
 
 /// <summary>Idioma adicional ao principal.</summary>
 public sealed partial class OfficeLanguageOption(string value, string label) : ObservableObject
@@ -102,6 +103,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         OfferAdditionalLanguages();
         foreach (var option in AdditionalLanguages)
             option.PropertyChanged += (_, _) => SelectionChanged();
+        RemoveOfficeCommand = new AsyncRelayCommand(RemoveOfficeAsync, () => CanRemoveOffice);
         SelectAllCommand = new RelayCommand(ToggleSelectAll);
         ClearSelectionCommand = new RelayCommand(() => SetSelected(_apps, false));
         VisibleItems.CollectionChanged += (_, _) =>
@@ -131,6 +133,65 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
     public IRelayCommand EditOptionsCommand { get; }
 
     public IRelayCommand RefreshCommand { get; }
+
+    /// <summary>Confirmação da remoção, ligada pela view; sem ela nada é removido.</summary>
+    public Func<string, Task<bool>>? ConfirmRemoval { get; set; }
+
+    public IAsyncRelayCommand RemoveOfficeCommand { get; }
+
+    /// <summary>Vai direto para a limpeza com o GetHelpCmd; vale também para restos que a detecção não vê.</summary>
+    [ObservableProperty]
+    private bool _aggressiveRemoval;
+
+    public bool CanRemoveOffice => !IsBusy && _actions.Uninstall is not null && (_installed is not null || AggressiveRemoval);
+
+    partial void OnAggressiveRemovalChanged(bool value) => RemovalChanged();
+
+    private void RemovalChanged()
+    {
+        OnPropertyChanged(nameof(CanRemoveOffice));
+        RemoveOfficeCommand.NotifyCanExecuteChanged();
+    }
+
+    private async Task RemoveOfficeAsync()
+    {
+        if (!CanRemoveOffice || _actions.Uninstall is not { } uninstall || ConfirmRemoval is not { } confirm)
+            return;
+
+        var aggressive = AggressiveRemoval;
+        var message = Localizer.T("Office will be removed from this computer. Close the Office programs before continuing.");
+        if (aggressive)
+            message += " " + Localizer.T("The complete cleanup removes every Office version and its settings.");
+        if (!await confirm(message))
+            return;
+
+        using var cancellation = new CancellationTokenSource();
+        _running = cancellation;
+        IsBusy = true;
+        StatusMessage = Localizer.T("Removing Office…");
+        var progress = new Progress<OperationProgress>(step =>
+        {
+            if (IsBusy && step.Message is { } text)
+                StatusMessage = text;
+        });
+        string outcome;
+        try
+        {
+            outcome = (await uninstall(aggressive, progress, cancellation.Token)).Message ?? Localizer.T("Office removed.");
+        }
+        catch (OperationCanceledException)
+        {
+            outcome = Localizer.T("Operation canceled.");
+        }
+        finally
+        {
+            IsBusy = false;
+            _running = null;
+        }
+
+        Refresh();
+        StatusMessage = outcome;
+    }
 
     public bool IsInstallTab => FilterIndex == 0;
 
@@ -205,7 +266,10 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
             string.Format(Localizer.T("Version: {0}"), office.Version),
             string.Format(Localizer.T("Channel: {0}"), office.Channel.Length > 0 ? ChannelName(office.Channel) : Localizer.T("unidentified")),
             string.Format(Localizer.T("Architecture: {0} bits"), office.Architecture),
-            string.Format(Localizer.T("Language: {0}"), LanguageName(office.Language)));
+            string.Format(Localizer.T("Language: {0}"), LanguageName(office.Language)))
+            + string.Concat(office.Products.Where(product => product.ExcludedApps.Count > 0).Select(product =>
+                Environment.NewLine + string.Format(Localizer.T("{0} without: {1}"),
+                    ProductName(product.ProductId), string.Join(", ", product.ExcludedApps))));
 
     /// <summary>Lê o Office instalado e marca o que já está nele, para uma instalação não removê-lo.</summary>
     public void Refresh()
@@ -229,6 +293,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         OnPropertyChanged(nameof(ComputerDetails));
         OnPropertyChanged(nameof(InstalledSummary));
         OnPropertyChanged(nameof(HasInstalledOffice));
+        RemovalChanged();
     }
 
     public IReadOnlyList<string> SelectedIds() => [.. _apps.Where(row => row.IsSelected).Select(row => (string)row.Source!)];
@@ -551,6 +616,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         _cancel.IsVisible = value;
         CancelCommand.NotifyCanExecuteChanged();
         ProvisionOdtCommand.NotifyCanExecuteChanged();
+        RemovalChanged();
     }
 
     public void Load(OfficeSettings settings)

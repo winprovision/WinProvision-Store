@@ -178,6 +178,33 @@ public sealed class OfficeViewModelTests
     }
 
     [Fact]
+    public async Task RemovalNeedsConfirmationAndPassesTheCleanupChoice()
+    {
+        var calls = new List<bool>();
+        var confirm = false;
+        var vm = new OfficeViewModel(
+            new OfficeActions((_, _, _, _) => Task.FromResult(OperationResult.Ok()), Uninstall: (aggressive, _, _) =>
+            {
+                calls.Add(aggressive);
+                return Task.FromResult(OperationResult.Ok("Office removido."));
+            }),
+            _ => Task.FromResult(true))
+        {
+            ConfirmRemoval = _ => Task.FromResult(confirm),
+        };
+        Assert.False(vm.CanRemoveOffice);
+        vm.AggressiveRemoval = true;
+
+        await vm.RemoveOfficeCommand.ExecuteAsync(null);
+        Assert.Empty(calls);
+
+        confirm = true;
+        await vm.RemoveOfficeCommand.ExecuteAsync(null);
+        Assert.Equal([true], calls);
+        Assert.Equal("Office removido.", vm.StatusMessage);
+    }
+
+    [Fact]
     public void PinTaskbarChoiceReachesTheXml()
     {
         var vm = Create();

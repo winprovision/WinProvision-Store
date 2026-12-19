@@ -205,7 +205,8 @@ public static class CliComposition
             registryService,
             paths: null,
             packages: packageApplier,
-            odt: odt);
+            odt: odt,
+            uninstaller: new OfficeUninstaller(registryService, processRunner, new GetHelpCmdSource(), elevationModule.Elevation));
 
         var logs = new LogReaderService(logDirectory);
         var diagnostics = new DiagnosticsBundleExporter(logDirectory, toolsRoot);

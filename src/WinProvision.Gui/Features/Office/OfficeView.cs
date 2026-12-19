@@ -21,6 +21,7 @@ public sealed class OfficeView : UserControl
         _model = new OfficeViewModel(
             actions, message => MessageDialog.ShowAsync(this, Localizer.T("Install Office"), message, Localizer.T("Install")), toolUrl, toolSha256)
         {
+            ConfirmRemoval = message => MessageDialog.ShowAsync(this, Localizer.T("Remove Office"), message, Localizer.T("Remove")),
             PickExportPath = PickExportAsync,
             PickDownloadFolder = PickFolderAsync,
         };

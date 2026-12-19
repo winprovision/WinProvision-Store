@@ -47,7 +47,8 @@ public sealed class ProvisioningOrchestrator(
     IRegistryService registry,
     ProvisioningPaths? paths = null,
     IProfilePackageApplier? packages = null,
-    IOdtProvisioner? odt = null)
+    IOdtProvisioner? odt = null,
+    OfficeUninstaller? uninstaller = null)
 {
     private readonly SystemTweakEngine _tweaks = tweaks ?? throw new ArgumentNullException(nameof(tweaks));
     private readonly AppxCleanupService _appx = appx ?? throw new ArgumentNullException(nameof(appx));
@@ -58,6 +59,12 @@ public sealed class ProvisioningOrchestrator(
 
     /// <summary>The Click-to-Run Office on this machine, or <c>null</c>. Read-only.</summary>
     public OfficeInstallation? DetectOffice() => new OfficeInventory(_registry).Read();
+
+    /// <summary>Removes Office (<c>winprovision office uninstall</c>).</summary>
+    public Task<OperationResult> UninstallOfficeAsync(
+        bool aggressive, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        uninstaller?.UninstallAsync(aggressive, progress, cancellationToken)
+        ?? Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "A remoção do Office não está disponível."));
 
     /// <summary>The ODT found on this machine, or <c>null</c>. Read-only.</summary>
     public OdtInstallation? LocateOdt() => odt?.Locate();

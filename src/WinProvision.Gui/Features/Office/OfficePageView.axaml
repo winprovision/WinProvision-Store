@@ -299,6 +299,8 @@
         <StackPanel Spacing="10">
           <TextBlock Text="{Binding ComputerDetails}" TextWrapping="Wrap" LineHeight="22"/>
           <Button Content="{t:Translate Check again}" Command="{Binding RefreshCommand}"/>
+          <CheckBox Content="{t:Translate Complete cleanup (GetHelpCmd)}" IsChecked="{Binding AggressiveRemoval}"/>
+          <Button Content="{t:Translate Remove Office}" Command="{Binding RemoveOfficeCommand}"/>
         </StackPanel>
       </Border>
     </Panel>

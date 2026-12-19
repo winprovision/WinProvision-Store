@@ -105,6 +105,7 @@ public static class CliHelp
           winprovision office download --product <id> --out <pasta> [opções] [--json]
           winprovision office download --config <arquivo.xml> [--out <pasta>] [--json]
           winprovision office odt status|install [--json]
+          winprovision office uninstall [--aggressive] [--json]   (--aggressive: limpeza completa com o GetHelpCmd da Microsoft)
           winprovision office export-xml --product <id> --out <arquivo.xml> [opções]
           Opções: [--arch 64|32] [--channel <c>] [--lang pt-br,en-us,MatchOS] [--exclude <app1,app2>] [--remove-msi] [--no-updates]
                   [--add-product <id1,id2>] [--version 16.0.x.y] [--migrate-arch] [--display none|full] [--force-shutdown] [--pin-taskbar]
