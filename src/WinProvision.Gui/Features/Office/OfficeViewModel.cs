@@ -67,6 +67,9 @@ public sealed partial class OfficeRow : ExtensionItemViewModel
     /// <summary>Produto à parte (Visio, Project): vai na seção de produtos adicionais.</summary>
     public bool IsExtra { get; init; }
 
+    /// <summary>Nome curto do painel "Neste computador".</summary>
+    public string ShortTitle { get; init; } = "";
+
     [ObservableProperty]
     private bool _isInstalled;
 }
@@ -106,7 +109,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         Title = "Office";
         SearchPlaceholder = Localizer.T("Search Office apps");
         _cancel = new("Cancelar", CancelCommand) { IsVisible = false };
-        _install = new(Localizer.T("Install selected items (0)"), new AsyncRelayCommand(() => InstallAsync(SelectedIds())),
+        _install = new(string.Format(Localizer.T("Install selected apps ({0})"), 0), new AsyncRelayCommand(() => InstallAsync(SelectedIds())),
             IsPrimary: true, icon: "icon:action.download");
         Actions.Add(_cancel);
         Actions.Add(new(Localizer.T("XML preview"), new RelayCommand(() => OpenPreview?.Invoke())));
@@ -270,6 +273,25 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         }
     }
 
+    /// <summary>Há ao menos um plano e o builder aceita todos.</summary>
+    public bool IsXmlValid => BuildPlans(SelectedIds()) is { Count: > 0 } plans
+        && plans.All(plan => OfficeConfigurationBuilder.Build(plan).IsSuccess);
+
+    public string XmlBadgeText => IsXmlValid ? Localizer.T("Valid for ODT") : Localizer.T("Invalid configuration");
+
+    public StatusBadgeSeverity XmlBadgeTone => IsXmlValid ? StatusBadgeSeverity.Success : StatusBadgeSeverity.Error;
+
+    public string XmlLineNumbers => string.Join('\n', Enumerable.Range(1, ConfigurationXml.Split('\n').Length));
+
+    /// <summary>Texto para a área de transferência: o mesmo da prévia, sem a chave do produto.</summary>
+    public string CopiedXmlMessage => PidKey.Trim().Length > 0
+        ? Localizer.T("XML copied. The product key stays masked; use Export XML for the complete file.")
+        : Localizer.T("XML copied.");
+
+    public IAsyncRelayCommand ExportCommand => _export ??= new AsyncRelayCommand(ExportSelectedAsync);
+
+    private AsyncRelayCommand? _export;
+
     public string ComputerDetails => _installed is not { } office
         ? Localizer.T("No Office Click-to-Run was found on this computer.")
         : string.Join(Environment.NewLine,
@@ -348,6 +370,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
                 {
                     Source = app.Id,
                     Title = app.Name,
+                    ShortTitle = app.ProductId is null ? app.Name : app.Id,
                     ShowSelection = true,
                     IsExtra = app.ProductId is not null,
                     IsSelected = selected.Contains(app.Id),
@@ -405,7 +428,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         if (!_ready)
             return;
 
-        _install.Label = string.Format(Localizer.T("Install selected items ({0})"), SelectedIds().Count);
+        _install.Label = string.Format(Localizer.T("Install selected apps ({0})"), SelectedIds().Count);
         OnPropertyChanged(nameof(SelectedCountText));
         OnPropertyChanged(nameof(ConfigurationXml));
     }

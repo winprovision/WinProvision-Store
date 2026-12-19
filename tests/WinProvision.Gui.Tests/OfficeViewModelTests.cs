@@ -297,4 +297,19 @@ public sealed class OfficeViewModelTests
         vm.SelectedVersion = vm.VersionChoices[1];
         Assert.Contains("Version=\"16.0.1.2\"", vm.ConfigurationXml);
     }
+
+    [Fact]
+    public void PreviewBadgeFollowsTheBuilder()
+    {
+        var vm = Create();
+        Assert.False(vm.IsXmlValid);
+
+        vm.SelectAllCommand.Execute(null);
+        Assert.True(vm.IsXmlValid);
+        Assert.Equal("Válido para ODT", vm.XmlBadgeText);
+        Assert.Equal(vm.ConfigurationXml.Split('\n').Length, vm.XmlLineNumbers.Split('\n').Length);
+
+        vm.PidKey = "abc";
+        Assert.False(vm.IsXmlValid);
+    }
 }

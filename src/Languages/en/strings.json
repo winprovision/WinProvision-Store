@@ -4216,5 +4216,15 @@
   "Recommended for RDS or machines used by several people.": "Recommended for RDS or machines used by several people.",
   "Available and ready to use": "Available and ready to use",
   "Update ODT": "Update ODT",
-  "Apply changes": "Apply changes"
+  "Apply changes": "Apply changes",
+  "configuration.xml preview": "configuration.xml preview",
+  "Valid for ODT": "Valid for ODT",
+  "Invalid configuration": "Invalid configuration",
+  "Copy XML": "Copy XML",
+  "Export XML": "Export XML",
+  "XML copied. The product key stays masked; use Export XML for the complete file.": "XML copied. The product key stays masked; use Export XML for the complete file.",
+  "XML copied.": "XML copied.",
+  "Install selected apps ({0})": "Install selected apps ({0})",
+  "Select all apps": "Select all apps",
+  "Reset to defaults": "Reset to defaults"
 }

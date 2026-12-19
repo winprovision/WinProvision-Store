@@ -132,7 +132,7 @@
                   <TextBlock Classes="of-section" Text="{Binding SuiteTitle}" TextWrapping="Wrap"/>
                   <TextBlock Text="{Binding SelectedCountText}" Opacity="0.65"/>
                 </StackPanel>
-                <Button Grid.Column="1" Content="{t:Translate Select all}" Command="{Binding SelectAllCommand}" VerticalAlignment="Top"/>
+                <Button Grid.Column="1" Content="{t:Translate Select all apps}" Command="{Binding SelectAllCommand}" VerticalAlignment="Top"/>
                 <Button Grid.Column="2" Content="{t:Translate Clear}" Command="{Binding ClearSelectionCommand}" VerticalAlignment="Top"/>
               </Grid>
 
@@ -171,13 +171,13 @@
                   <DataTemplate x:DataType="vm:OfficeRow">
                     <Border Classes="of-card" Padding="14,8">
                       <CheckBox IsChecked="{Binding IsSelected}" HorizontalAlignment="Stretch">
-                        <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Grid ColumnDefinitions="30,*" ColumnSpacing="12">
                           <Image Source="{Binding Image}" Width="30" Height="30" RenderOptions.BitmapInterpolationMode="HighQuality"/>
-                          <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding Subtitle}" FontSize="12" Opacity="0.65"/>
                           </StackPanel>
-                        </StackPanel>
+                        </Grid>
                       </CheckBox>
                     </Border>
                   </DataTemplate>
@@ -262,7 +262,7 @@
                   <Border Classes="of-card" Padding="12,8" Margin="0,0,0,6">
                     <Grid ColumnDefinitions="24,*,Auto" ColumnSpacing="10">
                       <Image Source="{Binding Image}" Width="24" Height="24" RenderOptions.BitmapInterpolationMode="HighQuality"/>
-                      <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Grid.Column="1" Text="{Binding ShortTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                       <c:StatusBadge Grid.Column="2" Text="{Binding StatusText}" Severity="{Binding StatusTone}" ShowGlyph="False"
                                      CornerRadius="12" Padding="10,2" BorderThickness="1" VerticalAlignment="Center"/>
                     </Grid>

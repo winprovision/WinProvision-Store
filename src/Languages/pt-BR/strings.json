@@ -4216,5 +4216,15 @@
   "Recommended for RDS or machines used by several people.": "Recomendado para ambientes RDS ou máquinas usadas por vários usuários.",
   "Available and ready to use": "Disponível e pronto para uso",
   "Update ODT": "Atualizar ODT",
-  "Apply changes": "Aplicar alterações"
+  "Apply changes": "Aplicar alterações",
+  "configuration.xml preview": "Prévia do configuration.xml",
+  "Valid for ODT": "Válido para ODT",
+  "Invalid configuration": "Configuração inválida",
+  "Copy XML": "Copiar XML",
+  "Export XML": "Exportar XML",
+  "XML copied. The product key stays masked; use Export XML for the complete file.": "XML copiado. A chave do produto fica oculta; use Exportar XML para o arquivo completo.",
+  "XML copied.": "XML copiado.",
+  "Install selected apps ({0})": "Instalar selecionados ({0})",
+  "Select all apps": "Selecionar todos",
+  "Reset to defaults": "Restaurar padrões"
 }

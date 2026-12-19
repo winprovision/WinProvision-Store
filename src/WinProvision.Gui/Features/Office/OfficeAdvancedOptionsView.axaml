@@ -137,7 +137,7 @@
     </TabControl>
     <Separator/>
     <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
-      <Button Content="{t:Translate Restore defaults}" Click="OnRestore"/>
+      <Button Content="{t:Translate Reset to defaults}" Click="OnRestore"/>
       <Button Grid.Column="2" Content="{t:Translate Cancel}" Click="OnCancel"/>
       <Button Grid.Column="3" Content="{t:Translate Apply changes}" Classes="accent" Click="OnApply"/>
     </Grid>

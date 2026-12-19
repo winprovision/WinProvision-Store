@@ -26,17 +26,23 @@ public sealed class OfficeView : UserControl
             PickDownloadFolder = PickFolderAsync,
         };
         _model.OpenSettings = () => _ = ShowOptionsAsync();
-        _model.OpenPreview = () => _ = ModalDialog.ShowAsync<bool>(this, Localizer.T("XML preview"), _ => new ScrollViewer
-        {
-            MaxHeight = 520,
-            Margin = new(24),
-            Content = new SelectableTextBlock { Text = _model.ConfigurationXml },
-        });
+        _model.OpenPreview = () => _ = ShowPreviewAsync();
         Content = new OfficePageView { DataContext = _model };
         _ = LoadSettingsAsync();
     }
 
     public OfficeViewModel Model => _model;
+
+    private async Task ShowPreviewAsync()
+    {
+        _model.StatusMessage = "";
+        await ModalDialog.ShowAsync<bool>(this, Localizer.T("configuration.xml preview"), close =>
+        {
+            var view = new OfficeXmlPreviewView { DataContext = _model };
+            view.Closed += () => close(true);
+            return view;
+        }, maxWidth: 760);
+    }
 
     private async Task<string?> PickExportAsync()
     {
