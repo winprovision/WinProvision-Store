@@ -199,9 +199,12 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
                 StatusMessage = text;
         });
         string outcome;
+        var removed = false;
         try
         {
-            outcome = (await uninstall(aggressive, progress, cancellation.Token)).Message ?? Localizer.T("Office removed.");
+            var result = await uninstall(aggressive, progress, cancellation.Token);
+            removed = result.IsSuccess;
+            outcome = result.Message ?? Localizer.T("Office removed.");
         }
         catch (OperationCanceledException)
         {
@@ -213,8 +216,25 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
             _running = null;
         }
 
-        Refresh();
         StatusMessage = outcome;
+        await RefreshUntilAsync(() => !removed || _installed is null);
+    }
+
+    /// <summary>Espera entre as releituras; trocada nos testes.</summary>
+    public Func<TimeSpan, Task> Delay { get; set; } = Task.Delay;
+
+    /// <summary>
+    /// Relê o computador depois de instalar ou remover. O Click-to-Run pode devolver o controle antes de terminar
+    /// de gravar o registro: insiste por um tempo até o estado esperado aparecer.
+    /// </summary>
+    private async Task RefreshUntilAsync(Func<bool> settled)
+    {
+        Refresh();
+        for (var attempt = 0; attempt < 15 && _actions.Detect is not null && !IsBusy && !settled(); attempt++)
+        {
+            await Delay(TimeSpan.FromSeconds(2));
+            Refresh();
+        }
     }
 
     /// <summary>Todos os aplicativos do painel "Neste computador", sem o filtro da busca.</summary>
@@ -804,9 +824,9 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
                 string.Format(Localizer.T("{0} will be installed now, silently.{1} Close the Office programs before continuing."), string.Join(", ", appIds), warning)))
             return;
 
-        await RunAsync(Localizer.T("Installing Office…"), Localizer.T("Office installed."), plans,
+        var installed = await RunAsync(Localizer.T("Installing Office…"), Localizer.T("Office installed."), plans,
             (plan, progress, ct) => _actions.Install(tool, plan, progress, ct));
-        CheckOdt();
+        await RefreshUntilAsync(() => !installed || appIds.All(app => _installed?.HasApp(app) == true));
     }
 
     public async Task ExportAsync(IReadOnlyList<string> appIds, string path)
@@ -890,7 +910,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         return false;
     }
 
-    private async Task RunAsync(
+    private async Task<bool> RunAsync(
         string starting,
         string succeeded,
         IReadOnlyList<OfficeDeploymentPlan> plans,
@@ -907,6 +927,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
                 StatusMessage = message;
         });
         var outcome = succeeded;
+        var success = false;
         try
         {
             foreach (var plan in plans)
@@ -918,6 +939,8 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
                     break;
                 }
             }
+
+            success = outcome == succeeded;
         }
         catch (OperationCanceledException)
         {
@@ -930,5 +953,6 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         }
 
         StatusMessage = outcome;
+        return success;
     }
 }

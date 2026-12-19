@@ -312,4 +312,38 @@ public sealed class OfficeViewModelTests
         vm.PidKey = "abc";
         Assert.False(vm.IsXmlValid);
     }
+
+    [Fact]
+    public async Task ComputerStateRefreshesItselfAfterInstallAndRemoval()
+    {
+        var office = new OfficeInstallation(
+            ["HomeBusiness2024Retail"], "16.0.1.2", "64", "pt-br", "Current",
+            new Dictionary<string, IReadOnlyList<string>>());
+        // O registro demora duas leituras para refletir cada operação.
+        OfficeInstallation? current = null, next = null;
+        var delays = 0;
+        var ok = Task.FromResult(OperationResult.Ok());
+        var vm = new OfficeViewModel(
+            new OfficeActions(
+                (_, _, _, _) => { next = office; return ok; },
+                () => current,
+                Uninstall: (_, _, _) => { next = null; return ok; }),
+            _ => Task.FromResult(true))
+        {
+            ConfirmRemoval = _ => Task.FromResult(true),
+        };
+        vm.Delay = _ =>
+        {
+            if (++delays % 2 == 0)
+                current = next;
+            return Task.CompletedTask;
+        };
+
+        await vm.InstallAsync(["Word"]);
+        Assert.True(vm.ComputerRows.Single(row => row.Title == "Word").IsInstalled);
+
+        await vm.RemoveOfficeCommand.ExecuteAsync(null);
+        Assert.DoesNotContain(vm.ComputerRows, row => row.IsInstalled);
+        Assert.Equal(4, delays);
+    }
 }
