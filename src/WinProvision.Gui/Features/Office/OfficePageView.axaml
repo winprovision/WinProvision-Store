@@ -204,7 +204,7 @@
 
           <Border Grid.Row="2" Classes="of-card">
             <Expander Header="configuration.xml" IsExpanded="True" HorizontalAlignment="Stretch">
-              <ScrollViewer Height="160">
+              <ScrollViewer Height="100">
                 <SelectableTextBlock Text="{Binding ConfigurationXml}" FontFamily="Cascadia Mono,Consolas"
                                      FontSize="12" TextWrapping="Wrap"/>
               </ScrollViewer>
@@ -258,7 +258,7 @@
                     <ItemsControl ItemsSource="{Binding AdditionalLanguages}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:OfficeLanguageOption">
-                          <CheckBox Content="{Binding Label}" IsChecked="{Binding IsSelected}"/>
+                          <CheckBox Content="{Binding Label}" IsChecked="{Binding IsSelected}" IsVisible="{Binding IsOffered}"/>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>

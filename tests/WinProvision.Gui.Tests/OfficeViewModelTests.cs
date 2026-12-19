@@ -178,6 +178,18 @@ public sealed class OfficeViewModelTests
     }
 
     [Fact]
+    public void PrimaryLanguageIsNotOfferedAsAdditional()
+    {
+        var vm = Create();
+        Assert.False(vm.AdditionalLanguages.Single(l => l.Value == "pt-br").IsOffered);
+
+        vm.SelectedLanguage = vm.Languages.Single(l => l.Value == "en-us");
+
+        Assert.True(vm.AdditionalLanguages.Single(l => l.Value == "pt-br").IsOffered);
+        Assert.False(vm.AdditionalLanguages.Single(l => l.Value == "en-us").IsOffered);
+    }
+
+    [Fact]
     public async Task InstallWithoutToolSourceUsesTheLocalOdtAndRejectsInvalidValues()
     {
         var vm = Create(url: "");

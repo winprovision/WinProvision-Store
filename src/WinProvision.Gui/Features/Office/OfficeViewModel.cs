@@ -36,6 +36,10 @@ public sealed partial class OfficeLanguageOption(string value, string label) : O
 
     [ObservableProperty]
     private bool _isSelected;
+
+    /// <summary>Falso quando é o idioma principal.</summary>
+    [ObservableProperty]
+    private bool _isOffered = true;
 }
 
 /// <summary>Linha de aplicativo, com o ícone vindo do CDN.</summary>
@@ -95,6 +99,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         EditOptionsCommand = new RelayCommand(() => OpenSettings?.Invoke());
         RefreshCommand = new RelayCommand(Refresh);
         ProvisionOdtCommand = new AsyncRelayCommand(ProvisionOdtAsync, () => !IsBusy && _actions.ProvisionOdt is not null);
+        OfferAdditionalLanguages();
         foreach (var option in AdditionalLanguages)
             option.PropertyChanged += (_, _) => SelectionChanged();
         SelectAllCommand = new RelayCommand(ToggleSelectAll);
@@ -240,7 +245,17 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
 
     partial void OnSelectedArchitectureChanged(OfficeChoice value) => SelectionChanged();
 
-    partial void OnSelectedLanguageChanged(OfficeChoice value) => SelectionChanged();
+    partial void OnSelectedLanguageChanged(OfficeChoice value)
+    {
+        OfferAdditionalLanguages();
+        SelectionChanged();
+    }
+
+    private void OfferAdditionalLanguages()
+    {
+        foreach (var option in AdditionalLanguages)
+            option.IsOffered = option.Value != SelectedLanguage.Value;
+    }
 
     partial void OnRemoveMsiChanged(bool value) => SelectionChanged();
 
