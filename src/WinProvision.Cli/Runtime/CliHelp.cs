@@ -115,6 +115,11 @@ public static class CliHelp
           Apps: Word, Excel, PowerPoint, Outlook, OneNote, Access, Publisher, Teams, OneDrive.
           install e download usam o ODT instalado (ou o instalam pelo WinGet); --odt-url <https> --odt-sha256 <hash> (ou as variáveis WINPROVISION_ODT_*) fixa a origem.
 
+        Arquivo de resposta do Windows (autounattend.xml):
+          winprovision unattend presets [--json]
+          winprovision unattend generate --preset <default|clean|corporate|vm> --out <pasta|arquivo.xml> [--not-autounattend] [--json]
+          winprovision unattend validate <arquivo.xml> [--json]
+
         Diagnóstico e motores:
           winprovision doctor [--json]
           winprovision logs list [--json]

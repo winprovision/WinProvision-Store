@@ -48,6 +48,7 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
         var lan = new LanCommands(context);
         var office = new OfficeCommands(context);
         var system = new SystemCommands(context);
+        var unattend = new UnattendCommands(context);
 
         try
         {
@@ -74,6 +75,7 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
                 "backup" => await backup.BackupAsync(cli, cancellationToken),
                 "lan" => await lan.LanAsync(cli, cancellationToken),
                 "office" => await office.OfficeAsync(cli, cancellationToken),
+                "unattend" => await unattend.UnattendAsync(cli, cancellationToken),
                 "completion" => WriteCompletion(),
                 _ => ExitCodes.Usage,
             };

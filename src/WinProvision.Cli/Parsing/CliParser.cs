@@ -2,6 +2,7 @@ using System.Globalization;
 using WinProvision.Contracts.Diagnostics;
 using WinProvision.Platform.Scheduler;
 using WinProvision.Providers.Provisioning.Office;
+using WinProvision.Providers.Provisioning.Unattend;
 
 namespace WinProvision.Cli.Parsing;
 
@@ -46,7 +47,7 @@ public static class CliParser
         "source", "query", "limit", "version", "scope", "override", "provider", "name", "url", "phase", "level", "lines",
         "interval", "file", "to", "from", "out", "dir", "port", "pin",
         "product", "arch", "channel", "lang", "exclude", "odt-url", "odt-sha256", "slot",
-        "config", "add-product", "display", "logging", "log-path", "update-path", "target-version",
+        "config", "add-product", "display", "logging", "log-path", "update-path", "target-version", "preset",
     };
 
     private static readonly HashSet<string> FlagOptions = new(StringComparer.Ordinal)
@@ -54,7 +55,7 @@ public static class CliParser
         "exact", "versions", "json", "all", "include-unknown", "silent", "interactive", "force",
         "include-versions", "ignore-unavailable", "ignore-versions", "continue-on-error", "background",
         "check", "apply", "remove-msi", "no-updates",
-        "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive",
+        "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend",
     };
 
     private static readonly Dictionary<string, string[]> AllowedOptions = new(StringComparer.Ordinal)
@@ -82,6 +83,7 @@ public static class CliParser
         ["office"] = ["product", "arch", "channel", "lang", "exclude", "remove-msi", "no-updates", "out", "odt-url", "odt-sha256", "json",
             "config", "add-product", "version", "migrate-arch", "display", "force-shutdown", "pin-taskbar", "logging", "log-path",
             "shared-licensing", "auto-activate", "update-path", "target-version", "aggressive"],
+        ["unattend"] = ["preset", "out", "not-autounattend", "json"],
         ["completion"] = [],
     };
 
@@ -112,6 +114,7 @@ public static class CliParser
         ["lan"] = ["peers", "serve", "send", "pull"],
         ["office"] = ["install", "download", "export-xml", "odt", "uninstall"],
         ["office odt"] = ["status", "install"],
+        ["unattend"] = ["presets", "generate", "validate"],
         ["bootstrap"] = BootstrapTargets,
         ["completion"] = ["powershell"],
     };
@@ -128,6 +131,7 @@ public static class CliParser
         ["--arch"] = ["64", "32"],
         ["--display"] = ["none", "full"],
         ["--logging"] = ["standard", "off"],
+        ["--preset"] = [.. UnattendPresets.All.Select(p => p.Id)],
     };
 
     internal static IReadOnlyDictionary<string, string[]> VerbOptions => AllowedOptions;
@@ -437,6 +441,16 @@ public static class CliParser
                 throw new CliUsageException($"ação do Office desconhecida: '{subcommand}'. Use install, download, export-xml, uninstall ou odt.");
         }
 
+        if (verb == "unattend")
+        {
+            if (rest.Count == 0)
+                throw new CliUsageException("informe a ação: unattend presets|generate|validate.");
+
+            subcommand = rest[0];
+            rest.RemoveAt(0);
+            ValidateUnattend(subcommand, rest, options);
+        }
+
         if (verb == "completion")
         {
             if (rest.Count == 0)
@@ -454,10 +468,27 @@ public static class CliParser
             throw new CliUsageException("--check e --apply são mutuamente exclusivos.");
 
         // 'schedule', 'backup', 'lan' e 'config'/'logs' validam a aridade por ação acima.
-        if (verb is not ("schedule" or "backup" or "lan" or "office" or "completion"))
+        if (verb is not ("schedule" or "backup" or "lan" or "office" or "unattend" or "completion"))
             ValidateArity(verb, rest, options);
 
         return new CliArguments(verb, subcommand, rest.AsReadOnly(), options);
+    }
+
+    private static void ValidateUnattend(string subcommand, List<string> rest, Dictionary<string, string?> options)
+    {
+        string[] allowed = subcommand switch
+        {
+            "presets" => ["json"],
+            "generate" => ["preset", "out", "not-autounattend", "json"],
+            "validate" => ["json"],
+            _ => throw new CliUsageException($"ação desconhecida: 'unattend {subcommand}'. Use presets, generate ou validate."),
+        };
+        if (options.Keys.FirstOrDefault(key => !allowed.Contains(key)) is { } extra)
+            throw new CliUsageException($"a opção --{extra} não se aplica a 'unattend {subcommand}'.");
+
+        Exactly($"unattend {subcommand}", rest, subcommand == "validate" ? 1 : 0, "o arquivo XML");
+        if (subcommand == "generate" && !(options.ContainsKey("preset") && options.ContainsKey("out")))
+            throw new CliUsageException("'unattend generate' exige --preset <nome> e --out <caminho>.");
     }
 
     private static string ParseOfficeOdt(List<string> rest, Dictionary<string, string?> options)
