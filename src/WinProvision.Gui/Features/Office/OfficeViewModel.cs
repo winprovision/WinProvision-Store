@@ -51,6 +51,9 @@ public sealed partial class OfficeRow : ExtensionItemViewModel
 
     /// <summary>Produto à parte (Visio, Project): vai na seção de produtos adicionais.</summary>
     public bool IsExtra { get; init; }
+
+    [ObservableProperty]
+    private bool _isInstalled;
 }
 
 /// <summary>
@@ -91,12 +94,10 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         _install = new(Localizer.T("Install selected items (0)"), new AsyncRelayCommand(() => InstallAsync(SelectedIds())),
             IsPrimary: true, icon: "icon:action.download");
         Actions.Add(_cancel);
-        Actions.Add(new("Exportar XML", new AsyncRelayCommand(ExportSelectedAsync)));
-        if (actions.Download is not null)
-            Actions.Add(new(Localizer.T("Download offline"), new AsyncRelayCommand(DownloadSelectedAsync)));
+        Actions.Add(new(Localizer.T("XML preview"), new RelayCommand(() => OpenPreview?.Invoke())));
         Actions.Add(_install);
-        // Só a primeira aba lista cartões; as outras mostram o próprio painel.
-        AddFilters(new(Localizer.T("Installation")), new(Localizer.T("On this computer"), _ => false));
+        if (actions.Download is not null)
+            DownloadCommand = new AsyncRelayCommand(DownloadSelectedAsync);
         EditOptionsCommand = new RelayCommand(() => OpenSettings?.Invoke());
         RefreshCommand = new RelayCommand(Refresh);
         ProvisionOdtCommand = new AsyncRelayCommand(ProvisionOdtAsync, () => !IsBusy && _actions.ProvisionOdt is not null);
@@ -104,7 +105,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         foreach (var option in AdditionalLanguages)
             option.PropertyChanged += (_, _) => SelectionChanged();
         RemoveOfficeCommand = new AsyncRelayCommand(RemoveOfficeAsync, () => CanRemoveOffice);
-        SelectAllCommand = new RelayCommand(ToggleSelectAll);
+        SelectAllCommand = new RelayCommand(() => SetSelected(SuiteRows, true));
         ClearSelectionCommand = new RelayCommand(() => SetSelected(_apps, false));
         VisibleItems.CollectionChanged += (_, _) =>
         {
@@ -112,7 +113,6 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
             OnPropertyChanged(nameof(ExtraRows));
             OnPropertyChanged(nameof(HasSuiteRows));
             OnPropertyChanged(nameof(HasExtraRows));
-            OnPropertyChanged(nameof(AllSelected));
         };
         _ready = true;
         PublishApps();
@@ -131,6 +131,12 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
     public Func<Task<string?>>? PickExportPath { get; set; }
 
     public IRelayCommand EditOptionsCommand { get; }
+
+    /// <summary>Abre a prévia do configuration.xml, ligada pela view.</summary>
+    public Action? OpenPreview { get; set; }
+
+    /// <summary>Download offline; nulo quando o motor não o oferece.</summary>
+    public IAsyncRelayCommand? DownloadCommand { get; }
 
     public IRelayCommand RefreshCommand { get; }
 
@@ -193,9 +199,17 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         StatusMessage = outcome;
     }
 
-    public bool IsInstallTab => FilterIndex == 0;
+    /// <summary>Todos os aplicativos do painel "Neste computador", sem o filtro da busca.</summary>
+    public IReadOnlyList<OfficeRow> ComputerRows => _apps;
 
-    public bool IsComputerTab => FilterIndex == 1;
+    public string InstalledCountText =>
+        string.Format(Localizer.T("{0} of {1} installed"), _apps.Count(row => row.IsInstalled), _apps.Count);
+
+    public string AdvancedHint { get; } = Localizer.T("Additional languages, version, migration and licensing");
+
+    public string OdtBadgeText => IsOdtAvailable ? Localizer.T("ODT ready") : Localizer.T("ODT not found");
+
+    public StatusBadgeSeverity OdtBadgeTone => IsOdtAvailable ? StatusBadgeSeverity.Success : StatusBadgeSeverity.Info;
 
     public bool HasInstalledOffice => _installed is not null;
 
@@ -214,35 +228,17 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
 
     public bool HasExtraRows => ExtraRows.Count > 0;
 
-    /// <summary>0 = todos, 1 = instalados, 2 = não instalados.</summary>
-    [ObservableProperty]
-    private int _statusFilter;
-
-    partial void OnStatusFilterChanged(int value) => ShowRows();
-
-    public bool AllSelected => VisibleItems.Count > 0 && VisibleItems.All(row => row.IsSelected);
-
     public string SelectedCountText => string.Format(Localizer.T("{0} selected"), SelectedIds().Count);
 
     public IRelayCommand SelectAllCommand { get; }
 
     public IRelayCommand ClearSelectionCommand { get; }
 
-    private void ToggleSelectAll()
-    {
-        SetSelected([.. VisibleItems.OfType<OfficeRow>()], !AllSelected);
-        // O clique já trocou a marca da caixa; devolve o estado real.
-        OnPropertyChanged(nameof(AllSelected));
-    }
-
     private static void SetSelected(IReadOnlyList<OfficeRow> rows, bool selected)
     {
         foreach (var row in rows)
             row.IsSelected = selected;
     }
-
-    private void ShowRows() => SetItems(_apps.Where(row => StatusFilter == 0
-        || (_installed?.HasApp((string)row.Source!) == true) == (StatusFilter == 1)));
 
     /// <summary>O <c>configuration.xml</c> que será usado, com a chave do produto mascarada.</summary>
     public string ConfigurationXml
@@ -298,12 +294,6 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
 
     public IReadOnlyList<string> SelectedIds() => [.. _apps.Where(row => row.IsSelected).Select(row => (string)row.Source!)];
 
-    protected override void OnFilterChanged()
-    {
-        OnPropertyChanged(nameof(IsInstallTab));
-        OnPropertyChanged(nameof(IsComputerTab));
-    }
-
     partial void OnSelectedProductChanged(OfficeChoice value) => PublishApps();
 
     partial void OnSelectedChannelChanged(OfficeChoice value) => PublishApps();
@@ -357,7 +347,9 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
                 return row;
             }),
         ];
-        ShowRows();
+        SetItems(_apps);
+        OnPropertyChanged(nameof(ComputerRows));
+        OnPropertyChanged(nameof(InstalledCountText));
         OnPropertyChanged(nameof(SuiteTitle));
         SelectionChanged();
     }
@@ -383,13 +375,12 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         row.Subtitle = app.ProductId is not null
             ? Localizer.T("Optional")
             : $"{ProductName(SelectedProduct.Value)}  •  {ChannelName(ChannelFor(SelectedProduct.Value))}";
-        if (installed && _installed!.Version.Length > 0)
+        if (app.ProductId is null && installed && _installed!.Version.Length > 0)
             row.Subtitle += $"  •  v{_installed.Version}";
-        row.StatusText = installed ? Localizer.T("Installed") : row.IsSelected ? Localizer.T("Selected") : Localizer.T("Not installed");
-        if (app.ProductId is { } own)
-            row.StatusText = $"{OfficeCatalog.DefaultChannel(own)}  •  {row.StatusText}";
+        row.IsInstalled = installed;
+        row.StatusText = installed ? Localizer.T("Installed") : Localizer.T("Not installed");
         row.StatusTone = installed ? StatusBadgeSeverity.Success : StatusBadgeSeverity.Info;
-        row.IsNotChosen = !installed && !row.IsSelected;
+        row.IsNotChosen = !installed;
     }
 
     private void SelectionChanged()
@@ -399,7 +390,6 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
 
         _install.Label = string.Format(Localizer.T("Install selected items ({0})"), SelectedIds().Count);
         OnPropertyChanged(nameof(SelectedCountText));
-        OnPropertyChanged(nameof(AllSelected));
         OnPropertyChanged(nameof(ConfigurationXml));
     }
 
@@ -528,6 +518,8 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
     private void ShowOdt(OdtInstallation? odt)
     {
         IsOdtAvailable = odt is not null;
+        OnPropertyChanged(nameof(OdtBadgeText));
+        OnPropertyChanged(nameof(OdtBadgeTone));
         OdtStatus = odt is null
             ? Localizer.T("Office Deployment Tool not found. It is installed via WinGet when needed.")
             : string.Format(Localizer.T("Office Deployment Tool available at {0}."), odt.SetupPath);
@@ -653,7 +645,9 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
     public IReadOnlyList<OfficeApp> AvailableApps() =>
     [
         .. OfficeCatalog.Apps.Where(app => Includes(SelectedProduct.Value, app))
-            .Select(app => new OfficeApp(app, app is "OneDrive" or "Teams" ? $"Microsoft {app}" : app)),
+            // OneNote antes do Outlook, como na referência visual.
+            .OrderBy(app => app == "Outlook" ? 4.5 : OfficeCatalog.Apps.ToList().IndexOf(app))
+            .Select(app => new OfficeApp(app, app == "Teams" ? "Microsoft Teams" : app)),
         .. SeparateApps,
     ];
 
@@ -786,7 +780,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
             return true;
         }
 
-        StatusMessage = Localizer.T("In Installation options, enter the HTTPS address and the SHA-256 of the Office Deployment Tool.");
+        StatusMessage = Localizer.T("Set both WINPROVISION_ODT_URL and WINPROVISION_ODT_SHA256, or neither.");
         return false;
     }
 

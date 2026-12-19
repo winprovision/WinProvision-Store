@@ -26,6 +26,12 @@ public sealed class OfficeView : UserControl
             PickDownloadFolder = PickFolderAsync,
         };
         _model.OpenSettings = () => _ = ShowOptionsAsync();
+        _model.OpenPreview = () => _ = ModalDialog.ShowAsync<bool>(this, Localizer.T("XML preview"), _ => new ScrollViewer
+        {
+            MaxHeight = 520,
+            Margin = new(24),
+            Content = new SelectableTextBlock { Text = _model.ConfigurationXml },
+        });
         Content = new OfficePageView { DataContext = _model };
         _ = LoadSettingsAsync();
     }

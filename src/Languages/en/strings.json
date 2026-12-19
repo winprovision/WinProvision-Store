@@ -4176,10 +4176,21 @@
   "Updates and removal": "Updates and removal",
   "Licensing and display": "Licensing and display",
   "Remove Office": "Remove Office",
-  "Complete cleanup (GetHelpCmd)": "Complete cleanup (GetHelpCmd)",
   "Office will be removed from this computer. Close the Office programs before continuing.": "Office will be removed from this computer. Close the Office programs before continuing.",
   "The complete cleanup removes every Office version and its settings.": "The complete cleanup removes every Office version and its settings.",
   "Removing Office…": "Removing Office…",
   "Office removed.": "Office removed.",
-  "{0} without: {1}": "{0} without: {1}"
+  "{0} without: {1}": "{0} without: {1}",
+  "XML preview": "XML preview",
+  "ODT ready": "ODT ready",
+  "ODT not found": "ODT not found",
+  "Installation settings": "Installation settings",
+  "Update channel": "Update channel",
+  "Primary language": "Primary language",
+  "Additional languages, version, migration and licensing": "Additional languages, version, migration and licensing",
+  "{0} of {1} installed": "{0} of {1} installed",
+  "Maintenance": "Maintenance",
+  "Complete cleanup": "Complete cleanup",
+  "Additional products (Optional)": "Additional products (Optional)",
+  "Set both WINPROVISION_ODT_URL and WINPROVISION_ODT_SHA256, or neither.": "Set both WINPROVISION_ODT_URL and WINPROVISION_ODT_SHA256, or neither."
 }

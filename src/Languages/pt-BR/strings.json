@@ -4176,10 +4176,21 @@
   "Updates and removal": "Atualizações e remoção",
   "Licensing and display": "Licenciamento e exibição",
   "Remove Office": "Remover Office",
-  "Complete cleanup (GetHelpCmd)": "Limpeza completa (GetHelpCmd)",
   "Office will be removed from this computer. Close the Office programs before continuing.": "O Office será removido deste computador. Feche os programas do Office antes de continuar.",
   "The complete cleanup removes every Office version and its settings.": "A limpeza completa remove todas as versões do Office e suas configurações.",
   "Removing Office…": "Removendo o Office…",
   "Office removed.": "Office removido.",
-  "{0} without: {1}": "{0} sem: {1}"
+  "{0} without: {1}": "{0} sem: {1}",
+  "XML preview": "Prévia XML",
+  "ODT ready": "ODT pronto",
+  "ODT not found": "ODT não encontrado",
+  "Installation settings": "Configuração da instalação",
+  "Update channel": "Canal de atualização",
+  "Primary language": "Idioma principal",
+  "Additional languages, version, migration and licensing": "Idiomas adicionais, versão, migração e licenciamento",
+  "{0} of {1} installed": "{0} de {1} instalados",
+  "Maintenance": "Manutenção",
+  "Complete cleanup": "Limpeza completa",
+  "Additional products (Optional)": "Produtos adicionais (Opcional)",
+  "Set both WINPROVISION_ODT_URL and WINPROVISION_ODT_SHA256, or neither.": "Defina WINPROVISION_ODT_URL e WINPROVISION_ODT_SHA256, ou nenhum dos dois."
 }

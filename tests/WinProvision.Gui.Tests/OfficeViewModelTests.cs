@@ -76,7 +76,7 @@ public sealed class OfficeViewModelTests
     {
         var withoutTool = Create(url: "");
         await withoutTool.InstallAsync(["Word"]);
-        Assert.Contains("SHA-256", withoutTool.StatusMessage);
+        Assert.Contains("WINPROVISION_ODT_SHA256", withoutTool.StatusMessage);
 
         _confirm = false;
         await Create().InstallAsync(["Word"]);
@@ -141,22 +141,36 @@ public sealed class OfficeViewModelTests
     }
 
     [Fact]
-    public void ToolbarFiltersSelectsAndClearsKeepingHiddenChoices()
+    public void SelectAllMarksSuiteAppsOnlyAndClearRemovesEverything()
     {
         var vm = Create();
         vm.SelectAllCommand.Execute(null);
 
-        Assert.True(vm.AllSelected);
         Assert.Equal(["Visio", "Project"], vm.ExtraRows.Select(row => (string)row.Source!));
-        Assert.DoesNotContain(vm.SuiteRows, row => row.IsExtra);
+        Assert.All(vm.SuiteRows, row => Assert.True(row.IsSelected));
+        Assert.All(vm.ExtraRows, row => Assert.False(row.IsSelected));
+        Assert.All(vm.ExtraRows, row => Assert.Equal("Opcional", row.Subtitle));
 
-        vm.StatusFilter = 1;
-        Assert.Empty(vm.VisibleItems);
-        Assert.False(vm.HasSuiteRows);
-        Assert.NotEmpty(vm.SelectedIds());
-
+        vm.ExtraRows[0].IsSelected = true;
         vm.ClearSelectionCommand.Execute(null);
         Assert.Empty(vm.SelectedIds());
+    }
+
+    [Fact]
+    public void ComputerPanelCountsInstalledApps()
+    {
+        var installed = new OfficeInstallation(
+            ["HomeBusiness2024Retail"], "16.0.1", "64", "pt-br", "Current",
+            new Dictionary<string, IReadOnlyList<string>> { ["HomeBusiness2024Retail"] = ["outlook"] });
+        var vm = new OfficeViewModel(
+            new OfficeActions((_, _, _, _) => Task.FromResult(OperationResult.Ok()), () => installed),
+            _ => Task.FromResult(true));
+
+        vm.Refresh();
+
+        var count = vm.ComputerRows.Count(row => row.IsInstalled);
+        Assert.Equal($"{count} de {vm.ComputerRows.Count} instalados", vm.InstalledCountText);
+        Assert.False(vm.ComputerRows.Single(row => row.Title == "Outlook").IsInstalled);
     }
 
     [Fact]
@@ -168,6 +182,8 @@ public sealed class OfficeViewModelTests
         vm.SharedLicensing = true;
         vm.AdditionalLanguages.Single(l => l.Value == "en-us").IsSelected = true;
         vm.SelectAllCommand.Execute(null);
+        foreach (var row in vm.ExtraRows)
+            row.IsSelected = true;
 
         var plan = Assert.Single(vm.BuildPlans(vm.SelectedIds()));
 
