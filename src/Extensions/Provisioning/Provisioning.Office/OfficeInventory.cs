@@ -3,6 +3,14 @@ using WinProvision.Core.Storage;
 
 namespace WinProvision.Providers.Provisioning.Office;
 
+/// <summary>Um produto Click-to-Run instalado. Versão, arquitetura e idioma valem para a instalação toda.</summary>
+public sealed record OfficeInstalledProduct(
+    string ProductId,
+    string Version,
+    string Architecture,
+    string Language,
+    IReadOnlyList<string> ExcludedApps);
+
 /// <summary>O Office Click-to-Run presente nesta máquina.</summary>
 public sealed record OfficeInstallation(
     IReadOnlyList<string> ProductIds,
@@ -12,6 +20,10 @@ public sealed record OfficeInstallation(
     string Channel,
     IReadOnlyDictionary<string, IReadOnlyList<string>> ExcludedApps)
 {
+    /// <summary>A instalação detalhada produto a produto.</summary>
+    public IReadOnlyList<OfficeInstalledProduct> Products => [.. ProductIds.Select(id => new OfficeInstalledProduct(
+        id, Version, Architecture, Language, ExcludedApps.TryGetValue(id, out var excluded) ? excluded : []))];
+
     /// <summary>Visio e Project são produtos próprios; os demais aplicativos vêm da suíte, menos os excluídos.</summary>
     public bool HasApp(string app) => app is "Visio" or "Project"
         ? ProductIds.Any(id => id.StartsWith(app, StringComparison.OrdinalIgnoreCase))
@@ -39,15 +51,17 @@ public sealed class OfficeInventory(IRegistryService registry)
 
         return new OfficeInstallation(
             products,
-            Value("VersionToReport"),
+            Value("VersionToReport", "ClientVersionToReport"),
             Value("Platform").Equals("x86", StringComparison.OrdinalIgnoreCase) ? "32" : "64",
-            Value("ClientCulture"),
+            Value("ClientCulture", "ScenarioCulture"),
             ChannelFrom(Value("UpdateChannel") is { Length: > 0 } channel ? channel : Value("CDNBaseUrl")),
             products.ToDictionary(id => id, id => Split(Value(id + ".ExcludedApps")), StringComparer.OrdinalIgnoreCase));
     }
 
     private string Value(string name) =>
         _registry.GetString(RegistryHive.LocalMachine, Key, name, RegistryView.Registry64) ?? "";
+
+    private string Value(string name, string fallback) => Value(name) is { Length: > 0 } value ? value : Value(fallback);
 
     private static IReadOnlyList<string> Split(string value) =>
         value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
