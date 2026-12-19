@@ -90,14 +90,24 @@ public sealed class OdtOfficialDownload(
         }
         finally
         {
+            await DeleteAsync(work).ConfigureAwait(false);
+        }
+    }
+
+    // O instalador recém-executado pode seguir preso por instantes (antivírus): tenta de novo antes de desistir.
+    private static async Task DeleteAsync(string directory)
+    {
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
             try
             {
-                if (Directory.Exists(work))
-                    Directory.Delete(work, recursive: true);
+                if (Directory.Exists(directory))
+                    Directory.Delete(directory, recursive: true);
+                return;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // Melhor esforço: a pasta tem nome único.
+                await Task.Delay(500, CancellationToken.None).ConfigureAwait(false);
             }
         }
     }

@@ -192,9 +192,10 @@ public static class CliComposition
         var engines = new ProviderEngines(registry, winGet, store, chocolatey, windowsPowerShell, powerShell7);
         // ODT: localizado em disco ou instalado pelo mesmo caminho de pacotes dos perfis.
         var packageApplier = new ProfilePackageApplier(packages);
+        // Sem escopo: o pacote do ODT não declara um, e "--scope machine" não acha instalador.
         var odt = new OdtProvisioner(
             (progress, ct) => packageApplier.InstallAsync(
-                new PackageApplyItem("winget", OdtProvisioner.PackageId, null, PackageScope.Machine), progress, ct),
+                new PackageApplyItem("winget", OdtProvisioner.PackageId, null, PackageScope.Default), progress, ct),
             toolsRoot,
             official: new OdtOfficialDownload(processRunner, elevationModule.Elevation));
         var provisioning = new ProvisioningOrchestrator(

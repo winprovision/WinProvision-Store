@@ -91,7 +91,6 @@
             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
             <TextBlock Text="{Binding Subtitle}" FontSize="12" Opacity="0.65" TextTrimming="CharacterEllipsis"
                        ToolTip.Tip="{Binding Subtitle}"/>
-            <ProgressBar IsVisible="{Binding ShowProgress}" IsIndeterminate="True"/>
           </StackPanel>
           <c:StatusBadge Grid.Column="3" Text="{Binding StatusText}" Severity="{Binding StatusTone}" Classes.neutral="{Binding IsNotChosen}"
                          ShowGlyph="False" CornerRadius="12" Padding="12,3" BorderThickness="1" VerticalAlignment="Center"/>

@@ -87,7 +87,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         Title = "Office";
         SearchPlaceholder = Localizer.T("Search Office apps");
         _cancel = new("Cancelar", CancelCommand) { IsVisible = false };
-        _install = new(Localizer.T("Install selected items (0)"), new AsyncRelayCommand(() => InstallAsync(SelectedIds(), Mark)),
+        _install = new(Localizer.T("Install selected items (0)"), new AsyncRelayCommand(() => InstallAsync(SelectedIds())),
             IsPrimary: true, icon: "icon:action.download");
         Actions.Add(_cancel);
         Actions.Add(new("Exportar XML", new AsyncRelayCommand(ExportSelectedAsync)));
@@ -357,12 +357,6 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         _ => language,
     };
 
-    private void Mark(string id, bool working)
-    {
-        foreach (var row in _apps.Where(row => (string)row.Source! == id))
-            row.ShowProgress = working;
-    }
-
     private async Task ExportSelectedAsync()
     {
         if (SelectedIds() is { Count: > 0 } ids && PickExportPath is not null && await PickExportPath() is { } path)
@@ -516,7 +510,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         if (IsBusy || _actions.Download is not { } download || plans.Count == 0 || !Validate(plans) || !TryTool(out var tool))
             return;
 
-        await RunAsync(Localizer.T("Downloading Office…"), string.Format(Localizer.T("Office files saved to {0}."), folder), appIds, plans, null,
+        await RunAsync(Localizer.T("Downloading Office…"), string.Format(Localizer.T("Office files saved to {0}."), folder), plans,
             (plan, progress, ct) => download(tool, plan, folder, progress, ct));
         CheckOdt();
     }
@@ -630,7 +624,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
     }
 
     /// <summary>Instala com uma única confirmação; para na primeira falha.</summary>
-    public async Task InstallAsync(IReadOnlyList<string> appIds, Action<string, bool>? working = null)
+    public async Task InstallAsync(IReadOnlyList<string> appIds)
     {
         var plans = BuildPlans(appIds);
         if (IsBusy || plans.Count == 0 || !Validate(plans) || !TryTool(out var tool))
@@ -643,7 +637,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
                 string.Format(Localizer.T("{0} will be installed now, silently.{1} Close the Office programs before continuing."), string.Join(", ", appIds), warning)))
             return;
 
-        await RunAsync(Localizer.T("Installing Office…"), Localizer.T("Office installed."), appIds, plans, working,
+        await RunAsync(Localizer.T("Installing Office…"), Localizer.T("Office installed."), plans,
             (plan, progress, ct) => _actions.Install(tool, plan, progress, ct));
         CheckOdt();
     }
@@ -733,9 +727,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
     private async Task RunAsync(
         string starting,
         string succeeded,
-        IReadOnlyList<string> appIds,
         IReadOnlyList<OfficeDeploymentPlan> plans,
-        Action<string, bool>? working,
         Func<OfficeDeploymentPlan, IProgress<OperationProgress>, CancellationToken, Task<OperationResult>> action)
     {
         using var cancellation = new CancellationTokenSource();
@@ -751,8 +743,6 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         var outcome = succeeded;
         try
         {
-            foreach (var id in appIds)
-                working?.Invoke(id, true);
             foreach (var plan in plans)
             {
                 var result = await action(plan, progress, cancellation.Token);
@@ -769,8 +759,6 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         }
         finally
         {
-            foreach (var id in appIds)
-                working?.Invoke(id, false);
             IsBusy = false;
             _running = null;
         }
