@@ -85,6 +85,18 @@ public sealed class ProvisioningOrchestrator(
         CancellationToken cancellationToken = default) =>
         _office.DownloadAsync(tool, plan, outputDirectory, progress, cancellationToken);
 
+    /// <summary><c>office install --config</c>.</summary>
+    public Task<OperationResult> InstallOfficeFromConfigAsync(
+        OfficeDeploymentToolSource? tool, string configurationPath,
+        IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        _office.InstallFromConfigAsync(tool, configurationPath, progress, cancellationToken);
+
+    /// <summary><c>office download --config</c>.</summary>
+    public Task<OperationResult> DownloadOfficeFromConfigAsync(
+        OfficeDeploymentToolSource? tool, string configurationPath, string? outputDirectory,
+        IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        _office.DownloadFromConfigAsync(tool, configurationPath, outputDirectory, progress, cancellationToken);
+
     /// <param name="firstLogonCommand">
     /// Full command that resumes the pending manifest at first logon (for example <c>"C:\...\winprovision.exe" apply "...first-logon.json" --phase first-logon</c>).
     /// Required only in <c>SetupComplete</c> when something must be deferred.
