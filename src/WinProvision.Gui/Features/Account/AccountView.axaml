@@ -165,7 +165,8 @@
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
               <Border Width="50" Height="50" CornerRadius="25" ClipToBounds="True" Background="#334CC2FF">
                 <Panel>
-                  <PathIcon Data="{StaticResource UserGlyph}" Width="24" Height="24"/>
+                  <PathIcon Data="{StaticResource UserGlyph}" Width="24" Height="24"
+                            IsVisible="{Binding Avatar, Converter={x:Static ObjectConverters.IsNull}}"/>
                   <Image Source="{Binding Avatar}" Stretch="UniformToFill"/>
                 </Panel>
               </Border>
