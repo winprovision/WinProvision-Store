@@ -27,7 +27,7 @@ public partial class OfficeOptionsView : UserControl
             Check(Localizer.T("Remove old versions (MSI)"), Bind(m => m.RemoveMsi)),
             Check(Localizer.T("Keep Office up to date"), Bind(m => m.UpdatesEnabled))));
         tabs.Add("icon:object.terminal", "Ferramenta", "Office Deployment Tool", Rows(
-            new TextBlock { Text = Localizer.T("Required to install."), Opacity = 0.7, TextWrapping = TextWrapping.Wrap },
+            new TextBlock { Text = Localizer.T("Optional: leave empty to use the installed tool or install it via WinGet."), Opacity = 0.7, TextWrapping = TextWrapping.Wrap },
             Input(Localizer.T("Address (HTTPS):"), Bind(m => m.ToolUrl)),
             Input("SHA-256:", Bind(m => m.ToolSha256))));
     }

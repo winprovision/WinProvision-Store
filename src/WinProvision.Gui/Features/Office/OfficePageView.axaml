@@ -158,9 +158,9 @@
     </StackPanel>
 
     <Panel Grid.Row="2">
-      <Grid ColumnDefinitions="*,300" ColumnSpacing="16" IsVisible="{Binding IsInstallTab}">
+      <Grid ColumnDefinitions="*,340" ColumnSpacing="16" IsVisible="{Binding IsInstallTab}">
         <!-- Lista de aplicativos -->
-        <Grid RowDefinitions="Auto,*" RowSpacing="8">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
           <Border Classes="of-card">
             <WrapPanel>
               <CheckBox Content="{t:Translate Select all}" IsChecked="{Binding AllSelected, Mode=OneWay}"
@@ -201,6 +201,15 @@
               </ItemsControl>
             </StackPanel>
           </ScrollViewer>
+
+          <Border Grid.Row="2" Classes="of-card">
+            <Expander Header="configuration.xml" IsExpanded="True" HorizontalAlignment="Stretch">
+              <ScrollViewer Height="160">
+                <SelectableTextBlock Text="{Binding ConfigurationXml}" FontFamily="Cascadia Mono,Consolas"
+                                     FontSize="12" TextWrapping="Wrap"/>
+              </ScrollViewer>
+            </Expander>
+          </Border>
         </Grid>
 
         <!-- Configuração -->
@@ -210,24 +219,21 @@
               <c:SvgIcon Path="icon:action.settings" Width="20" Height="20" VerticalAlignment="Center"/>
               <TextBlock Text="{t:Translate Configuration}" FontSize="17" FontWeight="SemiBold"/>
             </StackPanel>
-            <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
-              <Button Content="{t:Translate View XML (ODT)}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
-                <Button.Flyout>
-                  <Flyout Placement="LeftEdgeAlignedBottom">
-                    <ScrollViewer MaxHeight="420" Width="420">
-                      <SelectableTextBlock Text="{Binding ConfigurationXml}" FontFamily="Cascadia Mono,Consolas"
-                                           FontSize="12" TextWrapping="Wrap"/>
-                    </ScrollViewer>
-                  </Flyout>
-                </Button.Flyout>
-              </Button>
-              <!-- Remover versões MSI e a origem do ODT continuam no diálogo. -->
-              <Button Content="{t:Translate Installation options}" Command="{Binding EditOptionsCommand}"
-                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
-            </StackPanel>
+            <!-- A origem do ODT continua no diálogo. -->
+            <Button DockPanel.Dock="Bottom" Content="{t:Translate Installation options}" Command="{Binding EditOptionsCommand}"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,12,0,0"/>
             <ScrollViewer>
               <StackPanel Spacing="6">
-                <TextBlock Text="{t:Translate Product}"/>
+                <Expander Header="{t:Translate Deployment tool}" IsExpanded="False" HorizontalAlignment="Stretch">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="{Binding OdtStatus}" TextWrapping="Wrap" FontSize="12"/>
+                    <Button Content="{t:Translate Install via WinGet}" Command="{Binding ProvisionOdtCommand}"
+                            IsVisible="{Binding !IsOdtAvailable}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                  </StackPanel>
+                </Expander>
+                <Expander Header="{t:Translate Product and architecture}" IsExpanded="True" HorizontalAlignment="Stretch">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="{t:Translate Product}"/>
                 <ComboBox ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}" HorizontalAlignment="Stretch" Margin="0,0,0,10"/>
                 <TextBlock Text="{t:Translate Channel}"/>
                 <ComboBox ItemsSource="{Binding Channels}" SelectedItem="{Binding SelectedChannel}" HorizontalAlignment="Stretch" Margin="0,0,0,10"/>
@@ -239,12 +245,50 @@
                     </ItemsPanelTemplate>
                   </ListBox.ItemsPanel>
                 </ListBox>
-                <TextBlock Text="{t:Translate Language}"/>
+                    <TextBlock Text="{t:Translate Version (optional)}"/>
+                    <TextBox Text="{Binding Version}" PlaceholderText="16.0.x.y"/>
+                    <CheckBox Content="{t:Translate Migrate 32-bit to 64-bit}" IsChecked="{Binding MigrateArch}"/>
+                  </StackPanel>
+                </Expander>
+                <Expander Header="{t:Translate Languages and apps}" IsExpanded="False" HorizontalAlignment="Stretch">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="{t:Translate Language}"/>
                 <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}" HorizontalAlignment="Stretch" Margin="0,0,0,10"/>
-                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{t:Translate Additional languages}"/>
+                    <ItemsControl ItemsSource="{Binding AdditionalLanguages}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:OfficeLanguageOption">
+                          <CheckBox Content="{Binding Label}" IsChecked="{Binding IsSelected}"/>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{t:Translate Choose the apps in the list on the left.}" TextWrapping="Wrap" FontSize="12" Opacity="0.65"/>
+                  </StackPanel>
+                </Expander>
+                <Expander Header="{t:Translate Updates and removal}" IsExpanded="False" HorizontalAlignment="Stretch">
+                  <StackPanel Spacing="6">
+                    <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Text="{t:Translate Automatic updates}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                   <ToggleSwitch Grid.Column="1" IsChecked="{Binding UpdatesEnabled}" OnContent="" OffContent="" MinWidth="0"/>
                 </Grid>
+                    <TextBlock Text="{t:Translate Update path}"/>
+                    <TextBox Text="{Binding UpdatePath}" />
+                    <TextBlock Text="{t:Translate Target version}"/>
+                    <TextBox Text="{Binding TargetVersion}" PlaceholderText="16.0.x.y"/>
+                    <CheckBox Content="{t:Translate Remove old versions (MSI)}" IsChecked="{Binding RemoveMsi}"/>
+                  </StackPanel>
+                </Expander>
+                <Expander Header="{t:Translate Licensing and display}" IsExpanded="False" HorizontalAlignment="Stretch">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="{t:Translate Display level}"/>
+                    <ComboBox ItemsSource="{Binding DisplayLevels}" SelectedItem="{Binding DisplayLevel}" HorizontalAlignment="Stretch"/>
+                    <CheckBox Content="{t:Translate Close running apps}" IsChecked="{Binding ForceShutdown}"/>
+                    <CheckBox Content="{t:Translate Shared computer licensing}" IsChecked="{Binding SharedLicensing}"/>
+                    <CheckBox Content="{t:Translate Activate automatically}" IsChecked="{Binding AutoActivate}"/>
+                    <TextBlock Text="{t:Translate Product key (optional)}"/>
+                    <TextBox Text="{Binding PidKey}" PasswordChar="•"/>
+                  </StackPanel>
+                </Expander>
               </StackPanel>
             </ScrollViewer>
           </DockPanel>

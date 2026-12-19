@@ -158,4 +158,36 @@ public sealed class OfficeViewModelTests
         vm.ClearSelectionCommand.Execute(null);
         Assert.Empty(vm.SelectedIds());
     }
+
+    [Fact]
+    public void SameChannelProductsShareOneXmlAndPreviewHidesTheKey()
+    {
+        var vm = Create();
+        vm.SelectedProduct = vm.Products.Single(p => p.Value == "ProPlus2024Volume");
+        vm.PidKey = "abcde-12345-fghij-67890-klmno";
+        vm.SharedLicensing = true;
+        vm.AdditionalLanguages.Single(l => l.Value == "en-us").IsSelected = true;
+        vm.SelectAllCommand.Execute(null);
+
+        var plan = Assert.Single(vm.BuildPlans(vm.SelectedIds()));
+
+        Assert.Equal(["VisioPro2024Volume", "ProjectPro2024Volume"], plan.AdditionalProducts.Select(p => p.ProductId));
+        Assert.Equal(["pt-br", "en-us"], plan.Languages);
+        Assert.Contains("SharedComputerLicensing", vm.ConfigurationXml);
+        Assert.DoesNotContain("ABCDE-12345", vm.ConfigurationXml);
+    }
+
+    [Fact]
+    public async Task InstallWithoutToolSourceUsesTheLocalOdtAndRejectsInvalidValues()
+    {
+        var vm = Create(url: "");
+        vm.ToolSha256 = "";
+        vm.Version = "x";
+        await vm.InstallAsync(["Word"]);
+        Assert.Empty(_installed);
+
+        vm.Version = "";
+        await vm.InstallAsync(["Word"]);
+        Assert.Single(_installed);
+    }
 }

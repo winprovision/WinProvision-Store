@@ -22,6 +22,7 @@ public sealed class OfficeView : UserControl
             actions, message => MessageDialog.ShowAsync(this, Localizer.T("Install Office"), message, Localizer.T("Install")), toolUrl, toolSha256)
         {
             PickExportPath = PickExportAsync,
+            PickDownloadFolder = PickFolderAsync,
         };
         _model.OpenSettings = () => _ = ShowOptionsAsync();
         Content = new OfficePageView { DataContext = _model };
@@ -41,6 +42,15 @@ public sealed class OfficeView : UserControl
             FileTypeChoices = [new FilePickerFileType("XML") { Patterns = ["*.xml"] }],
         });
         return file?.TryGetLocalPath();
+    }
+
+    private async Task<string?> PickFolderAsync()
+    {
+        if (TopLevel.GetTopLevel(this) is not { } top)
+            return null;
+
+        var folders = await top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions());
+        return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
     }
 
     private async Task LoadSettingsAsync()

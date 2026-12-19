@@ -21,8 +21,22 @@ public sealed record OfficeApp(string Id, string Name, string? ProductId = null)
 
 /// <summary>As ações do motor que alteram o disco ou o sistema e a leitura do que já está instalado.</summary>
 public sealed record OfficeActions(
-    Func<OfficeDeploymentToolSource, OfficeDeploymentPlan, IProgress<OperationProgress>, CancellationToken, Task<OperationResult>> Install,
-    Func<OfficeInstallation?>? Detect = null);
+    Func<OfficeDeploymentToolSource?, OfficeDeploymentPlan, IProgress<OperationProgress>, CancellationToken, Task<OperationResult>> Install,
+    Func<OfficeInstallation?>? Detect = null,
+    Func<OfficeDeploymentToolSource?, OfficeDeploymentPlan, string, IProgress<OperationProgress>, CancellationToken, Task<OperationResult>>? Download = null,
+    Func<OdtInstallation?>? LocateOdt = null,
+    Func<IProgress<OperationProgress>, CancellationToken, Task<OperationResult<OdtInstallation>>>? ProvisionOdt = null);
+
+/// <summary>Idioma adicional ao principal.</summary>
+public sealed partial class OfficeLanguageOption(string value, string label) : ObservableObject
+{
+    public string Value { get; } = value;
+
+    public string Label { get; } = label;
+
+    [ObservableProperty]
+    private bool _isSelected;
+}
 
 /// <summary>Linha de aplicativo, com o ícone vindo do CDN.</summary>
 public sealed partial class OfficeRow : ExtensionItemViewModel
@@ -61,6 +75,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         _selectedArchitecture = Architectures[0];
         _selectedChannel = Channels[0];
         _selectedLanguage = Languages[0];
+        _displayLevel = DisplayLevels[0];
         _toolUrl = _defaultToolUrl;
         _toolSha256 = _defaultToolSha256;
         CancelCommand = new RelayCommand(() => _running?.Cancel(), () => IsBusy);
@@ -72,11 +87,16 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
             IsPrimary: true, icon: "icon:action.download");
         Actions.Add(_cancel);
         Actions.Add(new("Exportar XML", new AsyncRelayCommand(ExportSelectedAsync)));
+        if (actions.Download is not null)
+            Actions.Add(new(Localizer.T("Download offline"), new AsyncRelayCommand(DownloadSelectedAsync)));
         Actions.Add(_install);
         // Só a primeira aba lista cartões; as outras mostram o próprio painel.
         AddFilters(new(Localizer.T("Installation")), new(Localizer.T("On this computer"), _ => false));
         EditOptionsCommand = new RelayCommand(() => OpenSettings?.Invoke());
         RefreshCommand = new RelayCommand(Refresh);
+        ProvisionOdtCommand = new AsyncRelayCommand(ProvisionOdtAsync, () => !IsBusy && _actions.ProvisionOdt is not null);
+        foreach (var option in AdditionalLanguages)
+            option.PropertyChanged += (_, _) => SelectionChanged();
         SelectAllCommand = new RelayCommand(ToggleSelectAll);
         ClearSelectionCommand = new RelayCommand(() => SetSelected(_apps, false));
         VisibleItems.CollectionChanged += (_, _) =>
@@ -96,6 +116,9 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
     private readonly bool _ready;
     private List<OfficeRow> _apps = [];
     private OfficeInstallation? _installed;
+
+    /// <summary>Seletor de pasta do download offline, ligado pela view.</summary>
+    public Func<Task<string?>>? PickDownloadFolder { get; set; }
 
     /// <summary>Seletor de arquivo, ligado pela view.</summary>
     public Func<Task<string?>>? PickExportPath { get; set; }
@@ -155,7 +178,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
     private void ShowRows() => SetItems(_apps.Where(row => StatusFilter == 0
         || (_installed?.HasApp((string)row.Source!) == true) == (StatusFilter == 1)));
 
-    /// <summary>O <c>configuration.xml</c> de cada produto marcado.</summary>
+    /// <summary>O <c>configuration.xml</c> que será usado, com a chave do produto mascarada.</summary>
     public string ConfigurationXml
     {
         get
@@ -165,7 +188,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
                 ? Localizer.T("Select at least one app to see the configuration.xml.")
                 : string.Join(Environment.NewLine + Environment.NewLine,
                     plans.Select(plan => OfficeConfigurationBuilder.Build(plan) is var xml && xml.IsSuccess
-                        ? xml.Value
+                        ? MaskKey(xml.Value!, plan.PidKey)
                         : xml.Message));
         }
     }
@@ -184,6 +207,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
     {
         var first = _installed is null;
         _installed = _actions.Detect?.Invoke();
+        CheckOdt();
 
         // Produto ainda no padrão de fábrica: passa a ser o que a máquina já tem.
         if (first && SelectedProduct.Value == new OfficeSettings().Product
@@ -358,6 +382,135 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
 
     public IRelayCommand CancelCommand { get; }
 
+    public IAsyncRelayCommand ProvisionOdtCommand { get; }
+
+    public IReadOnlyList<OfficeLanguageOption> AdditionalLanguages { get; } =
+    [
+        new("pt-br", Localizer.T("Portuguese (Brazil)")), new("en-us", Localizer.T("English (United States)")),
+        new("es-es", "Español"), new("fr-fr", "Français"), new("de-de", "Deutsch"), new("it-it", "Italiano"),
+    ];
+
+    public IReadOnlyList<OfficeChoice> DisplayLevels { get; } =
+        [new("None", Localizer.T("Silent")), new("Full", Localizer.T("Show the installer"))];
+
+    [ObservableProperty]
+    private string _version = "";
+
+    [ObservableProperty]
+    private bool _migrateArch;
+
+    [ObservableProperty]
+    private string _updatePath = "";
+
+    [ObservableProperty]
+    private string _targetVersion = "";
+
+    [ObservableProperty]
+    private OfficeChoice? _displayLevel;
+
+    [ObservableProperty]
+    private bool _forceShutdown;
+
+    [ObservableProperty]
+    private bool _sharedLicensing;
+
+    [ObservableProperty]
+    private bool _autoActivate;
+
+    [ObservableProperty]
+    private string _pidKey = "";
+
+    [ObservableProperty]
+    private string _odtStatus = "";
+
+    [ObservableProperty]
+    private bool _isOdtAvailable;
+
+    partial void OnVersionChanged(string value) => SelectionChanged();
+
+    partial void OnMigrateArchChanged(bool value) => SelectionChanged();
+
+    partial void OnUpdatePathChanged(string value) => SelectionChanged();
+
+    partial void OnTargetVersionChanged(string value) => SelectionChanged();
+
+    partial void OnDisplayLevelChanged(OfficeChoice? value) => SelectionChanged();
+
+    partial void OnForceShutdownChanged(bool value) => SelectionChanged();
+
+    partial void OnSharedLicensingChanged(bool value) => SelectionChanged();
+
+    partial void OnAutoActivateChanged(bool value) => SelectionChanged();
+
+    partial void OnPidKeyChanged(string value) => SelectionChanged();
+
+    private void CheckOdt() => ShowOdt(_actions.LocateOdt?.Invoke());
+
+    private void ShowOdt(OdtInstallation? odt)
+    {
+        IsOdtAvailable = odt is not null;
+        OdtStatus = odt is null
+            ? Localizer.T("Office Deployment Tool not found. It is installed via WinGet when needed.")
+            : string.Format(Localizer.T("Office Deployment Tool available at {0}."), odt.SetupPath);
+    }
+
+    private async Task ProvisionOdtAsync()
+    {
+        if (_actions.ProvisionOdt is not { } provision)
+            return;
+
+        using var cancellation = new CancellationTokenSource();
+        _running = cancellation;
+        IsBusy = true;
+        StatusMessage = Localizer.T("Installing the Office Deployment Tool…");
+        try
+        {
+            var result = await provision(new Progress<OperationProgress>(), cancellation.Token);
+            ShowOdt(result.Value);
+            StatusMessage = result.Value is null ? result.Message ?? OdtStatus : OdtStatus;
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = Localizer.T("Operation canceled.");
+        }
+        finally
+        {
+            IsBusy = false;
+            _running = null;
+        }
+    }
+
+    private static string MaskKey(string xml, string? key) =>
+        key is null ? xml : xml.Replace(key, "*****-*****-*****-*****-*****", StringComparison.OrdinalIgnoreCase);
+
+    private async Task DownloadSelectedAsync()
+    {
+        if (SelectedIds() is { Count: > 0 } ids && PickDownloadFolder is not null && await PickDownloadFolder() is { } folder)
+            await DownloadAsync(ids, folder);
+    }
+
+    /// <summary>Baixa os arquivos de instalação para uma pasta, sem instalar.</summary>
+    public async Task DownloadAsync(IReadOnlyList<string> appIds, string folder)
+    {
+        var plans = BuildPlans(appIds);
+        if (IsBusy || _actions.Download is not { } download || plans.Count == 0 || !Validate(plans) || !TryTool(out var tool))
+            return;
+
+        await RunAsync(Localizer.T("Downloading Office…"), string.Format(Localizer.T("Office files saved to {0}."), folder), appIds, plans, null,
+            (plan, progress, ct) => download(tool, plan, folder, progress, ct));
+        CheckOdt();
+    }
+
+    private bool Validate(IReadOnlyList<OfficeDeploymentPlan> plans)
+    {
+        var invalid = plans.Select(plan => OfficeConfigurationBuilder.Build(plan)).FirstOrDefault(xml => !xml.IsSuccess);
+        if (invalid is null)
+            return true;
+
+        StatusMessage = invalid.Message ?? Localizer.T("Invalid Office configuration.");
+        return false;
+    }
+
     [ObservableProperty]
     private OfficeChoice _selectedArchitecture;
 
@@ -383,6 +536,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
     {
         _cancel.IsVisible = value;
         CancelCommand.NotifyCanExecuteChanged();
+        ProvisionOdtCommand.NotifyCanExecuteChanged();
     }
 
     public void Load(OfficeSettings settings)
@@ -431,8 +585,27 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         ArgumentNullException.ThrowIfNull(appIds);
         var plans = new List<OfficeDeploymentPlan>();
         if (appIds.Any(OfficeCatalog.Apps.Contains))
-            plans.Add(Plan(SelectedProduct.Value, [.. OfficeCatalog.Apps.Where(app => !appIds.Contains(app))]));
-        plans.AddRange(SeparateApps.Where(app => appIds.Contains(app.Id)).Select(app => Plan(app.ProductId!, [])));
+        {
+            plans.Add(Plan(SelectedProduct.Value, [.. OfficeCatalog.Apps.Where(app => !appIds.Contains(app))]) with
+            {
+                PidKey = PidKey.Trim() is { Length: > 0 } key ? key.ToUpperInvariant() : null,
+            });
+        }
+
+        // Um <Add> tem um só canal: produtos do mesmo canal vão juntos; os demais ganham o próprio XML.
+        foreach (var app in SeparateApps.Where(app => appIds.Contains(app.Id)))
+        {
+            var plan = Plan(app.ProductId!, []);
+            var index = plans.FindIndex(p => p.Channel == plan.Channel);
+            if (index < 0)
+                plans.Add(plan);
+            else
+                plans[index] = plans[index] with
+                {
+                    AdditionalProducts = [.. plans[index].AdditionalProducts, new OfficeProduct(app.ProductId!)],
+                };
+        }
+
         return plans;
     }
 
@@ -440,7 +613,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
     public async Task InstallAsync(IReadOnlyList<string> appIds, Action<string, bool>? working = null)
     {
         var plans = BuildPlans(appIds);
-        if (IsBusy || plans.Count == 0 || Tool() is not { } tool)
+        if (IsBusy || plans.Count == 0 || !Validate(plans) || !TryTool(out var tool))
             return;
 
         var warning = appIds.Any(OfficeCatalog.Apps.Contains)
@@ -452,6 +625,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
 
         await RunAsync(Localizer.T("Installing Office…"), Localizer.T("Office installed."), appIds, plans, working,
             (plan, progress, ct) => _actions.Install(tool, plan, progress, ct));
+        CheckOdt();
     }
 
     public async Task ExportAsync(IReadOnlyList<string> appIds, string path)
@@ -483,13 +657,26 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
 
     private OfficeDeploymentPlan Plan(string productId, IReadOnlyList<string> excluded) => new(
         productId,
-        [SelectedLanguage.Value],
+        [SelectedLanguage.Value, .. AdditionalLanguages
+            .Where(option => option.IsSelected && option.Value != SelectedLanguage.Value).Select(option => option.Value)],
         excluded,
         // O canal escolhido vale para a suíte; Visio e Project têm o próprio.
         IsSuite(productId) ? ChannelFor(productId) : OfficeCatalog.DefaultChannel(productId),
         SelectedArchitecture.Value,
         RemoveMsi,
-        UpdatesEnabled);
+        UpdatesEnabled)
+    {
+        Version = Optional(Version),
+        MigrateArch = MigrateArch,
+        UpdatePath = Optional(UpdatePath),
+        UpdateTargetVersion = Optional(TargetVersion),
+        DisplayLevel = DisplayLevel?.Value ?? "None",
+        ForceAppShutdown = ForceShutdown,
+        SharedComputerLicensing = SharedLicensing,
+        AutoActivate = AutoActivate,
+    };
+
+    private static string? Optional(string value) => value.Trim() is { Length: > 0 } text ? text : null;
 
     private static bool IsSuite(string productId) => SeparateApps.All(app => app.ProductId != productId);
 
@@ -504,14 +691,22 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
     private static OfficeChoice Pick(IReadOnlyList<OfficeChoice> choices, string value) =>
         choices.FirstOrDefault(choice => choice.Value == value) ?? choices[0];
 
-    // O setup.exe roda elevado: a origem do ODT e o SHA-256 são sempre explícitos, como na CLI.
-    private OfficeDeploymentToolSource? Tool()
+    // Sem origem informada, o motor usa o ODT instalado; uma origem pela metade é erro.
+    private bool TryTool(out OfficeDeploymentToolSource? tool)
     {
-        if (Uri.TryCreate(ToolUrl.Trim(), UriKind.Absolute, out var url) && !string.IsNullOrWhiteSpace(ToolSha256))
-            return new OfficeDeploymentToolSource(url, ToolSha256.Trim());
+        tool = null;
+        var address = ToolUrl.Trim();
+        var hash = ToolSha256.Trim();
+        if (address.Length == 0 && hash.Length == 0)
+            return true;
+        if (Uri.TryCreate(address, UriKind.Absolute, out var url) && hash.Length > 0)
+        {
+            tool = new OfficeDeploymentToolSource(url, hash);
+            return true;
+        }
 
         StatusMessage = Localizer.T("In Installation options, enter the HTTPS address and the SHA-256 of the Office Deployment Tool.");
-        return null;
+        return false;
     }
 
     private async Task RunAsync(
