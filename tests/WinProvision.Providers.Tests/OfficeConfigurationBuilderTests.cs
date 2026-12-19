@@ -51,6 +51,17 @@ public sealed class OfficeConfigurationBuilderTests
         Assert.Equal(@"C:\Logs", root.Element("Logging")!.Attribute("Path")!.Value);
     }
 
+    [Theory]
+    [InlineData(false, "FALSE")]
+    [InlineData(true, "TRUE")]
+    public void PinIconsToTaskbarIsAlwaysExplicit(bool pin, string expected)
+    {
+        var root = XDocument.Parse(OfficeConfigurationBuilder.Build(Plan() with { PinIconsToTaskbar = pin }).Value!).Root!;
+
+        var property = Assert.Single(root.Elements("Property"), p => p.Attribute("Name")!.Value == "PinIconsToTaskbar");
+        Assert.Equal(expected, property.Attribute("Value")!.Value);
+    }
+
     public static TheoryData<OfficeDeploymentPlan> Invalid() => new()
     {
         Plan() with { Version = "latest" },

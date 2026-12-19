@@ -34,7 +34,8 @@ public static class OfficeConfigurationBuilder
             plan.ForceAppShutdown ? Property("FORCEAPPSHUTDOWN", "TRUE") : null,
             plan.SharedComputerLicensing ? Property("SharedComputerLicensing", "1") : null,
             plan.AutoActivate ? Property("AUTOACTIVATE", "1") : null,
-            plan.PinIconsToTaskbar ? Property("PinIconsToTaskbar", "TRUE") : null,
+            // Omitir equivale a TRUE no ODT: o valor vai sempre explícito.
+            Property("PinIconsToTaskbar", plan.PinIconsToTaskbar ? "TRUE" : "FALSE"),
             new XElement("Updates",
                 new XAttribute("Enabled", plan.UpdatesEnabled ? "TRUE" : "FALSE"),
                 Attribute("UpdatePath", plan.UpdatePath),
