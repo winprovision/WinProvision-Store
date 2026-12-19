@@ -121,6 +121,8 @@ public static class CliHelp
         Geral:
           winprovision --version | -v [--json]
           winprovision <comando> --help
+          winprovision completion powershell          (autocompletar; no $PROFILE:
+                       winprovision completion powershell | Out-String | Invoke-Expression)
 
         Códigos de saída: 0 sucesso · 3010 sucesso com reinicialização · 1 falha · 2 sintaxe/argumento · 5 permissão · 130 cancelado.
 

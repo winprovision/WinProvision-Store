@@ -74,6 +74,7 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
                 "backup" => await backup.BackupAsync(cli, cancellationToken),
                 "lan" => await lan.LanAsync(cli, cancellationToken),
                 "office" => await office.OfficeAsync(cli, cancellationToken),
+                "completion" => WriteCompletion(),
                 _ => ExitCodes.Usage,
             };
         }
@@ -82,6 +83,13 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
             stderr.WriteLine("Operação cancelada.");
             return ExitCodes.Cancelled;
         }
+    }
+
+    /// <summary>O script vai cru para o stdout, pronto para <c>Invoke-Expression</c>.</summary>
+    private int WriteCompletion()
+    {
+        stdout.Write(PowerShellCompletion.Script());
+        return ExitCodes.Success;
     }
 
     private int ShowVersion(CliArguments cli)

@@ -78,6 +78,7 @@ public static class CliParser
         ["backup"] = ["name", "slot", "json"],
         ["lan"] = ["to", "from", "out", "dir", "port", "pin", "json"],
         ["office"] = ["product", "arch", "channel", "lang", "exclude", "remove-msi", "no-updates", "out", "odt-url", "odt-sha256", "json"],
+        ["completion"] = [],
     };
 
     private static readonly string[] LogLevelValues = ["debug", "info", "warning", "error"];
@@ -90,6 +91,43 @@ public static class CliParser
     private static readonly string[] SourceActions = ["list", "add", "remove", "reset"];
     private static readonly string[] LocalBackupActions = ["push", "list", "status"];
     private static readonly string[] GistBackupActions = ["login", "logout", "push", "pull", "delete", "list", "status"];
+
+    /// <summary>
+    /// Palavras que o autocompletar sugere, tiradas das mesmas tabelas que validam a linha de comando.
+    /// Chave: o verbo (ou <c>"backup local"</c>/<c>"backup gist"</c>).
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string[]> CompletionWords() => new Dictionary<string, string[]>(StringComparer.Ordinal)
+    {
+        ["source"] = SourceActions,
+        ["logs"] = LogActions,
+        ["config"] = ["list", "get", "set", "reset", "export", "import"],
+        ["schedule"] = ["list", "enable", "disable", "status", "run"],
+        ["backup"] = ["local", "gist"],
+        ["backup local"] = LocalBackupActions,
+        ["backup gist"] = GistBackupActions,
+        ["lan"] = ["peers", "serve", "send", "pull"],
+        ["office"] = ["install", "download", "export-xml"],
+        ["bootstrap"] = BootstrapTargets,
+        ["completion"] = ["powershell"],
+    };
+
+    /// <summary>Valores sugeridos depois de uma opção. <c>logs --source</c> tem lista própria.</summary>
+    internal static IReadOnlyDictionary<string, string[]> CompletionValues() => new Dictionary<string, string[]>(StringComparer.Ordinal)
+    {
+        ["--source"] = SourceValues,
+        ["logs --source"] = [.. LogSources.Known],
+        ["--provider"] = SourceManagementValues,
+        ["--scope"] = ScopeValues,
+        ["--phase"] = PhaseValues,
+        ["--level"] = LogLevelValues,
+        ["--arch"] = ["64", "32"],
+    };
+
+    internal static IReadOnlyDictionary<string, string[]> VerbOptions => AllowedOptions;
+
+    internal static IReadOnlyDictionary<string, string> Aliases => VerbAliases;
+
+    internal static IReadOnlyCollection<string> OptionsWithValue => ValueOptions;
 
     public static CliArguments Parse(IReadOnlyList<string> args)
     {
@@ -406,11 +444,24 @@ public static class CliParser
             RequireList(options, "exclude", OfficeCatalog.Apps, strict: true);
         }
 
+        if (verb == "completion")
+        {
+            if (rest.Count == 0)
+                throw new CliUsageException("informe o shell: completion powershell.");
+
+            subcommand = rest[0];
+            rest.RemoveAt(0);
+            if (subcommand != "powershell")
+                throw new CliUsageException($"shell não suportado: '{subcommand}'. Use powershell.");
+
+            Exactly("completion powershell", rest, 0, string.Empty);
+        }
+
         if (verb == "self-update" && options.ContainsKey("check") && options.ContainsKey("apply"))
             throw new CliUsageException("--check e --apply são mutuamente exclusivos.");
 
         // 'schedule', 'backup', 'lan' e 'config'/'logs' validam a aridade por ação acima.
-        if (verb is not ("schedule" or "backup" or "lan" or "office"))
+        if (verb is not ("schedule" or "backup" or "lan" or "office" or "completion"))
             ValidateArity(verb, rest, options);
 
         return new CliArguments(verb, subcommand, rest.AsReadOnly(), options);
