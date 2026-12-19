@@ -11,6 +11,7 @@ using WinProvision.Core.Storage;
 using WinProvision.Gui.Shared.Models;
 using WinProvision.Gui.Features.Manual;
 using System.IO;
+using WinProvision.Gui.Features.Account;
 using Avalonia.Platform.Storage;
 using WinProvision.Gui.Features.Extensions.AgentSkills;
 using WinProvision.Gui.Features.Extensions.Drivers;
@@ -58,7 +59,8 @@ public partial class MainWindow : Window
         GitRepositoriesView gitRepositoriesPage,
         AgentSkillsView agentSkillsPage,
         MoreView morePage,
-        OfficeView officePage)
+        OfficeView officePage,
+        AccountView accountPage)
     {
         InitializeComponent();
         DataContextChanged += (_, _) => RegisterSearch();
@@ -77,6 +79,7 @@ public partial class MainWindow : Window
         SettingsPageHost.Content = settingsPage;
         MorePageHost.Content = morePage;
         OfficePageHost.Content = officePage;
+        AccountPageHost.Content = accountPage;
 
         HistoryPageHost.Content = historyPage;
 

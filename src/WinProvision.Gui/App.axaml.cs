@@ -2,6 +2,7 @@
 // Reescrita mínima (sem serviços do UniGetUI.Core). Ver THIRD-PARTY-NOTICES.md (BLOCO-31).
 using System.Text;
 using System.Diagnostics;
+using WinProvision.Gui.Features.Account;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -364,6 +365,11 @@ public partial class App : Application
             // Página Office: volta pelo botão do próprio título.
             officeView.Model.GoBack = () => viewModel.NavigateBackCommand.Execute(null);
 
+            var accountModel = new AccountViewModel(services.GitHubAuth)
+            {
+                GoBack = () => viewModel.NavigateBackCommand.Execute(null),
+            };
+
             var window = new MainWindow(
                 discover,
                 updates,
@@ -386,7 +392,8 @@ public partial class App : Application
             gitView,
                     skillsView,
                     new MoreView { DataContext = viewModel },
-                    officeView)
+                    officeView,
+                    new AccountView { DataContext = accountModel })
             { DataContext = viewModel };
 
             // BLOCO-53: consumo só durante o processamento (memória liberada ao terminar, EcoQoS se minimizado).
@@ -449,6 +456,9 @@ public partial class App : Application
                         break;
                     case NavKeys.Logs:
                         _ = logsModel.EnsureLoadedAsync();
+                        break;
+                    case NavKeys.Account:
+                        _ = accountModel.RefreshAsync();
                         break;
                     case NavKeys.Settings:
                         settingsView.Reset();

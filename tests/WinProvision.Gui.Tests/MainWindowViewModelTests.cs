@@ -23,11 +23,11 @@ public sealed class MainWindowViewModelTests
         var vm = new MainWindowViewModel(orchestrator);
 
         Assert.Equal(
-            ["Discover", "Updates", "Installed", "Bundles", "Settings", "Managers", "More", "History", "Logs"],
+            ["Discover", "Updates", "Installed", "Bundles", "Settings", "Managers", "More", "History", "Logs", "Account"],
             AllSections(vm).Select(item => item.Key).ToArray());
 
         Assert.Equal(
-            ["BLOCO-32", "BLOCO-33", "BLOCO-33", "BLOCO-34", "BLOCO-36", "BLOCO-35", "BLOCO-67", "BLOCO-38", "BLOCO-35"],
+            ["BLOCO-32", "BLOCO-33", "BLOCO-33", "BLOCO-34", "BLOCO-36", "BLOCO-35", "BLOCO-67", "BLOCO-38", "BLOCO-35", "BLOCO-235"],
             AllSections(vm).Select(item => item.PlannedBlock).ToArray());
     }
 
@@ -73,7 +73,7 @@ public sealed class MainWindowViewModelTests
         Assert.Empty(vm.MoreNavItems);
         vm.SetExtensions(new() { Lan = true });
         Assert.Equal(["Lan"], vm.MoreNavItems.Select(item => item.Key).ToArray());
-        Assert.Equal(["History", "Logs"], vm.ToolItems.Select(item => item.Key).ToArray());
+        Assert.Equal(["History", "Logs", "Account"], vm.ToolItems.Select(item => item.Key).ToArray());
 
         vm.Navigate("Logs");
         Assert.Same(vm.MoreItem, vm.SidebarSelection);

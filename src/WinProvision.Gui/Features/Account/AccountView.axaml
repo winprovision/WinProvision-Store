@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:WinProvision.Gui.Features.Account"
+             xmlns:c="using:WinProvision.Gui.Shared.Controls"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             x:Class="WinProvision.Gui.Features.Account.AccountView"
+             x:DataType="vm:AccountViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.account-card">
+      <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="22"/>
+      <Setter Property="BoxShadow" Value="0 8 24 0 #40000000"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*">
+    <Grid Margin="0,12,16,8">
+      <Button HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0,0,0" Padding="4"
+              Background="Transparent" BorderThickness="0" Command="{Binding BackCommand}"
+              AutomationProperties.Name="{t:Translate Back}">
+        <c:SvgIcon Width="24" Height="24" Path="icon:action.chevron-left"/>
+      </Button>
+      <TextBlock Text="{t:Translate Account}" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" Margin="40,0,0,0"/>
+    </Grid>
+
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+      <Border Classes="account-card" MaxWidth="400" Margin="16" VerticalAlignment="Center">
+        <StackPanel Spacing="16">
+          <TextBlock Text="{Binding Message}" TextWrapping="Wrap" TextAlignment="Center"
+                     IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
