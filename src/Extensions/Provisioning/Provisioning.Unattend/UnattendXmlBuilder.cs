@@ -153,14 +153,15 @@ public static class UnattendXmlBuilder
 
             AddExtraComponents(root);
 
-            if (files.Count > 0)
-            {
-                root.Add(new XElement(Extensions + "Extensions",
-                    new XElement(Extensions + "ExtractScript", ExtractScript),
-                    files));
-            }
-
-            return new XDocument(new XDeclaration("1.0", "utf-8", null), root);
+            // O plano vai junto (sem senhas) para que a importação devolva todas as opções.
+            var document = new XDocument(new XDeclaration("1.0", "utf-8", null), root);
+            var extensions = new XElement(Extensions + "Extensions",
+                files.Count > 0 ? new XElement(Extensions + "ExtractScript", ExtractScript) : null,
+                files);
+            root.Add(extensions);
+            var stored = UnattendPlanStore.ToElement(plan, UnattendPlanStore.Hash(document));
+            extensions.Add(stored);
+            return document;
         }
 
         // ---- Estrutura ----

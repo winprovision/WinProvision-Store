@@ -107,7 +107,9 @@ public sealed class XmlBuilderTests
     [Fact]
     public void InteractiveModeNeverTouchesTheDisk()
     {
-        var xml = UnattendXmlBuilder.Build(Preset(UnattendPresets.Default));
+        var document = Build(Preset(UnattendPresets.Default));
+        document.Descendants(UnattendXmlBuilder.Extensions + "Plan").ToList().ForEach(e => e.Remove());
+        var xml = document.ToString();
         Assert.DoesNotContain("diskpart", xml, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("pe.cmd", xml, StringComparison.OrdinalIgnoreCase);
     }
