@@ -41,6 +41,17 @@ public sealed class HardeningTests
     }
 
     [Fact]
+    public void AuthenticodeAcceptsAMicrosoftSignedBinary()
+    {
+        // O host do .NET é assinado (embutido) pela Microsoft, cujo nome de organização sai sem aspas no Subject.
+        var dotnet = Path.Combine(
+            System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..", "dotnet.exe");
+
+        Assert.True(AuthenticodeVerifier.IsSignedBy(Path.GetFullPath(dotnet), "Microsoft Corporation"));
+        Assert.False(AuthenticodeVerifier.IsSignedBy(Path.GetFullPath(dotnet), "Microsoft"));
+    }
+
+    [Fact]
     public void UnsignedFileIsNotTrusted()
     {
         var path = Path.GetTempFileName();

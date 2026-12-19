@@ -230,7 +230,8 @@ public static class GuiComposition
         var odt = new OdtProvisioner(
             (progress, ct) => packageApplier.InstallAsync(
                 new PackageApplyItem("winget", OdtProvisioner.PackageId, null, PackageScope.Machine), progress, ct),
-            toolsRoot);
+            toolsRoot,
+            official: new OdtOfficialDownload(processRunner, elevation));
         var provisioning = new ProvisioningOrchestrator(
             new SystemTweakEngine(registryService),
             new AppxCleanupService(processRunner),

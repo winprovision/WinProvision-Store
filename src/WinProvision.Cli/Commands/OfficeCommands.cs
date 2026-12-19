@@ -120,7 +120,7 @@ internal sealed class OfficeCommands(CliContext context)
 
         var message = odt is null
             ? "Office Deployment Tool não encontrado. Use 'winprovision office odt install'."
-            : $"Office Deployment Tool disponível em '{odt.SetupPath}' (origem: {(odt.Origin == OdtOrigin.WinGet ? "WinGet" : "Tools")}).";
+            : $"Office Deployment Tool disponível em '{odt.SetupPath}' (origem: {odt.Origin}).";
         var item = new CliItem("check", "office", subject, "Office Deployment Tool", null, null,
             odt is null ? "missing" : "available", odt?.SetupPath);
         return context.Emit(cli, command, ExitCodes.Success, "Succeeded", message, [item]);

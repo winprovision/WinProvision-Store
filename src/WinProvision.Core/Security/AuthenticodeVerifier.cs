@@ -31,7 +31,12 @@ public static unsafe partial class AuthenticodeVerifier
 #pragma warning disable SYSLIB0057 // Não há substituto em X509CertificateLoader para ler o signatário de um PE.
             using var certificate = X509Certificate.CreateFromSignedFile(path);
 #pragma warning restore SYSLIB0057
-            return certificate.Subject.Contains($"O=\"{organization}\"", StringComparison.Ordinal);
+            using var parsed = X509CertificateLoader.LoadCertificate(certificate.GetRawCertData());
+            // Compara o atributo O decodificado: o texto de Subject só põe aspas quando o nome tem vírgula.
+            return parsed.SubjectName.EnumerateRelativeDistinguishedNames().Any(name =>
+                !name.HasMultipleElements
+                && name.GetSingleElementType().Value == "2.5.4.10"
+                && string.Equals(name.GetSingleElementValue(), organization, StringComparison.Ordinal));
         }
         catch (CryptographicException)
         {
