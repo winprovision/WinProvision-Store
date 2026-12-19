@@ -44,6 +44,9 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
         }
         catch (CliUsageException ex)
         {
+            if (args.Contains("--json"))
+                return EmitUsageError(args, ex.Message);
+
             stderr.WriteLine($"erro de sintaxe: {ex.Message}");
             stderr.WriteLine("Use 'winprovision --help' para ver a sintaxe.");
             return ExitCodes.Usage;
@@ -51,9 +54,12 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
 
         if (cli.ShowHelp)
         {
-            stdout.Write(CliHelp.Text);
+            stdout.Write(CliHelp.For(cli.Verb));
             return ExitCodes.Success;
         }
+
+        if (cli.ShowVersion)
+            return ShowVersion(cli);
 
         try
         {
@@ -88,6 +94,22 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
             stderr.WriteLine("Operação cancelada.");
             return ExitCodes.Cancelled;
         }
+    }
+
+    private int ShowVersion(CliArguments cli)
+    {
+        var version = (typeof(CliRunner).Assembly.GetName().Version ?? new Version(0, 0, 0)).ToString(3);
+        return Emit(cli, "version", ExitCodes.Success, StatusName(OperationStatus.Success),
+            cli.Has("json") ? version : $"winprovision {version}");
+    }
+
+    /// <summary>Erro de sintaxe quando a linha pede <c>--json</c>: mesmo envelope dos demais comandos.</summary>
+    private int EmitUsageError(IReadOnlyList<string> args, string message)
+    {
+        var verb = args.Select(CliParser.KnownVerb).FirstOrDefault(candidate => candidate is not null) ?? "winprovision";
+        var json = new CliArguments(verb, null, [], new Dictionary<string, string?> { ["json"] = null });
+        return Emit(json, verb, ExitCodes.Usage, "invalid_argument", null, null,
+            [new CliFailure("cli", nameof(OperationErrorCode.InvalidArgument), message)]);
     }
 
     /// <summary><c>winprovision office install|download|export-xml</c> (BLOCO-85).</summary>

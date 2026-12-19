@@ -14,7 +14,8 @@ public sealed record CliArguments(
     string? Subcommand,
     IReadOnlyList<string> Positionals,
     IReadOnlyDictionary<string, string?> Options,
-    bool ShowHelp = false)
+    bool ShowHelp = false,
+    bool ShowVersion = false)
 {
     public static CliArguments Help { get; } =
         new(string.Empty, null, [], new Dictionary<string, string?>(), ShowHelp: true);
@@ -51,7 +52,7 @@ public static class CliParser
     {
         "exact", "versions", "json", "all", "include-unknown", "silent", "interactive", "force",
         "include-versions", "ignore-unavailable", "ignore-versions", "continue-on-error", "background",
-        "check", "apply", "pat", "remove-msi", "no-updates",
+        "check", "apply", "remove-msi", "no-updates",
     };
 
     private static readonly Dictionary<string, string[]> AllowedOptions = new(StringComparer.Ordinal)
@@ -94,6 +95,16 @@ public static class CliParser
     {
         ArgumentNullException.ThrowIfNull(args);
 
+        // 'install --version <v>' usa a mesma grafia: só é a versão do app quando nada além de --json acompanha.
+        if (args.Any(token => token is "--version" or "-v") && args.All(token => token is "--version" or "-v" or "--json"))
+        {
+            var versionOptions = new Dictionary<string, string?>(StringComparer.Ordinal);
+            if (args.Contains("--json"))
+                versionOptions["json"] = null;
+
+            return new CliArguments("version", null, [], versionOptions, ShowVersion: true);
+        }
+
         var positionals = new List<string>();
         var options = new Dictionary<string, string?>(StringComparer.Ordinal);
 
@@ -101,7 +112,7 @@ public static class CliParser
         {
             var token = args[i];
             if (token is "-h" or "--help")
-                return CliArguments.Help;
+                return HelpFor(positionals, args, i);
 
             if (!token.StartsWith("--", StringComparison.Ordinal))
             {
@@ -119,7 +130,7 @@ public static class CliParser
             }
 
             if (body == "help")
-                return CliArguments.Help;
+                return HelpFor(positionals, args, i);
 
             if (ValueOptions.Contains(body))
             {
@@ -158,9 +169,7 @@ public static class CliParser
         if (positionals.Count == 0)
             throw new CliUsageException("informe um comando. Use 'winprovision --help' para ver a lista.");
 
-        var verb = positionals[0];
-        if (VerbAliases.TryGetValue(verb, out var canonical))
-            verb = canonical;
+        var verb = Canonical(positionals[0]);
 
         if (!AllowedOptions.TryGetValue(verb, out var allowed))
             throw new CliUsageException($"comando desconhecido: '{positionals[0]}'.");
@@ -407,6 +416,28 @@ public static class CliParser
         return new CliArguments(verb, subcommand, rest.AsReadOnly(), options);
     }
 
+    /// <summary>Verbo canônico da linha de comando, ou <c>null</c> se o token não for um verbo conhecido.</summary>
+    public static string? KnownVerb(string? token)
+    {
+        if (token is null)
+            return null;
+
+        var verb = Canonical(token);
+        return AllowedOptions.ContainsKey(verb) ? verb : null;
+    }
+
+    private static string Canonical(string token) => VerbAliases.TryGetValue(token, out var canonical) ? canonical : token;
+
+    /// <summary>Ajuda do verbo digitado antes de <c>--help</c>, ou logo depois; sem verbo conhecido, a ajuda geral.</summary>
+    private static CliArguments HelpFor(List<string> positionals, IReadOnlyList<string> args, int helpIndex)
+    {
+        var token = positionals.Count > 0
+            ? positionals[0]
+            : args.Skip(helpIndex + 1).FirstOrDefault(candidate => KnownVerb(candidate) is not null);
+
+        return KnownVerb(token) is { } verb ? CliArguments.Help with { Verb = verb } : CliArguments.Help;
+    }
+
     /// <summary>Valida uma lista separada por vírgulas. <paramref name="strict"/> restringe aos valores conhecidos.</summary>
     private static void RequireList(Dictionary<string, string?> options, string name, IReadOnlyList<string> known, bool strict)
     {
@@ -524,7 +555,7 @@ public static class CliParser
                     throw new CliUsageException("'upgrade' exige <id> ou --all.");
 
                 if (rest.Count == 1 && options.TryGetValue("source", out var source) && source == "all")
-                    throw new CliUsageException("'upgrade <id>' exige uma fonte específica: winget, msstore ou choco.");
+                    throw new CliUsageException("'upgrade <id>' exige uma fonte específica: winget, msstore, choco, winps ou pwsh.");
                 break;
             case "config":
             case "logs":
@@ -535,7 +566,7 @@ public static class CliParser
                     throw new CliUsageException("'bootstrap' aceita no máximo um alvo.");
 
                 if (rest.Count == 1 && Array.IndexOf(BootstrapTargets, rest[0]) < 0)
-                    throw new CliUsageException($"alvo de bootstrap desconhecido: '{rest[0]}'. Use all, winget, msstore, choco ou tools.");
+                    throw new CliUsageException($"alvo de bootstrap desconhecido: '{rest[0]}'. Use all, winget, msstore, choco, winps, pwsh ou tools.");
                 break;
             default:
                 if (rest.Count > 0)

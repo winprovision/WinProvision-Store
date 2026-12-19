@@ -3,6 +3,48 @@ namespace WinProvision.Cli.Runtime;
 /// <summary>Texto de ajuda. A sintaxe segue docs/05-ESPECIFICACAO-CLI.md.</summary>
 public static class CliHelp
 {
+    private const string CommandPrefix = "  winprovision ";
+
+    /// <summary>
+    /// Ajuda de um verbo, recortada de <see cref="Text"/>. Uma seção de um verbo só sai inteira; numa seção
+    /// compartilhada saem o título e as linhas do verbo. Sem seção, devolve o texto completo.
+    /// </summary>
+    public static string For(string verb)
+    {
+        var output = new List<string>();
+        foreach (var block in Text.ReplaceLineEndings("\n").Split("\n\n"))
+        {
+            var lines = block.Split('\n');
+            var verbs = lines.Where(line => line.StartsWith(CommandPrefix, StringComparison.Ordinal)).Select(VerbOf).ToList();
+            if (!verbs.Contains(verb))
+                continue;
+
+            if (verbs.All(candidate => candidate == verb))
+            {
+                output.AddRange(lines);
+                continue;
+            }
+
+            output.Add(lines[0]);
+            var keep = false;
+            foreach (var line in lines.Skip(1))
+            {
+                // Linhas mais recuadas continuam o comando anterior.
+                if (line.StartsWith(CommandPrefix, StringComparison.Ordinal))
+                    keep = VerbOf(line) == verb;
+                else if (!line.StartsWith("   ", StringComparison.Ordinal))
+                    keep = false;
+
+                if (keep)
+                    output.Add(line);
+            }
+        }
+
+        return output.Count == 0 ? Text : string.Join(Environment.NewLine, output) + Environment.NewLine;
+    }
+
+    private static string VerbOf(string line) => line[CommandPrefix.Length..].Split(' ', 2)[0];
+
     public const string Text = """
         winprovision — gerenciador de pacotes e provisionamento (winget / store.exe / Chocolatey)
 
@@ -75,6 +117,10 @@ public static class CliHelp
           winprovision bootstrap [all|winget|msstore|choco|winps|pwsh|tools] [--force]
           winprovision error <código-hex-ou-decimal>
           winprovision apply <perfil.json> --phase setup-complete|first-logon|interactive [--continue-on-error] [--json]
+
+        Geral:
+          winprovision --version | -v [--json]
+          winprovision <comando> --help
 
         Códigos de saída: 0 sucesso · 3010 sucesso com reinicialização · 1 falha · 2 sintaxe/argumento · 5 permissão · 130 cancelado.
 
