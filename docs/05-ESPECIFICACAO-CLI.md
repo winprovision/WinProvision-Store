@@ -66,3 +66,17 @@ winprovision office export-xml --product <id> --out <arquivo.xml> [...]
 | `2` | Erro de sintaxe, argumento inválido ou arquivo de perfil malformado. | CLI padrão |
 | `5` | Permissão insuficiente (operação exige Administrador e elevação automática foi negada/desativada). | Win32 `ERROR_ACCESS_DENIED` |
 | `130` | Operação cancelada pelo usuário (`Ctrl+C`). | Convenção CLI |
+
+---
+
+## Arquivo de resposta (`winprovision unattend`, BLOCO-257)
+
+```text
+winprovision unattend presets [--json]
+winprovision unattend generate --preset <default|clean|corporate|vm> --out <pasta|arquivo.xml> [--not-autounattend] [--json]
+winprovision unattend validate <arquivo.xml> [--json]
+```
+
+- `--out` terminado em `.xml` é o arquivo; qualquer outro valor é a pasta, onde é gravado `autounattend.xml` (ou `notautounattend.xml`).
+- Exit codes: `0` sucesso; `2` sintaxe, predefinição desconhecida, arquivo inexistente ou XML inválido; `1` falha de gravação.
+- A predefinição `vm` apaga o disco 0 sem perguntar; o aviso `disk.wipe` sai junto do resultado.
