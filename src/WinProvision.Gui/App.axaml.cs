@@ -239,7 +239,6 @@ public partial class App : Application
                 message => MessageDialog.ShowAsync(settingsView, "Redefinir configurações", message, "Redefinir"),
                 action => Dispatcher.UIThread.Post(action),
                 services.ElevationCache,
-                url => Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true })?.Dispose(),
                 async contents =>
                 {
                     viewModel.Navigate(NavKeys.Bundles);
@@ -365,10 +364,14 @@ public partial class App : Application
             // Página Office: volta pelo botão do próprio título.
             officeView.Model.GoBack = () => viewModel.NavigateBackCommand.Execute(null);
 
-            var accountModel = new AccountViewModel(services.GitHubAuth)
+            var accountModel = new AccountViewModel(services.GitHubAuth,
+                url => Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true })?.Dispose())
             {
                 GoBack = () => viewModel.NavigateBackCommand.Execute(null),
             };
+
+            accountModel.SessionChanged += () => _ = settingsModel.RefreshCloudStatusAsync();
+            settingsView.AccountRequested += () => viewModel.Navigate(NavKeys.Account);
 
             var window = new MainWindow(
                 discover,

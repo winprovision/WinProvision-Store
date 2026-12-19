@@ -1,3 +1,4 @@
+<!-- Marca do GitHub: ícone "mark-github" dos Octicons, Copyright (c) GitHub Inc. — MIT License. Ver THIRD-PARTY-NOTICES.md (BLOCO-236). -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:WinProvision.Gui.Features.Account"
@@ -5,6 +6,11 @@
              xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
              x:Class="WinProvision.Gui.Features.Account.AccountView"
              x:DataType="vm:AccountViewModel">
+  <UserControl.Resources>
+    <StreamGeometry x:Key="GitHubMark">M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z</StreamGeometry>
+    <StreamGeometry x:Key="UserGlyph">M8 1a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Zm0 1.3a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4ZM4 9h8a2 2 0 0 1 2 2c0 2.6-2.6 4-6 4s-6-1.4-6-4a2 2 0 0 1 2-2Zm0 1.3a.7.7 0 0 0-.7.7c0 1.6 1.8 2.7 4.7 2.7s4.7-1.1 4.7-2.7a.7.7 0 0 0-.7-.7Z</StreamGeometry>
+  </UserControl.Resources>
+
   <UserControl.Styles>
     <Style Selector="Border.account-card">
       <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
@@ -13,6 +19,42 @@
       <Setter Property="CornerRadius" Value="8"/>
       <Setter Property="Padding" Value="22"/>
       <Setter Property="BoxShadow" Value="0 8 24 0 #40000000"/>
+    </Style>
+    <Style Selector="Border.inset">
+      <Setter Property="Background" Value="#33000000"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="6"/>
+    </Style>
+    <Style Selector="TextBlock.title">
+      <Setter Property="FontSize" Value="22"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="TextAlignment" Value="Center"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.subtitle">
+      <Setter Property="Opacity" Value="0.7"/>
+      <Setter Property="TextAlignment" Value="Center"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="Button.wide">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="MinHeight" Value="34"/>
+    </Style>
+    <Style Selector="Button.link">
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Opacity" Value="0.7"/>
+    </Style>
+    <Style Selector="Arc.spinner">
+      <Style.Animations>
+        <Animation Duration="0:0:1" IterationCount="INFINITE">
+          <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0"/></KeyFrame>
+          <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="360"/></KeyFrame>
+        </Animation>
+      </Style.Animations>
     </Style>
   </UserControl.Styles>
 
@@ -28,11 +70,83 @@
 
     <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
       <Border Classes="account-card" MaxWidth="400" Margin="16" VerticalAlignment="Center">
-        <StackPanel Spacing="16">
-          <TextBlock Text="{Binding Message}" TextWrapping="Wrap" TextAlignment="Center"
-                     IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-        </StackPanel>
+        <Panel MinWidth="300">
+          <!-- Desconectado (login-desconectado.jpg). -->
+          <StackPanel Spacing="16" IsVisible="{Binding IsSignedOut}">
+            <PathIcon Data="{StaticResource GitHubMark}" Width="56" Height="56"/>
+            <TextBlock Classes="title" Text="{t:Translate Sign in with GitHub}"/>
+            <TextBlock Classes="subtitle" Text="{t:Translate Connect your account to sign in to WinProvision Store securely.}"/>
+            <Border Classes="inset" Padding="14,12">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                  <PathIcon Width="14" Height="14" Data="{StaticResource UserGlyph}"/>
+                  <TextBlock Grid.Column="1" FontSize="12" TextWrapping="Wrap" Text="{t:Translate Basic profile (name and username)}"/>
+                </Grid>
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                  <c:SvgIcon Width="14" Height="14" Path="icon:object.code"/>
+                  <TextBlock Grid.Column="1" FontSize="12" TextWrapping="Wrap" Text="{t:Translate Access to secret Gists (backup)}"/>
+                </Grid>
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                  <c:SvgIcon Width="14" Height="14" Path="icon:status.shield"/>
+                  <TextBlock Grid.Column="1" FontSize="12" TextWrapping="Wrap" Text="{t:Translate Token protected locally (Windows DPAPI)}"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+            <Button Classes="accent wide" Command="{Binding LoginCommand}" IsEnabled="{Binding IsConfigured}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource GitHubMark}" Width="16" Height="16"/>
+                <TextBlock Text="{t:Translate Continue with GitHub}"/>
+              </StackPanel>
+            </Button>
+            <TextBlock Classes="subtitle" IsVisible="{Binding !IsConfigured}"
+                       Text="{t:Translate GitHub login is not configured in this build}"/>
+            <Button Classes="link" Content="{t:Translate Continue without an account}" Command="{Binding BackCommand}"/>
+          </StackPanel>
+
+          <!-- Device Flow (login-device-flow.jpg). -->
+          <StackPanel Spacing="16" IsVisible="{Binding IsAwaiting}">
+            <PathIcon Data="{StaticResource GitHubMark}" Width="56" Height="56"/>
+            <TextBlock Classes="title" Text="{t:Translate Confirm in the browser}"/>
+            <TextBlock Classes="subtitle" Text="{t:Translate Enter the code below at github.com/login/device to authorize this PC.}"/>
+            <Border Classes="inset" BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" Padding="14,12">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <SelectableTextBlock Text="{Binding UserCode}" FontFamily="Cascadia Mono, Consolas" FontSize="24"
+                                     FontWeight="Bold" VerticalAlignment="Center"/>
+                <Button Grid.Column="1" x:Name="CopyButton">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <c:SvgIcon Width="16" Height="16" Path="icon:action.copy"/>
+                    <Panel>
+                      <TextBlock Text="{t:Translate Copy}" IsVisible="{Binding !IsCodeCopied}"/>
+                      <TextBlock Text="{t:Translate Copied}" IsVisible="{Binding IsCodeCopied}"/>
+                    </Panel>
+                  </StackPanel>
+                </Button>
+              </Grid>
+            </Border>
+            <Button Classes="accent wide" Command="{Binding OpenVerificationCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{t:Translate Open github.com/login/device}"/>
+                <c:SvgIcon Width="16" Height="16" Path="icon:action.open-external"/>
+              </StackPanel>
+            </Button>
+            <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
+              <Arc x:Name="Spinner" Width="14" Height="14" Margin="0,0,8,0" StrokeThickness="2" SweepAngle="270"
+                   Stroke="{DynamicResource AccentFillColorDefaultBrush}" VerticalAlignment="Center"/>
+              <TextBlock FontSize="12" Opacity="0.7" Margin="0,0,6,0" Text="{t:Translate Waiting for authorization...}"/>
+              <TextBlock FontSize="12" Opacity="0.7" Text="{Binding ExpiresText}"/>
+            </WrapPanel>
+            <Button Classes="link" Content="{t:Translate Cancel}" Command="{Binding CancelCommand}"/>
+          </StackPanel>
+
+          <StackPanel Spacing="16" IsVisible="{Binding IsSignedIn}">
+            <TextBlock Classes="title" Text="{Binding DisplayName}"/>
+            <Button Classes="wide" Content="{t:Translate Sign out}" Command="{Binding LogoutCommand}"/>
+          </StackPanel>
+        </Panel>
       </Border>
     </ScrollViewer>
+
+    <TextBlock Grid.Row="1" Text="{Binding Message}" Classes="subtitle" VerticalAlignment="Bottom" Margin="24,8"
+               IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
   </Grid>
 </UserControl>

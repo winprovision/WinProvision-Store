@@ -46,7 +46,6 @@ public sealed class SettingsViewModelTests : IDisposable
             return Task.FromResult(_confirmAnswer);
         },
         action => action(),
-        openUrl: _openedUrls.Add,
         openBundle: contents =>
         {
             _openedBundles.Add(contents);
@@ -54,7 +53,6 @@ public sealed class SettingsViewModelTests : IDisposable
         },
         gitHub: _gitHub);
 
-    private readonly List<Uri> _openedUrls = [];
     private readonly List<string> _openedBundles = [];
 
     [Fact]
@@ -307,26 +305,6 @@ public sealed class SettingsViewModelTests : IDisposable
 
         var row = vm.Schedules.Single(item => item.Kind == MaintenanceTaskKind.AutoUpdatePackages);
         Assert.Equal("Ativa nas preferências, mas ausente no Agendador", row.StatusText);
-    }
-
-    [Fact]
-    public async Task LoginOpensTheBrowserAndShowsTheAccount()
-    {
-        var vm = NewViewModel();
-
-        await vm.LoginAsync();
-        await vm.PendingAccount;
-
-        // O navegador só abre pelo botão; o código some quando o login termina.
-        Assert.Empty(_openedUrls);
-        Assert.False(vm.IsAwaitingGitHub);
-        vm.OpenGitHub();
-        Assert.Equal("github.com", Assert.Single(_openedUrls).Host);
-        Assert.True(vm.IsLoggedIn);
-        Assert.Equal("Conectado como Octo (@octocat)", vm.CloudStatusText);
-
-        await vm.LogoutAsync();
-        Assert.False(vm.IsLoggedIn);
     }
 
     private sealed class FakeBackup : IBackupService

@@ -111,7 +111,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly string _cliExecutablePath;
     private readonly Func<string, Task<bool>> _confirm;
     private readonly Action<Action> _onUiThread;
-    private readonly Action<Uri> _openUrl;
     private readonly Func<string, Task> _openBundle;
     private readonly IElevationCache? _elevationCache;
     private readonly ISecureSettingsStore? _secrets;
@@ -128,21 +127,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>Backups em Gist secreto; <c>null</c> quando a composição não oferece o serviço.</summary>
     public GistBackupViewModel? Gist { get; }
-
-    /// <summary>Código do Device Flow enquanto o GitHub não confirma o login.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAwaitingGitHub))]
-    private string? _deviceUserCode;
-
-    public bool IsAwaitingGitHub => DeviceUserCode is not null;
-
-    private Uri? _verificationUri;
-
-    public void OpenGitHub()
-    {
-        if (_verificationUri is { } url)
-            _openUrl(url);
-    }
 
     /// <summary>O serviço já gravou as configurações; a tela e o Agendador passam a segui-las.</summary>
     private async Task ApplyRestoredBackupAsync(GistBackupPayload payload, CancellationToken cancellationToken = default)
@@ -223,7 +207,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <param name="cliExecutablePath">Caminho do <c>winprovision.exe</c> registrado nas tarefas agendadas.</param>
     /// <param name="confirm">Confirmação explícita antes de redefinir as configurações.</param>
     /// <param name="onUiThread">Executa uma ação na thread da interface. Usado pelo login, que pode notificar de outra thread.</param>
-    /// <param name="openUrl">Abre o navegador na página de autorização do GitHub.</param>
     /// <param name="openBundle">Abre o backup baixado em Coleções de pacotes.</param>
     public SettingsViewModel(
         ISettingsStore settings,
@@ -233,7 +216,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         Func<string, Task<bool>> confirm,
         Action<Action>? onUiThread = null,
         IElevationCache? elevationCache = null,
-        Action<Uri>? openUrl = null,
         Func<string, Task>? openBundle = null,
         Func<MaintenanceTaskKind, Task<OperationResult>>? runTask = null,
         Func<Task>? manageAutoUpdates = null,
@@ -261,7 +243,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         _preferencesReplaced = preferencesReplaced ?? (() => { });
         _manageAutoUpdates = manageAutoUpdates;
         _runTask = runTask ?? (kind => scheduler.RunAsync(kind, background: false));
-        _openUrl = openUrl ?? (_ => { });
         _openBundle = openBundle ?? (_ => Task.CompletedTask);
         MaxBackupsOptions = [.. MaxBackupChoices];
         SelectedMaxBackups = MaxBackupsOptions[0];
@@ -303,9 +284,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         ReleaseElevationCacheCommand = new AsyncRelayCommand(ReleaseElevationCacheAsync);
         LoadCommand = new AsyncRelayCommand(() => LoadAsync(), () => !IsBusy);
         SaveCommand = new AsyncRelayCommand(() => SaveAsync(), () => !IsBusy);
-        LoginCommand = new AsyncRelayCommand(LoginAsync, () => !IsBusy);
-        LoginCancelCommand = new RelayCommand(LoginCommand.Cancel);
-        LogoutCommand = new AsyncRelayCommand(() => LogoutAsync(), () => !IsBusy);
         LocalBackupNowCommand = new AsyncRelayCommand(() => LocalBackupNowAsync(), () => !IsBusy);
     }
 
@@ -623,12 +601,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public IAsyncRelayCommand SaveCommand { get; }
 
-    public IAsyncRelayCommand LoginCommand { get; }
-
-    public IRelayCommand LoginCancelCommand { get; }
-
-    public IAsyncRelayCommand LogoutCommand { get; }
-
     public IAsyncRelayCommand LocalBackupNowCommand { get; }
 
     // ── Pacotes ───────────────────────────────────────────────────────────
@@ -863,8 +835,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(LoadCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
-    [NotifyCanExecuteChangedFor(nameof(LoginCommand))]
-    [NotifyCanExecuteChangedFor(nameof(LogoutCommand))]
     [NotifyCanExecuteChangedFor(nameof(LocalBackupNowCommand))]
     private bool _isBusy;
 
@@ -1256,64 +1226,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // ── Backup em nuvem e local ───────────────────────────────────────────
 
-    /// <summary>Login no GitHub por Device Flow.</summary>
-    public async Task LoginAsync(CancellationToken cancellationToken = default)
-    {
-        IsBusy = true;
-        try
-        {
-            StatusMessage = Localizer.T("Complete the login in the browser...");
-            var result = await SignInAsync(cancellationToken);
-            StatusMessage = result.IsSuccess
-                ? Localizer.T("GitHub login completed.")
-                : result.Message ?? Localizer.T("GitHub login failed.");
-            // Depois de "Cancelar" o token já está cancelado; o estado ainda precisa ser relido.
-            await RefreshCloudStatusAsync(CancellationToken.None);
-        }
-        finally
-        {
-            DeviceUserCode = null;
-            IsBusy = false;
-        }
-    }
-
-    private async Task<OperationResult> SignInAsync(CancellationToken cancellationToken)
-    {
-        if (_gitHub is null)
-            return OperationResult.Fail(OperationErrorCode.NotSupported, Localizer.T("GitHub login is not configured in this build"));
-
-        var code = await _gitHub.BeginSignInAsync(cancellationToken);
-        if (!code.IsSuccess || code.Value is null)
-            return code;
-
-        _onUiThread(() =>
-        {
-            _verificationUri = code.Value.VerificationUri;
-            DeviceUserCode = code.Value.UserCode;
-            StatusMessage = string.Format(Localizer.T("Enter the code {0} on GitHub."), code.Value.UserCode);
-        });
-        return await _gitHub.CompleteSignInAsync(code.Value, cancellationToken);
-    }
-
-    /// <summary>Remove o login deste computador. O Gist não é apagado.</summary>
-    public async Task LogoutAsync(CancellationToken cancellationToken = default)
-    {
-        IsBusy = true;
-        try
-        {
-            if (_gitHub is null)
-                return;
-
-            var result = await _gitHub.SignOutAsync(cancellationToken);
-            StatusMessage = result.IsSuccess ? Localizer.T("Login removed.") : result.Message ?? Localizer.T("Could not remove the login.");
-            await RefreshCloudStatusAsync(cancellationToken);
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
-
     public async Task LocalBackupNowAsync(CancellationToken cancellationToken = default)
     {
         IsBusy = true;
@@ -1456,7 +1368,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // ── Auxiliares ────────────────────────────────────────────────────────
 
-    private async Task RefreshCloudStatusAsync(CancellationToken cancellationToken)
+    /// <summary>Relê a conta do GitHub, mudada na página Conta.</summary>
+    public async Task RefreshCloudStatusAsync(CancellationToken cancellationToken = default)
     {
         LocalDirectoryLabel = await _backup.LocalDirectoryAsync(cancellationToken);
         var state = _gitHub is null ? null : await _gitHub.GetStateAsync(cancellationToken);

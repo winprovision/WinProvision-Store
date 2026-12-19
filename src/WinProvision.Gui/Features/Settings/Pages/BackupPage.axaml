@@ -11,29 +11,13 @@
     <s:SettingsCard Description="{t:Translate The local backup includes the list of installed packages and their installation options. It does not include programs; data; or passwords.}"/>
   </s:SettingsSection>
   <s:SettingsSection Title="{t:Translate GitHub account}" IsMajor="True">
-    <s:SettingsCard Header="{Binding CloudStatusText}" Description="{Binding CloudSubtitle}">
+    <s:SettingsPageButton Page="Account" Header="{Binding CloudStatusText}" Description="{Binding CloudSubtitle}">
       <s:SettingsCard.HeaderIcon>
         <Border Width="40" Height="40" CornerRadius="20" ClipToBounds="True">
           <Image Source="{Binding Avatar}" Stretch="UniformToFill"/>
         </Border>
       </s:SettingsCard.HeaderIcon>
-      <s:SettingsCard.Content>
-        <Panel>
-          <Button Classes="accent" Content="{t:Translate Sign in with GitHub}" Command="{Binding LoginCommand}" IsVisible="{Binding !IsLoggedIn}"/>
-          <Button Content="{t:Translate Sign out of GitHub}" Command="{Binding LogoutCommand}" IsVisible="{Binding IsLoggedIn}"/>
-        </Panel>
-      </s:SettingsCard.Content>
-    </s:SettingsCard>
-    <s:SettingsCard Header="{Binding DeviceUserCode}" Description="{t:Translate Waiting for you to authorize this code on GitHub}"
-                    IsVisible="{Binding IsAwaitingGitHub}">
-      <s:SettingsCard.Content>
-        <WrapPanel Orientation="Horizontal">
-          <Button x:Name="CopyCodeButton" Content="{t:Translate Copy code}" Margin="4"/>
-          <Button x:Name="OpenGitHubButton" Classes="accent" Content="{t:Translate Open GitHub}" Margin="4"/>
-          <Button Content="{t:Translate Cancel}" Command="{Binding LoginCancelCommand}" Margin="4"/>
-        </WrapPanel>
-      </s:SettingsCard.Content>
-    </s:SettingsCard>
+    </s:SettingsPageButton>
   </s:SettingsSection>
   <s:SettingsSection Title="{t:Translate Backup in secret Gists}" IsMajor="True" IsVisible="{Binding IsLoggedIn}">
     <s:SettingsCard Header="{Binding Gist.UsageText}" Description="{t:Translate Each backup is kept in its own secret Gist. Anyone with its link can read it.}">

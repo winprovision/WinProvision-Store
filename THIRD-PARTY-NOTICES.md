@@ -302,3 +302,8 @@ licença Microsoft Reciprocal License (MS-RL). https://github.com/wixtoolset/wix
 `src/Platform/Platform.Icons/Assets/Icons/brands/` (`chocolatey.svg`, `msstore.svg`, `powershell.svg`, `winget.svg`): arte própria do projeto,
 criada pelo autor com o Gemini. Não são os logotipos oficiais dos produtos; os nomes Chocolatey, WinGet, PowerShell e Microsoft Store
 pertencem aos respectivos titulares. Licenciados junto com o WinProvision (MIT).
+
+## GitHub Octicons (BLOCO-236)
+
+Marca `mark-github` usada na página Conta (`Features/Account/AccountView.axaml`). Copyright (c) GitHub Inc. — MIT License.
+https://github.com/primer/octicons
