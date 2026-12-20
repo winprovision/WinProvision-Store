@@ -32,6 +32,12 @@ pwsh -File installer/build-msi.ps1 -Version 2.0.0
 
 Saída em `installer/artifacts/`: o MSI, o `.sha256` e o `WinProvision.wsb`.
 
+## Smoke test automático
+
+Abra `installer/artifacts/WinProvision.SmokeTest.wsb` (gerado pelo `build-msi.ps1`; o arquivo em `installer/`
+é só o modelo). O Sandbox instala, verifica e desinstala o MSI sozinho, e grava `result.json`, `summary.txt`
+e os logs em `installer/artifacts/wsb-results/`. Gerar o MSI de novo apaga os resultados anteriores.
+
 ## Testar no Windows Sandbox ou VM
 
 Abra `installer/artifacts/WinProvision.wsb` e execute o MSI dentro do Sandbox.

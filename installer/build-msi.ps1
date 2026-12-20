@@ -54,6 +54,14 @@ $folder = [System.Security.SecurityElement]::Escape($msi.DirectoryName)
 (Get-Content (Join-Path $PSScriptRoot 'WinProvision.wsb') -Raw).Replace('C:\WinProvisionMsi', $folder) |
     Set-Content $wsb -Encoding utf8
 
+# Mesmo processo para o smoke test automático. A pasta de resultados precisa existir antes de abrir o Sandbox.
+New-Item -ItemType Directory -Force (Join-Path $artifacts 'wsb-results') | Out-Null
+$smokeWsb = Join-Path $artifacts 'WinProvision.SmokeTest.wsb'
+(Get-Content (Join-Path $PSScriptRoot 'WinProvision.SmokeTest.wsb') -Raw).
+    Replace('C:\CaminhoDoRepo\installer', [System.Security.SecurityElement]::Escape($PSScriptRoot)) |
+    Set-Content $smokeWsb -Encoding utf8
+
 Write-Host "Instalador:      $($msi.FullName)"
 Write-Host "SHA-256:         $hash"
 Write-Host "Windows Sandbox: $wsb"
+Write-Host "Smoke test:      $smokeWsb"
