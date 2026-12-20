@@ -115,7 +115,7 @@ public sealed class GitHubSyncRepository(HttpClient http, IGitHubAuthService aut
 
         try
         {
-            await using var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
+            await using var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 81920, useAsync: true);
             return await PutAsync(relativePath, source, existingSha, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

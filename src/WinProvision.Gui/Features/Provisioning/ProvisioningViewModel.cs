@@ -292,6 +292,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            _log.Write($"gravação falhou em '{ex.Data[ProvisioningLibrary.PathDataKey] ?? _library.Directory}': {ex.GetType().Name}: {ex.Message}");
             StatusMessage = string.Format(Localizer.T("Could not save: {0}"), ex.Message);
             return false;
         }

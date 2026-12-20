@@ -81,7 +81,11 @@ internal sealed class LocalSyncStore(CloudSyncFolders folders)
         try
         {
             if (new FileInfo(path).Length <= MaxProfileBytes)
-                root = JsonNode.Parse(await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false));
+            {
+                // Delete liberado: a interface pode substituir o perfil enquanto ele é lido.
+                await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 4096, useAsync: true);
+                root = await JsonNode.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
+            }
         }
         catch (JsonException)
         {

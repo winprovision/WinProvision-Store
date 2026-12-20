@@ -7,7 +7,7 @@ public static class SyncHashing
     /// <summary>SHA-256 em streaming: imagens grandes não vão inteiras para a memória.</summary>
     public static async Task<string> FileSha256Async(string path, CancellationToken cancellationToken = default)
     {
-        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 81920, useAsync: true);
         return Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false));
     }
 

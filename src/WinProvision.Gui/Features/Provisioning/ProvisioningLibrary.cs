@@ -151,22 +151,69 @@ public sealed class ProvisioningLibrary
     public WallpaperItem ImportImage(ProfileEntry entry, string source)
     {
         var folder = $"{entry.Key}.assets";
-        System.IO.Directory.CreateDirectory(System.IO.Path.Combine(Directory, folder));
         var name = System.IO.Path.GetFileNameWithoutExtension(source);
         var extension = System.IO.Path.GetExtension(source);
         var target = name + extension;
         for (var i = 2; File.Exists(System.IO.Path.Combine(Directory, folder, target)); i++)
             target = $"{name}-{i}{extension}";
-        File.Copy(source, System.IO.Path.Combine(Directory, folder, target));
+        var destination = System.IO.Path.Combine(Directory, folder, target);
+        Retry(destination, () =>
+        {
+            // O nome é novo: sobrescrever só repõe uma tentativa anterior incompleta.
+            MakeWritable(destination);
+            File.Copy(source, destination, overwrite: true);
+            // A cópia herda o "somente leitura" da origem (CD, pendrive), o que travaria edições futuras.
+            MakeWritable(destination);
+        });
         return new WallpaperItem { RelativePath = $"{folder}/{target}" };
     }
 
     private string PathOf(string key) => System.IO.Path.Combine(Directory, key + ".json");
 
-    private static void Write(string path, string content)
+    /// <summary>Chave em <see cref="Exception.Data"/> com o arquivo que não pôde ser gravado, para o log.</summary>
+    public const string PathDataKey = "path";
+
+    private static void Write(string path, string content) => Retry(path, () =>
     {
-        File.WriteAllText(path + ".partial", content);
-        File.Move(path + ".partial", path, overwrite: true);
+        var partial = path + ".partial";
+        MakeWritable(partial);
+        File.WriteAllText(partial, content);
+        MakeWritable(path);
+        File.Move(partial, path, overwrite: true);
+    });
+
+    /// <summary>
+    /// A sincronização, o antivírus ou o indexador podem estar com o arquivo aberto por um instante; o Windows
+    /// responde "acesso negado" à substituição. Espera no máximo 750 ms.
+    /// </summary>
+    private static void Retry(string path, Action write)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+                write();
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt == 6)
+                {
+                    ex.Data[PathDataKey] = path;
+                    throw;
+                }
+
+                Thread.Sleep(50 * attempt);
+            }
+        }
+    }
+
+    private static void MakeWritable(string path)
+    {
+        var file = new FileInfo(path);
+        if (file.Exists && file.IsReadOnly)
+            file.IsReadOnly = false;
     }
 
     private Dictionary<string, ProfileLink> ReadLinks()
