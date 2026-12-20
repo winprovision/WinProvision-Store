@@ -21,6 +21,8 @@ public enum DnsPreset { Automatic, Cloudflare, Google, Quad9, Custom }
 
 public enum PowerShellPolicy { RemoteSigned }
 
+public enum EnvironmentScope { User, Machine }
+
 public sealed class ProvisioningProfile
 {
     public const int CurrentSchemaVersion = 1;
@@ -32,6 +34,10 @@ public sealed class ProvisioningProfile
     public TaskbarSection? Taskbar { get; set; }
     public ExplorerSection? Explorer { get; set; }
     public SystemSection? System { get; set; }
+    public TerminalSection? TerminalProfile { get; set; }
+    public List<EnvironmentVariableItem>? EnvironmentVariables { get; set; }
+    public List<FileAssociationItem>? FileAssociations { get; set; }
+    public List<NetworkDriveItem>? NetworkDrives { get; set; }
     public List<ProfilePackage> Packages { get; set; } = [];
 }
 
@@ -106,6 +112,42 @@ public sealed class SystemSection
 
     /// <summary>Aplicada só ao usuário atual.</summary>
     public PowerShellPolicy? PowerShellExecutionPolicy { get; set; }
+}
+
+/// <summary>Ajustes do Windows Terminal. Campo ausente mantém o <c>settings.json</c> do usuário.</summary>
+public sealed class TerminalSection
+{
+    /// <summary><c>PowerShell</c>, <c>WindowsPowerShell</c>, <c>Cmd</c>, <c>Wsl</c>, nome do perfil ou GUID.</summary>
+    public string? DefaultProfile { get; set; }
+    public string? ColorScheme { get; set; }
+    public string? FontFace { get; set; }
+    public int? FontSize { get; set; }
+}
+
+public sealed class EnvironmentVariableItem
+{
+    public string? Name { get; set; }
+    public string? Value { get; set; }
+    public EnvironmentScope Scope { get; set; }
+}
+
+/// <summary>Uma linha do XML oficial de associações padrão importado pelo DISM.</summary>
+public sealed class FileAssociationItem
+{
+    public string? Extension { get; set; }
+
+    /// <summary>ProgID registrado, por exemplo <c>txtfile</c> ou <c>Applications\notepad++.exe</c>.</summary>
+    public string? ProgId { get; set; }
+    public string? ApplicationName { get; set; }
+}
+
+/// <summary>Sem senha: credenciais ficam no Gerenciador de Credenciais do Windows.</summary>
+public sealed class NetworkDriveItem
+{
+    public string? Letter { get; set; }
+    public string? Path { get; set; }
+    public bool Persistent { get; set; } = true;
+    public string? Label { get; set; }
 }
 
 public sealed class ProfilePackage

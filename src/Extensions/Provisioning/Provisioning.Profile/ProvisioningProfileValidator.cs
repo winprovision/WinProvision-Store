@@ -43,6 +43,12 @@ public static class ProvisioningProfileValidator
         if (profile.System is { } system)
             ValidateSystem(system, errors);
 
+        if (profile.TerminalProfile is { } terminal)
+            ValidateTerminal(terminal, errors);
+        ValidateEnvironment(profile.EnvironmentVariables ?? [], errors);
+        ValidateAssociations(profile.FileAssociations ?? [], errors);
+        ValidateDrives(profile.NetworkDrives ?? [], errors);
+
         var packages = profile.Packages ?? [];
         for (var i = 0; i < packages.Count; i++)
         {
@@ -67,6 +73,99 @@ public static class ProvisioningProfileValidator
         }
 
         return errors;
+    }
+
+    public const int MinFontSize = 8;
+    public const int MaxFontSize = 32;
+
+    private static void ValidateTerminal(TerminalSection terminal, List<string> errors)
+    {
+        if (terminal.FontSize is < MinFontSize or > MaxFontSize)
+            errors.Add($"terminalProfile.fontSize deve ficar entre {MinFontSize} e {MaxFontSize}.");
+        if (new[] { terminal.DefaultProfile, terminal.ColorScheme, terminal.FontFace }
+            .Any(text => text is not null && (string.IsNullOrWhiteSpace(text) || text.Any(char.IsControl))))
+            errors.Add("terminalProfile: defaultProfile, colorScheme e fontFace não podem ficar vazios.");
+    }
+
+    private static void ValidateEnvironment(List<EnvironmentVariableItem> items, List<string> errors)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < items.Count; i++)
+        {
+            var at = $"environmentVariables[{i}]";
+            if (items[i] is not { } item || !IsVariableName(item.Name))
+                errors.Add($"{at}.name não pode ficar vazio nem conter '='.");
+            else if (item.Name!.Equals("Path", StringComparison.OrdinalIgnoreCase))
+                errors.Add($"{at}: a variável Path não é aceita, porque o valor substituiria o Path inteiro do Windows.");
+            else if (string.IsNullOrEmpty(item.Value) || item.Value.Length > 32767 || item.Value.Contains('\0'))
+                errors.Add($"{at}.value não pode ficar vazio.");
+            else if (!Enum.IsDefined(item.Scope))
+                errors.Add($"{at}.scope deve ser User ou Machine.");
+            else if (!seen.Add($"{item.Scope}:{item.Name}"))
+                errors.Add($"{at} está repetida.");
+        }
+    }
+
+    public static bool IsVariableName(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && name.Length <= 255 && !name.Contains('=') && !name.Any(char.IsControl);
+
+    private static void ValidateAssociations(List<FileAssociationItem> items, List<string> errors)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < items.Count; i++)
+        {
+            var at = $"fileAssociations[{i}]";
+            if (items[i] is not { } item || !IsExtension(item.Extension))
+                errors.Add($"{at}.extension deve ter o formato .ext.");
+            else if (string.IsNullOrWhiteSpace(item.ProgId) || item.ProgId.Any(char.IsControl))
+                errors.Add($"{at}.progId não pode ficar vazio.");
+            else if (item.ApplicationName?.Any(char.IsControl) == true)
+                errors.Add($"{at}.applicationName é inválido.");
+            else if (!seen.Add(item.Extension!))
+                errors.Add($"{at} está repetida.");
+        }
+    }
+
+    /// <summary>Acrescenta o ponto inicial e usa minúsculas.</summary>
+    public static string NormalizeExtension(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        var trimmed = value.Trim().ToLowerInvariant();
+        return trimmed.Length == 0 || trimmed[0] == '.' ? trimmed : "." + trimmed;
+    }
+
+    public static bool IsExtension(string? value) =>
+        value is ['.', _, ..]
+        && !value.AsSpan().ContainsAny(InvalidNameChars)
+        && !value.Any(c => char.IsWhiteSpace(c) || char.IsControl(c));
+
+    private static void ValidateDrives(List<NetworkDriveItem> items, List<string> errors)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < items.Count; i++)
+        {
+            var at = $"networkDrives[{i}]";
+            if (items[i] is not { } item || !IsDriveLetter(item.Letter))
+                errors.Add($"{at}.letter deve ficar entre D: e Z:.");
+            else if (!IsUncPath(item.Path))
+                errors.Add($"{at}.path deve ter o formato \\\\servidor\\compartilhamento.");
+            else if (item.Label?.Any(char.IsControl) == true)
+                errors.Add($"{at}.label é inválido.");
+            else if (!seen.Add(item.Letter!))
+                errors.Add($"{at}: a letra está repetida.");
+        }
+    }
+
+    public static bool IsDriveLetter(string? value) =>
+        value is [var letter, ':'] && char.ToUpperInvariant(letter) is >= 'D' and <= 'Z';
+
+    public static bool IsUncPath(string? value)
+    {
+        if (value is null || !value.StartsWith(@"\\", StringComparison.Ordinal))
+            return false;
+        var parts = value[2..].TrimEnd('\\').Split('\\');
+        // "?" e "." são caminhos de dispositivo; como contêm caracteres proibidos ou são só pontos, caem aqui.
+        return parts.Length >= 2 && parts.All(IsSafeFileName);
     }
 
     private static void ValidateSystem(SystemSection system, List<string> errors)
