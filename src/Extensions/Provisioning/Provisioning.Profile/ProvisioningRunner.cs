@@ -52,7 +52,7 @@ public sealed class ProvisioningRunner(
         }
 
         if (profile.Taskbar is { } taskbarSection)
-            await StepAsync("taskbar", "ajustar a barra de tarefas", () => Task.FromResult(taskbar.Apply(taskbarSection)));
+            await StepAsync("taskbar", "ajustar a barra de tarefas", () => taskbar.ApplyAsync(taskbarSection, cancellationToken));
 
         var wallpaperFailed = false;
         if (profile.Wallpaper is { Mode: not WallpaperMode.None } section)

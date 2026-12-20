@@ -361,7 +361,7 @@ public static class GuiComposition
             // Perfis declarativos (BLOCO-265): os mesmos aplicadores da CLI.
             new ProvisioningRunner(
                 new ThemeApplier(registryService, desktop),
-                new TaskbarApplier(registryService, desktop),
+                new TaskbarApplier(registryService, desktop, processRunner, elevation),
                 new SystemSettingsApplier(registryService, processRunner, elevation),
                 new WallpaperApplier(registryService, desktop),
                 new WallpaperLockPolicy(registryService),

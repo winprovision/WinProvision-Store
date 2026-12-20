@@ -284,7 +284,7 @@ public static class CliComposition
         var profiles = new ProfileServices(
             new ProvisioningRunner(
                 new ThemeApplier(registryService, desktop),
-                new TaskbarApplier(registryService, desktop),
+                new TaskbarApplier(registryService, desktop, processRunner, elevationModule.Elevation),
                 new SystemSettingsApplier(registryService, processRunner, elevationModule.Elevation),
                 new WallpaperApplier(registryService, desktop),
                 new WallpaperLockPolicy(registryService),

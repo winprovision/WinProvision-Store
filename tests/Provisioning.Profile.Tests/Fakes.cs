@@ -9,11 +9,13 @@ internal sealed class FakeRegistry : IRegistryService
 {
     public Dictionary<string, object> Values { get; } = new(StringComparer.OrdinalIgnoreCase);
     public int Writes { get; private set; }
+    public RegistryHive? DenyHive { get; set; }
     public string? DenyKey { get; set; }
     public string? DenyValue { get; set; }
 
     private static string K(RegistryHive hive, string subKey, string name) => $"{hive}\\{subKey}\\{name}";
     public object? Get(string subKey, string name) => Values.GetValueOrDefault(K(RegistryHive.CurrentUser, subKey, name));
+    public object? Get(RegistryHive hive, string subKey, string name) => Values.GetValueOrDefault(K(hive, subKey, name));
     public string? GetString(RegistryHive hive, string subKey, string valueName, RegistryView view = RegistryView.Default) =>
         Values.GetValueOrDefault(K(hive, subKey, valueName))?.ToString();
     public void SetString(RegistryHive hive, string subKey, string valueName, string value, RegistryView view = RegistryView.Default) => Set(hive, subKey, valueName, value);
@@ -23,7 +25,7 @@ internal sealed class FakeRegistry : IRegistryService
 
     private void Set(RegistryHive hive, string subKey, string valueName, object value)
     {
-        if (subKey == DenyKey || valueName == DenyValue)
+        if (hive == DenyHive || subKey == DenyKey || valueName == DenyValue)
             throw new UnauthorizedAccessException();
         Writes++;
         Values[K(hive, subKey, valueName)] = value;

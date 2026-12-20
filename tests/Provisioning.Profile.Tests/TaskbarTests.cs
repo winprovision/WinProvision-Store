@@ -1,3 +1,4 @@
+using Microsoft.Win32;
 using WinProvision.Contracts.Operations;
 using WinProvision.Providers.Provisioning.Profile;
 using Xunit;
@@ -51,15 +52,72 @@ public sealed class TaskbarTests
     }
 
     [Fact]
-    public void ProtectedWidgetsValueDoesNotBlockTheOthers()
+    public async Task ProtectedWidgetsValueFallsBackToOfficialPolicy()
     {
         var registry = new FakeRegistry { DenyValue = "TaskbarDa" };
         var desktop = new FakeDesktop();
 
-        var result = new TaskbarApplier(registry, desktop).Apply(All);
+        var result = await new TaskbarApplier(registry, desktop).ApplyAsync(All);
 
-        Assert.Equal(OperationErrorCode.ElevationRequired, result.ErrorCode);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(OperationStatus.Success, result.Status);
+        Assert.Equal(0, registry.Get(RegistryHive.LocalMachine, TaskbarApplier.DshPolicyKey, TaskbarApplier.AllowNewsAndInterestsValue));
         Assert.Equal(1, registry.Get(TaskbarApplier.AdvancedKey, "ShowSecondsInSystemClock"));
         Assert.Contains("taskbar", desktop.Calls);
+    }
+
+    [Fact]
+    public async Task ProtectedWidgetsValueUsesElevationWhenLocalMachineIsDenied()
+    {
+        var registry = new FakeRegistry { DenyValue = "TaskbarDa", DenyHive = RegistryHive.LocalMachine };
+        var desktop = new FakeDesktop();
+        var processes = new FakeProcesses();
+        var elevation = new FakeElevation();
+
+        var result = await new TaskbarApplier(registry, desktop, processes, elevation).ApplyAsync(All);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(OperationStatus.Success, result.Status);
+        Assert.Equal(1, elevation.Requests);
+        var run = Assert.Single(processes.Runs);
+        Assert.EndsWith("reg.exe", run.FileName, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(
+            ["add", @"HKLM\" + TaskbarApplier.DshPolicyKey, "/v", TaskbarApplier.AllowNewsAndInterestsValue, "/t", "REG_DWORD", "/d", "0", "/f"],
+            run.Arguments);
+    }
+
+    [Fact]
+    public async Task ProtectedWidgetsValueWarnsWithoutFailingWhenElevationIsDenied()
+    {
+        var registry = new FakeRegistry { DenyValue = "TaskbarDa", DenyHive = RegistryHive.LocalMachine };
+        var desktop = new FakeDesktop();
+        var processes = new FakeProcesses();
+        var elevation = new FakeElevation { Deny = true };
+
+        var result = await new TaskbarApplier(registry, desktop, processes, elevation).ApplyAsync(All);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(OperationStatus.PartialSuccess, result.Status);
+        Assert.Equal(1, registry.Get(TaskbarApplier.AdvancedKey, "ShowSecondsInSystemClock"));
+        Assert.Contains("taskbar", desktop.Calls);
+        Assert.Empty(processes.Runs);
+    }
+
+    [Fact]
+    public async Task ProtectedWidgetsValueSkipsElevationWhenPolicyAlreadyMatches()
+    {
+        var registry = new FakeRegistry { DenyValue = "TaskbarDa" };
+        registry.SetDWord(RegistryHive.LocalMachine, TaskbarApplier.DshPolicyKey, TaskbarApplier.AllowNewsAndInterestsValue, 0);
+        registry.DenyHive = RegistryHive.LocalMachine;
+        var desktop = new FakeDesktop();
+        var processes = new FakeProcesses();
+        var elevation = new FakeElevation();
+
+        var result = await new TaskbarApplier(registry, desktop, processes, elevation).ApplyAsync(All);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(OperationStatus.Success, result.Status);
+        Assert.Equal(0, elevation.Requests);
+        Assert.Empty(processes.Runs);
     }
 }
