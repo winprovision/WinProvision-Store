@@ -14,8 +14,17 @@
     <WixVariable Id="WixUIDialogBmp" Value="..\assets\dialog.bmp" />
     <WixVariable Id="WixUIBannerBmp" Value="..\assets\banner.bmp" />
 
+    <!-- winprovision.exe fica em INSTALLFOLDER, ao lado da GUI. Sai do PATH na desinstalação. -->
+    <Component Id="CliPathComponent" Directory="INSTALLFOLDER" Guid="C2A5D9E4-1F3B-4A77-8C60-5E9B2D4F6A18">
+      <RegistryValue Root="HKLM" Key="Software\WinProvision\Installer" Name="CliPath"
+                     Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+      <Environment Id="AddCliToPath" Name="PATH" Value="[INSTALLFOLDER]" Permanent="no" Part="last"
+                   Action="set" System="yes" />
+    </Component>
+
     <Feature Id="Main" Title="WinProvision Store" AllowAbsent="no">
       <ComponentGroupRef Id="AppShortcuts" />
+      <ComponentRef Id="CliPathComponent" />
       <Files Include="$(PublishDir)\**" Directory="INSTALLFOLDER">
         <Exclude Files="$(PublishDir)\WinProvision.Gui.exe" />
         <Exclude Files="$(PublishDir)\**\*.pdb" />
