@@ -1,0 +1,108 @@
+using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Packages;
+using WinProvision.Providers.Provisioning.Profile;
+using Xunit;
+
+namespace Provisioning.Profile.Tests;
+
+public sealed class RunnerTests
+{
+    private const string Profile = """
+        {"schemaVersion":1,
+         "theme":{"appsMode":"Dark"},
+         "wallpaper":{"mode":"Single","lockChanges":true,"items":[{"relativePath":"a.jpg"}]},
+         "packages":[{"provider":"winget","id":"Bad.App"},{"provider":"store","id":"9NBLGGH4NNS1"}]}
+        """;
+
+    [Fact]
+    public async Task DryRunTouchesNothing()
+    {
+        using var harness = new Harness();
+
+        var report = await harness.RunAsync(Profile, dryRun: true);
+
+        Assert.True(report.Succeeded);
+        Assert.Equal(0, harness.Registry.Writes);
+        Assert.Empty(harness.Desktop.Calls);
+        Assert.Empty(harness.Packages.Installed);
+        Assert.Equal(["validation", "theme", "wallpaper", "wallpaperLock", "package:winget:Bad.App", "package:store:9NBLGGH4NNS1"],
+            report.Steps.Select(s => s.Name));
+    }
+
+    [Fact]
+    public async Task OnePackageFailureDoesNotStopTheOthers()
+    {
+        using var harness = new Harness();
+
+        var report = await harness.RunAsync(Profile);
+
+        Assert.False(report.Succeeded);
+        Assert.Equal(["winget:Bad.App", "msstore:9NBLGGH4NNS1"], harness.Packages.Installed);
+        Assert.Equal(ProvisioningStepStatus.Failed, report.Steps[4].Status);
+        Assert.Equal(ProvisioningStepStatus.Applied, report.Steps[5].Status);
+        Assert.Contains("package:store", File.ReadAllText(harness.LogFile));
+    }
+
+    [Fact]
+    public async Task FailedWallpaperIsNotLocked()
+    {
+        using var harness = new Harness();
+
+        var report = await harness.RunAsync(Profile.Replace("a.jpg", "missing.jpg", StringComparison.Ordinal));
+
+        Assert.Equal(ProvisioningStepStatus.Failed, report.Steps[2].Status);
+        Assert.Equal(ProvisioningStepStatus.Skipped, report.Steps[3].Status);
+        Assert.Null(harness.Registry.Get(WallpaperLockPolicy.SubKey, WallpaperLockPolicy.ValueName));
+    }
+
+    [Fact]
+    public void LogFallsBackWhenTheFirstDestinationFails()
+    {
+        using var folder = new TempFolder();
+        var blocked = folder.Write("blocked", "arquivo no lugar da pasta");
+        var fallback = Path.Combine(folder.Path, "ok", "provisioning.log");
+
+        new ProvisioningLog(Path.Combine(blocked, "provisioning.log"), fallback).Write("oi");
+
+        Assert.Contains("oi", File.ReadAllText(fallback));
+    }
+
+    private sealed class Harness : IDisposable
+    {
+        private readonly TempFolder _folder = new();
+
+        public void Dispose() => _folder.Dispose();
+
+        public FakeRegistry Registry { get; } = new();
+        public FakeDesktop Desktop { get; } = new();
+        public FakePackages Packages { get; } = new();
+        public string LogFile => Path.Combine(_folder.Path, "provisioning.log");
+
+        public async Task<ProvisioningReport> RunAsync(string json, bool dryRun = false)
+        {
+            _folder.Write("a.jpg", "a");
+            var loaded = (await new LocalProfileSource(_folder.Write("profile.json", json)).LoadAsync()).Value!;
+            var runner = new ProvisioningRunner(
+                new ThemeApplier(Registry, Desktop),
+                new WallpaperApplier(Registry, Desktop, Path.Combine(_folder.Path, "out")),
+                new WallpaperLockPolicy(Registry),
+                Packages,
+                new ProvisioningLog(LogFile));
+            return await runner.RunAsync(loaded, dryRun);
+        }
+
+    }
+
+    private sealed class FakePackages : IProfilePackageApplier
+    {
+        public List<string> Installed { get; } = [];
+
+        public Task<OperationResult> InstallAsync(PackageApplyItem item, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
+        {
+            Installed.Add($"{item.Provider}:{item.PackageId}");
+            return item.PackageId == "Bad.App"
+                ? throw new InvalidOperationException("falhou")
+                : Task.FromResult(OperationResult.Ok());
+        }
+    }
+}
