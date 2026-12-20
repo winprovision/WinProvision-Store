@@ -55,7 +55,7 @@ public sealed class WinProvisionElevationService : IElevationService
 
         var elevator = await _tools.ResolveAsync(ElevatorCommandLine.ToolName, cancellationToken).ConfigureAwait(false);
         if (elevator.Value is null)
-            return Refuse($"Elevação indisponível: o WinProvision Elevator (gsudo) não está verificado em Tools/ ({elevator.Message}).");
+            return Refuse($"Elevação indisponível: o WinProvision Elevator não está verificado em Tools/ ({elevator.Message}).");
 
         var cached = await _cache.EnsureAsync(elevator.Value.ExecutablePath, policy.CacheMode, cancellationToken)
             .ConfigureAwait(false);
