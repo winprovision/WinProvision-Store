@@ -4309,7 +4309,6 @@
   "Default DNS": "Default DNS",
   "Enable long paths": "Enable long paths",
   "Allow PowerShell scripts (RemoteSigned)": "Allow PowerShell scripts (RemoteSigned)",
-  "OOBE; telemetry and classic menu settings belong in autounattend.xml.": "OOBE; telemetry and classic menu settings belong in autounattend.xml.",
   "Advanced features": "Advanced features",
   "Windows Terminal profile": "Windows Terminal profile",
   "Custom environment variables": "Custom environment variables",
@@ -4367,5 +4366,18 @@
   "Icon only": "Icon only",
   "Search box": "Search box",
   "Icon and label": "Icon and label",
-  "Hide": "Hide"
+  "Hide": "Hide",
+  "Balanced": "Balanced",
+  "High performance": "High performance",
+  "Power saver": "Power saver",
+  "Automatic (DHCP)": "Automatic (DHCP)",
+  "Cloudflare": "Cloudflare",
+  "Google": "Google",
+  "Quad9": "Quad9",
+  "Custom": "Custom",
+  "Primary DNS": "Primary DNS",
+  "Secondary DNS (optional)": "Secondary DNS (optional)",
+  "Enter a valid IP address. The DNS is only saved when the addresses are valid.": "Enter a valid IP address. The DNS is only saved when the addresses are valid.",
+  "Switches that are off keep the current Windows setting.": "Switches that are off keep the current Windows setting.",
+  "DNS and long paths need administrator rights. OOBE and telemetry settings belong in autounattend.xml.": "DNS and long paths need administrator rights. OOBE and telemetry settings belong in autounattend.xml."
 }

@@ -202,12 +202,15 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         GistUrl = SelectedProfile.Link.GistId is { } id ? $"https://gist.github.com/{id}" : "";
         ShowAppearance();
         ShowApps();
+        ShowGeneral();
         RefreshSummary();
     }
 
     partial void ShowAppearance();
 
     partial void ShowApps();
+
+    partial void ShowGeneral();
 
     partial void ShowHistory();
 

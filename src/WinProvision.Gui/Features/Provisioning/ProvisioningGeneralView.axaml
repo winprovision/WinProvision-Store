@@ -5,69 +5,86 @@
              xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningGeneralView"
              x:DataType="vm:ProvisioningViewModel">
-  <!-- O schema do perfil ainda não tem estes ajustes: ficam visíveis, desligados e marcados como "Em breve". -->
+  <!-- Recursos avançados ainda não existem no perfil: ficam visíveis, desligados e marcados como "Em breve". -->
   <StackPanel Spacing="16">
     <Border Classes="pv-card">
       <StackPanel Spacing="10">
-        <StackPanel Orientation="Horizontal" Spacing="10">
-          <TextBlock Classes="pv-title" Text="{t:Translate Environment and Explorer}"/>
-          <c:StatusBadge Text="{t:Translate Coming soon}" Severity="Info" ShowGlyph="False"/>
-        </StackPanel>
-        <WrapPanel IsEnabled="False">
+        <TextBlock Classes="pv-title" Text="{t:Translate Environment and Explorer}"/>
+        <WrapPanel>
           <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Show file extensions}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowFileExtensions}" AutomationProperties.Name="{t:Translate Show file extensions}"
+                            OnContent="" OffContent="" MinWidth="0"/>
             </Grid>
           </Border>
           <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Show hidden files and folders}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowHiddenFiles}" AutomationProperties.Name="{t:Translate Show hidden files and folders}"
+                            OnContent="" OffContent="" MinWidth="0"/>
             </Grid>
           </Border>
           <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Open File Explorer to This PC}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding OpenExplorerToThisPc}" AutomationProperties.Name="{t:Translate Open File Explorer to This PC}"
+                            OnContent="" OffContent="" MinWidth="0"/>
             </Grid>
           </Border>
           <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="{t:Translate Power plan}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"/>
-            </Grid>
+            <StackPanel Spacing="6">
+              <TextBlock Text="{t:Translate Power plan}" TextWrapping="Wrap"/>
+              <ComboBox SelectedIndex="{Binding PowerPlanIndex}" AutomationProperties.Name="{t:Translate Power plan}" HorizontalAlignment="Stretch">
+                <ComboBoxItem Content="{t:Translate Keep current}"/>
+                <ComboBoxItem Content="{t:Translate Balanced}"/>
+                <ComboBoxItem Content="{t:Translate High performance}"/>
+                <ComboBoxItem Content="{t:Translate Power saver}"/>
+              </ComboBox>
+            </StackPanel>
           </Border>
         </WrapPanel>
+        <TextBlock Classes="pv-hint" Text="{t:Translate Switches that are off keep the current Windows setting.}" TextWrapping="Wrap"/>
       </StackPanel>
     </Border>
     <Border Classes="pv-card">
       <StackPanel Spacing="10">
-        <StackPanel Orientation="Horizontal" Spacing="10">
-          <TextBlock Classes="pv-title" Text="{t:Translate Network and system}"/>
-          <c:StatusBadge Text="{t:Translate Coming soon}" Severity="Info" ShowGlyph="False"/>
-        </StackPanel>
-        <WrapPanel IsEnabled="False">
+        <TextBlock Classes="pv-title" Text="{t:Translate Network and system}"/>
+        <WrapPanel>
           <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="{t:Translate Default DNS}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"/>
-            </Grid>
+            <StackPanel Spacing="6">
+              <TextBlock Text="{t:Translate Default DNS}" TextWrapping="Wrap"/>
+              <ComboBox SelectedIndex="{Binding DnsIndex}" AutomationProperties.Name="{t:Translate Default DNS}" HorizontalAlignment="Stretch">
+                <ComboBoxItem Content="{t:Translate Keep current}"/>
+                <ComboBoxItem Content="{t:Translate Automatic (DHCP)}"/>
+                <ComboBoxItem Content="{t:Translate Cloudflare}"/>
+                <ComboBoxItem Content="{t:Translate Google}"/>
+                <ComboBoxItem Content="{t:Translate Quad9}"/>
+                <ComboBoxItem Content="{t:Translate Custom}"/>
+              </ComboBox>
+              <StackPanel Spacing="6" IsVisible="{Binding IsCustomDns}">
+                <TextBox Text="{Binding DnsPrimary}" PlaceholderText="{t:Translate Primary DNS}"/>
+                <TextBox Text="{Binding DnsSecondary}" PlaceholderText="{t:Translate Secondary DNS (optional)}"/>
+                <TextBlock Classes="pv-hint" Text="{Binding DnsWarning}" TextWrapping="Wrap"/>
+              </StackPanel>
+            </StackPanel>
           </Border>
           <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Enable long paths}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding EnableLongPaths}" AutomationProperties.Name="{t:Translate Enable long paths}"
+                            OnContent="" OffContent="" MinWidth="0"/>
             </Grid>
           </Border>
           <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Allow PowerShell scripts (RemoteSigned)}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding AllowPowerShellScripts}" AutomationProperties.Name="{t:Translate Allow PowerShell scripts (RemoteSigned)}"
+                            OnContent="" OffContent="" MinWidth="0"/>
             </Grid>
           </Border>
         </WrapPanel>
-        <TextBlock Classes="pv-hint" Text="{t:Translate OOBE; telemetry and classic menu settings belong in autounattend.xml.}"/>
+        <TextBlock Classes="pv-hint" Text="{t:Translate DNS and long paths need administrator rights. OOBE and telemetry settings belong in autounattend.xml.}" TextWrapping="Wrap"/>
       </StackPanel>
     </Border>
     <Border Classes="pv-card">
