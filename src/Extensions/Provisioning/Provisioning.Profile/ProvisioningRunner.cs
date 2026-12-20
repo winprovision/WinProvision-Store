@@ -11,6 +11,7 @@ namespace WinProvision.Providers.Provisioning.Profile;
 public sealed class ProvisioningRunner(
     ThemeApplier theme,
     TaskbarApplier taskbar,
+    SystemSettingsApplier settings,
     WallpaperApplier wallpaper,
     WallpaperLockPolicy wallpaperLock,
     IProfilePackageApplier packages,
@@ -71,6 +72,26 @@ public sealed class ProvisioningRunner(
             await StepAsync("wallpaperLock", lockSection.LockChanges ? "bloquear a troca do papel de parede" : "liberar a troca do papel de parede",
                 () => Task.FromResult(wallpaperLock.Apply(lockSection.LockChanges)));
 
+        if (profile.Explorer is { } explorer)
+        {
+            if (explorer.ShowFileExtensions is not null || explorer.ShowHiddenFiles is not null || explorer.OpenExplorerToThisPc is not null)
+                await StepAsync("explorer", "ajustar o Explorador (vale nas próximas janelas)", () => Task.FromResult(settings.ApplyExplorer(explorer)));
+            if (explorer.PowerPlan is { } plan)
+                await StepAsync("powerPlan", $"ativar o plano de energia {plan}", () => settings.ApplyPowerPlanAsync(plan, cancellationToken));
+        }
+
+        if (profile.System is { } system)
+        {
+            if (system.DnsPreset is { } preset)
+                await StepAsync("dns", $"configurar o DNS ({preset})", () => settings.ApplyDnsAsync(system, cancellationToken));
+            if (system.EnableLongPaths is { } longPaths)
+                await StepAsync("longPaths", longPaths ? "habilitar caminhos longos" : "desabilitar caminhos longos",
+                    () => settings.ApplyLongPathsAsync(longPaths, cancellationToken));
+            if (system.PowerShellExecutionPolicy is not null)
+                await StepAsync("powershellPolicy", "permitir scripts do PowerShell do usuário (RemoteSigned)",
+                    () => settings.ApplyExecutionPolicyAsync(cancellationToken));
+        }
+
         foreach (var package in profile.Packages)
         {
             var item = new PackageApplyItem(
@@ -108,7 +129,8 @@ public sealed class ProvisioningRunner(
             }
 
             var message = result.IsSuccess
-                ? result.Status == OperationStatus.NeedsReboot ? $"{description} (reinicialização necessária)." : $"{description}."
+                ? result.Status == OperationStatus.PartialSuccess ? $"{description}: {result.Message}"
+                : result.Status == OperationStatus.NeedsReboot ? $"{description} (reinicialização necessária)." : $"{description}."
                 : $"{description}: {result.Message}";
             Add(steps, name, result.IsSuccess ? ProvisioningStepStatus.Applied : ProvisioningStepStatus.Failed,
                 message, watch.ElapsedMilliseconds);

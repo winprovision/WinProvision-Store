@@ -361,6 +361,7 @@ public static class GuiComposition
             new ProvisioningRunner(
                 new ThemeApplier(registryService, desktop),
                 new TaskbarApplier(registryService, desktop),
+                new SystemSettingsApplier(registryService, processRunner, elevation),
                 new WallpaperApplier(registryService, desktop),
                 new WallpaperLockPolicy(registryService),
                 packageApplier),

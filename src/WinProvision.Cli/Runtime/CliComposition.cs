@@ -284,6 +284,7 @@ public static class CliComposition
             new ProvisioningRunner(
                 new ThemeApplier(registryService, desktop),
                 new TaskbarApplier(registryService, desktop),
+                new SystemSettingsApplier(registryService, processRunner, elevationModule.Elevation),
                 new WallpaperApplier(registryService, desktop),
                 new WallpaperLockPolicy(registryService),
                 packageApplier),

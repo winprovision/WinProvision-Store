@@ -85,6 +85,7 @@ public sealed class RunnerTests
             var runner = new ProvisioningRunner(
                 new ThemeApplier(Registry, Desktop),
                 new TaskbarApplier(Registry, Desktop),
+                new SystemSettingsApplier(Registry, new FakeProcesses(), new FakeElevation()),
                 new WallpaperApplier(Registry, Desktop, Path.Combine(_folder.Path, "out")),
                 new WallpaperLockPolicy(Registry),
                 Packages,
