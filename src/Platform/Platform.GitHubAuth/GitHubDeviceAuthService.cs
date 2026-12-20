@@ -18,7 +18,7 @@ public sealed class GitHubDeviceAuthService(
     Func<TimeSpan, CancellationToken, Task>? delay = null,
     TimeProvider? time = null) : IGitHubAuthService, IDisposable
 {
-    public const string Scope = "read:user gist";
+    public const string Scope = "read:user gist repo";
 
     private const long MaxResponseBytes = 256 * 1024;
     private static readonly Uri DeviceCodeUrl = new("https://github.com/login/device/code");

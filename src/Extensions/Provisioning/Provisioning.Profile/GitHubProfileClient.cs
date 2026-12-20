@@ -71,7 +71,7 @@ public sealed class GitHubProfileClient(HttpClient http, IGitHubAuthService auth
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
                 return OperationResults.Fail<byte[]>(OperationErrorCode.NetworkUnavailable, response.StatusCode == HttpStatusCode.NotFound
-                    ? "não encontrado no GitHub, ou o login não tem permissão (repositório privado exige o escopo 'repo')."
+                    ? "não encontrado no GitHub, ou o login não tem permissão (repositório privado exige o escopo 'repo'; quem entrou antes precisa sair e entrar de novo)."
                     : $"o GitHub respondeu HTTP {(int)response.StatusCode}.");
 
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);

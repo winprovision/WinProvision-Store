@@ -81,7 +81,7 @@ Diferente do UniGetUI (onde `GitHubCloudBackupService`, `MaintenanceScheduler`, 
 
 ## `BLOCO-59` — Login, Gist e backup iguais aos do UniGetUI (substitui o desenho do `BLOCO-25`)
 
-- **Login**: OAuth Device Flow (BLOCO-229 a 233), escopos `read:user gist`, sem PAT e sem `client_secret`. Sessão cifrada com DPAPI em `%LOCALAPPDATA%\WinProvision\auth\`.
+- **Login**: OAuth Device Flow (BLOCO-229 a 233), escopos `read:user gist repo`, sem PAT e sem `client_secret`. Sessão cifrada com DPAPI em `%LOCALAPPDATA%\WinProvision\auth\`.
 - **Nuvem**: até 3 Gists secretos independentes (BLOCO-231), cada um com configurações, coleção de pacotes ou ambos. O backup automático mantém o slot `Auto - <computador>`.
 - **Local**: arquivos `.ubundle` em `Documentos\WinProvision` (ou pasta escolhida), com data opcional no nome e limite de cópias.
 - **Automático**: os backups ativados rodam ao abrir o aplicativo e na tarefa agendada `CloudBackup`.

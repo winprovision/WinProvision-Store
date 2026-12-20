@@ -9,6 +9,7 @@
   "Connect your account to sign in to WinProvision Store securely.": "Conecte sua conta para autenticar o WinProvision Store com segurança.",
   "Basic profile (name and username)": "Perfil básico (nome e usuário)",
   "Access to secret Gists (backup)": "Acesso a Gists secretos (backup)",
+  "Full access to public and private repositories (profile images)": "Acesso total a repositórios públicos e privados (imagens de perfis)",
   "Token protected locally (Windows DPAPI)": "Token protegido localmente (Windows DPAPI)",
   "Continue with GitHub": "Continuar com GitHub",
   "Continue without an account": "Continuar sem conta",

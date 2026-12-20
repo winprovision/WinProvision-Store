@@ -5,7 +5,7 @@ Objetivo: criar um sistema de autenticação **modular, desacoplado, seguro e pe
 ## Princípios de Arquitetura e Segurança
 
 - **OAuth Device Flow** (`https://github.com/login/device/code` e `https://github.com/login/oauth/access_token`): fluxo oficial e seguro para apps desktop/CLI sem backend próprio e sem pedir PAT.
-- **Escopo mínimo por padrão:** `read:user gist`.
+- **Escopos:** `read:user gist repo` (`repo` dá leitura e escrita nos repositórios; é usado para ler imagens de perfis em repositório privado).
 - **Sem `client_secret` no binário:** usa apenas `client_id` de um GitHub OAuth App público configurado para Device Flow.
 - **Persistência segura:** token salvo com **Windows DPAPI** (`CurrentUser`) em `%LOCALAPPDATA%\WinProvision\auth\`, nunca em texto puro, nunca em logs.
 - **Sessão persistente:** ao fechar, reiniciar ou reabrir o app, o login permanece ativo até o usuário desconectar ou o token ser revogado no GitHub.
@@ -35,7 +35,7 @@ Objetivo: criar um sistema de autenticação **modular, desacoplado, seguro e pe
 
 **Escopo:**
 - Implementar `GitHubDeviceAuthService`:
-  - Inicia fluxo em `POST https://github.com/login/device/code` com `client_id` e `scope=read:user gist`.
+  - Inicia fluxo em `POST https://github.com/login/device/code` com `client_id` e `scope=read:user gist repo`.
   - Faz polling respeitando `interval`, `slow_down`, `authorization_pending`, `access_denied`, `expired_token` e `CancellationToken`.
   - Consulta `GET https://api.github.com/user` após autenticar para preencher `GitHubUserProfile`.
   - Trata HTTP `401` em chamadas futuras como sessão expirada/revogada (limpa sessão local com segurança).

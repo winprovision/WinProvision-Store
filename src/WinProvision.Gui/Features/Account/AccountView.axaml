@@ -107,6 +107,10 @@
                   <TextBlock Grid.Column="1" FontSize="12" TextWrapping="Wrap" Text="{t:Translate Access to secret Gists (backup)}"/>
                 </Grid>
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                  <c:SvgIcon Width="14" Height="14" Path="icon:object.code"/>
+                  <TextBlock Grid.Column="1" FontSize="12" TextWrapping="Wrap" Text="{t:Translate Full access to public and private repositories (profile images)}"/>
+                </Grid>
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                   <c:SvgIcon Width="14" Height="14" Path="icon:status.shield"/>
                   <TextBlock Grid.Column="1" FontSize="12" TextWrapping="Wrap" Text="{t:Translate Token protected locally (Windows DPAPI)}"/>
                 </Grid>
