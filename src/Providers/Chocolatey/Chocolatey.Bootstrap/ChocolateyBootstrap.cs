@@ -76,6 +76,8 @@ public sealed class ChocolateyBootstrap : IEngineBootstrap
     // Paths travel through environment variables, never through string interpolation.
     private const string InstallScript = """
         $ErrorActionPreference = 'Stop'
+        $ProgressPreference = 'SilentlyContinue'
+        try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}
         $work = $env:WINPROVISION_CHOCO_WORKDIR
         $zip = Join-Path $work 'chocolatey.zip'
         Copy-Item -LiteralPath $env:WINPROVISION_CHOCO_NUPKG -Destination $zip -Force
@@ -195,7 +197,7 @@ public sealed class ChocolateyBootstrap : IEngineBootstrap
 
         var run = await _client.RunProcessAsync(
             PowerShellPath,
-            ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
+            ["-NoLogo", "-NoProfile", "-NonInteractive", "-OutputFormat", "Text", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
             line => progress?.Report(new OperationProgress(ProgressStage, Message: line)),
             environment,
             ChocolateyClient.InstallTimeout,

@@ -151,6 +151,8 @@ foreach( $selector in $selectors ) {
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force;
 $log = 'C:\ProgramData\WinProvision\Logs\unattend-first-logon.log';
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $log) | Out-Null;
+$ProgressPreference = 'SilentlyContinue';
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}
 &amp; {
     $roots = @("$env:ProgramFiles\WinProvision Store") + @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { Join-Path $_.Root 'WinProvision' });
     $installed = Join-Path "$env:ProgramFiles\WinProvision Store" 'winprovision.exe';
@@ -164,13 +166,9 @@ New-Item -ItemType Directory -Force -Path (Split-Path -Parent $log) | Out-Null;
     $exe = $roots | ForEach-Object { Join-Path $_ 'winprovision.exe' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1;
     if (-not $exe) { 'WinProvision was not found on this computer or on any drive.'; return }
     $recipe = $roots | ForEach-Object { Join-Path $_ 'winprovision-profile.json' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1;
-    if ($recipe) {
-        if ((Get-Content -LiteralPath $recipe -Raw) -match '"(tweaks|appxCleanup|office)"\s*:') { &amp; $exe apply $recipe --phase interactive --continue-on-error }
-        else { &amp; $exe apply $recipe }
-    }
-    else { &amp; $exe bootstrap }
+    if ($recipe) { &amp; $exe apply $recipe } else { &amp; $exe bootstrap }
     "winprovision exit code: $LASTEXITCODE";
-} *&gt;&amp;1 | Tee-Object -FilePath $log -Append;</File>
+} 2&gt;&amp;1 | ForEach-Object { "$_" } | Out-File -FilePath $log -Append -Encoding utf8;</File>
     <File path="C:\Windows\Setup\Scripts\UserOnce.ps1">$scripts = @(
 	{
 Get-AppxPackage -Name 'Microsoft.Windows.Ai.Copilot.Provider' | Remove-AppxPackage;

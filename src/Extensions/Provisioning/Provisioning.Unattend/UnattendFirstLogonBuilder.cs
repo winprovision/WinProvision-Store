@@ -9,12 +9,13 @@ public static class UnattendFirstLogonBuilder
 
     /// <summary>
     /// Procura <c>winprovision.exe</c> na instalação padrão ou na pasta <c>WinProvision\</c> de qualquer unidade
-    /// (pendrive/ISO). Com um <c>winprovision-profile.json</c> ao lado aplica o perfil; sem ele prepara os motores.
-    /// A receita usa a fase <c>interactive</c>: o FirstLogonCommands roda elevado, então ajustes de máquina e pacotes
-    /// sem escopo <c>User</c> também valem. <c>first-logon</c> serve só à retomada do que o SetupComplete adiou.
+    /// (pendrive/ISO), instala o MSI se preciso e entrega o perfil a <c>winprovision apply</c>, sem escolher fase nem formato:
+    /// o CLI decide pelo <c>schemaVersion</c> do arquivo. Sem perfil, só prepara os motores (<c>bootstrap</c>).
+    /// O log sai em UTF-8: a saída do WinProvision é lida como UTF-8 e cada linha do stderr vira texto simples
+    /// (sem o <c>NativeCommandError</c> do PowerShell 5.1).
     /// </summary>
     /// <param name="profileSource">
-    /// Perfil declarativo a aplicar com <c>winprovision apply</c>: caminho (relativo à pasta do executável ou absoluto)
+    /// Perfil a aplicar com <c>winprovision apply</c>: caminho (relativo à pasta do executável ou absoluto)
     /// ou fonte de perfil configurada. Nulo mantém a detecção automática do <c>winprovision-profile.json</c> e do MSI
     /// <c>WinProvision.Store-*.msi</c>.
     /// </param>
@@ -23,11 +24,7 @@ public static class UnattendFirstLogonBuilder
         var apply = profileSource is null
             ? """
               $recipe = $roots | ForEach-Object { Join-Path $_ 'winprovision-profile.json' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1;
-                  if ($recipe) {
-                      if ((Get-Content -LiteralPath $recipe -Raw) -match '"(tweaks|appxCleanup|office)"\s*:') { & $exe apply $recipe --phase interactive --continue-on-error }
-                      else { & $exe apply $recipe }
-                  }
-                  else { & $exe bootstrap }
+                  if ($recipe) { & $exe apply $recipe } else { & $exe bootstrap }
               """
             : $"& $exe apply {SourceArgument(profileSource)}";
         return $$"""
@@ -35,6 +32,8 @@ public static class UnattendFirstLogonBuilder
         Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force;
         $log = '{{LogPath}}';
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $log) | Out-Null;
+        $ProgressPreference = 'SilentlyContinue';
+        try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}
         & {
             $roots = @("$env:ProgramFiles\WinProvision Store") + @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { Join-Path $_.Root 'WinProvision' });
             $installed = Join-Path "$env:ProgramFiles\WinProvision Store" 'winprovision.exe';
@@ -49,7 +48,7 @@ public static class UnattendFirstLogonBuilder
             if (-not $exe) { 'WinProvision was not found on this computer or on any drive.'; return }
             {{apply}}
             "winprovision exit code: $LASTEXITCODE";
-        } *>&1 | Tee-Object -FilePath $log -Append;
+        } 2>&1 | ForEach-Object { "$_" } | Out-File -FilePath $log -Append -Encoding utf8;
         """.ReplaceLineEndings("\n");
     }
 
