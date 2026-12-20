@@ -12,9 +12,9 @@ public sealed partial class ProvisioningViewModel
     private string _dnsPrimary = "";
     private string _dnsSecondary = "";
 
-    private ExplorerSection? Explorer => SelectedProfile.Profile.Explorer;
+    private ExplorerSection? Explorer => SelectedProfile.Profile.System.Explorer;
 
-    private SystemSection? SystemSettings => SelectedProfile.Profile.System;
+    private SystemSection SystemSettings => SelectedProfile.Profile.System;
 
     public bool ShowFileExtensions
     {
@@ -37,23 +37,23 @@ public sealed partial class ProvisioningViewModel
     /// <summary>0 não alterar; depois a ordem de <see cref="PowerPlan"/>.</summary>
     public int PowerPlanIndex
     {
-        get => Explorer?.PowerPlan is { } plan ? (int)plan + 1 : 0;
+        get => SystemSettings.PowerPlan is { } plan ? (int)plan + 1 : 0;
         set
         {
             if (value >= 0 && value != PowerPlanIndex)
-                EditExplorer(e => e.PowerPlan = value == 0 ? null : (PowerPlan)(value - 1));
+                EditSystem(s => s.PowerPlan = value == 0 ? null : (PowerPlan)(value - 1));
         }
     }
 
     public bool EnableLongPaths
     {
-        get => SystemSettings?.EnableLongPaths == true;
-        set { if (value != EnableLongPaths) EditSystem(s => s.EnableLongPaths = value ? true : null); }
+        get => SystemSettings.LongPaths == true;
+        set { if (value != EnableLongPaths) EditSystem(s => s.LongPaths = value ? true : null); }
     }
 
     public bool AllowPowerShellScripts
     {
-        get => SystemSettings?.PowerShellExecutionPolicy is not null;
+        get => SystemSettings.PowerShellExecutionPolicy is not null;
         set { if (value != AllowPowerShellScripts) EditSystem(s => s.PowerShellExecutionPolicy = value ? PowerShellPolicy.RemoteSigned : null); }
     }
 
@@ -106,9 +106,9 @@ public sealed partial class ProvisioningViewModel
 
     partial void ShowGeneral()
     {
-        _dnsIndex = SystemSettings?.DnsPreset is { } preset ? (int)preset + 1 : 0;
-        _dnsPrimary = SystemSettings?.DnsPrimary ?? "";
-        _dnsSecondary = SystemSettings?.DnsSecondary ?? "";
+        _dnsIndex = SystemSettings.Dns?.Preset is { } preset ? (int)preset + 1 : 0;
+        _dnsPrimary = SystemSettings.Dns?.Primary ?? "";
+        _dnsSecondary = SystemSettings.Dns?.Secondary ?? "";
         RaiseGeneral();
         ShowAdvanced();
     }
@@ -118,28 +118,31 @@ public sealed partial class ProvisioningViewModel
         EditSystem(system =>
         {
             var usable = _dnsIndex > 0 && (!IsCustomDns || CustomDnsIsValid);
-            system.DnsPreset = usable ? (DnsPreset)(_dnsIndex - 1) : null;
-            system.DnsPrimary = usable && IsCustomDns ? _dnsPrimary.Trim() : null;
-            system.DnsSecondary = usable && IsCustomDns && !string.IsNullOrWhiteSpace(_dnsSecondary) ? _dnsSecondary.Trim() : null;
+            system.Dns = usable
+                ? new DnsSection
+                {
+                    Preset = (DnsPreset)(_dnsIndex - 1),
+                    Primary = IsCustomDns ? _dnsPrimary.Trim() : null,
+                    Secondary = IsCustomDns && !string.IsNullOrWhiteSpace(_dnsSecondary) ? _dnsSecondary.Trim() : null,
+                }
+                : null;
         });
     }
 
     private void EditExplorer(Action<ExplorerSection> change)
     {
-        var section = SelectedProfile.Profile.Explorer ??= new ExplorerSection();
+        var system = SelectedProfile.Profile.System;
+        var section = system.Explorer ??= new ExplorerSection();
         change(section);
-        if (section is { ShowFileExtensions: null, ShowHiddenFiles: null, OpenExplorerToThisPc: null, PowerPlan: null })
-            SelectedProfile.Profile.Explorer = null;
+        if (section is { ShowFileExtensions: null, ShowHiddenFiles: null, OpenExplorerToThisPc: null })
+            system.Explorer = null;
         Edited();
         RaiseGeneral();
     }
 
     private void EditSystem(Action<SystemSection> change)
     {
-        var section = SelectedProfile.Profile.System ??= new SystemSection();
-        change(section);
-        if (section is { DnsPreset: null, EnableLongPaths: null, PowerShellExecutionPolicy: null })
-            SelectedProfile.Profile.System = null;
+        change(SelectedProfile.Profile.System);
         Edited();
         RaiseGeneral();
     }

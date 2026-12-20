@@ -19,57 +19,32 @@ public static class ProvisioningProfileValidator
         if (profile.SchemaVersion != ProvisioningProfile.CurrentSchemaVersion)
             errors.Add($"schemaVersion deve ser {ProvisioningProfile.CurrentSchemaVersion}.");
 
-        if (profile.Wallpaper is { } wallpaper)
-            ValidateWallpaper(wallpaper, errors);
-
-        if (profile.Theme is { } theme)
-        {
-            if (!Enum.IsDefined(theme.AppsMode) || !Enum.IsDefined(theme.SystemMode))
-                errors.Add("theme: modo inválido (SystemDefault, Light ou Dark).");
-            if (theme.AccentColorHex is { } color && !IsHexColor(color))
-                errors.Add("theme.accentColorHex deve ter o formato #RRGGBB.");
-        }
-
-        if (profile.Taskbar is { } taskbar
-            && ((taskbar.Alignment is { } alignment && !Enum.IsDefined(alignment))
-                || (taskbar.Search is { } search && !Enum.IsDefined(search))))
-        {
-            errors.Add("taskbar: alignment (Left ou Center) ou search (Hidden, Icon, Box ou IconAndLabel) inválido.");
-        }
-
-        if (profile.Explorer?.PowerPlan is { } plan && !Enum.IsDefined(plan))
-            errors.Add("explorer.powerPlan inválido (Balanced, HighPerformance ou PowerSaver).");
-
+        if (profile.Appearance is { } appearance)
+            ValidateAppearance(appearance, errors);
         if (profile.System is { } system)
             ValidateSystem(system, errors);
 
-        if (profile.TerminalProfile is { } terminal)
-            ValidateTerminal(terminal, errors);
-        ValidateEnvironment(profile.EnvironmentVariables ?? [], errors);
-        ValidateAssociations(profile.FileAssociations ?? [], errors);
-        ValidateDrives(profile.NetworkDrives ?? [], errors);
-
-        var packages = profile.Packages ?? [];
+        var packages = profile.Software?.Packages ?? [];
         for (var i = 0; i < packages.Count; i++)
         {
             var package = packages[i];
             if (package is null)
             {
-                errors.Add($"packages[{i}] está vazio.");
+                errors.Add($"software.packages[{i}] está vazio.");
                 continue;
             }
 
             if (!Providers.Contains(package.Provider, StringComparer.Ordinal))
-                errors.Add($"packages[{i}].provider deve ser winget, choco ou store.");
+                errors.Add($"software.packages[{i}].provider deve ser winget, choco ou store.");
 
             // O ID vira argumento de linha de comando: nada de vazio, opção disfarçada, espaços ou aspas.
             if (string.IsNullOrWhiteSpace(package.Id))
-                errors.Add($"packages[{i}].id não pode ficar vazio.");
+                errors.Add($"software.packages[{i}].id não pode ficar vazio.");
             else if (package.Id[0] is '-' or '/' || package.Id.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || c is '"' or '\''))
-                errors.Add($"packages[{i}].id contém caracteres não permitidos.");
+                errors.Add($"software.packages[{i}].id contém caracteres não permitidos.");
 
             if (package.Scope is not (null or "user" or "machine"))
-                errors.Add($"packages[{i}].scope deve ser user ou machine.");
+                errors.Add($"software.packages[{i}].scope deve ser user ou machine.");
         }
 
         return errors;
@@ -81,10 +56,10 @@ public static class ProvisioningProfileValidator
     private static void ValidateTerminal(TerminalSection terminal, List<string> errors)
     {
         if (terminal.FontSize is < MinFontSize or > MaxFontSize)
-            errors.Add($"terminalProfile.fontSize deve ficar entre {MinFontSize} e {MaxFontSize}.");
+            errors.Add($"system.terminal.fontSize deve ficar entre {MinFontSize} e {MaxFontSize}.");
         if (new[] { terminal.DefaultProfile, terminal.ColorScheme, terminal.FontFace }
             .Any(text => text is not null && (string.IsNullOrWhiteSpace(text) || text.Any(char.IsControl))))
-            errors.Add("terminalProfile: defaultProfile, colorScheme e fontFace não podem ficar vazios.");
+            errors.Add("system.terminal: defaultProfile, colorScheme e fontFace não podem ficar vazios.");
     }
 
     private static void ValidateEnvironment(List<EnvironmentVariableItem> items, List<string> errors)
@@ -92,7 +67,7 @@ public static class ProvisioningProfileValidator
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < items.Count; i++)
         {
-            var at = $"environmentVariables[{i}]";
+            var at = $"system.environmentVariables[{i}]";
             if (items[i] is not { } item || !IsVariableName(item.Name))
                 errors.Add($"{at}.name não pode ficar vazio nem conter '='.");
             else if (item.Name!.Equals("Path", StringComparison.OrdinalIgnoreCase))
@@ -114,7 +89,7 @@ public static class ProvisioningProfileValidator
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < items.Count; i++)
         {
-            var at = $"fileAssociations[{i}]";
+            var at = $"system.fileAssociations[{i}]";
             if (items[i] is not { } item || !IsExtension(item.Extension))
                 errors.Add($"{at}.extension deve ter o formato .ext.");
             else if (string.IsNullOrWhiteSpace(item.ProgId) || item.ProgId.Any(char.IsControl))
@@ -144,7 +119,7 @@ public static class ProvisioningProfileValidator
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < items.Count; i++)
         {
-            var at = $"networkDrives[{i}]";
+            var at = $"system.networkDrives[{i}]";
             if (items[i] is not { } item || !IsDriveLetter(item.Letter))
                 errors.Add($"{at}.letter deve ficar entre D: e Z:.");
             else if (!IsUncPath(item.Path))
@@ -168,20 +143,54 @@ public static class ProvisioningProfileValidator
         return parts.Length >= 2 && parts.All(IsSafeFileName);
     }
 
+    private static void ValidateAppearance(AppearanceSection appearance, List<string> errors)
+    {
+        if (appearance.Wallpaper is { } wallpaper)
+            ValidateWallpaper(wallpaper, errors);
+
+        if (appearance.Theme is { } theme)
+        {
+            if (!Enum.IsDefined(theme.AppsMode) || !Enum.IsDefined(theme.SystemMode))
+                errors.Add("appearance.theme: modo inválido (SystemDefault, Light ou Dark).");
+            if (theme.AccentColorHex is { } color && !IsHexColor(color))
+                errors.Add("appearance.theme.accentColorHex deve ter o formato #RRGGBB.");
+        }
+
+        if (appearance.Taskbar is { } taskbar
+            && ((taskbar.Alignment is { } alignment && !Enum.IsDefined(alignment))
+                || (taskbar.Search is { } search && !Enum.IsDefined(search))))
+        {
+            errors.Add("appearance.taskbar: alignment (Left ou Center) ou search (Hidden, Icon, Box ou IconAndLabel) inválido.");
+        }
+    }
+
     private static void ValidateSystem(SystemSection system, List<string> errors)
     {
+        if (system.PowerPlan is { } plan && !Enum.IsDefined(plan))
+            errors.Add("system.powerPlan inválido (Balanced, HighPerformance ou PowerSaver).");
         if (system.PowerShellExecutionPolicy is { } policy && !Enum.IsDefined(policy))
             errors.Add("system.powerShellExecutionPolicy deve ser RemoteSigned.");
-        if (system.DnsPreset is not { } preset)
+        if (system.Dns is { } dns)
+            ValidateDns(dns, errors);
+        if (system.Terminal is { } terminal)
+            ValidateTerminal(terminal, errors);
+        ValidateEnvironment(system.EnvironmentVariables ?? [], errors);
+        ValidateAssociations(system.FileAssociations ?? [], errors);
+        ValidateDrives(system.NetworkDrives ?? [], errors);
+    }
+
+    private static void ValidateDns(DnsSection dns, List<string> errors)
+    {
+        if (dns.Preset is not { } preset)
             return;
         if (!Enum.IsDefined(preset))
-            errors.Add("system.dnsPreset inválido (Automatic, Cloudflare, Google, Quad9 ou Custom).");
+            errors.Add("system.dns.preset inválido (Automatic, Cloudflare, Google, Quad9 ou Custom).");
         if (preset != DnsPreset.Custom)
             return;
-        if (!IsDnsAddress(system.DnsPrimary))
-            errors.Add("system.dnsPrimary deve ser um endereço IPv4 ou IPv6.");
-        if (!string.IsNullOrEmpty(system.DnsSecondary) && !IsDnsAddress(system.DnsSecondary))
-            errors.Add("system.dnsSecondary deve ser um endereço IPv4 ou IPv6.");
+        if (!IsDnsAddress(dns.Primary))
+            errors.Add("system.dns.primary deve ser um endereço IPv4 ou IPv6.");
+        if (!string.IsNullOrEmpty(dns.Secondary) && !IsDnsAddress(dns.Secondary))
+            errors.Add("system.dns.secondary deve ser um endereço IPv4 ou IPv6.");
     }
 
     /// <summary>Endereço completo: <see cref="IPAddress.TryParse(string, out IPAddress)"/> sozinho aceita "1" como IPv4.</summary>
@@ -194,22 +203,22 @@ public static class ProvisioningProfileValidator
     private static void ValidateWallpaper(WallpaperSection wallpaper, List<string> errors)
     {
         if (!Enum.IsDefined(wallpaper.Mode))
-            errors.Add("wallpaper.mode inválido (None, Single ou Slideshow).");
+            errors.Add("appearance.wallpaper.mode inválido (None, Single ou Slideshow).");
         if (!Enum.IsDefined(wallpaper.Fit))
-            errors.Add("wallpaper.fit inválido (Fill, Fit, Stretch, Tile, Center ou Span).");
+            errors.Add("appearance.wallpaper.fit inválido (Fill, Fit, Stretch, Tile, Center ou Span).");
         if (wallpaper.SlideshowIntervalMinutes is <= 0 or > 10080)
-            errors.Add("wallpaper.slideshowIntervalMinutes deve ficar entre 1 e 10080.");
+            errors.Add("appearance.wallpaper.slideshowIntervalMinutes deve ficar entre 1 e 10080.");
 
         var items = wallpaper.Items ?? [];
         if (wallpaper.Mode == WallpaperMode.Single && items.Count != 1)
-            errors.Add("wallpaper.mode Single exige exatamente uma imagem.");
+            errors.Add("appearance.wallpaper.mode Single exige exatamente uma imagem.");
         if (wallpaper.Mode == WallpaperMode.Slideshow && items.Count == 0)
-            errors.Add("wallpaper.mode Slideshow exige ao menos uma imagem.");
+            errors.Add("appearance.wallpaper.mode Slideshow exige ao menos uma imagem.");
 
         for (var i = 0; i < items.Count; i++)
         {
             var item = items[i];
-            var at = $"wallpaper.items[{i}]";
+            var at = $"appearance.wallpaper.items[{i}]";
             if (item is null || (item.RelativePath is null && item.RemoteRef is null))
             {
                 errors.Add($"{at} exige relativePath ou remoteRef.");

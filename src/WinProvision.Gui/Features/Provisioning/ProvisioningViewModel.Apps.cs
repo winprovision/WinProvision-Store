@@ -25,13 +25,13 @@ public sealed partial class ProvisioningViewModel
 
     public Action? OpenScripts { get; set; }
 
-    public string SelectedCount => string.Format(Localizer.T("{0} packages chosen"), SelectedProfile.Profile.Packages.Count);
+    public string SelectedCount => string.Format(Localizer.T("{0} packages chosen"), SelectedProfile.Profile.Software.Packages.Count);
 
     partial void OnPackageFilterChanged(string value) => ShowApps();
 
     partial void ShowApps()
     {
-        var enabled = SelectedProfile.Profile.Packages.Select(package => (Package: package, Enabled: true));
+        var enabled = SelectedProfile.Profile.Software.Packages.Select(package => (Package: package, Enabled: true));
         var disabled = SelectedProfile.Link.DisabledPackages.Select(package => (Package: package, Enabled: false));
 
         Apps.Clear();
@@ -68,7 +68,7 @@ public sealed partial class ProvisioningViewModel
     public void AddPackage(ProfilePackage package)
     {
         var probe = ProvisioningLibrary.NewProfile("probe");
-        probe.Packages = [package];
+        probe.Software.Packages = [package];
         var errors = ProvisioningProfileValidator.Validate(probe);
         if (errors.Count > 0)
         {
@@ -76,20 +76,20 @@ public sealed partial class ProvisioningViewModel
             return;
         }
 
-        var known = SelectedProfile.Profile.Packages.Concat(SelectedProfile.Link.DisabledPackages);
+        var known = SelectedProfile.Profile.Software.Packages.Concat(SelectedProfile.Link.DisabledPackages);
         if (known.Any(p => p.Provider == package.Provider && string.Equals(p.Id, package.Id, StringComparison.OrdinalIgnoreCase)))
         {
             StatusMessage = string.Format(Localizer.T("{0} is already in the profile."), package.Id);
             return;
         }
 
-        SelectedProfile.Profile.Packages.Add(package);
+        SelectedProfile.Profile.Software.Packages.Add(package);
         PackagesChanged();
     }
 
     private void TogglePackage(ProfilePackage package)
     {
-        var enabled = SelectedProfile.Profile.Packages;
+        var enabled = SelectedProfile.Profile.Software.Packages;
         var disabled = SelectedProfile.Link.DisabledPackages;
         if (enabled.Remove(package))
             disabled.Add(package);
@@ -100,7 +100,7 @@ public sealed partial class ProvisioningViewModel
 
     private void RemovePackage(ProfilePackage package)
     {
-        SelectedProfile.Profile.Packages.Remove(package);
+        SelectedProfile.Profile.Software.Packages.Remove(package);
         SelectedProfile.Link.DisabledPackages.Remove(package);
         PackagesChanged();
     }

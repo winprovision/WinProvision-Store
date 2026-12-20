@@ -78,10 +78,10 @@ public sealed class SystemSettingsApplier(IRegistryService registry, IProcessRun
     }
 
     /// <summary>Somente adaptadores físicos ativos e com gateway: VPNs e redes virtuais ficam como estão.</summary>
-    public async Task<OperationResult> ApplyDnsAsync(SystemSection system, CancellationToken cancellationToken = default)
+    public async Task<OperationResult> ApplyDnsAsync(DnsSection dns, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(system);
-        if (system.DnsPreset is not { } preset)
+        ArgumentNullException.ThrowIfNull(dns);
+        if (dns.Preset is not { } preset)
             return OperationResult.Ok();
 
         string[] servers = preset switch
@@ -89,7 +89,7 @@ public sealed class SystemSettingsApplier(IRegistryService registry, IProcessRun
             DnsPreset.Cloudflare => ["1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001"],
             DnsPreset.Google => ["8.8.8.8", "8.8.4.4", "2001:4860:4860::8888", "2001:4860:4860::8844"],
             DnsPreset.Quad9 => ["9.9.9.9", "149.112.112.112", "2620:fe::fe", "2620:fe::9"],
-            DnsPreset.Custom => [.. new[] { system.DnsPrimary, system.DnsSecondary }.Where(a => !string.IsNullOrEmpty(a))!],
+            DnsPreset.Custom => [.. new[] { dns.Primary, dns.Secondary }.Where(a => !string.IsNullOrEmpty(a))!],
             _ => [],
         };
         // Os endereços entram num script: só passam os reconhecidos como IP.

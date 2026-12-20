@@ -26,7 +26,7 @@ public sealed class ProvisioningOptionsTests : IDisposable
 
         await vm.SelectOemWallpaperAsync(OemWallpaperCatalog.All[0]);
 
-        var item = Assert.Single(vm.SelectedProfile.Profile.Wallpaper!.Items);
+        var item = Assert.Single(vm.SelectedProfile.Profile.Appearance.Wallpaper!.Items);
         Assert.Equal($"wallpapers/{item.Sha256}.jpg", item.RelativePath);
         Assert.Equal(Path.GetFullPath(item.RelativePath!, _directory), vm.PreviewImagePath);
         Assert.True(_sync.Changes > 0);
@@ -46,7 +46,7 @@ public sealed class ProvisioningOptionsTests : IDisposable
 
         await vm.SelectOemWallpaperAsync(OemWallpaperCatalog.All[1]);
 
-        Assert.Null(vm.SelectedProfile.Profile.Wallpaper);
+        Assert.Null(vm.SelectedProfile.Profile.Appearance.Wallpaper);
         Assert.Equal(0, _sync.Changes);
         Assert.NotEmpty(vm.StatusMessage!);
     }
@@ -68,10 +68,10 @@ public sealed class ProvisioningOptionsTests : IDisposable
         Assert.False(vm.ShowPreviewTaskView);
         Assert.Equal("12:00:00", vm.ClockText);
         Assert.Contains(nameof(vm.TaskbarAlignmentPreview), changed);
-        Assert.Equal(TaskbarSearch.Icon, Create().SelectedProfile.Profile.Taskbar!.Search);
+        Assert.Equal(TaskbarSearch.Icon, Create().SelectedProfile.Profile.Appearance.Taskbar!.Search);
 
         vm.AlignmentIndex = vm.SearchIndex = vm.TaskViewIndex = vm.SecondsIndex = 0;
-        Assert.Null(vm.SelectedProfile.Profile.Taskbar);
+        Assert.Null(vm.SelectedProfile.Profile.Appearance.Taskbar);
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public sealed class ProvisioningOptionsTests : IDisposable
         await vm.SelectOemWallpaperAsync(OemWallpaperCatalog.All[1]);
         await vm.SelectOemWallpaperAsync(OemWallpaperCatalog.All[0]);
 
-        Assert.Equal(2, vm.SelectedProfile.Profile.Wallpaper!.Items.Count);
+        Assert.Equal(2, vm.SelectedProfile.Profile.Appearance.Wallpaper!.Items.Count);
         Assert.True(vm.Gallery[0].IsSelected);
         Assert.False(vm.Gallery[1].IsSelected);
     }

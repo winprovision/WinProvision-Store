@@ -97,7 +97,7 @@ public sealed partial class ProvisioningViewModel
             FontFace = Text(_terminalFont),
             FontSize = (int?)_terminalFontSize,
         };
-        SelectedProfile.Profile.TerminalProfile =
+        SelectedProfile.Profile.System.Terminal =
             section is { DefaultProfile: null, ColorScheme: null, FontFace: null, FontSize: null } ? null : section;
         Edited();
         foreach (var name in changed)
@@ -115,13 +115,13 @@ public sealed partial class ProvisioningViewModel
             Value = NewVariableValue,
             Scope = NewVariableScopeIndex == 1 ? EnvironmentScope.Machine : EnvironmentScope.User,
         };
-        if (!IsValid(new() { EnvironmentVariables = [item] }))
+        if (!IsValid(new() { System = { EnvironmentVariables = [item] } }))
         {
             VariableWarning = Localizer.T("Enter a name without '=' and a value. The Path variable is not accepted.");
             return;
         }
 
-        var list = SelectedProfile.Profile.EnvironmentVariables ??= [];
+        var list = SelectedProfile.Profile.System.EnvironmentVariables ??= [];
         list.RemoveAll(v => v.Scope == item.Scope && string.Equals(v.Name, item.Name, StringComparison.OrdinalIgnoreCase));
         list.Add(item);
         NewVariableName = NewVariableValue = VariableWarning = "";
@@ -136,7 +136,7 @@ public sealed partial class ProvisioningViewModel
             Extension = ProvisioningProfileValidator.NormalizeExtension(NewExtension),
             ProgId = NewProgId.Trim(),
         };
-        if (!IsValid(new() { FileAssociations = [item] }))
+        if (!IsValid(new() { System = { FileAssociations = [item] } }))
         {
             AssociationWarning = Localizer.T("Enter an extension such as .txt and the ProgID of the program.");
             return;
@@ -149,7 +149,7 @@ public sealed partial class ProvisioningViewModel
 
     private void Put(FileAssociationItem item)
     {
-        var list = SelectedProfile.Profile.FileAssociations ??= [];
+        var list = SelectedProfile.Profile.System.FileAssociations ??= [];
         list.RemoveAll(a => string.Equals(a.Extension, item.Extension, StringComparison.OrdinalIgnoreCase));
         list.Add(item);
     }
@@ -169,7 +169,7 @@ public sealed partial class ProvisioningViewModel
         try
         {
             var (items, skipped) = DefaultAssociationsXml.Read(path);
-            var valid = items.Where(item => IsValid(new() { FileAssociations = [item] })).ToList();
+            var valid = items.Where(item => IsValid(new() { System = { FileAssociations = [item] } })).ToList();
             foreach (var item in valid)
                 Put(item);
             AssociationWarning = string.Format(Localizer.T("{0} association(s) imported, {1} skipped (protocols or incomplete entries)."),
@@ -186,13 +186,13 @@ public sealed partial class ProvisioningViewModel
     private void AddDrive()
     {
         var item = new NetworkDriveItem { Letter = NewDriveLetter, Path = NewDrivePath.Trim(), Persistent = NewDrivePersistent };
-        if (!IsValid(new() { NetworkDrives = [item] }))
+        if (!IsValid(new() { System = { NetworkDrives = [item] } }))
         {
             DriveWarning = Localizer.T(@"Enter a path such as \\server\share.");
             return;
         }
 
-        var list = SelectedProfile.Profile.NetworkDrives ??= [];
+        var list = SelectedProfile.Profile.System.NetworkDrives ??= [];
         list.RemoveAll(d => string.Equals(d.Letter, item.Letter, StringComparison.OrdinalIgnoreCase));
         list.Add(item);
         NewDrivePath = DriveWarning = "";
@@ -208,12 +208,12 @@ public sealed partial class ProvisioningViewModel
     private void SaveAdvancedLists()
     {
         var profile = SelectedProfile.Profile;
-        if (profile.EnvironmentVariables is { Count: 0 })
-            profile.EnvironmentVariables = null;
-        if (profile.FileAssociations is { Count: 0 })
-            profile.FileAssociations = null;
-        if (profile.NetworkDrives is { Count: 0 })
-            profile.NetworkDrives = null;
+        if (profile.System.EnvironmentVariables is { Count: 0 })
+            profile.System.EnvironmentVariables = null;
+        if (profile.System.FileAssociations is { Count: 0 })
+            profile.System.FileAssociations = null;
+        if (profile.System.NetworkDrives is { Count: 0 })
+            profile.System.NetworkDrives = null;
         Edited();
         BuildAdvancedRows();
     }
@@ -221,10 +221,10 @@ public sealed partial class ProvisioningViewModel
     private void BuildAdvancedRows()
     {
         var profile = SelectedProfile.Profile;
-        Fill(Variables, profile.EnvironmentVariables, v =>
+        Fill(Variables, profile.System.EnvironmentVariables, v =>
             $"{v.Name} = {v.Value}  ({Localizer.T(v.Scope == EnvironmentScope.Machine ? "All users" : "Current user")})");
-        Fill(Associations, profile.FileAssociations, a => $"{a.Extension} → {a.ApplicationName ?? a.ProgId}");
-        Fill(Drives, profile.NetworkDrives, d =>
+        Fill(Associations, profile.System.FileAssociations, a => $"{a.Extension} → {a.ApplicationName ?? a.ProgId}");
+        Fill(Drives, profile.System.NetworkDrives, d =>
             $"{d.Letter} → {d.Path}{(d.Persistent ? $"  ({Localizer.T("Reconnect at sign-in")})" : "")}");
 
         void Fill<T>(ObservableCollection<AdvancedRow> rows, List<T>? items, Func<T, string> text)
@@ -243,7 +243,7 @@ public sealed partial class ProvisioningViewModel
 
     private void ShowAdvanced()
     {
-        var terminal = SelectedProfile.Profile.TerminalProfile;
+        var terminal = SelectedProfile.Profile.System.Terminal;
         var preset = Array.FindIndex(TerminalPresets, p => p.Equals(terminal?.DefaultProfile, StringComparison.OrdinalIgnoreCase));
         _terminalIndex = terminal?.DefaultProfile is null ? 0 : preset >= 0 ? preset + 1 : CustomTerminalIndex;
         _terminalCustom = _terminalIndex == CustomTerminalIndex ? terminal!.DefaultProfile! : "";

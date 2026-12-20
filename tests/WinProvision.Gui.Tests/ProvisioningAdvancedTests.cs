@@ -23,7 +23,7 @@ public sealed class ProvisioningAdvancedTests : IDisposable
 
         var reopened = Create();
         Assert.Equal(4, reopened.TerminalProfileIndex);
-        Assert.Equal("Wsl", reopened.SelectedProfile.Profile.TerminalProfile!.DefaultProfile);
+        Assert.Equal("Wsl", reopened.SelectedProfile.Profile.System.Terminal!.DefaultProfile);
         Assert.Equal(13, reopened.TerminalFontSize);
 
         reopened.TerminalProfileIndex = 5;
@@ -34,7 +34,7 @@ public sealed class ProvisioningAdvancedTests : IDisposable
         reopened.TerminalProfileIndex = 0;
         reopened.TerminalFontFace = "";
         reopened.TerminalFontSize = null;
-        Assert.Null(Create().SelectedProfile.Profile.TerminalProfile);
+        Assert.Null(Create().SelectedProfile.Profile.System.Terminal);
     }
 
     [Fact]
@@ -54,18 +54,18 @@ public sealed class ProvisioningAdvancedTests : IDisposable
         vm.AddDriveCommand.Execute(null);
 
         var reopened = Create();
-        Assert.Equal(@"D:\Java", Assert.Single(reopened.SelectedProfile.Profile.EnvironmentVariables!).Value);
-        Assert.Equal(".txt", Assert.Single(reopened.SelectedProfile.Profile.FileAssociations!).Extension);
-        Assert.Equal("Z:", Assert.Single(reopened.SelectedProfile.Profile.NetworkDrives!).Letter);
+        Assert.Equal(@"D:\Java", Assert.Single(reopened.SelectedProfile.Profile.System.EnvironmentVariables!).Value);
+        Assert.Equal(".txt", Assert.Single(reopened.SelectedProfile.Profile.System.FileAssociations!).Extension);
+        Assert.Equal("Z:", Assert.Single(reopened.SelectedProfile.Profile.System.NetworkDrives!).Letter);
 
         Assert.Single(reopened.Variables).Remove.Execute(null);
         Assert.Single(reopened.Associations).Remove.Execute(null);
         Assert.Single(reopened.Drives).Remove.Execute(null);
 
         var emptied = Create().SelectedProfile.Profile;
-        Assert.Null(emptied.EnvironmentVariables);
-        Assert.Null(emptied.FileAssociations);
-        Assert.Null(emptied.NetworkDrives);
+        Assert.Null(emptied.System.EnvironmentVariables);
+        Assert.Null(emptied.System.FileAssociations);
+        Assert.Null(emptied.System.NetworkDrives);
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public sealed class ProvisioningAdvancedTests : IDisposable
         Assert.NotEmpty(vm.AssociationWarning);
         Assert.NotEmpty(vm.DriveWarning);
         Assert.Empty(vm.Variables);
-        Assert.Null(vm.SelectedProfile.Profile.NetworkDrives);
+        Assert.Null(vm.SelectedProfile.Profile.System.NetworkDrives);
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class ProvisioningAdvancedTests : IDisposable
 
         vm.ImportAssociationsFile(file);
 
-        Assert.Equal(".pdf", Assert.Single(Create().SelectedProfile.Profile.FileAssociations!).Extension);
+        Assert.Equal(".pdf", Assert.Single(Create().SelectedProfile.Profile.System.FileAssociations!).Extension);
         Assert.Contains("1", vm.AssociationWarning, StringComparison.Ordinal);
     }
 }

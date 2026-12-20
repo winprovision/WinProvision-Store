@@ -73,9 +73,9 @@ public sealed class SystemSettingsTests
     [Fact]
     public async Task DnsTargetsPhysicalAdaptersWithTheChosenServers()
     {
-        await Applier.ApplyDnsAsync(new() { DnsPreset = DnsPreset.Cloudflare });
-        await Applier.ApplyDnsAsync(new() { DnsPreset = DnsPreset.Automatic });
-        await Applier.ApplyDnsAsync(new() { DnsPreset = DnsPreset.Custom, DnsPrimary = "10.0.0.1" });
+        await Applier.ApplyDnsAsync(new() { Preset = DnsPreset.Cloudflare });
+        await Applier.ApplyDnsAsync(new() { Preset = DnsPreset.Automatic });
+        await Applier.ApplyDnsAsync(new() { Preset = DnsPreset.Custom, Primary = "10.0.0.1" });
 
         Assert.Equal(3, _elevation.Requests);
         Assert.Contains("Get-NetAdapter -Physical", _processes.Runs[0].Arguments[^1], StringComparison.Ordinal);
@@ -83,7 +83,7 @@ public sealed class SystemSettingsTests
         Assert.Contains("-ResetServerAddresses", _processes.Runs[1].Arguments[^1], StringComparison.Ordinal);
         Assert.Contains("-ServerAddresses '10.0.0.1'", _processes.Runs[2].Arguments[^1], StringComparison.Ordinal);
 
-        var injected = await Applier.ApplyDnsAsync(new() { DnsPreset = DnsPreset.Custom, DnsPrimary = "1';calc" });
+        var injected = await Applier.ApplyDnsAsync(new() { Preset = DnsPreset.Custom, Primary = "1';calc" });
         Assert.False(injected.IsSuccess);
         Assert.Equal(3, _processes.Runs.Count);
     }

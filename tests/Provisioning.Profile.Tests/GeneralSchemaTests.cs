@@ -6,19 +6,31 @@ namespace Provisioning.Profile.Tests;
 public sealed class GeneralSchemaTests
 {
     [Fact]
-    public void JsonRoundTripsAndOldProfilesStayValid()
+    public void JsonRoundTripsAndEmptyGroupsStayValid()
     {
-        var profile = ProvisioningProfileSerializer.Parse("""{"schemaVersion":1}""").Value!;
-        Assert.Null(profile.Explorer);
-        Assert.Null(profile.System);
+        var profile = ProvisioningProfileSerializer.Parse("""{"schemaVersion":2}""").Value!;
+        Assert.Null(profile.System.Explorer);
+        Assert.Null(profile.System.Dns);
 
-        profile.Explorer = new() { ShowHiddenFiles = true, PowerPlan = PowerPlan.PowerSaver };
-        profile.System = new() { DnsPreset = DnsPreset.Custom, DnsPrimary = "10.0.0.1", PowerShellExecutionPolicy = PowerShellPolicy.RemoteSigned };
+        profile.System.Explorer = new() { ShowHiddenFiles = true };
+        profile.System.PowerPlan = PowerPlan.PowerSaver;
+        profile.System.Dns = new() { Preset = DnsPreset.Custom, Primary = "10.0.0.1" };
+        profile.System.PowerShellExecutionPolicy = PowerShellPolicy.RemoteSigned;
         var read = ProvisioningProfileSerializer.Parse(ProvisioningProfileSerializer.Serialize(profile)).Value!;
 
-        Assert.True(read.Explorer!.ShowHiddenFiles);
-        Assert.Equal(PowerPlan.PowerSaver, read.Explorer.PowerPlan);
-        Assert.Equal("10.0.0.1", read.System!.DnsPrimary);
+        Assert.True(read.System.Explorer!.ShowHiddenFiles);
+        Assert.Equal(PowerPlan.PowerSaver, read.System.PowerPlan);
+        Assert.Equal("10.0.0.1", read.System.Dns!.Primary);
+    }
+
+    [Fact]
+    public void NullGroupsFromJsonBecomeEmptyGroups()
+    {
+        var profile = ProvisioningProfileSerializer.Parse("""{"schemaVersion":2,"appearance":null,"system":null,"software":null}""").Value!;
+
+        Assert.NotNull(profile.Appearance);
+        Assert.NotNull(profile.System);
+        Assert.Empty(profile.Software.Packages);
     }
 
     [Theory]
@@ -33,8 +45,8 @@ public sealed class GeneralSchemaTests
     {
         var profile = new ProvisioningProfile
         {
-            SchemaVersion = 1,
-            System = new() { DnsPreset = DnsPreset.Custom, DnsPrimary = address },
+            SchemaVersion = 2,
+            System = new() { Dns = new() { Preset = DnsPreset.Custom, Primary = address } },
         };
 
         Assert.Equal(valid, ProvisioningProfileValidator.Validate(profile).Count == 0);

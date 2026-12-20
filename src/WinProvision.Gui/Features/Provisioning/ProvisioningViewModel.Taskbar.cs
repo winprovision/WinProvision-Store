@@ -9,7 +9,7 @@ namespace WinProvision.Gui.Features.Provisioning;
 /// </summary>
 public sealed partial class ProvisioningViewModel
 {
-    private TaskbarSection? Bar => SelectedProfile.Profile.Taskbar;
+    private TaskbarSection? Bar => SelectedProfile.Profile.Appearance.Taskbar;
 
     /// <summary>0 não alterar, 1 esquerda, 2 centro.</summary>
     public int AlignmentIndex
@@ -87,10 +87,10 @@ public sealed partial class ProvisioningViewModel
         if (value < 0 || value == current)
             return;
 
-        var bar = SelectedProfile.Profile.Taskbar ??= new TaskbarSection();
+        var bar = SelectedProfile.Profile.Appearance.Taskbar ??= new TaskbarSection();
         change(bar);
         if (bar is { Alignment: null, Search: null, ShowTaskView: null, ShowWidgets: null, ShowClockSeconds: null, AutoHide: null })
-            SelectedProfile.Profile.Taskbar = null;
+            SelectedProfile.Profile.Appearance.Taskbar = null;
         Edited();
         RaiseAppearance();
     }

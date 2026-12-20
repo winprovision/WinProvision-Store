@@ -252,8 +252,8 @@ public sealed class ProvisioningLibrary
     {
         var profile = NewProfile(name);
         if (theme != ThemeMode.SystemDefault)
-            profile.Theme = new ThemeSection { AppsMode = theme, SystemMode = theme };
-        profile.Packages = [.. ids.Select(id => new ProfilePackage { Provider = "winget", Id = id })];
+            profile.Appearance.Theme = new ThemeSection { AppsMode = theme, SystemMode = theme };
+        profile.Software.Packages = [.. ids.Select(id => new ProfilePackage { Provider = "winget", Id = id })];
         return profile;
     }
 }

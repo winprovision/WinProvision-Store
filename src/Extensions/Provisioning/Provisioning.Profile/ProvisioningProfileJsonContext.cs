@@ -47,6 +47,10 @@ public static class ProvisioningProfileSerializer
         if (profile is null)
             return Invalid("o perfil está vazio.");
 
+        // "appearance": null no JSON viraria uma seção nula; o restante do código espera os três grupos.
+        profile.Appearance ??= new();
+        profile.System ??= new();
+        profile.Software ??= new();
         var errors = ProvisioningProfileValidator.Validate(profile);
         return errors.Count == 0 ? OperationResults.Ok(profile) : Invalid(string.Join(" ", errors));
     }

@@ -51,7 +51,7 @@ public sealed class ProvisioningPageTests : IDisposable
         vm.Confirm = (_, _, _) => Task.FromResult(true);
         await vm.ApplyCommand.ExecuteAsync(null);
 
-        Assert.Equal(vm.SelectedProfile.Profile.Packages.Count, Assert.Single(_applied).Profile.Packages.Count);
+        Assert.Equal(vm.SelectedProfile.Profile.Software.Packages.Count, Assert.Single(_applied).Profile.Software.Packages.Count);
     }
 
     [Fact]
@@ -86,14 +86,14 @@ public sealed class ProvisioningPageTests : IDisposable
         Directory.CreateDirectory(source);
         await File.WriteAllBytesAsync(Path.Combine(source, "fundo.png"), [1]);
         await File.WriteAllTextAsync(Path.Combine(source, "profile.json"), """
-            { "schemaVersion": 1, "metadata": { "name": "Com imagem" },
-              "wallpaper": { "mode": "Single", "items": [ { "relativePath": "fundo.png" } ] } }
+            { "schemaVersion": 2, "metadata": { "name": "Com imagem" },
+              "appearance": { "wallpaper": { "mode": "Single", "items": [ { "relativePath": "fundo.png" } ] } } }
             """);
         var vm = Create();
 
         await vm.ImportFileAsync(Path.Combine(source, "profile.json"));
 
-        var item = Assert.Single(vm.SelectedProfile.Profile.Wallpaper!.Items);
+        var item = Assert.Single(vm.SelectedProfile.Profile.Appearance.Wallpaper!.Items);
         Assert.True(File.Exists(Path.Combine(_directory, item.RelativePath!)));
     }
 
@@ -122,9 +122,9 @@ public sealed class ProvisioningPageTests : IDisposable
         Assert.Equal("dois.png", vm.PreviewCaption);
 
         var saved = Create().SelectedProfile.Profile;
-        Assert.Equal(WallpaperMode.Slideshow, saved.Wallpaper!.Mode);
-        Assert.Equal(2, saved.Wallpaper.Items.Count);
-        Assert.Equal(ThemeMode.Dark, saved.Theme!.SystemMode);
+        Assert.Equal(WallpaperMode.Slideshow, saved.Appearance.Wallpaper!.Mode);
+        Assert.Equal(2, saved.Appearance.Wallpaper.Items.Count);
+        Assert.Equal(ThemeMode.Dark, saved.Appearance.Theme!.SystemMode);
     }
 
     [Fact]
@@ -136,10 +136,10 @@ public sealed class ProvisioningPageTests : IDisposable
         vm.AddImage(new WallpaperItem { RemoteRef = "o/r/dois.png" });
 
         vm.IsSingle = true;
-        Assert.Single(vm.SelectedProfile.Profile.Wallpaper!.Items);
+        Assert.Single(vm.SelectedProfile.Profile.Appearance.Wallpaper!.Items);
 
         vm.IsSlideshow = true;
-        Assert.Equal(2, vm.SelectedProfile.Profile.Wallpaper.Items.Count);
+        Assert.Equal(2, vm.SelectedProfile.Profile.Appearance.Wallpaper.Items.Count);
 
         vm.AddImage(new WallpaperItem { RemoteRef = "invalida" });
         Assert.Equal(2, vm.Thumbs.Count);
@@ -149,12 +149,12 @@ public sealed class ProvisioningPageTests : IDisposable
     public void DisabledPackagesLeaveTheProfileButAreRemembered()
     {
         var vm = Create();
-        var total = vm.SelectedProfile.Profile.Packages.Count;
+        var total = vm.SelectedProfile.Profile.Software.Packages.Count;
 
         vm.Apps[0].Toggle.Execute(null);
 
         var reopened = Create();
-        Assert.Equal(total - 1, reopened.SelectedProfile.Profile.Packages.Count);
+        Assert.Equal(total - 1, reopened.SelectedProfile.Profile.Software.Packages.Count);
         Assert.Equal(total, reopened.Apps.Count);
         Assert.Single(reopened.Apps, app => !app.IsEnabled);
 

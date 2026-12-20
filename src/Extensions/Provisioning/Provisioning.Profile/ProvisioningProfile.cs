@@ -25,19 +25,43 @@ public enum EnvironmentScope { User, Machine }
 
 public sealed class ProvisioningProfile
 {
-    public const int CurrentSchemaVersion = 1;
+    /// <summary>Versão 2: seções agrupadas em <c>appearance</c>, <c>system</c> e <c>software</c>. Não há leitura da versão 1.</summary>
+    public const int CurrentSchemaVersion = 2;
 
     public int SchemaVersion { get; set; }
     public ProfileMetadata? Metadata { get; set; }
-    public WallpaperSection? Wallpaper { get; set; }
+    public AppearanceSection Appearance { get; set; } = new();
+    public SystemSection System { get; set; } = new();
+    public SoftwareSection Software { get; set; } = new();
+}
+
+/// <summary>Aparência do Windows: tema, papel de parede e barra de tarefas.</summary>
+public sealed class AppearanceSection
+{
     public ThemeSection? Theme { get; set; }
+    public WallpaperSection? Wallpaper { get; set; }
     public TaskbarSection? Taskbar { get; set; }
+}
+
+/// <summary>Configuração da máquina e do usuário. Campo ausente não altera o Windows.</summary>
+public sealed class SystemSection
+{
     public ExplorerSection? Explorer { get; set; }
-    public SystemSection? System { get; set; }
-    public TerminalSection? TerminalProfile { get; set; }
+    public PowerPlan? PowerPlan { get; set; }
+    public DnsSection? Dns { get; set; }
+    public bool? LongPaths { get; set; }
+
+    /// <summary>Aplicada só ao usuário atual.</summary>
+    public PowerShellPolicy? PowerShellExecutionPolicy { get; set; }
+    public TerminalSection? Terminal { get; set; }
     public List<EnvironmentVariableItem>? EnvironmentVariables { get; set; }
     public List<FileAssociationItem>? FileAssociations { get; set; }
     public List<NetworkDriveItem>? NetworkDrives { get; set; }
+}
+
+/// <summary>Programas a instalar.</summary>
+public sealed class SoftwareSection
+{
     public List<ProfilePackage> Packages { get; set; } = [];
 }
 
@@ -96,22 +120,14 @@ public sealed class ExplorerSection
     public bool? ShowFileExtensions { get; set; }
     public bool? ShowHiddenFiles { get; set; }
     public bool? OpenExplorerToThisPc { get; set; }
-    public PowerPlan? PowerPlan { get; set; }
 }
 
-/// <summary>Rede e sistema. Campo ausente não altera o Windows.</summary>
-public sealed class SystemSection
+/// <summary>DNS das placas de rede ativas. <c>primary</c> e <c>secondary</c> valem somente com <c>Custom</c>.</summary>
+public sealed class DnsSection
 {
-    public DnsPreset? DnsPreset { get; set; }
-
-    /// <summary>Usados somente com <c>Custom</c>.</summary>
-    public string? DnsPrimary { get; set; }
-    public string? DnsSecondary { get; set; }
-
-    public bool? EnableLongPaths { get; set; }
-
-    /// <summary>Aplicada só ao usuário atual.</summary>
-    public PowerShellPolicy? PowerShellExecutionPolicy { get; set; }
+    public DnsPreset? Preset { get; set; }
+    public string? Primary { get; set; }
+    public string? Secondary { get; set; }
 }
 
 /// <summary>Ajustes do Windows Terminal. Campo ausente mantém o <c>settings.json</c> do usuário.</summary>

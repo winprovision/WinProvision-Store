@@ -25,15 +25,18 @@ public sealed class ProvisioningGeneralTests : IDisposable
 
         var reopened = Create();
         Assert.True(reopened.ShowFileExtensions && reopened.ShowHiddenFiles && reopened.OpenExplorerToThisPc);
-        Assert.Equal(PowerPlan.HighPerformance, reopened.SelectedProfile.Profile.Explorer!.PowerPlan);
-        Assert.Equal(DnsPreset.Quad9, reopened.SelectedProfile.Profile.System!.DnsPreset);
+        Assert.Equal(PowerPlan.HighPerformance, reopened.SelectedProfile.Profile.System.PowerPlan);
+        Assert.Equal(DnsPreset.Quad9, reopened.SelectedProfile.Profile.System.Dns!.Preset);
         Assert.True(reopened.EnableLongPaths && reopened.AllowPowerShellScripts);
 
         reopened.ShowFileExtensions = reopened.ShowHiddenFiles = reopened.OpenExplorerToThisPc = false;
         reopened.PowerPlanIndex = reopened.DnsIndex = 0;
         reopened.EnableLongPaths = reopened.AllowPowerShellScripts = false;
-        Assert.Null(reopened.SelectedProfile.Profile.Explorer);
-        Assert.Null(reopened.SelectedProfile.Profile.System);
+        Assert.Null(reopened.SelectedProfile.Profile.System.Explorer);
+        Assert.Null(reopened.SelectedProfile.Profile.System.PowerPlan);
+        Assert.Null(reopened.SelectedProfile.Profile.System.Dns);
+        Assert.Null(reopened.SelectedProfile.Profile.System.LongPaths);
+        Assert.Null(reopened.SelectedProfile.Profile.System.PowerShellExecutionPolicy);
     }
 
     [Fact]
@@ -45,7 +48,7 @@ public sealed class ProvisioningGeneralTests : IDisposable
         vm.DnsPrimary = "10.0.0";
         Assert.True(vm.IsCustomDns);
         Assert.NotEmpty(vm.DnsWarning);
-        Assert.Null(vm.SelectedProfile.Profile.System);
+        Assert.Null(vm.SelectedProfile.Profile.System.Dns);
         // Outra edição continua sendo salva enquanto o endereço está incompleto.
         vm.ShowFileExtensions = true;
         Assert.True(Create().ShowFileExtensions);

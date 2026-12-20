@@ -137,7 +137,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
 
     public string SummaryAppearance => DescribeAppearance(SelectedProfile.Profile);
 
-    public string SummaryPackages => string.Format(Localizer.T("{0} packages selected"), SelectedProfile.Profile.Packages.Count);
+    public string SummaryPackages => string.Format(Localizer.T("{0} packages selected"), SelectedProfile.Profile.Software.Packages.Count);
 
     public string GistButtonLabel => SelectedProfile.Link.GistId is null ? Localizer.T("Create Gist") : Localizer.T("Update Gist");
 
@@ -149,9 +149,9 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     private static string DescribeAppearance(ProvisioningProfile profile)
     {
         var parts = new List<string>();
-        if (profile.Wallpaper is { Mode: not WallpaperMode.None })
+        if (profile.Appearance.Wallpaper is { Mode: not WallpaperMode.None })
             parts.Add(Localizer.T("Wallpaper"));
-        parts.Add(profile.Theme?.AppsMode switch
+        parts.Add(profile.Appearance.Theme?.AppsMode switch
         {
             ThemeMode.Dark => Localizer.T("Dark theme"),
             ThemeMode.Light => Localizer.T("Light theme"),
@@ -182,7 +182,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
                 : entry.IsDefault ? (Localizer.T("Default"), StatusBadgeSeverity.Info)
                 : ("", StatusBadgeSeverity.Info);
             var detail = $"{DescribeAppearance(entry.Profile)} • "
-                + string.Format(Localizer.T("{0} packages"), entry.Profile.Packages.Count);
+                + string.Format(Localizer.T("{0} packages"), entry.Profile.Software.Packages.Count);
             Cards.Add(new(entry, entry.Name, detail, badge, tone, selected,
                 selected ? Localizer.T("Edit") : Localizer.T("Select"),
                 selected ? new AsyncRelayCommand(RenameAsync) : new RelayCommand(() => SelectedProfile = entry)));
@@ -366,7 +366,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         var entry = _library.Add(_library.UniqueKey(name), profile);
 
         // As imagens vêm junto, para o perfil continuar funcionando sem a origem.
-        var items = profile.Wallpaper?.Items ?? [];
+        var items = profile.Appearance.Wallpaper?.Items ?? [];
         for (var i = 0; i < items.Count; i++)
         {
             if (items[i].RelativePath is null)
@@ -437,7 +437,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
             return;
 
         var entry = SelectedProfile;
-        if ((entry.Profile.Wallpaper?.Items ?? []).Any(item => item.RemoteRef is null))
+        if ((entry.Profile.Appearance.Wallpaper?.Items ?? []).Any(item => item.RemoteRef is null))
         {
             StatusMessage = Localizer.T("A Gist profile can only use remote images (owner/repo/path). Replace the local images before publishing.");
             return;
@@ -497,7 +497,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         var folder = Path.GetDirectoryName(target)!;
         if (Try(() =>
             {
-                foreach (var item in SelectedProfile.Profile.Wallpaper?.Items ?? [])
+                foreach (var item in SelectedProfile.Profile.Appearance.Wallpaper?.Items ?? [])
                 {
                     if (item.RelativePath is not { } relative || !ProvisioningProfileValidator.IsSafeRelativePath(relative))
                         continue;

@@ -25,9 +25,9 @@ public sealed partial class ProvisioningViewModel
 
     public ObservableCollection<AccentSwatch> Accents { get; } = [];
 
-    private WallpaperSection? Wall => SelectedProfile.Profile.Wallpaper;
+    private WallpaperSection? Wall => SelectedProfile.Profile.Appearance.Wallpaper;
 
-    private ThemeSection? Theme => SelectedProfile.Profile.Theme;
+    private ThemeSection? Theme => SelectedProfile.Profile.Appearance.Theme;
 
     public bool IsSlideshow
     {
@@ -208,7 +208,7 @@ public sealed partial class ProvisioningViewModel
     {
         // O backend decide se a referência é aceitável.
         var probe = ProvisioningLibrary.NewProfile("probe");
-        probe.Wallpaper = new WallpaperSection { Mode = WallpaperMode.Single, Items = [item] };
+        probe.Appearance.Wallpaper = new WallpaperSection { Mode = WallpaperMode.Single, Items = [item] };
         var errors = ProvisioningProfileValidator.Validate(probe);
         if (errors.Count > 0)
         {
@@ -261,9 +261,9 @@ public sealed partial class ProvisioningViewModel
         SaveTheme();
     }
 
-    private WallpaperSection EnsureWallpaper() => SelectedProfile.Profile.Wallpaper ??= new WallpaperSection();
+    private WallpaperSection EnsureWallpaper() => SelectedProfile.Profile.Appearance.Wallpaper ??= new WallpaperSection();
 
-    private ThemeSection EnsureTheme() => SelectedProfile.Profile.Theme ??= new ThemeSection();
+    private ThemeSection EnsureTheme() => SelectedProfile.Profile.Appearance.Theme ??= new ThemeSection();
 
     private void SaveWallpaper()
     {

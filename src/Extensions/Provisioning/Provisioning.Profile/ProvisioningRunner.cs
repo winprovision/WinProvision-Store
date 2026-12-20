@@ -57,7 +57,7 @@ public sealed class ProvisioningRunner(
 
         Add(steps, "validation", ProvisioningStepStatus.Applied, "perfil válido.", 0);
 
-        if (profile.Theme is { } themeSection)
+        if (profile.Appearance?.Theme is { } themeSection)
         {
             if (await StepAsync("theme", Describe(themeSection), () => Task.FromResult(theme.Apply(themeSection))))
                 shellChanged = true;
@@ -67,14 +67,14 @@ public sealed class ProvisioningRunner(
             Add(steps, "theme", ProvisioningStepStatus.Skipped, "o perfil não define tema.", 0);
         }
 
-        if (profile.Taskbar is { } taskbarSection)
+        if (profile.Appearance?.Taskbar is { } taskbarSection)
         {
             if (await StepAsync("taskbar", "ajustar a barra de tarefas", () => taskbar.ApplyAsync(taskbarSection, cancellationToken)))
                 shellChanged = true;
         }
 
         var wallpaperFailed = false;
-        if (profile.Wallpaper is { Mode: not WallpaperMode.None } section)
+        if (profile.Appearance?.Wallpaper is { Mode: not WallpaperMode.None } section)
         {
             var description = $"{section.Mode} ({section.Fit}), {section.Items.Count} imagem(ns)";
             wallpaperFailed = !await StepAsync("wallpaper", description, () => wallpaper.ApplyAsync(section, loaded.Assets, cancellationToken));
@@ -85,7 +85,7 @@ public sealed class ProvisioningRunner(
         }
 
         // Sem a seção, a política existente fica como está. Bloquear depois de uma falha prenderia a imagem antiga.
-        if (profile.Wallpaper is not { } lockSection)
+        if (profile.Appearance?.Wallpaper is not { } lockSection)
             Add(steps, "wallpaperLock", ProvisioningStepStatus.Skipped, "o perfil não define papel de parede.", 0);
         else if (wallpaperFailed && lockSection.LockChanges)
             Add(steps, "wallpaperLock", ProvisioningStepStatus.Skipped, "o papel de parede falhou; o bloqueio não foi aplicado.", 0);
@@ -95,30 +95,26 @@ public sealed class ProvisioningRunner(
             shellChanged = true;
         }
 
-        if (profile.Explorer is { } explorer)
+        var system = profile.System;
+        if (system?.Explorer is { } explorer
+            && (explorer.ShowFileExtensions is not null || explorer.ShowHiddenFiles is not null || explorer.OpenExplorerToThisPc is not null))
         {
-            if (explorer.ShowFileExtensions is not null || explorer.ShowHiddenFiles is not null || explorer.OpenExplorerToThisPc is not null)
-            {
-                if (await StepAsync("explorer", "ajustar o Explorador (vale nas próximas janelas)", () => Task.FromResult(settings.ApplyExplorer(explorer))))
-                    shellChanged = true;
-            }
-            if (explorer.PowerPlan is { } plan)
-                await StepAsync("powerPlan", $"ativar o plano de energia {plan}", () => settings.ApplyPowerPlanAsync(plan, cancellationToken));
+            if (await StepAsync("explorer", "ajustar o Explorador (vale nas próximas janelas)", () => Task.FromResult(settings.ApplyExplorer(explorer))))
+                shellChanged = true;
         }
 
-        if (profile.System is { } system)
-        {
-            if (system.DnsPreset is { } preset)
-                await StepAsync("dns", $"configurar o DNS ({preset})", () => settings.ApplyDnsAsync(system, cancellationToken));
-            if (system.EnableLongPaths is { } longPaths)
-                await StepAsync("longPaths", longPaths ? "habilitar caminhos longos" : "desabilitar caminhos longos",
-                    () => settings.ApplyLongPathsAsync(longPaths, cancellationToken));
-            if (system.PowerShellExecutionPolicy is not null)
-                await StepAsync("powershellPolicy", "permitir scripts do PowerShell do usuário (RemoteSigned)",
-                    () => settings.ApplyExecutionPolicyAsync(cancellationToken));
-        }
+        if (system?.PowerPlan is { } plan)
+            await StepAsync("powerPlan", $"ativar o plano de energia {plan}", () => settings.ApplyPowerPlanAsync(plan, cancellationToken));
+        if (system?.Dns is { Preset: { } preset } dns)
+            await StepAsync("dns", $"configurar o DNS ({preset})", () => settings.ApplyDnsAsync(dns, cancellationToken));
+        if (system?.LongPaths is { } longPaths)
+            await StepAsync("longPaths", longPaths ? "habilitar caminhos longos" : "desabilitar caminhos longos",
+                () => settings.ApplyLongPathsAsync(longPaths, cancellationToken));
+        if (system?.PowerShellExecutionPolicy is not null)
+            await StepAsync("powershellPolicy", "permitir scripts do PowerShell do usuário (RemoteSigned)",
+                () => settings.ApplyExecutionPolicyAsync(cancellationToken));
 
-        foreach (var package in profile.Packages)
+        foreach (var package in profile.Software?.Packages ?? [])
         {
             var item = new PackageApplyItem(
                 package.Provider == "store" ? "msstore" : package.Provider!,
@@ -130,19 +126,19 @@ public sealed class ProvisioningRunner(
         }
 
         // Depois dos pacotes: o Terminal e os aplicativos associados podem ter acabado de ser instalados.
-        if (profile.TerminalProfile is { } terminalSection)
+        if (system?.Terminal is { } terminalSection)
             await StepAsync("terminal", "ajustar o Windows Terminal", () => Task.FromResult(terminal.Apply(terminalSection)));
 
         // Os valores das variáveis não vão para o log.
-        foreach (var variable in profile.EnvironmentVariables ?? [])
+        foreach (var variable in system?.EnvironmentVariables ?? [])
             await StepAsync($"env:{variable.Scope}:{variable.Name}", $"gravar a variável {variable.Name}",
                 () => advanced.ApplyVariableAsync(variable, cancellationToken));
 
-        if (profile.FileAssociations is { Count: > 0 } associations)
+        if (system?.FileAssociations is { Count: > 0 } associations)
             await StepAsync("fileAssociations", $"importar {associations.Count} associação(ões) para as novas contas de usuário",
                 () => advanced.ApplyAssociationsAsync(associations, cancellationToken));
 
-        foreach (var drive in profile.NetworkDrives ?? [])
+        foreach (var drive in system?.NetworkDrives ?? [])
             await StepAsync($"drive:{drive.Letter}", $"mapear {drive.Letter} para {drive.Path}",
                 () => advanced.ApplyDriveAsync(drive, cancellationToken));
 

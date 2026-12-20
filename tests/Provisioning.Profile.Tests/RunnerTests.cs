@@ -8,10 +8,10 @@ namespace Provisioning.Profile.Tests;
 public sealed class RunnerTests
 {
     private const string Profile = """
-        {"schemaVersion":1,
-         "theme":{"appsMode":"Dark"},
-         "wallpaper":{"mode":"Single","lockChanges":true,"items":[{"relativePath":"a.jpg"}]},
-         "packages":[{"provider":"winget","id":"Bad.App"},{"provider":"store","id":"9NBLGGH4NNS1"}]}
+        {"schemaVersion":2,
+         "appearance":{"theme":{"appsMode":"Dark"},
+           "wallpaper":{"mode":"Single","lockChanges":true,"items":[{"relativePath":"a.jpg"}]}},
+         "software":{"packages":[{"provider":"winget","id":"Bad.App"},{"provider":"store","id":"9NBLGGH4NNS1"}]}}
         """;
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class RunnerTests
         using var harness = new Harness();
 
         // Não há settings.json do Terminal na pasta de teste.
-        var report = await harness.RunAsync("""{"schemaVersion":1,"terminalProfile":{"defaultProfile":"Cmd"}}""");
+        var report = await harness.RunAsync("""{"schemaVersion":2,"system":{"terminal":{"defaultProfile":"Cmd"}}}""");
 
         Assert.True(report.Succeeded);
         Assert.True(report.HasWarnings);
@@ -84,15 +84,15 @@ public sealed class RunnerTests
     public async Task RefreshesExplorerOnceWhenShellSettingsChange()
     {
         using var harness = new Harness();
-        await harness.RunAsync("""{"schemaVersion":1,"theme":{"appsMode":"Dark"},"taskbar":{"alignment":"Left"},"explorer":{"showFileExtensions":true}}""");
+        await harness.RunAsync("""{"schemaVersion":2,"appearance":{"theme":{"appsMode":"Dark"},"taskbar":{"alignment":"Left"}},"system":{"explorer":{"showFileExtensions":true}}}""");
         Assert.Equal(1, harness.Desktop.Calls.Count(c => c == "refresh-explorer"));
 
         using var dryRunHarness = new Harness();
-        await dryRunHarness.RunAsync("""{"schemaVersion":1,"explorer":{"showFileExtensions":true}}""", dryRun: true);
+        await dryRunHarness.RunAsync("""{"schemaVersion":2,"system":{"explorer":{"showFileExtensions":true}}}""", dryRun: true);
         Assert.DoesNotContain("refresh-explorer", dryRunHarness.Desktop.Calls);
 
         using var packagesOnlyHarness = new Harness();
-        await packagesOnlyHarness.RunAsync("""{"schemaVersion":1,"packages":[{"provider":"winget","id":"7zip.7zip"}]}""");
+        await packagesOnlyHarness.RunAsync("""{"schemaVersion":2,"software":{"packages":[{"provider":"winget","id":"7zip.7zip"}]}}""");
         Assert.DoesNotContain("refresh-explorer", packagesOnlyHarness.Desktop.Calls);
     }
 

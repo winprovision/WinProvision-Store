@@ -10,11 +10,14 @@ public sealed class ProfileModelTests
     {
         var profile = new ProvisioningProfile
         {
-            SchemaVersion = 1,
+            SchemaVersion = 2,
             Metadata = new() { Name = "Lab", UpdatedAtUtc = new DateTimeOffset(2026, 12, 19, 0, 0, 0, TimeSpan.Zero) },
-            Wallpaper = new() { Mode = WallpaperMode.Slideshow, Fit = WallpaperFit.Span, Shuffle = true, LockChanges = true, Items = [new() { RelativePath = "img/a.jpg" }] },
-            Theme = new() { AppsMode = ThemeMode.Dark, AccentColorHex = "#0078D4", EnableTransparency = false },
-            Packages = [new() { Provider = "winget", Id = "Git.Git", Scope = "machine" }],
+            Appearance = new()
+            {
+                Wallpaper = new() { Mode = WallpaperMode.Slideshow, Fit = WallpaperFit.Span, Shuffle = true, LockChanges = true, Items = [new() { RelativePath = "img/a.jpg" }] },
+                Theme = new() { AppsMode = ThemeMode.Dark, AccentColorHex = "#0078D4", EnableTransparency = false },
+            },
+            Software = new() { Packages = [new() { Provider = "winget", Id = "Git.Git", Scope = "machine" }] },
         };
 
         var json = ProvisioningProfileSerializer.Serialize(profile);
@@ -27,27 +30,29 @@ public sealed class ProfileModelTests
     [Fact]
     public void MissingFieldsKeepDefaults()
     {
-        var parsed = ProvisioningProfileSerializer.Parse("""{"schemaVersion":1,"wallpaper":{}}""");
+        var parsed = ProvisioningProfileSerializer.Parse("""{"schemaVersion":2,"appearance":{"wallpaper":{}}}""");
 
         Assert.True(parsed.IsSuccess, parsed.Message);
-        Assert.Equal(30, parsed.Value!.Wallpaper!.SlideshowIntervalMinutes);
-        Assert.Empty(parsed.Value.Wallpaper.Items);
-        Assert.Empty(parsed.Value.Packages);
+        Assert.Equal(30, parsed.Value!.Appearance.Wallpaper!.SlideshowIntervalMinutes);
+        Assert.Empty(parsed.Value.Appearance.Wallpaper.Items);
+        Assert.Empty(parsed.Value.Software.Packages);
     }
 
     [Theory]
-    [InlineData("""{"schemaVersion":2}""")]
-    [InlineData("""{"schemaVersion":1,"token":"x"}""")]
-    [InlineData("""{"schemaVersion":1,"theme":{"accentColorHex":"blue"}}""")]
-    [InlineData("""{"schemaVersion":1,"packages":[{"provider":"winget","id":""}]}""")]
-    [InlineData("""{"schemaVersion":1,"packages":[{"provider":"winget","id":"--force"}]}""")]
-    [InlineData("""{"schemaVersion":1,"packages":[{"provider":"npm","id":"x"}]}""")]
-    [InlineData("""{"schemaVersion":1,"wallpaper":{"mode":"Slideshow"}}""")]
-    [InlineData("""{"schemaVersion":1,"wallpaper":{"mode":"Single","items":[{"relativePath":"../a.jpg"}]}}""")]
-    [InlineData("""{"schemaVersion":1,"wallpaper":{"mode":"Single","items":[{"relativePath":"C:\\a.jpg"}]}}""")]
-    [InlineData("""{"schemaVersion":1,"wallpaper":{"mode":"Single","items":[{"relativePath":"a.jpg","fileName":"..\\b.jpg"}]}}""")]
-    [InlineData("""{"schemaVersion":1,"wallpaper":{"mode":"Single","items":[{"remoteRef":"https://t@github.com/a/b.jpg"}]}}""")]
-    [InlineData("""{"schemaVersion":1,"wallpaper":{"slideshowIntervalMinutes":0}}""")]
-    [InlineData("""{"schemaVersion":1,"wallpaper":{"mode":7}}""")]
+    [InlineData("""{"schemaVersion":1}""")]
+    [InlineData("""{"schemaVersion":3}""")]
+    [InlineData("""{"schemaVersion":2,"theme":{"appsMode":"Dark"}}""")]
+    [InlineData("""{"schemaVersion":2,"token":"x"}""")]
+    [InlineData("""{"schemaVersion":2,"appearance":{"theme":{"accentColorHex":"blue"}}}""")]
+    [InlineData("""{"schemaVersion":2,"software":{"packages":[{"provider":"winget","id":""}]}}""")]
+    [InlineData("""{"schemaVersion":2,"software":{"packages":[{"provider":"winget","id":"--force"}]}}""")]
+    [InlineData("""{"schemaVersion":2,"software":{"packages":[{"provider":"npm","id":"x"}]}}""")]
+    [InlineData("""{"schemaVersion":2,"appearance":{"wallpaper":{"mode":"Slideshow"}}}""")]
+    [InlineData("""{"schemaVersion":2,"appearance":{"wallpaper":{"mode":"Single","items":[{"relativePath":"../a.jpg"}]}}}""")]
+    [InlineData("""{"schemaVersion":2,"appearance":{"wallpaper":{"mode":"Single","items":[{"relativePath":"C:\\a.jpg"}]}}}""")]
+    [InlineData("""{"schemaVersion":2,"appearance":{"wallpaper":{"mode":"Single","items":[{"relativePath":"a.jpg","fileName":"..\\b.jpg"}]}}}""")]
+    [InlineData("""{"schemaVersion":2,"appearance":{"wallpaper":{"mode":"Single","items":[{"remoteRef":"https://t@github.com/a/b.jpg"}]}}}""")]
+    [InlineData("""{"schemaVersion":2,"appearance":{"wallpaper":{"slideshowIntervalMinutes":0}}}""")]
+    [InlineData("""{"schemaVersion":2,"appearance":{"wallpaper":{"mode":7}}}""")]
     public void InvalidProfilesAreRejected(string json) => Assert.False(ProvisioningProfileSerializer.Parse(json).IsSuccess);
 }
