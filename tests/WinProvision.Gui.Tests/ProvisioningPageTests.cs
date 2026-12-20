@@ -97,6 +97,54 @@ public sealed class ProvisioningPageTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_directory, item.RelativePath!)));
     }
 
+    [Fact]
+    public void PreviewFollowsThemeAccentAndSlides()
+    {
+        var vm = Create();
+        vm.IsSystemLight = true;
+        vm.IsAppsLight = true;
+        vm.ToggleAccentCommand.Execute("#9A4FBF");
+
+        Assert.Equal("#F3F3F3", vm.TaskbarColor);
+        Assert.Equal("#FBFBFB", vm.WindowColor);
+        Assert.Equal("#9A4FBF", vm.AccentPreview);
+
+        vm.IsSystemDark = true;
+        Assert.Equal("#202020", vm.TaskbarColor);
+
+        vm.IsSlideshow = true;
+        vm.AddImage(new WallpaperItem { RemoteRef = "o/r/um.png" });
+        vm.AddImage(new WallpaperItem { RemoteRef = "o/r/dois.png" });
+        Assert.Equal("2 / 2", vm.SlideLabel);
+        vm.NextSlideCommand.Execute(null);
+        Assert.Equal("um.png", vm.PreviewCaption);
+        vm.PreviousSlideCommand.Execute(null);
+        Assert.Equal("dois.png", vm.PreviewCaption);
+
+        var saved = Create().SelectedProfile.Profile;
+        Assert.Equal(WallpaperMode.Slideshow, saved.Wallpaper!.Mode);
+        Assert.Equal(2, saved.Wallpaper.Items.Count);
+        Assert.Equal(ThemeMode.Dark, saved.Theme!.SystemMode);
+    }
+
+    [Fact]
+    public void SingleModeSavesOneImageWithoutForgettingTheOthers()
+    {
+        var vm = Create();
+        vm.IsSlideshow = true;
+        vm.AddImage(new WallpaperItem { RemoteRef = "o/r/um.png" });
+        vm.AddImage(new WallpaperItem { RemoteRef = "o/r/dois.png" });
+
+        vm.IsSingle = true;
+        Assert.Single(vm.SelectedProfile.Profile.Wallpaper!.Items);
+
+        vm.IsSlideshow = true;
+        Assert.Equal(2, vm.SelectedProfile.Profile.Wallpaper.Items.Count);
+
+        vm.AddImage(new WallpaperItem { RemoteRef = "invalida" });
+        Assert.Equal(2, vm.Thumbs.Count);
+    }
+
     private sealed class FakeGist : IProfileGitHubClient
     {
         public string Content { get; set; } = "";

@@ -1,0 +1,137 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
+             x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningAppearanceView"
+             x:DataType="vm:ProvisioningViewModel">
+  <UserControl.Styles>
+    <Style Selector="ToggleButton.pv-seg">
+      <Setter Property="MinWidth" Value="140"/>
+      <Setter Property="MinHeight" Value="32"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.pv-swatch">
+      <Setter Property="Width" Value="34"/>
+      <Setter Property="Height" Value="34"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="0,0,8,8"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="16">
+    <Border Classes="pv-card">
+      <StackPanel Spacing="12">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+          <TextBlock Classes="pv-title" Text="{t:Translate Wallpaper and preview}"/>
+          <ToggleButton Grid.Column="1" Classes="pv-seg" Content="{t:Translate Single image}" IsChecked="{Binding IsSingle}"/>
+          <ToggleButton Grid.Column="2" Classes="pv-seg" Content="{t:Translate Slideshow (multiple)}" IsChecked="{Binding IsSlideshow}"/>
+        </Grid>
+
+        <WrapPanel>
+          <vm:DesktopPreviewCanvas Width="420" Margin="0,0,16,12"/>
+
+          <StackPanel Spacing="12" Width="330">
+            <ItemsControl ItemsSource="{Binding Thumbs}" IsVisible="{Binding IsSlideshow}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel/>
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:WallpaperThumb">
+                  <Button Command="{Binding Select}" Padding="0" Margin="0,0,8,8" Width="100" Height="62" ToolTip.Tip="{Binding Name}"
+                          Classes.accent="{Binding IsCurrent}">
+                    <Panel>
+                      <TextBlock Text="{Binding Name}" FontSize="10" TextWrapping="Wrap" MaxHeight="50" Margin="4" VerticalAlignment="Center"/>
+                      <Image Source="{Binding Path, Converter={x:Static vm:ThumbnailConverter.Instance}}" Stretch="UniformToFill" Width="96" Height="58"/>
+                      <Button Content="✕" Command="{Binding Remove}" FontSize="9" Padding="4,0" MinHeight="0" HorizontalAlignment="Right"
+                              VerticalAlignment="Top" ToolTip.Tip="{t:Translate Remove}"/>
+                    </Panel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Content="{t:Translate + Add image}">
+              <Button.Flyout>
+                <MenuFlyout>
+                  <MenuItem Header="{t:Translate Local file}" Command="{Binding AddImageFileCommand}"/>
+                  <MenuItem Header="{t:Translate Remote reference (GitHub)}" Command="{Binding AddRemoteImageCommand}"/>
+                </MenuFlyout>
+              </Button.Flyout>
+            </Button>
+
+            <Grid ColumnDefinitions="Auto,120,*" ColumnSpacing="8" IsVisible="{Binding IsSlideshow}">
+              <TextBlock Text="{t:Translate Interval (min)}" VerticalAlignment="Center"/>
+              <NumericUpDown Grid.Column="1" Value="{Binding IntervalMinutes}" Minimum="1" Maximum="10080" FormatString="0"/>
+              <ToggleSwitch Grid.Column="2" Content="{t:Translate Shuffle}" IsChecked="{Binding Shuffle}" OnContent="" OffContent=""
+                            HorizontalAlignment="Right"/>
+            </Grid>
+
+            <StackPanel Spacing="4">
+              <TextBlock Text="{t:Translate Fit}"/>
+              <ComboBox SelectedIndex="{Binding FitIndex}" HorizontalAlignment="Stretch">
+                <ComboBoxItem Content="{t:Translate Fill}"/>
+                <ComboBoxItem Content="{t:Translate Fit to screen}"/>
+                <ComboBoxItem Content="{t:Translate Stretch}"/>
+                <ComboBoxItem Content="{t:Translate Tile}"/>
+                <ComboBoxItem Content="{t:Translate Center}"/>
+                <ComboBoxItem Content="{t:Translate Span}"/>
+              </ComboBox>
+            </StackPanel>
+
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{t:Translate Block wallpaper changes}" TextWrapping="Wrap"/>
+                <TextBlock Classes="pv-hint" Text="{t:Translate Reversible by the app}"/>
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding LockChanges}" OnContent="" OffContent="" MinWidth="0"/>
+            </Grid>
+          </StackPanel>
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="pv-card">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="pv-title" Text="{t:Translate Theme and taskbar}"/>
+        <WrapPanel>
+          <StackPanel Spacing="8" Margin="0,0,24,12">
+            <TextBlock Text="{t:Translate System theme}"/>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <ToggleButton Classes="pv-seg" Content="{t:Translate Dark}" IsChecked="{Binding IsSystemDark}"/>
+              <ToggleButton Classes="pv-seg" Content="{t:Translate Light}" IsChecked="{Binding IsSystemLight}"/>
+            </StackPanel>
+            <TextBlock Text="{t:Translate App theme}"/>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <ToggleButton Classes="pv-seg" Content="{t:Translate Dark}" IsChecked="{Binding IsAppsDark}"/>
+              <ToggleButton Classes="pv-seg" Content="{t:Translate Light}" IsChecked="{Binding IsAppsLight}"/>
+            </StackPanel>
+          </StackPanel>
+          <StackPanel Spacing="8" Width="320">
+            <TextBlock Text="{t:Translate Accent color}"/>
+            <ItemsControl ItemsSource="{Binding Accents}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel/>
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AccentSwatch">
+                  <Button Classes="pv-swatch" Command="{Binding Select}" ToolTip.Tip="{Binding Hex}">
+                    <Border Width="28" Height="28" CornerRadius="4" Background="{Binding Hex}">
+                      <TextBlock Text="✓" Foreground="White" IsVisible="{Binding IsSelected}" HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"/>
+                    </Border>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ToggleSwitch Content="{t:Translate Transparency effects (Mica)}" IsChecked="{Binding Transparency}" OnContent="" OffContent=""/>
+          </StackPanel>
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

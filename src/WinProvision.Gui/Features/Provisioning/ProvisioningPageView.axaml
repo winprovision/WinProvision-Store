@@ -103,6 +103,7 @@
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <Panel Margin="0,0,14,0" IsEnabled="{Binding !IsBusy}">
           <vm:ProvisioningProfilesView IsVisible="{Binding IsProfilesTab}"/>
+          <vm:ProvisioningAppearanceView IsVisible="{Binding IsAppearanceTab}"/>
         </Panel>
       </ScrollViewer>
 

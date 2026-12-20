@@ -1,0 +1,57 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
+             x:Class="WinProvision.Gui.Features.Provisioning.DesktopPreviewCanvas"
+             x:DataType="vm:ProvisioningViewModel">
+  <!-- Monitor simulado em 440×248, escalado pelo Viewbox. -->
+  <Viewbox Stretch="Uniform">
+    <Border Background="#101010" BorderBrush="#4A4A4A" BorderThickness="2" CornerRadius="10" Padding="8">
+      <Border Width="440" Height="248" CornerRadius="3" ClipToBounds="True">
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Offset="0" Color="#1B2A41"/>
+            <GradientStop Offset="1" Color="#0B0F18"/>
+          </LinearGradientBrush>
+        </Border.Background>
+        <Panel>
+          <Border x:Name="Wallpaper"/>
+          <TextBlock Text="{Binding PreviewCaption}" Foreground="White" Opacity="0.8" HorizontalAlignment="Center"
+                     VerticalAlignment="Center" MaxWidth="360" TextTrimming="CharacterEllipsis"/>
+
+          <!-- Janela de exemplo: segue o tema dos apps e a cor de destaque. -->
+          <Border Width="150" Height="88" CornerRadius="6" Background="{Binding WindowColor}"
+                  HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,18,44,0">
+            <StackPanel Margin="10" Spacing="7">
+              <Border Height="6" Width="60" CornerRadius="3" Background="{Binding WindowForeground}" HorizontalAlignment="Left"/>
+              <Border Height="4" Width="120" CornerRadius="2" Background="{Binding WindowForeground}" Opacity="0.35" HorizontalAlignment="Left"/>
+              <Border Height="4" Width="96" CornerRadius="2" Background="{Binding WindowForeground}" Opacity="0.35" HorizontalAlignment="Left"/>
+              <Border Height="14" Width="48" CornerRadius="3" Background="{Binding AccentPreview}" HorizontalAlignment="Right"/>
+            </StackPanel>
+          </Border>
+
+          <Panel Height="24" VerticalAlignment="Bottom">
+            <Border Background="{Binding TaskbarColor}" Opacity="{Binding TaskbarOpacity}"/>
+            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Border Width="12" Height="12" CornerRadius="2" Background="{Binding AccentPreview}"/>
+              <Border Width="50" Height="12" CornerRadius="6" Background="{Binding TaskbarForeground}" Opacity="0.18"/>
+              <Border Width="12" Height="12" CornerRadius="3" Background="#F2C14E"/>
+              <Border Width="12" Height="12" CornerRadius="3" Background="#3B8EEA"/>
+              <Border Width="12" Height="12" CornerRadius="3" Background="#4CAF50"/>
+            </StackPanel>
+            <TextBlock Text="12:00" FontSize="9" Foreground="{Binding TaskbarForeground}" HorizontalAlignment="Right"
+                       VerticalAlignment="Center" Margin="0,0,10,0"/>
+          </Panel>
+
+          <Button Content="‹" Command="{Binding PreviousSlideCommand}" IsVisible="{Binding HasSlides}" FontSize="18"
+                  HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" Background="#99000000" Foreground="White"/>
+          <Button Content="›" Command="{Binding NextSlideCommand}" IsVisible="{Binding HasSlides}" FontSize="18"
+                  HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" Background="#99000000" Foreground="White"/>
+          <Border Background="#99000000" CornerRadius="4" Padding="8,2" IsVisible="{Binding HasSlides}"
+                  HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,32">
+            <TextBlock Text="{Binding SlideLabel}" FontSize="11" Foreground="White"/>
+          </Border>
+        </Panel>
+      </Border>
+    </Border>
+  </Viewbox>
+</UserControl>
