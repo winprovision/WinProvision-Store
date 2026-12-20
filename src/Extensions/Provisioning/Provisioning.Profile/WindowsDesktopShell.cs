@@ -16,6 +16,8 @@ public sealed partial class WindowsDesktopShell : IDesktopShell
     private const uint ShuffleImages = 0x01;
     private const uint AbmSetState = 0x0A;
     private const nint AbsAutoHide = 0x01;
+    private const uint ShcneAssocChanged = 0x08000000;
+    private const uint ShcnfIdList = 0x0000;
     private const nint AbsAlwaysOnTop = 0x02;
 
     private static readonly Guid DesktopWallpaperClass = new("C2CF3110-460E-4fc1-B9D0-8A1C0C9CC4BD");
@@ -64,6 +66,15 @@ public sealed partial class WindowsDesktopShell : IDesktopShell
 
     public void NotifyTaskbarChanged() =>
         SendMessageTimeout(Broadcast, WmSettingChange, 0, "TraySettings", AbortIfHung, 2000, out _);
+
+    public void RefreshExplorer()
+    {
+        SHChangeNotify(ShcneAssocChanged, ShcnfIdList, 0, 0);
+        SendMessageTimeout(Broadcast, WmSettingChange, 0, "ShellState", AbortIfHung, 2000, out _);
+        SendMessageTimeout(Broadcast, WmSettingChange, 0, "TraySettings", AbortIfHung, 2000, out _);
+        SendMessageTimeout(Broadcast, WmSettingChange, 0, "ImmersiveColorSet", AbortIfHung, 2000, out _);
+        SendMessageTimeout(Broadcast, WmSettingChange, 0, "Policy", AbortIfHung, 2000, out _);
+    }
 
     public OperationResult SetTaskbarAutoHide(bool autoHide)
     {
@@ -118,6 +129,9 @@ public sealed partial class WindowsDesktopShell : IDesktopShell
 
     [LibraryImport("shell32.dll")]
     private static partial nuint SHAppBarMessage(uint message, ref AppBarData data);
+
+    [LibraryImport("shell32.dll")]
+    private static partial void SHChangeNotify(uint eventId, uint flags, nint item1, nint item2);
 
     /// <summary>APPBARDATA.</summary>
     [StructLayout(LayoutKind.Sequential)]

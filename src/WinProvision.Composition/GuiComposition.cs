@@ -374,7 +374,8 @@ public static class GuiComposition
                 new WallpaperLockPolicy(registryService),
                 packageApplier,
                 new TerminalSettingsApplier(),
-                new AdvancedFeaturesApplier(registryService, processRunner, elevation)),
+                new AdvancedFeaturesApplier(registryService, processRunner, elevation),
+                desktop: desktop),
             new GitHubProfileClient(backupHttp, gitHubAuth),
             cloudSync,
             profilesDirectory);

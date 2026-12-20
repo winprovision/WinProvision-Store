@@ -17,4 +17,7 @@ public interface IDesktopShell
 
     /// <summary>Ocultar automaticamente, pela API de barra de aplicativos (sem editar o registro).</summary>
     OperationResult SetTaskbarAutoHide(bool autoHide);
+
+    /// <summary>Notificação suave de atualização do Shell (ícones, Explorador, barra de tarefas e políticas) sem reiniciar o processo.</summary>
+    void RefreshExplorer() { }
 }

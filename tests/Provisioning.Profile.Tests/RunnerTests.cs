@@ -80,6 +80,22 @@ public sealed class RunnerTests
         Assert.Contains("oi", File.ReadAllText(fallback));
     }
 
+    [Fact]
+    public async Task RefreshesExplorerOnceWhenShellSettingsChange()
+    {
+        using var harness = new Harness();
+        await harness.RunAsync("""{"schemaVersion":1,"theme":{"appsMode":"Dark"},"taskbar":{"alignment":"Left"},"explorer":{"showFileExtensions":true}}""");
+        Assert.Equal(1, harness.Desktop.Calls.Count(c => c == "refresh-explorer"));
+
+        using var dryRunHarness = new Harness();
+        await dryRunHarness.RunAsync("""{"schemaVersion":1,"explorer":{"showFileExtensions":true}}""", dryRun: true);
+        Assert.DoesNotContain("refresh-explorer", dryRunHarness.Desktop.Calls);
+
+        using var packagesOnlyHarness = new Harness();
+        await packagesOnlyHarness.RunAsync("""{"schemaVersion":1,"packages":[{"provider":"winget","id":"7zip.7zip"}]}""");
+        Assert.DoesNotContain("refresh-explorer", packagesOnlyHarness.Desktop.Calls);
+    }
+
     private sealed class Harness : IDisposable
     {
         private readonly TempFolder _folder = new();
@@ -104,7 +120,8 @@ public sealed class RunnerTests
                 Packages,
                 new TerminalSettingsApplier(_folder.Path),
                 new AdvancedFeaturesApplier(Registry, new FakeProcesses(), new FakeElevation(), new FakeEnvironment()),
-                new ProvisioningLog(LogFile));
+                new ProvisioningLog(LogFile),
+                Desktop);
             return await runner.RunAsync(loaded, dryRun);
         }
 

@@ -17,7 +17,8 @@ public sealed class ProvisioningRunner(
     IProfilePackageApplier packages,
     TerminalSettingsApplier terminal,
     AdvancedFeaturesApplier advanced,
-    ProvisioningLog? log = null)
+    ProvisioningLog? log = null,
+    IDesktopShell? desktop = null)
 {
     private readonly ProvisioningLog _log = log ?? ProvisioningLog.Default;
 
@@ -30,13 +31,27 @@ public sealed class ProvisioningRunner(
         ArgumentNullException.ThrowIfNull(loaded);
         var profile = loaded.Profile;
         var steps = new List<ProvisioningStep>();
+        var shellChanged = false;
         _log.Write($"{ProvisioningHistory.Start}{(dryRun ? " (dry-run)" : string.Empty)}: {profile.Metadata?.Name ?? "perfil sem nome"}.");
 
         var errors = ProvisioningProfileValidator.Validate(profile);
         if (errors.Count > 0)
         {
             Add(steps, "validation", ProvisioningStepStatus.Failed, string.Join(" ", errors), 0);
-            _log.Write(ProvisioningHistory.End);
+            if (shellChanged && !dryRun && desktop is not null)
+        {
+            try
+            {
+                desktop.RefreshExplorer();
+                _log.Write("shell: notificação suave de atualização enviada ao Explorador.");
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _log.Write($"shell: falha ao notificar atualização do Explorador - {ex.Message}");
+            }
+        }
+
+        _log.Write(ProvisioningHistory.End);
             return new ProvisioningReport(dryRun, steps);
         }
 
@@ -44,7 +59,8 @@ public sealed class ProvisioningRunner(
 
         if (profile.Theme is { } themeSection)
         {
-            await StepAsync("theme", Describe(themeSection), () => Task.FromResult(theme.Apply(themeSection)));
+            if (await StepAsync("theme", Describe(themeSection), () => Task.FromResult(theme.Apply(themeSection))))
+                shellChanged = true;
         }
         else
         {
@@ -52,7 +68,10 @@ public sealed class ProvisioningRunner(
         }
 
         if (profile.Taskbar is { } taskbarSection)
-            await StepAsync("taskbar", "ajustar a barra de tarefas", () => taskbar.ApplyAsync(taskbarSection, cancellationToken));
+        {
+            if (await StepAsync("taskbar", "ajustar a barra de tarefas", () => taskbar.ApplyAsync(taskbarSection, cancellationToken)))
+                shellChanged = true;
+        }
 
         var wallpaperFailed = false;
         if (profile.Wallpaper is { Mode: not WallpaperMode.None } section)
@@ -70,14 +89,19 @@ public sealed class ProvisioningRunner(
             Add(steps, "wallpaperLock", ProvisioningStepStatus.Skipped, "o perfil não define papel de parede.", 0);
         else if (wallpaperFailed && lockSection.LockChanges)
             Add(steps, "wallpaperLock", ProvisioningStepStatus.Skipped, "o papel de parede falhou; o bloqueio não foi aplicado.", 0);
-        else
-            await StepAsync("wallpaperLock", lockSection.LockChanges ? "bloquear a troca do papel de parede" : "liberar a troca do papel de parede",
-                () => Task.FromResult(wallpaperLock.Apply(lockSection.LockChanges)));
+        else if (await StepAsync("wallpaperLock", lockSection.LockChanges ? "bloquear a troca do papel de parede" : "liberar a troca do papel de parede",
+                () => Task.FromResult(wallpaperLock.Apply(lockSection.LockChanges))))
+        {
+            shellChanged = true;
+        }
 
         if (profile.Explorer is { } explorer)
         {
             if (explorer.ShowFileExtensions is not null || explorer.ShowHiddenFiles is not null || explorer.OpenExplorerToThisPc is not null)
-                await StepAsync("explorer", "ajustar o Explorador (vale nas próximas janelas)", () => Task.FromResult(settings.ApplyExplorer(explorer)));
+            {
+                if (await StepAsync("explorer", "ajustar o Explorador (vale nas próximas janelas)", () => Task.FromResult(settings.ApplyExplorer(explorer))))
+                    shellChanged = true;
+            }
             if (explorer.PowerPlan is { } plan)
                 await StepAsync("powerPlan", $"ativar o plano de energia {plan}", () => settings.ApplyPowerPlanAsync(plan, cancellationToken));
         }
@@ -121,6 +145,19 @@ public sealed class ProvisioningRunner(
         foreach (var drive in profile.NetworkDrives ?? [])
             await StepAsync($"drive:{drive.Letter}", $"mapear {drive.Letter} para {drive.Path}",
                 () => advanced.ApplyDriveAsync(drive, cancellationToken));
+
+        if (shellChanged && !dryRun && desktop is not null)
+        {
+            try
+            {
+                desktop.RefreshExplorer();
+                _log.Write("shell: notificação suave de atualização enviada ao Explorador.");
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _log.Write($"shell: falha ao notificar atualização do Explorador - {ex.Message}");
+            }
+        }
 
         _log.Write(ProvisioningHistory.End);
 

@@ -40,6 +40,7 @@ internal sealed class FakeDesktop : IDesktopShell
     public void NotifyThemeChanged() => Calls.Add("theme");
     public void NotifyTaskbarChanged() => Calls.Add("taskbar");
     public OperationResult SetTaskbarAutoHide(bool autoHide) { Calls.Add($"autohide:{autoHide}"); return OperationResult.Ok(); }
+    public void RefreshExplorer() => Calls.Add("refresh-explorer");
 }
 
 internal sealed class TempFolder : IDisposable
