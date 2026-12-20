@@ -20,3 +20,23 @@ winprovision --version
 
 No `FirstLogon` do `autounattend.xml`, o processo pode ter herdado o `PATH` anterior à instalação; se o MSI
 for instalado na mesma sessão, use o caminho completo `%ProgramFiles%\WinProvision Store\winprovision.exe`.
+
+## Gerar o MSI
+
+Requer .NET SDK 10 e as ferramentas C++ do Visual Studio (NativeAOT). O WiX vem do NuGet
+(`WixToolset.Sdk`), sem instalação separada.
+
+```powershell
+pwsh -File installer/build-msi.ps1 -Version 2.0.0
+```
+
+Saída em `installer/artifacts/`: o MSI, o `.sha256` e o `WinProvision.wsb`.
+
+## Testar no Windows Sandbox ou VM
+
+Abra `installer/artifacts/WinProvision.wsb` e execute o MSI dentro do Sandbox.
+
+- [ ] Instala sem erros em Windows limpo.
+- [ ] `winprovision --help` funciona em um **novo** terminal sem caminho completo.
+- [ ] O atalho do Menu Iniciar abre o WinProvision Store.
+- [ ] Desinstalar remove os arquivos e a entrada do `PATH`.

@@ -1,0 +1,13 @@
+<Configuration>
+  <!-- Modelo. build-msi.ps1 gera artifacts\WinProvision.wsb com o caminho real no lugar de C:\WinProvisionMsi. -->
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>C:\WinProvisionMsi</HostFolder>
+      <SandboxFolder>C:\WinProvisionMsi</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+  <LogonCommand>
+    <Command>explorer.exe C:\WinProvisionMsi</Command>
+  </LogonCommand>
+</Configuration>
