@@ -79,7 +79,9 @@ public sealed class ChocolateyBootstrap : IEngineBootstrap
         $work = $env:WINPROVISION_CHOCO_WORKDIR
         $zip = Join-Path $work 'chocolatey.zip'
         Copy-Item -LiteralPath $env:WINPROVISION_CHOCO_NUPKG -Destination $zip -Force
-        Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $work 'pkg') -Force
+        # .NET direto: o Expand-Archive depende de um módulo que nem sempre carrega num Windows recém-instalado.
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $work 'pkg'))
         & (Join-Path $work 'pkg\tools\chocolateyInstall.ps1')
         """;
 

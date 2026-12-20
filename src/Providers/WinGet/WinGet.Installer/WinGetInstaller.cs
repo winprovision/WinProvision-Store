@@ -335,6 +335,7 @@ public sealed class WinGetInstaller
         }
 
         var filtersDropped = false;
+        var sourcePinned = false;
         for (var attempt = 0; ; attempt++)
         {
             var run = await _client.RunProcessAsync(executable, arguments, Forward, WinGetClient.InstallTimeout, cancellationToken).ConfigureAwait(false);
@@ -377,6 +378,18 @@ public sealed class WinGetInstaller
                 }
             }
 
+            // Sem fonte informada, o WinGet consulta todas; uma fonte com defeito (em geral a msstore) derruba a
+            // operação inteira. Repete só na fonte comunitária.
+            if (!sourcePinned && exitCode == RestSourceFailureCode && string.IsNullOrWhiteSpace(identity.Source)
+                && action is WinGetInstallAction.Install or WinGetInstallAction.Upgrade)
+            {
+                sourcePinned = true;
+                progress?.Report(new OperationProgress(Stage, Message: "Uma fonte do WinGet falhou; repetindo só na fonte 'winget'..."));
+                // Depois de elevado, os argumentos do WinGet são o final da lista: acrescentar no fim vale nos dois casos.
+                arguments = [.. arguments, "--source", "winget"];
+                continue;
+            }
+
             var outcome = MapOutcome(action, exitCode, identity.PackageId);
             if (outcome.Status != OperationStatus.RequiresElevation || wrapped || _elevation is null)
                 return outcome;
@@ -391,6 +404,9 @@ public sealed class WinGetInstaller
             (executable, arguments, wrapped) = (retry.Value.FileName, retry.Value.Arguments, true);
         }
     }
+
+    /// <summary>0x8A15003B: erro da API REST de uma fonte.</summary>
+    private static readonly int RestSourceFailureCode = unchecked((int)0x8A15003B);
 
     private static readonly int NoApplicationsFoundCode = unchecked((int)0x8A150014);
 

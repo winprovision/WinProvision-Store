@@ -110,10 +110,16 @@ public sealed class SystemSettingsApplier(IRegistryService registry, IProcessRun
         return result.NativeExitCode == 3 ? Warning("nenhum adaptador de rede físico conectado; o DNS não mudou.") : result;
     }
 
+    // Num processo com Bypass (primeiro logon), Set-ExecutionPolicy grava e mesmo assim lança erro, porque o escopo
+    // Process tem prioridade. Vale o que ficou gravado no escopo do usuário.
+    private const string ExecutionPolicyScript =
+        "try { Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force } catch { }; "
+        + "if ((Get-ExecutionPolicy -Scope CurrentUser) -ne 'RemoteSigned') { exit 1 }";
+
     public async Task<OperationResult> ApplyExecutionPolicyAsync(CancellationToken cancellationToken = default)
     {
         var run = await processes.RunAsync(new(PowerShellPath,
-            ["-NoProfile", "-NonInteractive", "-Command", "Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force"],
+            ["-NoProfile", "-NonInteractive", "-Command", ExecutionPolicyScript],
             Timeout: Timeout, CloseStandardInput: true), cancellationToken).ConfigureAwait(false);
         return run.ExitCode == 0 && !run.TimedOut ? OperationResult.Ok() : Failed("a política do PowerShell não foi alterada.", run);
     }

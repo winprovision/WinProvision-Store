@@ -323,6 +323,8 @@ public static class CliComposition
             selfUpdater,
             backupService,
             lan,
+            GitHubAuth: gitHubAuth,
+            Gists: gistBackups,
             Profiles: profiles);
     }
 

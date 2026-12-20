@@ -19,7 +19,8 @@ $publish = Join-Path $artifacts 'publish\win-x64'
 # O compilador NativeAOT procura o vswhere no PATH.
 $env:PATH += ";${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
 
-if (Test-Path $artifacts) { Remove-Item $artifacts -Recurse -Force }
+# wsb-results fica: guarda o resultado dos testes e o Sandbox pode mantê-la presa depois de fechado.
+if (Test-Path $artifacts) { Get-ChildItem $artifacts -Exclude 'wsb-results' | Remove-Item -Recurse -Force }
 
 # O publish da GUI também publica a CLI na mesma pasta (alvo WinProvisionPublishCliBesideGui).
 dotnet publish (Join-Path $root 'src\WinProvision.Gui\WinProvision.Gui.csproj') -c Release -r win-x64 -p:Platform=x64 --self-contained -p:Version=$Version -o $publish

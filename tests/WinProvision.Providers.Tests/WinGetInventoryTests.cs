@@ -98,7 +98,7 @@ public sealed class WinGetInventoryTests
 
         Assert.Equal(["Git.Git", "Python.Python.3.12"], result.Value!.Select(p => p.Identity.PackageId).ToArray());
         Assert.Equal("3.12.4", result.Value![1].AvailableVersion);
-        Assert.Equal(["upgrade", "--disable-interactivity"], runner.Calls[0].Arguments.ToArray());
+        Assert.Equal(["upgrade", "--accept-source-agreements", "--disable-interactivity"], runner.Calls[0].Arguments.ToArray());
     }
 
     [Fact]

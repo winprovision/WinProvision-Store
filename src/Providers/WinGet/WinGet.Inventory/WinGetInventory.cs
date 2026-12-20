@@ -38,7 +38,7 @@ public sealed class WinGetInventory
     /// <summary>Packages installed for the current user, as <c>winget list</c> reports them.</summary>
     public async Task<OperationResult<IReadOnlyList<InstalledPackage>>> ListInstalledAsync(CancellationToken cancellationToken = default)
     {
-        var run = await _client.RunWinGetAsync(["list", "--disable-interactivity"], null, cancellationToken).ConfigureAwait(false);
+        var run = await _client.RunWinGetAsync(["list", "--accept-source-agreements", "--disable-interactivity"], null, cancellationToken).ConfigureAwait(false);
         if (run.Value is null)
             return OperationResults.Fail<IReadOnlyList<InstalledPackage>>(run.ErrorCode, run.Message ?? "Falha ao listar instalados.", run.NativeExitCode);
 
@@ -59,7 +59,7 @@ public sealed class WinGetInventory
         bool includeUnknown = false,
         CancellationToken cancellationToken = default)
     {
-        List<string> arguments = ["upgrade", "--disable-interactivity"];
+        List<string> arguments = ["upgrade", "--accept-source-agreements", "--disable-interactivity"];
         if (includeUnknown)
             arguments.Add("--include-unknown");
 

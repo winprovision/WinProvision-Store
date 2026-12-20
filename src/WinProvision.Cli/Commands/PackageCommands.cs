@@ -55,9 +55,26 @@ internal sealed class PackageCommands(CliContext context)
 
         var matches = result.Items.Where(package => Same(package.Identity.PackageId, id)).ToList();
         var items = matches.Select(package => PackageItem(package.Identity, package.Name, package.Version, null)).ToList();
+
+        // A busca por texto pode não trazer o ID (uma fonte com defeito muda a saída): consulta o ID diretamente.
+        if (items.Count == 0 && await FindByIdAsync(cli, id, ct) is { } found)
+            return context.Emit(cli, "show", ExitCodes.Success, StatusFor(ExitCodes.Success), null, [found], FailuresOf(result));
+
         var code = matches.Count == 0 ? ExitCodes.Failure : ExitCodes.Success;
         var message = matches.Count == 0 ? $"Pacote '{id}' não encontrado." : null;
         return context.Emit(cli, "show", code, StatusFor(code), message, items, FailuresOf(result));
+    }
+
+    /// <summary>Consulta o ID exato no provedor; nulo quando ele não existe ou o provedor não tem essa consulta.</summary>
+    private async Task<CliItem?> FindByIdAsync(CliArguments cli, string id, CancellationToken ct)
+    {
+        var providerId = ProviderIdFor(cli.Value("source")) ?? ProviderIds.WinGet;
+        if (services.Registry.Resolve(providerId).Value is not IPackageDetailsProvider details)
+            return null;
+
+        var identity = new PackageIdentity(providerId, id);
+        var versions = await details.ListVersionsAsync(identity, ct);
+        return versions.Value is [var latest, ..] ? PackageItem(identity, id, latest, null) : null;
     }
 
     /// <summary>Lists every version the provider offers for one package (<c>show --versions</c>), in the order the provider reports them.</summary>

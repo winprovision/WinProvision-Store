@@ -139,7 +139,7 @@ internal sealed class StubHttpHandler(HttpStatusCode status, byte[] body) : Http
 }
 
 /// <summary>Fakes aria2c: writes the expected payload to the --dir/--out target and reports success.</summary>
-internal sealed class FakeAria2Runner(byte[] payload) : IProcessRunner
+internal sealed class FakeAria2Runner(byte[] payload, int exitCode = 0) : IProcessRunner
 {
     public List<IReadOnlyList<string>> Invocations { get; } = [];
 
@@ -149,7 +149,7 @@ internal sealed class FakeAria2Runner(byte[] payload) : IProcessRunner
         var dir = options.Arguments.Single(a => a.StartsWith("--dir=", StringComparison.Ordinal))["--dir=".Length..];
         var output = options.Arguments.Single(a => a.StartsWith("--out=", StringComparison.Ordinal))["--out=".Length..];
         File.WriteAllBytes(System.IO.Path.Combine(dir, output), payload);
-        return Task.FromResult(new ProcessRunResult(0, string.Empty, string.Empty, false));
+        return Task.FromResult(new ProcessRunResult(exitCode, string.Empty, string.Empty, false));
     }
 }
 
@@ -239,5 +239,15 @@ public sealed class DownloadServiceTests : IDisposable
         Assert.Single(runner.Invocations);
         Assert.Equal(payload, File.ReadAllBytes(Dest("big.bin")));
         Assert.Contains(runner.Invocations[0], a => a == Source.AbsoluteUri);
+
+        // aria2c recusado pelo servidor: cai no download direto, ainda conferindo o SHA-256.
+        var refused = new FakeAria2Runner([], exitCode: 22);
+        using var fallback = new DownloadService(new ToolRegistry(toolsRoot, "win-x64"), refused, new StubHttpHandler(HttpStatusCode.OK, payload));
+
+        var direct = await fallback.DownloadAsync(new DownloadRequest(Source, Dest("direto.bin"), Sha256Hex(payload), payload.Length));
+
+        Assert.True(direct.IsSuccess, direct.Message);
+        Assert.Single(refused.Invocations);
+        Assert.Equal(payload, File.ReadAllBytes(Dest("direto.bin")));
     }
 }

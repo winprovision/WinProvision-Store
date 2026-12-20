@@ -64,7 +64,7 @@ public sealed class WinGetCatalogTests
         Assert.Equal("Git.Git", result.Value[0].Identity.PackageId);
         Assert.Equal("2.47.1", result.Value[0].Version);
         Assert.Equal("winget", result.Value[0].Identity.Source);
-        Assert.Equal(["search", "git", "--count", "5", "--disable-interactivity"], runner.Calls[0].Arguments.ToArray());
+        Assert.Equal(["search", "git", "--count", "5", "--accept-source-agreements", "--disable-interactivity"], runner.Calls[0].Arguments.ToArray());
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public sealed class WinGetCatalogTests
 
         var result = await catalog.ShowAsync("Git.Git", "2.40.0");
 
-        Assert.Equal(["show", "--id", "Git.Git", "--exact", "--version", "2.40.0", "--disable-interactivity"], runner.Calls[0].Arguments.ToArray());
+        Assert.Equal(["show", "--id", "Git.Git", "--exact", "--version", "2.40.0", "--accept-source-agreements", "--disable-interactivity"], runner.Calls[0].Arguments.ToArray());
         Assert.Equal("https://github.com/git/Git-2.40.0-64-bit.exe", result.Value!.InstallerUrl);
     }
 
@@ -223,6 +223,7 @@ public sealed class WinGetCatalogTests
 
         Assert.Equal(["2.47.1", "2.46.0"], result.Value!.ToArray());
         Assert.Contains("--versions", runner.Calls[0].Arguments);
+        Assert.Contains("--accept-source-agreements", runner.Calls[0].Arguments);
     }
 
     [Fact]
