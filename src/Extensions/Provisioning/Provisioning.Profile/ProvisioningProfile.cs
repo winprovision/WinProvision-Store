@@ -15,6 +15,12 @@ public enum TaskbarSearch { Hidden, Icon, Box, IconAndLabel }
 // Propriedades com "set" (não "init"): o gerador de código do System.Text.Json sobrescreveria os padrões de "init".
 
 /// <summary>Perfil declarativo de provisionamento (<c>profile.json</c>). Não carrega segredos nem imagens embutidas.</summary>
+public enum PowerPlan { Balanced, HighPerformance, PowerSaver }
+
+public enum DnsPreset { Automatic, Cloudflare, Google, Quad9, Custom }
+
+public enum PowerShellPolicy { RemoteSigned }
+
 public sealed class ProvisioningProfile
 {
     public const int CurrentSchemaVersion = 1;
@@ -24,6 +30,8 @@ public sealed class ProvisioningProfile
     public WallpaperSection? Wallpaper { get; set; }
     public ThemeSection? Theme { get; set; }
     public TaskbarSection? Taskbar { get; set; }
+    public ExplorerSection? Explorer { get; set; }
+    public SystemSection? System { get; set; }
     public List<ProfilePackage> Packages { get; set; } = [];
 }
 
@@ -74,6 +82,30 @@ public sealed class TaskbarSection
     public bool? ShowWidgets { get; set; }
     public bool? ShowClockSeconds { get; set; }
     public bool? AutoHide { get; set; }
+}
+
+/// <summary>Ambiente e Explorador. Campo ausente não altera o Windows.</summary>
+public sealed class ExplorerSection
+{
+    public bool? ShowFileExtensions { get; set; }
+    public bool? ShowHiddenFiles { get; set; }
+    public bool? OpenExplorerToThisPc { get; set; }
+    public PowerPlan? PowerPlan { get; set; }
+}
+
+/// <summary>Rede e sistema. Campo ausente não altera o Windows.</summary>
+public sealed class SystemSection
+{
+    public DnsPreset? DnsPreset { get; set; }
+
+    /// <summary>Usados somente com <c>Custom</c>.</summary>
+    public string? DnsPrimary { get; set; }
+    public string? DnsSecondary { get; set; }
+
+    public bool? EnableLongPaths { get; set; }
+
+    /// <summary>Aplicada só ao usuário atual.</summary>
+    public PowerShellPolicy? PowerShellExecutionPolicy { get; set; }
 }
 
 public sealed class ProfilePackage

@@ -1,4 +1,6 @@
 using System.Buffers;
+using System.Net;
+using System.Net.Sockets;
 
 namespace WinProvision.Providers.Provisioning.Profile;
 
@@ -35,6 +37,12 @@ public static class ProvisioningProfileValidator
             errors.Add("taskbar: alignment (Left ou Center) ou search (Hidden, Icon, Box ou IconAndLabel) inválido.");
         }
 
+        if (profile.Explorer?.PowerPlan is { } plan && !Enum.IsDefined(plan))
+            errors.Add("explorer.powerPlan inválido (Balanced, HighPerformance ou PowerSaver).");
+
+        if (profile.System is { } system)
+            ValidateSystem(system, errors);
+
         var packages = profile.Packages ?? [];
         for (var i = 0; i < packages.Count; i++)
         {
@@ -60,6 +68,29 @@ public static class ProvisioningProfileValidator
 
         return errors;
     }
+
+    private static void ValidateSystem(SystemSection system, List<string> errors)
+    {
+        if (system.PowerShellExecutionPolicy is { } policy && !Enum.IsDefined(policy))
+            errors.Add("system.powerShellExecutionPolicy deve ser RemoteSigned.");
+        if (system.DnsPreset is not { } preset)
+            return;
+        if (!Enum.IsDefined(preset))
+            errors.Add("system.dnsPreset inválido (Automatic, Cloudflare, Google, Quad9 ou Custom).");
+        if (preset != DnsPreset.Custom)
+            return;
+        if (!IsDnsAddress(system.DnsPrimary))
+            errors.Add("system.dnsPrimary deve ser um endereço IPv4 ou IPv6.");
+        if (!string.IsNullOrEmpty(system.DnsSecondary) && !IsDnsAddress(system.DnsSecondary))
+            errors.Add("system.dnsSecondary deve ser um endereço IPv4 ou IPv6.");
+    }
+
+    /// <summary>Endereço completo: <see cref="IPAddress.TryParse(string, out IPAddress)"/> sozinho aceita "1" como IPv4.</summary>
+    public static bool IsDnsAddress(string? value) =>
+        value is not null
+        && value.All(c => char.IsAsciiHexDigit(c) || c is '.' or ':')
+        && IPAddress.TryParse(value, out var address)
+        && (address.AddressFamily == AddressFamily.InterNetworkV6 || value.Count(c => c == '.') == 3);
 
     private static void ValidateWallpaper(WallpaperSection wallpaper, List<string> errors)
     {
