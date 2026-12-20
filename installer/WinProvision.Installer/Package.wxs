@@ -6,29 +6,25 @@
     <MajorUpgrade DowngradeErrorMessage="Uma versão mais nova do WinProvision Store já está instalada." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
-    <Icon Id="AppIcon.ico" SourceFile="assets\winprovision.ico" />
+    <Icon Id="AppIcon.ico" SourceFile="..\assets\winprovision.ico" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
 
     <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
-    <WixVariable Id="WixUILicenseRtf" Value="assets\license.rtf" />
-    <WixVariable Id="WixUIDialogBmp" Value="assets\dialog.bmp" />
-    <WixVariable Id="WixUIBannerBmp" Value="assets\banner.bmp" />
+    <WixVariable Id="WixUILicenseRtf" Value="..\assets\license.rtf" />
+    <WixVariable Id="WixUIDialogBmp" Value="..\assets\dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="..\assets\banner.bmp" />
 
-    <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="WinProvision Store" />
-    </StandardDirectory>
-
-    <Feature Id="Main">
-      <Component Directory="INSTALLFOLDER">
-        <File Source="$(PublishDir)\WinProvision.Gui.exe" KeyPath="yes">
-          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="WinProvision Store"
-                    WorkingDirectory="INSTALLFOLDER" Icon="AppIcon.ico" Advertise="yes" />
-        </File>
-      </Component>
-      <Files Include="$(PublishDir)\**">
+    <Feature Id="Main" Title="WinProvision Store" AllowAbsent="no">
+      <ComponentGroupRef Id="AppShortcuts" />
+      <Files Include="$(PublishDir)\**" Directory="INSTALLFOLDER">
         <Exclude Files="$(PublishDir)\WinProvision.Gui.exe" />
         <Exclude Files="$(PublishDir)\**\*.pdb" />
       </Files>
+    </Feature>
+
+    <!-- Opcional e desligado por padrão: a autoatualização silenciosa não deve criar ícones na Área de Trabalho. -->
+    <Feature Id="DesktopShortcutFeature" Title="Atalho na Área de Trabalho" Level="2">
+      <ComponentRef Id="DesktopShortcutComponent" />
     </Feature>
 
     <!-- Na desinstalação (não na atualização) as tarefas agendadas saem junto. Falhar aqui não impede desinstalar. -->

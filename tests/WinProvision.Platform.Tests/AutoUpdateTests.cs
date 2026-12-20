@@ -466,7 +466,7 @@ public sealed class AppSelfUpdaterTests : IDisposable
             [
               {"tag_name":"v9.0.0","draft":true,"assets":[{"name":"WinProvisionStore-9.0.0-x64.msi","browser_download_url":"https://example.invalid/d.msi"}]},
               {"tag_name":"v8.0.0","assets":[{"name":"outro.exe","browser_download_url":"https://example.invalid/o.exe"}]},
-              {"tag_name":"v2.0.0","body":"notas","assets":[{"name":"WinProvisionStore-2.0.0-x64.msi","browser_download_url":"https://example.invalid/b.msi"}]}
+              {"tag_name":"v2.0.0","body":"notas","assets":[{"name":"WinProvision.Store-2.0.0-x64.msi","browser_download_url":"https://example.invalid/b.msi"}]}
             ]
             """;
         Uri? asked = null;

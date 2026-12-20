@@ -23,10 +23,10 @@ if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
 dotnet publish (Join-Path $root 'src\WinProvision.Gui\WinProvision.Gui.csproj') -c Release -r win-x64 -p:Platform=x64 --self-contained -p:Version=$Version -o $publish
 if ($LASTEXITCODE) { throw 'Falha ao publicar o aplicativo.' }
 
-dotnet build (Join-Path $PSScriptRoot 'WinProvision.Installer.wixproj') -c Release -p:ProductVersion=$Version -p:AppPublishDir=$publish -o $output
+dotnet build (Join-Path $PSScriptRoot 'WinProvision.Installer\WinProvision.Installer.wixproj') -c Release -p:ProductVersion=$Version -p:AppPublishDir=$publish -o $output
 if ($LASTEXITCODE) { throw 'Falha ao gerar o instalador.' }
 
-$msi = Get-ChildItem $output -Recurse -Filter "WinProvisionStore-$Version-x64.msi" | Select-Object -First 1
+$msi = Get-ChildItem $output -Recurse -Filter "WinProvision.Store-$Version-x64.msi" | Select-Object -First 1
 # A descrição da assinatura é o nome que o UAC mostra ao abrir o MSI. Assinar antes de calcular o SHA-256.
 if ($CertificateThumbprint) {
     $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
