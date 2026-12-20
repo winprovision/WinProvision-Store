@@ -170,7 +170,16 @@ internal sealed class SystemCommands(CliContext context)
                 [new CliFailure(fullPath, nameof(OperationErrorCode.ProviderUnavailable), "motor de provisionamento indisponível.")]);
         }
 
-        var phase = ParsePhase(cli.Value("phase")!);
+        // Sem --phase a receita veio do roteamento por schemaVersion (FirstLogon): fase interativa, sem parar na primeira falha.
+        var implicitPhase = !cli.Has("phase");
+        var phase = ParsePhase(cli.Value("phase") ?? "interactive");
+        if (parsed.Value.IsEmpty)
+        {
+            return context.Emit(cli, "apply", ExitCodes.Usage, "invalid_argument", null, null,
+                [new CliFailure(fullPath, nameof(OperationErrorCode.InvalidArgument),
+                    "a receita não tem nada para aplicar (tweaks, appxCleanup, office ou packages). Perfis declarativos usam schemaVersion 2.")]);
+        }
+
         var resumeCommand = phase == ExecutionPhase.SetupComplete
             ? ProvisioningPaths.Default.BuildResumeCommand(services.ExecutablePath)
             : null;
@@ -179,7 +188,7 @@ internal sealed class SystemCommands(CliContext context)
         log?.Log(LogLevel.Info, "apply", $"Início da fase {phase} com o perfil {fullPath}.");
 
         var result = await services.Provisioning.ApplyAsync(
-            parsed.Value, phase, resumeCommand, cli.Has("continue-on-error"), context.ProgressFor(cli), ct);
+            parsed.Value, phase, resumeCommand, implicitPhase || cli.Has("continue-on-error"), context.ProgressFor(cli), ct);
         var partial = result.Status == OperationStatus.PartialSuccess;
         log?.Log(!result.IsSuccess ? LogLevel.Error : partial ? LogLevel.Warning : LogLevel.Info, "apply",
             $"Fim da fase {phase}: {StatusName(result.Status)} {result.Message}".TrimEnd());

@@ -285,6 +285,75 @@ public sealed class CliRunnerTests
         }
     }
 
+    private static ProvisioningOrchestrator NewProvisioning()
+    {
+        var registry = new WindowsRegistryService();
+        var processes = new ProcessRunner();
+        return new ProvisioningOrchestrator(
+            new SystemTweakEngine(registry),
+            new AppxCleanupService(processes),
+            new OfficeInstaller(new NoDownloads(), processes, Path.GetTempPath()),
+            registry);
+    }
+
+    private static async Task<(int Code, Harness Harness)> ApplyJsonAsync(string json, params string[] extraArguments)
+    {
+        var profile = Path.Combine(Path.GetTempPath(), $"wp-cli-{Guid.NewGuid():N}.json");
+        await File.WriteAllTextAsync(profile, json);
+        try
+        {
+            var harness = Build(NewProvisioning(), new FakeProvider("winget", []));
+            var code = await harness.Runner.RunAsync(["apply", profile, .. extraArguments]);
+            return (code, harness);
+        }
+        finally
+        {
+            File.Delete(profile);
+        }
+    }
+
+    /// <summary>Uma receita sem itens (ou um arquivo de outro formato lido como receita) não pode sair com exit 0 sem aplicar nada.</summary>
+    [Theory]
+    [InlineData("""{"schemaVersion":1}""", "--phase", "interactive")]
+    [InlineData("""{"schemaVersion":1}""")]
+    [InlineData("""{"schemaVersion":1,"appearance":{"theme":{"appsMode":"Dark"}}}""", "--phase", "first-logon")]
+    public async Task ApplyEmptyRecipeIsUsageError(string json, params string[] extra)
+    {
+        var (code, harness) = await ApplyJsonAsync(json, extra);
+
+        Assert.Equal(ExitCodes.Usage, code);
+        Assert.Contains("nada para aplicar", harness.Error.ToString());
+    }
+
+    [Fact]
+    public async Task ApplyDeclarativeProfileRejectsPhase()
+    {
+        var (code, harness) = await ApplyJsonAsync("""{"schemaVersion":2}""", "--phase", "interactive");
+
+        Assert.Equal(ExitCodes.Usage, code);
+        Assert.Contains("declarativo", harness.Error.ToString());
+    }
+
+    [Fact]
+    public async Task ApplyRecipeWithoutPhaseRejectsDryRun()
+    {
+        var (code, harness) = await ApplyJsonAsync("""{"schemaVersion":1,"tweaks":[]}""", "--dry-run");
+
+        Assert.Equal(ExitCodes.Usage, code);
+        Assert.Contains("schemaVersion 1", harness.Error.ToString());
+    }
+
+    /// <summary>schemaVersion 2 sem --phase segue para o perfil declarativo (aqui sem o serviço, por isso o erro é de indisponibilidade).</summary>
+    [Fact]
+    public async Task ApplyDeclarativeProfileGoesToTheProfileEngine()
+    {
+        var (code, harness) = await ApplyJsonAsync("""{"schemaVersion":2}""");
+
+        Assert.Equal(ExitCodes.Failure, code);
+        Assert.Contains("indisponível", harness.Error.ToString());
+        Assert.DoesNotContain("nada para aplicar", harness.Error.ToString());
+    }
+
     private static Harness Build(params IPackageProvider[] providers) => Build(null, providers);
 
     private static Harness Build(ProvisioningOrchestrator? provisioning, params IPackageProvider[] providers)

@@ -10,6 +10,30 @@ internal sealed class ProfileCommands(CliContext context)
 {
     private const string Source = "profile";
 
+    /// <summary>
+    /// <c>apply &lt;fonte&gt;</c> escolhe o caminho pelo <c>schemaVersion</c> do arquivo local: 2 é o perfil declarativo,
+    /// 1 é a receita antiga por fases (sem <c>--phase</c> roda como <c>interactive</c> e segue após falhas, como o FirstLogon espera).
+    /// Fontes que não são arquivo local (Gist) são sempre declarativas.
+    /// </summary>
+    public async Task<int> RouteApplyAsync(CliArguments cli, SystemCommands system, CancellationToken ct)
+    {
+        var path = cli.Positional(0)!;
+        var format = File.Exists(path)
+            ? ProfileFormatDetector.Detect(await File.ReadAllTextAsync(path, ct))
+            : ProfileFormat.Unknown;
+
+        if (format == ProfileFormat.Declarative && cli.Has("phase"))
+            return Fail(cli, "apply", ExitCodes.Usage, OperationErrorCode.InvalidArgument,
+                "perfil com schemaVersion 2 é declarativo e não usa --phase; remova a opção.");
+        if (format == ProfileFormat.PhaseRecipe && !cli.Has("phase") && cli.Has("dry-run"))
+            return Fail(cli, "apply", ExitCodes.Usage, OperationErrorCode.InvalidArgument,
+                "--dry-run não se aplica a receitas com schemaVersion 1.");
+
+        return format == ProfileFormat.PhaseRecipe || cli.Has("phase")
+            ? await system.ApplyAsync(cli, ct)
+            : await ApplyAsync(cli, ct);
+    }
+
     public async Task<int> ApplyAsync(CliArguments cli, CancellationToken ct)
     {
         const string command = "apply";
