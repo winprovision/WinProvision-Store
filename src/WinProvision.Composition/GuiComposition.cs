@@ -12,6 +12,7 @@ using WinProvision.Contracts.Notifications;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Scheduling;
 using WinProvision.Contracts.Settings;
+using WinProvision.Contracts.Sync;
 using WinProvision.Orchestration;
 using WinProvision.Core.Diagnostics;
 using WinProvision.Core.Download;
@@ -24,6 +25,7 @@ using WinProvision.Core.WindowsApi;
 using WinProvision.Engine.Base.NuGet;
 using WinProvision.Engine.Base.Bundles;
 using WinProvision.Platform.CloudBackup;
+using WinProvision.Platform.CloudSync;
 using WinProvision.Platform.GitHubAuth;
 using WinProvision.Platform.LanDistribution;
 using WinProvision.Platform.Logs;
@@ -104,7 +106,9 @@ public sealed record GuiServices(
     IGitHubSessionStore GitHubSessions,
     IGistBackupService GistBackups,
     ProvisioningRunner ProfileRunner,
-    IProfileGitHubClient ProfileGitHub);
+    IProfileGitHubClient ProfileGitHub,
+    ICloudSyncService CloudSync,
+    string ProfilesDirectory);
 
 /// <summary>
 /// Raiz de composição da GUI. Espelha <c>CliComposition</c>: cada motor é criado sob demanda (<see cref="Lazy{T}"/>), e o
@@ -305,6 +309,20 @@ public static class GuiComposition
 
         var desktop = new WindowsDesktopShell();
 
+        // Sync automático no repositório privado (BLOCO-274): mesmo login do GitHub das demais funções.
+        var profilesDirectory = Path.Combine(userData, "ProvisioningProfiles");
+        var cloudSync = new CloudSyncService(
+            new GitHubSyncRepository(new HttpClient { Timeout = TimeSpan.FromMinutes(5) }, gitHubAuth),
+            gitHubAuth,
+            new CloudSyncFolders(profilesDirectory, Path.Combine(userData, "collections"),
+                Path.Combine(userData, "office"), Path.Combine(userData, "sync")));
+        // Voltou a conexão: envia o que ficou pendente.
+        System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged += (_, e) =>
+        {
+            if (e.IsAvailable)
+                cloudSync.NotifyChanged();
+        };
+
         return new GuiServices(
             packages,
             engines,
@@ -345,7 +363,9 @@ public static class GuiComposition
                 new WallpaperApplier(registryService, desktop),
                 new WallpaperLockPolicy(registryService),
                 packageApplier),
-            new GitHubProfileClient(backupHttp, gitHubAuth));
+            new GitHubProfileClient(backupHttp, gitHubAuth),
+            cloudSync,
+            profilesDirectory);
     }
 
     /// <summary>"Executar agora": a tarefa roda no processo da CLI, o mesmo que o agendador dispara.</summary>

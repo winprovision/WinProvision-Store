@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Sync;
 using WinProvision.Gui.Shared.Controls;
 using WinProvision.Platform.Localization;
 using WinProvision.Providers.Provisioning.Profile;
@@ -28,13 +29,17 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
 {
     private readonly ProfileApply _apply;
     private readonly IProfileGitHubClient _gitHub;
-    private readonly ProvisioningLibrary _library;
+    private readonly ICloudSyncService? _sync;
+    private ProvisioningLibrary _library;
+    private bool _reloadPending;
     private readonly ProvisioningLog _log;
     private bool _showing;
     private string _search = "";
 
-    public ProvisioningViewModel(ProfileApply apply, IProfileGitHubClient gitHub, string profilesDirectory, ProvisioningLog? log = null)
+    public ProvisioningViewModel(ProfileApply apply, IProfileGitHubClient gitHub, string profilesDirectory,
+        ProvisioningLog? log = null, ICloudSyncService? sync = null)
     {
+        _sync = sync;
         _log = log ?? ProvisioningLog.Default;
         _apply = apply ?? throw new ArgumentNullException(nameof(apply));
         _gitHub = gitHub ?? throw new ArgumentNullException(nameof(gitHub));
@@ -213,7 +218,58 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         }
 
         profile.Metadata ??= new ProfileMetadata { Name = SelectedProfile.Name };
-        return Try(() => _library.Save(SelectedProfile));
+        if (!Try(() => _library.Save(SelectedProfile)))
+            return false;
+
+        _sync?.NotifyChanged();
+        return true;
+    }
+
+    // ---- Sincronização automática ----
+
+    public bool HasCloudSync => _sync is { State: not CloudSyncState.Disabled };
+
+    public string CloudSyncText => _sync?.State switch
+    {
+        CloudSyncState.Synced => Localizer.T("Synced"),
+        CloudSyncState.Syncing => Localizer.T("Syncing…"),
+        CloudSyncState.PendingOffline => Localizer.T("Waiting for connection"),
+        CloudSyncState.Error => Localizer.T("Sync error"),
+        _ => Localizer.T("Waiting to sync"),
+    };
+
+    public void RefreshCloudSync()
+    {
+        OnPropertyChanged(nameof(HasCloudSync));
+        OnPropertyChanged(nameof(CloudSyncText));
+    }
+
+    [RelayCommand]
+    private async Task SyncNowAsync()
+    {
+        // Fora da thread da interface: ler e calcular hashes não trava a janela.
+        if (_sync is not null)
+            await Task.Run(() => _sync.SyncNowAsync());
+    }
+
+    /// <summary>Relê a pasta depois que a sincronização trouxe ou removeu perfis.</summary>
+    public void ReloadLibrary()
+    {
+        if (IsBusy)
+        {
+            _reloadPending = true;
+            return;
+        }
+
+        var key = SelectedProfile.Key;
+        _library = new ProvisioningLibrary(_library.Directory);
+        _showing = true;
+        Profiles.Clear();
+        foreach (var entry in _library.Entries)
+            Profiles.Add(entry);
+        SelectedProfile = _library.Find(key) ?? Profiles[0];
+        _showing = false;
+        Show();
     }
 
     private void Edited()
@@ -498,6 +554,11 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         finally
         {
             IsBusy = false;
+            if (_reloadPending)
+            {
+                _reloadPending = false;
+                ReloadLibrary();
+            }
         }
     }
 }

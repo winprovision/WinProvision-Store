@@ -210,7 +210,8 @@ public partial class App : Application
                 // Fora da thread da interface: o registro e o aviso de tema não travam a janela.
                 (profile, progress, ct) => Task.Run(() => services.ProfileRunner.RunAsync(profile, dryRun: false, progress, ct), ct),
                 services.ProfileGitHub,
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "ProvisioningProfiles"))
+                services.ProfilesDirectory,
+                sync: services.CloudSync)
             {
                 GoBack = () => viewModel.NavigateBackCommand.Execute(null),
             };
@@ -381,6 +382,14 @@ public partial class App : Application
             };
 
             accountModel.SessionChanged += () => _ = settingsModel.RefreshCloudStatusAsync();
+            // Conta conectada: restaura o que está no repositório e depois envia o que é só deste PC.
+            accountModel.SessionChanged += () => _ = Task.Run(async () =>
+            {
+                await services.CloudSync.PullAllAsync();
+                await services.CloudSync.SyncNowAsync();
+            });
+            services.CloudSync.StateChanged += () => Dispatcher.UIThread.Post(provisioningModel.RefreshCloudSync);
+            services.CloudSync.LocalFilesChanged += () => Dispatcher.UIThread.Post(provisioningModel.ReloadLibrary);
             // A foto do botão da conta acompanha a página Conta; a sessão salva é lida já na abertura.
             accountModel.PropertyChanged += (_, e) =>
             {
@@ -601,6 +610,7 @@ public partial class App : Application
                     viewModel.OpenStartPage(preferences.Interface.StartupPage);
                 }
             };
+            window.Opened += (_, _) => _ = Task.Run(() => services.CloudSync.SyncNowAsync());
             // Como no UniGetUI, a verificação de atualizações começa junto com o app (e alimenta o badge).
             window.Opened += (_, _) => updates.ViewModel.TriggerReload();
             // A lista de instalados também carrega junto com o app, como no UniGetUI.

@@ -139,6 +139,10 @@
           <TextBlock Text="{t:Translate Profile settings}"/>
           <TextBlock Text="{Binding SummaryPackages}"/>
           <TextBlock Text="{t:Translate Automatic elevation}"/>
+          <StackPanel Spacing="6" IsVisible="{Binding HasCloudSync}">
+            <TextBlock Classes="pv-hint" Text="{Binding CloudSyncText}"/>
+            <Button Classes="pv-wide" Content="{t:Translate Sync now}" Command="{Binding SyncNowCommand}"/>
+          </StackPanel>
           <Separator/>
           <Button Classes="pv-wide" Content="{t:Translate Copy FirstLogon command}" Command="{Binding CopyFirstLogonCommand}"/>
           <Button Classes="pv-wide accent" Content="{t:Translate Apply to this PC}" Command="{Binding ApplyCommand}" IsEnabled="{Binding !IsBusy}"/>

@@ -4340,5 +4340,11 @@
   "The profile {0} is not in the library anymore.": "O perfil {0} não está mais na biblioteca.",
   "Local profile": "Local",
   "{0} packages chosen": "{0} selecionados",
-  "Completed runs": "Concluídos"
+  "Completed runs": "Concluídos",
+  "Synced": "Sincronizado",
+  "Syncing…": "Sincronizando…",
+  "Waiting for connection": "Aguardando conexão",
+  "Sync error": "Erro ao sincronizar",
+  "Sync now": "Sincronizar agora",
+  "Waiting to sync": "Aguardando sincronização"
 }
