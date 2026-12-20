@@ -38,6 +38,12 @@ Abra `installer/artifacts/WinProvision.SmokeTest.wsb` (gerado pelo `build-msi.ps
 é só o modelo). O Sandbox instala, verifica e desinstala o MSI sozinho, e grava `result.json`, `summary.txt`
 e os logs em `installer/artifacts/wsb-results/`. Gerar o MSI de novo apaga os resultados anteriores.
 
+## Teste amplo da CLI e do provisionamento
+
+Abra `installer/artifacts/WinProvision.CliTest.wsb`. Instala o MSI, exercita os comandos da CLI, aplica perfis,
+confere os efeitos no Windows e testa os motores de pacotes (precisa de rede; leva alguns minutos).
+Resultados em `installer/artifacts/wsb-results/cli/`: `summary.txt`, `result.json` e um log por comando.
+
 ## Testar no Windows Sandbox ou VM
 
 Abra `installer/artifacts/WinProvision.wsb` e execute o MSI dentro do Sandbox.

@@ -1,0 +1,24 @@
+<Configuration>
+  <!-- Modelo. build-msi.ps1 gera artifacts\WinProvision.CliTest.wsb com o caminho real no lugar de C:\CaminhoDoRepo\installer. -->
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>C:\CaminhoDoRepo\installer\artifacts</HostFolder>
+      <SandboxFolder>C:\WinProvisionMsi</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>C:\CaminhoDoRepo\installer</HostFolder>
+      <SandboxFolder>C:\SmokeScripts</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>C:\CaminhoDoRepo\installer\artifacts\wsb-results</HostFolder>
+      <SandboxFolder>C:\SmokeResults</SandboxFolder>
+      <ReadOnly>false</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+  <LogonCommand>
+    <!-- "start" abre uma janela visível, que fica aberta com o resultado. -->
+    <Command>cmd.exe /c start "Teste da CLI" powershell.exe -NoExit -NoProfile -ExecutionPolicy Bypass -File C:\SmokeScripts\wsb-cli-test.ps1</Command>
+  </LogonCommand>
+</Configuration>
