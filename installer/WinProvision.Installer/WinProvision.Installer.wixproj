@@ -6,6 +6,8 @@
     <InstallerPlatform>x64</InstallerPlatform>
     <OutputName>WinProvision.Store-$(ProductVersion)-x64</OutputName>
     <Cultures>pt-BR</Cultures>
+    <!-- WIX1077: o [INSTALLFOLDER] de WixShellExecTarget é intencional; a WixShellExec o expande em tempo de execução. -->
+    <SuppressSpecificWarnings>1077</SuppressSpecificWarnings>
     <DefineConstants>ProductVersion=$(ProductVersion);PublishDir=$(AppPublishDir)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
