@@ -1,5 +1,6 @@
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
+using WinProvision.Contracts.Provisioning;
 using WinProvision.Providers.Provisioning.Profile;
 using Xunit;
 
@@ -105,6 +106,9 @@ public sealed class RunnerTests
         public FakeRegistry Registry { get; } = new();
         public FakeDesktop Desktop { get; } = new();
         public FakePackages Packages { get; } = new();
+        public FakeOffice Office { get; } = new();
+        public string FolderPath => _folder.Path;
+        public void Write(string name, string content) => _folder.Write(name, content);
         public string LogFile => Path.Combine(_folder.Path, "provisioning.log");
 
         public async Task<ProvisioningReport> RunAsync(string json, bool dryRun = false)
@@ -121,10 +125,85 @@ public sealed class RunnerTests
                 new TerminalSettingsApplier(_folder.Path),
                 new AdvancedFeaturesApplier(Registry, new FakeProcesses(), new FakeElevation(), new FakeEnvironment()),
                 new ProvisioningLog(LogFile),
-                Desktop);
+                Desktop,
+                Office);
             return await runner.RunAsync(loaded, dryRun);
         }
 
+    }
+
+    private sealed class FakeOffice : IProfileOfficeApplier
+    {
+        public List<ProfileOfficeRequest> Requests { get; } = [];
+        public bool Fail { get; set; }
+
+        public Task<OperationResult> InstallAsync(ProfileOfficeRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
+        {
+            Requests.Add(request);
+            return Task.FromResult(Fail ? OperationResult.Fail(OperationErrorCode.Unknown, "ODT indisponível") : OperationResult.Ok());
+        }
+    }
+
+    [Fact]
+    public async Task DeclarativeOfficeIsInstalledAfterThePackages()
+    {
+        using var harness = new Harness();
+
+        var report = await harness.RunAsync("""{"schemaVersion":2,"software":{"packages":[{"provider":"winget","id":"7zip.7zip"}],"office":{"productId":"O365ProPlusRetail","languages":["pt-br"],"excludedApps":["Teams"],"architecture":"X86"}}}""");
+
+        Assert.True(report.Succeeded);
+        var request = Assert.Single(harness.Office.Requests);
+        Assert.Equal("O365ProPlusRetail", request.ProductId);
+        Assert.Equal("x86", request.Architecture);
+        Assert.Null(request.ConfigurationPath);
+        var names = report.Steps.Select(s => s.Name).ToList();
+        Assert.True(names.IndexOf("package:winget:7zip.7zip") < names.IndexOf("office"));
+    }
+
+    [Fact]
+    public async Task OfficeFailureIsANonFatalWarning()
+    {
+        using var harness = new Harness();
+        harness.Office.Fail = true;
+
+        var report = await harness.RunAsync("""{"schemaVersion":2,"software":{"office":{"productId":"O365ProPlusRetail"},"packages":[{"provider":"winget","id":"7zip.7zip"}]}}""");
+
+        Assert.True(report.Succeeded);
+        Assert.True(report.HasWarnings);
+        var step = report.Steps.Single(s => s.Name == "office");
+        Assert.Equal(ProvisioningStepStatus.Skipped, step.Status);
+        Assert.True(step.Warning);
+        Assert.Contains("ODT indisponível", step.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OfficeConfigurationFileMustMatchItsSha256()
+    {
+        using var harness = new Harness();
+        harness.Write("office.xml", "<Configuration><Add/></Configuration>");
+        var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("<Configuration><Add/></Configuration>")));
+
+        var good = await harness.RunAsync("""{"schemaVersion":2,"software":{"office":{"configurationFile":{"relativePath":"office.xml","sha256":"HASH"}}}}""".Replace("HASH", hash, StringComparison.Ordinal));
+        Assert.Equal(Path.Combine(harness.FolderPath, "office.xml"), Assert.Single(harness.Office.Requests).ConfigurationPath);
+        Assert.False(good.HasWarnings);
+
+        using var other = new Harness();
+        other.Write("office.xml", "<Configuration><Add/></Configuration>");
+        var bad = await other.RunAsync("""{"schemaVersion":2,"software":{"office":{"configurationFile":{"relativePath":"office.xml","sha256":"HASH"}}}}""".Replace("HASH", new string('0', 64), StringComparison.Ordinal));
+        Assert.Empty(other.Office.Requests);
+        Assert.True(bad.Succeeded);
+        Assert.True(bad.Steps.Single(s => s.Name == "office").Warning);
+    }
+
+    [Fact]
+    public async Task DryRunOnlyDescribesOffice()
+    {
+        using var harness = new Harness();
+
+        var report = await harness.RunAsync("""{"schemaVersion":2,"software":{"office":{"productId":"O365ProPlusRetail"}}}""", dryRun: true);
+
+        Assert.Empty(harness.Office.Requests);
+        Assert.Equal(ProvisioningStepStatus.Skipped, report.Steps.Single(s => s.Name == "office").Status);
     }
 
     private sealed class FakePackages : IProfilePackageApplier

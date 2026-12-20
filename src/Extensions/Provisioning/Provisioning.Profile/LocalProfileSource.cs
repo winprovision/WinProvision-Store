@@ -35,18 +35,18 @@ public sealed class LocalProfileSource(string path, IProfileAssets? remoteAssets
     /// <summary>Imagens só com <c>remoteRef</c> vêm de <paramref name="remote"/>, quando informado.</summary>
     private sealed class Assets(string baseDirectory, IProfileAssets? remote) : IProfileAssets
     {
-        public Task<OperationResult<string>> GetFileAsync(WallpaperItem item, CancellationToken cancellationToken = default)
+        public Task<OperationResult<string>> GetFileAsync(ProfileFileRef item, CancellationToken cancellationToken = default)
         {
             if (item.RelativePath is null && item.RemoteRef is not null && remote is not null)
                 return remote.GetFileAsync(item, cancellationToken);
             if (item.RelativePath is not { } relative || !ProvisioningProfileValidator.IsSafeRelativePath(relative))
                 return Task.FromResult(OperationResults.Fail<string>(OperationErrorCode.InvalidArgument,
-                    "um perfil local precisa de relativePath em cada imagem."));
+                    "um perfil local precisa de relativePath em cada arquivo."));
 
             var full = Path.GetFullPath(relative, baseDirectory);
             return Task.FromResult(File.Exists(full)
                 ? OperationResults.Ok(full)
-                : OperationResults.Fail<string>(OperationErrorCode.InvalidArgument, $"imagem não encontrada: '{relative}'."));
+                : OperationResults.Fail<string>(OperationErrorCode.InvalidArgument, $"arquivo não encontrado: '{relative}'."));
         }
     }
 }

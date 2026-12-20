@@ -1,11 +1,13 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
+using WinProvision.Contracts.Provisioning;
 
 namespace WinProvision.Providers.Provisioning.Profile;
 
 /// <summary>
-/// Aplica um perfil na ordem: validação → tema → barra de tarefas → papel de parede → política de bloqueio → sistema → pacotes → recursos avançados.
+/// Aplica um perfil na ordem: validação → tema → barra de tarefas → papel de parede → política de bloqueio → sistema → pacotes → Office → recursos avançados.
 /// Uma etapa que falha não impede as demais, exceto a validação. Com <c>dryRun</c> só descreve o que faria.
 /// </summary>
 public sealed class ProvisioningRunner(
@@ -18,7 +20,8 @@ public sealed class ProvisioningRunner(
     TerminalSettingsApplier terminal,
     AdvancedFeaturesApplier advanced,
     ProvisioningLog? log = null,
-    IDesktopShell? desktop = null)
+    IDesktopShell? desktop = null,
+    IProfileOfficeApplier? office = null)
 {
     private readonly ProvisioningLog _log = log ?? ProvisioningLog.Default;
 
@@ -125,6 +128,9 @@ public sealed class ProvisioningRunner(
                 () => packages.InstallAsync(item, progress, cancellationToken));
         }
 
+        if (profile.Software?.Office is { } officeSection)
+            await OfficeStepAsync(officeSection);
+
         // Depois dos pacotes: o Terminal e os aplicativos associados podem ter acabado de ser instalados.
         if (system?.Terminal is { } terminalSection)
             await StepAsync("terminal", "ajustar o Windows Terminal", () => Task.FromResult(terminal.Apply(terminalSection)));
@@ -158,6 +164,60 @@ public sealed class ProvisioningRunner(
         _log.Write(ProvisioningHistory.End);
 
         return new ProvisioningReport(dryRun, steps);
+
+        // Falha do Office é aviso: o restante do perfil já valeu e o Office pode ser reinstalado depois.
+        async Task OfficeStepAsync(OfficeSection section)
+        {
+            var description = section.ConfigurationFile is not null ? "instalar o Office pelo configuration.xml do perfil" : $"instalar o Office {section.ProductId}";
+            if (dryRun)
+            {
+                Add(steps, "office", ProvisioningStepStatus.Skipped, $"dry-run: {description}.", 0);
+                return;
+            }
+
+            var watch = Stopwatch.StartNew();
+            OperationResult result;
+            try
+            {
+                result = office is null
+                    ? OperationResult.Fail(OperationErrorCode.NotSupported, "a instalação do Office não está disponível neste host.")
+                    : await PrepareOfficeAsync(section) is { } request
+                        ? await office.InstallAsync(request, progress, cancellationToken).ConfigureAwait(false)
+                        : OperationResult.Fail(OperationErrorCode.InvalidArgument, "não foi possível obter o configuration.xml do perfil.");
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                result = OperationResult.Fail(OperationErrorCode.Unknown, ex.Message);
+            }
+
+            if (result.IsSuccess)
+                Add(steps, "office", ProvisioningStepStatus.Applied, $"{description}.", watch.ElapsedMilliseconds);
+            else
+                Add(steps, "office", ProvisioningStepStatus.Skipped, $"Office não instalado ({result.Message}); o restante do perfil foi aplicado.", watch.ElapsedMilliseconds, warning: true);
+        }
+
+        async Task<ProfileOfficeRequest?> PrepareOfficeAsync(OfficeSection section)
+        {
+            if (section.ConfigurationFile is not { } file)
+            {
+                return new ProfileOfficeRequest(
+                    ProductId: section.ProductId,
+                    Channel: section.Channel,
+                    Languages: section.Languages,
+                    Architecture: section.Architecture == OfficeArchitecture.X86 ? "x86" : "x64",
+                    ExcludedApps: section.ExcludedApps);
+            }
+
+            var local = await loaded.Assets.GetFileAsync(file, cancellationToken).ConfigureAwait(false);
+            if (!local.IsSuccess || local.Value is null)
+                throw new InvalidOperationException(local.Message ?? "configuration.xml não encontrado.");
+
+            await using var stream = File.OpenRead(local.Value);
+            var hash = Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false));
+            if (!hash.Equals(file.Sha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("o configuration.xml não confere com o sha256 do perfil.");
+            return new ProfileOfficeRequest(ConfigurationPath: local.Value);
+        }
 
         async Task<bool> StepAsync(string name, string description, Func<Task<OperationResult>> action)
         {

@@ -208,10 +208,11 @@ public static class CliComposition
                 new PackageApplyItem("winget", OdtProvisioner.PackageId, null, PackageScope.Default), progress, ct),
             toolsRoot,
             official: new OdtOfficialDownload(processRunner, elevationModule.Elevation));
+        var officeInstaller = new OfficeInstaller(downloads, processRunner, elevation: elevationModule.Elevation, provisioner: odt);
         var provisioning = new ProvisioningOrchestrator(
             new SystemTweakEngine(registryService),
             new AppxCleanupService(processRunner),
-            new OfficeInstaller(downloads, processRunner, elevation: elevationModule.Elevation, provisioner: odt),
+            officeInstaller,
             registryService,
             paths: null,
             packages: packageApplier,
@@ -299,7 +300,8 @@ public static class CliComposition
                 packageApplier,
                 new TerminalSettingsApplier(),
                 new AdvancedFeaturesApplier(registryService, processRunner, elevationModule.Elevation),
-                desktop: desktop),
+                desktop: desktop,
+                office: new ProfileOfficeApplier(officeInstaller)),
             new GitHubProfileClient(backupHttp, gitHubAuth));
 
         var scheduler = new SchedulerService(

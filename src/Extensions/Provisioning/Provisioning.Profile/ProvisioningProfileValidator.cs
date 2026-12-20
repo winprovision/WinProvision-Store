@@ -47,8 +47,47 @@ public static class ProvisioningProfileValidator
                 errors.Add($"software.packages[{i}].scope deve ser user ou machine.");
         }
 
+        if (profile.Software?.Office is { } office)
+            ValidateOffice(office, errors);
+
         return errors;
     }
+
+    /// <summary>Uma fonte por vez; o conteúdo do XML (PIDKEY, SourcePath, DTD) é verificado ao aplicar, pelo módulo do Office.</summary>
+    private static void ValidateOffice(OfficeSection office, List<string> errors)
+    {
+        if (office.ConfigurationFile is { } file)
+        {
+            if (office.HasDeclarativeFields)
+                errors.Add("software.office: use configurationFile OU os parâmetros declarativos, não os dois.");
+            if (file.RelativePath is null == (file.RemoteRef is null))
+                errors.Add("software.office.configurationFile exige relativePath ou remoteRef (apenas um).");
+            if (file.RelativePath is { } path && !IsSafeRelativePath(path))
+                errors.Add("software.office.configurationFile.relativePath deve ser um caminho relativo sem '..'.");
+            if (file.RemoteRef is { } remote && !GitHubFileRef.TryParse(remote, out _))
+                errors.Add("software.office.configurationFile.remoteRef deve ter o formato owner/repo/caminho[@ref].");
+            if ((file.RelativePath ?? file.RemoteRef) is { } target && !target.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
+                errors.Add("software.office.configurationFile deve apontar para um arquivo .xml.");
+            if (file.Sha256 is not { } hash || !(hash.Length == 64 && hash.All(char.IsAsciiHexDigit)))
+                errors.Add("software.office.configurationFile.sha256 é obrigatório (64 dígitos hexadecimais).");
+            return;
+        }
+
+        if (!IsOfficeToken(office.ProductId))
+            errors.Add("software.office: informe configurationFile ou productId (letras, dígitos, '-' e '_').");
+        if (office.Channel is not null && !IsOfficeToken(office.Channel))
+            errors.Add("software.office.channel inválido.");
+        if (office.Languages is { } languages
+            && (languages.Count == 0 || languages.Any(l => string.IsNullOrEmpty(l) || l.Length > 16 || !l.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'))))
+            errors.Add("software.office.languages deve listar idiomas como pt-br, en-us ou MatchOS.");
+        if (office.ExcludedApps?.Any(a => !IsOfficeToken(a)) == true)
+            errors.Add("software.office.excludedApps contém um nome inválido.");
+        if (office.Architecture is { } architecture && !Enum.IsDefined(architecture))
+            errors.Add("software.office.architecture deve ser X64 ou X86.");
+    }
+
+    private static bool IsOfficeToken(string? value) =>
+        !string.IsNullOrEmpty(value) && value.Length <= 64 && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     public const int MinFontSize = 8;
     public const int MaxFontSize = 32;

@@ -63,6 +63,42 @@ public sealed class SystemSection
 public sealed class SoftwareSection
 {
     public List<ProfilePackage> Packages { get; set; } = [];
+
+    /// <summary>Office pelo ODT. Falhar aqui vira aviso e não interrompe o restante do perfil.</summary>
+    public OfficeSection? Office { get; set; }
+}
+
+public enum OfficeArchitecture { X64, X86 }
+
+/// <summary>
+/// Uma fonte por vez: <see cref="ConfigurationFile"/> OU os parâmetros declarativos (<see cref="ProductId"/> e demais).
+/// Não há chave de produto: o perfil não carrega segredos.
+/// </summary>
+public sealed class OfficeSection
+{
+    /// <summary><c>configuration.xml</c> pronto, com <c>sha256</c> obrigatório.</summary>
+    public ProfileFileRef? ConfigurationFile { get; set; }
+
+    public string? ProductId { get; set; }
+
+    /// <summary>Ausente usa o canal padrão do produto.</summary>
+    public string? Channel { get; set; }
+
+    /// <summary>Ausente usa <c>MatchOS</c>.</summary>
+    public List<string>? Languages { get; set; }
+    public OfficeArchitecture? Architecture { get; set; }
+    public List<string>? ExcludedApps { get; set; }
+
+    public bool HasDeclarativeFields =>
+        ProductId is not null || Channel is not null || Languages is not null || Architecture is not null || ExcludedApps is not null;
+}
+
+/// <summary>Arquivo citado pelo perfil: caminho relativo ao perfil ou <c>owner/repo/caminho[@ref]</c> no GitHub.</summary>
+public class ProfileFileRef
+{
+    public string? RelativePath { get; set; }
+    public string? RemoteRef { get; set; }
+    public string? Sha256 { get; set; }
 }
 
 public sealed class ProfileMetadata
@@ -87,12 +123,9 @@ public sealed class WallpaperSection
 }
 
 /// <summary>Referência a uma imagem: caminho relativo ao perfil ou <c>owner/repo/caminho[@ref]</c> no GitHub.</summary>
-public sealed class WallpaperItem
+public sealed class WallpaperItem : ProfileFileRef
 {
-    public string? RelativePath { get; set; }
     public string? FileName { get; set; }
-    public string? Sha256 { get; set; }
-    public string? RemoteRef { get; set; }
 }
 
 public sealed class ThemeSection

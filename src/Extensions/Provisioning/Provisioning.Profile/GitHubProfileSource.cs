@@ -34,12 +34,12 @@ public sealed class GitHubProfileSource(string gistId, IProfileGitHubClient clie
             : OperationResults.Fail<LoadedProfile>(parsed.ErrorCode, parsed.Message!);
     }
 
-    public async Task<OperationResult<string>> GetFileAsync(WallpaperItem item, CancellationToken cancellationToken = default)
+    public async Task<OperationResult<string>> GetFileAsync(ProfileFileRef item, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(item);
         if (!GitHubFileRef.TryParse(item.RemoteRef, out var reference))
             return OperationResults.Fail<string>(OperationErrorCode.InvalidArgument,
-                "um perfil remoto precisa de remoteRef (owner/repo/caminho) em cada imagem.");
+                "um perfil remoto precisa de remoteRef (owner/repo/caminho) em cada arquivo.");
 
         var bytes = await client.GetRepositoryFileAsync(reference, cancellationToken).ConfigureAwait(false);
         if (!bytes.IsSuccess)
