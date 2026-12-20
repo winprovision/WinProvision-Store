@@ -141,7 +141,7 @@ public sealed partial class ProvisioningViewModel
 
     public string TaskbarForeground => IsSystemLight ? "#1A1A1A" : "#FFFFFF";
 
-    public double TaskbarOpacity => Theme?.EnableTransparency == true ? 0.72 : 1;
+    public double TaskbarOpacity => Theme?.EnableTransparency == true ? 0.85 : 1;
 
     public string WindowColor => IsAppsLight ? "#FBFBFB" : "#2B2B2B";
 

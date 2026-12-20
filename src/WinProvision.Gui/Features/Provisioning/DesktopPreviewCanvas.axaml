@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
              x:Class="WinProvision.Gui.Features.Provisioning.DesktopPreviewCanvas"
              x:DataType="vm:ProvisioningViewModel">
   <!-- Monitor simulado em 440×248, escalado pelo Viewbox. -->
@@ -29,17 +30,64 @@
             </StackPanel>
           </Border>
 
-          <Panel Height="24" VerticalAlignment="Bottom">
+          <!-- Barra de tarefas do Windows 11 em meia escala (geometria de referência: 48 px de altura). -->
+          <Panel x:Name="Taskbar" Height="24" VerticalAlignment="Bottom">
             <Border Background="{Binding TaskbarColor}" Opacity="{Binding TaskbarOpacity}"/>
-            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <Border Width="12" Height="12" CornerRadius="2" Background="{Binding AccentPreview}"/>
-              <Border Width="50" Height="12" CornerRadius="6" Background="{Binding TaskbarForeground}" Opacity="0.18"/>
-              <Border Width="12" Height="12" CornerRadius="3" Background="#F2C14E"/>
-              <Border Width="12" Height="12" CornerRadius="3" Background="#3B8EEA"/>
-              <Border Width="12" Height="12" CornerRadius="3" Background="#4CAF50"/>
+            <Border Height="0.5" VerticalAlignment="Top" Background="{Binding TaskbarForeground}" Opacity="0.15"/>
+
+            <StackPanel Orientation="Horizontal" Spacing="3" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Panel Width="19" Height="19">
+                <UniformGrid Width="11" Height="11" Rows="2" Columns="2">
+                  <Border Margin="0.5" Background="{Binding AccentPreview}"/>
+                  <Border Margin="0.5" Background="{Binding AccentPreview}"/>
+                  <Border Margin="0.5" Background="{Binding AccentPreview}"/>
+                  <Border Margin="0.5" Background="{Binding AccentPreview}"/>
+                </UniformGrid>
+              </Panel>
+              <Border Width="109" Height="15" CornerRadius="7.5" BorderThickness="0.5" BorderBrush="#40808080">
+                <Panel>
+                  <Border CornerRadius="7" Background="{Binding TaskbarForeground}" Opacity="0.07"/>
+                  <StackPanel Orientation="Horizontal" Spacing="4" Margin="6,0" VerticalAlignment="Center" Opacity="0.65">
+                    <Path Data="M5,1 A3,3 0 1 1 4.99,1 M3,6 L0.5,8.5" Width="8" Height="8" Stretch="Uniform"
+                          Stroke="{Binding TaskbarForeground}" StrokeThickness="1"/>
+                    <TextBlock Text="{t:Translate Search}" FontSize="8" Foreground="{Binding TaskbarForeground}"/>
+                  </StackPanel>
+                </Panel>
+              </Border>
+              <Panel Width="19" Height="19">
+                <Border Width="9" Height="8" CornerRadius="1" Margin="0,0,4,4" Background="{Binding TaskbarForeground}" Opacity="0.35"/>
+                <Border Width="9" Height="8" CornerRadius="1" Margin="4,4,0,0" Background="{Binding TaskbarForeground}" Opacity="0.85"/>
+              </Panel>
+              <Panel Width="19" Height="19">
+                <Border CornerRadius="2" Background="{Binding TaskbarForeground}" Opacity="0.1"/>
+                <Border Width="12" Height="9" CornerRadius="1.5" Background="#F2C14E" Margin="0,0,0,2"/>
+                <Border Width="8" Height="1.5" CornerRadius="0.75" Background="{Binding AccentPreview}" VerticalAlignment="Bottom"/>
+              </Panel>
+              <Panel Width="19" Height="19">
+                <Border Width="12" Height="12" CornerRadius="3" Background="#3B8EEA"/>
+                <Border Width="6" Height="6" CornerRadius="1.5" Background="#BFE0FF"/>
+              </Panel>
+              <Panel Width="19" Height="19">
+                <Border Width="12" Height="12" CornerRadius="3" Background="#4CAF50"/>
+                <Border Width="6" Height="6" CornerRadius="1.5" Background="#D7F5D8"/>
+              </Panel>
             </StackPanel>
-            <TextBlock Text="12:00" FontSize="9" Foreground="{Binding TaskbarForeground}" HorizontalAlignment="Right"
-                       VerticalAlignment="Center" Margin="0,0,10,0"/>
+
+            <!-- Bandeja e relógio. -->
+            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0">
+              <Path Data="M0,3 L3,0 L6,3" Width="6" Height="3" Stroke="{Binding TaskbarForeground}" StrokeThickness="1"
+                    VerticalAlignment="Center"/>
+              <Path Data="M0,3 Q5,-2 10,3 M2,5 Q5,2 8,5 M4.5,7 L5.5,7" Width="10" Height="8" Stroke="{Binding TaskbarForeground}"
+                    StrokeThickness="1" VerticalAlignment="Center"/>
+              <Path Data="M0,3 H2 L5,0 V8 L2,5 H0 Z M7,2 Q9,4 7,6" Width="9" Height="8" Fill="{Binding TaskbarForeground}"
+                    Stroke="{Binding TaskbarForeground}" StrokeThickness="0.6" VerticalAlignment="Center"/>
+              <Path Data="M0,0 H10 V6 H0 Z M11,2 V4 M1.5,1.5 H7 V4.5 H1.5 Z" Width="12" Height="7" Stroke="{Binding TaskbarForeground}"
+                    StrokeThickness="0.8" VerticalAlignment="Center"/>
+              <StackPanel VerticalAlignment="Center" Margin="2,0,0,0">
+                <TextBlock Text="12:00" FontSize="7" LineHeight="8.5" Foreground="{Binding TaskbarForeground}" HorizontalAlignment="Right"/>
+                <TextBlock Text="01/01/2026" FontSize="7" LineHeight="8.5" Foreground="{Binding TaskbarForeground}" HorizontalAlignment="Right"/>
+              </StackPanel>
+            </StackPanel>
           </Panel>
 
           <Button Content="‹" Command="{Binding PreviousSlideCommand}" IsVisible="{Binding HasSlides}" FontSize="18"
