@@ -37,6 +37,7 @@ using WinProvision.Providers.MicrosoftStore.Orchestrator;
 using WinProvision.Providers.Provisioning.AppxCleanup;
 using WinProvision.Providers.Provisioning.Office;
 using WinProvision.Providers.Provisioning.Orchestrator;
+using WinProvision.Providers.Provisioning.Profile;
 using WinProvision.Providers.Provisioning.SystemTweaks;
 using WinProvision.Providers.PowerShell.Interop;
 using WinProvision.Providers.PowerShell.Bootstrap;
@@ -277,6 +278,16 @@ public static class CliComposition
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "WinProvision"));
         var cloudBackupRunner = new CloudBackupRunner(backupService);
 
+        // Perfis declarativos (BLOCO-264).
+        var desktop = new WindowsDesktopShell();
+        var profiles = new ProfileServices(
+            new ProvisioningRunner(
+                new ThemeApplier(registryService, desktop),
+                new WallpaperApplier(registryService, desktop),
+                new WallpaperLockPolicy(registryService),
+                packageApplier),
+            new GitHubProfileClient(backupHttp, gitHubAuth));
+
         var scheduler = new SchedulerService(
             new MaintenanceScheduleStore(Path.Combine(userData, "schedule.json")),
             new WindowsTaskRegistrar(processRunner, elevation),
@@ -307,7 +318,8 @@ public static class CliComposition
             scheduler,
             selfUpdater,
             backupService,
-            lan);
+            lan,
+            Profiles: profiles);
     }
 
     /// <summary>

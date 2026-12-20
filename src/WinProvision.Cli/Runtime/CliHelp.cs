@@ -130,6 +130,10 @@ public static class CliHelp
           winprovision error <código-hex-ou-decimal>
           winprovision apply <perfil.json> --phase setup-complete|first-logon|interactive [--continue-on-error] [--json]
 
+        Perfil declarativo (tema, papel de parede e pacotes):
+          winprovision apply <arquivo.json|pasta|gist:ID|URL do Gist> [--dry-run] [--json]
+          winprovision profile validate <arquivo.json> [--json]
+
         Geral:
           winprovision --version | -v [--json]
           winprovision <comando> --help

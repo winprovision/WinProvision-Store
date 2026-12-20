@@ -58,6 +58,7 @@
     <ProjectReference Include="..\Extensions\Provisioning\Provisioning.SystemTweaks\Provisioning.SystemTweaks.csproj" />
     <ProjectReference Include="..\Extensions\Provisioning\Provisioning.AppxCleanup\Provisioning.AppxCleanup.csproj" />
     <ProjectReference Include="..\Extensions\Provisioning\Provisioning.Office\Provisioning.Office.csproj" />
+    <ProjectReference Include="..\Extensions\Provisioning\Provisioning.Profile\Provisioning.Profile.csproj" />
     <ProjectReference Include="..\Extensions\Provisioning\Provisioning.Unattend\Provisioning.Unattend.csproj" />
     <ProjectReference Include="..\Extensions\Provisioning\Provisioning.Orchestrator\Provisioning.Orchestrator.csproj" />
   </ItemGroup>

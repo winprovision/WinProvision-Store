@@ -55,7 +55,7 @@ public static class CliParser
         "exact", "versions", "json", "all", "include-unknown", "silent", "interactive", "force",
         "include-versions", "ignore-unavailable", "ignore-versions", "continue-on-error", "background",
         "check", "apply", "remove-msi", "no-updates",
-        "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend",
+        "dry-run", "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend",
     };
 
     private static readonly Dictionary<string, string[]> AllowedOptions = new(StringComparer.Ordinal)
@@ -73,7 +73,8 @@ public static class CliParser
         ["doctor"] = ["json"],
         ["bootstrap"] = ["force", "json"],
         ["error"] = [],
-        ["apply"] = ["phase", "continue-on-error", "json"],
+        ["apply"] = ["phase", "continue-on-error", "dry-run", "json"],
+        ["profile"] = ["json"],
         ["config"] = ["json"],
         ["logs"] = ["source", "level", "lines", "json"],
         ["schedule"] = ["interval", "background", "json"],
@@ -115,6 +116,7 @@ public static class CliParser
         ["office"] = ["install", "download", "export-xml", "odt", "uninstall"],
         ["office odt"] = ["status", "install"],
         ["unattend"] = ["presets", "generate", "validate"],
+        ["profile"] = ["validate"],
         ["bootstrap"] = BootstrapTargets,
         ["completion"] = ["powershell"],
     };
@@ -451,6 +453,16 @@ public static class CliParser
             ValidateUnattend(subcommand, rest, options);
         }
 
+        if (verb == "profile")
+        {
+            if (rest.Count == 0 || rest[0] != "validate")
+                throw new CliUsageException("informe a ação: profile validate <arquivo.json>.");
+
+            subcommand = rest[0];
+            rest.RemoveAt(0);
+            Exactly("profile validate", rest, 1, "<arquivo.json>");
+        }
+
         if (verb == "completion")
         {
             if (rest.Count == 0)
@@ -468,7 +480,7 @@ public static class CliParser
             throw new CliUsageException("--check e --apply são mutuamente exclusivos.");
 
         // 'schedule', 'backup', 'lan' e 'config'/'logs' validam a aridade por ação acima.
-        if (verb is not ("schedule" or "backup" or "lan" or "office" or "unattend" or "completion"))
+        if (verb is not ("schedule" or "backup" or "lan" or "office" or "unattend" or "profile" or "completion"))
             ValidateArity(verb, rest, options);
 
         return new CliArguments(verb, subcommand, rest.AsReadOnly(), options);
@@ -645,8 +657,12 @@ public static class CliParser
         if (options.TryGetValue("phase", out var phase))
             RequireOneOf("--phase", phase, PhaseValues);
 
-        if (verb == "apply" && !options.ContainsKey("phase"))
-            throw new CliUsageException("'apply' exige --phase setup-complete, first-logon ou interactive.");
+        // Com --phase é a receita antiga (SetupComplete/FirstLogon); sem ele, o perfil declarativo.
+        if (verb == "apply" && options.ContainsKey("phase") && options.ContainsKey("dry-run"))
+            throw new CliUsageException("--dry-run não se aplica a 'apply --phase'.");
+
+        if (verb == "apply" && !options.ContainsKey("phase") && options.ContainsKey("continue-on-error"))
+            throw new CliUsageException("--continue-on-error só se aplica a 'apply --phase'.");
 
         if (verb is "install" or "uninstall" && source is "all")
             throw new CliUsageException($"'{verb}' exige uma fonte específica: winget, msstore, choco, winps ou pwsh.");
@@ -679,7 +695,7 @@ public static class CliParser
                 Exactly(verb, rest, 1, "<caminho>");
                 break;
             case "apply":
-                Exactly(verb, rest, 1, "<perfil.json>");
+                Exactly(verb, rest, 1, "<perfil.json|pasta|gist>");
                 break;
             case "error":
                 Exactly(verb, rest, 1, "<código>");

@@ -93,6 +93,7 @@ public sealed class CliErgonomicsTests
     [InlineData("backup")]
     [InlineData("lan")]
     [InlineData("office")]
+    [InlineData("profile")]
     public void EveryVerbHasItsOwnHelp(string verb) => Assert.NotEqual(CliHelp.Text, CliHelp.For(verb));
 
     [Fact]

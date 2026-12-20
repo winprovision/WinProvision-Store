@@ -49,6 +49,7 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
         var office = new OfficeCommands(context);
         var system = new SystemCommands(context);
         var unattend = new UnattendCommands(context);
+        var profiles = new ProfileCommands(context);
 
         try
         {
@@ -67,7 +68,9 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
                 "doctor" => await system.DoctorAsync(cli, cancellationToken),
                 "bootstrap" => await system.BootstrapAsync(cli, cancellationToken),
                 "error" => system.ErrorVerb(cli),
-                "apply" => await system.ApplyAsync(cli, cancellationToken),
+                "apply" when cli.Has("phase") => await system.ApplyAsync(cli, cancellationToken),
+                "apply" => await profiles.ApplyAsync(cli, cancellationToken),
+                "profile" => await profiles.ProfileAsync(cli, cancellationToken),
                 "config" => await system.ConfigAsync(cli, cancellationToken),
                 "logs" => await system.LogsAsync(cli, cancellationToken),
                 "schedule" => await system.ScheduleAsync(cli, cancellationToken),
