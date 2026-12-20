@@ -24,7 +24,7 @@ public static class UnattendFirstLogonBuilder
             ? """
               $recipe = $roots | ForEach-Object { Join-Path $_ 'winprovision-profile.json' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1;
                   if ($recipe) {
-                      if ((Get-Content -LiteralPath $recipe -Raw) -match '"items"\s*:') { & $exe apply $recipe --phase interactive --continue-on-error }
+                      if ((Get-Content -LiteralPath $recipe -Raw) -match '"(tweaks|appxCleanup|office)"\s*:') { & $exe apply $recipe --phase interactive --continue-on-error }
                       else { & $exe apply $recipe }
                   }
                   else { & $exe bootstrap }

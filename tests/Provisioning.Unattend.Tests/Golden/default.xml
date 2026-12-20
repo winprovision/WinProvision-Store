@@ -165,7 +165,7 @@ New-Item -ItemType Directory -Force -Path (Split-Path -Parent $log) | Out-Null;
     if (-not $exe) { 'WinProvision was not found on this computer or on any drive.'; return }
     $recipe = $roots | ForEach-Object { Join-Path $_ 'winprovision-profile.json' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1;
     if ($recipe) {
-        if ((Get-Content -LiteralPath $recipe -Raw) -match '"items"\s*:') { &amp; $exe apply $recipe --phase interactive --continue-on-error }
+        if ((Get-Content -LiteralPath $recipe -Raw) -match '"(tweaks|appxCleanup|office)"\s*:') { &amp; $exe apply $recipe --phase interactive --continue-on-error }
         else { &amp; $exe apply $recipe }
     }
     else { &amp; $exe bootstrap }

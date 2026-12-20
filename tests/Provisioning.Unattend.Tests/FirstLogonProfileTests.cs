@@ -45,6 +45,19 @@ public sealed class FirstLogonProfileTests
         Assert.Contains("/v \"ShowSuperHidden\" /t REG_DWORD /d 1 /f;", xmlAll);
     }
 
+    /// <summary>Um perfil declarativo com <c>wallpaper.items</c> não pode cair no formato antigo (<c>--phase</c>), que ignora tema, barra e Explorador.</summary>
+    [Fact]
+    public void SnippetRoutesDeclarativeProfilesWithWallpaperItemsToPlainApply()
+    {
+        var snippet = UnattendFirstLogonBuilder.BuildWinProvisionSnippet();
+        var start = snippet.IndexOf("-match '", StringComparison.Ordinal) + "-match '".Length;
+        var pattern = snippet[start..snippet.IndexOf('\'', start)];
+
+        Assert.DoesNotMatch(pattern, """{"schemaVersion":1,"wallpaper":{"mode":"Single","items":[{"relativePath":"wall.png"}]},"packages":[]}""");
+        Assert.Matches(pattern, """{"schemaVersion":1,"tweaks":[],"packages":[]}""");
+        Assert.Matches(pattern, """{"schemaVersion":1,"appxCleanup":{"packages":[]}}""");
+    }
+
     [Fact]
     public void LineBreaksAreRejected() =>
         Assert.Throws<ArgumentException>(() => UnattendFirstLogonBuilder.BuildWinProvisionSnippet("a\nb"));
