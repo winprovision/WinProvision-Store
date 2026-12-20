@@ -5,7 +5,7 @@ using WinProvision.Contracts.Packages;
 namespace WinProvision.Providers.Provisioning.Profile;
 
 /// <summary>
-/// Aplica um perfil na ordem: validação → tema → barra de tarefas → papel de parede → política de bloqueio → pacotes.
+/// Aplica um perfil na ordem: validação → tema → barra de tarefas → papel de parede → política de bloqueio → sistema → pacotes → recursos avançados.
 /// Uma etapa que falha não impede as demais, exceto a validação. Com <c>dryRun</c> só descreve o que faria.
 /// </summary>
 public sealed class ProvisioningRunner(
@@ -15,6 +15,8 @@ public sealed class ProvisioningRunner(
     WallpaperApplier wallpaper,
     WallpaperLockPolicy wallpaperLock,
     IProfilePackageApplier packages,
+    TerminalSettingsApplier terminal,
+    AdvancedFeaturesApplier advanced,
     ProvisioningLog? log = null)
 {
     private readonly ProvisioningLog _log = log ?? ProvisioningLog.Default;
@@ -102,6 +104,23 @@ public sealed class ProvisioningRunner(
             await StepAsync($"package:{package.Provider}:{package.Id}", $"instalar {package.DisplayName ?? package.Id}",
                 () => packages.InstallAsync(item, progress, cancellationToken));
         }
+
+        // Depois dos pacotes: o Terminal e os aplicativos associados podem ter acabado de ser instalados.
+        if (profile.TerminalProfile is { } terminalSection)
+            await StepAsync("terminal", "ajustar o Windows Terminal", () => Task.FromResult(terminal.Apply(terminalSection)));
+
+        // Os valores das variáveis não vão para o log.
+        foreach (var variable in profile.EnvironmentVariables ?? [])
+            await StepAsync($"env:{variable.Scope}:{variable.Name}", $"gravar a variável {variable.Name}",
+                () => advanced.ApplyVariableAsync(variable, cancellationToken));
+
+        if (profile.FileAssociations is { Count: > 0 } associations)
+            await StepAsync("fileAssociations", $"importar {associations.Count} associação(ões) para as novas contas de usuário",
+                () => advanced.ApplyAssociationsAsync(associations, cancellationToken));
+
+        foreach (var drive in profile.NetworkDrives ?? [])
+            await StepAsync($"drive:{drive.Letter}", $"mapear {drive.Letter} para {drive.Path}",
+                () => advanced.ApplyDriveAsync(drive, cancellationToken));
 
         _log.Write(ProvisioningHistory.End);
 

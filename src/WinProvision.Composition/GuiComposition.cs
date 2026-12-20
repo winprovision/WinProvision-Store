@@ -364,7 +364,9 @@ public static class GuiComposition
                 new SystemSettingsApplier(registryService, processRunner, elevation),
                 new WallpaperApplier(registryService, desktop),
                 new WallpaperLockPolicy(registryService),
-                packageApplier),
+                packageApplier,
+                new TerminalSettingsApplier(),
+                new AdvancedFeaturesApplier(registryService, processRunner, elevation)),
             new GitHubProfileClient(backupHttp, gitHubAuth),
             cloudSync,
             profilesDirectory);

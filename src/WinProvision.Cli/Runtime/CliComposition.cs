@@ -287,7 +287,9 @@ public static class CliComposition
                 new SystemSettingsApplier(registryService, processRunner, elevationModule.Elevation),
                 new WallpaperApplier(registryService, desktop),
                 new WallpaperLockPolicy(registryService),
-                packageApplier),
+                packageApplier,
+                new TerminalSettingsApplier(),
+                new AdvancedFeaturesApplier(registryService, processRunner, elevationModule.Elevation)),
             new GitHubProfileClient(backupHttp, gitHubAuth));
 
         var scheduler = new SchedulerService(

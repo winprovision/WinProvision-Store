@@ -89,6 +89,8 @@ public sealed class RunnerTests
                 new WallpaperApplier(Registry, Desktop, Path.Combine(_folder.Path, "out")),
                 new WallpaperLockPolicy(Registry),
                 Packages,
+                new TerminalSettingsApplier(_folder.Path),
+                new AdvancedFeaturesApplier(Registry, new FakeProcesses(), new FakeElevation(), new FakeEnvironment()),
                 new ProvisioningLog(LogFile));
             return await runner.RunAsync(loaded, dryRun);
         }
