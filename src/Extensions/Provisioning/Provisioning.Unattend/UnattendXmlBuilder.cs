@@ -729,7 +729,9 @@ public static class UnattendXmlBuilder
                 DefaultRegistry(advanced, "HideFileExt", 0);
             if (a.HiddenFiles != UnattendHiddenFiles.HideHiddenAndSystem)
                 DefaultRegistry(advanced, "Hidden", 1);
-            if (a.HiddenFiles == UnattendHiddenFiles.ShowAll)
+            if (a.HiddenFiles == UnattendHiddenFiles.ShowHidden)
+                DefaultRegistry(advanced, "ShowSuperHidden", 0);
+            else if (a.HiddenFiles == UnattendHiddenFiles.ShowAll)
                 DefaultRegistry(advanced, "ShowSuperHidden", 1);
             if (a.ClassicContextMenu)
             {

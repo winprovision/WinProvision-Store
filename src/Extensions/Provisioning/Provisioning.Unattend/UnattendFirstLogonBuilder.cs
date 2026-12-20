@@ -21,8 +21,11 @@ public static class UnattendFirstLogonBuilder
     {
         var apply = profileSource is null
             ? """
-              $recipe = Join-Path (Split-Path -Parent $exe) 'winprovision-profile.json';
-                  if (Test-Path -LiteralPath $recipe) { & $exe apply $recipe --phase interactive --continue-on-error }
+              $recipe = $roots | ForEach-Object { Join-Path $_ 'winprovision-profile.json' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1;
+                  if ($recipe) {
+                      if ((Get-Content -LiteralPath $recipe -Raw) -match '"items"\s*:') { & $exe apply $recipe --phase interactive --continue-on-error }
+                      else { & $exe apply $recipe }
+                  }
                   else { & $exe bootstrap }
               """
             : $"& $exe apply {SourceArgument(profileSource)}";
@@ -33,6 +36,14 @@ public static class UnattendFirstLogonBuilder
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $log) | Out-Null;
         & {
             $roots = @("$env:ProgramFiles\WinProvision Store") + @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { Join-Path $_.Root 'WinProvision' });
+            $installed = Join-Path "$env:ProgramFiles\WinProvision Store" 'winprovision.exe';
+            if (-not (Test-Path -LiteralPath $installed)) {
+                $msi = $roots | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter 'WinProvision.Store-*.msi' -File -ErrorAction SilentlyContinue } | Select-Object -First 1;
+                if ($msi) {
+                    $p = Start-Process msiexec.exe -Wait -PassThru -ArgumentList @('/i', "`"$($msi.FullName)`"", '/qn');
+                    "msi exit code: $($p.ExitCode)";
+                }
+            }
             $exe = $roots | ForEach-Object { Join-Path $_ 'winprovision.exe' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1;
             if (-not $exe) { 'WinProvision was not found on this computer or on any drive.'; return }
             {{apply}}

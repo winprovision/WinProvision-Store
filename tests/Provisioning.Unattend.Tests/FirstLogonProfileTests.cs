@@ -17,14 +17,32 @@ public sealed class FirstLogonProfileTests
         Assert.DoesNotContain("--phase", snippet);
     }
 
-    /// <summary>A receita não pode pular HKLM nem pacotes sem escopo User: o FirstLogon roda elevado.</summary>
+    /// <summary>A receita não pode pular HKLM nem pacotes sem escopo User: o FirstLogon roda elevado, e perfis declarativos rodam sem --phase.</summary>
     [Fact]
-    public void SnippetWithoutSourceAppliesTheWholeRecipe()
+    public void SnippetWithoutSourceAppliesBothFormatsAndInstallsMsi()
     {
         var snippet = UnattendFirstLogonBuilder.BuildWinProvisionSnippet();
 
+        Assert.Contains("WinProvision.Store-*.msi", snippet);
+        Assert.Contains("msiexec.exe", snippet);
         Assert.Contains("apply $recipe --phase interactive --continue-on-error", snippet);
+        Assert.Contains("else { & $exe apply $recipe }", snippet);
         Assert.DoesNotContain("--phase first-logon", snippet);
+    }
+
+    [Fact]
+    public void ShowHiddenKeepsProtectedSystemFilesHidden()
+    {
+        var showHidden = new UnattendPlan { Appearance = new() { HiddenFiles = UnattendHiddenFiles.ShowHidden } };
+        var xmlHidden = UnattendXmlBuilder.Build(showHidden);
+
+        Assert.Contains("/v \"ShowSuperHidden\" /t REG_DWORD /d 0 /f;", xmlHidden);
+        Assert.Contains("/v \"Hidden\" /t REG_DWORD /d 1 /f;", xmlHidden);
+
+        var showAll = new UnattendPlan { Appearance = new() { HiddenFiles = UnattendHiddenFiles.ShowAll } };
+        var xmlAll = UnattendXmlBuilder.Build(showAll);
+
+        Assert.Contains("/v \"ShowSuperHidden\" /t REG_DWORD /d 1 /f;", xmlAll);
     }
 
     [Fact]
