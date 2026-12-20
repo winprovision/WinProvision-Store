@@ -387,6 +387,9 @@ public sealed class ProvisioningTests
             Assert.Null(rig.Registry.GetString(RegistryHive.LocalMachine, MachineSubKey, "AllowTelemetry"));
             Assert.Empty(rig.Runner.Calls); // Provisioned Appx is machine work: not repeated at first logon.
             Assert.Contains("não aplicável", result.Message);
+            Assert.Equal(OperationStatus.PartialSuccess, result.Status);
+            Assert.Contains("machine-telemetry", result.Message);
+            Assert.Contains("Microsoft.BingWeather_8wekyb3d8bbwe", result.Message);
         });
     }
 

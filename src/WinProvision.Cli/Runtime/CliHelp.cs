@@ -140,7 +140,7 @@ public static class CliHelp
           winprovision completion powershell          (autocompletar; no $PROFILE:
                        winprovision completion powershell | Out-String | Invoke-Expression)
 
-        Códigos de saída: 0 sucesso · 3010 sucesso com reinicialização · 1 falha · 2 sintaxe/argumento · 5 permissão · 130 cancelado.
+        Códigos de saída: 0 sucesso · 3010 sucesso com reinicialização · 1 falha · 2 sintaxe/argumento · 4 perfil aplicado em parte · 5 permissão · 130 cancelado.
 
         Fonte padrão de install/upgrade/uninstall sem --source: winget.
 

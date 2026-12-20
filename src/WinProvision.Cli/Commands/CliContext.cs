@@ -100,6 +100,7 @@ internal sealed class CliContext(CliServices services, TextWriter stdout, TextWr
     {
         ExitCodes.Success => "success",
         ExitCodes.RebootRequired => "needs_reboot",
+        ExitCodes.Partial => "partial",
         ExitCodes.AccessDenied => "requires_elevation",
         ExitCodes.Cancelled => "cancelled",
         _ => "failed",

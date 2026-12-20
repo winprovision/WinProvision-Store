@@ -34,17 +34,18 @@ internal sealed class ProfileCommands(CliContext context)
 
         var report = await services.Runner.RunAsync(loaded.Value, cli.Has("dry-run"), context.ProgressFor(cli), ct);
         var items = report.Steps
-            .Select(step => new CliItem("step", Source, step.Name, null, null, null, step.Status.ToString(),
+            .Select(step => new CliItem("step", Source, step.Name, null, null, null, step.Warning ? "Warning" : step.Status.ToString(),
                 $"{step.Message} ({step.DurationMs} ms)"))
             .ToList();
         var failures = report.Steps
             .Where(step => step.Status == ProvisioningStepStatus.Failed)
             .Select(step => new CliFailure(step.Name, nameof(OperationErrorCode.Unknown), step.Message))
             .ToList();
-        var exitCode = report.Succeeded ? ExitCodes.Success : ExitCodes.Failure;
+        var exitCode = !report.Succeeded ? ExitCodes.Failure : report.HasWarnings ? ExitCodes.Partial : ExitCodes.Success;
         var message = report.DryRun
             ? "Simulação concluída: nada foi alterado."
-            : report.Succeeded ? "Perfil aplicado." : "Perfil aplicado com falhas.";
+            : !report.Succeeded ? "Perfil aplicado com falhas."
+            : report.HasWarnings ? "Perfil aplicado PARCIALMENTE: veja as etapas com aviso." : "Perfil aplicado.";
         return context.Emit(cli, command, exitCode, CliContext.StatusFor(exitCode), message, items, failures);
     }
 

@@ -180,10 +180,15 @@ internal sealed class SystemCommands(CliContext context)
 
         var result = await services.Provisioning.ApplyAsync(
             parsed.Value, phase, resumeCommand, cli.Has("continue-on-error"), context.ProgressFor(cli), ct);
-        log?.Log(result.IsSuccess ? LogLevel.Info : LogLevel.Error, "apply",
+        var partial = result.Status == OperationStatus.PartialSuccess;
+        log?.Log(!result.IsSuccess ? LogLevel.Error : partial ? LogLevel.Warning : LogLevel.Info, "apply",
             $"Fim da fase {phase}: {StatusName(result.Status)} {result.Message}".TrimEnd());
 
-        return context.EmitOperation(cli, "apply", $"{phase} ({fullPath})", result);
+        // Itens pulados pela fase saem com código próprio e a lista deles, nunca como sucesso completo.
+        return partial
+            ? context.Emit(cli, "apply", ExitCodes.Partial, StatusName(result.Status),
+                $"apply PARCIAL: {phase} ({fullPath}). {result.Message}")
+            : context.EmitOperation(cli, "apply", $"{phase} ({fullPath})", result);
     }
 
     /// <summary>

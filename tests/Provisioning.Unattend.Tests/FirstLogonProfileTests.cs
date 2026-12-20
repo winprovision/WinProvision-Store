@@ -17,9 +17,15 @@ public sealed class FirstLogonProfileTests
         Assert.DoesNotContain("--phase", snippet);
     }
 
+    /// <summary>A receita não pode pular HKLM nem pacotes sem escopo User: o FirstLogon roda elevado.</summary>
     [Fact]
-    public void SnippetWithoutSourceKeepsRecipeDetection() =>
-        Assert.Contains("--phase first-logon", UnattendFirstLogonBuilder.BuildWinProvisionSnippet());
+    public void SnippetWithoutSourceAppliesTheWholeRecipe()
+    {
+        var snippet = UnattendFirstLogonBuilder.BuildWinProvisionSnippet();
+
+        Assert.Contains("apply $recipe --phase interactive --continue-on-error", snippet);
+        Assert.DoesNotContain("--phase first-logon", snippet);
+    }
 
     [Fact]
     public void LineBreaksAreRejected() =>

@@ -152,7 +152,7 @@ public sealed class ProvisioningRunner(
                 : result.Status == OperationStatus.NeedsReboot ? $"{description} (reinicialização necessária)." : $"{description}."
                 : $"{description}: {result.Message}";
             Add(steps, name, result.IsSuccess ? ProvisioningStepStatus.Applied : ProvisioningStepStatus.Failed,
-                message, watch.ElapsedMilliseconds);
+                message, watch.ElapsedMilliseconds, result.Status == OperationStatus.PartialSuccess);
             return result.IsSuccess;
         }
     }
@@ -161,9 +161,9 @@ public sealed class ProvisioningRunner(
         $"apps {theme.AppsMode}, sistema {theme.SystemMode}, destaque {theme.AccentColorHex ?? "inalterado"}, "
         + $"transparência {(theme.EnableTransparency is { } on ? on ? "ligada" : "desligada" : "inalterada")}";
 
-    private void Add(List<ProvisioningStep> steps, string name, ProvisioningStepStatus status, string message, long duration)
+    private void Add(List<ProvisioningStep> steps, string name, ProvisioningStepStatus status, string message, long duration, bool warning = false)
     {
-        steps.Add(new(name, status, message, duration));
-        _log.Write($"{name}: {status} - {message}");
+        steps.Add(new(name, status, message, duration) { Warning = warning });
+        _log.Write($"{name}: {status}{(warning ? " (aviso)" : string.Empty)} - {message}");
     }
 }

@@ -44,6 +44,19 @@ public sealed class RunnerTests
     }
 
     [Fact]
+    public async Task StepThatDidNotDoEverythingIsFlaggedAsWarning()
+    {
+        using var harness = new Harness();
+
+        // Não há settings.json do Terminal na pasta de teste.
+        var report = await harness.RunAsync("""{"schemaVersion":1,"terminalProfile":{"defaultProfile":"Cmd"}}""");
+
+        Assert.True(report.Succeeded);
+        Assert.True(report.HasWarnings);
+        Assert.True(report.Steps.Single(s => s.Name == "terminal").Warning);
+    }
+
+    [Fact]
     public async Task FailedWallpaperIsNotLocked()
     {
         using var harness = new Harness();

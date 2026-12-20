@@ -240,8 +240,8 @@ public sealed class ProvisioningOrchestrator(
             }
         }
 
-        if (routed.IgnoredCount > 0)
-            summary.Add($"{routed.IgnoredCount} item(ns) não aplicável(is) nesta fase.");
+        if (routed.Ignored.Count > 0)
+            summary.Add($"{routed.Ignored.Count} item(ns) PULADO(S), não aplicável(is) na fase {phase}: {string.Join(", ", routed.Ignored)}.");
 
         if (notExecuted > 0)
             summary.Add($"{notExecuted} item(ns) não executado(s) após a falha (use --continue-on-error para seguir).");
@@ -251,11 +251,15 @@ public sealed class ProvisioningOrchestrator(
             if (phase == ExecutionPhase.FirstLogon)
                 RemovePendingManifest();
 
-            return OperationResult.Ok(string.Join(" ", summary));
+            // Itens pulados não são sucesso completo: quem chama precisa enxergar.
+            return routed.Ignored.Count > 0
+                ? new OperationResult(OperationStatus.PartialSuccess, Message: string.Join(" ", summary))
+                : OperationResult.Ok(string.Join(" ", summary));
         }
 
         var first = failures[0];
-        var message = string.Join("; ", failures.Select(f => f.Message ?? f.ErrorCode.ToString()));
+        var message = string.Join("; ", failures.Select(f => f.Message ?? f.ErrorCode.ToString())
+            .Concat(summary.Where(line => line.Contains("item(ns)", StringComparison.Ordinal))));
         return OperationResult.Fail(first.ErrorCode, message, first.NativeExitCode);
     }
 
@@ -315,8 +319,8 @@ internal sealed record AppxRequest(AppxRemovalScope Scope, List<string> Packages
 
 internal sealed record OfficeRequest(OfficeDeploymentToolSource? Tool, OfficeDeploymentPlan Plan);
 
-/// <summary>Immediate work, the user-scoped remainder to defer, and how many items the phase cannot apply.</summary>
-internal sealed record RoutedProfile(ImmediateWork Immediate, ProvisioningProfile DeferredProfile, int IgnoredCount);
+/// <summary>Immediate work, the user-scoped remainder to defer, and which items the phase cannot apply.</summary>
+internal sealed record RoutedProfile(ImmediateWork Immediate, ProvisioningProfile DeferredProfile, List<string> Ignored);
 
 /// <summary>Pure phase routing: decides what runs now, what is deferred, and what is ignored. Performs no I/O.</summary>
 internal static class ProvisioningRouting
@@ -356,7 +360,7 @@ internal static class ProvisioningRouting
             if (ParseTweakScope(tweak.Scope) == TweakScope.User) user.Add(tweak); else machine.Add(tweak);
         }
 
-        var ignored = 0;
+        var ignored = new List<string>();
 
         // Tweaks: Interactive runs all, SetupComplete runs Machine and defers User, FirstLogon runs User and ignores Machine.
         var (tweaksNow, tweaksLater) = phase switch
@@ -366,7 +370,7 @@ internal static class ProvisioningRouting
             _ => (user, new List<ProfileTweak>())
         };
         if (phase == ExecutionPhase.FirstLogon)
-            ignored += machine.Count;
+            ignored.AddRange(machine.Select(t => t.Id));
 
         // Appx: the scope decides the phase. Provisioned runs as SYSTEM in SetupComplete; CurrentUser needs the user session.
         ProfileAppxCleanup? appxNowSource = null;
@@ -383,7 +387,7 @@ internal static class ProvisioningRouting
                     if (provisioned) appxNowSource = appx; else appxLaterSource = appx;
                     break;
                 default: // FirstLogon
-                    if (provisioned) ignored += appx.Packages.Count; else appxNowSource = appx;
+                    if (provisioned) ignored.AddRange(appx.Packages); else appxNowSource = appx;
                     break;
             }
         }
@@ -406,7 +410,7 @@ internal static class ProvisioningRouting
                     if (userContext) packagesLater.Add(package); else packagesNow.Add(item);
                     break;
                 default: // FirstLogon
-                    if (userContext) packagesNow.Add(item); else ignored++;
+                    if (userContext) packagesNow.Add(item); else ignored.Add(package.Id);
                     break;
             }
         }
@@ -418,7 +422,7 @@ internal static class ProvisioningRouting
             if (phase is ExecutionPhase.SetupComplete or ExecutionPhase.Interactive)
                 officeNow = ToOfficeRequest(office);
             else
-                ignored++;
+                ignored.Add("Office");
         }
 
         var immediate = new ImmediateWork(

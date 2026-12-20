@@ -6,6 +6,12 @@ using WinProvision.Contracts.Providers;
 using WinProvision.Core.Elevation;
 using WinProvision.Core.Tools;
 using WinProvision.Orchestration;
+using WinProvision.Core.Process;
+using WinProvision.Core.Storage;
+using WinProvision.Providers.Provisioning.AppxCleanup;
+using WinProvision.Providers.Provisioning.Office;
+using WinProvision.Providers.Provisioning.Orchestrator;
+using WinProvision.Providers.Provisioning.SystemTweaks;
 using Xunit;
 
 namespace WinProvision.Cli.Tests;
@@ -249,7 +255,39 @@ public sealed class CliRunnerTests
         }
     }
 
-    private static Harness Build(params IPackageProvider[] providers)
+    /// <summary>A fase first-logon ignora itens de máquina: isso não pode sair como sucesso completo.</summary>
+    [Fact]
+    public async Task ApplyWithSkippedItemsReportsPartial()
+    {
+        var profile = Path.Combine(Path.GetTempPath(), $"wp-cli-{Guid.NewGuid():N}.json");
+        await File.WriteAllTextAsync(profile,
+            """{"schemaVersion":1,"tweaks":[{"id":"hklm-item","scope":"Machine","subKey":"SOFTWARE\\WinProvisionTest","valueName":"V","value":1}]}""");
+        try
+        {
+            var registry = new WindowsRegistryService();
+            var processes = new ProcessRunner();
+            var provisioning = new ProvisioningOrchestrator(
+                new SystemTweakEngine(registry),
+                new AppxCleanupService(processes),
+                new OfficeInstaller(new NoDownloads(), processes, Path.GetTempPath()),
+                registry);
+            var harness = Build(provisioning, new FakeProvider("winget", []));
+
+            var code = await harness.Runner.RunAsync(["apply", profile, "--phase", "first-logon"]);
+
+            Assert.Equal(ExitCodes.Partial, code);
+            Assert.Contains("PARCIAL", harness.Error.ToString());
+            Assert.Contains("hklm-item", harness.Error.ToString());
+        }
+        finally
+        {
+            File.Delete(profile);
+        }
+    }
+
+    private static Harness Build(params IPackageProvider[] providers) => Build(null, providers);
+
+    private static Harness Build(ProvisioningOrchestrator? provisioning, params IPackageProvider[] providers)
     {
         var registry = new ProviderRegistry();
         foreach (var provider in providers)
@@ -261,7 +299,7 @@ public sealed class CliRunnerTests
             registry,
             orchestrator,
             new FakeEngines(),
-            Provisioning: null,
+            Provisioning: provisioning,
             Environment: new ExecutionEnvironment(),
             ToolsRoot: toolsRoot,
             Tools: new ToolRegistry(toolsRoot, "win-x64"),
@@ -274,6 +312,13 @@ public sealed class CliRunnerTests
     }
 
     private sealed record Harness(CliRunner Runner, StringWriter Output, StringWriter Error);
+
+    private sealed class NoDownloads : WinProvision.Contracts.Download.IDownloadService
+    {
+        public Task<OperationResult> DownloadAsync(WinProvision.Contracts.Download.DownloadRequest request,
+            IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
 
     private sealed class FakeEngines : ICliEngines
     {

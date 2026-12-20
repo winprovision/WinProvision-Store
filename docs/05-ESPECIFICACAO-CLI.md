@@ -64,6 +64,7 @@ winprovision office export-xml --product <id> --out <arquivo.xml> [...]
 | `3010` | Sucesso, porém reinicialização do Windows é necessária (`ERROR_SUCCESS_REBOOT_REQUIRED`). | MSI / Windows Setup |
 | `1` | Falha operacional em pacote ou tarefa (detalhe exato e `HRESULT` `0x8A1500XX` emitidos no log e em `--json`). | CLI padrão |
 | `2` | Erro de sintaxe, argumento inválido ou arquivo de perfil malformado. | CLI padrão |
+| `4` | `apply` parcial: nada falhou, mas houve item pulado pela fase ou etapa com aviso (`status: partial`). | CLI padrão |
 | `5` | Permissão insuficiente (operação exige Administrador e elevação automática foi negada/desativada). | Win32 `ERROR_ACCESS_DENIED` |
 | `130` | Operação cancelada pelo usuário (`Ctrl+C`). | Convenção CLI |
 

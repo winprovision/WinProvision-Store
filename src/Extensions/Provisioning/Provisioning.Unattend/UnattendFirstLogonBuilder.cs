@@ -10,6 +10,8 @@ public static class UnattendFirstLogonBuilder
     /// <summary>
     /// Procura <c>winprovision.exe</c> na instalação padrão ou na pasta <c>WinProvision\</c> de qualquer unidade
     /// (pendrive/ISO). Com um <c>winprovision-profile.json</c> ao lado aplica o perfil; sem ele prepara os motores.
+    /// A receita usa a fase <c>interactive</c>: o FirstLogonCommands roda elevado, então ajustes de máquina e pacotes
+    /// sem escopo <c>User</c> também valem. <c>first-logon</c> serve só à retomada do que o SetupComplete adiou.
     /// </summary>
     /// <param name="profileSource">
     /// Perfil declarativo a aplicar com <c>winprovision apply</c>: caminho (relativo à pasta do executável ou absoluto),
@@ -20,7 +22,7 @@ public static class UnattendFirstLogonBuilder
         var apply = profileSource is null
             ? """
               $recipe = Join-Path (Split-Path -Parent $exe) 'winprovision-profile.json';
-                  if (Test-Path -LiteralPath $recipe) { & $exe apply $recipe --phase first-logon --continue-on-error }
+                  if (Test-Path -LiteralPath $recipe) { & $exe apply $recipe --phase interactive --continue-on-error }
                   else { & $exe bootstrap }
               """
             : $"& $exe apply {SourceArgument(profileSource)}";
