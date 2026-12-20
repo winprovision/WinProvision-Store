@@ -101,6 +101,10 @@ public sealed class TaskbarApplier(
                         cancellationToken).ConfigureAwait(false);
                     if (run.ExitCode == 0 && !run.TimedOut)
                         return OperationResult.Ok();
+
+                    return new OperationResult(
+                        OperationStatus.PartialSuccess,
+                        Message: "Widgets protegido pelo Windows nesta compilação; desative pelo autounattend.xml ou nas Configurações da barra de tarefas.");
                 }
             }
 

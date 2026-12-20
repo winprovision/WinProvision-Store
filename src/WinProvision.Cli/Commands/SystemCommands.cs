@@ -470,7 +470,7 @@ internal sealed class SystemCommands(CliContext context)
         try
         {
             Directory.CreateDirectory(services.LogDirectory);
-            var limits = (await services.Settings.LoadAsync()).Value?.Logs ?? new LogSettings();
+            var limits = services.Settings is null ? new LogSettings() : (await services.Settings.LoadAsync()).Value?.Logs ?? new LogSettings();
             return new BoundedFileLogger(Path.Combine(services.LogDirectory, $"{name}.log"),
                 limits.MaxMegabytes * 1024L * 1024, limits.BackupCount);
         }

@@ -120,4 +120,21 @@ public sealed class TaskbarTests
         Assert.Equal(0, elevation.Requests);
         Assert.Empty(processes.Runs);
     }
+
+    [Fact]
+    public async Task ProtectedWidgetsValueExplainsUcpdWhenElevatedWriteIsBlocked()
+    {
+        var registry = new FakeRegistry { DenyValue = "TaskbarDa", DenyHive = RegistryHive.LocalMachine };
+        var desktop = new FakeDesktop();
+        var processes = new FakeProcesses { ExitCode = 1 };
+        var elevation = new FakeElevation();
+
+        var result = await new TaskbarApplier(registry, desktop, processes, elevation).ApplyAsync(All);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(OperationStatus.PartialSuccess, result.Status);
+        Assert.Contains("autounattend.xml", result.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(1, elevation.Requests);
+        Assert.Single(processes.Runs);
+    }
 }
