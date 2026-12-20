@@ -9,7 +9,7 @@ namespace Provisioning.Profile.Tests;
 internal sealed class FakeEnvironment : IEnvironmentStore
 {
     public Dictionary<string, string> Values { get; } = new(StringComparer.OrdinalIgnoreCase);
-    public string? Get(string name, EnvironmentScope scope) => Values.GetValueOrDefault($"{scope}:{name}");
+    public string? Read(string name, EnvironmentScope scope) => Values.GetValueOrDefault($"{scope}:{name}");
     public void SetUser(string name, string value) => Values[$"User:{name}"] = value;
 }
 

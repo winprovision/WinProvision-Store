@@ -110,6 +110,7 @@ public sealed partial class ProvisioningViewModel
         _dnsPrimary = SystemSettings?.DnsPrimary ?? "";
         _dnsSecondary = SystemSettings?.DnsSecondary ?? "";
         RaiseGeneral();
+        ShowAdvanced();
     }
 
     private void SaveDns()

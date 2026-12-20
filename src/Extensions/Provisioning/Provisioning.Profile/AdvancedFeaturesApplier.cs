@@ -12,14 +12,14 @@ namespace WinProvision.Providers.Provisioning.Profile;
 /// <summary>Variáveis de ambiente do usuário atual e da máquina.</summary>
 public interface IEnvironmentStore
 {
-    string? Get(string name, EnvironmentScope scope);
+    string? Read(string name, EnvironmentScope scope);
 
     void SetUser(string name, string value);
 }
 
 public sealed class WindowsEnvironmentStore : IEnvironmentStore
 {
-    public string? Get(string name, EnvironmentScope scope) => Environment.GetEnvironmentVariable(name,
+    public string? Read(string name, EnvironmentScope scope) => Environment.GetEnvironmentVariable(name,
         scope == EnvironmentScope.Machine ? EnvironmentVariableTarget.Machine : EnvironmentVariableTarget.User);
 
     public void SetUser(string name, string value) =>
@@ -49,7 +49,7 @@ public sealed class AdvancedFeaturesApplier(
         ArgumentNullException.ThrowIfNull(item);
         var (name, value) = (item.Name!, item.Value!);
         // Já está como o perfil pede: não incomodar com o pedido de administrador.
-        if (_environment.Get(name, item.Scope) == value)
+        if (_environment.Read(name, item.Scope) == value)
             return OperationResult.Ok();
 
         if (item.Scope == EnvironmentScope.User)
