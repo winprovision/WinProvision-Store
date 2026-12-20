@@ -14,8 +14,9 @@ public static class UnattendFirstLogonBuilder
     /// sem escopo <c>User</c> também valem. <c>first-logon</c> serve só à retomada do que o SetupComplete adiou.
     /// </summary>
     /// <param name="profileSource">
-    /// Perfil declarativo a aplicar com <c>winprovision apply</c>: caminho (relativo à pasta do executável ou absoluto),
-    /// <c>gist:ID</c> ou URL do Gist. Nulo mantém a detecção do <c>winprovision-profile.json</c>.
+    /// Perfil declarativo a aplicar com <c>winprovision apply</c>: caminho (relativo à pasta do executável ou absoluto)
+    /// ou fonte de perfil configurada. Nulo mantém a detecção automática do <c>winprovision-profile.json</c> e do MSI
+    /// <c>WinProvision.Store-*.msi</c>.
     /// </param>
     public static string BuildWinProvisionSnippet(string? profileSource = null)
     {

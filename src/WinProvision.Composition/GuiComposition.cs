@@ -233,8 +233,15 @@ public static class GuiComposition
         var engines = new EngineManagement(registry, winGet, store, chocolatey, windowsPowerShell, powerShell7);
 
         // ODT: localizado em disco ou instalado pelo mesmo caminho de pacotes dos perfis.
-        var packageApplier = new ProfilePackageApplier(packages,
-            (progress, ct) => winGet.Value.ProvisionAsync(progress, ct));
+        var packageApplier = new ProfilePackageApplier(
+            packages,
+            new Dictionary<string, Func<IProgress<OperationProgress>?, CancellationToken, Task<OperationResult>>>(StringComparer.OrdinalIgnoreCase)
+            {
+                [ProviderIds.WinGet] = (progress, ct) => winGet.Value.ProvisionAsync(progress, ct),
+                [ProviderIds.Chocolatey] = (progress, ct) => chocolatey.Value.ProvisionAsync(progress, ct),
+                [ProviderIds.MicrosoftStore] = (progress, ct) => store.Value.ProvisionAsync(progress, ct),
+            },
+            checkNetwork: _ => Task.FromResult(System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable()));
         // Sem escopo: o pacote do ODT não declara um, e "--scope machine" não acha instalador.
         var odt = new OdtProvisioner(
             (progress, ct) => packageApplier.InstallAsync(
