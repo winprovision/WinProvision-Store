@@ -198,7 +198,11 @@ public sealed class ChocolateyBootstrap : IEngineBootstrap
         var run = await _client.RunProcessAsync(
             PowerShellPath,
             ["-NoLogo", "-NoProfile", "-NonInteractive", "-OutputFormat", "Text", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
-            line => progress?.Report(new OperationProgress(ProgressStage, Message: line)),
+            line =>
+            {
+                if (!IsSerializedPowerShellStream(line))
+                    progress?.Report(new OperationProgress(ProgressStage, Message: line));
+            },
             environment,
             ChocolateyClient.InstallTimeout,
             cancellationToken).ConfigureAwait(false);
@@ -219,6 +223,10 @@ public sealed class ChocolateyBootstrap : IEngineBootstrap
             $"Chocolatey continua indisponível após a instalação{code}.",
             run.Value.Succeeded ? null : run.Value.ExitCode);
     }
+
+    /// <summary>O instalador do Chocolatey escreve avisos pelo fluxo de informação, que o PowerShell serializa em CLIXML no stderr redirecionado.</summary>
+    public static bool IsSerializedPowerShellStream(string line) =>
+        line.StartsWith("#< CLIXML", StringComparison.Ordinal) || line.StartsWith("<Objs ", StringComparison.Ordinal);
 
     private static string PowerShellPath =>
         Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
