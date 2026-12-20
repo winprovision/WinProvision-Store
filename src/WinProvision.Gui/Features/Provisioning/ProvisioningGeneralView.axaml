@@ -1,0 +1,108 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:c="using:WinProvision.Gui.Shared.Controls"
+             xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
+             x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningGeneralView"
+             x:DataType="vm:ProvisioningViewModel">
+  <!-- O schema do perfil ainda não tem estes ajustes: ficam visíveis, desligados e marcados como "Em breve". -->
+  <StackPanel Spacing="16">
+    <Border Classes="pv-card">
+      <StackPanel Spacing="10">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock Classes="pv-title" Text="{t:Translate Environment and Explorer}"/>
+          <c:StatusBadge Text="{t:Translate Coming soon}" Severity="Info" ShowGlyph="False"/>
+        </StackPanel>
+        <WrapPanel IsEnabled="False">
+          <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{t:Translate Show file extensions}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+              <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"/>
+            </Grid>
+          </Border>
+          <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{t:Translate Show hidden files and folders}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+              <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"/>
+            </Grid>
+          </Border>
+          <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{t:Translate Open File Explorer to This PC}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+              <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"/>
+            </Grid>
+          </Border>
+          <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{t:Translate Power plan}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+              <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"/>
+            </Grid>
+          </Border>
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+    <Border Classes="pv-card">
+      <StackPanel Spacing="10">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock Classes="pv-title" Text="{t:Translate Network and system}"/>
+          <c:StatusBadge Text="{t:Translate Coming soon}" Severity="Info" ShowGlyph="False"/>
+        </StackPanel>
+        <WrapPanel IsEnabled="False">
+          <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{t:Translate Default DNS}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+              <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"/>
+            </Grid>
+          </Border>
+          <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{t:Translate Enable long paths}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+              <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"/>
+            </Grid>
+          </Border>
+          <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{t:Translate Allow PowerShell scripts (RemoteSigned)}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+              <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"/>
+            </Grid>
+          </Border>
+        </WrapPanel>
+        <TextBlock Classes="pv-hint" Text="{t:Translate OOBE; telemetry and classic menu settings belong in autounattend.xml.}"/>
+      </StackPanel>
+    </Border>
+    <Border Classes="pv-card">
+      <StackPanel Spacing="10">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock Classes="pv-title" Text="{t:Translate Advanced features}"/>
+          <c:StatusBadge Text="{t:Translate Coming soon}" Severity="Info" ShowGlyph="False"/>
+        </StackPanel>
+        <WrapPanel IsEnabled="False">
+          <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{t:Translate Windows Terminal profile}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+              <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"/>
+            </Grid>
+          </Border>
+          <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{t:Translate Custom environment variables}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+              <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"/>
+            </Grid>
+          </Border>
+          <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{t:Translate Default file associations}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+              <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"/>
+            </Grid>
+          </Border>
+          <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{t:Translate Network drive mapping}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+              <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"/>
+            </Grid>
+          </Border>
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

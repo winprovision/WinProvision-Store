@@ -17,7 +17,7 @@ public sealed class ProvisioningPageTests : IDisposable
             _applied.Add(profile);
             return Task.FromResult(new ProvisioningReport(false, [new("validation", ProvisioningStepStatus.Applied, "ok", 0)]));
         },
-        _gist, _directory)
+        _gist, _directory, new ProvisioningLog(Path.Combine(_directory, "provisioning.log")))
     {
         Confirm = (_, _, _) => Task.FromResult(true),
     };
@@ -143,6 +143,44 @@ public sealed class ProvisioningPageTests : IDisposable
 
         vm.AddImage(new WallpaperItem { RemoteRef = "invalida" });
         Assert.Equal(2, vm.Thumbs.Count);
+    }
+
+    [Fact]
+    public void DisabledPackagesLeaveTheProfileButAreRemembered()
+    {
+        var vm = Create();
+        var total = vm.SelectedProfile.Profile.Packages.Count;
+
+        vm.Apps[0].Toggle.Execute(null);
+
+        var reopened = Create();
+        Assert.Equal(total - 1, reopened.SelectedProfile.Profile.Packages.Count);
+        Assert.Equal(total, reopened.Apps.Count);
+        Assert.Single(reopened.Apps, app => !app.IsEnabled);
+
+        reopened.AddPackage(new ProfilePackage { Provider = "choco", Id = "--force" });
+        Assert.Equal(total, reopened.Apps.Count);
+    }
+
+    [Fact]
+    public void HistoryComesFromTheProvisioningLog()
+    {
+        var log = new ProvisioningLog(Path.Combine(_directory, "provisioning.log"));
+        log.Write("Início: Antigo.");
+        log.Write("validation: Applied - perfil válido.");
+        log.Write("Fim.");
+        log.Write("Início: Com falha.");
+        log.Write("package:winget:X: Failed - instalar X: erro");
+        log.Write("Fim.");
+
+        var vm = Create();
+
+        Assert.Equal(["Com falha", "Antigo"], vm.Runs.Select(run => run.Title));
+        Assert.Contains("Failed", vm.RunLog);
+        vm.ShowsCompletedRuns = true;
+        Assert.Equal("Antigo", Assert.Single(vm.Runs).Title);
+        vm.ShowsAlertRuns = true;
+        Assert.Equal("Com falha", Assert.Single(vm.Runs).Title);
     }
 
     private sealed class FakeGist : IProfileGitHubClient

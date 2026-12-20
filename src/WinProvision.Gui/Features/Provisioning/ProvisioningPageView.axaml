@@ -104,6 +104,9 @@
         <Panel Margin="0,0,14,0" IsEnabled="{Binding !IsBusy}">
           <vm:ProvisioningProfilesView IsVisible="{Binding IsProfilesTab}"/>
           <vm:ProvisioningAppearanceView IsVisible="{Binding IsAppearanceTab}"/>
+          <vm:ProvisioningGeneralView IsVisible="{Binding IsGeneralTab}"/>
+          <vm:ProvisioningAppsView IsVisible="{Binding IsAppsTab}"/>
+          <vm:ProvisioningHistoryView IsVisible="{Binding IsHistoryTab}"/>
         </Panel>
       </ScrollViewer>
 

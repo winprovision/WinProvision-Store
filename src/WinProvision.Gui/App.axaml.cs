@@ -395,6 +395,9 @@ public partial class App : Application
                 viewModel.Navigate(NavKeys.Unattend);
             };
 
+            provisioningModel.OpenOffice = () => viewModel.Navigate(NavKeys.Office);
+            provisioningModel.OpenScripts = () => viewModel.Navigate(NavKeys.Unattend);
+
             var window = new MainWindow(
                 discover,
                 updates,

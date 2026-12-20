@@ -13,6 +13,9 @@ public sealed class ProvisioningLog(params string[] candidates)
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "WinProvision", "provisioning.log"),
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "Logs", "provisioning.log"));
 
+    /// <summary>Destinos possíveis; o histórico lê os que existirem.</summary>
+    public IReadOnlyList<string> Paths => candidates;
+
     public void Write(string message)
     {
         var line = string.Create(CultureInfo.InvariantCulture,

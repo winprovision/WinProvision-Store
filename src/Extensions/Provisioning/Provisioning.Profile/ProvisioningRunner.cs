@@ -26,12 +26,13 @@ public sealed class ProvisioningRunner(
         ArgumentNullException.ThrowIfNull(loaded);
         var profile = loaded.Profile;
         var steps = new List<ProvisioningStep>();
-        _log.Write($"Início{(dryRun ? " (dry-run)" : string.Empty)}: {profile.Metadata?.Name ?? "perfil sem nome"}.");
+        _log.Write($"{ProvisioningHistory.Start}{(dryRun ? " (dry-run)" : string.Empty)}: {profile.Metadata?.Name ?? "perfil sem nome"}.");
 
         var errors = ProvisioningProfileValidator.Validate(profile);
         if (errors.Count > 0)
         {
             Add(steps, "validation", ProvisioningStepStatus.Failed, string.Join(" ", errors), 0);
+            _log.Write(ProvisioningHistory.End);
             return new ProvisioningReport(dryRun, steps);
         }
 
@@ -76,6 +77,8 @@ public sealed class ProvisioningRunner(
             await StepAsync($"package:{package.Provider}:{package.Id}", $"instalar {package.DisplayName ?? package.Id}",
                 () => packages.InstallAsync(item, progress, cancellationToken));
         }
+
+        _log.Write(ProvisioningHistory.End);
 
         return new ProvisioningReport(dryRun, steps);
 

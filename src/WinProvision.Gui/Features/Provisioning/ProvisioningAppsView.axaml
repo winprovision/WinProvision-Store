@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:c="using:WinProvision.Gui.Shared.Controls"
+             xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
+             x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningAppsView"
+             x:DataType="vm:ProvisioningViewModel">
+  <StackPanel Spacing="16">
+    <Border Classes="pv-card">
+      <StackPanel Spacing="12">
+        <Grid ColumnDefinitions="*,200,Auto,Auto" ColumnSpacing="10">
+          <TextBlock Classes="pv-title" Text="{t:Translate Profile packages}"/>
+          <TextBox Grid.Column="1" Text="{Binding PackageFilter}" PlaceholderText="{t:Translate Filter packages...}"/>
+          <TextBlock Grid.Column="2" Text="{Binding SelectedCount}" VerticalAlignment="Center" Foreground="#4CC2FF"/>
+          <Button Grid.Column="3" Content="{t:Translate + Add package}" Command="{Binding AddPackageCommand}"/>
+        </Grid>
+        <ItemsControl ItemsSource="{Binding Apps}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel/>
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:AppCard">
+              <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
+                <Border.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="{t:Translate Remove}" Command="{Binding Remove}"/>
+                  </ContextMenu>
+                </Border.ContextMenu>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                  <c:ProviderIcon ProviderId="{Binding ProviderIconId}" Width="28" Height="28" VerticalAlignment="Center"/>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Classes="pv-hint" Text="{Binding Id}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                    <TextBlock Classes="pv-hint" Text="{Binding Provider}"/>
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="2" IsChecked="{Binding IsEnabled, Mode=OneWay}" Command="{Binding Toggle}"
+                                OnContent="" OffContent="" MinWidth="0"/>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="pv-card">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="pv-title" Text="{t:Translate Linked modules}"/>
+        <WrapPanel>
+          <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
+            <StackPanel Spacing="8">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{t:Translate Microsoft Office (ODT)}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <c:StatusBadge Text="{t:Translate Coming soon}" Severity="Info" ShowGlyph="False"/>
+              </StackPanel>
+              <TextBlock Classes="pv-hint" Text="{t:Translate Office is installed from the Office page.}"/>
+              <Button Content="{t:Translate Configure}" Command="{Binding ConfigureOfficeCommand}" HorizontalAlignment="Right"/>
+            </StackPanel>
+          </Border>
+          <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
+            <StackPanel Spacing="8">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{t:Translate Post-install scripts}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <c:StatusBadge Text="{t:Translate Coming soon}" Severity="Info" ShowGlyph="False"/>
+              </StackPanel>
+              <TextBlock Classes="pv-hint" Text="{t:Translate Scripts run at FirstLogon from autounattend.xml.}"/>
+              <Button Content="{t:Translate Edit scripts}" Command="{Binding EditScriptsCommand}" HorizontalAlignment="Right"/>
+            </StackPanel>
+          </Border>
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

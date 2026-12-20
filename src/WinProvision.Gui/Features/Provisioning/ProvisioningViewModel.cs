@@ -29,11 +29,13 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     private readonly ProfileApply _apply;
     private readonly IProfileGitHubClient _gitHub;
     private readonly ProvisioningLibrary _library;
+    private readonly ProvisioningLog _log;
     private bool _showing;
     private string _search = "";
 
-    public ProvisioningViewModel(ProfileApply apply, IProfileGitHubClient gitHub, string profilesDirectory)
+    public ProvisioningViewModel(ProfileApply apply, IProfileGitHubClient gitHub, string profilesDirectory, ProvisioningLog? log = null)
     {
+        _log = log ?? ProvisioningLog.Default;
         _apply = apply ?? throw new ArgumentNullException(nameof(apply));
         _gitHub = gitHub ?? throw new ArgumentNullException(nameof(gitHub));
         _library = new ProvisioningLibrary(profilesDirectory);
@@ -45,6 +47,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         if (_library.Unreadable > 0)
             StatusMessage = string.Format(Localizer.T("{0} file(s) in the profiles folder could not be read and were left untouched."), _library.Unreadable);
         Show();
+        ShowHistory();
     }
 
     /// <summary>Confirmação antes de alterar o sistema ou publicar: título, texto e rótulo.</summary>
@@ -86,6 +89,10 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
 
     partial void OnTabIndexChanged(int value)
     {
+        // Outra execução (CLI, FirstLogon) pode ter acontecido desde a última leitura.
+        if (value == 4)
+            ShowHistory();
+
         OnPropertyChanged(nameof(IsProfilesTab));
         OnPropertyChanged(nameof(IsAppearanceTab));
         OnPropertyChanged(nameof(IsGeneralTab));

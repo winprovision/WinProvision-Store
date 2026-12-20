@@ -3,6 +3,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using WinProvision.Gui.Shared.Dialogs;
 using WinProvision.Platform.Localization;
+using WinProvision.Providers.Provisioning.Profile;
 
 namespace WinProvision.Gui.Features.Provisioning;
 
@@ -21,6 +22,7 @@ public sealed partial class ProvisioningPageView : UserControl
             model.Prompt = PromptAsync;
             model.PickOpen = PickOpenAsync;
             model.PickSave = PickSaveAsync;
+            model.PickPackage = PickPackageAsync;
             model.CopyText = async text =>
             {
                 if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
@@ -42,6 +44,30 @@ public sealed partial class ProvisioningPageView : UserControl
             var body = new StackPanel { Spacing = 6, Children = { new TextBlock { Text = label }, box } };
             return ModalDialog.Confirmation(body,
                 ModalDialog.Button("OK", () => close(box.Text), accent: true),
+                ModalDialog.Button(Localizer.T("Cancel"), () => close(null)));
+        }, ModalDialog.ConfirmationWidth);
+
+    private Task<ProfilePackage?> PickPackageAsync() =>
+        ModalDialog.ShowAsync<ProfilePackage?>(this, Localizer.T("Add package"), close =>
+        {
+            var provider = new ComboBox
+            {
+                ItemsSource = new[] { "WinGet", "Chocolatey", "Store" },
+                SelectedIndex = 0,
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            };
+            var id = new TextBox { PlaceholderText = Localizer.T("Package identifier") };
+            var name = new TextBox { PlaceholderText = Localizer.T("Display name (optional)") };
+            ModalDialog.FocusWhenShown(id);
+            var body = new StackPanel { Spacing = 8, Children = { provider, id, name } };
+            void Add() => close(new ProfilePackage
+            {
+                Provider = ((string)provider.SelectedItem!).ToLowerInvariant(),
+                Id = id.Text?.Trim() ?? "",
+                DisplayName = string.IsNullOrWhiteSpace(name.Text) ? null : name.Text.Trim(),
+            });
+            return ModalDialog.Confirmation(body,
+                ModalDialog.Button(Localizer.T("Add"), Add, accent: true),
                 ModalDialog.Button(Localizer.T("Cancel"), () => close(null)));
         }, ModalDialog.ConfirmationWidth);
 
