@@ -48,6 +48,7 @@ using WinProvision.Providers.MicrosoftStore.Orchestrator;
 using WinProvision.Providers.Provisioning.AppxCleanup;
 using WinProvision.Providers.Provisioning.Office;
 using WinProvision.Providers.Provisioning.Orchestrator;
+using WinProvision.Providers.Provisioning.Profile;
 using WinProvision.Providers.Provisioning.SystemTweaks;
 using WinProvision.Providers.PowerShell.Interop;
 using WinProvision.Providers.PowerShell.Bootstrap;
@@ -101,7 +102,9 @@ public sealed record GuiServices(
     ISecureSettingsStore Secrets,
     IGitHubAuthService GitHubAuth,
     IGitHubSessionStore GitHubSessions,
-    IGistBackupService GistBackups);
+    IGistBackupService GistBackups,
+    ProvisioningRunner ProfileRunner,
+    IProfileGitHubClient ProfileGitHub);
 
 /// <summary>
 /// Raiz de composição da GUI. Espelha <c>CliComposition</c>: cada motor é criado sob demanda (<see cref="Lazy{T}"/>), e o
@@ -300,6 +303,8 @@ public static class GuiComposition
             typeof(GuiComposition).Assembly.GetName().Version ?? new Version(0, 0, 0),
             Path.Combine(userData, "update"));
 
+        var desktop = new WindowsDesktopShell();
+
         return new GuiServices(
             packages,
             engines,
@@ -333,7 +338,14 @@ public static class GuiComposition
             secrets,
             gitHubAuth,
             gitHubSessions,
-            gistBackups);
+            gistBackups,
+            // Perfis declarativos (BLOCO-265): os mesmos aplicadores da CLI.
+            new ProvisioningRunner(
+                new ThemeApplier(registryService, desktop),
+                new WallpaperApplier(registryService, desktop),
+                new WallpaperLockPolicy(registryService),
+                packageApplier),
+            new GitHubProfileClient(backupHttp, gitHubAuth));
     }
 
     /// <summary>"Executar agora": a tarefa roda no processo da CLI, o mesmo que o agendador dispara.</summary>

@@ -206,13 +206,13 @@ public partial class App : Application
                 viewModel.Item(NavKeys.Bundles).ShowDot = bundlesService.HasUnsavedChanges);
 
             // Provisionamento, Gerenciadores, LAN e Logs (BLOCO-35), sempre sobre os serviços compostos.
-            var provisioningModel = new ProvisioningViewModel((profile, phase, ct) =>
-                services.Provisioning.ApplyAsync(profile, phase, cancellationToken: ct),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "Profiles"),
-                Environment.GetEnvironmentVariable("WINPROVISION_ODT_URL") is { Length: > 0 } odtUrl
-                    && Environment.GetEnvironmentVariable("WINPROVISION_ODT_SHA256") is { Length: > 0 } odtHash
-                    ? new WinProvision.Providers.Provisioning.Orchestrator.ProfileOffice("O365ProPlusRetail", odtUrl, odtHash)
-                    : null);
+            var provisioningModel = new ProvisioningViewModel(
+                (profile, progress, ct) => services.ProfileRunner.RunAsync(profile, dryRun: false, progress, ct),
+                services.ProfileGitHub,
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "ProvisioningProfiles"))
+            {
+                GoBack = () => viewModel.NavigateBackCommand.Execute(null),
+            };
             var managersModel = new ManagersViewModel(services.Engines, orchestrator, services.Settings);
             var lanModel = new LanViewModel(
                 services.Lan,
@@ -389,12 +389,18 @@ public partial class App : Application
             _ = accountModel.RefreshAsync();
             settingsView.AccountRequested += () => viewModel.Navigate(NavKeys.Account);
 
+            provisioningModel.SendToUnattend = source =>
+            {
+                unattendView.Model.InsertWinProvision(source);
+                viewModel.Navigate(NavKeys.Unattend);
+            };
+
             var window = new MainWindow(
                 discover,
                 updates,
                 installed,
                 bundles,
-                new ProvisioningView { DataContext = provisioningModel },
+                new ProvisioningPageView { DataContext = provisioningModel },
                 managersView,
                 new LanView { DataContext = lanModel },
                 new LogsView { DataContext = logsModel },

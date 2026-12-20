@@ -118,6 +118,7 @@ public abstract partial class ExtensionPageViewModelBase : ObservableObject
     public ISearchBoxPage Search => _search ??= new PageSearch(SearchPlaceholder, query =>
     {
         _query = query;
+        OnQueryChanged(query);
         ApplyFilter();
     });
 
@@ -146,6 +147,9 @@ public abstract partial class ExtensionPageViewModelBase : ObservableObject
     protected virtual void OnCurrentSelected(ExtensionItemViewModel item) { }
 
     protected virtual void OnFilterChanged() { }
+
+    /// <summary>Para páginas que filtram mais do que os cartões.</summary>
+    protected virtual void OnQueryChanged(string query) { }
 
     protected void AddFilters(params ExtensionFilterTab[] tabs)
     {

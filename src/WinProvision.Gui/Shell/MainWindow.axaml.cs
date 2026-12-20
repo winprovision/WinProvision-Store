@@ -49,7 +49,7 @@ public partial class MainWindow : Window
         UpdatesSoftwarePage updatesPage,
         InstalledSoftwarePage installedPage,
         BundlesSoftwarePage bundlesPage,
-        ProvisioningView provisioningPage,
+        ProvisioningPageView provisioningPage,
         ManagersView managersPage,
         LanView lanPage,
         LogsView logsPage,

@@ -43,6 +43,7 @@
         <!-- Tipos da extensão Agent Skills; a composição cria os serviços. -->
         <ProjectReference Include="..\Extensions\Extensions.AgentSkills\Extensions.AgentSkills.csproj" />
     <ProjectReference Include="..\Extensions\Provisioning\Provisioning.Unattend\Provisioning.Unattend.csproj" />
+    <ProjectReference Include="..\Extensions\Provisioning\Provisioning.Profile\Provisioning.Profile.csproj" />
         <ProjectReference Include="..\Platform\Platform.Icons\Platform.Icons.csproj" />
         <ProjectReference Include="..\Platform\Platform.InstallOptions\Platform.InstallOptions.csproj" />
         <ProjectReference Include="..\Platform\Platform.Localization\Platform.Localization.csproj" />

@@ -1,0 +1,138 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:c="using:WinProvision.Gui.Shared.Controls"
+             xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
+             x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningPageView"
+             x:DataType="vm:ProvisioningViewModel">
+
+  <UserControl.Styles>
+    <Style Selector="Border.pv-card">
+      <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="18,16"/>
+    </Style>
+    <Style Selector="Border.pv-inner">
+      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="16,10"/>
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Border.pv-inner.selected">
+      <Setter Property="BorderBrush" Value="#4CC2FF"/>
+      <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+    <Style Selector="TextBlock.pv-title">
+      <Setter Property="FontSize" Value="17"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.pv-hint">
+      <Setter Property="Opacity" Value="0.65"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="Button.pv-wide">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="MinHeight" Value="34"/>
+    </Style>
+    <!-- Abas sublinhadas, como na referência. -->
+    <Style Selector="ListBox.pv-tabs">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate>
+          <WrapPanel/>
+        </ItemsPanelTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ListBox.pv-tabs ListBoxItem">
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="0,0,8,0"/>
+    </Style>
+    <Style Selector="ListBox.pv-tabs ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0,0,0,2"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Padding" Value="10,8"/>
+    </Style>
+    <Style Selector="ListBox.pv-tabs ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="#4CC2FF"/>
+      <Setter Property="Foreground" Value="#4CC2FF"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="24,16,24,8">
+    <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="10" Margin="0,0,0,8">
+      <Button Command="{Binding BackCommand}" Background="Transparent" ToolTip.Tip="{t:Translate Back}" VerticalAlignment="Center">
+        <c:SvgIcon Path="icon:action.chevron-down" Width="16" Height="16">
+          <c:SvgIcon.RenderTransform>
+            <RotateTransform Angle="90"/>
+          </c:SvgIcon.RenderTransform>
+        </c:SvgIcon>
+      </Button>
+      <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="26" FontWeight="Bold" VerticalAlignment="Center"/>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
+        <TextBlock Text="{t:Translate Profile:}" VerticalAlignment="Center"/>
+        <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" MinWidth="220" MaxWidth="320"
+                  IsEnabled="{Binding !IsBusy}"/>
+      </StackPanel>
+      <Button Grid.Column="3" Content="{t:Translate Import JSON}" Command="{Binding ImportJsonCommand}" MinHeight="34" IsEnabled="{Binding !IsBusy}"/>
+      <Button Grid.Column="4" Content="{t:Translate Link Gist}" Command="{Binding LinkGistCommand}" MinHeight="34" IsEnabled="{Binding !IsBusy}"/>
+    </Grid>
+
+    <ListBox Grid.Row="1" Classes="pv-tabs" SelectedIndex="{Binding TabIndex}">
+      <ListBoxItem Content="{t:Translate 1. Profiles and Gist}"/>
+      <ListBoxItem Content="{t:Translate 2. Appearance and wallpaper}"/>
+      <ListBoxItem Content="{t:Translate 3. General settings}"/>
+      <ListBoxItem Content="{t:Translate 4. Apps}"/>
+      <ListBoxItem Content="{t:Translate 5. History}"/>
+    </ListBox>
+
+    <StackPanel Grid.Row="2" Spacing="4" Margin="0,4,0,8">
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}"/>
+      <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="12" Opacity="0.75"
+                 IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    </StackPanel>
+
+    <Grid Grid.Row="3" ColumnDefinitions="*,290" ColumnSpacing="16">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <Panel Margin="0,0,14,0" IsEnabled="{Binding !IsBusy}">
+          <vm:ProvisioningProfilesView IsVisible="{Binding IsProfilesTab}"/>
+        </Panel>
+      </ScrollViewer>
+
+      <!-- Resumo do perfil: o mesmo em todas as abas. -->
+      <Border Grid.Column="1" Classes="pv-card" VerticalAlignment="Top">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="pv-title" Text="{t:Translate Profile summary}"/>
+            <c:StatusBadge Grid.Column="1" Text="{Binding SyncText}" Severity="{Binding SyncTone}"/>
+          </Grid>
+          <Border Classes="pv-inner" Padding="10,6" HorizontalAlignment="Left">
+            <TextBlock Text="WinPE → OOBE → FirstLogon → Gist" FontSize="12"/>
+          </Border>
+          <TextBlock Text="{Binding SummaryAppearance}" TextWrapping="Wrap"/>
+          <TextBlock Text="{t:Translate Profile settings}"/>
+          <TextBlock Text="{Binding SummaryPackages}"/>
+          <TextBlock Text="{t:Translate Automatic elevation}"/>
+          <Separator/>
+          <Button Classes="pv-wide" Content="{t:Translate Copy FirstLogon command}" Command="{Binding CopyFirstLogonCommand}"/>
+          <Button Classes="pv-wide accent" Content="{t:Translate Apply to this PC}" Command="{Binding ApplyCommand}" IsEnabled="{Binding !IsBusy}"/>
+          <Button Classes="pv-wide" Content="{t:Translate Export JSON / Gist}">
+            <Button.Flyout>
+              <MenuFlyout>
+                <MenuItem Header="{t:Translate Export JSON}" Command="{Binding ExportJsonCommand}"/>
+                <MenuItem Header="{Binding GistButtonLabel}" Command="{Binding UpdateGistCommand}"/>
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

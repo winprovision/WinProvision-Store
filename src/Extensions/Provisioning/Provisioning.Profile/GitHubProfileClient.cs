@@ -13,6 +13,9 @@ public interface IProfileGitHubClient
     Task<OperationResult<string>> GetGistFileAsync(string gistId, string fileName, CancellationToken cancellationToken = default);
 
     Task<OperationResult<byte[]>> GetRepositoryFileAsync(GitHubFileRef file, CancellationToken cancellationToken = default);
+
+    /// <summary>Atualiza o arquivo de um Gist, ou cria um Gist secreto quando <paramref name="gistId"/> é <c>null</c>. Devolve o ID.</summary>
+    Task<OperationResult<string>> SaveGistFileAsync(string? gistId, string fileName, string content, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -54,14 +57,43 @@ public sealed class GitHubProfileClient(HttpClient http, IGitHubAuthService auth
             "application/vnd.github.raw+json", cancellationToken);
     }
 
-    private async Task<OperationResult<byte[]>> GetAsync(string path, string accept, CancellationToken cancellationToken)
+    public async Task<OperationResult<string>> SaveGistFileAsync(string? gistId, string fileName, string content, CancellationToken cancellationToken = default)
+    {
+        var files = new Dictionary<string, ProfileGistUpload> { [fileName] = new(content) };
+        var json = JsonSerializer.Serialize(new ProfileGistRequest(gistId is null ? false : null, gistId is null ? "WinProvision profile" : null, files),
+            ProfileGitHubJsonContext.Default.ProfileGistRequest);
+        var body = gistId is null
+            ? await SendAsync(HttpMethod.Post, "gists", "application/vnd.github+json", json, cancellationToken).ConfigureAwait(false)
+            : await SendAsync(HttpMethod.Patch, $"gists/{Uri.EscapeDataString(gistId)}", "application/vnd.github+json", json, cancellationToken).ConfigureAwait(false);
+        if (!body.IsSuccess)
+            return OperationResults.Fail<string>(body.ErrorCode, body.Message!);
+
+        try
+        {
+            var saved = JsonSerializer.Deserialize(body.Value!, ProfileGitHubJsonContext.Default.ProfileGist);
+            return saved?.Id is { Length: > 0 } id
+                ? OperationResults.Ok(id)
+                : OperationResults.Fail<string>(OperationErrorCode.CatalogError, "resposta inválida do GitHub.");
+        }
+        catch (JsonException)
+        {
+            return OperationResults.Fail<string>(OperationErrorCode.CatalogError, "resposta inválida do GitHub.");
+        }
+    }
+
+    private Task<OperationResult<byte[]>> GetAsync(string path, string accept, CancellationToken cancellationToken) =>
+        SendAsync(HttpMethod.Get, path, accept, null, cancellationToken);
+
+    private async Task<OperationResult<byte[]>> SendAsync(HttpMethod method, string path, string accept, string? json, CancellationToken cancellationToken)
     {
         var token = await auth.GetTokenAsync(cancellationToken).ConfigureAwait(false);
         if (!token.IsSuccess || string.IsNullOrEmpty(token.Value))
             return OperationResults.Fail<byte[]>(OperationErrorCode.InvalidArgument,
                 "entre no GitHub primeiro (winprovision backup gist login).");
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(Api, path));
+        using var request = new HttpRequestMessage(method, new Uri(Api, path));
+        if (json is not null)
+            request.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Value);
         request.Headers.Accept.ParseAdd(accept);
         request.Headers.UserAgent.ParseAdd("WinProvision-Profile");
@@ -94,12 +126,18 @@ public sealed class GitHubProfileClient(HttpClient http, IGitHubAuthService auth
     }
 }
 
-internal sealed record ProfileGist(Dictionary<string, ProfileGistFile>? Files);
+internal sealed record ProfileGist(Dictionary<string, ProfileGistFile>? Files, string? Id = null);
+
+internal sealed record ProfileGistRequest(bool? Public, string? Description, Dictionary<string, ProfileGistUpload> Files);
+
+internal sealed record ProfileGistUpload(string Content);
 
 internal sealed record ProfileGistFile(string? Content, bool Truncated);
 
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(ProfileGist))]
+[JsonSerializable(typeof(ProfileGistRequest))]
 internal sealed partial class ProfileGitHubJsonContext : JsonSerializerContext
 {
 }

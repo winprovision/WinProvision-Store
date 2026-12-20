@@ -3,7 +3,7 @@ using WinProvision.Contracts.Operations;
 namespace WinProvision.Providers.Provisioning.Profile;
 
 /// <summary>Um arquivo <c>.json</c> ou uma pasta com <c>profile.json</c> (disco local ou pendrive).</summary>
-public sealed class LocalProfileSource(string path) : IProfileSource
+public sealed class LocalProfileSource(string path, IProfileAssets? remoteAssets = null) : IProfileSource
 {
     public const string FileName = "profile.json";
 
@@ -20,7 +20,7 @@ public sealed class LocalProfileSource(string path) : IProfileSource
 
             var parsed = ProvisioningProfileSerializer.Parse(await File.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false));
             return parsed.IsSuccess
-                ? OperationResults.Ok(new LoadedProfile(parsed.Value!, new Assets(info.DirectoryName!)))
+                ? OperationResults.Ok(new LoadedProfile(parsed.Value!, new Assets(info.DirectoryName!, remoteAssets)))
                 : Fail(parsed.ErrorCode, parsed.Message!);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
@@ -32,10 +32,13 @@ public sealed class LocalProfileSource(string path) : IProfileSource
     private static OperationResult<LoadedProfile> Fail(OperationErrorCode code, string message) =>
         OperationResults.Fail<LoadedProfile>(code, message);
 
-    private sealed class Assets(string baseDirectory) : IProfileAssets
+    /// <summary>Imagens só com <c>remoteRef</c> vêm de <paramref name="remote"/>, quando informado.</summary>
+    private sealed class Assets(string baseDirectory, IProfileAssets? remote) : IProfileAssets
     {
         public Task<OperationResult<string>> GetFileAsync(WallpaperItem item, CancellationToken cancellationToken = default)
         {
+            if (item.RelativePath is null && item.RemoteRef is not null && remote is not null)
+                return remote.GetFileAsync(item, cancellationToken);
             if (item.RelativePath is not { } relative || !ProvisioningProfileValidator.IsSafeRelativePath(relative))
                 return Task.FromResult(OperationResults.Fail<string>(OperationErrorCode.InvalidArgument,
                     "um perfil local precisa de relativePath em cada imagem."));
