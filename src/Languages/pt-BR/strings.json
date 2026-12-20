@@ -3866,7 +3866,6 @@
   "Invalid change.": "Alteração inválida.",
   "latest": "última",
   "The profile {0} will be applied now and may change programs, settings and Windows. Continue?": "O perfil {0} será aplicado agora e pode alterar programas, configurações e o Windows. Deseja continuar?",
-  "{0} • Mode: WinGet + GSudo": "{0} • Modo: WinGet + GSudo",
   "1 profile available": "1 perfil disponível",
   "{0} profiles available": "{0} perfis disponíveis",
   "Profile loaded, but not copied to the library: {0}": "Perfil carregado, mas não copiado para a biblioteca: {0}",
@@ -4338,5 +4337,8 @@
   "Simulation": "Simulação",
   "Log copied.": "Log copiado.",
   "Logs saved to {0}.": "Logs salvos em {0}.",
-  "The profile {0} is not in the library anymore.": "O perfil {0} não está mais na biblioteca."
+  "The profile {0} is not in the library anymore.": "O perfil {0} não está mais na biblioteca.",
+  "Local profile": "Local",
+  "{0} packages chosen": "{0} selecionados",
+  "Completed runs": "Concluídos"
 }

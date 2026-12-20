@@ -25,7 +25,7 @@ public sealed partial class ProvisioningViewModel
 
     public Action? OpenScripts { get; set; }
 
-    public string SelectedCount => string.Format(Localizer.T("{0} selected"), SelectedProfile.Profile.Packages.Count);
+    public string SelectedCount => string.Format(Localizer.T("{0} packages chosen"), SelectedProfile.Profile.Packages.Count);
 
     partial void OnPackageFilterChanged(string value) => ShowApps();
 

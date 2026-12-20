@@ -11,9 +11,9 @@
         <WrapPanel>
           <TextBlock Classes="pv-title" Text="{t:Translate Recent runs}" Margin="0,0,16,8"/>
           <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,0,8">
-            <ToggleButton Content="{t:Translate All}" IsChecked="{Binding ShowsAllRuns}"/>
-            <ToggleButton Content="{t:Translate Completed}" IsChecked="{Binding ShowsCompletedRuns}"/>
-            <ToggleButton Content="{t:Translate With alerts}" IsChecked="{Binding ShowsAlertRuns}"/>
+            <ToggleButton Classes="pv-seg" Content="{t:Translate All}" IsChecked="{Binding ShowsAllRuns}"/>
+            <ToggleButton Classes="pv-seg" Content="{t:Translate Completed runs}" IsChecked="{Binding ShowsCompletedRuns}"/>
+            <ToggleButton Classes="pv-seg" Content="{t:Translate With alerts}" IsChecked="{Binding ShowsAlertRuns}"/>
             <Button Content="{t:Translate Export logs}" Command="{Binding ExportLogsCommand}" Margin="8,0,0,0"/>
           </StackPanel>
         </WrapPanel>

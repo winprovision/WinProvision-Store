@@ -40,6 +40,21 @@
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="MinHeight" Value="34"/>
     </Style>
+    <!-- Botões segmentados: o marcado fica preenchido, como na referência. -->
+    <Style Selector="ToggleButton.pv-seg">
+      <Setter Property="MinHeight" Value="32"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ToggleButton.pv-seg /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector="ToggleButton.pv-seg:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#4CC2FF"/>
+      <Setter Property="BorderBrush" Value="#4CC2FF"/>
+      <Setter Property="Foreground" Value="#000000"/>
+    </Style>
     <!-- Abas sublinhadas, como na referência. -->
     <Style Selector="ListBox.pv-tabs">
       <Setter Property="Background" Value="Transparent"/>

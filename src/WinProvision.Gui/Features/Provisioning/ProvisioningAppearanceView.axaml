@@ -7,8 +7,6 @@
   <UserControl.Styles>
     <Style Selector="ToggleButton.pv-seg">
       <Setter Property="MinWidth" Value="140"/>
-      <Setter Property="MinHeight" Value="32"/>
-      <Setter Property="HorizontalContentAlignment" Value="Center"/>
     </Style>
     <Style Selector="Button.pv-swatch">
       <Setter Property="Width" Value="34"/>
@@ -44,7 +42,8 @@
                   <Button Command="{Binding Select}" Padding="0" Margin="0,0,8,8" Width="100" Height="62" ToolTip.Tip="{Binding Name}"
                           Classes.accent="{Binding IsCurrent}">
                     <Panel>
-                      <TextBlock Text="{Binding Name}" FontSize="10" TextWrapping="Wrap" MaxHeight="50" Margin="4" VerticalAlignment="Center"/>
+                      <TextBlock Text="{Binding Name}" FontSize="10" TextWrapping="Wrap" MaxHeight="50" Margin="4" VerticalAlignment="Center"
+                                 IsVisible="{Binding Path, Converter={x:Static ObjectConverters.IsNull}}"/>
                       <Image Source="{Binding Path, Converter={x:Static vm:ThumbnailConverter.Instance}}" Stretch="UniformToFill" Width="96" Height="58"/>
                       <Button Content="✕" Command="{Binding Remove}" FontSize="9" Padding="4,0" MinHeight="0" HorizontalAlignment="Right"
                               VerticalAlignment="Top" ToolTip.Tip="{t:Translate Remove}"/>
@@ -64,7 +63,7 @@
 
             <Grid ColumnDefinitions="Auto,120,*" ColumnSpacing="8" IsVisible="{Binding IsSlideshow}">
               <TextBlock Text="{t:Translate Interval (min)}" VerticalAlignment="Center"/>
-              <NumericUpDown Grid.Column="1" Value="{Binding IntervalMinutes}" Minimum="1" Maximum="10080" FormatString="0"/>
+              <NumericUpDown Grid.Column="1" Height="34" VerticalAlignment="Center" ShowButtonSpinner="False" Value="{Binding IntervalMinutes}" Minimum="1" Maximum="10080" FormatString="0"/>
               <ToggleSwitch Grid.Column="2" Content="{t:Translate Shuffle}" IsChecked="{Binding Shuffle}" OnContent="" OffContent=""
                             HorizontalAlignment="Right"/>
             </Grid>

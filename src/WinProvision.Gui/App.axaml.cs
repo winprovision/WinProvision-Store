@@ -207,7 +207,8 @@ public partial class App : Application
 
             // Provisionamento, Gerenciadores, LAN e Logs (BLOCO-35), sempre sobre os serviços compostos.
             var provisioningModel = new ProvisioningViewModel(
-                (profile, progress, ct) => services.ProfileRunner.RunAsync(profile, dryRun: false, progress, ct),
+                // Fora da thread da interface: o registro e o aviso de tema não travam a janela.
+                (profile, progress, ct) => Task.Run(() => services.ProfileRunner.RunAsync(profile, dryRun: false, progress, ct), ct),
                 services.ProfileGitHub,
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "ProvisioningProfiles"))
             {

@@ -74,8 +74,8 @@ public sealed partial class ProvisioningViewModel
                 ? (string.Format(Localizer.T("Partial ({0} alert(s))"), run.Failures), StatusBadgeSeverity.Warning)
                 : run.Completed ? (Localizer.T("Done"), StatusBadgeSeverity.Success)
                 : (Localizer.T("Incomplete"), StatusBadgeSeverity.Warning);
-            var detail = string.Create(CultureInfo.CurrentCulture,
-                $"{run.StartedAtUtc.ToLocalTime():g} • {(int)run.Duration.TotalMinutes}m {run.Duration.Seconds:00}s");
+            var detail = string.Create(CultureInfo.InvariantCulture,
+                $"{run.StartedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm} • {(int)run.Duration.TotalMinutes}m {run.Duration.Seconds:00}s");
             if (run.DryRun)
                 detail += " • " + Localizer.T("Simulation");
             var target = run;

@@ -183,6 +183,41 @@ public sealed class ProvisioningPageTests : IDisposable
         Assert.Equal("Com falha", Assert.Single(vm.Runs).Title);
     }
 
+    [Fact]
+    public async Task ApplyingReportsTheResultAndRefreshesTheHistory()
+    {
+        var log = new ProvisioningLog(Path.Combine(_directory, "provisioning.log"));
+        var vm = new ProvisioningViewModel(
+            (profile, _, _) =>
+            {
+                log.Write($"Início: {profile.Profile.Metadata!.Name}.");
+                log.Write("package:winget:X: Failed - instalar X: erro");
+                log.Write("Fim.");
+                return Task.FromResult(new ProvisioningReport(false, [new("package:winget:X", ProvisioningStepStatus.Failed, "erro", 1)]));
+            },
+            _gist, _directory, log)
+        {
+            Confirm = (_, _, _) => Task.FromResult(true),
+        };
+
+        await vm.ApplyCommand.ExecuteAsync(null);
+
+        Assert.Contains("erro", vm.StatusMessage);
+        Assert.False(vm.IsBusy);
+        Assert.Equal(vm.SelectedProfile.Name, Assert.Single(vm.Runs).Title);
+    }
+
+    [Fact]
+    public void ProvisioningInterfaceNeverMentionsGSudo()
+    {
+        var folder = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "src", "WinProvision.Gui", "Features", "Provisioning"));
+        var files = Directory.GetFiles(folder);
+
+        Assert.NotEmpty(files);
+        Assert.All(files, file => Assert.DoesNotContain("gsudo", File.ReadAllText(file), StringComparison.OrdinalIgnoreCase));
+    }
+
     private sealed class FakeGist : IProfileGitHubClient
     {
         public string Content { get; set; } = "";

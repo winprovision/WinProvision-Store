@@ -113,7 +113,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     {
         ProfileSyncState.Synced => Localizer.T("Gist synced"),
         ProfileSyncState.Pending => Localizer.T("Gist pending"),
-        _ => Localizer.T("Local"),
+        _ => Localizer.T("Local profile"),
     };
 
     public StatusBadgeSeverity SyncTone => SelectedProfile.Sync switch
