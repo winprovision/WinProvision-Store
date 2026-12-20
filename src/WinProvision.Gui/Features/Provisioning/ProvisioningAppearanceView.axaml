@@ -31,7 +31,7 @@
           <vm:DesktopPreviewCanvas Width="420" Margin="0,0,16,12"/>
 
           <StackPanel Spacing="12" Width="330">
-            <ItemsControl ItemsSource="{Binding Thumbs}" IsVisible="{Binding IsSlideshow}">
+            <ItemsControl ItemsSource="{Binding Thumbs}" IsVisible="{Binding HasImages}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                   <WrapPanel/>
@@ -89,6 +89,32 @@
             </Grid>
           </StackPanel>
         </WrapPanel>
+
+        <StackPanel Spacing="8" IsVisible="{Binding HasGallery}">
+          <TextBlock Text="{t:Translate Windows wallpapers}"/>
+          <ItemsControl ItemsSource="{Binding Gallery}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel/>
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:OemWallpaperTile">
+                <Button Command="{Binding Select}" Padding="0" Margin="0,0,8,8" Width="100" Height="62"
+                        ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}" Classes.accent="{Binding IsSelected}">
+                  <Panel Width="96" Height="58">
+                    <Border Background="#20808080" CornerRadius="3"/>
+                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                    <Border IsVisible="{Binding IsSelected}" Background="#99000000" CornerRadius="3" Padding="4,0" Margin="2"
+                            HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                      <TextBlock Text="✓" Foreground="White" FontSize="11"/>
+                    </Border>
+                  </Panel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
       </StackPanel>
     </Border>
 
@@ -128,6 +154,58 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <ToggleSwitch Content="{t:Translate Transparency effects (Mica)}" IsChecked="{Binding Transparency}" OnContent="" OffContent=""/>
+          </StackPanel>
+        </WrapPanel>
+        <WrapPanel>
+          <StackPanel Spacing="4" Width="210" Margin="0,0,12,8">
+            <TextBlock Text="{t:Translate Taskbar alignment}" TextWrapping="Wrap"/>
+            <ComboBox SelectedIndex="{Binding AlignmentIndex}" HorizontalAlignment="Stretch">
+              <ComboBoxItem Content="{t:Translate Keep current}"/>
+              <ComboBoxItem Content="{t:Translate Left}"/>
+              <ComboBoxItem Content="{t:Translate Center}"/>
+            </ComboBox>
+          </StackPanel>
+          <StackPanel Spacing="4" Width="210" Margin="0,0,12,8">
+            <TextBlock Text="{t:Translate Search button}" TextWrapping="Wrap"/>
+            <ComboBox SelectedIndex="{Binding SearchIndex}" HorizontalAlignment="Stretch">
+              <ComboBoxItem Content="{t:Translate Keep current}"/>
+              <ComboBoxItem Content="{t:Translate Hidden}"/>
+              <ComboBoxItem Content="{t:Translate Icon only}"/>
+              <ComboBoxItem Content="{t:Translate Search box}"/>
+              <ComboBoxItem Content="{t:Translate Icon and label}"/>
+            </ComboBox>
+          </StackPanel>
+          <StackPanel Spacing="4" Width="210" Margin="0,0,12,8">
+            <TextBlock Text="{t:Translate Task view button}" TextWrapping="Wrap"/>
+            <ComboBox SelectedIndex="{Binding TaskViewIndex}" HorizontalAlignment="Stretch">
+              <ComboBoxItem Content="{t:Translate Keep current}"/>
+              <ComboBoxItem Content="{t:Translate Show}"/>
+              <ComboBoxItem Content="{t:Translate Hide}"/>
+            </ComboBox>
+          </StackPanel>
+          <StackPanel Spacing="4" Width="210" Margin="0,0,12,8">
+            <TextBlock Text="{t:Translate Widgets button}" TextWrapping="Wrap"/>
+            <ComboBox SelectedIndex="{Binding WidgetsIndex}" HorizontalAlignment="Stretch">
+              <ComboBoxItem Content="{t:Translate Keep current}"/>
+              <ComboBoxItem Content="{t:Translate Show}"/>
+              <ComboBoxItem Content="{t:Translate Hide}"/>
+            </ComboBox>
+          </StackPanel>
+          <StackPanel Spacing="4" Width="210" Margin="0,0,12,8">
+            <TextBlock Text="{t:Translate Seconds on the clock}" TextWrapping="Wrap"/>
+            <ComboBox SelectedIndex="{Binding SecondsIndex}" HorizontalAlignment="Stretch">
+              <ComboBoxItem Content="{t:Translate Keep current}"/>
+              <ComboBoxItem Content="{t:Translate Show}"/>
+              <ComboBoxItem Content="{t:Translate Hide}"/>
+            </ComboBox>
+          </StackPanel>
+          <StackPanel Spacing="4" Width="210" Margin="0,0,12,8">
+            <TextBlock Text="{t:Translate Automatically hide the taskbar}" TextWrapping="Wrap"/>
+            <ComboBox SelectedIndex="{Binding AutoHideIndex}" HorizontalAlignment="Stretch">
+              <ComboBoxItem Content="{t:Translate Keep current}"/>
+              <ComboBoxItem Content="{t:Translate On}"/>
+              <ComboBoxItem Content="{t:Translate Off}"/>
+            </ComboBox>
           </StackPanel>
         </WrapPanel>
       </StackPanel>

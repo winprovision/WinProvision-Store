@@ -55,6 +55,8 @@ public sealed partial class ProvisioningViewModel
 
     public bool HasSlides => _isSlideshow && _images.Count > 1;
 
+    public bool HasImages => _images.Count > 0;
+
     public string SlideLabel => _images.Count == 0 ? "" : $"{_slide + 1} / {_images.Count}";
 
     public string? PreviewImagePath => _images.Count == 0 ? null : LocalPath(_images[_slide]);
@@ -152,6 +154,8 @@ public sealed partial class ProvisioningViewModel
         _images = [.. Wall?.Items ?? []];
         _isSlideshow = Wall?.Mode == WallpaperMode.Slideshow;
         _slide = 0;
+        // Uma escolha em andamento era do perfil anterior.
+        _oemRequest++;
         RaiseAppearance();
     }
 
@@ -301,13 +305,19 @@ public sealed partial class ProvisioningViewModel
         foreach (var hex in AccentPalette)
             Accents.Add(new(hex, string.Equals(Theme?.AccentColorHex, hex, StringComparison.OrdinalIgnoreCase), new RelayCommand(() => ToggleAccent(hex))));
 
+        MarkSelectedWallpaper();
+
         foreach (var name in (ReadOnlySpan<string>)
             [
                 nameof(IsSlideshow), nameof(IsSingle), nameof(HasSlides), nameof(SlideLabel), nameof(PreviewImagePath),
                 nameof(PreviewCaption), nameof(IntervalMinutes), nameof(Shuffle), nameof(FitIndex), nameof(Fit), nameof(LockChanges),
                 nameof(IsSystemDark), nameof(IsSystemLight), nameof(IsAppsDark), nameof(IsAppsLight), nameof(Transparency),
                 nameof(AccentPreview), nameof(TaskbarColor), nameof(TaskbarForeground), nameof(TaskbarOpacity),
-                nameof(WindowColor), nameof(WindowForeground),
+                nameof(WindowColor), nameof(WindowForeground), nameof(HasImages),
+                nameof(AlignmentIndex), nameof(SearchIndex), nameof(TaskViewIndex), nameof(WidgetsIndex), nameof(SecondsIndex),
+                nameof(AutoHideIndex), nameof(TaskbarAlignmentPreview), nameof(WidgetsAlignment), nameof(WidgetsMargin),
+                nameof(ShowPreviewWidgets), nameof(ShowPreviewTaskView), nameof(IsSearchIcon), nameof(IsSearchBox),
+                nameof(IsSearchPill), nameof(ClockText), nameof(TaskbarMargin),
             ])
             OnPropertyChanged(name);
     }

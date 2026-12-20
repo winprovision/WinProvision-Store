@@ -2,6 +2,7 @@
 // Reescrita mínima (sem serviços do UniGetUI.Core). Ver THIRD-PARTY-NOTICES.md (BLOCO-31).
 using System.Text;
 using System.Diagnostics;
+using WinProvision.Providers.Provisioning.Profile;
 using WinProvision.Gui.Features.Account;
 using Avalonia;
 using Avalonia.Controls;
@@ -211,7 +212,8 @@ public partial class App : Application
                 (profile, progress, ct) => Task.Run(() => services.ProfileRunner.RunAsync(profile, dryRun: false, progress, ct), ct),
                 services.ProfileGitHub,
                 services.ProfilesDirectory,
-                sync: services.CloudSync)
+                sync: services.CloudSync,
+                wallpapers: new OemWallpaperCache(new HttpClient { Timeout = TimeSpan.FromSeconds(60) }, OemWallpaperCache.DefaultDirectory))
             {
                 GoBack = () => viewModel.NavigateBackCommand.Execute(null),
             };

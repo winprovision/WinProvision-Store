@@ -79,7 +79,7 @@ public sealed partial class DesktopPreviewCanvas : UserControl
     private void UseAssets(bool on)
     {
         AssetBar.IsVisible = AssetTray.IsVisible = on;
-        VectorApps.IsVisible = VectorTray.IsVisible = !on;
+        VectorApps.IsVisible = VectorTray.IsVisible = VectorWidgets.IsVisible = !on;
     }
 
     private void Draw()

@@ -37,9 +37,10 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     private string _search = "";
 
     public ProvisioningViewModel(ProfileApply apply, IProfileGitHubClient gitHub, string profilesDirectory,
-        ProvisioningLog? log = null, ICloudSyncService? sync = null)
+        ProvisioningLog? log = null, ICloudSyncService? sync = null, OemWallpaperCache? wallpapers = null)
     {
         _sync = sync;
+        _wallpapers = wallpapers;
         _log = log ?? ProvisioningLog.Default;
         _apply = apply ?? throw new ArgumentNullException(nameof(apply));
         _gitHub = gitHub ?? throw new ArgumentNullException(nameof(gitHub));
@@ -103,6 +104,10 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         OnPropertyChanged(nameof(IsGeneralTab));
         OnPropertyChanged(nameof(IsAppsTab));
         OnPropertyChanged(nameof(IsHistoryTab));
+
+        // As miniaturas só são baixadas quando a aba Aparência é aberta.
+        if (value == 1)
+            _ = LoadWallpaperGalleryAsync();
     }
 
     partial void OnSelectedProfileChanged(ProfileEntry value)
