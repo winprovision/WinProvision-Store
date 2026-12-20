@@ -28,6 +28,13 @@ public static class ProvisioningProfileValidator
                 errors.Add("theme.accentColorHex deve ter o formato #RRGGBB.");
         }
 
+        if (profile.Taskbar is { } taskbar
+            && ((taskbar.Alignment is { } alignment && !Enum.IsDefined(alignment))
+                || (taskbar.Search is { } search && !Enum.IsDefined(search))))
+        {
+            errors.Add("taskbar: alignment (Left ou Center) ou search (Hidden, Icon, Box ou IconAndLabel) inválido.");
+        }
+
         var packages = profile.Packages ?? [];
         for (var i = 0; i < packages.Count; i++)
         {

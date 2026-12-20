@@ -5,11 +5,12 @@ using WinProvision.Contracts.Packages;
 namespace WinProvision.Providers.Provisioning.Profile;
 
 /// <summary>
-/// Aplica um perfil na ordem: validação → tema → papel de parede → política de bloqueio → pacotes.
+/// Aplica um perfil na ordem: validação → tema → barra de tarefas → papel de parede → política de bloqueio → pacotes.
 /// Uma etapa que falha não impede as demais, exceto a validação. Com <c>dryRun</c> só descreve o que faria.
 /// </summary>
 public sealed class ProvisioningRunner(
     ThemeApplier theme,
+    TaskbarApplier taskbar,
     WallpaperApplier wallpaper,
     WallpaperLockPolicy wallpaperLock,
     IProfilePackageApplier packages,
@@ -46,6 +47,9 @@ public sealed class ProvisioningRunner(
         {
             Add(steps, "theme", ProvisioningStepStatus.Skipped, "o perfil não define tema.", 0);
         }
+
+        if (profile.Taskbar is { } taskbarSection)
+            await StepAsync("taskbar", "ajustar a barra de tarefas", () => Task.FromResult(taskbar.Apply(taskbarSection)));
 
         var wallpaperFailed = false;
         if (profile.Wallpaper is { Mode: not WallpaperMode.None } section)

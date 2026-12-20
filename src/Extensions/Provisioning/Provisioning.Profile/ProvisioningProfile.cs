@@ -7,6 +7,11 @@ public enum WallpaperFit { Fill, Fit, Stretch, Tile, Center, Span }
 
 public enum ThemeMode { SystemDefault, Light, Dark }
 
+public enum TaskbarAlignment { Left, Center }
+
+/// <summary>Os valores são os de <c>SearchboxTaskbarMode</c>.</summary>
+public enum TaskbarSearch { Hidden, Icon, Box, IconAndLabel }
+
 // Propriedades com "set" (não "init"): o gerador de código do System.Text.Json sobrescreveria os padrões de "init".
 
 /// <summary>Perfil declarativo de provisionamento (<c>profile.json</c>). Não carrega segredos nem imagens embutidas.</summary>
@@ -18,6 +23,7 @@ public sealed class ProvisioningProfile
     public ProfileMetadata? Metadata { get; set; }
     public WallpaperSection? Wallpaper { get; set; }
     public ThemeSection? Theme { get; set; }
+    public TaskbarSection? Taskbar { get; set; }
     public List<ProfilePackage> Packages { get; set; } = [];
 }
 
@@ -57,6 +63,17 @@ public sealed class ThemeSection
     public ThemeMode SystemMode { get; set; }
     public string? AccentColorHex { get; set; }
     public bool? EnableTransparency { get; set; }
+}
+
+/// <summary>Cada campo ausente mantém o que o Windows já tem.</summary>
+public sealed class TaskbarSection
+{
+    public TaskbarAlignment? Alignment { get; set; }
+    public TaskbarSearch? Search { get; set; }
+    public bool? ShowTaskView { get; set; }
+    public bool? ShowWidgets { get; set; }
+    public bool? ShowClockSeconds { get; set; }
+    public bool? AutoHide { get; set; }
 }
 
 public sealed class ProfilePackage

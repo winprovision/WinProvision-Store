@@ -14,6 +14,9 @@ public sealed partial class WindowsDesktopShell : IDesktopShell
     private const uint AbortIfHung = 0x0002;
     private const uint ClsctxAll = 0x17;
     private const uint ShuffleImages = 0x01;
+    private const uint AbmSetState = 0x0A;
+    private const nint AbsAutoHide = 0x01;
+    private const nint AbsAlwaysOnTop = 0x02;
 
     private static readonly Guid DesktopWallpaperClass = new("C2CF3110-460E-4fc1-B9D0-8A1C0C9CC4BD");
 
@@ -59,6 +62,25 @@ public sealed partial class WindowsDesktopShell : IDesktopShell
     public void NotifyThemeChanged() =>
         SendMessageTimeout(Broadcast, WmSettingChange, 0, "ImmersiveColorSet", AbortIfHung, 2000, out _);
 
+    public void NotifyTaskbarChanged() =>
+        SendMessageTimeout(Broadcast, WmSettingChange, 0, "TraySettings", AbortIfHung, 2000, out _);
+
+    public OperationResult SetTaskbarAutoHide(bool autoHide)
+    {
+        var window = FindWindow("Shell_TrayWnd", null);
+        if (window == 0)
+            return OperationResult.Fail(OperationErrorCode.Unknown, "a barra de tarefas não está disponível.");
+
+        var data = new AppBarData
+        {
+            Size = (uint)Marshal.SizeOf<AppBarData>(),
+            Window = window,
+            Param = autoHide ? AbsAutoHide : AbsAlwaysOnTop,
+        };
+        SHAppBarMessage(AbmSetState, ref data);
+        return OperationResult.Ok();
+    }
+
     /// <summary>DESKTOP_WALLPAPER_POSITION.</summary>
     private static int Position(WallpaperFit fit) => fit switch
     {
@@ -90,6 +112,24 @@ public sealed partial class WindowsDesktopShell : IDesktopShell
 
     [LibraryImport("user32.dll", EntryPoint = "SendMessageTimeoutW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial nint SendMessageTimeout(nint window, uint message, nint wParam, string lParam, uint flags, uint timeout, out nint result);
+
+    [LibraryImport("user32.dll", EntryPoint = "FindWindowW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint FindWindow(string className, string? windowName);
+
+    [LibraryImport("shell32.dll")]
+    private static partial nuint SHAppBarMessage(uint message, ref AppBarData data);
+
+    /// <summary>APPBARDATA.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AppBarData
+    {
+        public uint Size;
+        public nint Window;
+        public uint CallbackMessage;
+        public uint Edge;
+        public int Left, Top, Right, Bottom;
+        public nint Param;
+    }
 
     [LibraryImport("ole32.dll")]
     private static partial int CoCreateInstance(in Guid clsid, nint outer, uint context, in Guid iid, out nint instance);

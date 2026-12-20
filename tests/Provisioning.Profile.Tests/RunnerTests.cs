@@ -84,6 +84,7 @@ public sealed class RunnerTests
             var loaded = (await new LocalProfileSource(_folder.Write("profile.json", json)).LoadAsync()).Value!;
             var runner = new ProvisioningRunner(
                 new ThemeApplier(Registry, Desktop),
+                new TaskbarApplier(Registry, Desktop),
                 new WallpaperApplier(Registry, Desktop, Path.Combine(_folder.Path, "out")),
                 new WallpaperLockPolicy(Registry),
                 Packages,

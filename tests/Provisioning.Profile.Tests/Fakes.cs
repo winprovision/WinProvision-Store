@@ -10,6 +10,7 @@ internal sealed class FakeRegistry : IRegistryService
     public Dictionary<string, object> Values { get; } = new(StringComparer.OrdinalIgnoreCase);
     public int Writes { get; private set; }
     public string? DenyKey { get; set; }
+    public string? DenyValue { get; set; }
 
     private static string K(RegistryHive hive, string subKey, string name) => $"{hive}\\{subKey}\\{name}";
     public object? Get(string subKey, string name) => Values.GetValueOrDefault(K(RegistryHive.CurrentUser, subKey, name));
@@ -22,7 +23,7 @@ internal sealed class FakeRegistry : IRegistryService
 
     private void Set(RegistryHive hive, string subKey, string valueName, object value)
     {
-        if (subKey == DenyKey)
+        if (subKey == DenyKey || valueName == DenyValue)
             throw new UnauthorizedAccessException();
         Writes++;
         Values[K(hive, subKey, valueName)] = value;
@@ -35,6 +36,8 @@ internal sealed class FakeDesktop : IDesktopShell
     public OperationResult SetWallpaper(string imagePath) { Calls.Add($"single:{imagePath}"); return OperationResult.Ok(); }
     public OperationResult SetSlideshow(string folder, WallpaperFit fit, TimeSpan interval, bool shuffle) { Calls.Add($"slideshow:{folder}:{interval.TotalMinutes}:{shuffle}"); return OperationResult.Ok(); }
     public void NotifyThemeChanged() => Calls.Add("theme");
+    public void NotifyTaskbarChanged() => Calls.Add("taskbar");
+    public OperationResult SetTaskbarAutoHide(bool autoHide) { Calls.Add($"autohide:{autoHide}"); return OperationResult.Ok(); }
 }
 
 internal sealed class TempFolder : IDisposable

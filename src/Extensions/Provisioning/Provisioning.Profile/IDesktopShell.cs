@@ -11,4 +11,10 @@ public interface IDesktopShell
 
     /// <summary>Avisa as janelas de que o tema mudou.</summary>
     void NotifyThemeChanged();
+
+    /// <summary>Avisa a barra de tarefas de que as preferências mudaram.</summary>
+    void NotifyTaskbarChanged();
+
+    /// <summary>Ocultar automaticamente, pela API de barra de aplicativos (sem editar o registro).</summary>
+    OperationResult SetTaskbarAutoHide(bool autoHide);
 }
