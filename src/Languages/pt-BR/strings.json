@@ -4448,5 +4448,16 @@
   "Task view": "Visão de Tarefas",
   "Widgets": "Widgets",
   "Hide automatically": "Ocultar automaticamente",
-  "Desktop preview": "Prévia da área de trabalho"
+  "Desktop preview": "Prévia da área de trabalho",
+  "Explorer and power and network and advanced Windows settings": "Ajustes do Explorador, energia, rede e recursos avançados do Windows",
+  "Explorer and Power": "Explorador e Energia",
+  "Show hidden files": "Mostrar arquivos ocultos",
+  "Open in This PC": "Abrir em Este Computador",
+  "Network and System": "Rede e Sistema",
+  "Not configured": "Não configurado",
+  "Configured": "Configurado",
+  "{0} variable": "{0} variável",
+  "{0} variables": "{0} variáveis",
+  "{0} drive": "{0} unidade",
+  "{0} drives": "{0} unidades"
 }

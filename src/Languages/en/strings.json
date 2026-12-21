@@ -4448,5 +4448,16 @@
   "Task view": "Task view",
   "Widgets": "Widgets",
   "Hide automatically": "Hide automatically",
-  "Desktop preview": "Desktop preview"
+  "Desktop preview": "Desktop preview",
+  "Explorer and power and network and advanced Windows settings": "Explorer, power, network and advanced Windows settings",
+  "Explorer and Power": "Explorer and Power",
+  "Show hidden files": "Show hidden files",
+  "Open in This PC": "Open in This PC",
+  "Network and System": "Network and System",
+  "Not configured": "Not configured",
+  "Configured": "Configured",
+  "{0} variable": "{0} variable",
+  "{0} variables": "{0} variables",
+  "{0} drive": "{0} drive",
+  "{0} drives": "{0} drives"
 }

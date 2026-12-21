@@ -113,6 +113,24 @@ public sealed class ProvisioningPageTests : IDisposable
     }
 
     [Fact]
+    public void AdvancedFeaturesShowAShortSummaryOnTheRow()
+    {
+        var vm = Create();
+        Assert.Equal("Não configurado", vm.TerminalSummary);
+        Assert.Equal("Não configurado", vm.AssociationsSummary);
+
+        vm.TerminalProfileIndex = 1;
+        vm.TerminalFontFace = "Cascadia Code";
+        vm.NewVariableName = "EDITOR";
+        vm.NewVariableValue = "code";
+        vm.AddVariableCommand.Execute(null);
+
+        Assert.Equal("PowerShell, Cascadia Code", vm.TerminalSummary);
+        Assert.Equal("1 variável", vm.VariablesSummary);
+        Assert.Equal("2 ajustes ativos", vm.SummarySystem);
+    }
+
+    [Fact]
     public async Task ImportKeepsImagesAlongsideTheProfile()
     {
         var source = Path.Combine(_directory, "origem");

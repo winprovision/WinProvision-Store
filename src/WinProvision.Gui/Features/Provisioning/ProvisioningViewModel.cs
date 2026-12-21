@@ -160,6 +160,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         OnPropertyChanged(nameof(SummaryAppearance));
         OnPropertyChanged(nameof(SummaryPackages));
         OnPropertyChanged(nameof(SummarySystem));
+        RaiseSystemSummary();
         OnPropertyChanged(nameof(FirstLogonCommand));
         BuildCards();
     }
