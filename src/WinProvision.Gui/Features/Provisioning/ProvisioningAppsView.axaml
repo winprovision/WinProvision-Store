@@ -5,38 +5,38 @@
              xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningAppsView"
              x:DataType="vm:ProvisioningViewModel">
-  <StackPanel Spacing="16">
-    <Border Classes="pv-card">
-      <StackPanel Spacing="12">
-        <Grid ColumnDefinitions="*,200,Auto,Auto" ColumnSpacing="10">
-          <TextBlock Classes="pv-title" Text="{t:Translate Profile packages}"/>
-          <TextBox Grid.Column="1" Text="{Binding PackageFilter}" PlaceholderText="{t:Translate Filter packages...}"/>
-          <TextBlock Grid.Column="2" Text="{Binding SelectedCount}" VerticalAlignment="Center" Foreground="#4CC2FF"/>
-          <Button Grid.Column="3" Content="{t:Translate + Add package}" Command="{Binding AddPackageCommand}"/>
+  <StackPanel Spacing="14">
+    <!-- Aplicativos -->
+    <Border Classes="pv-card" Padding="18,12">
+      <StackPanel Spacing="8">
+        <Grid ColumnDefinitions="Auto,*,220,Auto,Auto" ColumnSpacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Text="▦" FontSize="18" VerticalAlignment="Center"/>
+            <TextBlock Classes="pv-title" Text="{t:Translate Applications}"/>
+          </StackPanel>
+          <TextBox Grid.Column="2" Text="{Binding PackageFilter}" PlaceholderText="{t:Translate Search application...}"
+                   AutomationProperties.Name="{t:Translate Search application...}" VerticalAlignment="Center"/>
+          <Button Grid.Column="3" Content="{t:Translate + Add application}" Command="{Binding AddPackageCommand}" MinHeight="34"/>
+          <Button Grid.Column="4" Content="{t:Translate Import collection}" Command="{Binding ImportCollectionCommand}" MinHeight="34"/>
         </Grid>
+        <TextBlock Classes="pv-hint" Text="{t:Translate No applications in this profile yet.}" IsVisible="{Binding !Apps.Count}"/>
         <ItemsControl ItemsSource="{Binding Apps}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel/>
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:AppCard">
-              <Border Classes="pv-inner" Width="330" Margin="0,0,10,10">
+              <Border BorderBrush="{DynamicResource SettingsCardBorderBrush}" BorderThickness="0,1,0,0" Padding="2,8">
                 <Border.ContextMenu>
                   <ContextMenu>
                     <MenuItem Header="{t:Translate Remove}" Command="{Binding Remove}"/>
                   </ContextMenu>
                 </Border.ContextMenu>
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                  <c:ProviderIcon ProviderId="{Binding ProviderIconId}" Width="28" Height="28" VerticalAlignment="Center"/>
-                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Classes="pv-hint" Text="{Binding Id}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
-                    <TextBlock Classes="pv-hint" Text="{Binding Provider}"/>
-                  </StackPanel>
-                  <ToggleSwitch Grid.Column="2" IsChecked="{Binding IsEnabled, Mode=OneWay}" Command="{Binding Toggle}"
-                                OnContent="" OffContent="" MinWidth="0"/>
+                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="12">
+                  <c:ProviderIcon ProviderId="{Binding ProviderIconId}" Width="26" Height="26" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  <Border Grid.Column="2" Classes="pv-chip" Margin="0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Provider}" FontSize="11" Opacity="0.8"/>
+                  </Border>
+                  <ToggleSwitch Grid.Column="4" IsChecked="{Binding IsEnabled, Mode=OneWay}" Command="{Binding Toggle}"
+                                OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{Binding Name}"/>
                 </Grid>
               </Border>
             </DataTemplate>
@@ -45,5 +45,85 @@
       </StackPanel>
     </Border>
 
+    <!-- Microsoft Office: software.office do perfil v2, uma fonte por vez. -->
+    <Border Classes="pv-card" Padding="18,12">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+          <TextBlock Text="🅾" FontSize="18" VerticalAlignment="Center"/>
+          <TextBlock Grid.Column="1" Classes="pv-title" Text="{t:Translate Microsoft Office}"/>
+          <TextBlock Grid.Column="2" Text="{t:Translate Include Office installation in provisioning}" VerticalAlignment="Center"/>
+          <ToggleSwitch Grid.Column="3" IsChecked="{Binding OfficeEnabled}" OnContent="" OffContent="" MinWidth="0"
+                        AutomationProperties.Name="{t:Translate Include Office installation in provisioning}"/>
+        </Grid>
+
+        <StackPanel Spacing="10" IsVisible="{Binding OfficeEnabled}">
+          <UniformGrid Columns="2">
+            <ToggleButton Classes="pv-seg" Content="{t:Translate Use saved configuration (configuration.xml)}"
+                          IsChecked="{Binding OfficeUsesFile, Mode=OneWay}" Command="{Binding UseOfficeFileCommand}"/>
+            <ToggleButton Classes="pv-seg" Content="{t:Translate Configure here}"
+                          IsChecked="{Binding OfficeUsesHere, Mode=OneWay}" Command="{Binding UseOfficeHereCommand}"/>
+          </UniformGrid>
+
+          <!-- Fonte: configuration.xml guardado com SHA-256. -->
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ShowOfficeFile}">
+            <TextBlock Text="{Binding OfficeFileText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            <Button Grid.Column="1" Content="{t:Translate Choose another file}" Command="{Binding ReplaceOfficeFileCommand}"/>
+          </Grid>
+
+          <!-- Fonte: parâmetros declarativos. -->
+          <StackPanel Spacing="10" IsVisible="{Binding ShowOfficeHere}">
+            <Grid ColumnDefinitions="Auto,*,Auto,*,Auto,*,Auto,*" ColumnSpacing="10">
+              <TextBlock Text="{t:Translate Product}" VerticalAlignment="Center"/>
+              <ComboBox Grid.Column="1" ItemsSource="{Binding OfficeProducts}" SelectedIndex="{Binding OfficeProductIndex}"
+                        HorizontalAlignment="Stretch" AutomationProperties.Name="{t:Translate Product}"/>
+              <TextBlock Grid.Column="2" Text="{t:Translate Channel}" VerticalAlignment="Center"/>
+              <ComboBox Grid.Column="3" SelectedIndex="{Binding OfficeChannelIndex}" HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="{t:Translate Channel}">
+                <ComboBoxItem Content="{t:Translate Automatic (per product)}"/>
+                <ComboBoxItem Content="{t:Translate Current}"/>
+                <ComboBoxItem Content="{t:Translate Monthly Enterprise}"/>
+                <ComboBoxItem Content="{t:Translate Semi-Annual Enterprise}"/>
+                <ComboBoxItem Content="LTSC 2024"/>
+                <ComboBoxItem Content="LTSC 2021"/>
+              </ComboBox>
+              <TextBlock Grid.Column="4" Text="{t:Translate Office language}" VerticalAlignment="Center"/>
+              <ComboBox Grid.Column="5" SelectedIndex="{Binding OfficeLanguageIndex}" HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="{t:Translate Office language}">
+                <ComboBoxItem Content="pt-BR"/>
+                <ComboBoxItem Content="en-US"/>
+                <ComboBoxItem Content="{t:Translate Same as Windows}"/>
+              </ComboBox>
+              <TextBlock Grid.Column="6" Text="{t:Translate Architecture}" VerticalAlignment="Center"/>
+              <ComboBox Grid.Column="7" SelectedIndex="{Binding OfficeArchitectureIndex}" HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="{t:Translate Architecture}">
+                <ComboBoxItem Content="{t:Translate 64 bits}"/>
+                <ComboBoxItem Content="{t:Translate 32 bits}"/>
+              </ComboBox>
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Text="{t:Translate Included apps}" VerticalAlignment="Center"/>
+              <ItemsControl ItemsSource="{Binding OfficeApps}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel/>
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:OfficeAppChip">
+                    <Button Classes.accent="{Binding IsOn}" Command="{Binding Toggle}" CornerRadius="14" Padding="12,3" Margin="0,2,6,2"
+                            AutomationProperties.Name="{Binding Name}">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="✓" IsVisible="{Binding IsOn}"/>
+                        <TextBlock Text="{Binding Name}"/>
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </Border>
   </StackPanel>
 </UserControl>

@@ -1,22 +1,106 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:c="using:WinProvision.Gui.Shared.Controls"
              xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningApplyView"
              x:DataType="vm:ProvisioningViewModel">
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="14">
+    <!-- Tudo pronto para provisionar -->
     <Border Classes="pv-card">
-      <StackPanel Spacing="12">
-        <TextBlock Classes="pv-title" Text="{t:Translate Ready to provision}"/>
+      <StackPanel Spacing="14">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock Text="✔" Foreground="#3E9B54" FontSize="18" VerticalAlignment="Center" IsVisible="{Binding IsReady}"/>
+          <TextBlock Text="●" Foreground="#C9871F" FontSize="14" VerticalAlignment="Center" IsVisible="{Binding !IsReady}"/>
+          <TextBlock Classes="pv-title" Text="{Binding ReadyTitle}"/>
+        </StackPanel>
+
+        <ItemsControl ItemsSource="{Binding Readiness}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel/>
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ReadinessItem">
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,22,4">
+                <TextBlock Text="{Binding Glyph}" Foreground="{Binding Color}" FontWeight="Bold"/>
+                <TextBlock Text="{Binding Text}"/>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
         <WrapPanel>
-          <Button Classes="accent" Content="{t:Translate Apply to this PC now}" Command="{Binding ApplyCommand}" MinHeight="40" Margin="0,0,10,8"/>
-          <Button Content="{t:Translate Export autounattend.xml}" Command="{Binding ExportAutounattendCommand}" MinHeight="40" Margin="0,0,10,8"/>
-          <Button Content="{t:Translate Generate ISO (unattend.iso)}" Command="{Binding GenerateIsoCommand}" MinHeight="40" Margin="0,0,10,8"/>
-          <Button Content="{t:Translate Export profile (JSON)}" Command="{Binding ExportJsonCommand}" MinHeight="40" Margin="0,0,10,8"/>
-          <Button Content="{t:Translate Copy FirstLogon command}" Command="{Binding CopyFirstLogonCommand}" MinHeight="40" Margin="0,0,10,8"/>
+          <Button Classes="accent" Command="{Binding ApplyCommand}" MinHeight="48" MinWidth="200" Margin="0,0,12,8" HorizontalContentAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="▶" VerticalAlignment="Center"/>
+              <TextBlock Text="{t:Translate Apply to this PC now}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding ExportAutounattendCommand}" MinHeight="48" Margin="0,0,12,8">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Text="⭳" FontSize="16" VerticalAlignment="Center"/>
+              <StackPanel>
+                <TextBlock Text="{t:Translate Export autounattend.xml}"/>
+                <TextBlock Classes="pv-hint" Text="{t:Translate Includes the automatic WinProvision installation and this profile}"/>
+              </StackPanel>
+            </StackPanel>
+          </Button>
+        </WrapPanel>
+
+        <WrapPanel>
+          <Button Content="{t:Translate Generate ISO (unattend.iso)}" Command="{Binding GenerateIsoCommand}" Background="Transparent" Margin="0,0,8,0"/>
+          <Button Content="{t:Translate Export profile (JSON)}" Command="{Binding ExportJsonCommand}" Background="Transparent" Margin="0,0,8,0"/>
+          <Button Content="{t:Translate Copy FirstLogon command}" Command="{Binding CopyFirstLogonCommand}" Background="Transparent"/>
         </WrapPanel>
       </StackPanel>
     </Border>
-    <vm:ProvisioningHistoryView/>
+
+    <!-- Histórico recente -->
+    <Border Classes="pv-card">
+      <StackPanel Spacing="8">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+          <TextBlock Text="🕘" FontSize="18" VerticalAlignment="Center"/>
+          <TextBlock Grid.Column="1" Classes="pv-title" Text="{t:Translate Recent history}"/>
+          <Button Grid.Column="2" Content="{t:Translate Export logs}" Command="{Binding ExportLogsCommand}"/>
+        </Grid>
+        <TextBlock Text="{t:Translate No profile has been applied yet.}" IsVisible="{Binding IsHistoryEmpty}" Opacity="0.65"/>
+        <Grid ColumnDefinitions="1.3*,1.4*,*,1.6*,Auto" Opacity="0.7" IsVisible="{Binding !IsHistoryEmpty}">
+          <TextBlock Text="{t:Translate Date / time}"/>
+          <TextBlock Grid.Column="1" Text="{t:Translate Profile}"/>
+          <TextBlock Grid.Column="2" Text="{t:Translate Duration}"/>
+          <TextBlock Grid.Column="3" Text="{t:Translate Status}"/>
+          <Border Grid.Column="4" Width="86"/>
+        </Grid>
+        <ItemsControl ItemsSource="{Binding Runs}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:RunCard">
+              <Border BorderBrush="{DynamicResource SettingsCardBorderBrush}" BorderThickness="0,1,0,0" Padding="0,8">
+                <Grid ColumnDefinitions="1.3*,1.4*,*,1.6*,Auto">
+                  <TextBlock Text="{Binding When}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Grid.Column="2" Text="{Binding Duration}" VerticalAlignment="Center"/>
+                  <c:StatusBadge Grid.Column="3" Text="{Binding Status}" Severity="{Binding Tone}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                  <Button Grid.Column="4" Content="{t:Translate View log}" Command="{Binding Select}" MinWidth="86" HorizontalContentAlignment="Center"/>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="pv-card" IsVisible="{Binding HasSelectedRun}">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <TextBlock Classes="pv-title" Text="{t:Translate Selected run log}"/>
+          <Button Grid.Column="1" Content="{t:Translate Copy log}" Command="{Binding CopyLogCommand}"/>
+          <Button Grid.Column="2" Content="{t:Translate Run profile again}" Command="{Binding RunAgainCommand}"/>
+        </Grid>
+        <TextBox Text="{Binding RunLog, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" FontFamily="Consolas" FontSize="12"
+                 Height="200" TextWrapping="Wrap"/>
+      </StackPanel>
+    </Border>
   </StackPanel>
 </UserControl>

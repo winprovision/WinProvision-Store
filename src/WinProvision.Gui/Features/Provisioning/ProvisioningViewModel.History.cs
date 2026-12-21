@@ -9,7 +9,14 @@ using WinProvision.Providers.Provisioning.Profile;
 namespace WinProvision.Gui.Features.Provisioning;
 
 public sealed record RunCard(
-    ProvisioningRun Run, string Title, string Detail, string Status, StatusBadgeSeverity Tone, bool IsSelected, IRelayCommand Select);
+    ProvisioningRun Run, string Title, string Detail, string Status, StatusBadgeSeverity Tone, bool IsSelected, IRelayCommand Select)
+{
+    /// <summary>Data e hora locais da execução (<c>20/12/2026 19:42</c>).</summary>
+    public string When => string.Create(CultureInfo.InvariantCulture, $"{Run.StartedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm}");
+
+    /// <summary>Duração curta (<c>6m 18s</c>).</summary>
+    public string Duration => string.Create(CultureInfo.InvariantCulture, $"{(int)Run.Duration.TotalMinutes}m {Run.Duration.Seconds:00}s");
+}
 
 /// <summary>Aba 5: execuções lidas do <c>provisioning.log</c> pelo backend.</summary>
 public sealed partial class ProvisioningViewModel
@@ -64,16 +71,15 @@ public sealed partial class ProvisioningViewModel
     private void BuildRuns()
     {
         Runs.Clear();
-        foreach (var run in _runs)
+        foreach (var run in _runs.Take(10))
         {
             var clean = run.Completed && run.Failures == 0;
             if (HistoryFilter == 1 && !clean || HistoryFilter == 2 && clean)
                 continue;
 
-            var (status, tone) = run.Failures > 0
-                ? (string.Format(Localizer.T("Partial ({0} alert(s))"), run.Failures), StatusBadgeSeverity.Warning)
-                : run.Completed ? (Localizer.T("Done"), StatusBadgeSeverity.Success)
-                : (Localizer.T("Incomplete"), StatusBadgeSeverity.Warning);
+            var (status, tone) = !run.Completed ? (Localizer.T("Failed"), StatusBadgeSeverity.Error)
+                : run.Failures > 0 ? (Localizer.T("Completed with warnings"), StatusBadgeSeverity.Warning)
+                : (Localizer.T("Done"), StatusBadgeSeverity.Success);
             var detail = string.Create(CultureInfo.InvariantCulture,
                 $"{run.StartedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm} • {(int)run.Duration.TotalMinutes}m {run.Duration.Seconds:00}s");
             if (run.DryRun)

@@ -42,6 +42,15 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         UnattendViewModel? unattend = null)
     {
         Unattend = unattend ?? new UnattendViewModel();
+        Unattend.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(UnattendViewModel.IsXmlValid) or "" or null)
+            {
+                OnPropertyChanged(nameof(Readiness));
+                OnPropertyChanged(nameof(IsReady));
+                OnPropertyChanged(nameof(ReadyTitle));
+            }
+        };
         _sync = sync;
         _wallpapers = wallpapers;
         _log = log ?? ProvisioningLog.Default;
@@ -125,7 +134,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     /// <summary>Quantos ajustes de sistema o perfil realmente altera.</summary>
     public string SummarySystem => string.Format(Localizer.T("{0} active settings"), CountSystemSettings(SelectedProfile.Profile.System));
 
-    private static int CountSystemSettings(SystemSection system)
+    internal static int CountSystemSettings(SystemSection system)
     {
         var explorer = system.Explorer;
         var count = explorer is null ? 0 : new[] { explorer.ShowFileExtensions, explorer.ShowHiddenFiles, explorer.OpenExplorerToThisPc }.Count(v => v == true);
@@ -161,6 +170,9 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         OnPropertyChanged(nameof(SummaryPackages));
         OnPropertyChanged(nameof(SummarySystem));
         RaiseSystemSummary();
+        OnPropertyChanged(nameof(Readiness));
+        OnPropertyChanged(nameof(IsReady));
+        OnPropertyChanged(nameof(ReadyTitle));
         OnPropertyChanged(nameof(FirstLogonCommand));
         BuildCards();
     }
@@ -214,6 +226,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         ShowAppearance();
         ShowApps();
         ShowGeneral();
+        RaiseOffice();
         RefreshSummary();
     }
 
@@ -264,6 +277,9 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         OnPropertyChanged(nameof(SyncText));
         OnPropertyChanged(nameof(SyncTone));
         OnPropertyChanged(nameof(CloudSyncReady));
+        OnPropertyChanged(nameof(Readiness));
+        OnPropertyChanged(nameof(IsReady));
+        OnPropertyChanged(nameof(ReadyTitle));
     }
 
     /// <summary>Verdadeiro quando a nuvem está em dia; sem sincronização ligada não há o que esperar.</summary>

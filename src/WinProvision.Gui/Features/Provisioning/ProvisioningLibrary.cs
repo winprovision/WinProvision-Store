@@ -148,7 +148,20 @@ public sealed class ProvisioningLibrary
     }
 
     /// <summary>Copia uma imagem para a pasta do perfil e devolve a referência relativa.</summary>
-    public WallpaperItem ImportImage(ProfileEntry entry, string source)
+    public WallpaperItem ImportImage(ProfileEntry entry, string source) => new() { RelativePath = CopyAsset(entry, source) };
+
+    /// <summary>
+    /// Copia o <c>configuration.xml</c> do Office para a pasta do perfil e devolve a referência já com o SHA-256 que o
+    /// backend exige antes de executar o arquivo.
+    /// </summary>
+    public ProfileFileRef ImportOfficeConfiguration(ProfileEntry entry, string source)
+    {
+        var relative = CopyAsset(entry, source);
+        var hash = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(System.IO.Path.Combine(Directory, relative))));
+        return new ProfileFileRef { RelativePath = relative, Sha256 = hash };
+    }
+
+    private string CopyAsset(ProfileEntry entry, string source)
     {
         var folder = $"{entry.Key}.assets";
         var name = System.IO.Path.GetFileNameWithoutExtension(source);
@@ -165,7 +178,7 @@ public sealed class ProvisioningLibrary
             // A cópia herda o "somente leitura" da origem (CD, pendrive), o que travaria edições futuras.
             MakeWritable(destination);
         });
-        return new WallpaperItem { RelativePath = $"{folder}/{target}" };
+        return $"{folder}/{target}";
     }
 
     private string PathOf(string key) => System.IO.Path.Combine(Directory, key + ".json");

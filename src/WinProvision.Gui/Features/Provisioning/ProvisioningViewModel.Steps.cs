@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WinProvision.Contracts.Sync;
 using WinProvision.Platform.Localization;
 
 namespace WinProvision.Gui.Features.Provisioning;
@@ -9,6 +10,14 @@ namespace WinProvision.Gui.Features.Provisioning;
 public sealed record ProvisioningStep(int Index, string Title, bool IsActive, bool IsDone, IRelayCommand Go)
 {
     public bool IsPending => !IsActive && !IsDone;
+}
+
+/// <summary>Uma linha do checklist da Etapa 6; <see cref="IsOk"/> só é verdadeiro quando a parte está realmente configurada.</summary>
+public sealed record ReadinessItem(string Text, bool IsOk)
+{
+    public string Glyph => IsOk ? "✓" : "○";
+
+    public string Color => IsOk ? "#3E9B54" : "#C9871F";
 }
 
 /// <summary>
@@ -80,6 +89,32 @@ public sealed partial class ProvisioningViewModel
     [RelayCommand(CanExecute = nameof(CanGoNext))]
     private void NextStep() => GoToStep(StepIndex + 1);
 
+    // ---- Etapa 6: o que está pronto, refletindo o estado real ----
+
+    public IReadOnlyList<ReadinessItem> Readiness
+    {
+        get
+        {
+            var profile = SelectedProfile.Profile;
+            var appearance = profile.Appearance;
+            var apps = profile.Software.Packages.Count;
+            var synced = _sync?.State == CloudSyncState.Synced;
+            return
+            [
+                new(Localizer.T("Installation (autounattend.xml)"), Unattend.IsXmlValid),
+                new(Localizer.T("Personalization"), appearance.Theme is not null || appearance.Wallpaper is not null || appearance.Taskbar is not null),
+                new(Localizer.T("System"), CountSystemSettings(profile.System) > 0),
+                new(string.Format(Localizer.T(profile.Software.Office is null ? "{0} apps" : "{0} apps + Office"), apps),
+                    apps > 0 || profile.Software.Office is not null),
+                new(synced ? Localizer.T("Cloud synced") : Localizer.T("Cloud not synced"), synced),
+            ];
+        }
+    }
+
+    public bool IsReady => Readiness.All(item => item.IsOk);
+
+    public string ReadyTitle => IsReady ? Localizer.T("Ready to provision") : Localizer.T("Almost ready to provision");
+
     partial void OnStepIndexChanged(int value)
     {
         // Outra execução (CLI, FirstLogon) pode ter acontecido desde a última leitura.
@@ -92,6 +127,7 @@ public sealed partial class ProvisioningViewModel
 
         foreach (var name in new[]
                  {
+                     nameof(Readiness), nameof(IsReady), nameof(ReadyTitle),
                      nameof(IsStartStep), nameof(IsInstallStep), nameof(IsPersonalizationStep), nameof(IsSystemStep),
                      nameof(IsSoftwareStep), nameof(IsApplyStep), nameof(CanGoPrevious), nameof(CanGoNext), nameof(NextLabel),
                  })
