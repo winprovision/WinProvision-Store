@@ -5,10 +5,134 @@
              xmlns:un="using:WinProvision.Gui.Features.Unattend"
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningInstallView"
              x:DataType="vm:ProvisioningViewModel">
+  <UserControl.Styles>
+    <Style Selector="Grid.pv-row">
+      <Setter Property="MinHeight" Value="38"/>
+      <Setter Property="Margin" Value="0,2"/>
+    </Style>
+    <Style Selector="Grid.pv-row > TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="Grid.pv-row > ComboBox">
+      <Setter Property="MinWidth" Value="220"/>
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+    </Style>
+    <Style Selector="Grid.pv-row > ToggleSwitch">
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+      <Setter Property="MinWidth" Value="0"/>
+    </Style>
+    <Style Selector="StackPanel.pv-head TextBlock.glyph">
+      <Setter Property="FontSize" Value="18"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+  </UserControl.Styles>
+
   <StackPanel Spacing="12">
-    <TextBlock Classes="pv-hint" Text="{t:Translate Settings applied before the first sign-in (autounattend.xml)}"/>
-    <Border Classes="pv-card">
+    <TextBlock Classes="pv-hint" FontSize="13" Text="{t:Translate Settings applied before the first sign-in (autounattend.xml)}"/>
+
+    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="16">
+      <!-- 1. Idioma e região -->
+      <Border Classes="pv-card">
+        <StackPanel Spacing="4">
+          <StackPanel Classes="pv-head" Orientation="Horizontal" Spacing="10" Margin="0,0,0,6">
+            <TextBlock Classes="glyph" Text="🌐"/>
+            <TextBlock Classes="pv-title" Text="{t:Translate Language and region}"/>
+          </StackPanel>
+          <Grid Classes="pv-row" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{t:Translate Language}"/>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Unattend.Languages}" SelectedItem="{Binding Unattend.Language}"
+                      AutomationProperties.Name="{t:Translate Language}"/>
+          </Grid>
+          <Grid Classes="pv-row" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{t:Translate Keyboard}"/>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Unattend.Keyboards}" SelectedItem="{Binding Unattend.Keyboard}"
+                      AutomationProperties.Name="{t:Translate Keyboard}"/>
+          </Grid>
+          <Grid Classes="pv-row" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{t:Translate Time zone}"/>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Unattend.TimeZones}" SelectedItem="{Binding Unattend.TimeZone}"
+                      AutomationProperties.Name="{t:Translate Time zone}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- 2. Disco e instalação -->
+      <Border Grid.Column="1" Classes="pv-card">
+        <StackPanel Spacing="4">
+          <StackPanel Classes="pv-head" Orientation="Horizontal" Spacing="10" Margin="0,0,0,6">
+            <TextBlock Classes="glyph" Text="💽"/>
+            <TextBlock Classes="pv-title" Text="{t:Translate Disk and installation}"/>
+          </StackPanel>
+          <Grid Classes="pv-row" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{t:Translate Partitioning mode}"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+              <ToggleButton Classes="pv-seg" Content="{t:Translate Ask}" IsChecked="{Binding Unattend.PartitionAsk}" MinWidth="100"/>
+              <ToggleButton Classes="pv-seg" Content="{t:Translate Automatic}" IsChecked="{Binding Unattend.PartitionAutomatic}" MinWidth="100"/>
+            </StackPanel>
+          </Grid>
+          <Grid Classes="pv-row" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{t:Translate Skip Windows 11 requirements}"/>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.BypassRequirements}" OnContent="" OffContent=""
+                          AutomationProperties.Name="{t:Translate Skip Windows 11 requirements}"/>
+          </Grid>
+          <Grid Classes="pv-row" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{t:Translate Skip OOBE screens}"/>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.SkipOobeScreens}" OnContent="" OffContent=""
+                          AutomationProperties.Name="{t:Translate Skip OOBE screens}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- 3. Conta local e Rede -->
+      <Border Grid.Row="1" Classes="pv-card">
+        <StackPanel Spacing="4">
+          <StackPanel Classes="pv-head" Orientation="Horizontal" Spacing="10" Margin="0,0,0,6">
+            <TextBlock Classes="glyph" Text="👤"/>
+            <TextBlock Classes="pv-title" Text="{t:Translate Local account and network}"/>
+          </StackPanel>
+          <Grid Classes="pv-row" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{t:Translate Local account name}"/>
+            <TextBox Grid.Column="1" Text="{Binding Unattend.LocalAccountName}" MinWidth="220"
+                     AutomationProperties.Name="{t:Translate Local account name}"/>
+          </Grid>
+          <Grid Classes="pv-row" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{t:Translate Initial automatic sign-in}"/>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.AutoLogonFirstAccount}" OnContent="" OffContent=""
+                          AutomationProperties.Name="{t:Translate Initial automatic sign-in}"/>
+          </Grid>
+          <Grid Classes="pv-row" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{t:Translate Network}"/>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Unattend.WifiModes}" SelectedItem="{Binding Unattend.WifiMode}"
+                      AutomationProperties.Name="{t:Translate Network}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- 4. Limpeza inicial -->
+      <Border Grid.Row="1" Grid.Column="1" Classes="pv-card">
+        <StackPanel Spacing="4">
+          <StackPanel Classes="pv-head" Orientation="Horizontal" Spacing="10" Margin="0,0,0,6">
+            <TextBlock Classes="glyph" Text="🧹"/>
+            <TextBlock Classes="pv-title" Text="{t:Translate Initial cleanup}"/>
+          </StackPanel>
+          <Grid Classes="pv-row" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{t:Translate Remove recommended apps (bloatware)}"/>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.RemoveRecommendedApps}" OnContent="" OffContent=""
+                          AutomationProperties.Name="{t:Translate Remove recommended apps (bloatware)}"/>
+          </Grid>
+          <Grid Classes="pv-row" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{t:Translate Disable Widgets during setup}"/>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.DisableWidgets}" OnContent="" OffContent=""
+                          AutomationProperties.Name="{t:Translate Disable Widgets during setup}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Opções avançadas: presets, VM, scripts extras e o restante do que o Provisioning.Unattend já oferece. -->
+    <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Header="{t:Translate Advanced autounattend.xml options}">
       <un:UnattendAdvancedView DataContext="{Binding Unattend}"/>
-    </Border>
+    </Expander>
   </StackPanel>
 </UserControl>

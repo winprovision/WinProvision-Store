@@ -4421,5 +4421,20 @@
   "Apply to this PC now": "Apply to this PC now",
   "Export autounattend.xml": "Export autounattend.xml",
   "Generate ISO (unattend.iso)": "Generate ISO (unattend.iso)",
-  "Export profile (JSON)": "Export profile (JSON)"
+  "Export profile (JSON)": "Export profile (JSON)",
+  "Language and region": "Language and region",
+  "Keyboard": "Keyboard",
+  "Time zone": "Time zone",
+  "Disk and installation": "Disk and installation",
+  "Partitioning mode": "Partitioning mode",
+  "Ask": "Ask",
+  "Skip Windows 11 requirements": "Skip Windows 11 requirements",
+  "Skip OOBE screens": "Skip OOBE screens",
+  "Local account and network": "Local account and network",
+  "Local account name": "Local account name",
+  "Initial automatic sign-in": "Initial automatic sign-in",
+  "Initial cleanup": "Initial cleanup",
+  "Remove recommended apps (bloatware)": "Remove recommended apps (bloatware)",
+  "Disable Widgets during setup": "Disable Widgets during setup",
+  "Advanced autounattend.xml options": "Advanced autounattend.xml options"
 }

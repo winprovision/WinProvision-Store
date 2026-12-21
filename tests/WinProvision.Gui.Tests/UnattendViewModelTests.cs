@@ -95,4 +95,33 @@ public sealed class UnattendViewModelTests
             File.Delete(path);
         }
     }
+
+    [Fact]
+    public void InstallStepControlsEditTheSamePlanAsTheAdvancedTabs()
+    {
+        var model = new UnattendViewModel();
+
+        model.PartitionAutomatic = true;
+        Assert.Equal(UnattendPeMode.GeneratedScript, model.Plan.DiskAndPe.PeMode);
+        Assert.True(model.IsGeneratedScript);
+        model.PartitionAsk = true;
+        Assert.Equal(UnattendPeMode.Interactive, model.Plan.DiskAndPe.PeMode);
+
+        model.SkipOobeScreens = false;
+        Assert.Equal(UnattendExpressSettings.Interactive, model.Plan.System.ExpressSettings);
+
+        model.LocalAccountName = "Usuario";
+        Assert.Equal("Usuario", model.Plan.AccountsAndNetwork.Accounts[0].Name);
+        Assert.Equal(UnattendAccountMode.LocalAccounts, model.Plan.AccountsAndNetwork.Mode);
+
+        model.AutoLogonFirstAccount = false;
+        Assert.Equal(UnattendAutoLogonMode.None, model.Plan.AccountsAndNetwork.AutoLogon);
+
+        model.RemoveRecommendedApps = false;
+        Assert.Empty(model.Plan.AppsAndScripts.RemovedApps);
+        model.RemoveRecommendedApps = true;
+        Assert.NotEmpty(model.Plan.AppsAndScripts.RemovedApps);
+        Assert.True(model.RemoveRecommendedApps);
+        Assert.True(model.IsXmlValid);
+    }
 }
