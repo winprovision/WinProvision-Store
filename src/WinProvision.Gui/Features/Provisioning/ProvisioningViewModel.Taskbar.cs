@@ -51,6 +51,32 @@ public sealed partial class ProvisioningViewModel
         set => SetTaskbar(value, AutoHideIndex, bar => bar.AutoHide = Choice(value));
     }
 
+    // Chaves da etapa Personalização: sem valor no perfil elas mostram o padrão do Windows 11; ao mexer, o perfil grava a escolha.
+
+    public bool TaskViewVisible
+    {
+        get => Bar?.ShowTaskView ?? true;
+        set => SetTaskbar(value ? 1 : 2, TaskViewIndex, bar => bar.ShowTaskView = value);
+    }
+
+    public bool WidgetsVisible
+    {
+        get => Bar?.ShowWidgets ?? true;
+        set => SetTaskbar(value ? 1 : 2, WidgetsIndex, bar => bar.ShowWidgets = value);
+    }
+
+    public bool ClockSecondsVisible
+    {
+        get => Bar?.ShowClockSeconds ?? false;
+        set => SetTaskbar(value ? 1 : 2, SecondsIndex, bar => bar.ShowClockSeconds = value);
+    }
+
+    public bool AutoHideOn
+    {
+        get => Bar?.AutoHide ?? false;
+        set => SetTaskbar(value ? 1 : 2, AutoHideIndex, bar => bar.AutoHide = value);
+    }
+
     // ---- Prévia ----
 
     public HorizontalAlignment TaskbarAlignmentPreview =>

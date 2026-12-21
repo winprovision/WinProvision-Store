@@ -88,6 +88,31 @@ public sealed class ProvisioningPageTests : IDisposable
     }
 
     [Fact]
+    public void ThemeSegmentAndTaskbarTogglesEditTheProfile()
+    {
+        var vm = Create();
+
+        vm.IsThemeLight = true;
+        Assert.True(vm.IsThemeLight);
+        Assert.False(vm.IsThemeDark);
+        Assert.Equal(ThemeMode.Light, vm.SelectedProfile.Profile.Appearance.Theme!.SystemMode);
+        Assert.Equal(ThemeMode.Light, vm.SelectedProfile.Profile.Appearance.Theme.AppsMode);
+
+        vm.IsThemeSystem = true;
+        Assert.True(vm.IsThemeSystem);
+        Assert.Equal(ThemeMode.SystemDefault, vm.SelectedProfile.Profile.Appearance.Theme.AppsMode);
+
+        // Sem valor no perfil as chaves mostram o padrão do Windows 11; mexer grava a escolha.
+        Assert.True(vm.WidgetsVisible);
+        vm.WidgetsVisible = false;
+        vm.ClockSecondsVisible = true;
+        var bar = vm.SelectedProfile.Profile.Appearance.Taskbar!;
+        Assert.False(bar.ShowWidgets);
+        Assert.True(bar.ShowClockSeconds);
+        Assert.Null(bar.AutoHide);
+    }
+
+    [Fact]
     public async Task ImportKeepsImagesAlongsideTheProfile()
     {
         var source = Path.Combine(_directory, "origem");

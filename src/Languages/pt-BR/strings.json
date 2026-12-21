@@ -4436,5 +4436,17 @@
   "Initial cleanup": "Limpeza inicial",
   "Remove recommended apps (bloatware)": "Remover aplicativos recomendados (bloatware)",
   "Disable Widgets during setup": "Desativar Widgets na instalação",
-  "Advanced autounattend.xml options": "Opções avançadas do autounattend.xml"
+  "Advanced autounattend.xml options": "Opções avançadas do autounattend.xml",
+  "Appearance and wallpaper and taskbar settings": "Configurações de aparência, papel de parede e barra de tarefas",
+  "Theme": "Tema",
+  "Mode": "Modo",
+  "Transparency": "Transparência",
+  "Choose image": "Escolher imagem",
+  "Lock changes": "Bloquear alteração",
+  "Taskbar": "Barra de tarefas",
+  "Alignment": "Alinhamento",
+  "Task view": "Visão de Tarefas",
+  "Widgets": "Widgets",
+  "Hide automatically": "Ocultar automaticamente",
+  "Desktop preview": "Prévia da área de trabalho"
 }

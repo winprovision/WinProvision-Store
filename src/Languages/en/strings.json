@@ -4436,5 +4436,17 @@
   "Initial cleanup": "Initial cleanup",
   "Remove recommended apps (bloatware)": "Remove recommended apps (bloatware)",
   "Disable Widgets during setup": "Disable Widgets during setup",
-  "Advanced autounattend.xml options": "Advanced autounattend.xml options"
+  "Advanced autounattend.xml options": "Advanced autounattend.xml options",
+  "Appearance and wallpaper and taskbar settings": "Appearance, wallpaper and taskbar settings",
+  "Theme": "Theme",
+  "Mode": "Mode",
+  "Transparency": "Transparency",
+  "Choose image": "Choose image",
+  "Lock changes": "Lock changes",
+  "Taskbar": "Taskbar",
+  "Alignment": "Alignment",
+  "Task view": "Task view",
+  "Widgets": "Widgets",
+  "Hide automatically": "Hide automatically",
+  "Desktop preview": "Desktop preview"
 }

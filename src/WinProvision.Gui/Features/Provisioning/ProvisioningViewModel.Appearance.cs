@@ -123,6 +123,29 @@ public sealed partial class ProvisioningViewModel
 
     public bool IsAppsLight { get => Theme?.AppsMode == ThemeMode.Light; set => SetApps(ThemeMode.Light, value); }
 
+    // ---- Tema do seletor segmentado (Claro / Escuro / Sistema): vale para o sistema e para os aplicativos ----
+
+    public bool IsThemeLight { get => IsSystemLight && IsAppsLight; set => SetBothThemes(ThemeMode.Light, value); }
+
+    public bool IsThemeDark { get => IsSystemDark && IsAppsDark; set => SetBothThemes(ThemeMode.Dark, value); }
+
+    /// <summary>"Sistema": o perfil não força nem claro nem escuro.</summary>
+    public bool IsThemeSystem { get => !IsThemeLight && !IsThemeDark; set => SetBothThemes(ThemeMode.SystemDefault, value); }
+
+    private void SetBothThemes(ThemeMode mode, bool on)
+    {
+        if (!on)
+        {
+            RaiseAppearance();
+            return;
+        }
+
+        var theme = EnsureTheme();
+        theme.SystemMode = mode;
+        theme.AppsMode = mode;
+        SaveTheme();
+    }
+
     public bool Transparency
     {
         get => Theme?.EnableTransparency ?? false;
@@ -311,11 +334,12 @@ public sealed partial class ProvisioningViewModel
             [
                 nameof(IsSlideshow), nameof(IsSingle), nameof(HasSlides), nameof(SlideLabel), nameof(PreviewImagePath),
                 nameof(PreviewCaption), nameof(IntervalMinutes), nameof(Shuffle), nameof(FitIndex), nameof(Fit), nameof(LockChanges),
-                nameof(IsSystemDark), nameof(IsSystemLight), nameof(IsAppsDark), nameof(IsAppsLight), nameof(Transparency),
+                nameof(IsThemeLight), nameof(IsThemeDark), nameof(IsThemeSystem), nameof(IsSystemDark), nameof(IsSystemLight), nameof(IsAppsDark), nameof(IsAppsLight), nameof(Transparency),
                 nameof(AccentPreview), nameof(TaskbarColor), nameof(TaskbarForeground), nameof(TaskbarOpacity),
                 nameof(WindowColor), nameof(WindowForeground), nameof(HasImages),
                 nameof(AlignmentIndex), nameof(SearchIndex), nameof(TaskViewIndex), nameof(WidgetsIndex), nameof(SecondsIndex),
-                nameof(AutoHideIndex), nameof(TaskbarAlignmentPreview), nameof(WidgetsAlignment), nameof(WidgetsMargin),
+                nameof(AutoHideIndex), nameof(TaskViewVisible), nameof(WidgetsVisible), nameof(ClockSecondsVisible), nameof(AutoHideOn),
+                nameof(TaskbarAlignmentPreview), nameof(WidgetsAlignment), nameof(WidgetsMargin),
                 nameof(ShowPreviewWidgets), nameof(ShowPreviewTaskView), nameof(IsSearchIcon), nameof(IsSearchBox),
                 nameof(IsSearchPill), nameof(ClockText), nameof(TaskbarMargin),
             ])
