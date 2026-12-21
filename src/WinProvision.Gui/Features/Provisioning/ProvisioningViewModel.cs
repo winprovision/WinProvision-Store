@@ -444,7 +444,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         if (IsBusy || !Persist())
             return;
 
-        Unattend.InsertWinProvision(ProfileSourceArgument);
+        Unattend.UseWinProvisionProfile(ProfileSourceArgument);
         await Unattend.DownloadCommand.ExecuteAsync(null);
         StatusMessage = Unattend.StatusMessage;
     }
@@ -456,7 +456,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         if (IsBusy || !Persist())
             return;
 
-        Unattend.InsertWinProvision(ProfileSourceArgument);
+        Unattend.UseWinProvisionProfile(ProfileSourceArgument);
         await Unattend.CreateIsoCommand.ExecuteAsync(null);
         StatusMessage = Unattend.StatusMessage;
     }

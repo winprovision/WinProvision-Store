@@ -1,0 +1,152 @@
+using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Sync;
+using WinProvision.Gui.Features.Provisioning;
+using WinProvision.Providers.Provisioning.Profile;
+using WinProvision.Providers.Provisioning.Unattend;
+using Xunit;
+
+namespace WinProvision.Gui.Tests;
+
+/// <summary>BLOCO-315: a jornada única de seis etapas (stepper, Office v2, exportação unificada e selo da nuvem).</summary>
+public sealed class ProvisioningUnifiedFlowTests : IDisposable
+{
+    private readonly string _directory = Directory.CreateTempSubdirectory("wp-unified-").FullName;
+
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    private sealed class FakeSync : ICloudSyncService
+    {
+        public CloudSyncState State { get; set; } = CloudSyncState.Synced;
+        public event Action? StateChanged { add { } remove { } }
+        public event Action? LocalFilesChanged { add { } remove { } }
+        public void NotifyChanged() { }
+        public Task<OperationResult> SyncNowAsync(CancellationToken cancellationToken = default) => Task.FromResult(OperationResult.Ok());
+        public Task<OperationResult> PullAllAsync(CancellationToken cancellationToken = default) => Task.FromResult(OperationResult.Ok());
+    }
+
+    private ProvisioningViewModel Create(ICloudSyncService? sync = null) => new(
+        (_, _, _) => throw new NotSupportedException(), new GitHubProfileClient(new HttpClient(), null!), _directory,
+        new ProvisioningLog(Path.Combine(_directory, "provisioning.log")), sync);
+
+    [Fact]
+    public void StepperCanJumpToAnyStepAndLabelsTheNextOne()
+    {
+        var vm = Create();
+
+        vm.Steps[3].Go.Execute(null);
+        Assert.True(vm.IsSystemStep);
+        Assert.Equal("Próximo: Software", vm.NextLabel);
+        Assert.Equal([true, true, true, false, false, false], vm.Steps.Select(s => s.IsDone));
+        Assert.True(vm.Steps[3].IsActive);
+
+        vm.GoToStep(99);
+        Assert.True(vm.IsApplyStep);
+        Assert.Equal("", vm.NextLabel);
+    }
+
+    [Fact]
+    public async Task OfficeUsesOneSourceAtATimeAndAlwaysSavesAValidProfile()
+    {
+        var vm = Create();
+        Assert.False(vm.OfficeEnabled);
+
+        vm.OfficeEnabled = true;
+        vm.OfficeChannelIndex = 1;
+        vm.OfficeArchitectureIndex = 1;
+        vm.OfficeApps.First(a => a.Name == "Access").Toggle.Execute(null);
+        var office = vm.SelectedProfile.Profile.Software.Office!;
+        Assert.NotNull(office.ProductId);
+        Assert.Equal("Current", office.Channel);
+        Assert.Equal(OfficeArchitecture.X86, office.Architecture);
+        Assert.Equal(["Access"], office.ExcludedApps);
+        Assert.True(vm.ShowOfficeHere);
+
+        var xml = Path.Combine(_directory, "configuration.xml");
+        await File.WriteAllTextAsync(xml, "<Configuration/>");
+        await vm.ChooseOfficeFileAsync(xml);
+
+        office = vm.SelectedProfile.Profile.Software.Office!;
+        Assert.NotNull(office.ConfigurationFile?.Sha256);
+        Assert.False(office.HasDeclarativeFields);
+        Assert.True(vm.ShowOfficeFile);
+        Assert.False(vm.ShowOfficeHere);
+        Assert.Empty(ProvisioningProfileValidator.Validate(vm.SelectedProfile.Profile));
+
+        vm.UseOfficeHereCommand.Execute(null);
+        office = vm.SelectedProfile.Profile.Software.Office!;
+        Assert.Null(office.ConfigurationFile);
+        Assert.NotNull(office.ProductId);
+        Assert.Empty(ProvisioningProfileValidator.Validate(vm.SelectedProfile.Profile));
+
+        vm.OfficeEnabled = false;
+        Assert.Null(vm.SelectedProfile.Profile.Software.Office);
+    }
+
+    [Fact]
+    public async Task ExportingTheAutounattendEmbedsTheFirstLogonForTheSelectedProfile()
+    {
+        var vm = Create();
+        var target = Path.Combine(_directory, "autounattend.xml");
+        vm.Unattend.PickSave = (_, _) => Task.FromResult<string?>(target);
+
+        await vm.ExportAutounattendCommand.ExecuteAsync(null);
+
+        var xml = await File.ReadAllTextAsync(target);
+        Assert.Contains(UnattendFirstLogonBuilder.Marker, xml, StringComparison.Ordinal);
+        Assert.Contains(Path.GetFileName(vm.SelectedProfile.Path), xml, StringComparison.Ordinal);
+        Assert.True(File.Exists(vm.SelectedProfile.Path));
+    }
+
+    [Fact]
+    public async Task GeneratingTheIsoUsesTheSameAnswerFile()
+    {
+        var vm = Create();
+        var target = Path.Combine(_directory, "unattend.iso");
+        vm.Unattend.PickSave = (_, _) => Task.FromResult<string?>(target);
+
+        await vm.GenerateIsoCommand.ExecuteAsync(null);
+
+        Assert.True(new FileInfo(target).Length > 0);
+        Assert.Contains(UnattendFirstLogonBuilder.Marker, vm.Unattend.PreviewText(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(CloudSyncState.Synced, "Sincronizado")]
+    [InlineData(CloudSyncState.Syncing, "Sincronizando…")]
+    [InlineData(CloudSyncState.PendingOffline, "Aguardando conexão")]
+    [InlineData(CloudSyncState.Error, "Erro ao sincronizar")]
+    [InlineData(CloudSyncState.Disabled, "Perfil local")]
+    public void CloudBadgeReflectsTheRealSyncStateWithoutMentioningGist(CloudSyncState state, string expected)
+    {
+        var vm = Create(new FakeSync { State = state });
+
+        Assert.Equal(expected, vm.SyncText);
+        Assert.DoesNotContain("gist", vm.SyncText, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("gist", vm.CloudSyncText, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ReadinessChecklistReflectsTheRealState()
+    {
+        var vm = Create(new FakeSync { State = CloudSyncState.Error });
+
+        Assert.Equal(5, vm.Readiness.Count);
+        Assert.False(vm.Readiness[4].IsOk);
+        Assert.False(vm.IsReady);
+
+        var synced = Create(new FakeSync { State = CloudSyncState.Synced });
+        Assert.True(synced.Readiness[4].IsOk);
+    }
+
+    [Fact]
+    public void ProvisioningPageSourcesDoNotMentionGist()
+    {
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "WinProvision.Gui", "Features", "Provisioning"));
+        var offenders = Directory.EnumerateFiles(root, "*.axaml")
+            .Where(file => File.ReadAllText(file).Contains("gist", StringComparison.OrdinalIgnoreCase))
+            .Select(Path.GetFileName)
+            .ToList();
+
+        Assert.Empty(offenders);
+    }
+}
