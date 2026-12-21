@@ -55,107 +55,94 @@
       <Setter Property="BorderBrush" Value="#4CC2FF"/>
       <Setter Property="Foreground" Value="#000000"/>
     </Style>
-    <!-- Abas sublinhadas, como na referência. -->
-    <Style Selector="ListBox.pv-tabs">
+    <!-- Stepper de seis etapas: sublinhado azul na etapa ativa, check nas concluídas. -->
+    <Style Selector="Button.pv-step">
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="ItemsPanel">
-        <ItemsPanelTemplate>
-          <WrapPanel/>
-        </ItemsPanelTemplate>
-      </Setter>
-    </Style>
-    <Style Selector="ListBox.pv-tabs ListBoxItem">
-      <Setter Property="Padding" Value="0"/>
-      <Setter Property="Margin" Value="0,0,8,0"/>
-    </Style>
-    <Style Selector="ListBox.pv-tabs ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="BorderBrush" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0,0,0,2"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
       <Setter Property="CornerRadius" Value="0"/>
-      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="Padding" Value="8,8"/>
+      <Setter Property="Opacity" Value="0.6"/>
     </Style>
-    <Style Selector="ListBox.pv-tabs ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="Button.pv-step.done">
+      <Setter Property="Opacity" Value="0.85"/>
+    </Style>
+    <Style Selector="Button.pv-step.active">
       <Setter Property="BorderBrush" Value="#4CC2FF"/>
-      <Setter Property="Foreground" Value="#4CC2FF"/>
+      <Setter Property="Opacity" Value="1"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.pv-step:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.pv-step.active /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="#4CC2FF"/>
+    </Style>
+    <Style Selector="Border.pv-chip">
+      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="Padding" Value="8,2"/>
+      <Setter Property="Margin" Value="0,0,6,0"/>
     </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="24,16,24,8">
-    <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="10" Margin="0,0,0,8">
-      <Button Command="{Binding BackCommand}" Background="Transparent" ToolTip.Tip="{t:Translate Back}" VerticalAlignment="Center">
-        <c:SvgIcon Path="icon:action.chevron-down" Width="16" Height="16">
-          <c:SvgIcon.RenderTransform>
-            <RotateTransform Angle="90"/>
-          </c:SvgIcon.RenderTransform>
-        </c:SvgIcon>
-      </Button>
-      <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="26" FontWeight="Bold" VerticalAlignment="Center"/>
-      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
-        <TextBlock Text="{t:Translate Profile:}" VerticalAlignment="Center"/>
-        <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" MinWidth="220" MaxWidth="320"
-                  IsEnabled="{Binding !IsBusy}"/>
-      </StackPanel>
-      <Button Grid.Column="3" Content="{t:Translate Import JSON}" Command="{Binding ImportJsonCommand}" MinHeight="34" IsEnabled="{Binding !IsBusy}"/>
-      <Button Grid.Column="4" Content="{t:Translate Link Gist}" Command="{Binding LinkGistCommand}" MinHeight="34" IsEnabled="{Binding !IsBusy}"/>
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="24,16,24,12">
+    <!-- Cabeçalho compacto: título, perfil ativo e o selo da nuvem privada. -->
+    <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="14" Margin="0,0,0,8">
+      <TextBlock Text="{Binding Title}" FontSize="28" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      <ComboBox Grid.Column="1" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" MinWidth="180" MaxWidth="320"
+                IsEnabled="{Binding !IsBusy}" VerticalAlignment="Center"
+                AutomationProperties.Name="{t:Translate Profile:}"/>
+      <c:StatusBadge Grid.Column="3" Text="{Binding SyncText}" Severity="{Binding SyncTone}" VerticalAlignment="Center"/>
     </Grid>
 
-    <ListBox Grid.Row="1" Classes="pv-tabs" SelectedIndex="{Binding TabIndex}">
-      <ListBoxItem Content="{t:Translate 1. Profiles and Gist}"/>
-      <ListBoxItem Content="{t:Translate 2. Appearance and wallpaper}"/>
-      <ListBoxItem Content="{t:Translate 3. General settings}"/>
-      <ListBoxItem Content="{t:Translate 4. Apps}"/>
-      <ListBoxItem Content="{t:Translate 5. History}"/>
-    </ListBox>
+    <ItemsControl Grid.Row="1" ItemsSource="{Binding Steps}" Margin="0,0,0,6">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <UniformGrid Rows="1"/>
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ProvisioningStep">
+          <Grid ColumnDefinitions="Auto,*">
+            <Button Classes="pv-step" Classes.active="{Binding IsActive}" Classes.done="{Binding IsDone}"
+                    Command="{Binding Go}" AutomationProperties.Name="{Binding Title}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="✓" IsVisible="{Binding IsDone}"/>
+                <TextBlock Text="{Binding Title}"/>
+              </StackPanel>
+            </Button>
+            <Border Grid.Column="1" Height="1" Margin="8,0" VerticalAlignment="Center" Opacity="0.4"
+                    Background="{DynamicResource SettingsCardBorderBrush}"/>
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
 
-    <StackPanel Grid.Row="2" Spacing="4" Margin="0,4,0,8">
+    <StackPanel Grid.Row="2" Spacing="4" Margin="0,4,0,4">
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}"/>
       <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="12" Opacity="0.75"
                  IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
     </StackPanel>
 
-    <Grid Grid.Row="3" ColumnDefinitions="*,290" ColumnSpacing="16">
-      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <Panel Margin="0,0,14,0" IsEnabled="{Binding !IsBusy}">
-          <vm:ProvisioningProfilesView IsVisible="{Binding IsProfilesTab}"/>
-          <vm:ProvisioningAppearanceView IsVisible="{Binding IsAppearanceTab}"/>
-          <vm:ProvisioningGeneralView IsVisible="{Binding IsGeneralTab}"/>
-          <vm:ProvisioningAppsView IsVisible="{Binding IsAppsTab}"/>
-          <vm:ProvisioningHistoryView IsVisible="{Binding IsHistoryTab}"/>
-        </Panel>
-      </ScrollViewer>
+    <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Disabled">
+      <Panel Margin="0,0,10,0" IsEnabled="{Binding !IsBusy}">
+        <vm:ProvisioningProfilesView IsVisible="{Binding IsStartStep}"/>
+        <vm:ProvisioningInstallView IsVisible="{Binding IsInstallStep}"/>
+        <vm:ProvisioningAppearanceView IsVisible="{Binding IsPersonalizationStep}"/>
+        <vm:ProvisioningGeneralView IsVisible="{Binding IsSystemStep}"/>
+        <vm:ProvisioningAppsView IsVisible="{Binding IsSoftwareStep}"/>
+        <vm:ProvisioningApplyView IsVisible="{Binding IsApplyStep}"/>
+      </Panel>
+    </ScrollViewer>
 
-      <!-- Resumo do perfil: o mesmo em todas as abas. -->
-      <Border Grid.Column="1" Classes="pv-card" VerticalAlignment="Top">
-        <StackPanel Spacing="12">
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="pv-title" Text="{t:Translate Profile summary}"/>
-            <c:StatusBadge Grid.Column="1" Text="{Binding SyncText}" Severity="{Binding SyncTone}"/>
-          </Grid>
-          <Border Classes="pv-inner" Padding="10,6" HorizontalAlignment="Left">
-            <TextBlock Text="WinPE → OOBE → FirstLogon → Gist" FontSize="12"/>
-          </Border>
-          <TextBlock Text="{Binding SummaryAppearance}" TextWrapping="Wrap"/>
-          <TextBlock Text="{t:Translate Profile settings}"/>
-          <TextBlock Text="{Binding SummaryPackages}"/>
-          <TextBlock Text="{t:Translate Automatic elevation}"/>
-          <StackPanel Spacing="6" IsVisible="{Binding HasCloudSync}">
-            <TextBlock Classes="pv-hint" Text="{Binding CloudSyncText}"/>
-            <Button Classes="pv-wide" Content="{t:Translate Sync now}" Command="{Binding SyncNowCommand}"/>
-          </StackPanel>
-          <Separator/>
-          <Button Classes="pv-wide" Content="{t:Translate Copy FirstLogon command}" Command="{Binding CopyFirstLogonCommand}"/>
-          <Button Classes="pv-wide accent" Content="{t:Translate Apply to this PC}" Command="{Binding ApplyCommand}" IsEnabled="{Binding !IsBusy}"/>
-          <Button Classes="pv-wide" Content="{t:Translate Export JSON / Gist}">
-            <Button.Flyout>
-              <MenuFlyout>
-                <MenuItem Header="{t:Translate Export JSON}" Command="{Binding ExportJsonCommand}"/>
-                <MenuItem Header="{Binding GistButtonLabel}" Command="{Binding UpdateGistCommand}"/>
-              </MenuFlyout>
-            </Button.Flyout>
-          </Button>
-        </StackPanel>
-      </Border>
+    <!-- Rodapé fixo: Voltar à esquerda, Próximo (primário) à direita. -->
+    <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto" Margin="0,10,0,0">
+      <Button Content="{t:Translate Back}" Command="{Binding PreviousStepCommand}" IsVisible="{Binding CanGoPrevious}"
+              MinHeight="34" MinWidth="90" HorizontalContentAlignment="Center"/>
+      <Button Grid.Column="2" Classes="accent" Content="{Binding NextLabel}" Command="{Binding NextStepCommand}"
+              IsVisible="{Binding CanGoNext}" MinHeight="34" HorizontalContentAlignment="Center"/>
     </Grid>
   </Grid>
 </UserControl>

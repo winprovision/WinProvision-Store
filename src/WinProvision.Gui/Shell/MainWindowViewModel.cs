@@ -63,7 +63,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
             new(NavKeys.Provisioning, Localizer.T("Provisioning"), "icon:object.document", "BLOCO-35"),
             new(NavKeys.Lan, "LAN", "icon:object.globe", "BLOCO-35"),
             new(NavKeys.Office, "Office", "icon:nav.apps", "BLOCO-86") { ProviderIconId = ProviderIcons.Office },
-            new(NavKeys.Unattend, Localizer.T("Answer file"), "icon:object.document", "BLOCO-258"),
         ];
         _movable = [.. main, .. _extensionItems];
         NavItems = new ObservableCollection<NavItem>(main);
@@ -132,7 +131,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     public static bool IsExtensionKey(string key) =>
-        key is NavKeys.WindowsUpdate or NavKeys.Drivers or NavKeys.AgentSkills or NavKeys.GitRepositories or NavKeys.Provisioning or NavKeys.Lan or NavKeys.Office or NavKeys.Unattend;
+        key is NavKeys.WindowsUpdate or NavKeys.Drivers or NavKeys.AgentSkills or NavKeys.GitRepositories or NavKeys.Provisioning or NavKeys.Lan or NavKeys.Office;
 
     /// <summary>Há extensão desligada, ou seja, ainda há página para acrescentar.</summary>
     public bool HasDisabledExtensions => !_extensionItems.All(IsEnabled);
@@ -243,7 +242,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
         NavKeys.Provisioning => _enabledExtensions.Provisioning,
         NavKeys.Lan => _enabledExtensions.Lan,
         NavKeys.Office => _enabledExtensions.Office,
-        NavKeys.Unattend => _enabledExtensions.Unattend,
         _ => true,
     };
 
@@ -359,7 +357,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsAgentSkillsSelected))]
     [NotifyPropertyChangedFor(nameof(IsGitRepositoriesSelected))]
     [NotifyPropertyChangedFor(nameof(IsOfficeSelected))]
-    [NotifyPropertyChangedFor(nameof(IsUnattendSelected))]
     [NotifyPropertyChangedFor(nameof(IsPlaceholderSelected))]
     private NavItem _selectedNav;
 
@@ -496,12 +493,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public bool IsOfficeSelected => SelectedNav.Key == NavKeys.Office;
 
-    public bool IsUnattendSelected => SelectedNav.Key == NavKeys.Unattend;
 
     /// <summary>Páginas ainda não portadas mostram o texto de planejamento no lugar do conteúdo.</summary>
     public bool IsPlaceholderSelected => !(IsDiscoverSelected || IsUpdatesSelected || IsInstalledSelected || IsBundlesSelected
         || IsProvisioningSelected || IsManagersSelected || IsLanSelected || IsLogsSelected || IsSettingsSelected
-        || IsHistorySelected || IsAccountSelected || IsMoreSelected || IsWindowsUpdateSelected || IsDriversSelected || IsAgentSkillsSelected || IsGitRepositoriesSelected || IsOfficeSelected || IsUnattendSelected);
+        || IsHistorySelected || IsAccountSelected || IsMoreSelected || IsWindowsUpdateSelected || IsDriversSelected || IsAgentSkillsSelected || IsGitRepositoriesSelected || IsOfficeSelected);
 
     /// <summary>Atualiza o badge da seção Atualizações com a quantidade de atualizações pendentes.</summary>
     public void SetUpdatesCount(int count) => Item(NavKeys.Updates).BadgeCount = count;

@@ -21,10 +21,6 @@ public sealed partial class ProvisioningViewModel
     /// <summary>Diálogo de novo pacote; <c>null</c> se cancelar.</summary>
     public Func<Task<ProfilePackage?>>? PickPackage { get; set; }
 
-    public Action? OpenOffice { get; set; }
-
-    public Action? OpenScripts { get; set; }
-
     public string SelectedCount => string.Format(Localizer.T("{0} packages chosen"), SelectedProfile.Profile.Software.Packages.Count);
 
     partial void OnPackageFilterChanged(string value) => ShowApps();
@@ -110,10 +106,4 @@ public sealed partial class ProvisioningViewModel
         Edited();
         ShowApps();
     }
-
-    [RelayCommand]
-    private void ConfigureOffice() => OpenOffice?.Invoke();
-
-    [RelayCommand]
-    private void EditScripts() => OpenScripts?.Invoke();
 }

@@ -61,7 +61,6 @@ public partial class MainWindow : Window
         AgentSkillsView agentSkillsPage,
         MoreView morePage,
         OfficeView officePage,
-        UnattendView unattendPage,
         AccountView accountPage)
     {
         InitializeComponent();
@@ -81,7 +80,6 @@ public partial class MainWindow : Window
         SettingsPageHost.Content = settingsPage;
         MorePageHost.Content = morePage;
         OfficePageHost.Content = officePage;
-        UnattendPageHost.Content = unattendPage;
         AccountPageHost.Content = accountPage;
 
         HistoryPageHost.Content = historyPage;

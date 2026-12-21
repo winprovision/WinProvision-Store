@@ -55,28 +55,36 @@ public sealed class ProvisioningPageTests : IDisposable
     }
 
     [Fact]
-    public async Task PublishingToGistMarksTheProfileSyncedAndSurvivesReopening()
+    public void StepperWalksTheSixStepsAndHidesTheEdgeButtons()
     {
         var vm = Create();
-        Assert.Equal(ProfileSyncState.Local, vm.SelectedProfile.Sync);
 
-        await vm.UpdateGistCommand.ExecuteAsync(null);
+        Assert.Equal(6, vm.Steps.Count);
+        Assert.True(vm.IsStartStep);
+        Assert.False(vm.CanGoPrevious);
+        Assert.Equal("Próximo: Instalação", vm.NextLabel);
 
-        Assert.True(vm.IsSynced);
-        Assert.Equal("winprovision apply \"gist:abc123\"", vm.FirstLogonCommand);
-        Assert.Equal(ProfileSyncState.Synced, Create().SelectedProfile.Sync);
+        for (var i = 1; i < ProvisioningViewModel.StepCount; i++)
+            vm.NextStepCommand.Execute(null);
+
+        Assert.True(vm.IsApplyStep);
+        Assert.False(vm.CanGoNext);
+        Assert.All(vm.Steps.Take(5), step => Assert.True(step.IsDone));
+        Assert.True(vm.Steps[5].IsActive);
+
+        vm.PreviousStepCommand.Execute(null);
+        Assert.True(vm.IsSoftwareStep);
+        Assert.False(vm.Steps[5].IsDone);
     }
 
     [Fact]
-    public async Task LinkingAGistImportsItsProfile()
+    public void FirstLogonCommandPointsToTheProfileFile()
     {
-        _gist.Content = ProvisioningProfileSerializer.Serialize(ProvisioningLibrary.NewProfile("Remoto"));
         var vm = Create();
 
-        await vm.LinkGistAsync("https://gist.github.com/someone/abc123");
-
-        Assert.Equal("Remoto", vm.SelectedProfile.Name);
-        Assert.Equal(ProfileSyncState.Synced, vm.SelectedProfile.Sync);
+        Assert.Equal($"winprovision apply \"{vm.SelectedProfile.Path}\"", vm.FirstLogonCommand);
+        Assert.DoesNotContain("gist", vm.FirstLogonCommand, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("gist", vm.SyncText, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

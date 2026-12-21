@@ -373,10 +373,6 @@ public partial class App : Application
             // Página Office: volta pelo botão do próprio título.
             officeView.Model.GoBack = () => viewModel.NavigateBackCommand.Execute(null);
 
-            // Arquivo de resposta (BLOCO-258): só gera arquivos, sem motor nem rede.
-            var unattendView = new UnattendView();
-            unattendView.Model.GoBack = () => viewModel.NavigateBackCommand.Execute(null);
-
             var accountModel = new AccountViewModel(services.GitHubAuth,
                 url => Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true })?.Dispose())
             {
@@ -401,15 +397,6 @@ public partial class App : Application
             _ = accountModel.RefreshAsync();
             settingsView.AccountRequested += () => viewModel.Navigate(NavKeys.Account);
 
-            provisioningModel.SendToUnattend = source =>
-            {
-                unattendView.Model.InsertWinProvision(source);
-                viewModel.Navigate(NavKeys.Unattend);
-            };
-
-            provisioningModel.OpenOffice = () => viewModel.Navigate(NavKeys.Office);
-            provisioningModel.OpenScripts = () => viewModel.Navigate(NavKeys.Unattend);
-
             var window = new MainWindow(
                 discover,
                 updates,
@@ -433,7 +420,6 @@ public partial class App : Application
                     skillsView,
                     new MoreView { DataContext = viewModel },
                     officeView,
-                    unattendView,
                     new AccountView { DataContext = accountModel })
             { DataContext = viewModel };
 

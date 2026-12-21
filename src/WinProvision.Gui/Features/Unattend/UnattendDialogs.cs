@@ -1,4 +1,4 @@
-// Liga a página aos seletores de arquivo e aos diálogos; o layout está em UnattendPageView.axaml.
+// Seletores de arquivo e diálogos do arquivo de resposta, ligados pela tela que hospeda o UnattendViewModel.
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
@@ -10,25 +10,23 @@ using WinProvision.Platform.Localization;
 
 namespace WinProvision.Gui.Features.Unattend;
 
-public sealed class UnattendView : UserControl
+/// <summary>
+/// Liga o <see cref="UnattendViewModel"/> aos seletores de arquivo e aos diálogos de uma tela hospedeira. O modelo não
+/// conhece a tela: a Provisionamento passa a si mesma como âncora.
+/// </summary>
+public static class UnattendDialogs
 {
-    public UnattendView()
+    public static void Attach(UnattendViewModel model, Control anchor)
     {
-        Model = new UnattendViewModel
-        {
-            PickImport = PickImportAsync,
-            PickSave = PickSaveAsync,
-            ShowPreview = ShowPreviewAsync,
-            EditAccountDialog = EditAccountAsync,
-        };
-        Content = new UnattendPageView { DataContext = Model };
+        model.PickImport = () => PickImportAsync(anchor);
+        model.PickSave = (name, extension) => PickSaveAsync(anchor, name, extension);
+        model.ShowPreview = () => ShowPreviewAsync(model, anchor);
+        model.EditAccountDialog = editor => EditAccountAsync(anchor, editor);
     }
 
-    public UnattendViewModel Model { get; }
-
-    private async Task<string?> PickImportAsync()
+    private static async Task<string?> PickImportAsync(Control anchor)
     {
-        if (TopLevel.GetTopLevel(this) is not { } top)
+        if (TopLevel.GetTopLevel(anchor) is not { } top)
             return null;
 
         var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
@@ -38,9 +36,9 @@ public sealed class UnattendView : UserControl
         return files.Count > 0 ? files[0].TryGetLocalPath() : null;
     }
 
-    private async Task<string?> PickSaveAsync(string name, string extension)
+    private static async Task<string?> PickSaveAsync(Control anchor, string name, string extension)
     {
-        if (TopLevel.GetTopLevel(this) is not { } top)
+        if (TopLevel.GetTopLevel(anchor) is not { } top)
             return null;
 
         var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
@@ -51,10 +49,10 @@ public sealed class UnattendView : UserControl
         return file?.TryGetLocalPath();
     }
 
-    private Task ShowPreviewAsync() =>
-        ModalDialog.ShowAsync<bool>(this, Localizer.T("XML preview"), close =>
+    private static Task ShowPreviewAsync(UnattendViewModel model, Control anchor) =>
+        ModalDialog.ShowAsync<bool>(anchor, Localizer.T("XML preview"), close =>
         {
-            var text = Model.PreviewText();
+            var text = model.PreviewText();
             var box = new TextBox
             {
                 Text = text,
@@ -66,7 +64,7 @@ public sealed class UnattendView : UserControl
             };
             var copy = ModalDialog.Button(Localizer.T("Copy"), async () =>
             {
-                if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+                if (TopLevel.GetTopLevel(anchor)?.Clipboard is { } clipboard)
                     await clipboard.SetTextAsync(text);
             });
             var done = ModalDialog.Button("OK", () => close(true), accent: true);
@@ -80,8 +78,8 @@ public sealed class UnattendView : UserControl
             return new StackPanel { Margin = new Thickness(16, 4, 16, 16), Spacing = 12, Children = { box, buttons } };
         }, maxWidth: 860);
 
-    private async Task<bool> EditAccountAsync(UnattendAccountEditor editor) =>
-        await ModalDialog.ShowAsync<bool>(this, Localizer.T("Local account"), close =>
+    private static async Task<bool> EditAccountAsync(Control anchor, UnattendAccountEditor editor) =>
+        await ModalDialog.ShowAsync<bool>(anchor, Localizer.T("Local account"), close =>
         {
             var view = new UnattendAccountEditorView { DataContext = editor };
             view.Closed += saved => close(saved);

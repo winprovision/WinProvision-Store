@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
+             xmlns:un="using:WinProvision.Gui.Features.Unattend"
+             x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningInstallView"
+             x:DataType="vm:ProvisioningViewModel">
+  <StackPanel Spacing="12">
+    <TextBlock Classes="pv-hint" Text="{t:Translate Settings applied before the first sign-in (autounattend.xml)}"/>
+    <Border Classes="pv-card">
+      <un:UnattendAdvancedView DataContext="{Binding Unattend}"/>
+    </Border>
+  </StackPanel>
+</UserControl>

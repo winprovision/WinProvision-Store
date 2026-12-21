@@ -1,0 +1,84 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:vm="using:WinProvision.Gui.Features.Unattend"
+             x:Class="WinProvision.Gui.Features.Unattend.UnattendAdvancedView"
+             x:DataType="vm:UnattendViewModel">
+
+  <UserControl.Styles>
+    <Style Selector="Border.un-card">
+      <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="20,16"/>
+    </Style>
+    <Style Selector="TextBlock.un-section">
+      <Setter Property="FontSize" Value="17"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="TextBlock.un-hint">
+      <Setter Property="Opacity" Value="0.65"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="StackPanel.un-field">
+      <Setter Property="Spacing" Value="4"/>
+      <Setter Property="Margin" Value="0,0,16,12"/>
+    </Style>
+    <Style Selector="StackPanel.un-field > ComboBox">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="ListBox.un-segment">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate>
+          <WrapPanel/>
+        </ItemsPanelTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ListBox.un-segment ListBoxItem">
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="0,0,8,8"/>
+      <Setter Property="MinHeight" Value="34"/>
+    </Style>
+    <Style Selector="ListBox.un-segment ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="14,6"/>
+    </Style>
+    <Style Selector="ListBox.un-segment ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#264CB4F5"/>
+      <Setter Property="BorderBrush" Value="#4CB4F5"/>
+    </Style>
+    <Style Selector="CheckBox.un-toggle">
+      <Setter Property="Margin" Value="0,0,16,4"/>
+    </Style>
+  </UserControl.Styles>
+
+  <!-- Opções avançadas do autounattend.xml (BLOCO-311): presets, disco/PE, contas, aparência, sistema, apps e scripts. -->
+  <StackPanel Spacing="8">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+      <ListBox Classes="un-segment" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}"/>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+        <TextBlock Text="{t:Translate Preset}" VerticalAlignment="Center"/>
+        <ComboBox ItemsSource="{Binding Presets}" SelectedItem="{Binding SelectedPreset}" MinWidth="170"/>
+      </StackPanel>
+    </Grid>
+    <Panel>
+      <vm:UnattendGeneralView IsVisible="{Binding IsGeneralTab}"/>
+      <vm:UnattendDiskView IsVisible="{Binding IsDiskTab}"/>
+      <vm:UnattendAccountsView IsVisible="{Binding IsAccountsTab}"/>
+      <vm:UnattendAppearanceView IsVisible="{Binding IsAppearanceTab}"/>
+      <vm:UnattendSystemView IsVisible="{Binding IsSystemTab}"/>
+      <vm:UnattendAppsView IsVisible="{Binding IsAppsTab}"/>
+    </Panel>
+    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
+      <Button Content="{t:Translate Import XML}" Command="{Binding ImportCommand}"/>
+      <Button Grid.Column="1" Content="{t:Translate XML preview}" Command="{Binding PreviewCommand}"/>
+      <TextBlock Grid.Column="2" Classes="un-hint" Text="{Binding StatusMessage}" VerticalAlignment="Center"/>
+    </Grid>
+  </StackPanel>
+</UserControl>

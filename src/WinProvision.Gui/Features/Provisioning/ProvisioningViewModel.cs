@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Sync;
+using WinProvision.Gui.Features.Unattend;
 using WinProvision.Gui.Shared.Controls;
 using WinProvision.Platform.Localization;
 using WinProvision.Providers.Provisioning.Profile;
@@ -15,14 +16,14 @@ public delegate Task<ProvisioningReport> ProfileApply(
 
 /// <summary>Cartão da lista de perfis.</summary>
 public sealed record ProfileCard(
-    ProfileEntry Entry, string Name, string Detail, string Badge, StatusBadgeSeverity Tone,
-    bool IsSelected, string ActionLabel, IRelayCommand Command)
+    ProfileEntry Entry, string Name, IReadOnlyList<string> Chips, bool IsDefault,
+    bool IsSelected, string ActionLabel, IRelayCommand Command, IRelayCommand Rename)
 {
-    public bool HasBadge => Badge.Length > 0;
+    public bool NotSelected => !IsSelected;
 }
 
 /// <summary>
-/// Página Provisionamento (BLOCO-265 a 267): só apresenta e edita o perfil. Validação, leitura, Gist e aplicação
+/// Página Provisionamento (BLOCO-265 a 267): só apresenta e edita o perfil. Validação, leitura e aplicação
 /// são do <c>Provisioning.Profile</c>.
 /// </summary>
 public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
@@ -37,8 +38,10 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     private string _search = "";
 
     public ProvisioningViewModel(ProfileApply apply, IProfileGitHubClient gitHub, string profilesDirectory,
-        ProvisioningLog? log = null, ICloudSyncService? sync = null, OemWallpaperCache? wallpapers = null)
+        ProvisioningLog? log = null, ICloudSyncService? sync = null, OemWallpaperCache? wallpapers = null,
+        UnattendViewModel? unattend = null)
     {
+        Unattend = unattend ?? new UnattendViewModel();
         _sync = sync;
         _wallpapers = wallpapers;
         _log = log ?? ProvisioningLog.Default;
@@ -54,7 +57,14 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
             StatusMessage = string.Format(Localizer.T("{0} file(s) in the profiles folder could not be read and were left untouched."), _library.Unreadable);
         Show();
         ShowHistory();
+        BuildSteps();
     }
+
+    /// <summary>
+    /// O <c>UnattendPlan</c> da Etapa Instalação. Continua sendo o backend <c>Provisioning.Unattend</c>: a página só o
+    /// hospeda e o exporta junto com o perfil.
+    /// </summary>
+    public UnattendViewModel Unattend { get; }
 
     /// <summary>Confirmação antes de alterar o sistema ou publicar: título, texto e rótulo.</summary>
     public Func<string, string, string, Task<bool>>? Confirm { get; set; }
@@ -70,45 +80,12 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
 
     public Func<string, Task>? CopyText { get; set; }
 
-    /// <summary>Leva a fonte do perfil ao FirstLogon do autounattend.xml.</summary>
-    public Action<string>? SendToUnattend { get; set; }
-
     public ObservableCollection<ProfileEntry> Profiles { get; }
 
     public ObservableCollection<ProfileCard> Cards { get; } = [];
 
     [ObservableProperty] private ProfileEntry _selectedProfile;
 
-    [ObservableProperty] private int _tabIndex;
-
-    [ObservableProperty] private string _gistUrl = "";
-
-    public bool IsProfilesTab => TabIndex == 0;
-
-    public bool IsAppearanceTab => TabIndex == 1;
-
-    public bool IsGeneralTab => TabIndex == 2;
-
-    public bool IsAppsTab => TabIndex == 3;
-
-    public bool IsHistoryTab => TabIndex == 4;
-
-    partial void OnTabIndexChanged(int value)
-    {
-        // Outra execução (CLI, FirstLogon) pode ter acontecido desde a última leitura.
-        if (value == 4)
-            ShowHistory();
-
-        OnPropertyChanged(nameof(IsProfilesTab));
-        OnPropertyChanged(nameof(IsAppearanceTab));
-        OnPropertyChanged(nameof(IsGeneralTab));
-        OnPropertyChanged(nameof(IsAppsTab));
-        OnPropertyChanged(nameof(IsHistoryTab));
-
-        // As miniaturas só são baixadas quando a aba Aparência é aberta.
-        if (value == 1)
-            _ = LoadWallpaperGalleryAsync();
-    }
 
     partial void OnSelectedProfileChanged(ProfileEntry value)
     {
@@ -119,30 +96,46 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
 
     // ---- Resumo ----
 
-    public string SyncText => SelectedProfile.Sync switch
+    /// <summary>Estado da nuvem privada no selo do cabeçalho; sem a sincronização ligada o perfil é só local.</summary>
+    public string SyncText => _sync?.State switch
     {
-        ProfileSyncState.Synced => Localizer.T("Gist synced"),
-        ProfileSyncState.Pending => Localizer.T("Gist pending"),
-        _ => Localizer.T("Local profile"),
+        null or CloudSyncState.Disabled => Localizer.T("Local profile"),
+        CloudSyncState.Synced => Localizer.T("Synced"),
+        CloudSyncState.Syncing => Localizer.T("Syncing…"),
+        CloudSyncState.PendingOffline => Localizer.T("Waiting for connection"),
+        CloudSyncState.Error => Localizer.T("Sync error"),
+        _ => Localizer.T("Waiting to sync"),
     };
 
-    public StatusBadgeSeverity SyncTone => SelectedProfile.Sync switch
+    public StatusBadgeSeverity SyncTone => _sync?.State switch
     {
-        ProfileSyncState.Synced => StatusBadgeSeverity.Success,
-        ProfileSyncState.Pending => StatusBadgeSeverity.Warning,
+        CloudSyncState.Synced => StatusBadgeSeverity.Success,
+        CloudSyncState.Syncing => StatusBadgeSeverity.Info,
+        CloudSyncState.Error => StatusBadgeSeverity.Error,
+        CloudSyncState.PendingOffline => StatusBadgeSeverity.Warning,
         _ => StatusBadgeSeverity.Info,
     };
 
-    public bool IsSynced => SelectedProfile.Sync == ProfileSyncState.Synced;
-
     public string SummaryAppearance => DescribeAppearance(SelectedProfile.Profile);
 
-    public string SummaryPackages => string.Format(Localizer.T("{0} packages selected"), SelectedProfile.Profile.Software.Packages.Count);
+    public string SummaryPackages => string.Format(
+        Localizer.T(SelectedProfile.Profile.Software.Office is null ? "{0} apps" : "{0} apps + Office"),
+        SelectedProfile.Profile.Software.Packages.Count);
 
-    public string GistButtonLabel => SelectedProfile.Link.GistId is null ? Localizer.T("Create Gist") : Localizer.T("Update Gist");
+    /// <summary>Quantos ajustes de sistema o perfil realmente altera.</summary>
+    public string SummarySystem => string.Format(Localizer.T("{0} active settings"), CountSystemSettings(SelectedProfile.Profile.System));
 
-    /// <summary>Gist quando publicado e em dia com ele; senão o arquivo local.</summary>
-    public string ProfileSourceArgument => SelectedProfile.Link.GistId is { } id ? $"gist:{id}" : SelectedProfile.Path;
+    private static int CountSystemSettings(SystemSection system)
+    {
+        var explorer = system.Explorer;
+        var count = explorer is null ? 0 : new[] { explorer.ShowFileExtensions, explorer.ShowHiddenFiles, explorer.OpenExplorerToThisPc }.Count(v => v == true);
+        count += new object?[] { system.PowerPlan, system.Dns, system.LongPaths, system.PowerShellExecutionPolicy, system.Terminal }.Count(v => v is not null);
+        return count + (system.EnvironmentVariables?.Count > 0 ? 1 : 0) + (system.FileAssociations?.Count > 0 ? 1 : 0)
+            + (system.NetworkDrives?.Count > 0 ? 1 : 0);
+    }
+
+    /// <summary>O arquivo do perfil: é ele que o FirstLogon entrega ao <c>winprovision apply</c>.</summary>
+    public string ProfileSourceArgument => SelectedProfile.Path;
 
     public string FirstLogonCommand => $"winprovision apply \"{ProfileSourceArgument}\"";
 
@@ -164,10 +157,9 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     {
         OnPropertyChanged(nameof(SyncText));
         OnPropertyChanged(nameof(SyncTone));
-        OnPropertyChanged(nameof(IsSynced));
         OnPropertyChanged(nameof(SummaryAppearance));
         OnPropertyChanged(nameof(SummaryPackages));
-        OnPropertyChanged(nameof(GistButtonLabel));
+        OnPropertyChanged(nameof(SummarySystem));
         OnPropertyChanged(nameof(FirstLogonCommand));
         BuildCards();
     }
@@ -178,15 +170,34 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         foreach (var entry in Profiles.Where(e => e.Name.Contains(_search, StringComparison.CurrentCultureIgnoreCase)))
         {
             var selected = entry == SelectedProfile;
-            var (badge, tone) = entry.Sync == ProfileSyncState.Pending ? (Localizer.T("Pending"), StatusBadgeSeverity.Warning)
-                : entry.IsDefault ? (Localizer.T("Default"), StatusBadgeSeverity.Info)
-                : ("", StatusBadgeSeverity.Info);
-            var detail = $"{DescribeAppearance(entry.Profile)} • "
-                + string.Format(Localizer.T("{0} packages"), entry.Profile.Software.Packages.Count);
-            Cards.Add(new(entry, entry.Name, detail, badge, tone, selected,
-                selected ? Localizer.T("Edit") : Localizer.T("Select"),
-                selected ? new AsyncRelayCommand(RenameAsync) : new RelayCommand(() => SelectedProfile = entry)));
+            var target = entry;
+            Cards.Add(new(entry, entry.Name, DescribeChips(entry.Profile), entry.IsDefault, selected,
+                selected ? Localizer.T("Selected") : Localizer.T("Select"),
+                new RelayCommand(() => SelectedProfile = target),
+                new AsyncRelayCommand(async () =>
+                {
+                    SelectedProfile = target;
+                    await RenameAsync();
+                })));
         }
+    }
+
+    /// <summary>Resumo do perfil em marcas curtas: tema, quantidade de aplicativos, Office e papel de parede.</summary>
+    private static List<string> DescribeChips(ProvisioningProfile profile)
+    {
+        var chips = new List<string>();
+        switch (profile.Appearance.Theme?.AppsMode)
+        {
+            case ThemeMode.Dark: chips.Add(Localizer.T("Dark theme")); break;
+            case ThemeMode.Light: chips.Add(Localizer.T("Light theme")); break;
+        }
+
+        chips.Add(string.Format(Localizer.T("{0} apps"), profile.Software.Packages.Count));
+        if (profile.Software.Office is not null)
+            chips.Add(Localizer.T("Office"));
+        if (profile.Appearance.Wallpaper is { Mode: not WallpaperMode.None })
+            chips.Add(Localizer.T("Wallpaper"));
+        return chips;
     }
 
     protected override void OnQueryChanged(string query)
@@ -199,7 +210,6 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     /// <summary>Recarrega todas as abas a partir do perfil selecionado.</summary>
     private void Show()
     {
-        GistUrl = SelectedProfile.Link.GistId is { } id ? $"https://gist.github.com/{id}" : "";
         ShowAppearance();
         ShowApps();
         ShowGeneral();
@@ -250,7 +260,13 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     {
         OnPropertyChanged(nameof(HasCloudSync));
         OnPropertyChanged(nameof(CloudSyncText));
+        OnPropertyChanged(nameof(SyncText));
+        OnPropertyChanged(nameof(SyncTone));
+        OnPropertyChanged(nameof(CloudSyncReady));
     }
+
+    /// <summary>Verdadeiro quando a nuvem está em dia; sem sincronização ligada não há o que esperar.</summary>
+    public bool CloudSyncReady => _sync is null or { State: CloudSyncState.Synced or CloudSyncState.Disabled };
 
     [RelayCommand]
     private async Task SyncNowAsync()
@@ -388,87 +404,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         }
     }
 
-    // ---- Gist e FirstLogon ----
-
-    [RelayCommand]
-    private async Task LinkGistAsync()
-    {
-        if (IsBusy || Prompt is null
-            || await Prompt(Localizer.T("Link Gist"), Localizer.T("Gist URL (JSON)"), "") is not { } url
-            || string.IsNullOrWhiteSpace(url))
-            return;
-
-        await LinkGistAsync(url.Trim());
-    }
-
-    /// <summary>Baixa o <c>profile.json</c> do Gist para um novo perfil vinculado.</summary>
-    public async Task LinkGistAsync(string url)
-    {
-        if (!GitHubProfileSource.TryParseGist(url, out var id))
-        {
-            StatusMessage = Localizer.T("Enter a https://gist.github.com/... address.");
-            return;
-        }
-
-        await BusyAsync(async () =>
-        {
-            var loaded = await new GitHubProfileSource(id, _gitHub).LoadAsync();
-            if (!loaded.IsSuccess || loaded.Value is null)
-            {
-                StatusMessage = loaded.Message ?? Localizer.T("Invalid profile.");
-                return;
-            }
-
-            var profile = loaded.Value.Profile;
-            var name = profile.Metadata?.Name ?? $"Gist {id[..Math.Min(8, id.Length)]}";
-            (profile.Metadata ??= new()).Name = name;
-            var entry = _library.Add(_library.UniqueKey(name), profile);
-            entry.Link.GistId = id;
-            entry.Link.SyncedSha256 = ProvisioningLibrary.Hash(profile);
-            AddAndSelect(entry);
-            StatusMessage = string.Format(Localizer.T("Profile {0} imported."), name);
-        });
-    }
-
-    [RelayCommand]
-    private async Task UpdateGistAsync()
-    {
-        if (IsBusy)
-            return;
-
-        var entry = SelectedProfile;
-        if ((entry.Profile.Appearance.Wallpaper?.Items ?? []).Any(item => item.RemoteRef is null))
-        {
-            StatusMessage = Localizer.T("A Gist profile can only use remote images (owner/repo/path). Replace the local images before publishing.");
-            return;
-        }
-
-        if (Confirm is null || !await Confirm(GistButtonLabel,
-                string.Format(Localizer.T("The profile {0} will be sent to a secret Gist in your GitHub account. Anyone with its link can read it."), "\"" + entry.Name + "\""),
-                GistButtonLabel))
-            return;
-
-        await BusyAsync(async () =>
-        {
-            if (!Persist())
-                return;
-
-            var saved = await _gitHub.SaveGistFileAsync(entry.Link.GistId, LocalProfileSource.FileName,
-                ProvisioningProfileSerializer.Serialize(entry.Profile));
-            if (!saved.IsSuccess)
-            {
-                StatusMessage = saved.Message ?? Localizer.T("Failed to update the Gist.");
-                return;
-            }
-
-            entry.Link.GistId = saved.Value;
-            entry.Link.SyncedSha256 = ProvisioningLibrary.Hash(entry.Profile);
-            Try(_library.SaveLinks);
-            GistUrl = $"https://gist.github.com/{saved.Value}";
-            RefreshSummary();
-            StatusMessage = Localizer.T("Gist updated.");
-        });
-    }
+    // ---- FirstLogon ----
 
     [RelayCommand]
     private async Task CopyFirstLogonAsync()
@@ -481,11 +417,31 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         StatusMessage = Localizer.T("Command copied.");
     }
 
+    /// <summary>
+    /// Exporta o autounattend.xml já com o FirstLogon do WinProvision apontando para este perfil: o usuário não precisa
+    /// "enviar" nada de outra tela.
+    /// </summary>
     [RelayCommand]
-    private void SendFirstLogon()
+    private async Task ExportAutounattendAsync()
     {
-        if (Persist())
-            SendToUnattend?.Invoke(ProfileSourceArgument);
+        if (IsBusy || !Persist())
+            return;
+
+        Unattend.InsertWinProvision(ProfileSourceArgument);
+        await Unattend.DownloadCommand.ExecuteAsync(null);
+        StatusMessage = Unattend.StatusMessage;
+    }
+
+    /// <summary>Gera o <c>unattend.iso</c> com o mesmo arquivo de resposta.</summary>
+    [RelayCommand]
+    private async Task GenerateIsoAsync()
+    {
+        if (IsBusy || !Persist())
+            return;
+
+        Unattend.InsertWinProvision(ProfileSourceArgument);
+        await Unattend.CreateIsoCommand.ExecuteAsync(null);
+        StatusMessage = Unattend.StatusMessage;
     }
 
     [RelayCommand]

@@ -183,10 +183,6 @@
                                 Grid.Row="0"
                                 IsVisible="{Binding IsGitRepositoriesSelected}"/>
 
-                <ContentControl x:Name="UnattendPageHost"
-                                Grid.Row="0"
-                                IsVisible="{Binding IsUnattendSelected}"/>
-
                 <ContentControl x:Name="OfficePageHost"
                                 Grid.Row="0"
                                 IsVisible="{Binding IsOfficeSelected}"/>

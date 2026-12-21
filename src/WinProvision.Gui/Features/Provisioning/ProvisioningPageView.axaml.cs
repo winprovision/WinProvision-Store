@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
+using WinProvision.Gui.Features.Unattend;
 using WinProvision.Gui.Shared.Dialogs;
 using WinProvision.Platform.Localization;
 using WinProvision.Providers.Provisioning.Profile;
@@ -23,6 +24,7 @@ public sealed partial class ProvisioningPageView : UserControl
             model.PickOpen = PickOpenAsync;
             model.PickSave = PickSaveAsync;
             model.PickPackage = PickPackageAsync;
+            UnattendDialogs.Attach(model.Unattend, this);
             model.CopyText = async text =>
             {
                 if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
