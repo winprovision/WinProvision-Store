@@ -11,6 +11,11 @@ public sealed record UnattendIsoFile(string FileName, byte[] Content);
 /// Gera um ISO 9660 + Joliet com um ou mais arquivos na raiz, sem dependências.
 /// Setores: 16 PVD, 17 Joliet, 18 terminador, 19-22 tabelas de caminho, 23-24 diretórios raiz, 25+ dados.
 /// </summary>
+/// <remarks>
+/// Escopo intencional: uma ISO leve, com raiz plana (sem subpastas), para <c>autounattend.xml</c> e <c>pe.cmd</c>,
+/// limitada a <see cref="UnattendXmlImporter.MaximumBytes"/> (5 MB) no total. Pacotes maiores ou com pastas
+/// (perfil, assets, MSI, drivers) usam <see cref="UnattendMediaBundleBuilder"/>.
+/// </remarks>
 public static class UnattendIsoWriter
 {
     private const int Sector = 2048;
