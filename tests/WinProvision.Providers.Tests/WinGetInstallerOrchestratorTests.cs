@@ -127,6 +127,22 @@ public sealed class WinGetInstallerOrchestratorTests
         Assert.Equal(1, waits);
     }
 
+    [Theory]
+    [InlineData(null, 2)]
+    [InlineData("contoso", 1)]
+    public async Task InstallRetriesOnCommunitySourceWhenAnUnrequestedSourceFails(string? source, int expectedCalls)
+    {
+        var runner = new FakeProcessRunner(options => new ProcessRunResult(
+            options.Arguments.Contains("winget") ? 0 : unchecked((int)0x8A15003B), "", "", false));
+        var installer = new WinGetInstaller(NewClient(runner, aliasPresent: true));
+
+        var result = await installer.InstallAsync(
+            new InstallRequest(new PackageIdentity(WinGetOrchestrator.Id, "Git.Git", source)), "winget.exe");
+
+        Assert.Equal(expectedCalls, runner.Calls.Count);
+        Assert.Equal(source is null, result.IsSuccess);
+    }
+
     [Fact]
     public async Task InstallerRejectsArgumentsStartingWithDashWithoutRunningProcess()
     {

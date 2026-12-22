@@ -17,6 +17,9 @@ public static class ExitCodes
     /// <summary>Sucesso, porém reinicialização necessária (<c>ERROR_SUCCESS_REBOOT_REQUIRED</c>).</summary>
     public const int RebootRequired = 3010;
 
+    /// <summary>Aplicação parcial de um perfil: nada falhou, mas há itens pulados ou com aviso (<c>apply</c>).</summary>
+    public const int Partial = 4;
+
     /// <summary>Permissão insuficiente (<c>ERROR_ACCESS_DENIED</c>).</summary>
     public const int AccessDenied = 5;
 
@@ -52,11 +55,12 @@ public static class ExitCodes
     private static int Rank(int code) => code switch
     {
         Success => 0,
-        RebootRequired => 1,
-        Failure => 2,
-        Usage => 3,
-        AccessDenied => 4,
-        Cancelled => 5,
-        _ => 2,
+        Partial => 1,
+        RebootRequired => 2,
+        Failure => 3,
+        Usage => 4,
+        AccessDenied => 5,
+        Cancelled => 6,
+        _ => 3,
     };
 }

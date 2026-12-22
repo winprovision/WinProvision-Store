@@ -14,7 +14,7 @@ public sealed class MainWindowViewModelTests
 
     /// <summary>Todas as seções: topo, rodapé e menu "Mais", na ordem em que aparecem na barra lateral.</summary>
     private static List<NavItem> AllSections(MainWindowViewModel vm) =>
-        [.. vm.NavItems, .. vm.FooterNavItems, .. vm.MoreNavItems, .. vm.ToolItems];
+        [.. vm.NavItems, .. vm.FooterNavItems, .. vm.MoreNavItems, .. vm.ToolItems, vm.AccountItem];
 
     [Fact]
     public void NavigationExposesEveryPlannedPageInSidebarOrder()
@@ -23,11 +23,11 @@ public sealed class MainWindowViewModelTests
         var vm = new MainWindowViewModel(orchestrator);
 
         Assert.Equal(
-            ["Discover", "Updates", "Installed", "Bundles", "Settings", "Managers", "More", "History", "Logs"],
+            ["Discover", "Updates", "Installed", "Bundles", "Settings", "Managers", "More", "History", "Logs", "Account"],
             AllSections(vm).Select(item => item.Key).ToArray());
 
         Assert.Equal(
-            ["BLOCO-32", "BLOCO-33", "BLOCO-33", "BLOCO-34", "BLOCO-36", "BLOCO-35", "BLOCO-67", "BLOCO-38", "BLOCO-35"],
+            ["BLOCO-32", "BLOCO-33", "BLOCO-33", "BLOCO-34", "BLOCO-36", "BLOCO-35", "BLOCO-67", "BLOCO-38", "BLOCO-35", "BLOCO-235"],
             AllSections(vm).Select(item => item.PlannedBlock).ToArray());
     }
 
@@ -77,6 +77,9 @@ public sealed class MainWindowViewModelTests
 
         vm.Navigate("Logs");
         Assert.Same(vm.MoreItem, vm.SidebarSelection);
+
+        vm.Navigate("Account");
+        Assert.Same(vm.AccountItem, vm.SidebarSelection);
     }
 
     [Fact]

@@ -43,8 +43,8 @@ public sealed record ProfileAppxCleanup(string Scope, List<string> Packages);
 
 public sealed record ProfileOffice(
     string ProductId,
-    string OdtUrl,
-    string OdtSha256,
+    string? OdtUrl = null,
+    string? OdtSha256 = null,
     List<string>? Languages = null,
     List<string>? ExcludedApps = null,
     string? Channel = null);

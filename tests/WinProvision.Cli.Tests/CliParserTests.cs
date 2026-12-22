@@ -100,7 +100,10 @@ public sealed class CliParserTests
     [Fact]
     public void ApplyRequiresKnownPhase()
     {
-        Assert.Throws<CliUsageException>(() => CliParser.Parse(["apply", "perfil.json"]));
+        Assert.False(CliParser.Parse(["apply", "perfil.json"]).Has("phase"));
+        Assert.True(CliParser.Parse(["apply", "perfil.json", "--dry-run"]).Has("dry-run"));
+        Assert.Throws<CliUsageException>(() => CliParser.Parse(["apply", "perfil.json", "--phase", "first-logon", "--dry-run"]));
+        Assert.Throws<CliUsageException>(() => CliParser.Parse(["apply", "perfil.json", "--continue-on-error"]));
         Assert.Throws<CliUsageException>(() => CliParser.Parse(["apply", "perfil.json", "--phase", "logon"]));
         Assert.Equal("first-logon", CliParser.Parse(["apply", "perfil.json", "--phase", "first-logon"]).Value("phase"));
     }

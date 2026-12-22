@@ -1,3 +1,5 @@
+using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Diagnostics;
 using WinProvision.Core.Diagnostics;
 using WinProvision.Core.Download;
@@ -8,6 +10,7 @@ using WinProvision.Core.Process;
 using WinProvision.Core.WindowsApi;
 using WinProvision.Platform.AutoUpdate;
 using WinProvision.Platform.CloudBackup;
+using WinProvision.Platform.GitHubAuth;
 using WinProvision.Core.Security;
 using WinProvision.Platform.Notifications;
 using WinProvision.Platform.Scheduler;
@@ -35,6 +38,7 @@ using WinProvision.Providers.MicrosoftStore.Orchestrator;
 using WinProvision.Providers.Provisioning.AppxCleanup;
 using WinProvision.Providers.Provisioning.Office;
 using WinProvision.Providers.Provisioning.Orchestrator;
+using WinProvision.Providers.Provisioning.Profile;
 using WinProvision.Providers.Provisioning.SystemTweaks;
 using WinProvision.Providers.PowerShell.Interop;
 using WinProvision.Providers.PowerShell.Bootstrap;
@@ -188,13 +192,32 @@ public static class CliComposition
             async token => (await settings.LoadAsync(token).ConfigureAwait(false)).Value?.InstallOptions ?? new InstallOptionsSettings());
 
         var engines = new ProviderEngines(registry, winGet, store, chocolatey, windowsPowerShell, powerShell7);
+        // ODT: localizado em disco ou instalado pelo mesmo caminho de pacotes dos perfis.
+        var packageApplier = new ProfilePackageApplier(
+            packages,
+            new Dictionary<string, Func<IProgress<OperationProgress>?, CancellationToken, Task<OperationResult>>>(StringComparer.OrdinalIgnoreCase)
+            {
+                [ProviderIds.WinGet] = (progress, ct) => winGet.Value.ProvisionAsync(progress, ct),
+                [ProviderIds.Chocolatey] = (progress, ct) => chocolatey.Value.ProvisionAsync(progress, ct),
+                [ProviderIds.MicrosoftStore] = (progress, ct) => store.Value.ProvisionAsync(progress, ct),
+            },
+            checkNetwork: _ => Task.FromResult(System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable()));
+        // Sem escopo: o pacote do ODT não declara um, e "--scope machine" não acha instalador.
+        var odt = new OdtProvisioner(
+            (progress, ct) => packageApplier.InstallAsync(
+                new PackageApplyItem("winget", OdtProvisioner.PackageId, null, PackageScope.Default), progress, ct),
+            toolsRoot,
+            official: new OdtOfficialDownload(processRunner, elevationModule.Elevation));
+        var officeInstaller = new OfficeInstaller(downloads, processRunner, elevation: elevationModule.Elevation, provisioner: odt);
         var provisioning = new ProvisioningOrchestrator(
             new SystemTweakEngine(registryService),
             new AppxCleanupService(processRunner),
-            new OfficeInstaller(downloads, processRunner, elevation: elevationModule.Elevation),
+            officeInstaller,
             registryService,
             paths: null,
-            packages: new ProfilePackageApplier(packages));
+            packages: packageApplier,
+            odt: odt,
+            uninstaller: new OfficeUninstaller(registryService, processRunner, new GetHelpCmdSource(), elevationModule.Elevation));
 
         var logs = new LogReaderService(logDirectory);
         var diagnostics = new DiagnosticsBundleExporter(logDirectory, toolsRoot);
@@ -244,20 +267,42 @@ public static class CliComposition
             Path.Combine(userData, "update"),
             notifications);
 
-        // Backup em nuvem/local (BLOCO-25). Token no DPAPI; o Gist é privado; credenciais do OAuth embutidas no build vem do ambiente ou de settings.
+        // Backup em nuvem/local (BLOCO-25): login por Device Flow com a sessão no DPAPI.
         var backupHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
         var secrets = new DpapiSecureSettingsStore(Path.Combine(userData, "secure.dat"), new DpapiDataProtector());
         // Proxy personalizado (BLOCO-135): vale para todo HttpClient e para os processos filhos antes da primeira requisição.
         Task.Run(() => WinProvision.Core.Network.ProxyRuntime.ApplyAsync(settings, secrets)).GetAwaiter().GetResult();
         var gitHub = GitHubApiClient.ForGitHub(backupHttp);
-        var cloudBackup = new CloudBackupService(
+        // Login único (Device Flow); a sessão salva é lida só quando alguém precisa dela.
+        var gitHubSessions = new DpapiGitHubSessionStore(
+            Path.Combine(userData, "auth", "github-session.dat"), new DpapiDataProtector());
+        var gitHubAuth = new GitHubDeviceAuthService(backupHttp, gitHubSessions, GitHubOAuthClient.ClientIdFromBuildOrEnvironment());
+        var gistBackups = new GitHubGistBackupService(gitHubAuth, gitHub, settings, new CliPackageBackupSource(packages),
+            Path.Combine(userData, "gist"),
+            (typeof(CliComposition).Assembly.GetName().Version ?? new Version(0, 0, 0)).ToString(3));
+        var backupService = new BackupService(
             settings,
-            secrets,
             new CliPackageBackupSource(packages),
-            gitHub,
-            new GitHubOAuthLogin(gitHub, GitHubOAuthCredentials.FromBuildOrEnvironment()),
+            gitHubAuth,
+            gistBackups,
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "WinProvision"));
-        var cloudBackupRunner = new CloudBackupRunner(cloudBackup);
+        var cloudBackupRunner = new CloudBackupRunner(backupService);
+
+        // Perfis declarativos (BLOCO-264).
+        var desktop = new WindowsDesktopShell();
+        var profiles = new ProfileServices(
+            new ProvisioningRunner(
+                new ThemeApplier(registryService, desktop),
+                new TaskbarApplier(registryService, desktop, processRunner, elevationModule.Elevation),
+                new SystemSettingsApplier(registryService, processRunner, elevationModule.Elevation),
+                new WallpaperApplier(registryService, desktop),
+                new WallpaperLockPolicy(registryService),
+                packageApplier,
+                new TerminalSettingsApplier(),
+                new AdvancedFeaturesApplier(registryService, processRunner, elevationModule.Elevation),
+                desktop: desktop,
+                office: new ProfileOfficeApplier(officeInstaller)),
+            new GitHubProfileClient(backupHttp, gitHubAuth));
 
         var scheduler = new SchedulerService(
             new MaintenanceScheduleStore(Path.Combine(userData, "schedule.json")),
@@ -267,7 +312,7 @@ public static class CliComposition
             runners: new IMaintenanceTaskRunner[]
             {
                 packageUpdater, selfUpdater, cloudBackupRunner,
-                new LocalBackupRunner(cloudBackup),
+                new LocalBackupRunner(backupService),
                 new UpdateCheckRunner(packages, notifications),
                 // Instaladores baixados para auto-update e cache LAN com mais de 7 dias.
                 new CacheCleanupRunner([Path.Combine(userData, "update"), Path.Combine(userData, "lan")], TimeSpan.FromDays(7)),
@@ -288,8 +333,11 @@ public static class CliComposition
             diagnostics,
             scheduler,
             selfUpdater,
-            cloudBackup,
-            lan);
+            backupService,
+            lan,
+            GitHubAuth: gitHubAuth,
+            Gists: gistBackups,
+            Profiles: profiles);
     }
 
     /// <summary>

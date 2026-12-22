@@ -1,0 +1,262 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
+             x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningAppearanceView"
+             x:DataType="vm:ProvisioningViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.pv-swatch">
+      <Setter Property="Width" Value="30"/>
+      <Setter Property="Height" Value="30"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="0,0,6,0"/>
+      <Setter Property="CornerRadius" Value="15"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Grid.pa-row">
+      <Setter Property="MinHeight" Value="34"/>
+    </Style>
+    <Style Selector="Grid.pa-row > TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Grid.pa-row > ToggleSwitch">
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+      <Setter Property="MinWidth" Value="0"/>
+    </Style>
+    <Style Selector="Button.pa-tile">
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="0,0,8,8"/>
+      <Setter Property="Width" Value="108"/>
+      <Setter Property="Height" Value="66"/>
+      <Setter Property="BorderThickness" Value="2"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.pa-tile.on">
+      <Setter Property="BorderBrush" Value="#4CC2FF"/>
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="12">
+    <TextBlock Classes="pv-hint" FontSize="13" Text="{t:Translate Appearance and wallpaper and taskbar settings}"/>
+
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+      <StackPanel Spacing="12">
+        <!-- Tema -->
+        <Border Classes="pv-card" Padding="18,12">
+          <StackPanel Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Text="🎨" FontSize="18" VerticalAlignment="Center"/>
+              <TextBlock Classes="pv-title" Text="{t:Translate Theme}"/>
+            </StackPanel>
+            <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+              <TextBlock Text="{t:Translate Mode}"/>
+              <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <ToggleButton Classes="pv-seg" Content="{t:Translate Light}" IsChecked="{Binding IsThemeLight}" MinWidth="64"/>
+                <ToggleButton Classes="pv-seg" Content="{t:Translate Dark}" IsChecked="{Binding IsThemeDark}" MinWidth="64"/>
+                <ToggleButton Classes="pv-seg" Content="{t:Translate System}" IsChecked="{Binding IsThemeSystem}" MinWidth="64"/>
+              </StackPanel>
+            </Grid>
+            <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+              <TextBlock Text="{t:Translate Accent color}"/>
+              <ItemsControl Grid.Column="1" ItemsSource="{Binding Accents}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal"/>
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:AccentSwatch">
+                    <Button Classes="pv-swatch" Command="{Binding Select}" ToolTip.Tip="{Binding Hex}" AutomationProperties.Name="{Binding Hex}">
+                      <Border Width="24" Height="24" CornerRadius="12" Background="{Binding Hex}">
+                        <TextBlock Text="✓" Foreground="White" FontSize="12" IsVisible="{Binding IsSelected}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </Border>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Grid>
+            <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+              <TextBlock Text="{t:Translate Transparency}"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding Transparency}" OnContent="" OffContent=""
+                            AutomationProperties.Name="{t:Translate Transparency}"/>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- Papel de parede -->
+        <Border Classes="pv-card" Padding="18,12">
+          <StackPanel Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Text="🖼" FontSize="18" VerticalAlignment="Center"/>
+              <TextBlock Classes="pv-title" Text="{t:Translate Wallpaper}"/>
+            </StackPanel>
+
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="{Binding HasGallery}">
+              <ItemsControl ItemsSource="{Binding Gallery}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal"/>
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:OemWallpaperTile">
+                    <Button Classes="pa-tile" Classes.on="{Binding IsSelected}" Command="{Binding Select}"
+                            ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                      <Panel Width="100" Height="58">
+                        <Border Background="#20808080" CornerRadius="3"/>
+                        <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                        <Border IsVisible="{Binding IsSelected}" Background="#4CC2FF" CornerRadius="9" Width="18" Height="18" Margin="3"
+                                HorizontalAlignment="Right" VerticalAlignment="Top">
+                          <TextBlock Text="✓" Foreground="Black" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                      </Panel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+
+            <!-- Imagens do próprio perfil (arquivos locais ou remotos). -->
+            <ItemsControl ItemsSource="{Binding Thumbs}" IsVisible="{Binding HasImages}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel/>
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:WallpaperThumb">
+                  <Button Classes="pa-tile" Classes.on="{Binding IsCurrent}" Command="{Binding Select}" ToolTip.Tip="{Binding Name}">
+                    <Panel Width="100" Height="58">
+                      <TextBlock Text="{Binding Name}" FontSize="10" TextWrapping="Wrap" MaxHeight="50" Margin="4" VerticalAlignment="Center"
+                                 IsVisible="{Binding Path, Converter={x:Static ObjectConverters.IsNull}}"/>
+                      <Image Source="{Binding Path, Converter={x:Static vm:ThumbnailConverter.Instance}}" Stretch="UniformToFill"/>
+                      <Button Content="✕" Command="{Binding Remove}" FontSize="9" Padding="4,0" MinHeight="0" HorizontalAlignment="Right"
+                              VerticalAlignment="Top" ToolTip.Tip="{t:Translate Remove}"/>
+                    </Panel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <WrapPanel>
+              <Button Margin="0,0,10,6" MinHeight="34">
+                <Button.Content>
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="🖼" VerticalAlignment="Center"/>
+                    <TextBlock Text="{t:Translate Choose image}"/>
+                  </StackPanel>
+                </Button.Content>
+                <Button.Flyout>
+                  <MenuFlyout>
+                    <MenuItem Header="{t:Translate Local file}" Command="{Binding AddImageFileCommand}"/>
+                    <MenuItem Header="{t:Translate Remote reference (GitHub)}" Command="{Binding AddRemoteImageCommand}"/>
+                  </MenuFlyout>
+                </Button.Flyout>
+              </Button>
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,10,6">
+                <TextBlock Text="{t:Translate Fit}" VerticalAlignment="Center"/>
+                <ComboBox SelectedIndex="{Binding FitIndex}" MinWidth="130" AutomationProperties.Name="{t:Translate Fit}">
+                  <ComboBoxItem Content="{t:Translate Fill}"/>
+                  <ComboBoxItem Content="{t:Translate Fit to screen}"/>
+                  <ComboBoxItem Content="{t:Translate Stretch}"/>
+                  <ComboBoxItem Content="{t:Translate Tile}"/>
+                  <ComboBoxItem Content="{t:Translate Center}"/>
+                  <ComboBoxItem Content="{t:Translate Span}"/>
+                </ComboBox>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
+                <TextBlock Text="{t:Translate Lock changes}" VerticalAlignment="Center"/>
+                <ToggleSwitch IsChecked="{Binding LockChanges}" OnContent="" OffContent="" MinWidth="0"
+                              AutomationProperties.Name="{t:Translate Lock changes}"/>
+              </StackPanel>
+            </WrapPanel>
+
+            <Grid ColumnDefinitions="*,Auto" Classes="pa-row">
+              <TextBlock Text="{t:Translate Slideshow (multiple)}"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsSlideshow}" OnContent="" OffContent=""
+                            AutomationProperties.Name="{t:Translate Slideshow (multiple)}"/>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,120,*" ColumnSpacing="8" IsVisible="{Binding IsSlideshow}">
+              <TextBlock Text="{t:Translate Interval (min)}" VerticalAlignment="Center"/>
+              <NumericUpDown Grid.Column="1" Height="34" VerticalAlignment="Center" ShowButtonSpinner="False" Value="{Binding IntervalMinutes}" Minimum="1" Maximum="10080" FormatString="0"/>
+              <ToggleSwitch Grid.Column="2" Content="{t:Translate Shuffle}" IsChecked="{Binding Shuffle}" OnContent="" OffContent=""
+                            HorizontalAlignment="Right"/>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- Barra de tarefas -->
+        <Border Classes="pv-card" Padding="18,12">
+          <StackPanel Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Text="▭" FontSize="18" VerticalAlignment="Center"/>
+              <TextBlock Classes="pv-title" Text="{t:Translate Taskbar}"/>
+            </StackPanel>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="24">
+              <StackPanel Spacing="4">
+                <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{t:Translate Alignment}"/>
+                  <ComboBox Grid.Column="1" SelectedIndex="{Binding AlignmentIndex}" MinWidth="110" AutomationProperties.Name="{t:Translate Alignment}">
+                    <ComboBoxItem Content="{t:Translate Keep current}"/>
+                    <ComboBoxItem Content="{t:Translate Left}"/>
+                    <ComboBoxItem Content="{t:Translate Center}"/>
+                  </ComboBox>
+                </Grid>
+                <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{t:Translate Task view}"/>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding TaskViewVisible}" OnContent="" OffContent=""
+                                AutomationProperties.Name="{t:Translate Task view}"/>
+                </Grid>
+                <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{t:Translate Seconds on the clock}"/>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding ClockSecondsVisible}" OnContent="" OffContent=""
+                                AutomationProperties.Name="{t:Translate Seconds on the clock}"/>
+                </Grid>
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{t:Translate Search}"/>
+                  <ComboBox Grid.Column="1" SelectedIndex="{Binding SearchIndex}" MinWidth="110" AutomationProperties.Name="{t:Translate Search}">
+                    <ComboBoxItem Content="{t:Translate Keep current}"/>
+                    <ComboBoxItem Content="{t:Translate Hidden}"/>
+                    <ComboBoxItem Content="{t:Translate Icon only}"/>
+                    <ComboBoxItem Content="{t:Translate Search box}"/>
+                    <ComboBoxItem Content="{t:Translate Icon and label}"/>
+                  </ComboBox>
+                </Grid>
+                <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{t:Translate Widgets}"/>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding WidgetsVisible}" OnContent="" OffContent=""
+                                AutomationProperties.Name="{t:Translate Widgets}"/>
+                </Grid>
+                <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{t:Translate Hide automatically}"/>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutoHideOn}" OnContent="" OffContent=""
+                                AutomationProperties.Name="{t:Translate Hide automatically}"/>
+                </Grid>
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <!-- Prévia ao vivo: papel de parede, tema, cor de destaque e barra de tarefas. -->
+      <Border Grid.Column="1" Classes="pv-card" VerticalAlignment="Stretch">
+        <StackPanel Spacing="12">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Text="🖥" FontSize="18" VerticalAlignment="Center"/>
+            <TextBlock Classes="pv-title" Text="{t:Translate Desktop preview}"/>
+          </StackPanel>
+          <vm:DesktopPreviewCanvas HorizontalAlignment="Stretch"/>
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" IsVisible="{Binding HasSlides}">
+            <Button Content="‹" Command="{Binding PreviousSlideCommand}" AutomationProperties.Name="{t:Translate Previous}"/>
+            <TextBlock Text="{Binding SlideLabel}" VerticalAlignment="Center"/>
+            <Button Content="›" Command="{Binding NextSlideCommand}" AutomationProperties.Name="{t:Translate Next}"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </StackPanel>
+</UserControl>

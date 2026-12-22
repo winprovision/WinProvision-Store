@@ -1,0 +1,265 @@
+using System.Collections.ObjectModel;
+using System.Xml;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using WinProvision.Platform.Localization;
+using WinProvision.Providers.Provisioning.Profile;
+
+namespace WinProvision.Gui.Features.Provisioning;
+
+/// <summary>Linha das listas de Recursos avançados.</summary>
+public sealed record AdvancedRow(string Text, IRelayCommand Remove);
+
+/// <summary>Recursos avançados da aba Geral: sem item ou campo preenchido, o perfil não altera nada.</summary>
+public sealed partial class ProvisioningViewModel
+{
+    private const int CustomTerminalIndex = 5;
+    private static readonly string[] TerminalPresets = ["PowerShell", "WindowsPowerShell", "Cmd", "Wsl"];
+
+    private int _terminalIndex;
+    private string _terminalCustom = "";
+    private string _terminalScheme = "";
+    private string _terminalFont = "";
+    private decimal? _terminalFontSize;
+
+    [ObservableProperty] private string _newVariableName = "";
+    [ObservableProperty] private string _newVariableValue = "";
+    [ObservableProperty] private int _newVariableScopeIndex;
+    [ObservableProperty] private string _variableWarning = "";
+
+    [ObservableProperty] private string _newExtension = "";
+    [ObservableProperty] private string _newProgId = "";
+    [ObservableProperty] private string _associationWarning = "";
+
+    [ObservableProperty] private string _newDriveLetter = "Z:";
+    [ObservableProperty] private string _newDrivePath = "";
+    [ObservableProperty] private bool _newDrivePersistent = true;
+    [ObservableProperty] private string _driveWarning = "";
+
+    public IReadOnlyList<string> DriveLetters { get; } = [.. Enumerable.Range('D', 'Z' - 'D' + 1).Select(c => $"{(char)c}:")];
+
+    public ObservableCollection<AdvancedRow> Variables { get; } = [];
+
+    public ObservableCollection<AdvancedRow> Associations { get; } = [];
+
+    public ObservableCollection<AdvancedRow> Drives { get; } = [];
+
+    /// <summary>0 não alterar; PowerShell, Windows PowerShell, Prompt de Comando, WSL e outro.</summary>
+    public int TerminalProfileIndex
+    {
+        get => _terminalIndex;
+        set => EditTerminal(ref _terminalIndex, value < 0 ? _terminalIndex : value, nameof(TerminalProfileIndex), nameof(IsCustomTerminalProfile));
+    }
+
+    public bool IsCustomTerminalProfile => _terminalIndex == CustomTerminalIndex;
+
+    public string TerminalCustomProfile
+    {
+        get => _terminalCustom;
+        set => EditTerminal(ref _terminalCustom, value ?? "", nameof(TerminalCustomProfile));
+    }
+
+    public string TerminalColorScheme
+    {
+        get => _terminalScheme;
+        set => EditTerminal(ref _terminalScheme, value ?? "", nameof(TerminalColorScheme));
+    }
+
+    public string TerminalFontFace
+    {
+        get => _terminalFont;
+        set => EditTerminal(ref _terminalFont, value ?? "", nameof(TerminalFontFace));
+    }
+
+    public decimal? TerminalFontSize
+    {
+        get => _terminalFontSize;
+        set => EditTerminal(ref _terminalFontSize,
+            value is { } size ? Math.Clamp(Math.Round(size), ProvisioningProfileValidator.MinFontSize, ProvisioningProfileValidator.MaxFontSize) : null,
+            nameof(TerminalFontSize));
+    }
+
+    private void EditTerminal<T>(ref T field, T value, params string[] changed)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value))
+            return;
+        field = value;
+
+        var section = new TerminalSection
+        {
+            DefaultProfile = _terminalIndex switch
+            {
+                0 => null,
+                CustomTerminalIndex => Text(_terminalCustom),
+                _ => TerminalPresets[_terminalIndex - 1],
+            },
+            ColorScheme = Text(_terminalScheme),
+            FontFace = Text(_terminalFont),
+            FontSize = (int?)_terminalFontSize,
+        };
+        SelectedProfile.Profile.System.Terminal =
+            section is { DefaultProfile: null, ColorScheme: null, FontFace: null, FontSize: null } ? null : section;
+        Edited();
+        foreach (var name in changed)
+            OnPropertyChanged(name);
+
+        static string? Text(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+    }
+
+    [RelayCommand]
+    private void AddVariable()
+    {
+        var item = new EnvironmentVariableItem
+        {
+            Name = NewVariableName.Trim(),
+            Value = NewVariableValue,
+            Scope = NewVariableScopeIndex == 1 ? EnvironmentScope.Machine : EnvironmentScope.User,
+        };
+        if (!IsValid(new() { System = { EnvironmentVariables = [item] } }))
+        {
+            VariableWarning = Localizer.T("Enter a name without '=' and a value. The Path variable is not accepted.");
+            return;
+        }
+
+        var list = SelectedProfile.Profile.System.EnvironmentVariables ??= [];
+        list.RemoveAll(v => v.Scope == item.Scope && string.Equals(v.Name, item.Name, StringComparison.OrdinalIgnoreCase));
+        list.Add(item);
+        NewVariableName = NewVariableValue = VariableWarning = "";
+        SaveAdvancedLists();
+    }
+
+    [RelayCommand]
+    private void AddAssociation()
+    {
+        var item = new FileAssociationItem
+        {
+            Extension = ProvisioningProfileValidator.NormalizeExtension(NewExtension),
+            ProgId = NewProgId.Trim(),
+        };
+        if (!IsValid(new() { System = { FileAssociations = [item] } }))
+        {
+            AssociationWarning = Localizer.T("Enter an extension such as .txt and the ProgID of the program.");
+            return;
+        }
+
+        Put(item);
+        NewExtension = NewProgId = AssociationWarning = "";
+        SaveAdvancedLists();
+    }
+
+    private void Put(FileAssociationItem item)
+    {
+        var list = SelectedProfile.Profile.System.FileAssociations ??= [];
+        list.RemoveAll(a => string.Equals(a.Extension, item.Extension, StringComparison.OrdinalIgnoreCase));
+        list.Add(item);
+    }
+
+    [RelayCommand]
+    private async Task ImportAssociationsAsync()
+    {
+        if (IsBusy || PickOpen is null || await PickOpen(["*.xml"]) is not { Length: > 0 } path)
+            return;
+
+        ImportAssociationsFile(path);
+    }
+
+    /// <summary>XML de <c>DISM /Export-DefaultAppAssociations</c>; os itens passam a fazer parte do perfil.</summary>
+    public void ImportAssociationsFile(string path)
+    {
+        try
+        {
+            var (items, skipped) = DefaultAssociationsXml.Read(path);
+            var valid = items.Where(item => IsValid(new() { System = { FileAssociations = [item] } })).ToList();
+            foreach (var item in valid)
+                Put(item);
+            AssociationWarning = string.Format(Localizer.T("{0} association(s) imported, {1} skipped (protocols or incomplete entries)."),
+                valid.Count, skipped + items.Count - valid.Count);
+            SaveAdvancedLists();
+        }
+        catch (Exception ex) when (ex is XmlException or IOException or UnauthorizedAccessException)
+        {
+            AssociationWarning = Localizer.T("This file is not a default associations XML exported by DISM.");
+        }
+    }
+
+    [RelayCommand]
+    private void AddDrive()
+    {
+        var item = new NetworkDriveItem { Letter = NewDriveLetter, Path = NewDrivePath.Trim(), Persistent = NewDrivePersistent };
+        if (!IsValid(new() { System = { NetworkDrives = [item] } }))
+        {
+            DriveWarning = Localizer.T(@"Enter a path such as \\server\share.");
+            return;
+        }
+
+        var list = SelectedProfile.Profile.System.NetworkDrives ??= [];
+        list.RemoveAll(d => string.Equals(d.Letter, item.Letter, StringComparison.OrdinalIgnoreCase));
+        list.Add(item);
+        NewDrivePath = DriveWarning = "";
+        SaveAdvancedLists();
+    }
+
+    private static bool IsValid(ProvisioningProfile probe)
+    {
+        probe.SchemaVersion = ProvisioningProfile.CurrentSchemaVersion;
+        return ProvisioningProfileValidator.Validate(probe).Count == 0;
+    }
+
+    private void SaveAdvancedLists()
+    {
+        var profile = SelectedProfile.Profile;
+        if (profile.System.EnvironmentVariables is { Count: 0 })
+            profile.System.EnvironmentVariables = null;
+        if (profile.System.FileAssociations is { Count: 0 })
+            profile.System.FileAssociations = null;
+        if (profile.System.NetworkDrives is { Count: 0 })
+            profile.System.NetworkDrives = null;
+        Edited();
+        BuildAdvancedRows();
+    }
+
+    private void BuildAdvancedRows()
+    {
+        var profile = SelectedProfile.Profile;
+        Fill(Variables, profile.System.EnvironmentVariables, v =>
+            $"{v.Name} = {v.Value}  ({Localizer.T(v.Scope == EnvironmentScope.Machine ? "All users" : "Current user")})");
+        Fill(Associations, profile.System.FileAssociations, a => $"{a.Extension} → {a.ApplicationName ?? a.ProgId}");
+        Fill(Drives, profile.System.NetworkDrives, d =>
+            $"{d.Letter} → {d.Path}{(d.Persistent ? $"  ({Localizer.T("Reconnect at sign-in")})" : "")}");
+
+        void Fill<T>(ObservableCollection<AdvancedRow> rows, List<T>? items, Func<T, string> text)
+        {
+            rows.Clear();
+            foreach (var item in items ?? [])
+            {
+                rows.Add(new(text(item), new RelayCommand(() =>
+                {
+                    items!.Remove(item);
+                    SaveAdvancedLists();
+                })));
+            }
+        }
+    }
+
+    private void ShowAdvanced()
+    {
+        var terminal = SelectedProfile.Profile.System.Terminal;
+        var preset = Array.FindIndex(TerminalPresets, p => p.Equals(terminal?.DefaultProfile, StringComparison.OrdinalIgnoreCase));
+        _terminalIndex = terminal?.DefaultProfile is null ? 0 : preset >= 0 ? preset + 1 : CustomTerminalIndex;
+        _terminalCustom = _terminalIndex == CustomTerminalIndex ? terminal!.DefaultProfile! : "";
+        _terminalScheme = terminal?.ColorScheme ?? "";
+        _terminalFont = terminal?.FontFace ?? "";
+        _terminalFontSize = terminal?.FontSize;
+
+        NewVariableName = NewVariableValue = NewExtension = NewProgId = NewDrivePath = "";
+        VariableWarning = AssociationWarning = DriveWarning = "";
+        BuildAdvancedRows();
+
+        foreach (var name in (ReadOnlySpan<string>)
+            [
+                nameof(TerminalProfileIndex), nameof(IsCustomTerminalProfile), nameof(TerminalCustomProfile),
+                nameof(TerminalColorScheme), nameof(TerminalFontFace), nameof(TerminalFontSize),
+            ])
+            OnPropertyChanged(name);
+    }
+}

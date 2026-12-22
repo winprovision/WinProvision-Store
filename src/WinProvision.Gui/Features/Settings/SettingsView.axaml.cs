@@ -46,6 +46,9 @@ public partial class SettingsView : UserControl
     /// <summary>"Gerenciadores" é uma página própria do aplicativo: quem hospeda faz a troca.</summary>
     public event Action? ManagersRequested;
 
+    /// <summary>A conta do GitHub tem página própria.</summary>
+    public event Action? AccountRequested;
+
     /// <summary>Voltar a partir da página inicial das Configurações.</summary>
     public event Action? BackRequested;
 
@@ -72,6 +75,12 @@ public partial class SettingsView : UserControl
         if (button.Page == NavKeys.Managers)
         {
             ManagersRequested?.Invoke();
+            return;
+        }
+
+        if (button.Page == NavKeys.Account)
+        {
+            AccountRequested?.Invoke();
             return;
         }
 

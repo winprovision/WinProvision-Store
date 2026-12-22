@@ -117,8 +117,8 @@ Todo código adaptado de projetos da comunidade sob licença permissiva e todos 
     - **Páginas exclusivas do WinProvision (BLOCO-35)**: escritas para o WinProvision; nenhum código foi copiado do UniGetUI (ele não tem equivalentes para Provisionamento e LAN). `Features/Managers/ManagersViewModel.cs` + `ManagersView.axaml` (saúde, reparo e fontes via `IEngineManagement`); `Features/Lan/LanViewModel.cs` + `LanView.axaml` (LocalSend v2 via `Platform.LanDistribution`); `Features/Provisioning/ProvisioningViewModel.cs` + `ProvisioningView.axaml` (perfil JSON via `ProvisioningProfileCodec`); `Features/Logs/` (já existente, agora compilado). Composição: `src/WinProvision.Composition/GuiComposition.cs` e `src/WinProvision.Orchestration/EngineManagement.cs`, escritos para o WinProvision.
     - **Página Configurações (BLOCO-36)**, inspirada em `Views/Pages/SettingsPages/` (General, Notifications, Scheduler, Updates, Internet e Backup) do UniGetUI (MIT — Copyright (c) 2025 Martí Climent):
       - `src/WinProvision.Gui/Features/Settings/SettingsView.axaml` e `SettingsView.axaml.cs`: seções em cartões (`SettingsCardBackground` de `Shared/Styles`) numa única página com rolagem. Não é cópia literal: a pilha de navegação e os controles `ButtonCard`/`ComboboxCard` do UniGetUI dependem de serviços do UniGetUI.Core e não foram portados.
-      - `src/WinProvision.Gui/Features/Settings/SettingsViewModel.cs`: escrito para o WinProvision sobre `ISettingsStore` (valida antes de gravar), `ISchedulerService` (tarefas do Agendador) e `ICloudBackupService` (Device Flow, PAT, Gist e backup local). Nenhum código do UniGetUI foi copiado.
-      - `src/WinProvision.Composition/GuiComposition.cs`: compõe `JsonSettingsStore`, `SchedulerService` (sem runners: a GUI só registra e remove tarefas) e `CloudBackupService` com a mesma fiação da CLI. `src/WinProvision.Composition/GuiPackageBackupSource.cs` é a ponte de inventário, equivalente a `CliPackageBackupSource`.
+      - `src/WinProvision.Gui/Features/Settings/SettingsViewModel.cs`: escrito para o WinProvision sobre `ISettingsStore` (valida antes de gravar), `ISchedulerService` (tarefas do Agendador) e `IBackupService`, `IGitHubAuthService` (Device Flow) e `IGistBackupService`. Nenhum código do UniGetUI foi copiado.
+      - `src/WinProvision.Composition/GuiComposition.cs`: compõe `JsonSettingsStore`, `SchedulerService` (sem runners: a GUI só registra e remove tarefas) e `BackupService` com a mesma fiação da CLI. `src/WinProvision.Composition/GuiPackageBackupSource.cs` é a ponte de inventário, equivalente a `CliPackageBackupSource`.
       - Testes: `tests/WinProvision.Gui.Tests/SettingsViewModelTests.cs` (fakes de backup e agendador; `JsonSettingsStore` real para validação).
       - Ícones: Microsoft Fluent UI System Icons (MIT), já listados acima; a página não adiciona ícones novos.
     - **Operações concluídas (BLOCO-38)**, portadas do UniGetUI (MIT — Copyright (c) 2025 Martí Climent):
@@ -302,3 +302,38 @@ licença Microsoft Reciprocal License (MS-RL). https://github.com/wixtoolset/wix
 `src/Platform/Platform.Icons/Assets/Icons/brands/` (`chocolatey.svg`, `msstore.svg`, `powershell.svg`, `winget.svg`): arte própria do projeto,
 criada pelo autor com o Gemini. Não são os logotipos oficiais dos produtos; os nomes Chocolatey, WinGet, PowerShell e Microsoft Store
 pertencem aos respectivos titulares. Licenciados junto com o WinProvision (MIT).
+
+## GitHub Octicons (BLOCO-236)
+
+Marca `mark-github` usada na página Conta (`Features/Account/AccountView.axaml`). Copyright (c) GitHub Inc. — MIT License.
+https://github.com/primer/octicons
+
+## unattend-generator (MIT)
+
+Tabelas, scripts de apoio e a lógica de geração do arquivo de resposta em `src/Extensions/Provisioning/Provisioning.Unattend/`
+(catálogos, `Resources/`, script do Windows PE, DiskPart e comandos por estágio) foram adaptados de
+<https://github.com/cschneegans/unattend-generator>.
+
+```text
+MIT License
+
+Copyright (c) 2024-2026 Christoph Schneegans
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

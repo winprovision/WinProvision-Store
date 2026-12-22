@@ -36,7 +36,7 @@ public sealed class WinGetCatalog
             return Invalid<IReadOnlyList<PackageSearchResult>>($"O limite de resultados deve estar entre 1 e {MaxSearchLimit}.");
 
         var run = await _client.RunWinGetAsync(
-            ["search", term, "--count", limit.ToString(CultureInfo.InvariantCulture), "--disable-interactivity"],
+            ["search", term, "--count", limit.ToString(CultureInfo.InvariantCulture), "--accept-source-agreements", "--disable-interactivity"],
             null,
             cancellationToken).ConfigureAwait(false);
 
@@ -70,7 +70,7 @@ public sealed class WinGetCatalog
         List<string> arguments = ["show", "--id", id, "--exact"];
         if (wanted is { Length: > 0 })
             arguments.AddRange(["--version", wanted]);
-        arguments.Add("--disable-interactivity");
+        arguments.AddRange(["--accept-source-agreements", "--disable-interactivity"]);
 
         var run = await _client.RunWinGetAsync(
             arguments,
@@ -100,7 +100,7 @@ public sealed class WinGetCatalog
             return Invalid<IReadOnlyList<string>>("O identificador do pacote é obrigatório e não pode começar com '-'.");
 
         var run = await _client.RunWinGetAsync(
-            ["show", "--id", id, "--exact", "--versions", "--disable-interactivity"],
+            ["show", "--id", id, "--exact", "--versions", "--accept-source-agreements", "--disable-interactivity"],
             null,
             cancellationToken).ConfigureAwait(false);
 

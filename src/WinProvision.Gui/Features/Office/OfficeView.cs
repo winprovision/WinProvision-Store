@@ -21,14 +21,28 @@ public sealed class OfficeView : UserControl
         _model = new OfficeViewModel(
             actions, message => MessageDialog.ShowAsync(this, Localizer.T("Install Office"), message, Localizer.T("Install")), toolUrl, toolSha256)
         {
+            ConfirmRemoval = message => MessageDialog.ShowAsync(this, Localizer.T("Remove Office"), message, Localizer.T("Remove")),
             PickExportPath = PickExportAsync,
+            PickDownloadFolder = PickFolderAsync,
         };
         _model.OpenSettings = () => _ = ShowOptionsAsync();
+        _model.OpenPreview = () => _ = ShowPreviewAsync();
         Content = new OfficePageView { DataContext = _model };
         _ = LoadSettingsAsync();
     }
 
     public OfficeViewModel Model => _model;
+
+    private async Task ShowPreviewAsync()
+    {
+        _model.StatusMessage = "";
+        await ModalDialog.ShowAsync<bool>(this, Localizer.T("configuration.xml preview"), close =>
+        {
+            var view = new OfficeXmlPreviewView { DataContext = _model };
+            view.Closed += () => close(true);
+            return view;
+        }, maxWidth: 760);
+    }
 
     private async Task<string?> PickExportAsync()
     {
@@ -41,6 +55,15 @@ public sealed class OfficeView : UserControl
             FileTypeChoices = [new FilePickerFileType("XML") { Patterns = ["*.xml"] }],
         });
         return file?.TryGetLocalPath();
+    }
+
+    private async Task<string?> PickFolderAsync()
+    {
+        if (TopLevel.GetTopLevel(this) is not { } top)
+            return null;
+
+        var folders = await top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions());
+        return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
     }
 
     private async Task LoadSettingsAsync()
@@ -83,31 +106,35 @@ public sealed class OfficeView : UserControl
         }
     }
 
-    /// <summary>"Opções de instalação": as configurações gerais, valendo para todos os produtos.</summary>
+    private enum AdvancedResult { Cancel, Apply, Download }
+
+    /// <summary>"Opções avançadas": sem aplicar (Cancelar, Esc ou fechar), tudo volta ao que era.</summary>
     private async Task ShowOptionsAsync()
     {
-        var before = _model.ToSettings();
-        var ids = _model.SelectedIds();
+        var before = _model.CaptureAdvanced();
+        var (url, hash) = (_model.ToolUrl, _model.ToolSha256);
         _inDialog = true;
-        var proceed = await ModalDialog.ShowAsync<bool?>(this, Localizer.T("Office installation options"), close =>
+        var result = await ModalDialog.ShowAsync<AdvancedResult>(this, Localizer.T("Advanced Office options"), close =>
         {
-            var save = ModalDialog.Button(Localizer.T("Save and close"), () => close(false));
-            var install = ids.Count == 0 || _model.IsBusy
-                ? null
-                : ModalDialog.Button(Localizer.T("Install"), () => close(true), accent: true);
-            ModalDialog.FocusWhenShown(save);
-            return ModalDialog.Options(new OfficeOptionsView { DataContext = _model }, save, install);
-        });
+            var view = new OfficeAdvancedOptionsView { DataContext = _model };
+            view.Canceled += () => close(AdvancedResult.Cancel);
+            view.Applied += () => close(AdvancedResult.Apply);
+            view.DownloadRequested += () => close(AdvancedResult.Download);
+            return view;
+        }, maxWidth: 760);
 
-        if (proceed is null)
-            _model.Load(before);
+        if (result == AdvancedResult.Cancel)
+        {
+            _model.ApplyAdvanced(before);
+            (_model.ToolUrl, _model.ToolSha256) = (url, hash);
+        }
+
         _inDialog = false;
-        if (proceed is null)
+        if (result == AdvancedResult.Cancel)
             return;
 
         await SaveSettingsAsync();
-
-        if (proceed == true)
-            await _model.InstallAsync(ids);
+        if (result == AdvancedResult.Download && _model.DownloadCommand is { } download)
+            await download.ExecuteAsync(null);
     }
 }

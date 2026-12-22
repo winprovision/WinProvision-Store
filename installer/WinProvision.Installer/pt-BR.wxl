@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textos próprios. Os diálogos padrão vêm traduzidos da WixToolset.UI.wixext. -->
+<WixLocalization xmlns="http://wixtoolset.org/schemas/v4/wxl" Culture="pt-BR">
+  <String Id="DowngradeError" Value="Uma versão mais nova do WinProvision Store já está instalada." />
+  <String Id="MainDescription" Value="Aplicativo, linha de comando winprovision (adicionada ao PATH) e ferramentas." />
+  <String Id="DesktopShortcutTitle" Value="Atalho na Área de Trabalho" />
+  <String Id="DesktopShortcutDescription" Value="Cria um atalho do WinProvision Store na Área de Trabalho." />
+  <String Id="LaunchApp" Value="Abrir o WinProvision Store" />
+</WixLocalization>

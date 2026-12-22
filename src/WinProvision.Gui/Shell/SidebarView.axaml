@@ -78,8 +78,24 @@
                  automation:AutomationProperties.AccessibilityView="Control"
                  automation:AutomationProperties.Name="Navegação"/>
 
-        <!-- Rodapé: Configurações, Gerenciadores e Mais. -->
+        <!-- Rodapé: Conta, Configurações, Gerenciadores e Mais. -->
         <StackPanel Grid.Row="1" Margin="8,0,8,12" Spacing="2">
+            <Button x:Name="AccountButton" Width="32" Height="32" Margin="8,4,0,4" Padding="0"
+                    HorizontalAlignment="Left" CornerRadius="16" BorderThickness="0" Cursor="Hand"
+                    Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                    Click="AccountButton_Click"
+                    ToolTip.Tip="{Binding AccountItem.Title}"
+                    automation:AutomationProperties.Name="{Binding AccountItem.Title}">
+                <Panel Width="32" Height="32">
+                    <PathIcon Width="18" Height="18"
+                              IsVisible="{Binding AccountAvatar, Converter={x:Static ObjectConverters.IsNull}}"
+                              Data="M12 12c2.7 0 5-2.3 5-5s-2.3-5-5-5-5 2.3-5 5 2.3 5 5 5zm0 2c-3.3 0-10 1.7-10 5v2h20v-2c0-3.3-6.7-5-10-5z"/>
+                    <Border CornerRadius="16" ClipToBounds="True"
+                            IsVisible="{Binding AccountAvatar, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <Image Source="{Binding AccountAvatar}" Stretch="UniformToFill"/>
+                    </Border>
+                </Panel>
+            </Button>
             <ListBox x:Name="FooterListBox"
                      ItemsSource="{Binding FooterNavItems}"
                      SelectedItem="{Binding SidebarSelection, Mode=OneWay}"

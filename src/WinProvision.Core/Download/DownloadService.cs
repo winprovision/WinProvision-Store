@@ -129,7 +129,13 @@ public sealed class DownloadService : IDownloadService, IDisposable
             if (aria2.IsSuccess && aria2.Value is { } location)
             {
                 var run = await RunAria2Async(location.ExecutablePath, request, partialPath, progress, cancellationToken).ConfigureAwait(false);
-                return (run, null);
+                // Alguns servidores recusam o aria2c (código 22) e atendem um download comum. O SHA-256 continua exigido.
+                if (run.IsSuccess || run.ErrorCode != OperationErrorCode.ProcessNonZeroExit)
+                    return (run, null);
+
+                TryDelete(partialPath);
+                TryDelete(partialPath + ".aria2");
+                progress?.Report(new OperationProgress("download", null, $"{run.Message} Tentando o download direto..."));
             }
         }
 

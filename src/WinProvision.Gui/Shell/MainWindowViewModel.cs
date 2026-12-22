@@ -79,6 +79,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             new NavItem(NavKeys.History, Localizer.T("Operation history"), "icon:object.history", "BLOCO-38"),
             new NavItem(NavKeys.Logs, "Logs", "icon:object.log", "BLOCO-35"),
         ];
+        AccountItem = new NavItem(NavKeys.Account, Localizer.T("Account"), "icon:status.shield", "BLOCO-235");
         _order = [.. _movable.Select(item => item.Key)];
         _more = DefaultMore();
         ArrangePages();
@@ -280,6 +281,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public NavItem MoreItem { get; }
 
+    /// <summary>Conta: botão redondo próprio no rodapé, acima de Configurações (como no UniGetUI).</summary>
+    public NavItem AccountItem { get; }
+
+    /// <summary>Foto do GitHub mostrada no botão da conta; nula sem sessão.</summary>
+    [ObservableProperty]
+    private Avalonia.Media.Imaging.Bitmap? _accountAvatar;
+
     /// <summary>Item marcado na barra: "Mais" representa as páginas alcançadas por ele.</summary>
     public NavItem SidebarSelection =>
         MoreNavItems.Contains(SelectedNav) || ToolItems.Contains(SelectedNav) ? MoreItem : SelectedNav;
@@ -343,6 +351,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsLogsSelected))]
     [NotifyPropertyChangedFor(nameof(IsSettingsSelected))]
     [NotifyPropertyChangedFor(nameof(IsHistorySelected))]
+    [NotifyPropertyChangedFor(nameof(IsAccountSelected))]
     [NotifyPropertyChangedFor(nameof(IsWindowsUpdateSelected))]
     [NotifyPropertyChangedFor(nameof(IsDriversSelected))]
     [NotifyPropertyChangedFor(nameof(IsAgentSkillsSelected))]
@@ -470,6 +479,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public bool IsHistorySelected => SelectedNav.Key == NavKeys.History;
 
+    public bool IsAccountSelected => SelectedNav.Key == NavKeys.Account;
+
     public bool IsMoreSelected => SelectedNav.Key == NavKeys.More;
 
     public bool IsWindowsUpdateSelected => SelectedNav.Key == NavKeys.WindowsUpdate;
@@ -482,10 +493,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public bool IsOfficeSelected => SelectedNav.Key == NavKeys.Office;
 
+
     /// <summary>Páginas ainda não portadas mostram o texto de planejamento no lugar do conteúdo.</summary>
     public bool IsPlaceholderSelected => !(IsDiscoverSelected || IsUpdatesSelected || IsInstalledSelected || IsBundlesSelected
         || IsProvisioningSelected || IsManagersSelected || IsLanSelected || IsLogsSelected || IsSettingsSelected
-        || IsHistorySelected || IsMoreSelected || IsWindowsUpdateSelected || IsDriversSelected || IsAgentSkillsSelected || IsGitRepositoriesSelected || IsOfficeSelected);
+        || IsHistorySelected || IsAccountSelected || IsMoreSelected || IsWindowsUpdateSelected || IsDriversSelected || IsAgentSkillsSelected || IsGitRepositoriesSelected || IsOfficeSelected);
 
     /// <summary>Atualiza o badge da seção Atualizações com a quantidade de atualizações pendentes.</summary>
     public void SetUpdatesCount(int count) => Item(NavKeys.Updates).BadgeCount = count;
@@ -512,7 +524,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public bool ShowFailedOperationBadge => !OperationsPanelExpanded && Operations.Any(item => item.IsFailed);
 
     /// <summary>A seção com a chave pedida, esteja no topo, no rodapé ou no menu "Mais".</summary>
-    public NavItem Item(string key) => NavItems.Concat(FooterNavItems).Concat(MoreNavItems).Concat(ToolItems).First(item => item.Key == key);
+    public NavItem Item(string key) => NavItems.Concat(FooterNavItems).Concat(MoreNavItems).Concat(ToolItems).Append(AccountItem).First(item => item.Key == key);
 
     /// <summary>Abre a seção pela chave (atalhos entre páginas).</summary>
     public void Navigate(string key) => SelectedNav = Item(key);

@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:WinProvision.Gui.Features.Unattend"
+             x:Class="WinProvision.Gui.Features.Unattend.UnattendProblemsView"
+             x:DataType="vm:UnattendViewModel">
+  <!-- Erros e avisos do plano; clicar abre a aba que corrige. -->
+  <StackPanel Spacing="4" IsVisible="{Binding HasIssues}">
+    <ItemsControl ItemsSource="{Binding Problems}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:UnattendProblem">
+          <Button HorizontalAlignment="Stretch" Margin="0,0,0,4"
+                  Command="{Binding $parent[UserControl].((vm:UnattendViewModel)DataContext).OpenProblemCommand}" CommandParameter="{Binding}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="{Binding Glyph}" Foreground="#D9534F"/>
+              <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <ItemsControl ItemsSource="{Binding Warnings}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:UnattendProblem">
+          <Button HorizontalAlignment="Stretch" Margin="0,0,0,4"
+                  Command="{Binding $parent[UserControl].((vm:UnattendViewModel)DataContext).OpenProblemCommand}" CommandParameter="{Binding}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="{Binding Glyph}" Foreground="#C9871F"/>
+              <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

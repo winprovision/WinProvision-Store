@@ -24,6 +24,8 @@
     <Project Path="src/Platform/Platform.Scheduler/Platform.Scheduler.csproj" />
     <Project Path="src/Platform/Platform.AutoUpdate/Platform.AutoUpdate.csproj" />
     <Project Path="src/Platform/Platform.CloudBackup/Platform.CloudBackup.csproj" />
+    <Project Path="src/Platform/Platform.CloudSync/Platform.CloudSync.csproj" />
+    <Project Path="src/Platform/Platform.GitHubAuth/Platform.GitHubAuth.csproj" />
     <Project Path="src/Platform/Platform.Icons/Platform.Icons.csproj" />
     <Project Path="src/Platform/Platform.Localization/Platform.Localization.csproj" />
     <Project Path="src/Platform/Platform.InstallOptions/Platform.InstallOptions.csproj" />
@@ -75,9 +77,13 @@
     <Project Path="src/Extensions/Provisioning/Provisioning.SystemTweaks/Provisioning.SystemTweaks.csproj" />
     <Project Path="src/Extensions/Provisioning/Provisioning.AppxCleanup/Provisioning.AppxCleanup.csproj" />
     <Project Path="src/Extensions/Provisioning/Provisioning.Office/Provisioning.Office.csproj" />
+    <Project Path="src/Extensions/Provisioning/Provisioning.Profile/Provisioning.Profile.csproj" />
+    <Project Path="src/Extensions/Provisioning/Provisioning.Unattend/Provisioning.Unattend.csproj" />
     <Project Path="src/Extensions/Provisioning/Provisioning.Orchestrator/Provisioning.Orchestrator.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Provisioning.Profile.Tests/Provisioning.Profile.Tests.csproj" />
+    <Project Path="tests/Provisioning.Unattend.Tests/Provisioning.Unattend.Tests.csproj" />
     <Project Path="tests/WinProvision.Architecture.Tests/WinProvision.Architecture.Tests.csproj" />
     <Project Path="tests/WinProvision.Core.Tests/WinProvision.Core.Tests.csproj" />
     <Project Path="tests/WinProvision.Engine.Tests/WinProvision.Engine.Tests.csproj" />

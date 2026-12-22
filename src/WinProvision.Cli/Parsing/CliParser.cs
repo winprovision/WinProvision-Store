@@ -2,6 +2,7 @@ using System.Globalization;
 using WinProvision.Contracts.Diagnostics;
 using WinProvision.Platform.Scheduler;
 using WinProvision.Providers.Provisioning.Office;
+using WinProvision.Providers.Provisioning.Unattend;
 
 namespace WinProvision.Cli.Parsing;
 
@@ -14,7 +15,8 @@ public sealed record CliArguments(
     string? Subcommand,
     IReadOnlyList<string> Positionals,
     IReadOnlyDictionary<string, string?> Options,
-    bool ShowHelp = false)
+    bool ShowHelp = false,
+    bool ShowVersion = false)
 {
     public static CliArguments Help { get; } =
         new(string.Empty, null, [], new Dictionary<string, string?>(), ShowHelp: true);
@@ -44,14 +46,17 @@ public static class CliParser
     {
         "source", "query", "limit", "version", "scope", "override", "provider", "name", "url", "phase", "level", "lines",
         "interval", "file", "to", "from", "out", "dir", "port", "pin",
-        "product", "arch", "channel", "lang", "exclude", "odt-url", "odt-sha256",
+        "product", "arch", "channel", "lang", "exclude", "odt-url", "odt-sha256", "slot",
+        "config", "add-product", "display", "logging", "log-path", "update-path", "target-version", "preset",
+        "profile", "msi", "drivers", "plan", "from-xml", "edition", "computer-name", "language",
     };
 
     private static readonly HashSet<string> FlagOptions = new(StringComparer.Ordinal)
     {
         "exact", "versions", "json", "all", "include-unknown", "silent", "interactive", "force",
         "include-versions", "ignore-unavailable", "ignore-versions", "continue-on-error", "background",
-        "check", "apply", "pat", "remove-msi", "no-updates",
+        "check", "apply", "remove-msi", "no-updates",
+        "dry-run", "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend", "bypass-win11", "ask-disk",
     };
 
     private static readonly Dictionary<string, string[]> AllowedOptions = new(StringComparer.Ordinal)
@@ -69,14 +74,20 @@ public static class CliParser
         ["doctor"] = ["json"],
         ["bootstrap"] = ["force", "json"],
         ["error"] = [],
-        ["apply"] = ["phase", "continue-on-error", "json"],
+        ["apply"] = ["phase", "continue-on-error", "dry-run", "json"],
+        ["profile"] = ["json"],
         ["config"] = ["json"],
         ["logs"] = ["source", "level", "lines", "json"],
         ["schedule"] = ["interval", "background", "json"],
         ["self-update"] = ["check", "apply", "json"],
-        ["backup"] = ["name", "json"],
+        ["backup"] = ["name", "slot", "json"],
         ["lan"] = ["to", "from", "out", "dir", "port", "pin", "json"],
-        ["office"] = ["product", "arch", "channel", "lang", "exclude", "remove-msi", "no-updates", "out", "odt-url", "odt-sha256", "json"],
+        ["office"] = ["product", "arch", "channel", "lang", "exclude", "remove-msi", "no-updates", "out", "odt-url", "odt-sha256", "json",
+            "config", "add-product", "version", "migrate-arch", "display", "force-shutdown", "pin-taskbar", "logging", "log-path",
+            "shared-licensing", "auto-activate", "update-path", "target-version", "aggressive"],
+        ["unattend"] = ["preset", "plan", "from-xml", "edition", "computer-name", "language", "bypass-win11", "ask-disk",
+            "out", "profile", "msi", "drivers", "not-autounattend", "json"],
+        ["completion"] = [],
     };
 
     private static readonly string[] LogLevelValues = ["debug", "info", "warning", "error"];
@@ -88,11 +99,65 @@ public static class CliParser
     private static readonly string[] BootstrapTargets = ["all", "winget", "msstore", "choco", "winps", "pwsh", "tools"];
     private static readonly string[] SourceActions = ["list", "add", "remove", "reset"];
     private static readonly string[] LocalBackupActions = ["push", "list", "status"];
-    private static readonly string[] GistBackupActions = ["login", "logout", "push", "pull", "list", "status"];
+    private static readonly string[] GistBackupActions = ["login", "logout", "push", "pull", "delete", "list", "status"];
+
+    /// <summary>
+    /// Palavras que o autocompletar sugere, tiradas das mesmas tabelas que validam a linha de comando.
+    /// Chave: o verbo (ou <c>"backup local"</c>/<c>"backup gist"</c>).
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string[]> CompletionWords() => new Dictionary<string, string[]>(StringComparer.Ordinal)
+    {
+        ["source"] = SourceActions,
+        ["logs"] = LogActions,
+        ["config"] = ["list", "get", "set", "reset", "export", "import"],
+        ["schedule"] = ["list", "enable", "disable", "status", "run"],
+        ["backup"] = ["local", "gist"],
+        ["backup local"] = LocalBackupActions,
+        ["backup gist"] = GistBackupActions,
+        ["lan"] = ["peers", "serve", "send", "pull"],
+        ["office"] = ["install", "download", "export-xml", "odt", "uninstall"],
+        ["office odt"] = ["status", "install"],
+        ["unattend"] = ["presets", "plan", "generate", "bundle", "validate"],
+        ["profile"] = ["validate"],
+        ["bootstrap"] = BootstrapTargets,
+        ["completion"] = ["powershell"],
+    };
+
+    /// <summary>Valores sugeridos depois de uma opção. <c>logs --source</c> tem lista própria.</summary>
+    internal static IReadOnlyDictionary<string, string[]> CompletionValues() => new Dictionary<string, string[]>(StringComparer.Ordinal)
+    {
+        ["--source"] = SourceValues,
+        ["logs --source"] = [.. LogSources.Known],
+        ["--provider"] = SourceManagementValues,
+        ["--scope"] = ScopeValues,
+        ["--phase"] = PhaseValues,
+        ["--level"] = LogLevelValues,
+        ["--arch"] = ["64", "32"],
+        ["--display"] = ["none", "full"],
+        ["--logging"] = ["standard", "off"],
+        ["--preset"] = [.. UnattendPresets.All.Select(p => p.Id)],
+        ["--edition"] = [.. UnattendCatalogs.Editions.Select(e => e.Id)],
+    };
+
+    internal static IReadOnlyDictionary<string, string[]> VerbOptions => AllowedOptions;
+
+    internal static IReadOnlyDictionary<string, string> Aliases => VerbAliases;
+
+    internal static IReadOnlyCollection<string> OptionsWithValue => ValueOptions;
 
     public static CliArguments Parse(IReadOnlyList<string> args)
     {
         ArgumentNullException.ThrowIfNull(args);
+
+        // 'install --version <v>' usa a mesma grafia: só é a versão do app quando nada além de --json acompanha.
+        if (args.Any(token => token is "--version" or "-v") && args.All(token => token is "--version" or "-v" or "--json"))
+        {
+            var versionOptions = new Dictionary<string, string?>(StringComparer.Ordinal);
+            if (args.Contains("--json"))
+                versionOptions["json"] = null;
+
+            return new CliArguments("version", null, [], versionOptions, ShowVersion: true);
+        }
 
         var positionals = new List<string>();
         var options = new Dictionary<string, string?>(StringComparer.Ordinal);
@@ -101,7 +166,7 @@ public static class CliParser
         {
             var token = args[i];
             if (token is "-h" or "--help")
-                return CliArguments.Help;
+                return HelpFor(positionals, args, i);
 
             if (!token.StartsWith("--", StringComparison.Ordinal))
             {
@@ -119,7 +184,7 @@ public static class CliParser
             }
 
             if (body == "help")
-                return CliArguments.Help;
+                return HelpFor(positionals, args, i);
 
             if (ValueOptions.Contains(body))
             {
@@ -158,9 +223,7 @@ public static class CliParser
         if (positionals.Count == 0)
             throw new CliUsageException("informe um comando. Use 'winprovision --help' para ver a lista.");
 
-        var verb = positionals[0];
-        if (VerbAliases.TryGetValue(verb, out var canonical))
-            verb = canonical;
+        var verb = Canonical(positionals[0]);
 
         if (!AllowedOptions.TryGetValue(verb, out var allowed))
             throw new CliUsageException($"comando desconhecido: '{positionals[0]}'.");
@@ -301,8 +364,22 @@ public static class CliParser
                 throw new CliUsageException($"ação '{action}' indisponível para 'backup {target}'. Use {string.Join(", ", actions)}.");
 
             subcommand = $"{target} {action}";
-            if (options.ContainsKey("name") && subcommand != "gist pull")
-                throw new CliUsageException("--name só se aplica a 'backup gist pull'.");
+            if (options.ContainsKey("name") && subcommand != "gist push")
+                throw new CliUsageException("--name só se aplica a 'backup gist push'.");
+
+            if (options.TryGetValue("slot", out var slot))
+            {
+                if (subcommand is not ("gist push" or "gist pull" or "gist delete"))
+                    throw new CliUsageException("--slot só se aplica a 'backup gist push|pull|delete'.");
+                if (slot is not ("1" or "2" or "3"))
+                    throw new CliUsageException("--slot deve ser 1, 2 ou 3.");
+                if (options.ContainsKey("name"))
+                    throw new CliUsageException("use --name (novo backup) ou --slot (backup existente), não os dois.");
+            }
+            else if (subcommand is "gist pull" or "gist delete")
+            {
+                throw new CliUsageException($"'backup {subcommand}' exige --slot.");
+            }
 
             if (rest.Count > 0)
                 throw new CliUsageException($"argumentos inesperados para 'backup {subcommand}': {string.Join(' ', rest)}.");
@@ -355,42 +432,170 @@ public static class CliParser
         if (verb == "office")
         {
             if (rest.Count == 0)
-                throw new CliUsageException("informe a ação do Office: install, download ou export-xml.");
+                throw new CliUsageException("informe a ação do Office: install, download, export-xml, uninstall ou odt.");
 
             subcommand = rest[0];
             rest.RemoveAt(0);
-            if (subcommand is not ("install" or "download" or "export-xml"))
-                throw new CliUsageException($"ação do Office desconhecida: '{subcommand}'. Use install, download ou export-xml.");
+            if (subcommand == "odt")
+                subcommand = ParseOfficeOdt(rest, options);
+            else if (subcommand == "uninstall")
+                ValidateOfficeUninstall(rest, options);
+            else if (subcommand is "install" or "download" or "export-xml")
+                ValidateOfficeDeployment(subcommand, rest, options);
+            else
+                throw new CliUsageException($"ação do Office desconhecida: '{subcommand}'. Use install, download, export-xml, uninstall ou odt.");
+        }
 
-            Exactly($"office {subcommand}", rest, 0, string.Empty);
+        if (verb == "unattend")
+        {
+            if (rest.Count == 0)
+                throw new CliUsageException("informe a ação: unattend presets|plan|generate|bundle|validate.");
 
-            if (!options.ContainsKey("product"))
-                throw new CliUsageException($"'office {subcommand}' exige --product <id>.");
+            subcommand = rest[0];
+            rest.RemoveAt(0);
+            ValidateUnattend(subcommand, rest, options);
+        }
 
-            if (subcommand == "install" && options.ContainsKey("out"))
-                throw new CliUsageException("--out não se aplica a 'office install'.");
+        if (verb == "profile")
+        {
+            if (rest.Count == 0 || rest[0] != "validate")
+                throw new CliUsageException("informe a ação: profile validate <arquivo.json>.");
 
-            if (subcommand != "install" && !options.ContainsKey("out"))
-                throw new CliUsageException($"'office {subcommand}' exige --out.");
+            subcommand = rest[0];
+            rest.RemoveAt(0);
+            Exactly("profile validate", rest, 1, "<arquivo.json>");
+        }
 
-            if (subcommand == "export-xml" && (options.ContainsKey("odt-url") || options.ContainsKey("odt-sha256")))
-                throw new CliUsageException("'office export-xml' não baixa o ODT: remova --odt-url e --odt-sha256.");
+        if (verb == "completion")
+        {
+            if (rest.Count == 0)
+                throw new CliUsageException("informe o shell: completion powershell.");
 
-            if (options.TryGetValue("arch", out var arch))
-                RequireOneOf("--arch", arch, ["64", "32"]);
+            subcommand = rest[0];
+            rest.RemoveAt(0);
+            if (subcommand != "powershell")
+                throw new CliUsageException($"shell não suportado: '{subcommand}'. Use powershell.");
 
-            RequireList(options, "lang", OfficeCatalog.Languages, strict: false);
-            RequireList(options, "exclude", OfficeCatalog.Apps, strict: true);
+            Exactly("completion powershell", rest, 0, string.Empty);
         }
 
         if (verb == "self-update" && options.ContainsKey("check") && options.ContainsKey("apply"))
             throw new CliUsageException("--check e --apply são mutuamente exclusivos.");
 
         // 'schedule', 'backup', 'lan' e 'config'/'logs' validam a aridade por ação acima.
-        if (verb is not ("schedule" or "backup" or "lan" or "office"))
+        if (verb is not ("schedule" or "backup" or "lan" or "office" or "unattend" or "profile" or "completion"))
             ValidateArity(verb, rest, options);
 
         return new CliArguments(verb, subcommand, rest.AsReadOnly(), options);
+    }
+
+    private static void ValidateUnattend(string subcommand, List<string> rest, Dictionary<string, string?> options)
+    {
+        string[] planOptions = ["preset", "plan", "from-xml", "edition", "computer-name", "language", "bypass-win11", "ask-disk"];
+        string[] allowed = subcommand switch
+        {
+            "presets" => ["json"],
+            "plan" or "generate" => [.. planOptions, "out", "not-autounattend", "json"],
+            "bundle" => [.. planOptions, "out", "profile", "msi", "drivers", "not-autounattend", "json"],
+            "validate" => ["json"],
+            _ => throw new CliUsageException($"ação desconhecida: 'unattend {subcommand}'. Use presets, plan, generate, bundle ou validate."),
+        };
+        if (options.Keys.FirstOrDefault(key => !allowed.Contains(key)) is { } extra)
+            throw new CliUsageException($"a opção --{extra} não se aplica a 'unattend {subcommand}'.");
+
+        Exactly($"unattend {subcommand}", rest, subcommand == "validate" ? 1 : 0, "o arquivo XML");
+        if (subcommand is "plan" or "generate" or "bundle"
+            && !(planOptions.Take(3).Count(options.ContainsKey) == 1 && options.ContainsKey("out")))
+        {
+            throw new CliUsageException($"'unattend {subcommand}' exige --preset <nome>, --plan <json> ou --from-xml <xml> (apenas um) e --out <caminho>.");
+        }
+    }
+
+    private static string ParseOfficeOdt(List<string> rest, Dictionary<string, string?> options)
+    {
+        if (rest.Count == 0 || rest[0] is not ("status" or "install"))
+            throw new CliUsageException("informe a ação do ODT: office odt status|install.");
+
+        var subcommand = $"odt {rest[0]}";
+        rest.RemoveAt(0);
+        Exactly($"office {subcommand}", rest, 0, string.Empty);
+        if (options.Keys.FirstOrDefault(key => key != "json") is { } extra)
+            throw new CliUsageException($"a opção --{extra} não se aplica a 'office {subcommand}'.");
+
+        return subcommand;
+    }
+
+    private static void ValidateOfficeUninstall(List<string> rest, Dictionary<string, string?> options)
+    {
+        Exactly("office uninstall", rest, 0, string.Empty);
+        if (options.Keys.FirstOrDefault(key => key is not ("aggressive" or "json")) is { } extra)
+            throw new CliUsageException($"a opção --{extra} não se aplica a 'office uninstall'.");
+    }
+
+    private static void ValidateOfficeDeployment(string subcommand, List<string> rest, Dictionary<string, string?> options)
+    {
+        Exactly($"office {subcommand}", rest, 0, string.Empty);
+
+        if (options.ContainsKey("aggressive"))
+            throw new CliUsageException($"--aggressive não se aplica a 'office {subcommand}'.");
+
+        if (options.ContainsKey("config"))
+        {
+            if (subcommand == "export-xml")
+                throw new CliUsageException("--config não se aplica a 'office export-xml'.");
+
+            // O XML pronto descreve tudo: misturá-lo com opções de plano seria ambíguo.
+            if (options.Keys.FirstOrDefault(key => key is not ("config" or "out" or "odt-url" or "odt-sha256" or "json")) is { } extra)
+                throw new CliUsageException($"--config não pode ser combinado com --{extra}.");
+        }
+        else if (!options.ContainsKey("product"))
+        {
+            throw new CliUsageException($"'office {subcommand}' exige --product <id> ou --config <arquivo.xml>.");
+        }
+
+        if (subcommand == "install" && options.ContainsKey("out"))
+            throw new CliUsageException("--out não se aplica a 'office install'.");
+
+        if (subcommand != "install" && !options.ContainsKey("out") && !options.ContainsKey("config"))
+            throw new CliUsageException($"'office {subcommand}' exige --out.");
+
+        if (subcommand == "export-xml" && (options.ContainsKey("odt-url") || options.ContainsKey("odt-sha256")))
+            throw new CliUsageException("'office export-xml' não baixa o ODT: remova --odt-url e --odt-sha256.");
+
+        if (options.TryGetValue("arch", out var arch))
+            RequireOneOf("--arch", arch, ["64", "32"]);
+        if (options.TryGetValue("display", out var display))
+            RequireOneOf("--display", display?.ToLowerInvariant(), ["none", "full"]);
+        if (options.TryGetValue("logging", out var logging))
+            RequireOneOf("--logging", logging?.ToLowerInvariant(), ["standard", "off"]);
+        if (options.ContainsKey("log-path") && !options.ContainsKey("logging"))
+            throw new CliUsageException("--log-path exige --logging.");
+
+        RequireList(options, "lang", OfficeCatalog.Languages, strict: false);
+        RequireList(options, "exclude", OfficeCatalog.Apps, strict: true);
+        RequireList(options, "add-product", [], strict: false);
+    }
+
+    /// <summary>Verbo canônico da linha de comando, ou <c>null</c> se o token não for um verbo conhecido.</summary>
+    public static string? KnownVerb(string? token)
+    {
+        if (token is null)
+            return null;
+
+        var verb = Canonical(token);
+        return AllowedOptions.ContainsKey(verb) ? verb : null;
+    }
+
+    private static string Canonical(string token) => VerbAliases.TryGetValue(token, out var canonical) ? canonical : token;
+
+    /// <summary>Ajuda do verbo digitado antes de <c>--help</c>, ou logo depois; sem verbo conhecido, a ajuda geral.</summary>
+    private static CliArguments HelpFor(List<string> positionals, IReadOnlyList<string> args, int helpIndex)
+    {
+        var token = positionals.Count > 0
+            ? positionals[0]
+            : args.Skip(helpIndex + 1).FirstOrDefault(candidate => KnownVerb(candidate) is not null);
+
+        return KnownVerb(token) is { } verb ? CliArguments.Help with { Verb = verb } : CliArguments.Help;
     }
 
     /// <summary>Valida uma lista separada por vírgulas. <paramref name="strict"/> restringe aos valores conhecidos.</summary>
@@ -460,8 +665,12 @@ public static class CliParser
         if (options.TryGetValue("phase", out var phase))
             RequireOneOf("--phase", phase, PhaseValues);
 
-        if (verb == "apply" && !options.ContainsKey("phase"))
-            throw new CliUsageException("'apply' exige --phase setup-complete, first-logon ou interactive.");
+        // Com --phase é a receita antiga (SetupComplete/FirstLogon); sem ele, o perfil declarativo.
+        if (verb == "apply" && options.ContainsKey("phase") && options.ContainsKey("dry-run"))
+            throw new CliUsageException("--dry-run não se aplica a 'apply --phase'.");
+
+        if (verb == "apply" && !options.ContainsKey("phase") && options.ContainsKey("continue-on-error"))
+            throw new CliUsageException("--continue-on-error só se aplica a 'apply --phase'.");
 
         if (verb is "install" or "uninstall" && source is "all")
             throw new CliUsageException($"'{verb}' exige uma fonte específica: winget, msstore, choco, winps ou pwsh.");
@@ -494,7 +703,7 @@ public static class CliParser
                 Exactly(verb, rest, 1, "<caminho>");
                 break;
             case "apply":
-                Exactly(verb, rest, 1, "<perfil.json>");
+                Exactly(verb, rest, 1, "<perfil.json|pasta|gist>");
                 break;
             case "error":
                 Exactly(verb, rest, 1, "<código>");
@@ -510,7 +719,7 @@ public static class CliParser
                     throw new CliUsageException("'upgrade' exige <id> ou --all.");
 
                 if (rest.Count == 1 && options.TryGetValue("source", out var source) && source == "all")
-                    throw new CliUsageException("'upgrade <id>' exige uma fonte específica: winget, msstore ou choco.");
+                    throw new CliUsageException("'upgrade <id>' exige uma fonte específica: winget, msstore, choco, winps ou pwsh.");
                 break;
             case "config":
             case "logs":
@@ -521,7 +730,7 @@ public static class CliParser
                     throw new CliUsageException("'bootstrap' aceita no máximo um alvo.");
 
                 if (rest.Count == 1 && Array.IndexOf(BootstrapTargets, rest[0]) < 0)
-                    throw new CliUsageException($"alvo de bootstrap desconhecido: '{rest[0]}'. Use all, winget, msstore, choco ou tools.");
+                    throw new CliUsageException($"alvo de bootstrap desconhecido: '{rest[0]}'. Use all, winget, msstore, choco, winps, pwsh ou tools.");
                 break;
             default:
                 if (rest.Count > 0)

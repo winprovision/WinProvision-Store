@@ -18,7 +18,7 @@ public interface IReleaseFeed
 
 /// <summary>
 /// Consulta <c>releases/latest</c> da API do GitHub com cache por <c>ETag</c> (resposta 304 não consome cota nem banda).
-/// Um release só é aceito com o anexo <c>WinProvisionStore-X.Y.Z-x64.msi</c> e o SHA-256 no anexo de mesmo nome
+/// Um release só é aceito com o anexo <c>WinProvision.Store-X.Y.Z-x64.msi</c> (ou o nome antigo, <c>WinProvisionStore-</c>) e o SHA-256 no anexo de mesmo nome
 /// terminado em <c>.sha256</c>; sem o
 /// hash o release é entregue com <see cref="AppRelease.Sha256"/> nulo e a instalação é recusada.
 /// </summary>
@@ -30,7 +30,7 @@ public sealed class GitHubReleaseFeed(
     /// <summary>Repositório oficial, usado quando nenhuma URL foi configurada.</summary>
     public const string DefaultUrl = "https://api.github.com/repos/winprovision/WinProvision-Store/releases/latest";
 
-    private const string InstallerPrefix = "WinProvisionStore-";
+    private static readonly string[] InstallerPrefixes = ["WinProvision.Store-", "WinProvisionStore-"];
     private const string InstallerSuffix = "-x64.msi";
     private const string ChecksumSuffix = ".sha256";
     public const int MaxMetadataBytes = 1024 * 1024;
@@ -92,7 +92,7 @@ public sealed class GitHubReleaseFeed(
     }
 
     private static bool IsInstaller(GitHubAssetDto asset) => asset.Name is { } name
-        && name.StartsWith(InstallerPrefix, StringComparison.OrdinalIgnoreCase)
+        && InstallerPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
         && name.EndsWith(InstallerSuffix, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A maior versão da lista que tem instalador; rascunhos ficam de fora.</summary>

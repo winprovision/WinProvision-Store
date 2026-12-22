@@ -3,6 +3,48 @@ namespace WinProvision.Cli.Runtime;
 /// <summary>Texto de ajuda. A sintaxe segue docs/05-ESPECIFICACAO-CLI.md.</summary>
 public static class CliHelp
 {
+    private const string CommandPrefix = "  winprovision ";
+
+    /// <summary>
+    /// Ajuda de um verbo, recortada de <see cref="Text"/>. Uma seção de um verbo só sai inteira; numa seção
+    /// compartilhada saem o título e as linhas do verbo. Sem seção, devolve o texto completo.
+    /// </summary>
+    public static string For(string verb)
+    {
+        var output = new List<string>();
+        foreach (var block in Text.ReplaceLineEndings("\n").Split("\n\n"))
+        {
+            var lines = block.Split('\n');
+            var verbs = lines.Where(line => line.StartsWith(CommandPrefix, StringComparison.Ordinal)).Select(VerbOf).ToList();
+            if (!verbs.Contains(verb))
+                continue;
+
+            if (verbs.All(candidate => candidate == verb))
+            {
+                output.AddRange(lines);
+                continue;
+            }
+
+            output.Add(lines[0]);
+            var keep = false;
+            foreach (var line in lines.Skip(1))
+            {
+                // Linhas mais recuadas continuam o comando anterior.
+                if (line.StartsWith(CommandPrefix, StringComparison.Ordinal))
+                    keep = VerbOf(line) == verb;
+                else if (!line.StartsWith("   ", StringComparison.Ordinal))
+                    keep = false;
+
+                if (keep)
+                    output.Add(line);
+            }
+        }
+
+        return output.Count == 0 ? Text : string.Join(Environment.NewLine, output) + Environment.NewLine;
+    }
+
+    private static string VerbOf(string line) => line[CommandPrefix.Length..].Split(' ', 2)[0];
+
     public const string Text = """
         winprovision — gerenciador de pacotes e provisionamento (winget / store.exe / Chocolatey)
 
@@ -43,10 +85,11 @@ public static class CliHelp
         Atualização do WinProvision (URL de releases em WINPROVISION_RELEASE_API ou config update.releaseApiUrl; SHA-256 obrigatório):
           winprovision self-update [--check|--apply] [--json]
 
-        Backup da lista de pacotes (o token do GitHub fica no DPAPI):
+        Backup local e em até 3 Gists secretos (o login do GitHub fica no DPAPI):
           winprovision backup local push|list|status [--json]
-          winprovision backup gist login|logout|push|list|status [--json]
-          winprovision backup gist pull [--name <computador>] [--json]
+          winprovision backup gist login|logout|list|status [--json]
+          winprovision backup gist push [--slot <1-3> | --name <nome>] [--json]
+          winprovision backup gist pull|delete --slot <1-3> [--json]
           O login abre o navegador (OAuth do GitHub).
 
         Distribuição LAN (protocolo LocalSend v2; envio e pull conferidos por SHA-256):
@@ -58,12 +101,28 @@ public static class CliHelp
 
         Office (Office Deployment Tool oficial da Microsoft):
           winprovision office install --product <id> [opções] [--json]
+          winprovision office install --config <arquivo.xml> [--json]
           winprovision office download --product <id> --out <pasta> [opções] [--json]
+          winprovision office download --config <arquivo.xml> [--out <pasta>] [--json]
+          winprovision office odt status|install [--json]
+          winprovision office uninstall [--aggressive] [--json]   (--aggressive: limpeza completa com o GetHelpCmd da Microsoft)
           winprovision office export-xml --product <id> --out <arquivo.xml> [opções]
           Opções: [--arch 64|32] [--channel <c>] [--lang pt-br,en-us,MatchOS] [--exclude <app1,app2>] [--remove-msi] [--no-updates]
+                  [--add-product <id1,id2>] [--version 16.0.x.y] [--migrate-arch] [--display none|full] [--force-shutdown] [--pin-taskbar]
+                  [--logging standard|off] [--log-path <pasta>] [--shared-licensing] [--auto-activate]
+                  [--update-path <caminho>] [--target-version 16.0.x.y]
           Produtos: O365ProPlusRetail, ProPlus2024Volume, ProPlus2021Volume, HomeBusiness2024Retail, VisioPro2024Volume, ProjectPro2024Volume.
           Apps: Word, Excel, PowerPoint, Outlook, OneNote, Access, Publisher, Teams, OneDrive.
-          install e download exigem --odt-url <https> --odt-sha256 <hash> (ou WINPROVISION_ODT_URL e WINPROVISION_ODT_SHA256).
+          install e download usam o ODT instalado (ou o instalam pelo WinGet); --odt-url <https> --odt-sha256 <hash> (ou as variáveis WINPROVISION_ODT_*) fixa a origem.
+
+        Arquivo de resposta do Windows (autounattend.xml):
+          winprovision unattend presets [--json]
+          winprovision unattend plan <origem> --out <plano.json> [sobrescritas] [--json]
+          winprovision unattend generate <origem> --out <pasta|arquivo.xml> [sobrescritas] [--not-autounattend] [--json]
+          winprovision unattend bundle <origem> --out <pasta> [sobrescritas] [--profile <json>] [--msi <msi>] [--drivers <pasta>] [--not-autounattend] [--json]
+            origem: --preset <default|clean|corporate|vm> | --plan <plano.json> | --from-xml <autounattend.xml>
+            sobrescritas: --edition <id> --computer-name <nome> --language <pt-BR> --bypass-win11 --ask-disk
+          winprovision unattend validate <arquivo.xml> [--json]
 
         Diagnóstico e motores:
           winprovision doctor [--json]
@@ -75,7 +134,17 @@ public static class CliHelp
           winprovision error <código-hex-ou-decimal>
           winprovision apply <perfil.json> --phase setup-complete|first-logon|interactive [--continue-on-error] [--json]
 
-        Códigos de saída: 0 sucesso · 3010 sucesso com reinicialização · 1 falha · 2 sintaxe/argumento · 5 permissão · 130 cancelado.
+        Perfil declarativo (tema, papel de parede e pacotes):
+          winprovision apply <arquivo.json|pasta|gist:ID|URL do Gist> [--dry-run] [--json]
+          winprovision profile validate <arquivo.json> [--json]
+
+        Geral:
+          winprovision --version | -v [--json]
+          winprovision <comando> --help
+          winprovision completion powershell          (autocompletar; no $PROFILE:
+                       winprovision completion powershell | Out-String | Invoke-Expression)
+
+        Códigos de saída: 0 sucesso · 3010 sucesso com reinicialização · 1 falha · 2 sintaxe/argumento · 4 perfil aplicado em parte · 5 permissão · 130 cancelado.
 
         Fonte padrão de install/upgrade/uninstall sem --source: winget.
 

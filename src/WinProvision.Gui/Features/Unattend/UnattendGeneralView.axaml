@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:vm="using:WinProvision.Gui.Features.Unattend"
+             x:Class="WinProvision.Gui.Features.Unattend.UnattendGeneralView"
+             x:DataType="vm:UnattendViewModel">
+  <StackPanel Spacing="16">
+    <Border Classes="un-card">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="un-section" Text="{t:Translate Language and region}"/>
+        <UniformGrid Columns="2">
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Display language}"/>
+            <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}"/>
+          </StackPanel>
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Keyboard}"/>
+            <ComboBox ItemsSource="{Binding Keyboards}" SelectedItem="{Binding Keyboard}"/>
+          </StackPanel>
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Time zone}"/>
+            <ComboBox ItemsSource="{Binding TimeZones}" SelectedItem="{Binding TimeZone}"/>
+          </StackPanel>
+        </UniformGrid>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="un-card">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="un-section" Text="{t:Translate Windows and computer}"/>
+        <StackPanel Classes="un-field">
+          <TextBlock Text="{t:Translate Architecture}"/>
+          <ListBox Classes="un-segment" ItemsSource="{Binding Architectures}" SelectedItem="{Binding Architecture}"/>
+        </StackPanel>
+        <UniformGrid Columns="2">
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Edition}"/>
+            <ComboBox ItemsSource="{Binding Editions}" SelectedItem="{Binding Edition}"/>
+          </StackPanel>
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Computer name}"/>
+            <TextBox Text="{Binding ComputerName}" MaxLength="15" PlaceholderText="{t:Translate Leave empty for a random name}"/>
+          </StackPanel>
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Product key (optional)}"/>
+            <TextBox Text="{Binding ProductKey}" MaxLength="29" PlaceholderText="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"/>
+          </StackPanel>
+        </UniformGrid>
+        <UniformGrid Columns="2">
+          <CheckBox Classes="un-toggle" Content="{t:Translate Skip Windows 11 requirements}" IsChecked="{Binding BypassRequirements}"/>
+          <CheckBox Classes="un-toggle" Content="{t:Translate Allow setup without internet}" IsChecked="{Binding BypassNetwork}"/>
+          <CheckBox Classes="un-toggle" Content="{t:Translate Hide PowerShell windows}" IsChecked="{Binding HidePowerShell}"/>
+          <CheckBox Classes="un-toggle" Content="{t:Translate Use the $OEM$ folder}" IsChecked="{Binding UseOemFolder}"/>
+        </UniformGrid>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

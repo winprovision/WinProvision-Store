@@ -387,6 +387,9 @@ public sealed class ProvisioningTests
             Assert.Null(rig.Registry.GetString(RegistryHive.LocalMachine, MachineSubKey, "AllowTelemetry"));
             Assert.Empty(rig.Runner.Calls); // Provisioned Appx is machine work: not repeated at first logon.
             Assert.Contains("não aplicável", result.Message);
+            Assert.Equal(OperationStatus.PartialSuccess, result.Status);
+            Assert.Contains("machine-telemetry", result.Message);
+            Assert.Contains("Microsoft.BingWeather_8wekyb3d8bbwe", result.Message);
         });
     }
 
@@ -829,7 +832,13 @@ internal sealed class ProvisioningFakeRegistry : IRegistryService
         Writes.Add("delete " + Key(hive, subKey, valueName));
     }
 
-    public IReadOnlyList<string> GetSubKeyNames(RegistryHive hive, string subKey, RegistryView view = RegistryView.Default) => [];
+    public IReadOnlyList<string> GetSubKeyNames(RegistryHive hive, string subKey, RegistryView view = RegistryView.Default)
+    {
+        var prefix = $"{hive}|{subKey}\\";
+        return [.. _values.Keys.Where(key => key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            .Select(key => key[prefix.Length..].Split('|', '\\')[0])
+            .Distinct(StringComparer.OrdinalIgnoreCase)];
+    }
 }
 
 /// <summary>Records every package install. <see cref="Respond"/> decides each outcome; success by default.</summary>

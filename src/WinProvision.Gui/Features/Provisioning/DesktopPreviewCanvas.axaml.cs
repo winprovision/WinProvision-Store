@@ -1,0 +1,141 @@
+using System.ComponentModel;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.LogicalTree;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using WinProvision.Providers.Provisioning.Profile;
+
+namespace WinProvision.Gui.Features.Provisioning;
+
+/// <summary>
+/// Carrega só o papel de parede em exibição e o posiciona conforme o ajuste, como o Windows numa tela de 1920 px.
+/// Os ícones da barra de tarefas vêm do <see cref="CanvasAssetCache"/>; sem eles fica o desenho vetorial.
+/// </summary>
+public sealed partial class DesktopPreviewCanvas : UserControl
+{
+    private const double ScreenWidth = 1920;
+    private const double CanvasWidth = 440;
+    private const double CanvasHeight = 248;
+
+    private ProvisioningViewModel? _model;
+    private Bitmap? _bitmap;
+    private (string? Path, bool FullSize) _loaded;
+    private string? _theme;
+    private bool _loadingTaskbar;
+
+    public DesktopPreviewCanvas()
+    {
+        InitializeComponent();
+        DataContextChanged += (_, _) =>
+        {
+            if (_model is not null)
+                _model.PropertyChanged -= OnModelChanged;
+            _model = DataContext as ProvisioningViewModel;
+            if (_model is not null)
+                _model.PropertyChanged += OnModelChanged;
+            Draw();
+            _ = ShowTaskbarAsync();
+        };
+    }
+
+    private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ProvisioningViewModel.PreviewImagePath) or nameof(ProvisioningViewModel.Fit))
+            Draw();
+        // A troca de perfil ou de tema passa por aqui; também é a nova tentativa depois de uma falha de rede.
+        else if (e.PropertyName is nameof(ProvisioningViewModel.TaskbarColor))
+            _ = ShowTaskbarAsync();
+    }
+
+    private async Task ShowTaskbarAsync()
+    {
+        if (_model is null)
+            return;
+        var theme = _model.IsSystemLight ? "light" : "dark";
+        if (theme == _theme && (_loadingTaskbar || AssetBar.IsVisible))
+            return;
+
+        _theme = theme;
+        _loadingTaskbar = true;
+        UseAssets(false);
+
+        var images = AssetBar.GetLogicalDescendants().Concat(AssetTray.GetLogicalDescendants()).OfType<Image>().ToArray();
+        var bitmaps = await Task.WhenAll(images.Select(image =>
+            CanvasAssetCache.Shared.GetAsync(((string)image.Tag!).Replace("{0}", theme, StringComparison.Ordinal))));
+
+        // O tema mudou durante o download: a chamada mais nova cuida da barra.
+        if (theme != _theme)
+            return;
+        _loadingTaskbar = false;
+        if (bitmaps.Any(bitmap => bitmap is null))
+            return;
+
+        for (var i = 0; i < images.Length; i++)
+            images[i].Source = bitmaps[i];
+        UseAssets(true);
+    }
+
+    private void UseAssets(bool on)
+    {
+        AssetBar.IsVisible = AssetTray.IsVisible = on;
+        VectorApps.IsVisible = VectorTray.IsVisible = VectorWidgets.IsVisible = !on;
+    }
+
+    private void Draw()
+    {
+        var path = _model?.PreviewImagePath;
+        // Centralizar e lado a lado dependem do tamanho real; os demais ajustes aceitam uma versão reduzida.
+        var fullSize = _model?.Fit is WallpaperFit.Center or WallpaperFit.Tile;
+        if (_loaded != (path, fullSize))
+        {
+            Wallpaper.Background = null;
+            _bitmap?.Dispose();
+            _bitmap = Load(path, fullSize);
+            _loaded = (path, fullSize);
+        }
+
+        if (_bitmap is null || _model is null)
+        {
+            Wallpaper.Background = null;
+            return;
+        }
+
+        var brush = new ImageBrush(_bitmap)
+        {
+            Stretch = _model.Fit switch
+            {
+                WallpaperFit.Fit => Stretch.Uniform,
+                WallpaperFit.Stretch or WallpaperFit.Center or WallpaperFit.Tile => Stretch.Fill,
+                _ => Stretch.UniformToFill,
+            },
+        };
+        if (fullSize)
+        {
+            var scale = CanvasWidth / ScreenWidth;
+            var size = new Size(_bitmap.PixelSize.Width * scale, _bitmap.PixelSize.Height * scale);
+            var tile = _model.Fit == WallpaperFit.Tile;
+            var origin = tile ? default : new Point((CanvasWidth - size.Width) / 2, (CanvasHeight - size.Height) / 2);
+            brush.DestinationRect = new RelativeRect(origin, size, RelativeUnit.Absolute);
+            brush.TileMode = tile ? TileMode.Tile : TileMode.None;
+        }
+
+        Wallpaper.Background = brush;
+    }
+
+    private static Bitmap? Load(string? path, bool fullSize)
+    {
+        if (path is null)
+            return null;
+        try
+        {
+            using var stream = File.OpenRead(path);
+            return fullSize ? new Bitmap(stream) : Bitmap.DecodeToWidth(stream, 960);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NullReferenceException)
+        {
+            // Arquivo que não é imagem: a prévia fica no fundo padrão.
+            return null;
+        }
+    }
+}

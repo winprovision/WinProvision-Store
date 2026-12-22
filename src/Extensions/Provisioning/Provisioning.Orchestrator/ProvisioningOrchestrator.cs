@@ -46,7 +46,9 @@ public sealed class ProvisioningOrchestrator(
     OfficeInstaller office,
     IRegistryService registry,
     ProvisioningPaths? paths = null,
-    IProfilePackageApplier? packages = null)
+    IProfilePackageApplier? packages = null,
+    IOdtProvisioner? odt = null,
+    OfficeUninstaller? uninstaller = null)
 {
     private readonly SystemTweakEngine _tweaks = tweaks ?? throw new ArgumentNullException(nameof(tweaks));
     private readonly AppxCleanupService _appx = appx ?? throw new ArgumentNullException(nameof(appx));
@@ -58,9 +60,24 @@ public sealed class ProvisioningOrchestrator(
     /// <summary>The Click-to-Run Office on this machine, or <c>null</c>. Read-only.</summary>
     public OfficeInstallation? DetectOffice() => new OfficeInventory(_registry).Read();
 
+    /// <summary>Removes Office (<c>winprovision office uninstall</c>).</summary>
+    public Task<OperationResult> UninstallOfficeAsync(
+        bool aggressive, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        uninstaller?.UninstallAsync(aggressive, progress, cancellationToken)
+        ?? Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "A remoção do Office não está disponível."));
+
+    /// <summary>The ODT found on this machine, or <c>null</c>. Read-only.</summary>
+    public OdtInstallation? LocateOdt() => odt?.Locate();
+
+    /// <summary>Returns the present ODT or installs it (<c>winprovision office odt install</c>).</summary>
+    public Task<OperationResult<OdtInstallation>> ProvisionOdtAsync(
+        IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        odt?.ProvisionAsync(progress, cancellationToken)
+        ?? Task.FromResult(OperationResults.Fail<OdtInstallation>(OperationErrorCode.NotSupported, "O provisionamento do ODT não está disponível."));
+
     /// <summary>Installs Office outside a profile (<c>winprovision office install</c>).</summary>
     public Task<OperationResult> InstallOfficeAsync(
-        OfficeDeploymentToolSource tool,
+        OfficeDeploymentToolSource? tool,
         OfficeDeploymentPlan plan,
         IProgress<OperationProgress>? progress = null,
         CancellationToken cancellationToken = default) =>
@@ -68,12 +85,24 @@ public sealed class ProvisioningOrchestrator(
 
     /// <summary>Builds the offline cache (<c>winprovision office download</c>).</summary>
     public Task<OperationResult> DownloadOfficeAsync(
-        OfficeDeploymentToolSource tool,
+        OfficeDeploymentToolSource? tool,
         OfficeDeploymentPlan plan,
         string outputDirectory,
         IProgress<OperationProgress>? progress = null,
         CancellationToken cancellationToken = default) =>
         _office.DownloadAsync(tool, plan, outputDirectory, progress, cancellationToken);
+
+    /// <summary><c>office install --config</c>.</summary>
+    public Task<OperationResult> InstallOfficeFromConfigAsync(
+        OfficeDeploymentToolSource? tool, string configurationPath,
+        IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        _office.InstallFromConfigAsync(tool, configurationPath, progress, cancellationToken);
+
+    /// <summary><c>office download --config</c>.</summary>
+    public Task<OperationResult> DownloadOfficeFromConfigAsync(
+        OfficeDeploymentToolSource? tool, string configurationPath, string? outputDirectory,
+        IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        _office.DownloadFromConfigAsync(tool, configurationPath, outputDirectory, progress, cancellationToken);
 
     /// <param name="firstLogonCommand">
     /// Full command that resumes the pending manifest at first logon (for example <c>"C:\...\winprovision.exe" apply "...first-logon.json" --phase first-logon</c>).
@@ -211,8 +240,8 @@ public sealed class ProvisioningOrchestrator(
             }
         }
 
-        if (routed.IgnoredCount > 0)
-            summary.Add($"{routed.IgnoredCount} item(ns) não aplicável(is) nesta fase.");
+        if (routed.Ignored.Count > 0)
+            summary.Add($"{routed.Ignored.Count} item(ns) PULADO(S), não aplicável(is) na fase {phase}: {string.Join(", ", routed.Ignored)}.");
 
         if (notExecuted > 0)
             summary.Add($"{notExecuted} item(ns) não executado(s) após a falha (use --continue-on-error para seguir).");
@@ -222,11 +251,15 @@ public sealed class ProvisioningOrchestrator(
             if (phase == ExecutionPhase.FirstLogon)
                 RemovePendingManifest();
 
-            return OperationResult.Ok(string.Join(" ", summary));
+            // Itens pulados não são sucesso completo: quem chama precisa enxergar.
+            return routed.Ignored.Count > 0
+                ? new OperationResult(OperationStatus.PartialSuccess, Message: string.Join(" ", summary))
+                : OperationResult.Ok(string.Join(" ", summary));
         }
 
         var first = failures[0];
-        var message = string.Join("; ", failures.Select(f => f.Message ?? f.ErrorCode.ToString()));
+        var message = string.Join("; ", failures.Select(f => f.Message ?? f.ErrorCode.ToString())
+            .Concat(summary.Where(line => line.Contains("item(ns)", StringComparison.Ordinal))));
         return OperationResult.Fail(first.ErrorCode, message, first.NativeExitCode);
     }
 
@@ -284,10 +317,10 @@ internal sealed record ImmediateWork(
 
 internal sealed record AppxRequest(AppxRemovalScope Scope, List<string> Packages);
 
-internal sealed record OfficeRequest(OfficeDeploymentToolSource Tool, OfficeDeploymentPlan Plan);
+internal sealed record OfficeRequest(OfficeDeploymentToolSource? Tool, OfficeDeploymentPlan Plan);
 
-/// <summary>Immediate work, the user-scoped remainder to defer, and how many items the phase cannot apply.</summary>
-internal sealed record RoutedProfile(ImmediateWork Immediate, ProvisioningProfile DeferredProfile, int IgnoredCount);
+/// <summary>Immediate work, the user-scoped remainder to defer, and which items the phase cannot apply.</summary>
+internal sealed record RoutedProfile(ImmediateWork Immediate, ProvisioningProfile DeferredProfile, List<string> Ignored);
 
 /// <summary>Pure phase routing: decides what runs now, what is deferred, and what is ignored. Performs no I/O.</summary>
 internal static class ProvisioningRouting
@@ -327,7 +360,7 @@ internal static class ProvisioningRouting
             if (ParseTweakScope(tweak.Scope) == TweakScope.User) user.Add(tweak); else machine.Add(tweak);
         }
 
-        var ignored = 0;
+        var ignored = new List<string>();
 
         // Tweaks: Interactive runs all, SetupComplete runs Machine and defers User, FirstLogon runs User and ignores Machine.
         var (tweaksNow, tweaksLater) = phase switch
@@ -337,7 +370,7 @@ internal static class ProvisioningRouting
             _ => (user, new List<ProfileTweak>())
         };
         if (phase == ExecutionPhase.FirstLogon)
-            ignored += machine.Count;
+            ignored.AddRange(machine.Select(t => t.Id));
 
         // Appx: the scope decides the phase. Provisioned runs as SYSTEM in SetupComplete; CurrentUser needs the user session.
         ProfileAppxCleanup? appxNowSource = null;
@@ -354,7 +387,7 @@ internal static class ProvisioningRouting
                     if (provisioned) appxNowSource = appx; else appxLaterSource = appx;
                     break;
                 default: // FirstLogon
-                    if (provisioned) ignored += appx.Packages.Count; else appxNowSource = appx;
+                    if (provisioned) ignored.AddRange(appx.Packages); else appxNowSource = appx;
                     break;
             }
         }
@@ -377,7 +410,7 @@ internal static class ProvisioningRouting
                     if (userContext) packagesLater.Add(package); else packagesNow.Add(item);
                     break;
                 default: // FirstLogon
-                    if (userContext) packagesNow.Add(item); else ignored++;
+                    if (userContext) packagesNow.Add(item); else ignored.Add(package.Id);
                     break;
             }
         }
@@ -389,7 +422,7 @@ internal static class ProvisioningRouting
             if (phase is ExecutionPhase.SetupComplete or ExecutionPhase.Interactive)
                 officeNow = ToOfficeRequest(office);
             else
-                ignored++;
+                ignored.Add("Office");
         }
 
         var immediate = new ImmediateWork(
@@ -413,7 +446,10 @@ internal static class ProvisioningRouting
 
     private static OfficeRequest ToOfficeRequest(ProfileOffice office)
     {
-        var tool = new OfficeDeploymentToolSource(new Uri(office.OdtUrl, UriKind.Absolute), office.OdtSha256);
+        // Sem origem no perfil, o instalador localiza ou instala o ODT.
+        var tool = string.IsNullOrWhiteSpace(office.OdtUrl)
+            ? null
+            : new OfficeDeploymentToolSource(new Uri(office.OdtUrl, UriKind.Absolute), office.OdtSha256 ?? "");
         var plan = new OfficeDeploymentPlan(
             office.ProductId,
             office.Languages ?? new List<string> { "pt-br" },

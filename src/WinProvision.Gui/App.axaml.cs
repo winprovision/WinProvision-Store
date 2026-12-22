@@ -2,6 +2,8 @@
 // Reescrita mínima (sem serviços do UniGetUI.Core). Ver THIRD-PARTY-NOTICES.md (BLOCO-31).
 using System.Text;
 using System.Diagnostics;
+using WinProvision.Providers.Provisioning.Profile;
+using WinProvision.Gui.Features.Account;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -22,6 +24,7 @@ using WinProvision.Gui.Features.Lan;
 using WinProvision.Gui.Features.Logs;
 using WinProvision.Gui.Features.More;
 using WinProvision.Gui.Features.Office;
+using WinProvision.Gui.Features.Unattend;
 using WinProvision.Gui.Shared.Controls;
 using WinProvision.Gui.Features.Managers;
 using WinProvision.Gui.Features.Provisioning;
@@ -204,13 +207,16 @@ public partial class App : Application
                 viewModel.Item(NavKeys.Bundles).ShowDot = bundlesService.HasUnsavedChanges);
 
             // Provisionamento, Gerenciadores, LAN e Logs (BLOCO-35), sempre sobre os serviços compostos.
-            var provisioningModel = new ProvisioningViewModel((profile, phase, ct) =>
-                services.Provisioning.ApplyAsync(profile, phase, cancellationToken: ct),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "Profiles"),
-                Environment.GetEnvironmentVariable("WINPROVISION_ODT_URL") is { Length: > 0 } odtUrl
-                    && Environment.GetEnvironmentVariable("WINPROVISION_ODT_SHA256") is { Length: > 0 } odtHash
-                    ? new WinProvision.Providers.Provisioning.Orchestrator.ProfileOffice("O365ProPlusRetail", odtUrl, odtHash)
-                    : null);
+            var provisioningModel = new ProvisioningViewModel(
+                // Fora da thread da interface: o registro e o aviso de tema não travam a janela.
+                (profile, progress, ct) => Task.Run(() => services.ProfileRunner.RunAsync(profile, dryRun: false, progress, ct), ct),
+                services.ProfileGitHub,
+                services.ProfilesDirectory,
+                sync: services.CloudSync,
+                wallpapers: new OemWallpaperCache(new HttpClient { Timeout = TimeSpan.FromSeconds(60) }, OemWallpaperCache.DefaultDirectory))
+            {
+                GoBack = () => viewModel.NavigateBackCommand.Execute(null),
+            };
             var managersModel = new ManagersViewModel(services.Engines, orchestrator, services.Settings);
             var lanModel = new LanViewModel(
                 services.Lan,
@@ -232,14 +238,12 @@ public partial class App : Application
             var settingsView = new SettingsView();
             var settingsModel = new SettingsViewModel(
                 services.Settings,
-                services.CloudBackup,
+                services.Backup,
                 services.Scheduler,
                 services.CliExecutablePath,
                 message => MessageDialog.ShowAsync(settingsView, "Redefinir configurações", message, "Redefinir"),
                 action => Dispatcher.UIThread.Post(action),
                 services.ElevationCache,
-                url => Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true })?.Dispose(),
-                backups => BackupSelectionDialog.ShowAsync(settingsView, backups),
                 async contents =>
                 {
                     viewModel.Navigate(NavKeys.Bundles);
@@ -251,6 +255,10 @@ public partial class App : Application
                 confirmUpdate: message => MessageDialog.ShowAsync(settingsView, "Atualização disponível", message, "Instalar"),
                 quitForUpdate: () => desktop.Shutdown(),
                 secrets: services.Secrets,
+                gitHub: services.GitHubAuth,
+                gists: services.GistBackups,
+                confirmGist: message => MessageDialog.ShowAsync(settingsView, Localizer.T("Backup in secret Gists"), message,
+                    Localizer.T("Confirm")),
                 preferencesReplaced: () =>
                 {
                     // Reapontar o arquivo descarta o cache em memória.
@@ -341,7 +349,11 @@ public partial class App : Application
             var officeView = new OfficeView(
                 new OfficeActions(
                     (tool, plan, progress, ct) => services.Provisioning.InstallOfficeAsync(tool, plan, progress, ct),
-                    services.Provisioning.DetectOffice),
+                    services.Provisioning.DetectOffice,
+                    (tool, plan, folder, progress, ct) => services.Provisioning.DownloadOfficeAsync(tool, plan, folder, progress, ct),
+                    services.Provisioning.LocateOdt,
+                    (progress, ct) => services.Provisioning.ProvisionOdtAsync(progress, ct),
+                    (aggressive, progress, ct) => services.Provisioning.UninstallOfficeAsync(aggressive, progress, ct)),
                 services.Settings,
                 Environment.GetEnvironmentVariable("WINPROVISION_ODT_URL"),
                 Environment.GetEnvironmentVariable("WINPROVISION_ODT_SHA256"));
@@ -361,12 +373,36 @@ public partial class App : Application
             // Página Office: volta pelo botão do próprio título.
             officeView.Model.GoBack = () => viewModel.NavigateBackCommand.Execute(null);
 
+            var accountModel = new AccountViewModel(services.GitHubAuth,
+                url => Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true })?.Dispose())
+            {
+                GoBack = () => viewModel.NavigateBackCommand.Execute(null),
+            };
+
+            accountModel.SessionChanged += () => _ = settingsModel.RefreshCloudStatusAsync();
+            // Conta conectada: restaura o que está no repositório e depois envia o que é só deste PC.
+            accountModel.SessionChanged += () => _ = Task.Run(async () =>
+            {
+                await services.CloudSync.PullAllAsync();
+                await services.CloudSync.SyncNowAsync();
+            });
+            services.CloudSync.StateChanged += () => Dispatcher.UIThread.Post(provisioningModel.RefreshCloudSync);
+            services.CloudSync.LocalFilesChanged += () => Dispatcher.UIThread.Post(provisioningModel.ReloadLibrary);
+            // A foto do botão da conta acompanha a página Conta; a sessão salva é lida já na abertura.
+            accountModel.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(AccountViewModel.Avatar))
+                    viewModel.AccountAvatar = accountModel.Avatar;
+            };
+            _ = accountModel.RefreshAsync();
+            settingsView.AccountRequested += () => viewModel.Navigate(NavKeys.Account);
+
             var window = new MainWindow(
                 discover,
                 updates,
                 installed,
                 bundles,
-                new ProvisioningView { DataContext = provisioningModel },
+                new ProvisioningPageView { DataContext = provisioningModel },
                 managersView,
                 new LanView { DataContext = lanModel },
                 new LogsView { DataContext = logsModel },
@@ -383,7 +419,8 @@ public partial class App : Application
             gitView,
                     skillsView,
                     new MoreView { DataContext = viewModel },
-                    officeView)
+                    officeView,
+                    new AccountView { DataContext = accountModel })
             { DataContext = viewModel };
 
             // BLOCO-53: consumo só durante o processamento (memória liberada ao terminar, EcoQoS se minimizado).
@@ -446,6 +483,9 @@ public partial class App : Application
                         break;
                     case NavKeys.Logs:
                         _ = logsModel.EnsureLoadedAsync();
+                        break;
+                    case NavKeys.Account:
+                        _ = accountModel.RefreshAsync();
                         break;
                     case NavKeys.Settings:
                         settingsView.Reset();
@@ -558,6 +598,7 @@ public partial class App : Application
                     viewModel.OpenStartPage(preferences.Interface.StartupPage);
                 }
             };
+            window.Opened += (_, _) => _ = Task.Run(() => services.CloudSync.SyncNowAsync());
             // Como no UniGetUI, a verificação de atualizações começa junto com o app (e alimenta o badge).
             window.Opened += (_, _) => updates.ViewModel.TriggerReload();
             // A lista de instalados também carrega junto com o app, como no UniGetUI.
@@ -570,7 +611,7 @@ public partial class App : Application
                 if (!tasks.Any(task => task.Enabled
                     && task.Kind is MaintenanceTaskKind.LocalBackup or MaintenanceTaskKind.CloudBackup))
                 {
-                    var backup = await services.CloudBackup.RunAutomaticAsync(CancellationToken.None);
+                    var backup = await services.Backup.RunAutomaticAsync(CancellationToken.None);
                     AppLog.Info("Backup automático: " + backup.Message);
                 }
 

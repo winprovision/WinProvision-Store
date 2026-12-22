@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:c="using:WinProvision.Gui.Shared.Controls"
+             xmlns:vm="using:WinProvision.Gui.Features.Office"
+             x:Class="WinProvision.Gui.Features.Office.OfficeXmlPreviewView"
+             x:DataType="vm:OfficeViewModel">
+  <UserControl.Styles>
+    <Style Selector="c|StatusBadge.status-success">
+      <Setter Property="BorderBrush" Value="#666CCB7F"/>
+      <Setter Property="Background" Value="#266CCB7F"/>
+    </Style>
+    <Style Selector="c|StatusBadge.status-success TextBlock.status-badge-text">
+      <Setter Property="Foreground" Value="#6CCB7F"/>
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Margin="20,4,20,16" Spacing="12">
+    <c:StatusBadge Text="{Binding XmlBadgeText}" Severity="{Binding XmlBadgeTone}" ShowGlyph="False"
+                   CornerRadius="12" Padding="12,3" BorderThickness="1" HorizontalAlignment="Left"/>
+
+    <Border Background="{DynamicResource SettingsCardBackground}" BorderBrush="{DynamicResource SettingsCardBorderBrush}"
+            BorderThickness="1" CornerRadius="8" Padding="12">
+      <ScrollViewer Height="360" HorizontalScrollBarVisibility="Auto">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+          <TextBlock Text="{Binding XmlLineNumbers}" FontFamily="Cascadia Mono,Consolas" FontSize="13" LineHeight="20"
+                     TextAlignment="Right" Opacity="0.5"/>
+          <SelectableTextBlock Grid.Column="1" Text="{Binding ConfigurationXml}" FontFamily="Cascadia Mono,Consolas"
+                               FontSize="13" LineHeight="20"/>
+        </Grid>
+      </ScrollViewer>
+    </Border>
+
+    <TextBlock Text="{Binding StatusMessage}" FontSize="12" Opacity="0.7" TextWrapping="Wrap"/>
+
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+      <Button Content="{t:Translate Copy XML}" Click="OnCopy"/>
+      <Button Grid.Column="2" Content="{t:Translate Close}" Click="OnClose"/>
+      <Button Grid.Column="3" Content="{t:Translate Export XML}" Classes="accent" Command="{Binding ExportCommand}"
+              IsEnabled="{Binding IsXmlValid}"/>
+    </Grid>
+  </StackPanel>
+</UserControl>

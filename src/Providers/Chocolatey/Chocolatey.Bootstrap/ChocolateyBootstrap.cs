@@ -76,10 +76,14 @@ public sealed class ChocolateyBootstrap : IEngineBootstrap
     // Paths travel through environment variables, never through string interpolation.
     private const string InstallScript = """
         $ErrorActionPreference = 'Stop'
+        $ProgressPreference = 'SilentlyContinue'
+        try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}
         $work = $env:WINPROVISION_CHOCO_WORKDIR
         $zip = Join-Path $work 'chocolatey.zip'
         Copy-Item -LiteralPath $env:WINPROVISION_CHOCO_NUPKG -Destination $zip -Force
-        Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $work 'pkg') -Force
+        # .NET direto: o Expand-Archive depende de um módulo que nem sempre carrega num Windows recém-instalado.
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $work 'pkg'))
         & (Join-Path $work 'pkg\tools\chocolateyInstall.ps1')
         """;
 
@@ -193,8 +197,12 @@ public sealed class ChocolateyBootstrap : IEngineBootstrap
 
         var run = await _client.RunProcessAsync(
             PowerShellPath,
-            ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
-            line => progress?.Report(new OperationProgress(ProgressStage, Message: line)),
+            ["-NoLogo", "-NoProfile", "-NonInteractive", "-OutputFormat", "Text", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
+            line =>
+            {
+                if (!IsSerializedPowerShellStream(line))
+                    progress?.Report(new OperationProgress(ProgressStage, Message: line));
+            },
             environment,
             ChocolateyClient.InstallTimeout,
             cancellationToken).ConfigureAwait(false);
@@ -215,6 +223,10 @@ public sealed class ChocolateyBootstrap : IEngineBootstrap
             $"Chocolatey continua indisponível após a instalação{code}.",
             run.Value.Succeeded ? null : run.Value.ExitCode);
     }
+
+    /// <summary>O instalador do Chocolatey escreve avisos pelo fluxo de informação, que o PowerShell serializa em CLIXML no stderr redirecionado.</summary>
+    public static bool IsSerializedPowerShellStream(string line) =>
+        line.StartsWith("#< CLIXML", StringComparison.Ordinal) || line.StartsWith("<Objs ", StringComparison.Ordinal);
 
     private static string PowerShellPath =>
         Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");

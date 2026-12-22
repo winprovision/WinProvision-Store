@@ -18,6 +18,8 @@
     <ProjectReference Include="..\Extensions\Extensions.WindowsUpdate\Extensions.WindowsUpdate.csproj" />
     <ProjectReference Include="..\Platform\Platform.AutoUpdate\Platform.AutoUpdate.csproj" />
     <ProjectReference Include="..\Platform\Platform.CloudBackup\Platform.CloudBackup.csproj" />
+    <ProjectReference Include="..\Platform\Platform.CloudSync\Platform.CloudSync.csproj" />
+    <ProjectReference Include="..\Platform\Platform.GitHubAuth\Platform.GitHubAuth.csproj" />
     <ProjectReference Include="..\Platform\Platform.InstallOptions\Platform.InstallOptions.csproj" />
     <ProjectReference Include="..\Extensions\Lan\Platform.LanDistribution\Platform.LanDistribution.csproj" />
     <ProjectReference Include="..\Platform\Platform.Logs\Platform.Logs.csproj" />
@@ -25,5 +27,6 @@
     <ProjectReference Include="..\Platform\Platform.Scheduler\Platform.Scheduler.csproj" />
     <ProjectReference Include="..\Platform\Platform.Settings\Platform.Settings.csproj" />
     <ProjectReference Include="..\Extensions\Provisioning\Provisioning.Orchestrator\Provisioning.Orchestrator.csproj" />
+    <ProjectReference Include="..\Extensions\Provisioning\Provisioning.Profile\Provisioning.Profile.csproj" />
   </ItemGroup>
 </Project>

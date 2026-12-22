@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <!-- O UpgradeCode identifica o produto entre versões: nunca mude. -->
+  <Package Name="WinProvision Store" Manufacturer="WinProvision" Version="$(ProductVersion)"
+           UpgradeCode="8E1B7C52-3A4F-4D9E-9B61-2F7A5C0D4E13" Scope="perMachine" Language="1046" Codepage="1252">
+    <MajorUpgrade DowngradeErrorMessage="!(loc.DowngradeError)" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="AppIcon.ico" SourceFile="..\assets\winprovision.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+
+    <!-- FeatureTree: é o conjunto padrão que oferece o atalho opcional e a troca de pasta. -->
+    <ui:WixUI Id="WixUI_FeatureTree" />
+    <WixVariable Id="WixUILicenseRtf" Value="..\assets\license.rtf" />
+    <WixVariable Id="WixUIDialogBmp" Value="..\assets\dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="..\assets\banner.bmp" />
+
+    <!-- winprovision.exe fica em INSTALLFOLDER, ao lado da GUI. Sai do PATH na desinstalação. -->
+    <Component Id="CliPathComponent" Directory="INSTALLFOLDER" Guid="C2A5D9E4-1F3B-4A77-8C60-5E9B2D4F6A18">
+      <RegistryValue Root="HKLM" Key="Software\WinProvision\Installer" Name="CliPath"
+                     Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+      <Environment Id="AddCliToPath" Name="PATH" Value="[INSTALLFOLDER]" Permanent="no" Part="last"
+                   Action="set" System="yes" />
+    </Component>
+
+    <Feature Id="Main" Title="WinProvision Store" Description="!(loc.MainDescription)" AllowAbsent="no"
+             ConfigurableDirectory="INSTALLFOLDER">
+      <ComponentGroupRef Id="AppShortcuts" />
+      <ComponentRef Id="CliPathComponent" />
+      <Files Include="$(PublishDir)\**" Directory="INSTALLFOLDER">
+        <Exclude Files="$(PublishDir)\WinProvision.Gui.exe" />
+        <Exclude Files="$(PublishDir)\**\*.pdb" />
+      </Files>
+    </Feature>
+
+    <!-- Opcional e desligado por padrão: a autoatualização silenciosa não deve criar ícones na Área de Trabalho. -->
+    <Feature Id="DesktopShortcutFeature" Title="!(loc.DesktopShortcutTitle)"
+             Description="!(loc.DesktopShortcutDescription)" Level="2">
+      <ComponentRef Id="DesktopShortcutComponent" />
+    </Feature>
+
+    <!-- Opção "Abrir o WinProvision Store" na tela final. Só em instalação nova e com interface. -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="!(loc.LaunchApp)" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WixShellExecTarget" Value="[INSTALLFOLDER]WinProvision.Gui.exe" />
+    <CustomAction Id="LaunchApplication" BinaryRef="Wix4UtilCA_X64" DllEntry="WixShellExec" Impersonate="yes" />
+    <UI>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+    </UI>
+
+    <!-- Na desinstalação (não na atualização) as tarefas agendadas saem junto. Falhar aqui não impede desinstalar. -->
+    <CustomAction Id="SetRemoveCheckUpdates" Property="RemoveCheckUpdates" Value="&quot;[System64Folder]schtasks.exe&quot; /Delete /TN &quot;\WinProvision\CheckUpdates&quot; /F" />
+    <CustomAction Id="RemoveCheckUpdates" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="SetRemoveAutoUpdatePackages" Property="RemoveAutoUpdatePackages" Value="&quot;[System64Folder]schtasks.exe&quot; /Delete /TN &quot;\WinProvision\AutoUpdatePackages&quot; /F" />
+    <CustomAction Id="RemoveAutoUpdatePackages" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="SetRemoveSelfUpdate" Property="RemoveSelfUpdate" Value="&quot;[System64Folder]schtasks.exe&quot; /Delete /TN &quot;\WinProvision\SelfUpdate&quot; /F" />
+    <CustomAction Id="RemoveSelfUpdate" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="SetRemoveCloudBackup" Property="RemoveCloudBackup" Value="&quot;[System64Folder]schtasks.exe&quot; /Delete /TN &quot;\WinProvision\CloudBackup&quot; /F" />
+    <CustomAction Id="RemoveCloudBackup" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="SetRemoveCleanupCache" Property="RemoveCleanupCache" Value="&quot;[System64Folder]schtasks.exe&quot; /Delete /TN &quot;\WinProvision\CleanupCache&quot; /F" />
+    <CustomAction Id="RemoveCleanupCache" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="SetRemoveLocalBackup" Property="RemoveLocalBackup" Value="&quot;[System64Folder]schtasks.exe&quot; /Delete /TN &quot;\WinProvision\LocalBackup&quot; /F" />
+    <CustomAction Id="RemoveLocalBackup" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="SetRemoveCheckUpdates" Before="RemoveCheckUpdates" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="RemoveCheckUpdates" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="SetRemoveAutoUpdatePackages" Before="RemoveAutoUpdatePackages" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="RemoveAutoUpdatePackages" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="SetRemoveSelfUpdate" Before="RemoveSelfUpdate" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="RemoveSelfUpdate" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="SetRemoveCloudBackup" Before="RemoveCloudBackup" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="RemoveCloudBackup" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="SetRemoveCleanupCache" Before="RemoveCleanupCache" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="RemoveCleanupCache" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="SetRemoveLocalBackup" Before="RemoveLocalBackup" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="RemoveLocalBackup" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

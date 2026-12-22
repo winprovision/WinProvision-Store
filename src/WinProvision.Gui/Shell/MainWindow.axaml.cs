@@ -11,6 +11,7 @@ using WinProvision.Core.Storage;
 using WinProvision.Gui.Shared.Models;
 using WinProvision.Gui.Features.Manual;
 using System.IO;
+using WinProvision.Gui.Features.Account;
 using Avalonia.Platform.Storage;
 using WinProvision.Gui.Features.Extensions.AgentSkills;
 using WinProvision.Gui.Features.Extensions.Drivers;
@@ -32,6 +33,7 @@ using WinProvision.Gui.Features.Lan;
 using WinProvision.Gui.Features.Logs;
 using WinProvision.Gui.Features.More;
 using WinProvision.Gui.Features.Office;
+using WinProvision.Gui.Features.Unattend;
 using WinProvision.Gui.Shared.Controls;
 using WinProvision.Gui.Features.Managers;
 using WinProvision.Gui.Features.Provisioning;
@@ -47,7 +49,7 @@ public partial class MainWindow : Window
         UpdatesSoftwarePage updatesPage,
         InstalledSoftwarePage installedPage,
         BundlesSoftwarePage bundlesPage,
-        ProvisioningView provisioningPage,
+        ProvisioningPageView provisioningPage,
         ManagersView managersPage,
         LanView lanPage,
         LogsView logsPage,
@@ -58,7 +60,8 @@ public partial class MainWindow : Window
         GitRepositoriesView gitRepositoriesPage,
         AgentSkillsView agentSkillsPage,
         MoreView morePage,
-        OfficeView officePage)
+        OfficeView officePage,
+        AccountView accountPage)
     {
         InitializeComponent();
         DataContextChanged += (_, _) => RegisterSearch();
@@ -77,6 +80,7 @@ public partial class MainWindow : Window
         SettingsPageHost.Content = settingsPage;
         MorePageHost.Content = morePage;
         OfficePageHost.Content = officePage;
+        AccountPageHost.Content = accountPage;
 
         HistoryPageHost.Content = historyPage;
 

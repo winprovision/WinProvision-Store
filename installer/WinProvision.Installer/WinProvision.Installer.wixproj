@@ -1,0 +1,17 @@
+<!-- BLOCO-104a/287. Fora da solução de propósito: depende da publicação NativeAOT. Use Build-Installer.ps1. -->
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">2.0.0</ProductVersion>
+    <Platform>x64</Platform>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <OutputName>WinProvision.Store-$(ProductVersion)-x64</OutputName>
+    <Cultures>pt-BR</Cultures>
+    <!-- WIX1077: o [INSTALLFOLDER] de WixShellExecTarget é intencional; a WixShellExec o expande em tempo de execução. -->
+    <SuppressSpecificWarnings>1077</SuppressSpecificWarnings>
+    <DefineConstants>ProductVersion=$(ProductVersion);PublishDir=$(AppPublishDir)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+  </ItemGroup>
+</Project>

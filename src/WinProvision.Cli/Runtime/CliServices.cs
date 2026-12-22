@@ -1,3 +1,5 @@
+using WinProvision.Contracts.Auth;
+using WinProvision.Contracts.Gist;
 using WinProvision.Contracts.Diagnostics;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Scheduling;
@@ -9,6 +11,7 @@ using WinProvision.Orchestration;
 using WinProvision.Platform.CloudBackup;
 using WinProvision.Platform.LanDistribution;
 using WinProvision.Providers.Provisioning.Orchestrator;
+using WinProvision.Providers.Provisioning.Profile;
 
 namespace WinProvision.Cli.Runtime;
 
@@ -19,6 +22,9 @@ public interface ICliEngines
 
     Task<OperationResult> ProvisionAsync(string providerId, IProgress<OperationProgress>? progress, CancellationToken cancellationToken);
 }
+
+/// <summary>O que <c>apply</c> de um perfil declarativo precisa.</summary>
+public sealed record ProfileServices(ProvisioningRunner Runner, IProfileGitHubClient GitHub);
 
 /// <summary>Dependências que o runner usa. Montado por <see cref="CliComposition"/> ou por testes.</summary>
 /// <param name="Provisioning">Motor <c>SetupComplete</c>/<c>FirstLogon</c>. Nulo quando indisponível (testes).</param>
@@ -45,5 +51,8 @@ public sealed record CliServices(
     IDiagnosticsExporter? Diagnostics = null,
     ISchedulerService? Scheduler = null,
     IAppSelfUpdater? SelfUpdate = null,
-    ICloudBackupService? Backup = null,
-    ILanDistributionService? Lan = null);
+    IBackupService? Backup = null,
+    ILanDistributionService? Lan = null,
+    IGitHubAuthService? GitHubAuth = null,
+    IGistBackupService? Gists = null,
+    ProfileServices? Profiles = null);

@@ -11,10 +11,11 @@ catch (IOException)
 }
 
 using var cancellation = new CancellationTokenSource();
+var interrupts = new CancelKeyHandler(cancellation, Console.Error, Environment.Exit);
 Console.CancelKeyPress += (_, eventArgs) =>
 {
     eventArgs.Cancel = true;
-    cancellation.Cancel();
+    interrupts.Press();
 };
 
 var executable = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "winprovision.exe");

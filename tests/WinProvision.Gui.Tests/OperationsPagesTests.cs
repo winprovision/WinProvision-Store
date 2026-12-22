@@ -6,23 +6,14 @@ using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Providers;
 using WinProvision.Gui.Features.Lan;
 using WinProvision.Gui.Features.Managers;
-using WinProvision.Gui.Features.Provisioning;
 using WinProvision.Orchestration;
 using WinProvision.Platform.LanDistribution;
-using WinProvision.Providers.Provisioning.Orchestrator;
 using Xunit;
 
 namespace WinProvision.Gui.Tests;
 
 public sealed class OperationsPagesTests : IDisposable
 {
-    private const string SampleProfile = """
-        {
-          "schemaVersion": 1,
-          "packages": [ { "provider": "winget", "id": "Git.Git" } ]
-        }
-        """;
-
     private readonly string _root = Path.Combine(Path.GetTempPath(), "wp-ops-" + Guid.NewGuid().ToString("N"));
 
     public void Dispose()
@@ -195,82 +186,6 @@ public sealed class OperationsPagesTests : IDisposable
         Assert.Equal(0, lan.ServeCalls);
         Assert.False(vm.IsServing);
         Assert.Contains("Porta inválida", vm.StatusMessage);
-    }
-
-    [Fact]
-    public async Task ProvisioningLoadsProfileAndSummarizesIt()
-    {
-        Directory.CreateDirectory(_root);
-        var path = Path.Combine(_root, "perfil.json");
-        await File.WriteAllTextAsync(path, SampleProfile);
-        var vm = new ProvisioningViewModel((_, _, _) => Task.FromResult(OperationResult.Ok()));
-
-        await vm.LoadAsync(path);
-
-        Assert.Equal(path, vm.FilePath);
-        var row = Assert.Single(vm.Packages);
-        Assert.Equal("Git.Git", row.Id);
-        Assert.Equal("1 pacote(s) · 0 ajuste(s) · remoção Appx: 0 · Office: não", vm.Summary);
-    }
-
-    [Fact]
-    public void ProvisioningAddAndRemovePackageUpdatesProfileText()
-    {
-        var vm = new ProvisioningViewModel((_, _, _) => Task.FromResult(OperationResult.Ok()));
-        vm.ProfileText = SampleProfile;
-
-        vm.NewProvider = "msstore";
-        vm.NewId = "9NBLGGH4NNS1";
-        vm.AddPackage();
-        Assert.Equal(2, vm.Packages.Count);
-        Assert.Contains("9NBLGGH4NNS1", vm.ProfileText);
-
-        vm.NewProvider = "apt";
-        vm.NewId = "nope";
-        vm.AddPackage();
-        Assert.Equal(2, vm.Packages.Count);
-        Assert.Contains("Provedor inválido", vm.StatusMessage);
-
-        vm.RemovePackage(vm.Packages[0]);
-        Assert.Single(vm.Packages);
-        Assert.Equal("9NBLGGH4NNS1", vm.Packages[0].Id);
-    }
-
-    [Fact]
-    public void ProvisioningRejectsInvalidJsonWithoutChangingProfile()
-    {
-        var vm = new ProvisioningViewModel((_, _, _) => Task.FromResult(OperationResult.Ok()));
-        vm.ProfileText = SampleProfile;
-        vm.ParseText();
-        vm.ProfileText = "{ isto não é json";
-
-        Assert.False(vm.ParseText());
-        Assert.Single(vm.Packages);
-        Assert.Contains("JSON inválido", vm.StatusMessage);
-    }
-
-    [Fact]
-    public async Task ProvisioningRunsInteractivePhaseAndSkipsEmptyProfile()
-    {
-        ProvisioningProfile? ran = null;
-        ExecutionPhase? phase = null;
-        var vm = new ProvisioningViewModel((profile, p, _) =>
-        {
-            ran = profile;
-            phase = p;
-            return Task.FromResult(OperationResult.Ok());
-        });
-
-        vm.ProfileText = """{ "schemaVersion": 1 }""";
-        await vm.RunAsync();
-        Assert.Null(ran);
-        Assert.Contains("vazio", vm.StatusMessage);
-
-        vm.ProfileText = SampleProfile;
-        await vm.RunAsync();
-        Assert.NotNull(ran);
-        Assert.Equal(ExecutionPhase.Interactive, phase);
-        Assert.Equal("Perfil executado com sucesso.", vm.StatusMessage);
     }
 
     /// <summary>Motores falsos: registra chamadas e devolve resultados configurados.</summary>

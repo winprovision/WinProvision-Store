@@ -1,0 +1,165 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             x:Class="WinProvision.Gui.Features.Provisioning.DesktopPreviewCanvas"
+             x:DataType="vm:ProvisioningViewModel">
+  <!-- Monitor simulado em 440×248, escalado pelo Viewbox. -->
+  <Viewbox Stretch="Uniform">
+    <Border Background="#101010" BorderBrush="#4A4A4A" BorderThickness="2" CornerRadius="10" Padding="8">
+      <Border Width="440" Height="248" CornerRadius="3" ClipToBounds="True">
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Offset="0" Color="#1B2A41"/>
+            <GradientStop Offset="1" Color="#0B0F18"/>
+          </LinearGradientBrush>
+        </Border.Background>
+        <Panel>
+          <Border x:Name="Wallpaper"/>
+          <TextBlock Text="{Binding PreviewCaption}" Foreground="White" Opacity="0.8" HorizontalAlignment="Center"
+                     VerticalAlignment="Center" MaxWidth="360" TextTrimming="CharacterEllipsis"/>
+
+          <!-- Janela de exemplo: segue o tema dos apps e a cor de destaque. -->
+          <Border Width="150" Height="88" CornerRadius="6" Background="{Binding WindowColor}"
+                  HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,18,44,0">
+            <StackPanel Margin="10" Spacing="7">
+              <Border Height="6" Width="60" CornerRadius="3" Background="{Binding WindowForeground}" HorizontalAlignment="Left"/>
+              <Border Height="4" Width="120" CornerRadius="2" Background="{Binding WindowForeground}" Opacity="0.35" HorizontalAlignment="Left"/>
+              <Border Height="4" Width="96" CornerRadius="2" Background="{Binding WindowForeground}" Opacity="0.35" HorizontalAlignment="Left"/>
+              <Border Height="14" Width="48" CornerRadius="3" Background="{Binding AccentPreview}" HorizontalAlignment="Right"/>
+            </StackPanel>
+          </Border>
+
+          <!-- Barra de tarefas do Windows 11 em meia escala (geometria de referência: 48 px de altura). -->
+          <Panel x:Name="Taskbar" Height="24" VerticalAlignment="Bottom" Margin="{Binding TaskbarMargin}">
+            <Border Background="{Binding TaskbarColor}" Opacity="{Binding TaskbarOpacity}"/>
+            <Border Height="0.5" VerticalAlignment="Top" Background="{Binding TaskbarForeground}" Opacity="0.15"/>
+
+            <!-- Widgets no desenho vetorial (os ícones do R2 têm o seu). -->
+            <Border x:Name="VectorWidgets" Width="42" Height="14" VerticalAlignment="Center" HorizontalAlignment="{Binding WidgetsAlignment}"
+                    Margin="{Binding WidgetsMargin}">
+              <Panel IsVisible="{Binding ShowPreviewWidgets}">
+                <Ellipse Width="10" Height="10" Fill="#F2C14E" HorizontalAlignment="Left"/>
+                <Border Width="26" Height="4" CornerRadius="2" Background="{Binding TaskbarForeground}" Opacity="0.35" HorizontalAlignment="Right"/>
+              </Panel>
+            </Border>
+
+            <StackPanel x:Name="VectorApps" Orientation="Horizontal" Spacing="3" HorizontalAlignment="{Binding TaskbarAlignmentPreview}" VerticalAlignment="Center">
+              <Panel Width="19" Height="19">
+                <UniformGrid Width="11" Height="11" Rows="2" Columns="2">
+                  <Border Margin="0.5" Background="{Binding AccentPreview}"/>
+                  <Border Margin="0.5" Background="{Binding AccentPreview}"/>
+                  <Border Margin="0.5" Background="{Binding AccentPreview}"/>
+                  <Border Margin="0.5" Background="{Binding AccentPreview}"/>
+                </UniformGrid>
+              </Panel>
+              <Panel Width="19" Height="19" IsVisible="{Binding IsSearchIcon}">
+                <Path Data="M5,1 A3,3 0 1 1 4.99,1 M3,6 L0.5,8.5" Width="10" Height="10" Stretch="Uniform"
+                      Stroke="{Binding TaskbarForeground}" StrokeThickness="1"/>
+              </Panel>
+              <Border Width="140" Height="17" CornerRadius="2" VerticalAlignment="Center" BorderThickness="0.5" BorderBrush="#60808080"
+                      IsVisible="{Binding IsSearchBox}">
+                <TextBlock Text="{t:Translate Search}" FontSize="8" Margin="8,0" VerticalAlignment="Center" Opacity="0.65"
+                           Foreground="{Binding TaskbarForeground}"/>
+              </Border>
+              <Border Width="109" Height="15" CornerRadius="7.5" BorderThickness="0.5" BorderBrush="#40808080" IsVisible="{Binding IsSearchPill}">
+                <Panel>
+                  <Border CornerRadius="7" Background="{Binding TaskbarForeground}" Opacity="0.07"/>
+                  <StackPanel Orientation="Horizontal" Spacing="4" Margin="6,0" VerticalAlignment="Center" Opacity="0.65">
+                    <Path Data="M5,1 A3,3 0 1 1 4.99,1 M3,6 L0.5,8.5" Width="8" Height="8" Stretch="Uniform"
+                          Stroke="{Binding TaskbarForeground}" StrokeThickness="1"/>
+                    <TextBlock Text="{t:Translate Search}" FontSize="8" Foreground="{Binding TaskbarForeground}"/>
+                  </StackPanel>
+                </Panel>
+              </Border>
+              <Panel Width="19" Height="19" IsVisible="{Binding ShowPreviewTaskView}">
+                <Border Width="9" Height="8" CornerRadius="1" Margin="0,0,4,4" Background="{Binding TaskbarForeground}" Opacity="0.35"/>
+                <Border Width="9" Height="8" CornerRadius="1" Margin="4,4,0,0" Background="{Binding TaskbarForeground}" Opacity="0.85"/>
+              </Panel>
+              <Panel Width="19" Height="19">
+                <Border CornerRadius="2" Background="{Binding TaskbarForeground}" Opacity="0.1"/>
+                <Border Width="12" Height="9" CornerRadius="1.5" Background="#F2C14E" Margin="0,0,0,2"/>
+                <Border Width="8" Height="1.5" CornerRadius="0.75" Background="{Binding AccentPreview}" VerticalAlignment="Bottom"/>
+              </Panel>
+              <Panel Width="19" Height="19">
+                <Border Width="12" Height="12" CornerRadius="3" Background="#3B8EEA"/>
+                <Border Width="6" Height="6" CornerRadius="1.5" Background="#BFE0FF"/>
+              </Panel>
+              <Panel Width="19" Height="19">
+                <Border Width="12" Height="12" CornerRadius="3" Background="#4CAF50"/>
+                <Border Width="6" Height="6" CornerRadius="1.5" Background="#D7F5D8"/>
+              </Panel>
+            </StackPanel>
+
+            <!-- Ícones do R2 (docs/12): só aparecem quando todos os do tema carregaram; "{0}" é dark/light. -->
+            <Panel x:Name="AssetBar" IsVisible="False">
+              <Border VerticalAlignment="Center" HorizontalAlignment="{Binding WidgetsAlignment}" Margin="{Binding WidgetsMargin}">
+                <Image Tag="widgets/weather-widget-{0}.png" Width="42" Height="18" Stretch="Uniform"
+                       IsVisible="{Binding ShowPreviewWidgets}" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              </Border>
+              <StackPanel Orientation="Horizontal" Spacing="2" HorizontalAlignment="{Binding TaskbarAlignmentPreview}" VerticalAlignment="Center">
+              <Image Tag="sistema/start-{0}.png" Width="20" Height="20" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              <Image Tag="pesquisa/pilula-rotulo/search-pill-{0}.png" Width="52" Height="16" Stretch="Uniform" IsVisible="{Binding IsSearchPill}" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              <Image Tag="pesquisa/icone/search-icon-{0}.png" Width="18" Height="18" Stretch="Uniform" IsVisible="{Binding IsSearchIcon}" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              <Image Tag="pesquisa/barra/search-bar-{0}.png" Width="90" Height="17" Stretch="Uniform" IsVisible="{Binding IsSearchBox}" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              <Image Tag="sistema/task-view-{0}.png" IsVisible="{Binding ShowPreviewTaskView}" Width="20" Height="20" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              <Panel Width="18" Height="19">
+                <Image Tag="aplicativos/copilot.png" Width="12" Height="12" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              </Panel>
+              <Panel Width="18" Height="19">
+                <Image Tag="aplicativos/file-explorer.png" Width="12" Height="12" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              </Panel>
+              <Panel Width="18" Height="19">
+                <Image Tag="aplicativos/microsoft-edge.png" Width="12" Height="12" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              </Panel>
+              <Panel Width="18" Height="19">
+                <Image Tag="aplicativos/microsoft-store-{0}.png" Width="12" Height="12" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              </Panel>
+              <Panel Width="18" Height="19">
+                <Image Tag="aplicativos/microsoft-teams.png" Width="12" Height="12" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              </Panel>
+              <Panel Width="18" Height="19">
+                <Image Tag="aplicativos/outlook.png" Width="12" Height="12" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              </Panel>
+              </StackPanel>
+            </Panel>
+
+            <!-- Bandeja e relógio. -->
+            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0">
+              <StackPanel x:Name="VectorTray" Orientation="Horizontal" Spacing="4">
+                <Path Data="M0,3 L3,0 L6,3" Width="6" Height="3" Stroke="{Binding TaskbarForeground}" StrokeThickness="1"
+                      VerticalAlignment="Center"/>
+                <Path Data="M0,3 Q5,-2 10,3 M2,5 Q5,2 8,5 M4.5,7 L5.5,7" Width="10" Height="8" Stroke="{Binding TaskbarForeground}"
+                      StrokeThickness="1" VerticalAlignment="Center"/>
+                <Path Data="M0,3 H2 L5,0 V8 L2,5 H0 Z M7,2 Q9,4 7,6" Width="9" Height="8" Fill="{Binding TaskbarForeground}"
+                      Stroke="{Binding TaskbarForeground}" StrokeThickness="0.6" VerticalAlignment="Center"/>
+                <Path Data="M0,0 H10 V6 H0 Z M11,2 V4 M1.5,1.5 H7 V4.5 H1.5 Z" Width="12" Height="7" Stroke="{Binding TaskbarForeground}"
+                      StrokeThickness="0.8" VerticalAlignment="Center"/>
+              </StackPanel>
+              <StackPanel x:Name="AssetTray" Orientation="Horizontal" IsVisible="False" VerticalAlignment="Center">
+              <Image Tag="bandeja-sistema/chevron-up-{0}.png" Width="12" Height="12" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              <Image Tag="bandeja-sistema/wifi-{0}.png" Width="12" Height="12" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              <Image Tag="bandeja-sistema/volume-{0}.png" Width="12" Height="12" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              <Image Tag="bandeja-sistema/battery-{0}.png" Width="12" Height="12" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              <Image Tag="bandeja-sistema/bell-{0}.png" Width="12" Height="12" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              </StackPanel>
+              <StackPanel VerticalAlignment="Center" Margin="2,0,0,0">
+                <TextBlock Text="{Binding ClockText}" FontSize="7" LineHeight="8.5" Foreground="{Binding TaskbarForeground}" HorizontalAlignment="Right"/>
+                <TextBlock Text="01/01/2026" FontSize="7" LineHeight="8.5" Foreground="{Binding TaskbarForeground}" HorizontalAlignment="Right"/>
+              </StackPanel>
+            </StackPanel>
+          </Panel>
+
+          <Button Content="‹" Command="{Binding PreviousSlideCommand}" IsVisible="{Binding HasSlides}" FontSize="18"
+                  HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" Background="#99000000" Foreground="White"/>
+          <Button Content="›" Command="{Binding NextSlideCommand}" IsVisible="{Binding HasSlides}" FontSize="18"
+                  HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" Background="#99000000" Foreground="White"/>
+          <Border Background="#99000000" CornerRadius="4" Padding="8,2" IsVisible="{Binding HasSlides}"
+                  HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,32">
+            <TextBlock Text="{Binding SlideLabel}" FontSize="11" Foreground="White"/>
+          </Border>
+        </Panel>
+      </Border>
+    </Border>
+  </Viewbox>
+</UserControl>

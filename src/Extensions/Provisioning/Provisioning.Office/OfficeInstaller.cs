@@ -1,20 +1,9 @@
-using System.Xml.Linq;
 using WinProvision.Contracts.Download;
 using WinProvision.Contracts.Operations;
 using WinProvision.Core.Elevation;
 using WinProvision.Core.Process;
 
 namespace WinProvision.Providers.Provisioning.Office;
-
-/// <summary>What to install. Languages and excluded apps are emitted as ODT <c>Language</c> / <c>ExcludeApp</c> entries.</summary>
-public sealed record OfficeDeploymentPlan(
-    string ProductId,
-    IReadOnlyList<string> Languages,
-    IReadOnlyList<string> ExcludedApps,
-    string Channel = "Current",
-    string Architecture = "64",
-    bool RemoveMsi = false,
-    bool UpdatesEnabled = true);
 
 /// <summary>A product offered by default, with the update channel ODT expects for it.</summary>
 public sealed record OfficeProductPreset(string ProductId, string DisplayName, string DefaultChannel);
@@ -55,68 +44,6 @@ public static class OfficeCatalog
 public sealed record OfficeDeploymentToolSource(Uri Url, string Sha256);
 
 /// <summary>
-/// Builds the ODT <c>configuration.xml</c>. Validates every value against a strict character set, so the generated XML
-/// cannot be steered by profile content.
-/// </summary>
-public static class OfficeConfigurationBuilder
-{
-    /// <param name="sourcePath">Folder of the offline cache (<c>Add/@SourcePath</c>). Null uses the ODT default.</param>
-    public static OperationResult<string> Build(OfficeDeploymentPlan plan, string? sourcePath = null)
-    {
-        ArgumentNullException.ThrowIfNull(plan);
-        if (!IsToken(plan.ProductId))
-            return Invalid($"ProductId inválido: '{plan.ProductId}'.");
-        if (!IsToken(plan.Channel))
-            return Invalid($"Canal inválido: '{plan.Channel}'.");
-        if (plan.Architecture is not ("64" or "32"))
-            return Invalid($"Arquitetura inválida: '{plan.Architecture}'. Use 64 ou 32.");
-        if (plan.Languages.Count == 0)
-            return Invalid("Ao menos um idioma é obrigatório.");
-        foreach (var language in plan.Languages)
-        {
-            if (!IsLanguageTag(language))
-                return Invalid($"Idioma inválido: '{language}'.");
-        }
-        foreach (var app in plan.ExcludedApps)
-        {
-            if (!IsToken(app))
-                return Invalid($"Aplicativo excluído inválido: '{app}'.");
-        }
-
-        var product = new XElement("Product", new XAttribute("ID", plan.ProductId));
-        foreach (var language in plan.Languages)
-            product.Add(new XElement("Language", new XAttribute("ID", OfficeCatalog.Canonical(OfficeCatalog.Languages, language))));
-        foreach (var app in plan.ExcludedApps)
-            product.Add(new XElement("ExcludeApp", new XAttribute("ID", OfficeCatalog.Canonical(OfficeCatalog.Apps, app))));
-
-        var add = new XElement("Add",
-            new XAttribute("OfficeClientEdition", plan.Architecture),
-            new XAttribute("Channel", plan.Channel),
-            product);
-        if (sourcePath is not null)
-            add.SetAttributeValue("SourcePath", sourcePath);
-
-        var configuration = new XElement("Configuration",
-            add,
-            new XElement("Updates", new XAttribute("Enabled", plan.UpdatesEnabled ? "TRUE" : "FALSE")),
-            plan.RemoveMsi ? new XElement("RemoveMSI") : null,
-            new XElement("Display", new XAttribute("Level", "None"), new XAttribute("AcceptEULA", "TRUE")));
-
-        var document = new XDocument(new XDeclaration("1.0", "utf-8", null), configuration);
-        return OperationResults.Ok(document.ToString(SaveOptions.None));
-    }
-
-    private static bool IsToken(string? value) =>
-        !string.IsNullOrEmpty(value) && value.Length <= 64 && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
-
-    private static bool IsLanguageTag(string? value) =>
-        !string.IsNullOrEmpty(value) && value.Length <= 16 && value.All(c => char.IsAsciiLetterOrDigit(c) || c == '-');
-
-    private static OperationResult<string> Invalid(string message) =>
-        OperationResults.Fail<string>(OperationErrorCode.InvalidArgument, message);
-}
-
-/// <summary>
 /// Runs Office silently through ODT: downloads the verified ODT, extracts it, and runs <c>setup.exe /configure</c>
 /// (install) or <c>setup.exe /download</c> (offline cache). The ODT and its configuration live in a fresh temp directory that
 /// is removed in all cases; only the cache requested by <see cref="DownloadAsync"/> stays on disk.
@@ -125,7 +52,8 @@ public sealed class OfficeInstaller(
     IDownloadService downloads,
     IProcessRunner processRunner,
     string? workRootDirectory = null,
-    IElevationService? elevation = null)
+    IElevationService? elevation = null,
+    IOdtProvisioner? provisioner = null)
 {
     private static readonly TimeSpan InstallTimeout = TimeSpan.FromHours(2);
     private static readonly TimeSpan ExtractTimeout = TimeSpan.FromMinutes(5);
@@ -135,15 +63,47 @@ public sealed class OfficeInstaller(
     private readonly string _workRoot = workRootDirectory ?? Path.GetTempPath();
 
     public Task<OperationResult> InstallAsync(
-        OfficeDeploymentToolSource tool,
+        OfficeDeploymentToolSource? tool,
         OfficeDeploymentPlan plan,
         IProgress<OperationProgress>? progress = null,
         CancellationToken cancellationToken = default) =>
-        RunAsync(tool, plan, cacheDirectory: null, progress, cancellationToken);
+        RunPlanAsync(tool, plan, cacheDirectory: null, progress, cancellationToken);
+
+    /// <summary>Instala a partir de um <c>configuration.xml</c> pronto.</summary>
+    public Task<OperationResult> InstallFromConfigAsync(
+        OfficeDeploymentToolSource? tool,
+        string configurationPath,
+        IProgress<OperationProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        var config = OfficeConfigurationBuilder.Load(configurationPath);
+        return config.Value is null
+            ? Task.FromResult(OperationResult.Fail(config.ErrorCode, config.Message!))
+            : RunAsync(tool, config.Value, cacheDirectory: null, progress, cancellationToken);
+    }
+
+    /// <summary>Baixa os arquivos descritos por um XML pronto; <paramref name="outputDirectory"/> substitui o <c>SourcePath</c> dele.</summary>
+    public async Task<OperationResult> DownloadFromConfigAsync(
+        OfficeDeploymentToolSource? tool,
+        string configurationPath,
+        string? outputDirectory,
+        IProgress<OperationProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (outputDirectory is not null && !Path.IsPathFullyQualified(outputDirectory))
+            return OperationResult.Fail(OperationErrorCode.InvalidArgument, "A pasta de saída deve ser um caminho absoluto.");
+
+        var config = OfficeConfigurationBuilder.Load(configurationPath, outputDirectory, requireSourcePath: true);
+        if (config.Value is null)
+            return OperationResult.Fail(config.ErrorCode, config.Message!);
+
+        var target = System.Xml.Linq.XDocument.Parse(config.Value).Root!.Element("Add")!.Attribute("SourcePath")!.Value;
+        return await RunAsync(tool, config.Value, target, progress, cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>Downloads the Office installation files into <paramref name="outputDirectory"/> without installing.</summary>
     public async Task<OperationResult> DownloadAsync(
-        OfficeDeploymentToolSource tool,
+        OfficeDeploymentToolSource? tool,
         OfficeDeploymentPlan plan,
         string outputDirectory,
         IProgress<OperationProgress>? progress = null,
@@ -152,27 +112,37 @@ public sealed class OfficeInstaller(
         if (string.IsNullOrWhiteSpace(outputDirectory) || !Path.IsPathFullyQualified(outputDirectory))
             return OperationResult.Fail(OperationErrorCode.InvalidArgument, "A pasta de saída deve ser um caminho absoluto.");
 
-        return await RunAsync(tool, plan, outputDirectory, progress, cancellationToken).ConfigureAwait(false);
+        return await RunPlanAsync(tool, plan, outputDirectory, progress, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<OperationResult> RunAsync(
-        OfficeDeploymentToolSource tool,
+    private Task<OperationResult> RunPlanAsync(
+        OfficeDeploymentToolSource? tool,
         OfficeDeploymentPlan plan,
         string? cacheDirectory,
         IProgress<OperationProgress>? progress,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(tool);
         ArgumentNullException.ThrowIfNull(plan);
-
-        if (tool.Url is null || !tool.Url.IsAbsoluteUri || tool.Url.Scheme != Uri.UriSchemeHttps)
-            return OperationResult.Fail(OperationErrorCode.InvalidArgument, "O ODT deve ser baixado por HTTPS.");
-        if (!IsSha256(tool.Sha256))
-            return OperationResult.Fail(OperationErrorCode.InvalidArgument, "SHA-256 do ODT ausente ou inválido.");
-
         var config = OfficeConfigurationBuilder.Build(plan, cacheDirectory);
-        if (!config.IsSuccess || config.Value is null)
-            return OperationResult.Fail(config.ErrorCode, config.Message ?? "Configuração do Office inválida.");
+        return config.Value is null
+            ? Task.FromResult(OperationResult.Fail(config.ErrorCode, config.Message ?? "Configuração do Office inválida."))
+            : RunAsync(tool, config.Value, cacheDirectory, progress, cancellationToken);
+    }
+
+    private async Task<OperationResult> RunAsync(
+        OfficeDeploymentToolSource? tool,
+        string configurationXml,
+        string? cacheDirectory,
+        IProgress<OperationProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        if (tool is null && provisioner is null)
+            return OperationResult.Fail(OperationErrorCode.ProviderUnavailable,
+                "Office Deployment Tool não informado: use --odt-url e --odt-sha256.");
+        if (tool is not null && (tool.Url is null || !tool.Url.IsAbsoluteUri || tool.Url.Scheme != Uri.UriSchemeHttps))
+            return OperationResult.Fail(OperationErrorCode.InvalidArgument, "O ODT deve ser baixado por HTTPS.");
+        if (tool is not null && !IsSha256(tool.Sha256))
+            return OperationResult.Fail(OperationErrorCode.InvalidArgument, "SHA-256 do ODT ausente ou inválido.");
 
         var workDir = Path.Combine(_workRoot, "WinProvision-ODT-" + Guid.NewGuid().ToString("N"));
         try
@@ -191,35 +161,18 @@ public sealed class OfficeInstaller(
             }
 
             var configPath = Path.Combine(workDir, "configuration.xml");
-            var odtExe = Path.Combine(workDir, "officedeploymenttool.exe");
-            var extractDir = Path.Combine(workDir, "odt");
+            await File.WriteAllTextAsync(configPath, configurationXml, cancellationToken).ConfigureAwait(false);
 
-            await File.WriteAllTextAsync(configPath, config.Value, cancellationToken).ConfigureAwait(false);
-
-            progress?.Report(new OperationProgress("office-download", Message: "Baixando o Office Deployment Tool."));
-            var download = await _downloads.DownloadAsync(
-                    new DownloadRequest(tool.Url, odtExe, tool.Sha256.ToLowerInvariant()),
-                    progress,
-                    cancellationToken)
-                .ConfigureAwait(false);
-            if (!download.IsSuccess)
-                return download;
-
-            progress?.Report(new OperationProgress("office-extract", Message: "Extraindo o ODT."));
-            var extract = await RunElevatedAsync(
-                    odtExe, [$"/extract:{extractDir}", "/quiet"], ExtractTimeout, cancellationToken)
-                .ConfigureAwait(false);
-            if (extract.Value is null)
-                return OperationResult.Fail(extract.ErrorCode, extract.Message ?? "Elevação exigida.");
-            if (extract.Value.TimedOut || extract.Value.ExitCode != 0)
-                return Native(extract.Value, "Falha ao extrair o ODT.");
+            var setupPath = await ResolveSetupAsync(tool, workDir, progress, cancellationToken).ConfigureAwait(false);
+            if (setupPath.Value is null)
+                return OperationResult.Fail(setupPath.ErrorCode, setupPath.Message ?? "Office Deployment Tool indisponível.");
 
             var downloading = cacheDirectory is not null;
             progress?.Report(downloading
                 ? new OperationProgress("office-cache", Message: "Baixando os arquivos do Office.")
                 : new OperationProgress("office-install", Message: "Instalando o Office (silencioso)."));
             var setup = await RunElevatedAsync(
-                    Path.Combine(extractDir, "setup.exe"), [downloading ? "/download" : "/configure", configPath], InstallTimeout, cancellationToken)
+                    setupPath.Value, [downloading ? "/download" : "/configure", configPath], InstallTimeout, cancellationToken)
                 .ConfigureAwait(false);
             if (setup.Value is null)
                 return OperationResult.Fail(setup.ErrorCode, setup.Message ?? "Elevação exigida.");
@@ -234,6 +187,42 @@ public sealed class OfficeInstaller(
         {
             TryDeleteDirectory(workDir);
         }
+    }
+
+    /// <summary>Com origem explícita: baixa, confere o SHA-256 e extrai. Sem ela: usa o ODT localizado ou instalado.</summary>
+    private async Task<OperationResult<string>> ResolveSetupAsync(
+        OfficeDeploymentToolSource? tool, string workDir, IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
+    {
+        if (tool is null)
+        {
+            var provisioned = await provisioner!.ProvisionAsync(progress, cancellationToken).ConfigureAwait(false);
+            return provisioned.Value is { } odt
+                ? OperationResults.Ok(odt.SetupPath)
+                : OperationResults.Fail<string>(provisioned.ErrorCode, provisioned.Message ?? "Office Deployment Tool indisponível.");
+        }
+
+        var odtExe = Path.Combine(workDir, "officedeploymenttool.exe");
+        var extractDir = Path.Combine(workDir, "odt");
+
+        progress?.Report(new OperationProgress("office-download", Message: "Baixando o Office Deployment Tool."));
+        var download = await _downloads.DownloadAsync(
+                new DownloadRequest(tool.Url, odtExe, tool.Sha256.ToLowerInvariant()), progress, cancellationToken)
+            .ConfigureAwait(false);
+        if (!download.IsSuccess)
+            return OperationResults.Fail<string>(download.ErrorCode, download.Message ?? "Falha ao baixar o ODT.");
+
+        progress?.Report(new OperationProgress("office-extract", Message: "Extraindo o ODT."));
+        var extract = await RunElevatedAsync(odtExe, [$"/extract:{extractDir}", "/quiet"], ExtractTimeout, cancellationToken)
+            .ConfigureAwait(false);
+        if (extract.Value is null)
+            return OperationResults.Fail<string>(extract.ErrorCode, extract.Message ?? "Elevação exigida.");
+        if (extract.Value.TimedOut || extract.Value.ExitCode != 0)
+        {
+            var failure = Native(extract.Value, "Falha ao extrair o ODT.");
+            return OperationResults.Fail<string>(failure.ErrorCode, failure.Message!);
+        }
+
+        return OperationResults.Ok(Path.Combine(extractDir, "setup.exe"));
     }
 
     private async Task<OperationResult<ProcessRunResult>> RunElevatedAsync(

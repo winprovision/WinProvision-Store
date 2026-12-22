@@ -56,8 +56,18 @@ public sealed record LanNodeIdentity(string Alias, string DeviceModel, string De
         return Load(pfx);
     }
 
-    // O TLS do Windows não aceita chave efêmera: sempre carrega por PKCS#12.
-    private static X509Certificate2 Load(byte[] pfx) => X509CertificateLoader.LoadPkcs12(pfx, null);
+    // O TLS do Windows não aceita chave efêmera: tenta o armazenamento padrão primeiro e só usa efêmera quando não há perfil CNG carregado (ex.: sessão não interativa).
+    private static X509Certificate2 Load(byte[] pfx)
+    {
+        try
+        {
+            return X509CertificateLoader.LoadPkcs12(pfx, null);
+        }
+        catch (CryptographicException)
+        {
+            return X509CertificateLoader.LoadPkcs12(pfx, null, X509KeyStorageFlags.EphemeralKeySet);
+        }
+    }
 
     private static byte[] CreatePfx()
     {

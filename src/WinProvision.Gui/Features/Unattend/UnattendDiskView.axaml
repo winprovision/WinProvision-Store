@@ -1,0 +1,90 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:vm="using:WinProvision.Gui.Features.Unattend"
+             x:Class="WinProvision.Gui.Features.Unattend.UnattendDiskView"
+             x:DataType="vm:UnattendViewModel">
+  <StackPanel Spacing="16">
+    <Border Classes="un-card">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="un-section" Text="{t:Translate Windows PE mode}"/>
+        <ListBox Classes="un-segment" ItemsSource="{Binding PeModes}" SelectedItem="{Binding PeMode}"/>
+        <TextBlock Classes="un-hint" Text="{t:Translate Windows Setup asks where to install. No disk is changed without your confirmation.}" IsVisible="{Binding IsInteractivePe}"/>
+        <TextBlock Classes="un-hint" Text="{t:Translate Windows Setup partitions and installs natively with zero CMD windows.}" IsVisible="{Binding IsNativePe}"/>
+        <StackPanel Spacing="8" IsVisible="{Binding IsCustomScript}">
+          <TextBlock Classes="un-hint" Text="{t:Translate This script replaces Windows Setup in PE and runs without safety checks.}"/>
+          <TextBox Text="{Binding CustomPeScript}" AcceptsReturn="True" MinHeight="180" FontFamily="Consolas" PlaceholderText="@echo off"/>
+        </StackPanel>
+        <CheckBox Classes="un-toggle" Content="{t:Translate Ask which disk during installation}" IsChecked="{Binding AskTargetDisk}" IsVisible="{Binding IsGeneratedScript}"/>
+        <CheckBox Classes="un-toggle" Content="Compact OS" IsChecked="{Binding CompactOs}" IsVisible="{Binding HasPartitionOptions}"/>
+        <UniformGrid Columns="2" IsVisible="{Binding IsGeneratedScript}">
+          <CheckBox Classes="un-toggle" Content="{t:Translate Disable 8.3 file names}" IsChecked="{Binding Disable8Dot3}"/>
+          <CheckBox Classes="un-toggle" Content="{t:Translate Pause before partitioning}" IsChecked="{Binding PauseBeforePartitioning}"/>
+          <CheckBox Classes="un-toggle" Content="{t:Translate Pause before restarting}" IsChecked="{Binding PauseBeforeReboot}"/>
+        </UniformGrid>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="un-card" IsVisible="{Binding HasPartitionOptions}">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="un-section" Text="{t:Translate Partitions}"/>
+        <UniformGrid Columns="2">
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Partition layout}"/>
+            <ComboBox ItemsSource="{Binding Layouts}" SelectedItem="{Binding Layout}"/>
+          </StackPanel>
+          <StackPanel Classes="un-field" IsVisible="{Binding UsesFixedDisk}">
+            <TextBlock Text="{t:Translate Disk number}"/>
+            <NumericUpDown Value="{Binding DiskIndex}" Minimum="0" Maximum="31" FormatString="0"/>
+          </StackPanel>
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate System (EFI) partition in MB}"/>
+            <NumericUpDown Value="{Binding SystemPartitionMb}" Minimum="100" Maximum="4096" Increment="100" FormatString="0"/>
+          </StackPanel>
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Recovery partition (WinRE) in MB}"/>
+            <NumericUpDown Value="{Binding RecoveryPartitionMb}" Minimum="300" Maximum="20000" Increment="100" FormatString="0" IsEnabled="{Binding RecoveryPartition}"/>
+          </StackPanel>
+        </UniformGrid>
+        <CheckBox Classes="un-toggle" Content="{t:Translate Create a recovery partition}" IsChecked="{Binding RecoveryPartition}"/>
+        <StackPanel Spacing="12" IsVisible="{Binding IsGeneratedScript}">
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Own diskpart script (optional - replaces the layout above)}"/>
+            <TextBox Text="{Binding CustomDiskpartScript}" AcceptsReturn="True" MinHeight="90" FontFamily="Consolas"/>
+          </StackPanel>
+          <TextBlock Classes="un-section" Text="{t:Translate Safety filters}"/>
+          <UniformGrid Columns="2">
+            <CheckBox Classes="un-toggle" Content="{t:Translate Only an empty disk}" IsChecked="{Binding RequireEmptyDisk}" IsVisible="{Binding UsesFixedDisk}"/>
+            <CheckBox Classes="un-toggle" Content="{t:Translate Only SATA/NVMe/SCSI disks}" IsChecked="{Binding OnlySataNvmeScsi}"/>
+            <CheckBox Classes="un-toggle" Content="{t:Translate Only internal (fixed) disks}" IsChecked="{Binding OnlyFixedDisk}"/>
+          </UniformGrid>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="un-card" IsVisible="{Binding CanConfigureDrivers}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="un-section" Text="{t:Translate WinPE drivers (optional)}"/>
+        <TextBlock Classes="un-hint" Text="{t:Translate One folder per line (e.g. Intel VMD/IRST or VirtIO drivers).}"/>
+        <TextBox Text="{Binding DriverPathsText}" AcceptsReturn="True" MinHeight="72" FontFamily="Consolas" PlaceholderText="D:\Drivers\IRST"/>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="un-card">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="un-section" Text="{t:Translate Paging file}"/>
+        <ListBox Classes="un-segment" ItemsSource="{Binding PagingModes}" SelectedItem="{Binding PagingMode}"/>
+        <UniformGrid Columns="2" IsVisible="{Binding IsCustomPaging}">
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Initial size in MB}"/>
+            <NumericUpDown Value="{Binding PagingInitialMb}" Minimum="16" Increment="512" FormatString="0"/>
+          </StackPanel>
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Maximum size in MB}"/>
+            <NumericUpDown Value="{Binding PagingMaximumMb}" Minimum="16" Increment="512" FormatString="0"/>
+          </StackPanel>
+        </UniformGrid>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

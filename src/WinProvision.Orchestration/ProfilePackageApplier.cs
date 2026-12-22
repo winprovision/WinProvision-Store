@@ -8,9 +8,56 @@ namespace WinProvision.Orchestration;
 /// <see cref="MultiProviderOrchestrator"/>. It maps the profile's provider names to canonical provider ids and
 /// delegates to the serialized mutation queue, so profile installs share the same lock as interactive commands.
 /// </summary>
-public sealed class ProfilePackageApplier(MultiProviderOrchestrator packages) : IProfilePackageApplier
+/// <remarks>
+/// Logo após o OOBE a rede pode estar subindo e motores (WinGet, Chocolatey, Store) podem ainda não estar prontos.
+/// Antes do primeiro pacote, verifica conectividade e faz bootstrap do provedor solicitado com poucas tentativas.
+/// O desfecho vale para os demais pacotes da execução; falhas transitórias de rede na instalação têm uma nova tentativa.
+/// </remarks>
+public sealed class ProfilePackageApplier : IProfilePackageApplier
 {
-    private readonly MultiProviderOrchestrator _packages = packages ?? throw new ArgumentNullException(nameof(packages));
+    public const int WinGetAttempts = 3;
+    public const int NetworkAttempts = 3;
+
+    private readonly MultiProviderOrchestrator _packages;
+    private readonly Dictionary<string, Func<IProgress<OperationProgress>?, CancellationToken, Task<OperationResult>>> _bootstrappers;
+    private readonly Func<CancellationToken, Task<bool>>? _checkNetwork;
+    private readonly TimeSpan _retryDelay;
+    private readonly int _networkAttempts;
+    private readonly Dictionary<string, OperationResult> _providerReady = new(StringComparer.OrdinalIgnoreCase);
+    private OperationResult? _networkReady;
+
+    public ProfilePackageApplier(
+        MultiProviderOrchestrator packages,
+        Func<IProgress<OperationProgress>?, CancellationToken, Task<OperationResult>>? ensureWinGet = null,
+        TimeSpan? retryDelay = null)
+        : this(
+            packages,
+            ensureWinGet is null
+                ? null
+                : new Dictionary<string, Func<IProgress<OperationProgress>?, CancellationToken, Task<OperationResult>>>(StringComparer.OrdinalIgnoreCase)
+                {
+                    [ProviderIds.WinGet] = ensureWinGet,
+                },
+            checkNetwork: null,
+            retryDelay: retryDelay)
+    {
+    }
+
+    public ProfilePackageApplier(
+        MultiProviderOrchestrator packages,
+        IReadOnlyDictionary<string, Func<IProgress<OperationProgress>?, CancellationToken, Task<OperationResult>>>? bootstrappers,
+        Func<CancellationToken, Task<bool>>? checkNetwork = null,
+        TimeSpan? retryDelay = null,
+        int networkAttempts = NetworkAttempts)
+    {
+        _packages = packages ?? throw new ArgumentNullException(nameof(packages));
+        _bootstrappers = bootstrappers is null
+            ? new Dictionary<string, Func<IProgress<OperationProgress>?, CancellationToken, Task<OperationResult>>>(StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, Func<IProgress<OperationProgress>?, CancellationToken, Task<OperationResult>>>(bootstrappers, StringComparer.OrdinalIgnoreCase);
+        _checkNetwork = checkNetwork;
+        _retryDelay = retryDelay ?? TimeSpan.FromSeconds(15);
+        _networkAttempts = Math.Max(1, networkAttempts);
+    }
 
     /// <summary>Profile vocabulary to canonical provider id. Unknown names return <c>null</c>.</summary>
     public static string? ProviderIdFor(string provider) => provider switch
@@ -23,7 +70,7 @@ public sealed class ProfilePackageApplier(MultiProviderOrchestrator packages) : 
         _ => null,
     };
 
-    public Task<OperationResult> InstallAsync(
+    public async Task<OperationResult> InstallAsync(
         PackageApplyItem item,
         IProgress<OperationProgress>? progress = null,
         CancellationToken cancellationToken = default)
@@ -32,8 +79,22 @@ public sealed class ProfilePackageApplier(MultiProviderOrchestrator packages) : 
 
         var providerId = ProviderIdFor(item.Provider);
         if (providerId is null)
-            return Task.FromResult(OperationResult.Fail(OperationErrorCode.InvalidArgument,
-                $"Provedor '{item.Provider}' desconhecido no perfil."));
+            return OperationResult.Fail(OperationErrorCode.InvalidArgument,
+                $"Provedor '{item.Provider}' desconhecido no perfil.");
+
+        if (_checkNetwork is not null)
+        {
+            var network = await EnsureNetworkAsync(progress, cancellationToken).ConfigureAwait(false);
+            if (!network.IsSuccess)
+                return network;
+        }
+
+        if (_bootstrappers.TryGetValue(providerId, out var bootstrapper))
+        {
+            var ready = await EnsureProviderAsync(providerId, bootstrapper, progress, cancellationToken).ConfigureAwait(false);
+            if (!ready.IsSuccess)
+                return ready;
+        }
 
         var request = new InstallRequest(
             new PackageIdentity(providerId, item.PackageId),
@@ -42,6 +103,81 @@ public sealed class ProfilePackageApplier(MultiProviderOrchestrator packages) : 
             Silent: true,
             CustomArguments: item.CustomArguments);
 
-        return _packages.InstallAsync(request, progress, cancellationToken);
+        var result = await _packages.InstallAsync(request, progress, cancellationToken).ConfigureAwait(false);
+        if (result.ErrorCode is OperationErrorCode.NetworkUnavailable or OperationErrorCode.Timeout)
+        {
+            progress?.Report(new OperationProgress($"{providerId}.install",
+                Message: $"Falha transitória ao instalar '{item.PackageId}' ({result.Message}); tentando novamente..."));
+            if (_retryDelay > TimeSpan.Zero)
+                await Task.Delay(_retryDelay, cancellationToken).ConfigureAwait(false);
+            result = await _packages.InstallAsync(request, progress, cancellationToken).ConfigureAwait(false);
+        }
+
+        return result;
+    }
+
+    private async Task<OperationResult> EnsureNetworkAsync(IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
+    {
+        if (_networkReady is { } known)
+            return known;
+
+        for (var attempt = 1; ; attempt++)
+        {
+            bool online;
+            try
+            {
+                online = await _checkNetwork!(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                online = false;
+            }
+
+            if (online)
+                return _networkReady = OperationResult.Ok();
+
+            if (attempt == _networkAttempts)
+            {
+                return _networkReady = OperationResult.Fail(
+                    OperationErrorCode.NetworkUnavailable,
+                    "Sem conexão com a internet; a instalação de pacotes foi ignorada (os ajustes locais do perfil continuam normalmente).");
+            }
+
+            progress?.Report(new OperationProgress("network.check",
+                Message: $"Aguardando rede disponível (tentativa {attempt} de {_networkAttempts})..."));
+            if (_retryDelay > TimeSpan.Zero)
+                await Task.Delay(_retryDelay, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<OperationResult> EnsureProviderAsync(
+        string providerId,
+        Func<IProgress<OperationProgress>?, CancellationToken, Task<OperationResult>> bootstrapper,
+        IProgress<OperationProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        if (_providerReady.TryGetValue(providerId, out var known))
+            return known;
+
+        var label = providerId == ProviderIds.WinGet ? "WinGet" : providerId;
+        for (var attempt = 1; ; attempt++)
+        {
+            var result = await bootstrapper(progress, cancellationToken).ConfigureAwait(false);
+            if (result.IsSuccess)
+                return _providerReady[providerId] = result;
+
+            if (attempt == WinGetAttempts)
+            {
+                return _providerReady[providerId] = OperationResult.Fail(
+                    OperationErrorCode.ProviderUnavailable,
+                    $"{label} continua indisponível após {WinGetAttempts} tentativas de bootstrap (verifique a rede): {result.Message}",
+                    result.NativeExitCode);
+            }
+
+            progress?.Report(new OperationProgress($"{providerId}.bootstrap",
+                Message: $"{label} ainda indisponível (tentativa {attempt} de {WinGetAttempts}): {result.Message}"));
+            if (_retryDelay > TimeSpan.Zero)
+                await Task.Delay(_retryDelay, cancellationToken).ConfigureAwait(false);
+        }
     }
 }

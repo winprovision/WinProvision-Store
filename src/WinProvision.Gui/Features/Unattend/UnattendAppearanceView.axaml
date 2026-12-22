@@ -1,0 +1,103 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:vm="using:WinProvision.Gui.Features.Unattend"
+             x:Class="WinProvision.Gui.Features.Unattend.UnattendAppearanceView"
+             x:DataType="vm:UnattendViewModel">
+  <StackPanel Spacing="16">
+    <Border Classes="un-card">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="un-section" Text="{t:Translate File Explorer}"/>
+        <StackPanel Classes="un-field">
+          <TextBlock Text="{t:Translate Hidden files}"/>
+          <ComboBox ItemsSource="{Binding HiddenFileModes}" SelectedItem="{Binding HiddenFiles}"/>
+        </StackPanel>
+        <UniformGrid Columns="2">
+          <CheckBox Classes="un-toggle" Content="{t:Translate Show file extensions}" IsChecked="{Binding ShowExtensions}"/>
+          <CheckBox Classes="un-toggle" Content="{t:Translate Open File Explorer in This PC}" IsChecked="{Binding LaunchToThisPc}"/>
+          <CheckBox Classes="un-toggle" Content="{t:Translate Show End task on the taskbar}" IsChecked="{Binding EndTask}"/>
+        </UniformGrid>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="un-card">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="un-section" Text="{t:Translate Start and taskbar}"/>
+        <UniformGrid Columns="2">
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Taskbar search}"/>
+            <ComboBox ItemsSource="{Binding SearchModes}" SelectedItem="{Binding TaskbarSearch}"/>
+          </StackPanel>
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Taskbar icons}"/>
+            <ComboBox ItemsSource="{Binding PinModes}" SelectedItem="{Binding TaskbarIcons}"/>
+          </StackPanel>
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Start menu pins}"/>
+            <ComboBox ItemsSource="{Binding PinModes}" SelectedItem="{Binding StartPins}"/>
+          </StackPanel>
+        </UniformGrid>
+        <UniformGrid Columns="2">
+          <CheckBox Classes="un-toggle" Content="{t:Translate Disable widgets}" IsChecked="{Binding DisableWidgets}"/>
+          <CheckBox Classes="un-toggle" Content="{t:Translate Hide Task view button}" IsChecked="{Binding HideTaskView}"/>
+          <CheckBox Classes="un-toggle" Content="{t:Translate Align taskbar to the left}" IsChecked="{Binding LeftTaskbar}"/>
+          <CheckBox Classes="un-toggle" Content="{t:Translate Disable Bing results in search}" IsChecked="{Binding DisableBing}"/>
+        </UniformGrid>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="un-card">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="un-section" Text="{t:Translate Theme and visual effects}"/>
+        <UniformGrid Columns="2">
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Theme}"/>
+            <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}"/>
+          </StackPanel>
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Visual effects}"/>
+            <ComboBox ItemsSource="{Binding EffectModes}" SelectedItem="{Binding EffectMode}"/>
+          </StackPanel>
+        </UniformGrid>
+        <ItemsControl ItemsSource="{Binding Effects}" IsVisible="{Binding IsCustomEffects}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:UnattendToggle">
+              <CheckBox Classes="un-toggle" Content="{Binding Label}" IsChecked="{Binding IsChecked}"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="un-card">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="un-section" Text="{t:Translate Icons}"/>
+        <CheckBox Classes="un-toggle" Content="{t:Translate Choose the desktop icons}" IsChecked="{Binding CustomizeDesktopIcons}"/>
+        <ItemsControl ItemsSource="{Binding DesktopIconItems}" IsVisible="{Binding CustomizeDesktopIcons}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:UnattendToggle">
+              <CheckBox Classes="un-toggle" Content="{Binding Label}" IsChecked="{Binding IsChecked}"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <CheckBox Classes="un-toggle" Content="{t:Translate Choose the folders next to the Start power button}" IsChecked="{Binding CustomizeStartFolders}"/>
+        <ItemsControl ItemsSource="{Binding StartFolderItems}" IsVisible="{Binding CustomizeStartFolders}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:UnattendToggle">
+              <CheckBox Classes="un-toggle" Content="{Binding Label}" IsChecked="{Binding IsChecked}"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

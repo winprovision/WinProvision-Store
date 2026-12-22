@@ -15,8 +15,18 @@ public sealed class InstallOptionsTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_root))
-            Directory.Delete(_root, recursive: true);
+        // O Windows libera o .exe de um processo encerrado um pouco depois da saída dele.
+        for (var attempt = 1; Directory.Exists(_root); attempt++)
+        {
+            try
+            {
+                Directory.Delete(_root, recursive: true);
+            }
+            catch (Exception ex) when (attempt < 50 && ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(100);
+            }
+        }
     }
 
     private JsonInstallOptionsStore Store() =>

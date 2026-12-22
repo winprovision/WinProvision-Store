@@ -1,589 +1,598 @@
-using WinProvision.Platform.Localization;
 using System.Collections.ObjectModel;
-using System.ComponentModel;
-using System.Diagnostics;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using WinProvision.Contracts.Execution;
 using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Sync;
+using WinProvision.Gui.Features.Unattend;
 using WinProvision.Gui.Shared.Controls;
-using WinProvision.Providers.Provisioning.Orchestrator;
+using WinProvision.Platform.Localization;
+using WinProvision.Providers.Provisioning.Profile;
 
 namespace WinProvision.Gui.Features.Provisioning;
 
-/// <summary>Linha de pacote do perfil, com comando de remoção que devolve a própria linha à tela.</summary>
-public sealed class ProfilePackageRow
+/// <summary>Aplica um perfil carregado; na composição é o <see cref="ProvisioningRunner.RunAsync"/>.</summary>
+public delegate Task<ProvisioningReport> ProfileApply(
+    LoadedProfile profile, IProgress<OperationProgress>? progress, CancellationToken cancellationToken);
+
+/// <summary>Cartão da lista de perfis.</summary>
+public sealed record ProfileCard(
+    ProfileEntry Entry, string Name, IReadOnlyList<string> Chips, bool IsDefault,
+    bool IsSelected, string ActionLabel, IRelayCommand Command, IRelayCommand Rename)
 {
-    public ProfilePackageRow(int index, string provider, string id, string version, string scope, Action<ProfilePackageRow> remove)
-    {
-        Index = index;
-        Provider = provider;
-        Id = id;
-        Version = version;
-        Scope = scope;
-        RemoveCommand = new RelayCommand(() => remove(this));
-    }
-
-    public int Index { get; }
-
-    public string Provider { get; }
-
-    public string Id { get; }
-
-    public string Version { get; }
-
-    public string Scope { get; }
-
-    public IRelayCommand RemoveCommand { get; }
+    public bool NotSelected => !IsSelected;
 }
 
 /// <summary>
-/// Executa o perfil numa fase. A GUI passa <see cref="ExecutionPhase.Interactive"/>: a execução imediata. As fases
-/// <c>SetupComplete</c>/<c>FirstLogon</c> exigem o caminho do executável da CLI e ficam com <c>winprovision apply</c>.
-/// </summary>
-public delegate Task<OperationResult> ProfileRunner(ProvisioningProfile profile, ExecutionPhase phase, CancellationToken cancellationToken);
-
-/// <summary>
-/// Tela Provisionamento (BLOCO-35, BLOCO-100): biblioteca de perfis com as abas Perfis, Pacotes e Histórico.
-/// Os ajustes, a limpeza Appx e o Office são editados no JSON, e a aba Pacotes mostra o resumo de cada seção.
+/// Página Provisionamento (BLOCO-265 a 267): só apresenta e edita o perfil. Validação, leitura e aplicação
+/// são do <c>Provisioning.Profile</c>.
 /// </summary>
 public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
 {
-    /// <summary>Limite de leitura de um perfil (1 MB): perfis reais são pequenos; evita carregar arquivos grandes na RAM.</summary>
-    public const long MaxProfileBytes = 1024 * 1024;
+    private readonly ProfileApply _apply;
+    private readonly IProfileGitHubClient _gitHub;
+    private readonly ICloudSyncService? _sync;
+    private ProvisioningLibrary _library;
+    private bool _reloadPending;
+    private readonly ProvisioningLog _log;
+    private bool _showing;
+    private string _search = "";
 
-    // Vocabulário do perfil (mesmo de ProvisioningRouting, que é interno ao domínio de provisionamento).
-    private static readonly string[] KnownProfileProviders = ["winget", "msstore", "choco", "winps", "pwsh"];
-
-    private const int MaxHistory = 50;
-
-    private readonly ProfileRunner _runner;
-    private readonly string? _directory;
-    private readonly List<ProfileEntry> _profiles = [];
-    private readonly Dictionary<ProfileEntry, ExtensionItemViewModel> _cards = [];
-    private readonly List<ProfileRun> _history = [];
-    private readonly RelayCommand<ExtensionItemViewModel> _removeItem;
-    private readonly AsyncRelayCommand<ExtensionItemViewModel> _cardAction;
-    private ProvisioningProfile? _current;
-    private ProfileEntry? _selected;
-
-    public ProvisioningViewModel(ProfileRunner runner, string? profilesDirectory = null, ProfileOffice? office = null)
+    public ProvisioningViewModel(ProfileApply apply, IProfileGitHubClient gitHub, string profilesDirectory,
+        ProvisioningLog? log = null, ICloudSyncService? sync = null, OemWallpaperCache? wallpapers = null,
+        UnattendViewModel? unattend = null)
     {
-        _runner = runner ?? throw new ArgumentNullException(nameof(runner));
-        _directory = profilesDirectory;
-        Packages = [];
-        LoadCommand = new AsyncRelayCommand(() => LoadAsync(FilePath));
-        SaveCommand = new AsyncRelayCommand(() => SaveAsync(FilePath), () => _current is not null);
-        ValidateCommand = new RelayCommand(() => { ParseText(); });
-        AddPackageCommand = new RelayCommand(AddPackage);
-        RunCommand = new AsyncRelayCommand(() => RunAsync(), () => !IsBusy);
-        ImportCommand = new AsyncRelayCommand(ImportAsync);
-        _removeItem = new RelayCommand<ExtensionItemViewModel>(item => RemovePackage(item?.Source as ProfilePackageRow));
-        _cardAction = new AsyncRelayCommand<ExtensionItemViewModel>(CardActionAsync);
-
-        Title = "Provisionamento";
-        SearchPlaceholder = Localizer.T("Search profiles and packages");
-        Actions.Add(new("Importar JSON", ImportCommand, icon: "icon:action.import"));
-        Actions.Add(new(Localizer.T("Apply profile"), new AsyncRelayCommand(ConfirmAndRunAsync), IsPrimary: true,
-            icon: "icon:action.play"));
-        MenuActions.Add(new(Localizer.T("Open profiles folder"), new RelayCommand(OpenProfilesFolder)));
-        AddFilters(
-            new("Perfis", item => item.Source is ProfileEntry),
-            new("Pacotes", item => item.Source is ProfilePackageRow),
-            new(Localizer.T("History"), item => item.Source is ProfileRun));
-
-        LoadLibrary(office);
-        LoadHistory();
-        Select(_profiles[0]);
-    }
-
-    /// <summary>A execução altera o sistema: a view confirma antes.</summary>
-    public Func<Task<bool>>? ConfirmRun { get; set; }
-
-    /// <summary>Seletor de arquivo da view; devolve <c>null</c> se o usuário cancelar.</summary>
-    public Func<Task<string?>>? PickFile { get; set; }
-
-    public IAsyncRelayCommand ImportCommand { get; }
-
-    public IReadOnlyList<ProfileEntry> Profiles => _profiles;
-
-    public ProfileEntry? SelectedProfile => _selected;
-
-    public bool IsPackagesTab => FilterIndex == 1;
-
-    public bool IsHistoryEmpty => FilterIndex == 2 && _history.Count == 0;
-
-    public string Header =>
-        string.Format(Localizer.T("{0} • Mode: WinGet + GSudo"), _profiles.Count == 1 ? Localizer.T("1 profile available") : string.Format(Localizer.T("{0} profiles available"), _profiles.Count));
-
-    protected override void OnFilterChanged()
-    {
-        OnPropertyChanged(nameof(IsPackagesTab));
-        OnPropertyChanged(nameof(IsHistoryEmpty));
-    }
-
-    protected override void OnCurrentSelected(ExtensionItemViewModel item)
-    {
-        if (item.Source is ProfileEntry entry && entry != _selected && !IsBusy)
-            Select(entry);
-    }
-
-    /// <summary>Torna o perfil o atual: os pacotes, o JSON e o "Aplicar perfil" passam a valer para ele.</summary>
-    public void Select(ProfileEntry entry)
-    {
-        ArgumentNullException.ThrowIfNull(entry);
-        _selected = entry;
-        FilePath = entry.Path;
-        SetProfile(entry.Profile);
-    }
-
-    private async Task CardActionAsync(ExtensionItemViewModel? item)
-    {
-        if (item?.Source is not ProfileEntry entry || IsBusy)
-            return;
-
-        Select(entry);
-        if (IsEditable(entry))
-            SelectFilter(Filters[1]);
-        else
-            await ConfirmAndRunAsync();
-    }
-
-    private async Task ConfirmAndRunAsync()
-    {
-        if (!IsBusy && ConfirmRun is not null && await ConfirmRun())
-            await RunCommand.ExecuteAsync(null);
-    }
-
-    private async Task ImportAsync()
-    {
-        if (IsBusy || PickFile is null || await PickFile() is not { Length: > 0 } source)
-            return;
-
-        await LoadAsync(source);
-        if (_directory is null || _selected is null || _selected.Path != source)
-            return;
-
-        // Copia para a biblioteca, para o perfil continuar na lista na próxima abertura.
-        var target = Path.Combine(_directory, _selected.Key + ".json");
-        try
+        Unattend = unattend ?? new UnattendViewModel();
+        Unattend.PropertyChanged += (_, e) =>
         {
-            Directory.CreateDirectory(_directory);
-            await File.WriteAllTextAsync(target, ProvisioningProfileCodec.Serialize(_selected.Profile));
-            _selected.Path = FilePath = target;
-            StatusMessage = $"Perfil {_selected.Name} importado.";
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            StatusMessage = string.Format(Localizer.T("Profile loaded, but not copied to the library: {0}"), ex.Message);
-        }
-    }
-
-    private void OpenProfilesFolder()
-    {
-        if (_directory is null)
-            return;
-
-        try
-        {
-            Directory.CreateDirectory(_directory);
-            Process.Start(new ProcessStartInfo(_directory) { UseShellExecute = true });
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
-        {
-            StatusMessage = ex.Message;
-        }
-    }
-
-    private void LoadLibrary(ProfileOffice? office)
-    {
-        foreach (var (key, profile) in BuiltInProfiles.Create(office))
-            Upsert(key, profile, _directory is null ? "" : Path.Combine(_directory, key + ".json"));
-
-        if (_directory is null || !Directory.Exists(_directory))
-            return;
-
-        foreach (var path in Directory.EnumerateFiles(_directory, "*.json").Order(StringComparer.OrdinalIgnoreCase))
-        {
-            try
+            if (e.PropertyName is nameof(UnattendViewModel.IsXmlValid) or "" or null)
             {
-                if (new FileInfo(path).Length <= MaxProfileBytes
-                    && ProvisioningProfileCodec.Parse(File.ReadAllText(path)).Value is { } profile)
-                    Upsert(Path.GetFileNameWithoutExtension(path), profile, path);
+                OnPropertyChanged(nameof(Readiness));
+                OnPropertyChanged(nameof(IsReady));
+                OnPropertyChanged(nameof(ReadyTitle));
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // Um arquivo ilegível não esconde os demais.
-            }
-        }
+        };
+        _sync = sync;
+        _wallpapers = wallpapers;
+        _log = log ?? ProvisioningLog.Default;
+        _apply = apply ?? throw new ArgumentNullException(nameof(apply));
+        _gitHub = gitHub ?? throw new ArgumentNullException(nameof(gitHub));
+        _library = new ProvisioningLibrary(profilesDirectory);
+        Title = Localizer.T("Provisioning");
+        SearchPlaceholder = Localizer.T("Search profiles, settings and packages");
+
+        Profiles = new(_library.Entries);
+        _selectedProfile = Profiles[0];
+        if (_library.Unreadable > 0)
+            StatusMessage = string.Format(Localizer.T("{0} file(s) in the profiles folder could not be read and were left untouched."), _library.Unreadable);
+        Show();
+        ShowHistory();
+        BuildSteps();
     }
 
-    private ProfileEntry Upsert(string key, ProvisioningProfile profile, string path)
-    {
-        var entry = _profiles.Find(item => item.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
-        if (entry is null)
-        {
-            _profiles.Add(entry = new ProfileEntry(key, profile, path));
-        }
-        else
-        {
-            entry.Profile = profile;
-            entry.Path = path;
-        }
+    /// <summary>
+    /// O <c>UnattendPlan</c> da Etapa Instalação. Continua sendo o backend <c>Provisioning.Unattend</c>: a página só o
+    /// hospeda e o exporta junto com o perfil.
+    /// </summary>
+    public UnattendViewModel Unattend { get; }
 
-        return entry;
+    /// <summary>Confirmação antes de alterar o sistema ou publicar: título, texto e rótulo.</summary>
+    public Func<string, string, string, Task<bool>>? Confirm { get; set; }
+
+    /// <summary>Pede um texto: título, rótulo e valor inicial; <c>null</c> se cancelar.</summary>
+    public Func<string, string, string, Task<string?>>? Prompt { get; set; }
+
+    /// <summary>Seletor de arquivo para abrir, com os padrões aceitos.</summary>
+    public Func<string[], Task<string?>>? PickOpen { get; set; }
+
+    /// <summary>Seletor de arquivo para gravar, com o nome sugerido.</summary>
+    public Func<string, Task<string?>>? PickSave { get; set; }
+
+    /// <summary>Seletor de pasta para exportação de mídia zero-touch.</summary>
+    public Func<Task<string?>>? PickFolder { get; set; }
+
+    public Func<string, Task>? CopyText { get; set; }
+
+    public ObservableCollection<ProfileEntry> Profiles { get; }
+
+    public ObservableCollection<ProfileCard> Cards { get; } = [];
+
+    [ObservableProperty] private ProfileEntry _selectedProfile;
+
+
+    partial void OnSelectedProfileChanged(ProfileEntry value)
+    {
+        // O ComboBox passa por null quando a coleção muda.
+        if (value is not null && !_showing)
+            Show();
     }
 
-    private static bool IsEditable(ProfileEntry entry) =>
-        entry.Key == BuiltInProfiles.Office || entry.Profile.Office is not null;
+    // ---- Resumo ----
 
-    private ExtensionItemViewModel Card(ProfileEntry entry)
+    /// <summary>Estado da nuvem privada no selo do cabeçalho; sem a sincronização ligada o perfil é só local.</summary>
+    public string SyncText => _sync?.State switch
     {
-        if (!_cards.TryGetValue(entry, out var card))
-        {
-            var icon = IsEditable(entry) ? "icon:profile.office"
-                : entry.Profile.Tweaks is { Count: > 0 } ? "icon:profile.laptop"
-                : "icon:profile.checklist";
-            _cards[entry] = card = new ExtensionItemViewModel
-            {
-                Source = entry,
-                Icon = icon,
-                ItemActionCommand = _cardAction,
-                ActionLabel = IsEditable(entry) ? "Editar" : "Aplicar",
-                ActionIcon = (IsEditable(entry) ? "icon:action.edit" : "icon:action.open-external"),
-            };
-        }
-
-        card.Title = entry.Name;
-        card.Subtitle = Describe(entry);
-        (card.StatusText, card.StatusTone) = Badge(entry);
-        return card;
-    }
-
-    private (string Text, StatusBadgeSeverity Tone) Badge(ProfileEntry entry) => entry switch
-    {
-        _ when entry == _selected => ("Selecionado", StatusBadgeSeverity.Info),
-        _ when entry.Profile.Office is not null => ("Pronto", StatusBadgeSeverity.Success),
-        { Key: BuiltInProfiles.Office } => ("Pendente", StatusBadgeSeverity.Warning),
-        { Key: BuiltInProfiles.Essentials } => (Localizer.T("Default"), StatusBadgeSeverity.Info),
-        _ => ("", StatusBadgeSeverity.Info),
+        null or CloudSyncState.Disabled => Localizer.T("Local profile"),
+        CloudSyncState.Synced => Localizer.T("Synced"),
+        CloudSyncState.Syncing => Localizer.T("Syncing…"),
+        CloudSyncState.PendingOffline => Localizer.T("Waiting for connection"),
+        CloudSyncState.Error => Localizer.T("Sync error"),
+        _ => Localizer.T("Waiting to sync"),
     };
 
-    private static string Describe(ProfileEntry entry)
+    public StatusBadgeSeverity SyncTone => _sync?.State switch
     {
-        var profile = entry.Profile;
-        var packages = profile.Packages ?? [];
-        var modules = packages.Count(package => package.Provider is "pwsh" or "winps");
-        var apps = packages.Count - modules;
-        var first = apps == 1 ? "1 pacote" : $"{apps} pacotes";
-        if (profile.Tweaks is { Count: > 0 })
-            first += $" ({string.Join(", ", packages.Take(4).Select(package => package.Id == "7zip.7zip" ? "7-Zip" : package.Id.Split('.')[^1]))})";
+        CloudSyncState.Synced => StatusBadgeSeverity.Success,
+        CloudSyncState.Syncing => StatusBadgeSeverity.Info,
+        CloudSyncState.Error => StatusBadgeSeverity.Error,
+        CloudSyncState.PendingOffline => StatusBadgeSeverity.Warning,
+        _ => StatusBadgeSeverity.Info,
+    };
 
-        var parts = new List<string> { first };
-        if (modules > 0)
-            parts.Add(modules == 1 ? Localizer.T("1 PowerShell module") : string.Format(Localizer.T("{0} PowerShell modules"), modules));
-        if (profile.Tweaks is { Count: > 0 } tweaks)
-            parts.Add(tweaks.Count == 1 ? Localizer.T("1 Windows tweak") : string.Format(Localizer.T("{0} Windows tweaks"), tweaks.Count));
+    public string SummaryAppearance => DescribeAppearance(SelectedProfile.Profile);
 
-        if (profile.Office is not null)
-            parts.Add(Localizer.T("Office linked"));
-        else if (entry.Key == BuiltInProfiles.Office)
-            parts.Add(Localizer.T("Office not linked yet"));
-        else if (profile.Tweaks is not { Count: > 0 })
-            parts.Add(profile.IsEmpty ? Localizer.T("Empty") : Localizer.T("Ready to apply"));
+    public string SummaryPackages => string.Format(
+        Localizer.T(SelectedProfile.Profile.Software.Office is null ? "{0} apps" : "{0} apps + Office"),
+        SelectedProfile.Profile.Software.Packages.Count);
 
-        return string.Join(" • ", parts);
+    /// <summary>Quantos ajustes de sistema o perfil realmente altera.</summary>
+    public string SummarySystem => string.Format(Localizer.T("{0} active settings"), CountSystemSettings(SelectedProfile.Profile.System));
+
+    internal static int CountSystemSettings(SystemSection system)
+    {
+        var explorer = system.Explorer;
+        var count = explorer is null ? 0 : new[] { explorer.ShowFileExtensions, explorer.ShowHiddenFiles, explorer.OpenExplorerToThisPc }.Count(v => v == true);
+        count += new object?[] { system.PowerPlan, system.Dns, system.LongPaths, system.PowerShellExecutionPolicy, system.Terminal }.Count(v => v is not null);
+        return count + (system.EnvironmentVariables?.Count > 0 ? 1 : 0) + (system.FileAssociations?.Count > 0 ? 1 : 0)
+            + (system.NetworkDrives?.Count > 0 ? 1 : 0);
     }
 
-    private void Publish()
+    /// <summary>O arquivo do perfil: é ele que o FirstLogon entrega ao <c>winprovision apply</c>.</summary>
+    public string ProfileSourceArgument => SelectedProfile.Path;
+
+    public string FirstLogonCommand => $"winprovision apply \"{ProfileSourceArgument}\"";
+
+    private static string DescribeAppearance(ProvisioningProfile profile)
     {
-        SetItems(
-        [
-            .. _profiles.Select(Card),
-            .. Packages.Select(row => new ExtensionItemViewModel
-            {
-                Source = row,
-                Icon = "icon:object.package",
-                Title = row.Id,
-                Subtitle = string.Format(Localizer.T("Version: {0} · Scope: {1}"), row.Version, row.Scope),
-                StatusText = row.Provider,
-                ActionLabel = "Remover",
-                ItemActionCommand = _removeItem,
-            }),
-            .. _history.Select(run => new ExtensionItemViewModel
-            {
-                Source = run,
-                Icon = "icon:object.history",
-                Title = run.Profile,
-                Subtitle = $"{run.When} • {run.Result}",
-            }),
-        ]);
-        OnPropertyChanged(nameof(Header));
-        OnPropertyChanged(nameof(IsHistoryEmpty));
+        var parts = new List<string>();
+        if (profile.Appearance.Wallpaper is { Mode: not WallpaperMode.None })
+            parts.Add(Localizer.T("Wallpaper"));
+        parts.Add(profile.Appearance.Theme?.AppsMode switch
+        {
+            ThemeMode.Dark => Localizer.T("Dark theme"),
+            ThemeMode.Light => Localizer.T("Light theme"),
+            _ => Localizer.T("Theme unchanged"),
+        });
+        return string.Join(" + ", parts);
     }
 
-    private string? HistoryPath => _directory is null ? null : Path.Combine(_directory, "history.log");
-
-    private void LoadHistory()
+    private void RefreshSummary()
     {
-        if (HistoryPath is not { } path || !File.Exists(path))
-            return;
-
-        try
-        {
-            foreach (var line in File.ReadLines(path).Take(MaxHistory))
-            {
-                if (line.Split('\t') is [var when, var profile, var result])
-                    _history.Add(new ProfileRun(when, profile, result));
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            StatusMessage = ex.Message;
-        }
+        OnPropertyChanged(nameof(SyncText));
+        OnPropertyChanged(nameof(SyncTone));
+        OnPropertyChanged(nameof(SummaryAppearance));
+        OnPropertyChanged(nameof(SummaryPackages));
+        OnPropertyChanged(nameof(SummarySystem));
+        RaiseSystemSummary();
+        OnPropertyChanged(nameof(Readiness));
+        OnPropertyChanged(nameof(IsReady));
+        OnPropertyChanged(nameof(ReadyTitle));
+        OnPropertyChanged(nameof(FirstLogonCommand));
+        BuildCards();
     }
 
-    private void Record(string result)
+    private void BuildCards()
     {
-        static string Clean(string text) => text.ReplaceLineEndings(" ").Replace('\t', ' ');
-
-        _history.Insert(0, new ProfileRun(
-            DateTime.Now.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture),
-            Clean(_selected?.Name ?? "Perfil"),
-            Clean(result)));
-        if (_history.Count > MaxHistory)
-            _history.RemoveAt(MaxHistory);
-        Publish();
-
-        if (HistoryPath is not { } path)
-            return;
-
-        try
+        Cards.Clear();
+        foreach (var entry in Profiles.Where(e => e.Name.Contains(_search, StringComparison.CurrentCultureIgnoreCase)))
         {
-            Directory.CreateDirectory(_directory!);
-            File.WriteAllLines(path, _history.Select(run => $"{run.When}\t{run.Profile}\t{run.Result}"));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            StatusMessage = string.Format(Localizer.T("{0} The history was not saved: {1}"), result, ex.Message);
+            var selected = entry == SelectedProfile;
+            var target = entry;
+            Cards.Add(new(entry, entry.Name, DescribeChips(entry.Profile), entry.IsDefault, selected,
+                selected ? Localizer.T("Selected") : Localizer.T("Select"),
+                new RelayCommand(() => SelectedProfile = target),
+                new AsyncRelayCommand(async () =>
+                {
+                    SelectedProfile = target;
+                    await RenameAsync();
+                })));
         }
     }
 
-    public ObservableCollection<ProfilePackageRow> Packages { get; }
-
-    public IAsyncRelayCommand LoadCommand { get; }
-
-    public IAsyncRelayCommand SaveCommand { get; }
-
-    public IRelayCommand ValidateCommand { get; }
-
-    public IRelayCommand AddPackageCommand { get; }
-
-    public IAsyncRelayCommand RunCommand { get; }
-
-    [ObservableProperty]
-    private string _filePath = string.Empty;
-
-    /// <summary>JSON do perfil. Editar o texto não muda o perfil até "Validar", "Salvar" ou "Executar".</summary>
-    [ObservableProperty]
-    private string _profileText = string.Empty;
-
-    [ObservableProperty]
-    private string _summary = string.Empty;
-
-    [ObservableProperty]
-    private string _newProvider = "winget";
-
-    [ObservableProperty]
-    private string _newId = string.Empty;
-
-    [ObservableProperty]
-    private string _newVersion = string.Empty;
-
-    [ObservableProperty]
-    private string _newScope = "Default";
-
-    protected override void OnBusyChanged(bool value)
+    /// <summary>Resumo do perfil em marcas curtas: tema, quantidade de aplicativos, Office e papel de parede.</summary>
+    private static List<string> DescribeChips(ProvisioningProfile profile)
     {
-        RunCommand.NotifyCanExecuteChanged();
+        var chips = new List<string>();
+        switch (profile.Appearance.Theme?.AppsMode)
+        {
+            case ThemeMode.Dark: chips.Add(Localizer.T("Dark theme")); break;
+            case ThemeMode.Light: chips.Add(Localizer.T("Light theme")); break;
+        }
+
+        chips.Add(string.Format(Localizer.T("{0} apps"), profile.Software.Packages.Count));
+        if (profile.Software.Office is not null)
+            chips.Add(Localizer.T("Office"));
+        if (profile.Appearance.Wallpaper is { Mode: not WallpaperMode.None })
+            chips.Add(Localizer.T("Wallpaper"));
+        return chips;
     }
 
-    /// <summary>Perfil atual, já validado. <c>null</c> só antes da primeira carga.</summary>
-    public ProvisioningProfile? CurrentProfile => _current;
-
-    /// <summary>Lê um perfil do disco (até <see cref="MaxProfileBytes"/>) e o carrega na tela.</summary>
-    public async Task LoadAsync(string path, CancellationToken cancellationToken = default)
+    protected override void OnQueryChanged(string query)
     {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
-        {
-            StatusMessage = Localizer.T("Profile file not found.");
-            return;
-        }
-
-        if (new FileInfo(path).Length > MaxProfileBytes)
-        {
-            StatusMessage = Localizer.T("Profile larger than 1 MB; it will not be loaded.");
-            return;
-        }
-
-        var text = await File.ReadAllTextAsync(path, cancellationToken);
-        var parsed = ProvisioningProfileCodec.Parse(text);
-        if (!parsed.IsSuccess || parsed.Value is null)
-        {
-            ProfileText = text;
-            StatusMessage = parsed.Message ?? Localizer.T("Invalid profile.");
-            return;
-        }
-
-        Select(Upsert(Path.GetFileNameWithoutExtension(path), parsed.Value, path));
-        StatusMessage = string.Format(Localizer.T("Profile loaded from {0}."), path);
+        _search = query;
+        BuildCards();
+        ShowApps();
     }
 
-    /// <summary>Grava o perfil validado. Se o texto editado for inválido, nada é gravado.</summary>
-    public async Task SaveAsync(string path, CancellationToken cancellationToken = default)
+    /// <summary>Recarrega todas as abas a partir do perfil selecionado.</summary>
+    private void Show()
     {
-        if (!ParseText() || _current is null)
-            return;
-
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            StatusMessage = Localizer.T("Enter the path to save the profile.");
-            return;
-        }
-
-        if (_directory is not null && Path.GetDirectoryName(path.Trim()) == _directory)
-            Directory.CreateDirectory(_directory);
-        await File.WriteAllTextAsync(path.Trim(), ProvisioningProfileCodec.Serialize(_current), cancellationToken);
-        FilePath = path.Trim();
-        StatusMessage = string.Format(Localizer.T("Profile saved to {0}."), FilePath);
+        ShowAppearance();
+        ShowApps();
+        ShowGeneral();
+        RaiseOffice();
+        RefreshSummary();
     }
 
-    /// <summary>Valida o JSON digitado e atualiza a lista e o resumo. Devolve <c>false</c> com a mensagem de erro.</summary>
-    public bool ParseText()
+    partial void ShowAppearance();
+
+    partial void ShowApps();
+
+    partial void ShowGeneral();
+
+    partial void ShowHistory();
+
+    /// <summary>Grava a edição; um perfil que o backend recusaria não vai para o disco.</summary>
+    private bool Persist()
     {
-        var parsed = ProvisioningProfileCodec.Parse(ProfileText);
-        if (!parsed.IsSuccess || parsed.Value is null)
+        var profile = SelectedProfile.Profile;
+        var errors = ProvisioningProfileValidator.Validate(profile);
+        if (errors.Count > 0)
         {
-            StatusMessage = parsed.Message ?? Localizer.T("Invalid profile.");
+            StatusMessage = string.Join(" ", errors);
             return false;
         }
 
-        SetProfile(parsed.Value);
-        StatusMessage = Localizer.T("Valid profile.");
+        profile.Metadata ??= new ProfileMetadata { Name = SelectedProfile.Name };
+        if (!Try(() => _library.Save(SelectedProfile)))
+            return false;
+
+        _sync?.NotifyChanged();
         return true;
     }
 
-    /// <summary>Adiciona um pacote (provedor winget, choco ou msstore) ao perfil atual.</summary>
-    public void AddPackage()
+    // ---- Sincronização automática ----
+
+    public bool HasCloudSync => _sync is { State: not CloudSyncState.Disabled };
+
+    public string CloudSyncText => _sync?.State switch
     {
-        if (_current is null || !ParseText() || _current is null)
-            return;
+        CloudSyncState.Synced => Localizer.T("Synced"),
+        CloudSyncState.Syncing => Localizer.T("Syncing…"),
+        CloudSyncState.PendingOffline => Localizer.T("Waiting for connection"),
+        CloudSyncState.Error => Localizer.T("Sync error"),
+        _ => Localizer.T("Waiting to sync"),
+    };
 
-        var provider = NewProvider.Trim().ToLowerInvariant();
-        if (!KnownProfileProviders.Contains(provider))
-        {
-            StatusMessage = Localizer.T("Invalid provider. Use winget, choco or msstore.");
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(NewId))
-        {
-            StatusMessage = Localizer.T("Enter the package identifier.");
-            return;
-        }
-
-        var package = new ProfilePackage(
-            provider,
-            NewId.Trim(),
-            string.IsNullOrWhiteSpace(NewVersion) ? null : NewVersion.Trim(),
-            string.IsNullOrWhiteSpace(NewScope) ? null : NewScope.Trim());
-
-        var list = new List<ProfilePackage>(_current.Packages ?? []) { package };
-        ApplyChange(_current with { Packages = list }, $"Pacote {package.Id} adicionado.");
-        NewId = string.Empty;
-        NewVersion = string.Empty;
+    public void RefreshCloudSync()
+    {
+        OnPropertyChanged(nameof(HasCloudSync));
+        OnPropertyChanged(nameof(CloudSyncText));
+        OnPropertyChanged(nameof(SyncText));
+        OnPropertyChanged(nameof(SyncTone));
+        OnPropertyChanged(nameof(CloudSyncReady));
+        OnPropertyChanged(nameof(Readiness));
+        OnPropertyChanged(nameof(IsReady));
+        OnPropertyChanged(nameof(ReadyTitle));
     }
 
-    /// <summary>Remove o pacote da linha pelo índice atual da lista.</summary>
-    public void RemovePackage(ProfilePackageRow? row)
-    {
-        if (_current is null || row is null || _current.Packages is null || row.Index < 0 || row.Index >= _current.Packages.Count)
-            return;
+    /// <summary>Verdadeiro quando a nuvem está em dia; sem sincronização ligada não há o que esperar.</summary>
+    public bool CloudSyncReady => _sync is null or { State: CloudSyncState.Synced or CloudSyncState.Disabled };
 
-        var list = new List<ProfilePackage>(_current.Packages);
-        var removed = list[row.Index];
-        list.RemoveAt(row.Index);
-        ApplyChange(_current with { Packages = list }, $"Pacote {removed.Id} removido.");
+    [RelayCommand]
+    private async Task SyncNowAsync()
+    {
+        // Fora da thread da interface: ler e calcular hashes não trava a janela.
+        if (_sync is not null)
+            await Task.Run(() => _sync.SyncNowAsync());
     }
 
-    /// <summary>Executa o perfil validado na fase interativa. Não executa perfil vazio.</summary>
-    public async Task RunAsync(CancellationToken cancellationToken = default)
+    /// <summary>Relê a pasta depois que a sincronização trouxe ou removeu perfis.</summary>
+    public void ReloadLibrary()
     {
-        if (!ParseText() || _current is null)
-            return;
-
-        if (_current.IsEmpty)
+        if (IsBusy)
         {
-            StatusMessage = Localizer.T("The profile is empty: nothing to run.");
+            _reloadPending = true;
             return;
         }
 
+        var key = SelectedProfile.Key;
+        _library = new ProvisioningLibrary(_library.Directory);
+        _showing = true;
+        Profiles.Clear();
+        foreach (var entry in _library.Entries)
+            Profiles.Add(entry);
+        SelectedProfile = _library.Find(key) ?? Profiles[0];
+        _showing = false;
+        Show();
+    }
+
+    private void Edited()
+    {
+        Persist();
+        RefreshSummary();
+    }
+
+    private bool Try(Action action)
+    {
+        try
+        {
+            action();
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.Write($"gravação falhou em '{ex.Data[ProvisioningLibrary.PathDataKey] ?? _library.Directory}': {ex.GetType().Name}: {ex.Message}");
+            StatusMessage = string.Format(Localizer.T("Could not save: {0}"), ex.Message);
+            return false;
+        }
+    }
+
+    // ---- Perfis ----
+
+    private void AddAndSelect(ProfileEntry entry)
+    {
+        Profiles.Add(entry);
+        SelectedProfile = entry;
+        Persist();
+        RefreshSummary();
+    }
+
+    [RelayCommand]
+    private async Task NewProfileAsync()
+    {
+        if (IsBusy || Prompt is null
+            || await Prompt(Localizer.T("New profile"), Localizer.T("Profile name"), "") is not { } name
+            || string.IsNullOrWhiteSpace(name))
+            return;
+
+        AddAndSelect(_library.Add(_library.UniqueKey(name), ProvisioningLibrary.NewProfile(name.Trim())));
+    }
+
+    private async Task RenameAsync()
+    {
+        if (IsBusy || Prompt is null
+            || await Prompt(Localizer.T("Edit profile"), Localizer.T("Profile name"), SelectedProfile.Name) is not { } name
+            || string.IsNullOrWhiteSpace(name))
+            return;
+
+        var entry = SelectedProfile;
+        (entry.Profile.Metadata ??= new()).Name = name.Trim();
+        Edited();
+        // Força o ComboBox a reler o nome.
+        var index = Profiles.IndexOf(entry);
+        _showing = true;
+        Profiles.RemoveAt(index);
+        Profiles.Insert(index, entry);
+        SelectedProfile = entry;
+        _showing = false;
+        RefreshSummary();
+    }
+
+    [RelayCommand]
+    private async Task ImportJsonAsync()
+    {
+        if (IsBusy || PickOpen is null || await PickOpen(["*.json"]) is not { Length: > 0 } path)
+            return;
+
+        await ImportFileAsync(path);
+    }
+
+    public async Task ImportFileAsync(string path)
+    {
+        var loaded = await new LocalProfileSource(path).LoadAsync();
+        if (!loaded.IsSuccess || loaded.Value is null)
+        {
+            StatusMessage = loaded.Message ?? Localizer.T("Invalid profile.");
+            return;
+        }
+
+        var profile = loaded.Value.Profile;
+        var name = profile.Metadata?.Name ?? Path.GetFileNameWithoutExtension(path);
+        (profile.Metadata ??= new()).Name = name;
+        var entry = _library.Add(_library.UniqueKey(name), profile);
+
+        // As imagens vêm junto, para o perfil continuar funcionando sem a origem.
+        var items = profile.Appearance.Wallpaper?.Items ?? [];
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (items[i].RelativePath is null)
+                continue;
+            var file = await loaded.Value.Assets.GetFileAsync(items[i]);
+            if (!file.IsSuccess || !Try(() => items[i] = Keep(items[i], _library.ImportImage(entry, file.Value!))))
+                StatusMessage = file.Message ?? StatusMessage;
+        }
+
+        AddAndSelect(entry);
+        StatusMessage = string.Format(Localizer.T("Profile {0} imported."), name);
+
+        static WallpaperItem Keep(WallpaperItem old, WallpaperItem copy)
+        {
+            copy.FileName = old.FileName;
+            copy.Sha256 = old.Sha256;
+            copy.RemoteRef = old.RemoteRef;
+            return copy;
+        }
+    }
+
+    // ---- FirstLogon ----
+
+    [RelayCommand]
+    private async Task CopyFirstLogonAsync()
+    {
+        // O comando aponta para o arquivo: ele precisa existir.
+        if (CopyText is null || !Persist())
+            return;
+
+        await CopyText(FirstLogonCommand);
+        StatusMessage = Localizer.T("Command copied.");
+    }
+
+    /// <summary>
+    /// Exporta o autounattend.xml já com o FirstLogon do WinProvision apontando para este perfil: o usuário não precisa
+    /// "enviar" nada de outra tela.
+    /// </summary>
+    [RelayCommand]
+    private async Task ExportAutounattendAsync()
+    {
+        if (IsBusy || !Persist())
+            return;
+
+        Unattend.UseWinProvisionProfile(ProfileSourceArgument);
+        await Unattend.DownloadCommand.ExecuteAsync(null);
+        StatusMessage = Unattend.StatusMessage;
+    }
+
+    /// <summary>Gera o <c>unattend.iso</c> com o mesmo arquivo de resposta.</summary>
+    [RelayCommand]
+    private async Task GenerateIsoAsync()
+    {
+        if (IsBusy || !Persist())
+            return;
+
+        Unattend.UseWinProvisionProfile(ProfileSourceArgument);
+        await Unattend.CreateIsoCommand.ExecuteAsync(null);
+        StatusMessage = Unattend.StatusMessage;
+    }
+
+    [RelayCommand]
+    private async Task ExportJsonAsync()
+    {
+        if (PickSave is null || await PickSave(SelectedProfile.Key + ".json") is not { Length: > 0 } target || !Persist())
+            return;
+
+        var folder = Path.GetDirectoryName(target)!;
+        if (Try(() =>
+            {
+                foreach (var item in SelectedProfile.Profile.Appearance.Wallpaper?.Items ?? [])
+                {
+                    if (item.RelativePath is not { } relative || !ProvisioningProfileValidator.IsSafeRelativePath(relative))
+                        continue;
+                    var copy = Path.GetFullPath(relative, folder);
+                    Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+                    var source = Path.GetFullPath(relative, _library.Directory);
+                    if (!source.Equals(copy, StringComparison.OrdinalIgnoreCase))
+                        File.Copy(source, copy, overwrite: true);
+                }
+
+                File.WriteAllText(target, ProvisioningProfileSerializer.Serialize(SelectedProfile.Profile));
+            }))
+            StatusMessage = string.Format(Localizer.T("Profile saved to {0}."), target);
+    }
+
+    /// <summary>Prepara uma pasta/pendrive zero-touch completo com XML, perfil, assets, manifesto SHA-256 e MSI (se disponível).</summary>
+    [RelayCommand]
+    private async Task ExportBundleAsync()
+    {
+        if (IsBusy || PickFolder is null || !Persist() || await PickFolder() is not { Length: > 0 } target)
+            return;
+
+        Try(() =>
+        {
+            var profile = SelectedProfile.Profile;
+            var profileBytes = System.Text.Encoding.UTF8.GetBytes(ProvisioningProfileSerializer.Serialize(profile));
+            var assets = new List<WinProvision.Providers.Provisioning.Unattend.UnattendBundleAsset>();
+
+            foreach (var item in profile.Appearance.Wallpaper?.Items ?? [])
+            {
+                if (item.RelativePath is { } rel && ProvisioningProfileValidator.IsSafeRelativePath(rel))
+                {
+                    var source = Path.GetFullPath(rel, _library.Directory);
+                    if (File.Exists(source))
+                        assets.Add(new(source, rel));
+                }
+            }
+
+            if (profile.Software.Office?.ConfigurationFile?.RelativePath is { } officeRel
+                && ProvisioningProfileValidator.IsSafeRelativePath(officeRel))
+            {
+                var source = Path.GetFullPath(officeRel, _library.Directory);
+                if (File.Exists(source))
+                    assets.Add(new(source, officeRel));
+            }
+
+            string? msiPath = null;
+            if (Directory.Exists(AppContext.BaseDirectory))
+                msiPath = Directory.EnumerateFiles(AppContext.BaseDirectory, "WinProvision.Store-*.msi").FirstOrDefault();
+
+            var result = WinProvision.Providers.Provisioning.Unattend.UnattendMediaBundleBuilder.Export(
+                new WinProvision.Providers.Provisioning.Unattend.UnattendMediaBundleOptions
+                {
+                    Plan = Unattend.Plan,
+                    TargetDirectory = target,
+                    ProfileJsonBytes = profileBytes,
+                    ProfileAssets = assets,
+                    MsiPath = msiPath,
+                });
+
+            StatusMessage = string.Format(Localizer.T("Zero-touch media ready in {0} ({1} files)."), result.TargetDirectory, result.Files.Count);
+        });
+    }
+
+    // ---- Aplicação ----
+
+    [RelayCommand]
+    private async Task ApplyAsync()
+    {
+        var entry = SelectedProfile;
+        if (IsBusy || Confirm is null || !Persist()
+            || !await Confirm(Localizer.T("Apply to this PC"),
+                string.Format(Localizer.T("The profile {0} will be applied now and may change programs, settings and Windows. Continue?"), "\"" + entry.Name + "\""),
+                Localizer.T("Apply to this PC")))
+            return;
+
+        await BusyAsync(async () =>
+        {
+            var loaded = await new LocalProfileSource(entry.Path, new GitHubProfileSource("", _gitHub)).LoadAsync();
+            if (!loaded.IsSuccess || loaded.Value is null)
+            {
+                StatusMessage = loaded.Message ?? Localizer.T("Invalid profile.");
+                return;
+            }
+
+            StatusMessage = Localizer.T("Running the profile...");
+            var progress = new Progress<OperationProgress>(p =>
+            {
+                if (IsBusy && p.Message is { Length: > 0 } message)
+                    StatusMessage = message;
+            });
+            var report = await _apply(loaded.Value, progress, CancellationToken.None);
+            var failed = report.Steps.Where(step => step.Status == ProvisioningStepStatus.Failed).ToList();
+            StatusMessage = failed.Count == 0
+                ? Localizer.T("Profile ran successfully.")
+                : string.Format(Localizer.T("Profile applied with {0} failure(s): {1}"), failed.Count, failed[0].Message);
+        });
+        ShowHistory();
+    }
+
+    private async Task BusyAsync(Func<Task> action)
+    {
         IsBusy = true;
         try
         {
-            StatusMessage = Localizer.T("Running the profile...");
-            var result = await _runner(_current, ExecutionPhase.Interactive, cancellationToken);
-            var message = result.IsSuccess
-                ? Localizer.T("Profile ran successfully.")
-                : result.Message ?? Localizer.T("Failed to run the profile.");
-            StatusMessage = message;
-            Record(message);
+            await action();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or HttpRequestException or OperationCanceledException)
+        {
+            StatusMessage = ex.Message;
         }
         finally
         {
             IsBusy = false;
+            if (_reloadPending)
+            {
+                _reloadPending = false;
+                ReloadLibrary();
+            }
         }
-    }
-
-    private void ApplyChange(ProvisioningProfile profile, string message)
-    {
-        var validation = ProvisioningProfileCodec.Validate(profile);
-        if (!validation.IsSuccess)
-        {
-            StatusMessage = validation.Message ?? Localizer.T("Invalid change.");
-            return;
-        }
-
-        SetProfile(profile);
-        StatusMessage = message;
-    }
-
-    private void SetProfile(ProvisioningProfile profile)
-    {
-        _current = profile;
-        ProfileText = ProvisioningProfileCodec.Serialize(profile);
-        SaveCommand.NotifyCanExecuteChanged();
-
-        Packages.Clear();
-        var index = 0;
-        foreach (var package in profile.Packages ?? [])
-        {
-            Packages.Add(new ProfilePackageRow(
-                index++,
-                package.Provider,
-                package.Id,
-                package.Version ?? Localizer.T("latest"),
-                package.Scope ?? "Default",
-                RemovePackage));
-        }
-
-        var tweaks = profile.Tweaks?.Count ?? 0;
-        var appx = profile.AppxCleanup?.Packages.Count ?? 0;
-        var office = profile.Office is null ? Localizer.T("no") : Localizer.T("yes");
-        Summary = string.Format(Localizer.T("{0} package(s) · {1} tweak(s) · Appx removal: {2} · Office: {3}"), Packages.Count, tweaks, appx, office);
-        if (_selected is not null)
-            _selected.Profile = profile;
-        Publish();
     }
 }
