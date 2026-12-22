@@ -53,19 +53,19 @@
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>13</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:set /p ^"CHOICE=Enter index of the image you want to install: ^" ^|^| goto :choice&amp;echo:dism.exe /Get-WimInfo /WimFile:^"^%IMAGE_FILE^%^" /Index:^%CHOICE^% ^&gt;nul ^|^| goto :choice&amp;echo:set ^"IMG_PARAM=/Index:^%CHOICE^%^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:set /p ^"CHOICE=Enter index of the image you want to install: ^" ^|^| goto :choice&amp;echo:set CHOICE^&gt;X:\answer.txt&amp;echo:findstr.exe /r /x ^"CHOICE=[0-9][0-9]*^" X:\answer.txt ^&gt;nul ^|^| goto :choice)</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>14</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo::image_selected&amp;echo:call :print ^"[3/6] Preparing the target disk^"&amp;echo:for ^%^%f in (^"^%XML_FILE^%^"^) do set ^"MEDIA_XML=^%^%~df^"&amp;echo:for ^%^%f in (^"^%IMAGE_FILE^%^"^) do set ^"MEDIA_IMAGE=^%^%~df^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:dism.exe /Get-WimInfo /WimFile:^"^%IMAGE_FILE^%^" /Index:^%CHOICE^% ^&gt;nul ^|^| goto :choice&amp;echo:set ^"IMG_PARAM=/Index:^%CHOICE^%^"&amp;echo::image_selected&amp;echo:call :print ^"[3/6] Preparing the target disk^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>15</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:^&gt;X:\check.txt (&amp;echo:echo:SELECT DISK=0&amp;echo:echo:DETAIL DISK&amp;echo:echo:LIST PARTITION&amp;echo:^)&amp;echo:call :print ^"Inspecting target disk^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:for ^%^%f in (^"^%XML_FILE^%^"^) do set ^"MEDIA_XML=^%^%~df^"&amp;echo:for ^%^%f in (^"^%IMAGE_FILE^%^"^) do set ^"MEDIA_IMAGE=^%^%~df^"&amp;echo:^&gt;X:\check.txt (&amp;echo:echo:SELECT DISK=0&amp;echo:echo:DETAIL DISK&amp;echo:echo:LIST PARTITION)</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>16</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:diskpart.exe /s X:\check.txt ^&gt;X:\check.out ^|^| call :fail ^"Could not inspect disk 0.^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:^)&amp;echo:call :print ^"Inspecting target disk^"&amp;echo:diskpart.exe /s X:\check.txt ^&gt;X:\check.out ^|^| call :fail ^"Could not inspect disk 0.^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>17</Order>

@@ -61,14 +61,12 @@ internal static class UnattendPeDiskStage
         {
             s.Block(FindMediaDrives);
             s.Embed(@"X:\list.txt", ["LIST DISK"], escape: false);
-            s.Block($"""
+            s.Block("""
                 :select_disk
                 call :print "Choose the disk where Windows will be installed"
                 diskpart.exe /s X:\list.txt || call :fail "Could not list the disks."
-                set "TARGET_DISK="
-                set /p "TARGET_DISK=Disk number: " || goto :select_disk
-                echo:%TARGET_DISK%| findstr.exe /r /x "[0-9][0-9]*" >nul || goto :select_disk
                 """);
+            s.Ask("TARGET_DISK", "Disk number: ", "[0-9][0-9]*", ":select_disk");
             s.Embed(CheckScriptPath, BuildCheckDiskScript(target), escape: false);
             s.Block($"""
                 set "DISK_PROBLEM="
@@ -80,9 +78,9 @@ internal static class UnattendPeDiskStage
             s.Block($"""
                 if defined DISK_PROBLEM goto :disk_rejected
                 type {CheckOutputPath}
-                set "CONFIRM="
-                set /p "CONFIRM=Everything on disk %TARGET_DISK% will be erased. Type ERASE to continue: " || goto :select_disk
-                if /i not "%CONFIRM%" == "ERASE" goto :select_disk
+                """);
+            s.Ask("CONFIRM", "Everything on disk %TARGET_DISK% will be erased. Type ERASE to continue: ", "ERASE", ":select_disk", ignoreCase: true);
+            s.Block("""
                 goto :disk_selected
                 :disk_rejected
                 call :print "Disk %TARGET_DISK% %DISK_PROBLEM%."

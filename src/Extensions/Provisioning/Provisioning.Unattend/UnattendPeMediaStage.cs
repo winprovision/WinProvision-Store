@@ -100,8 +100,9 @@ internal static class UnattendPeMediaStage
         s.Block("""
             dism.exe /Get-WimInfo /WimFile:"%IMAGE_FILE%" || call :fail "Could not read the Windows image."
             :choice
-            set "CHOICE="
-            set /p "CHOICE=Enter index of the image you want to install: " || goto :choice
+            """);
+        s.Ask("CHOICE", "Enter index of the image you want to install: ", "[0-9][0-9]*", ":choice");
+        s.Block("""
             dism.exe /Get-WimInfo /WimFile:"%IMAGE_FILE%" /Index:%CHOICE% >nul || goto :choice
             set "IMG_PARAM=/Index:%CHOICE%"
             """);

@@ -253,7 +253,7 @@ public sealed class WinPeTests
             File.WriteAllText(Path.Combine(folder.FullName, "disk0.txt"), DetailDisk("E", "SATA"));
             File.WriteAllText(Path.Combine(folder.FullName, "disk1.txt"), DetailDisk("F", "USB"));
             File.WriteAllText(Path.Combine(folder.FullName, "disk2.txt"), DetailDisk("C", "NVMe"));
-            File.WriteAllText(Path.Combine(folder.FullName, "answers.txt"), "abc\r\n7\r\n0\r\n1\r\n2\r\nnao\r\n2\r\nerase\r\n");
+            File.WriteAllText(Path.Combine(folder.FullName, "answers.txt"), "abc\r\n\"\r\na&b\r\n   \r\n7\r\n0\r\n1\r\n2\r\n\"&echo HACK\r\n2\r\nerase\r\n");
             File.WriteAllText(Path.Combine(folder.FullName, "diskpart.cmd"), string.Join("\r\n",
                 "@echo off",
                 "if /i \"%~nx1\"==\"list.txt\" exit /b 0",
@@ -278,6 +278,7 @@ public sealed class WinPeTests
             Assert.Contains("Disk 0 holds the installation media.", output, StringComparison.Ordinal);
             Assert.Contains("Disk 1 is removable.", output, StringComparison.Ordinal);
             Assert.Contains("SELECTED=2", output, StringComparison.Ordinal);
+            Assert.DoesNotContain("\nHACK", output, StringComparison.Ordinal);
             Assert.Equal(2, output.Split("Type ERASE to continue").Length - 1);
         }
         finally
