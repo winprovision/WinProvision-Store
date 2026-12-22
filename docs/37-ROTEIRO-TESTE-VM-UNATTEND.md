@@ -1,4 +1,4 @@
-# Roteiro de teste em VM — `pe.cmd` (BLOCO-333 a 343)
+# Roteiro de teste em VM — `pe.cmd` (BLOCO-333 a 345)
 
 Valida no Windows PE real o que os testes automáticos só simulam: `diskpart`, DISM, `bcdboot`, a escolha do disco, as recusas e o prompt de erro.
 
@@ -9,7 +9,7 @@ Usa **VMware Workstation, UEFI**, sem precisar de administrador no PC. Os comand
 | A — instalação em disco vazio | passou (BLOCO-339) |
 | B — disco já usado | passou (BLOCO-341) |
 | C — escolha do disco | instalação completa passou no BLOCO-341; lista, recusa e `Q` passaram no BLOCO-343 (até a confirmação `ERASE`) |
-| D — imagem dividida (`.swm`) | **nunca executado** |
+| D — imagem dividida (`.swm`) | instalação completa passou com o `pe.cmd` do BLOCO-343 (duas partes, nenhum `WARNING`) |
 | E — interface | **nunca executado** |
 | BIOS, TPM/Secure Boot, ISO em outro idioma | **sem roteiro e sem teste** |
 
