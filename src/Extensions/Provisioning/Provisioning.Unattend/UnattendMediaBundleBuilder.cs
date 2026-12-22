@@ -157,6 +157,63 @@ public static class UnattendMediaBundleBuilder
         return new UnattendMediaBundleResult(targetRoot, written, warnings);
     }
 
+    /// <summary>
+    /// Confere uma mídia exportada: arquivos e hashes SHA-256 do manifesto e a presença do <c>pe.cmd</c>
+    /// quando o arquivo de resposta o chama. Não grava nada.
+    /// </summary>
+    public static UnattendValidationResult ValidateDirectory(string directory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        var root = Path.GetFullPath(directory);
+        var manifestPath = Path.Combine(root, WinProvisionFolder, ManifestFileName);
+        if (!File.Exists(manifestPath))
+            return Failure("bundle.manifest", $"'{ManifestFileName}' was not found.");
+
+        UnattendBundleManifest? manifest;
+        try
+        {
+            manifest = JsonSerializer.Deserialize(File.ReadAllBytes(manifestPath), UnattendBundleJsonContext.Default.UnattendBundleManifest);
+        }
+        catch (JsonException)
+        {
+            manifest = null;
+        }
+
+        if (manifest is not { Files: not null, AnswerFile: not null })
+            return Failure("bundle.manifest", $"'{ManifestFileName}' is not a valid manifest.");
+
+        var errors = new List<UnattendIssue>();
+        var prefix = Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar;
+        string? Resolve(string relative)
+        {
+            var full = Path.GetFullPath(Path.Combine(root, relative));
+            return full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? full : null;
+        }
+
+        foreach (var entry in manifest.Files)
+        {
+            if (Resolve(entry.RelativePath) is not { } path)
+                errors.Add(new("bundle.path", $"The manifest points outside the media: '{entry.RelativePath}'."));
+            else if (!File.Exists(path))
+                errors.Add(new("bundle.missingFile", $"Missing file: '{entry.RelativePath}'."));
+            else if (!string.Equals(ComputeSha256(path), entry.Sha256, StringComparison.OrdinalIgnoreCase))
+                errors.Add(new("bundle.hash", $"The file was changed after export: '{entry.RelativePath}'."));
+        }
+
+        var answerFile = Resolve(manifest.AnswerFile);
+        if (answerFile is null || !File.Exists(answerFile))
+            errors.Add(new("bundle.answerFile", $"Missing answer file: '{manifest.AnswerFile}'."));
+        else if (File.ReadAllText(answerFile).Contains($@"%d:\{UnattendIsoWriter.ExternalPeScriptFileName}", StringComparison.OrdinalIgnoreCase)
+            && !File.Exists(Path.Combine(root, UnattendIsoWriter.ExternalPeScriptFileName)))
+        {
+            errors.Add(new("bundle.peScript", $"The answer file calls '{UnattendIsoWriter.ExternalPeScriptFileName}', which is missing."));
+        }
+
+        return new(errors, []);
+
+        static UnattendValidationResult Failure(string code, string message) => new([new(code, message)], []);
+    }
+
     private static List<(string Source, string Destination)> ValidateAssets(string winProvRoot, IReadOnlyList<UnattendBundleAsset> assets)
     {
         var prefix = winProvRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;

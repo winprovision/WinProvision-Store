@@ -17,6 +17,9 @@ public static class UnattendXmlImporter
     private static readonly XNamespace Ns = UnattendXmlBuilder.Ns;
     private static readonly XNamespace Ext = UnattendXmlBuilder.Extensions;
 
+    private static readonly string[] LabConfigChecks =
+        ["BypassTPMCheck", "BypassSecureBootCheck", "BypassRAMCheck", "BypassCPUCheck", "BypassStorageCheck"];
+
     public static UnattendImportResult ImportFile(string path) => Import(ReadFile(path));
 
     public static string ReadFile(string path)
@@ -113,9 +116,13 @@ public static class UnattendXmlImporter
             general = general with { Architecture = parsed };
 
         var international = Component(root, "oobeSystem", "Microsoft-Windows-International-Core");
-        if (international?.Element(Ns + "UILanguage")?.Value is { Length: > 0 } language)
+        var internationalPe = Component(root, "windowsPE", "Microsoft-Windows-International-Core-WinPE");
+        string? Locale(string name) => new[] { international, internationalPe }
+            .Select(c => c?.Element(Ns + name)?.Value)
+            .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+        if (Locale("UILanguage") is { } language)
             general = general with { DisplayLanguage = language };
-        if (international?.Element(Ns + "InputLocale")?.Value is { Length: > 0 } locales)
+        if (Locale("InputLocale") is { } locales)
             general = general with { Keyboards = locales.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) };
 
         var specialize = Component(root, "specialize", "Microsoft-Windows-Shell-Setup");
@@ -125,6 +132,8 @@ public static class UnattendXmlImporter
             general = general with { ComputerName = computer };
 
         var setup = Component(root, "windowsPE", "Microsoft-Windows-Setup");
+        if (setup?.Element(Ns + "UseConfigurationSet")?.Value is { } configurationSet)
+            general = general with { UseDistributionShare = string.Equals(configurationSet.Trim(), "true", StringComparison.OrdinalIgnoreCase) };
         var key = setup?.Element(Ns + "UserData")?.Element(Ns + "ProductKey")?.Element(Ns + "Key")?.Value
             ?? specialize?.Element(Ns + "ProductKey")?.Value;
         if (key is not null)
@@ -138,7 +147,7 @@ public static class UnattendXmlImporter
         }
 
         var commands = root.Descendants(Ns + "Path").Select(p => p.Value).ToList();
-        if (commands.Any(c => c.Contains("BypassTPMCheck", StringComparison.OrdinalIgnoreCase)))
+        if (commands.Any(c => LabConfigChecks.Any(check => c.Contains(check, StringComparison.OrdinalIgnoreCase))))
             general = general with { BypassWindows11Requirements = true };
         if (commands.Any(c => c.Contains("BypassNRO", StringComparison.OrdinalIgnoreCase)))
             general = general with { BypassNetworkRequirement = true };

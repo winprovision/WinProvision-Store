@@ -71,6 +71,20 @@ public static partial class UnattendValidator
             }
         }
 
+        var accounts = root.Descendants(ns + "LocalAccounts").Elements(ns + "LocalAccount").ToList();
+        foreach (var duplicate in accounts
+            .GroupBy(a => a.Element(ns + "Name")?.Value.Trim() ?? "", StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Key.Length > 0 && g.Count() > 1))
+        {
+            warnings.Add(new("accounts.duplicate", $"The local account '{duplicate.Key}' is declared more than once."));
+        }
+
+        if (accounts.Count > 0
+            && !accounts.Any(a => a.Element(ns + "Group")?.Value.Contains("Administrators", StringComparison.OrdinalIgnoreCase) == true))
+        {
+            warnings.Add(new("accounts.noAdministrator", "None of the local accounts belongs to the Administrators group."));
+        }
+
         return new(errors, warnings.Distinct().ToList());
     }
 }

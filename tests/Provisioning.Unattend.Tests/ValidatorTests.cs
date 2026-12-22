@@ -6,6 +6,20 @@ namespace WinProvision.Provisioning.Unattend.Tests;
 
 public sealed class ValidatorTests
 {
+    [Fact]
+    public void ExternalXmlAccountProblemsAreWarnings()
+    {
+        static string Account(string name) => $"<LocalAccount><Name>{name}</Name><Group>Users</Group></LocalAccount>";
+        var xml = "<unattend xmlns=\"urn:schemas-microsoft-com:unattend\"><settings pass=\"oobeSystem\">"
+            + $"<LocalAccounts>{Account("Ana")}{Account("ANA")}</LocalAccounts></settings></unattend>";
+
+        var result = UnattendValidator.ValidateXml(xml);
+
+        Assert.True(result.IsValid);
+        Assert.Contains(result.Warnings, w => w.Code == "accounts.duplicate");
+        Assert.Contains(result.Warnings, w => w.Code == "accounts.noAdministrator");
+    }
+
     private static void Rejects(string code, UnattendPlan plan)
     {
         var result = UnattendValidator.Validate(plan);

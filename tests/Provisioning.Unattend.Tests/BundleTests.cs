@@ -14,6 +14,23 @@ public sealed class BundleTests : IDisposable
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     [Fact]
+    public void ValidateDirectoryChecksHashesAndThePeScript()
+    {
+        var target = Path.Combine(_root, "media");
+        Assert.Contains(UnattendMediaBundleBuilder.ValidateDirectory(_root).Errors, e => e.Code == "bundle.manifest");
+
+        UnattendMediaBundleBuilder.Export(new UnattendMediaBundleOptions { Plan = Preset(UnattendPresets.VirtualMachine), TargetDirectory = target });
+        Assert.Empty(UnattendMediaBundleBuilder.ValidateDirectory(target).Errors);
+
+        File.Delete(Path.Combine(target, "pe.cmd"));
+        var codes = UnattendMediaBundleBuilder.ValidateDirectory(target).Errors.Select(e => e.Code).ToList();
+        Assert.Equal(["bundle.missingFile", "bundle.peScript"], codes);
+
+        File.AppendAllText(Path.Combine(target, "autounattend.xml"), " ");
+        Assert.Contains(UnattendMediaBundleBuilder.ValidateDirectory(target).Errors, e => e.Code == "bundle.hash");
+    }
+
+    [Fact]
     public void ExportsNativeBundleWithProfileAssetsDriversMsiAndManifest()
     {
         var sourceDir = Path.Combine(_root, "src");

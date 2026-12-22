@@ -77,6 +77,33 @@ public sealed class ImportAndIsoTests
         Assert.Equal(edition, imported.General.Edition);
     }
 
+    private static string Foreign(string windowsPe) =>
+        $"<unattend xmlns=\"urn:schemas-microsoft-com:unattend\"><settings pass=\"windowsPE\">{windowsPe}</settings></unattend>";
+
+    [Theory]
+    [InlineData("BypassTPMCheck")]
+    [InlineData("BypassSecureBootCheck")]
+    [InlineData("BypassRAMCheck")]
+    [InlineData("BypassCPUCheck")]
+    [InlineData("BypassStorageCheck")]
+    public void AnyLabConfigKeyMeansWindows11Bypass(string key)
+    {
+        var xml = Foreign($"<component name=\"Microsoft-Windows-Setup\"><RunSynchronous><RunSynchronousCommand><Path>reg add x /v {key}</Path></RunSynchronousCommand></RunSynchronous></component>");
+        Assert.True(UnattendXmlImporter.Import(xml).Plan.General.BypassWindows11Requirements);
+    }
+
+    [Fact]
+    public void ForeignFileFallsBackToWinPeLanguageAndReadsConfigurationSet()
+    {
+        var plan = UnattendXmlImporter.Import(Foreign(
+            "<component name=\"Microsoft-Windows-International-Core-WinPE\"><InputLocale>0416:00010416</InputLocale><UILanguage>pt-BR</UILanguage></component>"
+            + "<component name=\"Microsoft-Windows-Setup\"><UseConfigurationSet>true</UseConfigurationSet></component>")).Plan;
+
+        Assert.Equal("pt-BR", plan.General.DisplayLanguage);
+        Assert.Equal(["0416:00010416"], plan.General.Keyboards);
+        Assert.True(plan.General.UseDistributionShare);
+    }
+
     [Fact]
     public void StoredPlanHoldsNoPasswords()
     {
