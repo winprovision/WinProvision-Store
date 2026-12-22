@@ -32,8 +32,8 @@
 	</Settings>
 	<Actions Context="Author">
 		<Exec>
-			<Command>C:\Windows\System32\wscript.exe</Command>
-			<Arguments>C:\Windows\Setup\Scripts\UnlockStartLayout.vbs</Arguments>
+			<Command>C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe</Command>
+			<Arguments>-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\Windows\Setup\Scripts\UnlockStartLayout.ps1</Arguments>
 		</Exec>
 	</Actions>
 </Task>

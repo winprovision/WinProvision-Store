@@ -275,6 +275,8 @@ public static class UnattendXmlBuilder
                 oobe.Add(E("ProtectYourPC", plan.System.ExpressSettings == UnattendExpressSettings.EnableAll ? "1" : "3"));
             oobe.Add(E("HideEULAPage", "true"));
             oobe.Add(E("HideOEMRegistrationScreen", "true"));
+            if (Accounts.Mode == UnattendAccountMode.LocalAccounts)
+                oobe.Add(E("HideLocalAccountScreen", "true"));
             if (Accounts.Wifi.Mode is UnattendWifiMode.Interactive or UnattendWifiMode.Skip)
                 oobe.Add(E("HideWirelessSetupInOOBE", Accounts.Wifi.Mode == UnattendWifiMode.Skip ? "true" : "false"));
             oobe.Add(E("HideOnlineAccountScreens", Accounts.Mode == UnattendAccountMode.InteractiveMicrosoft ? "false" : "true"));
@@ -787,7 +789,7 @@ public static class UnattendXmlBuilder
             system.Add("[System.Diagnostics.EventLog]::CreateEventSource( 'WinProvision', 'Application' );");
             defaultUser.Add($"reg.exe add \"HKU\\DefaultUser\\Software\\Policies\\Microsoft\\Windows\\Explorer\" /v \"StartLayoutFile\" /t REG_SZ /d \"{layout}\" /f;");
             DefaultRegistry(@"Software\Policies\Microsoft\Windows\Explorer", "LockedStartLayout", 1);
-            EmbedResource("UnlockStartLayout.vbs");
+            EmbedResource("UnlockStartLayout.ps1");
             ScheduledTask("UnlockStartLayout");
             userOnce.Add("[System.Diagnostics.EventLog]::WriteEntry( 'WinProvision', \"User '$env:USERNAME' has requested to unlock the Start menu layout.\", [System.Diagnostics.EventLogEntryType]::Information, 1 );");
         }

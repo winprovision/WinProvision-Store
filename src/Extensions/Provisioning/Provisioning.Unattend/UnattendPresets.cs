@@ -33,6 +33,7 @@ public static class UnattendPresets
             Mode = UnattendAccountMode.LocalAccounts,
             Accounts = [new() { Name = "Admin", DisplayName = "Admin" }],
         },
+        System = new() { Tweaks = ["PreventDeviceEncryption"] },
         AppsAndScripts = new() { RemovedApps = Recommended(), Scripts = [WinProvisionScript()] },
     };
 
@@ -50,7 +51,7 @@ public static class UnattendPresets
                 TaskbarSearch = UnattendSearchMode.Icon,
                 StartPins = UnattendPinMode.RemoveAll,
             },
-            System = new() { Tweaks = ["DisableAppSuggestions", "HideEdgeFirstRun", "DisableEdgeStartupBoost", "DeleteEdgeDesktopIcon"] },
+            System = new() { Tweaks = ["PreventDeviceEncryption", "DisableAppSuggestions", "HideEdgeFirstRun", "DisableEdgeStartupBoost", "DeleteEdgeDesktopIcon"] },
             AppsAndScripts = plan.AppsAndScripts with { Scripts = [], RestartExplorer = true },
         };
     }
@@ -67,7 +68,7 @@ public static class UnattendPresets
                 Lockout = UnattendLockoutMode.Custom,
             },
             Appearance = new() { ShowFileExtensions = true, DisableWidgets = true },
-            System = new() { Tweaks = ["DisableAppSuggestions", "EnableLongPaths", "HideEdgeFirstRun", "PreventAutomaticReboot", "PreventDeviceApps"] },
+            System = new() { Tweaks = ["PreventDeviceEncryption", "DisableAppSuggestions", "EnableLongPaths", "HideEdgeFirstRun", "PreventAutomaticReboot", "PreventDeviceApps"] },
         };
     }
 
