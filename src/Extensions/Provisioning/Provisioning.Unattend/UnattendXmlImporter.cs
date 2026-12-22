@@ -95,8 +95,18 @@ public static class UnattendXmlImporter
     private static UnattendPlan ApplyStandard(UnattendPlan plan, XElement root)
     {
         var general = plan.General;
+        var disk = plan.DiskAndPe;
         var accounts = plan.AccountsAndNetwork;
         var system = plan.System;
+
+        var pnp = Component(root, "windowsPE", "Microsoft-Windows-PnpCustomizationsWinPE");
+        var driverPaths = pnp?.Elements(Ns + "DriverPaths")
+            .Elements(Ns + "PathAndCredentials")
+            .Select(p => p.Element(Ns + "Path")?.Value?.Trim() ?? "")
+            .Where(p => p.Length > 0)
+            .ToList();
+        if (driverPaths is { Count: > 0 })
+            disk = disk with { DriverPaths = driverPaths };
 
         var architecture = (string?)root.Descendants(Ns + "component").FirstOrDefault()?.Attribute("processorArchitecture");
         if (Enum.TryParse<UnattendArchitecture>(architecture, ignoreCase: true, out var parsed))
@@ -163,7 +173,7 @@ public static class UnattendXmlImporter
             };
         }
 
-        return plan with { General = general, AccountsAndNetwork = accounts, System = system };
+        return plan with { General = general, DiskAndPe = disk, AccountsAndNetwork = accounts, System = system };
     }
 
     private static UnattendPlan RestoreSecrets(UnattendPlan plan, XElement root)
