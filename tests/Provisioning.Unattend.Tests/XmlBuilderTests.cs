@@ -99,10 +99,10 @@ public sealed class XmlBuilderTests
         var off = UnattendXmlBuilder.Build(new UnattendPlan());
 
         var winPeCommands = Settings(onDoc, "windowsPE")!.Descendants(U + "RunSynchronousCommand").ToList();
-        Assert.Single(winPeCommands);
-        Assert.True(winPeCommands[0].Element(U + "Path")!.Value.Length <= UnattendWinPeScriptBuilder.MaxCommandLength);
+        Assert.Equal(2, winPeCommands.Count);
+        Assert.All(winPeCommands, c => Assert.True(c.Element(U + "Path")!.Value.Length <= UnattendWinPeScriptBuilder.MaxCommandLength));
 
-        foreach (var value in new[] { "BypassTPMCheck", "BypassSecureBootCheck", "BypassRAMCheck", "BypassNRO" })
+        foreach (var value in new[] { "BypassTPMCheck", "BypassSecureBootCheck", "BypassRAMCheck", "BypassCPUCheck", "BypassStorageCheck", "BypassNRO" })
         {
             Assert.Contains(value, on);
             Assert.DoesNotContain(value, off);

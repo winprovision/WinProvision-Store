@@ -16,8 +16,15 @@ internal static class UnattendWinPeBuilder
     private static readonly XNamespace Ns = UnattendXmlBuilder.Ns;
     private static readonly XNamespace Wcm = UnattendXmlBuilder.Wcm;
 
-    internal const string ConsolidatedLabConfigCommand =
-        "cmd.exe /c \"reg add HKLM\\SYSTEM\\Setup\\LabConfig /v BypassTPMCheck /t REG_DWORD /d 1 /f & reg add HKLM\\SYSTEM\\Setup\\LabConfig /v BypassSecureBootCheck /t REG_DWORD /d 1 /f & reg add HKLM\\SYSTEM\\Setup\\LabConfig /v BypassRAMCheck /t REG_DWORD /d 1 /f\"";
+    /// <summary><c>LabConfig</c> completo, em dois comandos para caber nos 259 caracteres de <c>Path</c>.</summary>
+    internal static IReadOnlyList<string> ConsolidatedLabConfigCommand { get; } =
+    [
+        LabConfig("TPM", "SecureBoot", "RAM"),
+        LabConfig("CPU", "Storage"),
+    ];
+
+    private static string LabConfig(params string[] checks) =>
+        $"cmd.exe /c \"{string.Join(" & ", checks.Select(c => $"reg add HKLM\\SYSTEM\\Setup\\LabConfig /v Bypass{c}Check /t REG_DWORD /d 1 /f"))}\"";
 
     public static IReadOnlyList<XElement> Build(
         UnattendPlan plan,
@@ -42,6 +49,9 @@ internal static class UnattendWinPeBuilder
                     : UnattendWinPeScriptBuilder.Build(plan);
                 commands = UnattendWinPeScriptBuilder.ToRunCommands(script);
             }
+
+            if (plan.General.BypassWindows11Requirements)
+                commands = [.. ConsolidatedLabConfigCommand, .. commands];
 
             return [componentFactory("Microsoft-Windows-Setup",
                 [Commands("RunSynchronous", "RunSynchronousCommand", "Path", commands)])];
@@ -75,7 +85,7 @@ internal static class UnattendWinPeBuilder
         }
 
         IReadOnlyList<string> commandsList = general.BypassWindows11Requirements
-            ? [ConsolidatedLabConfigCommand]
+            ? ConsolidatedLabConfigCommand
             : [];
 
         var edition = UnattendCatalogs.Editions.FirstOrDefault(e => e.Id == general.Edition);

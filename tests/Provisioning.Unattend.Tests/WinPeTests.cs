@@ -155,6 +155,28 @@ public sealed class WinPeTests
         Assert.Equal("true", osImage.Element(U + "Compact")?.Value);
     }
 
+    [Theory]
+    [InlineData(UnattendPeMode.Native)]
+    [InlineData(UnattendPeMode.GeneratedScript)]
+    [InlineData(UnattendPeMode.CustomScript)]
+    public void CompleteLabConfigRunsFirstInEveryPeMode(UnattendPeMode mode)
+    {
+        var plan = new UnattendPlan
+        {
+            General = new() { BypassWindows11Requirements = true },
+            DiskAndPe = new() { PeMode = mode, CustomPeScript = "echo ok" },
+        };
+        var paths = Settings(Build(plan), "windowsPE")!.Descendants(U + "RunSynchronousCommand")
+            .Select(c => c.Element(U + "Path")!.Value)
+            .ToList();
+
+        Assert.All(paths, p => Assert.True(p.Length <= 259, p));
+        var labConfig = string.Concat(paths.Take(2));
+        foreach (var check in new[] { "TPM", "SecureBoot", "RAM", "CPU", "Storage" })
+            Assert.Contains($"/v Bypass{check}Check ", labConfig);
+        Assert.DoesNotContain(paths.Skip(2), p => p.Contains("LabConfig", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void ExternalRunnerCommandFitsRunSynchronousLimit()
     {
@@ -182,8 +204,8 @@ public sealed class WinPeTests
             System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(first[10..]));
         var xmlDoc = UnattendXmlBuilder.ParseXml(Encoding.UTF8.GetString(xmlBytes));
         var winPeCommands = Settings(xmlDoc, "windowsPE")!.Descendants(U + "RunSynchronousCommand").ToList();
-        Assert.Single(winPeCommands);
-        Assert.Contains(@"call %d:\pe.cmd", winPeCommands[0].Element(U + "Path")!.Value);
+        Assert.Equal(3, winPeCommands.Count);
+        Assert.Contains(@"call %d:\pe.cmd", winPeCommands[^1].Element(U + "Path")!.Value);
 
         var second = first[first[0]..];
         Assert.Equal("PE.CMD;1", Encoding.ASCII.GetString(second.Slice(33, second[32])));
