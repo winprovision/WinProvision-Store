@@ -283,7 +283,7 @@ internal sealed class UnattendCommands(CliContext context)
 
     private static IEnumerable<CliItem> Summary(UnattendPlan plan) =>
         UnattendPlanSummary.Describe(plan).Select((line, i) =>
-            new CliItem("summary", Source, $"{i + 1}", line.ToString(), null, null, null, line.ToString()));
+            new CliItem("summary", Source, $"{i + 1}", line.ToString(), null, null, null, null));
 
     private static CliItem Warning(UnattendIssue issue) =>
         new("warning", Source, issue.Code, issue.Field ?? issue.Code, null, null, "Warning", issue.Message);
