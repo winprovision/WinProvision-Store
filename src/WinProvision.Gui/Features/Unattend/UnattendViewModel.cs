@@ -200,6 +200,7 @@ public sealed partial class UnattendViewModel : ObservableObject
             OnPropertyChanged(nameof(IsCustomScript));
             OnPropertyChanged(nameof(IsInteractivePe));
             OnPropertyChanged(nameof(HasPartitionOptions));
+            OnPropertyChanged(nameof(CanConfigureDrivers));
         }
     }
 
@@ -208,6 +209,21 @@ public sealed partial class UnattendViewModel : ObservableObject
     public bool IsGeneratedScript => _plan.DiskAndPe.PeMode == UnattendPeMode.GeneratedScript;
     public bool IsCustomScript => _plan.DiskAndPe.PeMode == UnattendPeMode.CustomScript;
     public bool HasPartitionOptions => IsNativePe || IsGeneratedScript;
+    public bool CanConfigureDrivers => !IsCustomScript;
+
+    public string DriverPathsText
+    {
+        get => string.Join(Environment.NewLine, _plan.DiskAndPe.DriverPaths);
+        set
+        {
+            var paths = (value ?? "")
+                .Split(["\r\n", "\n", "\r"], StringSplitOptions.RemoveEmptyEntries)
+                .Select(p => p.Trim())
+                .Where(p => p.Length > 0)
+                .ToList();
+            Disk(d => d with { DriverPaths = paths });
+        }
+    }
 
     public UnattendChoice? Layout
     {

@@ -87,6 +87,9 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     /// <summary>Seletor de arquivo para gravar, com o nome sugerido.</summary>
     public Func<string, Task<string?>>? PickSave { get; set; }
 
+    /// <summary>Seletor de pasta para exportação de mídia zero-touch.</summary>
+    public Func<Task<string?>>? PickFolder { get; set; }
+
     public Func<string, Task>? CopyText { get; set; }
 
     public ObservableCollection<ProfileEntry> Profiles { get; }
@@ -484,6 +487,55 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
                 File.WriteAllText(target, ProvisioningProfileSerializer.Serialize(SelectedProfile.Profile));
             }))
             StatusMessage = string.Format(Localizer.T("Profile saved to {0}."), target);
+    }
+
+    /// <summary>Prepara uma pasta/pendrive zero-touch completo com XML, perfil, assets, manifesto SHA-256 e MSI (se disponível).</summary>
+    [RelayCommand]
+    private async Task ExportBundleAsync()
+    {
+        if (IsBusy || PickFolder is null || !Persist() || await PickFolder() is not { Length: > 0 } target)
+            return;
+
+        Try(() =>
+        {
+            var profile = SelectedProfile.Profile;
+            var profileBytes = System.Text.Encoding.UTF8.GetBytes(ProvisioningProfileSerializer.Serialize(profile));
+            var assets = new List<WinProvision.Providers.Provisioning.Unattend.UnattendBundleAsset>();
+
+            foreach (var item in profile.Appearance.Wallpaper?.Items ?? [])
+            {
+                if (item.RelativePath is { } rel && ProvisioningProfileValidator.IsSafeRelativePath(rel))
+                {
+                    var source = Path.GetFullPath(rel, _library.Directory);
+                    if (File.Exists(source))
+                        assets.Add(new(source, rel));
+                }
+            }
+
+            if (profile.Software.Office?.ConfigurationFile?.RelativePath is { } officeRel
+                && ProvisioningProfileValidator.IsSafeRelativePath(officeRel))
+            {
+                var source = Path.GetFullPath(officeRel, _library.Directory);
+                if (File.Exists(source))
+                    assets.Add(new(source, officeRel));
+            }
+
+            string? msiPath = null;
+            if (Directory.Exists(AppContext.BaseDirectory))
+                msiPath = Directory.EnumerateFiles(AppContext.BaseDirectory, "WinProvision.Store-*.msi").FirstOrDefault();
+
+            var result = WinProvision.Providers.Provisioning.Unattend.UnattendMediaBundleBuilder.Export(
+                new WinProvision.Providers.Provisioning.Unattend.UnattendMediaBundleOptions
+                {
+                    Plan = Unattend.Plan,
+                    TargetDirectory = target,
+                    ProfileJsonBytes = profileBytes,
+                    ProfileAssets = assets,
+                    MsiPath = msiPath,
+                });
+
+            StatusMessage = string.Format(Localizer.T("Zero-touch media ready in {0} ({1} files)."), result.TargetDirectory, result.Files.Count);
+        });
     }
 
     // ---- Aplicação ----

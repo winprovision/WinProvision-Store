@@ -61,6 +61,14 @@
       </StackPanel>
     </Border>
 
+    <Border Classes="un-card" IsVisible="{Binding CanConfigureDrivers}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="un-section" Text="{t:Translate WinPE drivers (optional)}"/>
+        <TextBlock Classes="un-hint" Text="{t:Translate One folder per line (e.g. Intel VMD/IRST or VirtIO drivers).}"/>
+        <TextBox Text="{Binding DriverPathsText}" AcceptsReturn="True" MinHeight="72" FontFamily="Consolas" PlaceholderText="D:\Drivers\IRST"/>
+      </StackPanel>
+    </Border>
+
     <Border Classes="un-card">
       <StackPanel Spacing="12">
         <TextBlock Classes="un-section" Text="{t:Translate Paging file}"/>

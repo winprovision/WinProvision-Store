@@ -279,5 +279,7 @@
   "Automatic (Native Setup)": "Automatic (Native Setup)",
   "Windows Setup partitions and installs natively with zero CMD windows.": "Windows Setup partitions and installs natively with zero CMD windows.",
   "Native Windows Setup requires an explicit GPT or MBR layout; use Automatic script (.cmd) for runtime detection.": "Native Windows Setup requires an explicit GPT or MBR layout; use Automatic script (.cmd) for runtime detection.",
-  "Classic context menu is no longer supported on recent Windows 11 updates and is ignored.": "Classic context menu is no longer supported on recent Windows 11 updates and is ignored."
+  "Classic context menu is no longer supported on recent Windows 11 updates and is ignored.": "Classic context menu is no longer supported on recent Windows 11 updates and is ignored.",
+  "WinPE drivers (optional)": "WinPE drivers (optional)",
+  "One folder per line (e.g. Intel VMD/IRST or VirtIO drivers).": "One folder per line (e.g. Intel VMD/IRST or VirtIO drivers)."
 }

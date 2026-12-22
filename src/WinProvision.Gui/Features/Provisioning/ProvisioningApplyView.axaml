@@ -47,6 +47,15 @@
               </StackPanel>
             </StackPanel>
           </Button>
+          <Button Command="{Binding ExportBundleCommand}" MinHeight="48" Margin="0,0,12,8">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Text="💾" FontSize="16" VerticalAlignment="Center"/>
+              <StackPanel>
+                <TextBlock Text="{t:Translate Prepare zero-touch USB / folder}"/>
+                <TextBlock Classes="pv-hint" Text="{t:Translate Writes autounattend.xml, profile, wallpapers and manifest ready to install}"/>
+              </StackPanel>
+            </StackPanel>
+          </Button>
         </WrapPanel>
 
         <WrapPanel>

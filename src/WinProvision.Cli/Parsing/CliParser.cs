@@ -48,6 +48,7 @@ public static class CliParser
         "interval", "file", "to", "from", "out", "dir", "port", "pin",
         "product", "arch", "channel", "lang", "exclude", "odt-url", "odt-sha256", "slot",
         "config", "add-product", "display", "logging", "log-path", "update-path", "target-version", "preset",
+        "profile", "msi", "drivers",
     };
 
     private static readonly HashSet<string> FlagOptions = new(StringComparer.Ordinal)
@@ -84,7 +85,7 @@ public static class CliParser
         ["office"] = ["product", "arch", "channel", "lang", "exclude", "remove-msi", "no-updates", "out", "odt-url", "odt-sha256", "json",
             "config", "add-product", "version", "migrate-arch", "display", "force-shutdown", "pin-taskbar", "logging", "log-path",
             "shared-licensing", "auto-activate", "update-path", "target-version", "aggressive"],
-        ["unattend"] = ["preset", "out", "not-autounattend", "json"],
+        ["unattend"] = ["preset", "out", "profile", "msi", "drivers", "not-autounattend", "json"],
         ["completion"] = [],
     };
 
@@ -115,7 +116,7 @@ public static class CliParser
         ["lan"] = ["peers", "serve", "send", "pull"],
         ["office"] = ["install", "download", "export-xml", "odt", "uninstall"],
         ["office odt"] = ["status", "install"],
-        ["unattend"] = ["presets", "generate", "validate"],
+        ["unattend"] = ["presets", "generate", "bundle", "validate"],
         ["profile"] = ["validate"],
         ["bootstrap"] = BootstrapTargets,
         ["completion"] = ["powershell"],
@@ -492,15 +493,16 @@ public static class CliParser
         {
             "presets" => ["json"],
             "generate" => ["preset", "out", "not-autounattend", "json"],
+            "bundle" => ["preset", "out", "profile", "msi", "drivers", "not-autounattend", "json"],
             "validate" => ["json"],
-            _ => throw new CliUsageException($"ação desconhecida: 'unattend {subcommand}'. Use presets, generate ou validate."),
+            _ => throw new CliUsageException($"ação desconhecida: 'unattend {subcommand}'. Use presets, generate, bundle ou validate."),
         };
         if (options.Keys.FirstOrDefault(key => !allowed.Contains(key)) is { } extra)
             throw new CliUsageException($"a opção --{extra} não se aplica a 'unattend {subcommand}'.");
 
         Exactly($"unattend {subcommand}", rest, subcommand == "validate" ? 1 : 0, "o arquivo XML");
-        if (subcommand == "generate" && !(options.ContainsKey("preset") && options.ContainsKey("out")))
-            throw new CliUsageException("'unattend generate' exige --preset <nome> e --out <caminho>.");
+        if (subcommand is "generate" or "bundle" && !(options.ContainsKey("preset") && options.ContainsKey("out")))
+            throw new CliUsageException($"'unattend {subcommand}' exige --preset <nome> e --out <caminho>.");
     }
 
     private static string ParseOfficeOdt(List<string> rest, Dictionary<string, string?> options)

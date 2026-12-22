@@ -23,6 +23,7 @@ public sealed partial class ProvisioningPageView : UserControl
             model.Prompt = PromptAsync;
             model.PickOpen = PickOpenAsync;
             model.PickSave = PickSaveAsync;
+            model.PickFolder = PickFolderAsync;
             model.PickPackage = PickPackageAsync;
             UnattendDialogs.Attach(model.Unattend, this);
             model.CopyText = async text =>
@@ -97,5 +98,14 @@ public sealed partial class ProvisioningPageView : UserControl
             FileTypeChoices = [new FilePickerFileType(extension.ToUpperInvariant()) { Patterns = [$"*.{extension}"] }],
         });
         return file?.TryGetLocalPath();
+    }
+
+    private async Task<string?> PickFolderAsync()
+    {
+        if (TopLevel.GetTopLevel(this) is not { } top)
+            return null;
+
+        var folders = await top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false });
+        return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
     }
 }
