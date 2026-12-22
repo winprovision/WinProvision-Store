@@ -8,25 +8,44 @@ namespace WinProvision.Gui.Features.Unattend;
 /// </summary>
 public sealed partial class UnattendViewModel
 {
-    /// <summary>Perguntar (Setup interativo) ou Automático (script gerado ou próprio).</summary>
+    /// <summary>Automático: nenhuma pergunta sobre o disco.</summary>
     public bool PartitionAutomatic
     {
-        get => !IsInteractivePe;
+        get => !PartitionAsk;
+        set => SetPartitionAsk(!value);
+    }
+
+    /// <summary>Perguntar: o script pede o disco no PE. Um XML importado sem script continua usando o Setup.</summary>
+    public bool PartitionAsk
+    {
+        get => IsInteractivePe || (IsGeneratedScript && _plan.DiskAndPe.AskTargetDisk);
+        set => SetPartitionAsk(value);
+    }
+
+    private void SetPartitionAsk(bool ask)
+    {
+        if (ask == PartitionAsk)
+            return;
+
+        Disk(d => d with { PeMode = UnattendPeMode.GeneratedScript, AskTargetDisk = ask }, nameof(PeMode));
+        RaisePartitionMode();
+    }
+
+    /// <summary>Mesma escolha, na aba avançada do script automático.</summary>
+    public bool AskTargetDisk
+    {
+        get => _plan.DiskAndPe.AskTargetDisk;
         set
         {
-            if (value == PartitionAutomatic)
+            if (value == AskTargetDisk)
                 return;
 
-            Disk(d => d with { PeMode = value ? UnattendPeMode.GeneratedScript : UnattendPeMode.Interactive }, nameof(PeMode));
+            Disk(d => d with { AskTargetDisk = value });
             RaisePartitionMode();
         }
     }
 
-    public bool PartitionAsk
-    {
-        get => IsInteractivePe;
-        set => PartitionAutomatic = !value;
-    }
+    public bool UsesFixedDisk => !(IsGeneratedScript && AskTargetDisk);
 
     private void RaisePartitionMode()
     {
@@ -34,6 +53,7 @@ public sealed partial class UnattendViewModel
                  {
                      nameof(PartitionAutomatic), nameof(PartitionAsk), nameof(PeMode), nameof(IsInteractivePe),
                      nameof(IsNativePe), nameof(IsGeneratedScript), nameof(IsCustomScript), nameof(HasPartitionOptions),
+                     nameof(AskTargetDisk), nameof(UsesFixedDisk),
                  })
             OnPropertyChanged(name);
     }

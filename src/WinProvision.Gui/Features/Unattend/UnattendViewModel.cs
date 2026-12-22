@@ -201,6 +201,7 @@ public sealed partial class UnattendViewModel : ObservableObject
             OnPropertyChanged(nameof(IsInteractivePe));
             OnPropertyChanged(nameof(HasPartitionOptions));
             OnPropertyChanged(nameof(CanConfigureDrivers));
+            RaisePartitionMode();
         }
     }
 
@@ -500,7 +501,7 @@ public sealed partial class UnattendViewModel : ObservableObject
         yield return disk.PeMode switch
         {
             UnattendPeMode.Native => $"PE: {Localizer.T("Automatic (Native Setup)")} ({(disk.Layout == UnattendPartitionLayout.Mbr ? "MBR" : "GPT")})",
-            UnattendPeMode.GeneratedScript => $"PE: {Localizer.T("Automatic script (.cmd)")} ({(disk.Layout == UnattendPartitionLayout.Mbr ? "MBR" : disk.Layout == UnattendPartitionLayout.Gpt ? "GPT" : Localizer.T("Automatic"))})",
+            UnattendPeMode.GeneratedScript => $"PE: {Localizer.T("Automatic script (.cmd)")} ({(disk.Layout == UnattendPartitionLayout.Mbr ? "MBR" : disk.Layout == UnattendPartitionLayout.Gpt ? "GPT" : Localizer.T("Automatic"))}){(disk.AskTargetDisk ? $" • {Localizer.T("Ask which disk during installation")}" : "")}",
             UnattendPeMode.CustomScript => $"PE: {Localizer.T("Own .cmd script")}",
             _ => $"PE: {Localizer.T("Interactive")}",
         };

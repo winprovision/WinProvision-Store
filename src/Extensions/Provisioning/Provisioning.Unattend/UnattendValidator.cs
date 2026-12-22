@@ -138,6 +138,9 @@ public static partial class UnattendValidator
         if (d.PeMode == UnattendPeMode.CustomScript && d.CustomPeScript.Trim().Length == 0)
             error("disk.peScript", "The custom Windows PE script is empty.");
 
+        if (d.AskTargetDisk && d.PeMode == UnattendPeMode.Native)
+            warn("disk.askIgnored", "Native Windows Setup cannot ask which disk to use; use Automatic script (.cmd).");
+
         if (d.PeMode == UnattendPeMode.Native)
         {
             if (d.DiskIndex < 0)
@@ -159,7 +162,9 @@ public static partial class UnattendValidator
         if (d.PeMode != UnattendPeMode.GeneratedScript)
             return;
 
-        if (d.DiskIndex < 0)
+        if (d.AskTargetDisk && d.CustomDiskpartScript.Trim().Length > 0)
+            error("disk.askCustom", "Choosing the disk during installation cannot be combined with an own diskpart script.");
+        if (!d.AskTargetDisk && d.DiskIndex < 0)
             error("disk.index", "The disk index cannot be negative.");
         if (plan.General.Architecture == UnattendArchitecture.Arm64 && d.Layout == UnattendPartitionLayout.Mbr)
             error("disk.layout", "ARM64 computers boot only in UEFI mode; use GPT.");
@@ -173,7 +178,7 @@ public static partial class UnattendValidator
                 error("disk.systemSize", "The system partition must have between 100 and 4096 MB.");
             if (d.Recovery == UnattendRecoveryMode.Partition && d.RecoveryPartitionMb is < 300 or > 20000)
                 error("disk.recoverySize", "The recovery partition must have between 300 and 20000 MB.");
-            if (!d.RequireEmptyDisk)
+            if (!d.RequireEmptyDisk && !d.AskTargetDisk)
                 warn("disk.wipe", "Windows Setup will erase the selected disk without asking.");
             return;
         }

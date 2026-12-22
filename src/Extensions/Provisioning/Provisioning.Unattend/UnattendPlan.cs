@@ -70,6 +70,12 @@ public sealed record UnattendDiskSection
     public bool PauseBeforeReboot { get; init; }
     public UnattendPartitionLayout Layout { get; init; } = UnattendPartitionLayout.Gpt;
     public int DiskIndex { get; init; }
+
+    /// <summary>
+    /// No script gerado, o PE lista os discos, pede o número e a confirmação antes de apagar;
+    /// <see cref="DiskIndex"/> e <see cref="RequireEmptyDisk"/> ficam sem efeito.
+    /// </summary>
+    public bool AskTargetDisk { get; init; }
     public int SystemPartitionMb { get; init; } = 300;
     public UnattendRecoveryMode Recovery { get; init; } = UnattendRecoveryMode.Partition;
     public int RecoveryPartitionMb { get; init; } = 1000;

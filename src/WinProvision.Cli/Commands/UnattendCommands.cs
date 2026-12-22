@@ -200,8 +200,11 @@ internal sealed class UnattendCommands(CliContext context)
         if (cli.Has("bypass-win11"))
             general = general with { BypassWindows11Requirements = true };
 
+        var disk = cli.Has("ask-disk")
+            ? plan.DiskAndPe with { PeMode = UnattendPeMode.GeneratedScript, AskTargetDisk = true }
+            : plan.DiskAndPe;
         var output = cli.Has("not-autounattend") ? plan.OutputOptions with { UseNotAutounattendName = true } : plan.OutputOptions;
-        return new(plan with { General = general, OutputOptions = output }, warnings, "", "");
+        return new(plan with { General = general, DiskAndPe = disk, OutputOptions = output }, warnings, "", "");
 
         static PlanSource Invalid(string code, string message) => new(null, [], code, message);
     }

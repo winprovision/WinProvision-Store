@@ -107,7 +107,13 @@ public sealed class UnattendViewModelTests
         Assert.True(model.IsGeneratedScript);
         Assert.True(model.HasPartitionOptions);
         model.PartitionAsk = true;
-        Assert.Equal(UnattendPeMode.Interactive, model.Plan.DiskAndPe.PeMode);
+        Assert.Equal(UnattendPeMode.GeneratedScript, model.Plan.DiskAndPe.PeMode);
+        Assert.True(model.Plan.DiskAndPe.AskTargetDisk);
+        Assert.True(model.PartitionAsk);
+        Assert.False(model.UsesFixedDisk);
+        model.PartitionAutomatic = true;
+        Assert.False(model.Plan.DiskAndPe.AskTargetDisk);
+        Assert.True(model.UsesFixedDisk);
 
         model.SkipOobeScreens = false;
         Assert.Equal(UnattendExpressSettings.Interactive, model.Plan.System.ExpressSettings);

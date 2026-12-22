@@ -56,7 +56,7 @@ public static class CliParser
         "exact", "versions", "json", "all", "include-unknown", "silent", "interactive", "force",
         "include-versions", "ignore-unavailable", "ignore-versions", "continue-on-error", "background",
         "check", "apply", "remove-msi", "no-updates",
-        "dry-run", "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend", "bypass-win11",
+        "dry-run", "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend", "bypass-win11", "ask-disk",
     };
 
     private static readonly Dictionary<string, string[]> AllowedOptions = new(StringComparer.Ordinal)
@@ -85,7 +85,7 @@ public static class CliParser
         ["office"] = ["product", "arch", "channel", "lang", "exclude", "remove-msi", "no-updates", "out", "odt-url", "odt-sha256", "json",
             "config", "add-product", "version", "migrate-arch", "display", "force-shutdown", "pin-taskbar", "logging", "log-path",
             "shared-licensing", "auto-activate", "update-path", "target-version", "aggressive"],
-        ["unattend"] = ["preset", "plan", "from-xml", "edition", "computer-name", "language", "bypass-win11",
+        ["unattend"] = ["preset", "plan", "from-xml", "edition", "computer-name", "language", "bypass-win11", "ask-disk",
             "out", "profile", "msi", "drivers", "not-autounattend", "json"],
         ["completion"] = [],
     };
@@ -491,7 +491,7 @@ public static class CliParser
 
     private static void ValidateUnattend(string subcommand, List<string> rest, Dictionary<string, string?> options)
     {
-        string[] planOptions = ["preset", "plan", "from-xml", "edition", "computer-name", "language", "bypass-win11"];
+        string[] planOptions = ["preset", "plan", "from-xml", "edition", "computer-name", "language", "bypass-win11", "ask-disk"];
         string[] allowed = subcommand switch
         {
             "presets" => ["json"],

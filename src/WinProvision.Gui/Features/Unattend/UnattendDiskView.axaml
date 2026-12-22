@@ -15,6 +15,7 @@
           <TextBlock Classes="un-hint" Text="{t:Translate This script replaces Windows Setup in PE and runs without safety checks.}"/>
           <TextBox Text="{Binding CustomPeScript}" AcceptsReturn="True" MinHeight="180" FontFamily="Consolas" PlaceholderText="@echo off"/>
         </StackPanel>
+        <CheckBox Classes="un-toggle" Content="{t:Translate Ask which disk during installation}" IsChecked="{Binding AskTargetDisk}" IsVisible="{Binding IsGeneratedScript}"/>
         <CheckBox Classes="un-toggle" Content="Compact OS" IsChecked="{Binding CompactOs}" IsVisible="{Binding HasPartitionOptions}"/>
         <UniformGrid Columns="2" IsVisible="{Binding IsGeneratedScript}">
           <CheckBox Classes="un-toggle" Content="{t:Translate Disable 8.3 file names}" IsChecked="{Binding Disable8Dot3}"/>
@@ -32,7 +33,7 @@
             <TextBlock Text="{t:Translate Partition layout}"/>
             <ComboBox ItemsSource="{Binding Layouts}" SelectedItem="{Binding Layout}"/>
           </StackPanel>
-          <StackPanel Classes="un-field">
+          <StackPanel Classes="un-field" IsVisible="{Binding UsesFixedDisk}">
             <TextBlock Text="{t:Translate Disk number}"/>
             <NumericUpDown Value="{Binding DiskIndex}" Minimum="0" Maximum="31" FormatString="0"/>
           </StackPanel>
@@ -53,7 +54,7 @@
           </StackPanel>
           <TextBlock Classes="un-section" Text="{t:Translate Safety filters}"/>
           <UniformGrid Columns="2">
-            <CheckBox Classes="un-toggle" Content="{t:Translate Only an empty disk}" IsChecked="{Binding RequireEmptyDisk}"/>
+            <CheckBox Classes="un-toggle" Content="{t:Translate Only an empty disk}" IsChecked="{Binding RequireEmptyDisk}" IsVisible="{Binding UsesFixedDisk}"/>
             <CheckBox Classes="un-toggle" Content="{t:Translate Only SATA/NVMe/SCSI disks}" IsChecked="{Binding OnlySataNvmeScsi}"/>
             <CheckBox Classes="un-toggle" Content="{t:Translate Only internal (fixed) disks}" IsChecked="{Binding OnlyFixedDisk}"/>
           </UniformGrid>

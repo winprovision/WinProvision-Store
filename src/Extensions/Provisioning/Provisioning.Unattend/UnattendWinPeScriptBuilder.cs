@@ -76,9 +76,9 @@ public static class UnattendWinPeScriptBuilder
         return disk.RequireEmptyDisk || disk.OnlySataNvmeScsi || disk.OnlyFixedDisk;
     }
 
-    private static List<string> BuildCheckDiskScript(UnattendDiskSection disk) =>
+    private static List<string> BuildCheckDiskScript(string target) =>
     [
-        Invariant($"SELECT DISK={disk.DiskIndex}"),
+        $"SELECT DISK={target}",
         "DETAIL DISK",
         "LIST PARTITION",
     ];
@@ -149,18 +149,36 @@ public static class UnattendWinPeScriptBuilder
         AppendExtraDrivers(Line, disk.DriverPaths, offlineImage: false);
 
         var custom = disk.CustomDiskpartScript.Trim().Length > 0;
-        var target = Invariant($"{disk.DiskIndex}");
-        if (!custom && NeedsTargetDiskScript(disk))
+        var ask = !custom && disk.AskTargetDisk;
+        var target = ask ? "%TARGET_DISK%" : Invariant($"{disk.DiskIndex}");
+
+        // Letras de onde vieram a resposta e a imagem: o disco que as contém é a própria mídia.
+        const string FindMediaDrives = """
+            for %%f in ("%XML_FILE%") do set "MEDIA_XML=%%~df"
+            for %%f in ("%IMAGE_FILE%") do set "MEDIA_IMAGE=%%~df"
+            """;
+
+        // Cada verificação é um findstr sobre o "detail disk": encontrar (&&) ou não (||) reprova o disco.
+        IEnumerable<(string Match, string Operator, string Problem)> DiskChecks()
         {
-            Embed(CheckScriptPath, BuildCheckDiskScript(disk), escape: false);
+            foreach (var media in new[] { "%MEDIA_XML:~0,1%", "%MEDIA_IMAGE:~0,1%" })
+                yield return ($"/i /r /c:\"^  [^ ]*  *[0-9][0-9]*  *{media}  \"", "&&", "holds the installation media");
+            if (disk.OnlyFixedDisk)
+                yield return ("/i /c:\": USB\" /c:\": SD\" /c:\": MMC\"", "&&", "is removable");
+            if (disk.OnlySataNvmeScsi)
+                yield return ("/i /c:\": SATA\" /c:\": NVMe\" /c:\": SCSI\" /c:\": IDE\" /c:\": SAS\" /c:\": RAID\"", "||", "is unsupported");
+        }
+
+        if (!custom && !ask)
+        {
+            Block(FindMediaDrives);
+            Embed(CheckScriptPath, BuildCheckDiskScript(target), escape: false);
             Line("call :print \"Inspecting target disk\"");
             Line($"diskpart.exe /s {CheckScriptPath} >{CheckOutputPath} || call :fail \"Could not inspect disk {target}.\"");
+            foreach (var (match, op, problem) in DiskChecks())
+                Line($"findstr.exe {match} {CheckOutputPath} >nul {op} call :fail \"Disk {target} {problem}.\"");
             if (disk.RequireEmptyDisk)
                 Line($"findstr.exe /r /c:\"^  *---\" {CheckOutputPath} >nul && call :fail \"Disk {target} is not empty.\"");
-            if (disk.OnlyFixedDisk)
-                Line($"findstr.exe /i /c:\": USB\" /c:\": SD\" /c:\": MMC\" {CheckOutputPath} >nul && call :fail \"Disk {target} is removable.\"");
-            if (disk.OnlySataNvmeScsi)
-                Line($"findstr.exe /i /c:\": SATA\" /c:\": NVMe\" /c:\": SCSI\" /c:\": IDE\" /c:\": SAS\" /c:\": RAID\" {CheckOutputPath} >nul || call :fail \"Disk {target} is unsupported.\"");
         }
 
         Block("""
@@ -209,6 +227,41 @@ public static class UnattendWinPeScriptBuilder
             """);
         if (byName)
             Line(":image_selected");
+
+        // A escolha do disco é a última pergunta: dali em diante a instalação segue sozinha.
+        if (ask)
+        {
+            Block(FindMediaDrives);
+            Embed(@"X:\list.txt", ["LIST DISK"], escape: false);
+            Block($"""
+                :select_disk
+                call :print "Choose the disk where Windows will be installed"
+                diskpart.exe /s X:\list.txt || call :fail "Could not list the disks."
+                set "TARGET_DISK="
+                set /p "TARGET_DISK=Disk number: " || goto :select_disk
+                echo:%TARGET_DISK%| findstr.exe /r /x "[0-9][0-9]*" >nul || goto :select_disk
+                """);
+            Embed(CheckScriptPath, BuildCheckDiskScript(target), escape: false);
+            Block($"""
+                set "DISK_PROBLEM="
+                diskpart.exe /s {CheckScriptPath} >{CheckOutputPath} || set "DISK_PROBLEM=could not be read"
+                if defined DISK_PROBLEM goto :disk_rejected
+                """);
+            foreach (var (match, op, problem) in DiskChecks())
+                Line($"findstr.exe {match} {CheckOutputPath} >nul {op} set \"DISK_PROBLEM={problem}\"");
+            Block($"""
+                if defined DISK_PROBLEM goto :disk_rejected
+                type {CheckOutputPath}
+                set "CONFIRM="
+                set /p "CONFIRM=Everything on disk %TARGET_DISK% will be erased. Type ERASE to continue: " || goto :select_disk
+                if /i not "%CONFIRM%" == "ERASE" goto :select_disk
+                goto :disk_selected
+                :disk_rejected
+                call :print "Disk %TARGET_DISK% %DISK_PROBLEM%."
+                goto :select_disk
+                :disk_selected
+                """);
+        }
 
         void RunDiskpart(string path, string message)
         {

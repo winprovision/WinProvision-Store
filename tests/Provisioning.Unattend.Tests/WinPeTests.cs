@@ -60,7 +60,9 @@ public sealed class WinPeTests
         Assert.Contains("SELECT DISK=0", safe);
 
         var direct = Script(new() { RequireEmptyDisk = false, DiskIndex = 2 });
-        Assert.DoesNotContain("check.txt", direct);
+        // Sem filtro nenhum, o disco ainda é inspecionado para nunca apagar a própria mídia.
+        Assert.Contains("holds the installation media", direct);
+        Assert.DoesNotContain("is not empty", direct);
         Assert.Contains("SELECT DISK=2", direct);
     }
 
@@ -169,6 +171,81 @@ public sealed class WinPeTests
         {
             folder.Delete(recursive: true);
         }
+    }
+
+    private static string DetailDisk(string letter, string type) => $"""
+        Disk 1 is now the selected disk.
+
+        SAMSUNG SSD
+        Type   : {type}
+
+          Volume ###  Ltr  Label        Fs     Type        Size     Status     Info
+          ----------  ---  -----------  -----  ----------  -------  ---------  --------
+          Volume 2     {letter}   DATA         NTFS   Partition    476 GB  Healthy
+        """;
+
+    /// <summary>Roda o trecho de escolha do disco no cmd.exe, com o diskpart trocado por um arquivo pronto por disco.</summary>
+    [Fact]
+    public void AskedDiskSkipsTheMediaDiskAndNeedsConfirmation()
+    {
+        var plan = new UnattendPlan { DiskAndPe = new() { AskTargetDisk = true, OnlyFixedDisk = true } };
+        var script = UnattendWinPeScriptBuilder.Build(plan).ToList();
+        var start = script.FindIndex(l => l.StartsWith("for %%f in (\"%XML_FILE%\") do set", StringComparison.Ordinal));
+        var end = script.IndexOf(":disk_selected");
+        var folder = Directory.CreateTempSubdirectory("unattenddisk");
+        try
+        {
+            // Disco 0 é o pendrive (letra E), 1 é removível, 2 é o alvo; 7 não existe.
+            File.WriteAllText(Path.Combine(folder.FullName, "disk0.txt"), DetailDisk("E", "SATA"));
+            File.WriteAllText(Path.Combine(folder.FullName, "disk1.txt"), DetailDisk("F", "USB"));
+            File.WriteAllText(Path.Combine(folder.FullName, "disk2.txt"), DetailDisk("C", "NVMe"));
+            File.WriteAllText(Path.Combine(folder.FullName, "answers.txt"), "abc\r\n7\r\n0\r\n1\r\n2\r\nnao\r\n2\r\nerase\r\n");
+            File.WriteAllText(Path.Combine(folder.FullName, "diskpart.cmd"), string.Join("\r\n",
+                "@echo off",
+                "if /i \"%~nx1\"==\"list.txt\" exit /b 0",
+                "for /f \"tokens=2 delims==\" %%n in ('findstr SELECT %1') do (",
+                "    if not exist \"%~dp0disk%%n.txt\" exit /b 1",
+                "    type \"%~dp0disk%%n.txt\"",
+                ")"));
+
+            var body = script.GetRange(start, end - start + 1)
+                .Select(l => l.Replace(@"X:\", @"%~dp0", StringComparison.Ordinal)
+                    .Replace("diskpart.exe /s ", @"call ""%~dp0diskpart.cmd"" ", StringComparison.Ordinal));
+            string[] batch =
+            [
+                "@echo off", "set \"XML_FILE=E:\\autounattend.xml\"", "set \"IMAGE_FILE=E:\\sources\\install.wim\"",
+                .. body, "echo SELECTED=%TARGET_DISK%", "goto :eof", ":print", "echo %~1", "goto :eof",
+            ];
+            var runner = Path.Combine(folder.FullName, "run.cmd");
+            File.WriteAllText(runner, string.Join("\r\n", batch), Encoding.ASCII);
+            var output = XmlBuilderTests.Run("cmd.exe", ["/d", "/c", $"{runner} < {Path.Combine(folder.FullName, "answers.txt")}"]);
+
+            Assert.Contains("Disk 7 could not be read.", output, StringComparison.Ordinal);
+            Assert.Contains("Disk 0 holds the installation media.", output, StringComparison.Ordinal);
+            Assert.Contains("Disk 1 is removable.", output, StringComparison.Ordinal);
+            Assert.Contains("SELECTED=2", output, StringComparison.Ordinal);
+            Assert.Equal(2, output.Split("Type ERASE to continue").Length - 1);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void AskedDiskIsUsedByDiskpartAndRejectsOwnDiskpartScript()
+    {
+        var plan = new UnattendPlan { DiskAndPe = new() { AskTargetDisk = true } };
+        var script = string.Join('\n', UnattendWinPeScriptBuilder.Build(plan));
+
+        Assert.Contains("echo:SELECT DISK=%TARGET_DISK%", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("SELECT DISK=0", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("is not empty", script, StringComparison.Ordinal);
+        Assert.True(script.IndexOf(":disk_selected", StringComparison.Ordinal) < script.IndexOf("diskpart.exe /s X:\\diskpart.txt", StringComparison.Ordinal));
+        Assert.True(UnattendValidator.Validate(plan).IsValid);
+
+        var custom = plan with { DiskAndPe = plan.DiskAndPe with { CustomDiskpartScript = "SELECT DISK=0\nASSIGN LETTER=W\nASSIGN LETTER=S" } };
+        Assert.Contains(UnattendValidator.Validate(custom).Errors, e => e.Code == "disk.askCustom");
     }
 
     [Theory]
