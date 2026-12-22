@@ -103,7 +103,7 @@ foreach( $file in $Document.unattend.Extensions.File ) {
     $null = New-Item -ItemType 'Directory' -Force -Path ( Split-Path -Path $path -Parent );
     $encoding = switch( [System.IO.Path]::GetExtension( $path ) ) {
         { $_ -in '.ps1', '.xml' } { [System.Text.UTF8Encoding]::new( $true ); }
-        { $_ -in '.reg', '.vbs', '.js' } { [System.Text.UnicodeEncoding]::new( $false, $true ); }
+        { $_ -in '.reg', '.js' } { [System.Text.UnicodeEncoding]::new( $false, $true ); }
         default { [System.Text.Encoding]::Default; }
     };
     $text = $file.InnerText.Trim() -replace '\r?\n', "`r`n";

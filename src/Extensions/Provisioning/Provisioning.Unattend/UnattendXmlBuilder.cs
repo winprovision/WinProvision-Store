@@ -898,7 +898,7 @@ public static class UnattendXmlBuilder
         }
     }
 
-    // Extrai os arquivos embutidos; .cmd e .vbs precisam de CRLF, que o parser XML normaliza para LF.
+    // Extrai os arquivos embutidos; .cmd precisa de CRLF, que o parser XML normaliza para LF.
     private const string ExtractScript = """
         param( [xml] $Document );
         foreach( $file in $Document.unattend.Extensions.File ) {
@@ -906,7 +906,7 @@ public static class UnattendXmlBuilder
             $null = New-Item -ItemType 'Directory' -Force -Path ( Split-Path -Path $path -Parent );
             $encoding = switch( [System.IO.Path]::GetExtension( $path ) ) {
                 { $_ -in '.ps1', '.xml' } { [System.Text.UTF8Encoding]::new( $true ); }
-                { $_ -in '.reg', '.vbs', '.js' } { [System.Text.UnicodeEncoding]::new( $false, $true ); }
+                { $_ -in '.reg', '.js' } { [System.Text.UnicodeEncoding]::new( $false, $true ); }
                 default { [System.Text.Encoding]::Default; }
             };
             $text = $file.InnerText.Trim() -replace '\r?\n', "`r`n";

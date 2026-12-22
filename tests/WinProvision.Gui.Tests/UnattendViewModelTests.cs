@@ -112,6 +112,12 @@ public sealed class UnattendViewModelTests
         model.SkipOobeScreens = false;
         Assert.Equal(UnattendExpressSettings.Interactive, model.Plan.System.ExpressSettings);
 
+        Assert.True(model.PreventDeviceEncryption);
+        model.PreventDeviceEncryption = false;
+        Assert.DoesNotContain("PreventDeviceEncryption", model.Plan.System.Tweaks);
+        model.PreventDeviceEncryption = true;
+        Assert.Contains("PreventDeviceEncryption", model.Plan.System.Tweaks);
+
         model.LocalAccountName = "Usuario";
         Assert.Equal("Usuario", model.Plan.AccountsAndNetwork.Accounts[0].Name);
         Assert.Equal(UnattendAccountMode.LocalAccounts, model.Plan.AccountsAndNetwork.Mode);

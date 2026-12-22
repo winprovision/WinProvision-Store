@@ -95,7 +95,6 @@ public sealed partial class UnattendViewModel
     }
 
     public bool ShowExtensions { get => _plan.Appearance.ShowFileExtensions; set => Look(a => a with { ShowFileExtensions = value }); }
-    public bool ClassicMenu { get => _plan.Appearance.ClassicContextMenu; set => Look(a => a with { ClassicContextMenu = value }); }
     public bool LaunchToThisPc { get => _plan.Appearance.LaunchToThisPc; set => Look(a => a with { LaunchToThisPc = value }); }
     public bool EndTask { get => _plan.Appearance.ShowEndTask; set => Look(a => a with { ShowEndTask = value }); }
 

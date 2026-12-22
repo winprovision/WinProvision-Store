@@ -4412,6 +4412,7 @@
   "Ask": "Perguntar",
   "Skip Windows 11 requirements": "Pular requisitos do Windows 11",
   "Skip OOBE screens": "Pular telas do OOBE",
+  "Prevent automatic BitLocker encryption": "Prevenir criptografia BitLocker automática",
   "Local account and network": "Conta local e Rede",
   "Local account name": "Nome da conta local",
   "Initial automatic sign-in": "Logon automático inicial",

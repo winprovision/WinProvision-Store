@@ -119,6 +119,31 @@ public sealed class XmlBuilderTests
     }
 
     [Fact]
+    public void Win11ComplianceNoVbsNoDeprecatedOobeAndPreventBitLocker()
+    {
+        var everything = UnattendXmlBuilder.Build(Everything());
+        Assert.DoesNotContain(".vbs", everything, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("wscript.exe", everything, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("cscript.exe", everything, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("UnlockStartLayout.ps1", everything);
+
+        foreach (var preset in UnattendPresets.All)
+        {
+            var doc = Build(preset.Create());
+            var oobe = Settings(doc, "oobeSystem")!.Descendants(U + "OOBE").Single();
+            Assert.Equal("true", oobe.Element(U + "HideEULAPage")?.Value);
+            Assert.Equal("true", oobe.Element(U + "HideOEMRegistrationScreen")?.Value);
+            Assert.Equal("true", oobe.Element(U + "HideLocalAccountScreen")?.Value);
+            Assert.Equal("true", oobe.Element(U + "HideOnlineAccountScreens")?.Value);
+            Assert.Null(oobe.Element(U + "SkipMachineOOBE"));
+            Assert.Null(oobe.Element(U + "SkipUserOOBE"));
+
+            var specialize = Files(doc)["Specialize.ps1"];
+            Assert.Contains("PreventDeviceEncryption", specialize);
+        }
+    }
+
+    [Fact]
     public void InteractiveModeNeverTouchesTheDisk()
     {
         var document = Build(Preset(UnattendPresets.Default));

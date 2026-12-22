@@ -38,6 +38,21 @@ public sealed partial class UnattendViewModel
             OnPropertyChanged(name);
     }
 
+    /// <summary>Impede a criptografia automática de dispositivo (BitLocker) no Windows 11 24H2+.</summary>
+    public bool PreventDeviceEncryption
+    {
+        get => _plan.System.Tweaks.Contains("PreventDeviceEncryption");
+        set
+        {
+            if (value == PreventDeviceEncryption)
+                return;
+
+            Windows(s => s with { Tweaks = With(s.Tweaks, "PreventDeviceEncryption", value) }, nameof(Tweaks));
+            RebuildTweaks();
+            OnPropertyChanged();
+        }
+    }
+
     /// <summary>Pular as telas de configuração expressa do OOBE (o Setup não pergunta nada).</summary>
     public bool SkipOobeScreens
     {

@@ -81,6 +81,11 @@
             <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.SkipOobeScreens}" OnContent="" OffContent=""
                           AutomationProperties.Name="{t:Translate Skip OOBE screens}"/>
           </Grid>
+          <Grid Classes="pv-row" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{t:Translate Prevent automatic BitLocker encryption}"/>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.PreventDeviceEncryption}" OnContent="" OffContent=""
+                          AutomationProperties.Name="{t:Translate Prevent automatic BitLocker encryption}"/>
+          </Grid>
         </StackPanel>
       </Border>
 
