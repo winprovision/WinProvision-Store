@@ -29,13 +29,18 @@ public static partial class UnattendValidator
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9-]*$")]
     private static partial Regex ComponentPattern();
 
+    private delegate void Report(string code, string message, params string[] args);
+
     public static UnattendValidationResult Validate(UnattendPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
         var errors = new List<UnattendIssue>();
         var warnings = new List<UnattendIssue>();
-        void Error(string code, string message) => errors.Add(new(code, message));
+        void Error(string code, string message, params string[] args) => errors.Add(Issue(code, message, args));
         void Warn(string code, string message) => warnings.Add(new(code, message));
+
+        static UnattendIssue Issue(string code, string message, string[] args) =>
+            args.Length == 0 ? new(code, message) : UnattendIssue.Format(code, message, args);
 
         CheckCharacters(plan, Error);
         CheckGeneral(plan, Error, Warn);
@@ -61,7 +66,7 @@ public static partial class UnattendValidator
         return new(errors, warnings);
     }
 
-    private static void CheckCharacters(UnattendPlan plan, Action<string, string> error)
+    private static void CheckCharacters(UnattendPlan plan, Report error)
     {
         var a = plan.AccountsAndNetwork;
         IEnumerable<string> texts =
@@ -90,23 +95,23 @@ public static partial class UnattendValidator
         }
     }
 
-    private static void CheckGeneral(UnattendPlan plan, Action<string, string> error, Action<string, string> warn)
+    private static void CheckGeneral(UnattendPlan plan, Report error, Action<string, string> warn)
     {
         var g = plan.General;
 
         if (g.DisplayLanguage.Length > 0)
         {
             if (!LanguagePattern().IsMatch(g.DisplayLanguage))
-                error("general.language", $"Invalid display language '{g.DisplayLanguage}'.");
+                error("general.language", "Invalid display language '{0}'.", g.DisplayLanguage);
             if (g.Keyboards.Count == 0 || g.Keyboards.Any(k => !KeyboardPattern().IsMatch(k)))
                 error("general.keyboard", "Choose at least one keyboard in the LCID:KLID format.");
         }
 
         if (g.TimeZone.Length > 0 && !TimeZonePattern().IsMatch(g.TimeZone))
-            error("general.timeZone", $"Invalid time zone '{g.TimeZone}'.");
+            error("general.timeZone", "Invalid time zone '{0}'.", g.TimeZone);
 
         if (UnattendCatalogs.Editions.All(e => e.Id != g.Edition))
-            error("general.edition", $"Unknown Windows edition '{g.Edition}'.");
+            error("general.edition", "Unknown Windows edition '{0}'.", g.Edition);
 
         var name = g.ComputerName;
         if (name.Length > 0 && (name.Length > 15 || name.All(char.IsAsciiDigit) || name.Any(char.IsWhiteSpace)
@@ -122,7 +127,7 @@ public static partial class UnattendValidator
             warn("general.x86", "Windows 11 has no 32-bit edition; use x86 only for Windows 10 images.");
     }
 
-    private static void CheckDisk(UnattendPlan plan, Action<string, string> error, Action<string, string> warn)
+    private static void CheckDisk(UnattendPlan plan, Report error, Action<string, string> warn)
     {
         var d = plan.DiskAndPe;
 
@@ -189,7 +194,7 @@ public static partial class UnattendValidator
         foreach (var letter in new[] { "W", "S" })
         {
             if (!lines.Contains($"ASSIGNLETTER={letter}"))
-                error("disk.diskpartLetters", $"The diskpart script must contain 'ASSIGN LETTER={letter}'.");
+                error("disk.diskpartLetters", "The diskpart script must contain 'ASSIGN LETTER={0}'.", letter);
         }
 
         if (d.Layout == UnattendPartitionLayout.Mbr && lines.Contains("CONVERTGPT"))
@@ -197,7 +202,7 @@ public static partial class UnattendValidator
         warn("disk.wipe", "The custom diskpart script runs without safety checks.");
     }
 
-    private static void CheckAccounts(UnattendPlan plan, Action<string, string> error, Action<string, string> warn)
+    private static void CheckAccounts(UnattendPlan plan, Report error, Action<string, string> warn)
     {
         var a = plan.AccountsAndNetwork;
 
@@ -211,9 +216,9 @@ public static partial class UnattendValidator
                 else if (name != name.Trim() || name.Length > 20 || name.EndsWith('.')
                     || name.AsSpan().ContainsAny(InvalidAccountChars)
                     || ReservedNames.Contains(name, StringComparer.OrdinalIgnoreCase))
-                    error("accounts.name", $"'{name}' is not a valid local account name.");
+                    error("accounts.name", "'{0}' is not a valid local account name.", name);
                 else if (string.Equals(name, plan.General.ComputerName, StringComparison.OrdinalIgnoreCase))
-                    error("accounts.computerName", $"The account '{name}' cannot have the same name as the computer.");
+                    error("accounts.computerName", "The account '{0}' cannot have the same name as the computer.", name);
             }
 
             if (a.Accounts.GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
@@ -252,7 +257,7 @@ public static partial class UnattendValidator
         }
     }
 
-    private static void CheckApps(UnattendPlan plan, Action<string, string> error)
+    private static void CheckApps(UnattendPlan plan, Report error)
     {
         var apps = plan.AppsAndScripts;
 
@@ -266,7 +271,7 @@ public static partial class UnattendValidator
         {
             if (!ComponentPattern().IsMatch(component.Name) || !UnattendCatalogs.ComponentPasses.Contains(component.Pass))
             {
-                error("apps.component", $"Invalid extra component '{component.Name}' in pass '{component.Pass}'.");
+                error("apps.component", "Invalid extra component '{0}' in pass '{1}'.", component.Name, component.Pass);
                 continue;
             }
 
@@ -274,25 +279,25 @@ public static partial class UnattendValidator
             {
                 var root = UnattendXmlBuilder.ParseFragment(component.Xml);
                 if (!root.HasElements || root.Descendants().Any(e => e.Name.LocalName is "settings" or "component"))
-                    error("apps.component", $"The XML of '{component.Name}' must contain only the component's own elements.");
+                    error("apps.component", "The XML of '{0}' must contain only the component's own elements.", component.Name);
             }
             catch (XmlException)
             {
-                error("apps.component", $"The XML of '{component.Name}' is not well-formed.");
+                error("apps.component", "The XML of '{0}' is not well-formed.", component.Name);
             }
         }
     }
 
-    private static void CheckXml(string xml, string root, string code, string label, Action<string, string> error)
+    private static void CheckXml(string xml, string root, string code, string label, Report error)
     {
         try
         {
             if (UnattendXmlBuilder.ParseXml(xml).Root?.Name.LocalName != root)
-                error(code, $"The {label} XML must have a '{root}' root element.");
+                error(code, "The {0} XML must have a '{1}' root element.", label, root);
         }
         catch (XmlException)
         {
-            error(code, $"The {label} XML is not well-formed.");
+            error(code, "The {0} XML is not well-formed.", label);
         }
     }
 }

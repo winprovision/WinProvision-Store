@@ -1,7 +1,6 @@
 // Página "Arquivo de resposta" (BLOCO-258): o estado é o próprio UnattendPlan; cada propriedade lê e troca um pedaço dele.
 using System.Collections.ObjectModel;
 using System.Runtime.CompilerServices;
-using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WinProvision.Platform.Localization;
@@ -435,8 +434,24 @@ public sealed partial class UnattendViewModel : ObservableObject
     // ---- Painel de resumo e ações ----
 
     public ObservableCollection<string> Summary { get; } = [];
-    public ObservableCollection<string> Problems { get; } = [];
-    public ObservableCollection<string> Warnings { get; } = [];
+    public ObservableCollection<UnattendProblem> Problems { get; } = [];
+    public ObservableCollection<UnattendProblem> Warnings { get; } = [];
+    public bool HasIssues => Problems.Count > 0 || Warnings.Count > 0;
+
+    /// <summary>A seção "opções avançadas" está aberta.</summary>
+    [ObservableProperty]
+    private bool _isAdvancedOpen;
+
+    /// <summary>Abre a aba onde o problema se corrige; os que valem para o arquivo todo não têm aba.</summary>
+    [RelayCommand]
+    private void OpenProblem(UnattendProblem problem)
+    {
+        if (problem.Tab is not { } tab)
+            return;
+
+        SelectedTab = Tabs[tab];
+        IsAdvancedOpen = true;
+    }
 
     public bool IsXmlValid => Problems.Count == 0;
     public bool HasProblems => Problems.Count > 0;
@@ -461,32 +476,29 @@ public sealed partial class UnattendViewModel : ObservableObject
     private void Refresh()
     {
         var validation = UnattendValidator.Validate(_plan);
-        Fill(Problems, validation.Errors.Select(Translate));
-        Fill(Warnings, validation.Warnings.Select(Translate));
+        Fill(Problems, validation.Errors.Select(i => ToProblem(i, isError: true)));
+        Fill(Warnings, validation.Warnings.Select(i => ToProblem(i, isError: false)));
         Fill(Summary, SummaryLines());
+        OnPropertyChanged(nameof(HasIssues));
         OnPropertyChanged(nameof(IsXmlValid));
         OnPropertyChanged(nameof(HasProblems));
         OnPropertyChanged(nameof(ValidationText));
     }
 
-    private static void Fill(ObservableCollection<string> target, IEnumerable<string> lines)
+    private static void Fill<T>(ObservableCollection<T> target, IEnumerable<T> lines)
     {
         target.Clear();
         foreach (var line in lines.Distinct())
             target.Add(line);
     }
 
-    [GeneratedRegex("'[^']*'")]
-    private static partial Regex Quoted();
+    private static string Translate(UnattendIssue issue) => issue.Arguments.Count == 0
+        ? Localizer.T(issue.Template)
+        : string.Format(System.Globalization.CultureInfo.CurrentCulture, Localizer.T(issue.Template), [.. issue.Arguments]);
 
-    /// <summary>Traduz a mensagem do motor; o trecho entre aspas vira <c>{0}</c> na chave.</summary>
-    private static string Translate(UnattendIssue issue)
-    {
-        var quoted = Quoted().Match(issue.Message);
-        return quoted.Success
-            ? Localizer.T(Quoted().Replace(issue.Message, "'{0}'", 1)).Replace("{0}", quoted.Value[1..^1], StringComparison.Ordinal)
-            : Localizer.T(issue.Message);
-    }
+    // As abas seguem a ordem de UnattendSection; File não tem aba.
+    private static UnattendProblem ToProblem(UnattendIssue issue, bool isError) =>
+        new(Translate(issue), issue.Section == UnattendSection.File ? null : (int)issue.Section, isError);
 
     private IEnumerable<string> SummaryLines()
     {
@@ -624,4 +636,12 @@ public sealed partial class UnattendAccountEditor : ObservableObject
         Password = Password ?? "",
         Administrator = IsAdministrator,
     };
+}
+
+/// <summary>Um erro ou aviso na tela, com a aba que o corrige.</summary>
+public sealed record UnattendProblem(string Text, int? Tab, bool IsError)
+{
+    public string Glyph => IsError ? "✕" : "!";
+
+    public override string ToString() => Text;
 }

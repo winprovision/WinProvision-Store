@@ -98,6 +98,18 @@ public sealed class UnattendViewModelTests
     }
 
     [Fact]
+    public void ClickingAProblemOpensTheTabThatFixesIt()
+    {
+        var model = new UnattendViewModel { ComputerName = "1234", DiskIndex = -1 };
+
+        var disk = model.Problems.Single(p => p.Tab == 1);
+        Assert.Contains(model.Problems, p => p.Tab == 0);
+        model.OpenProblemCommand.Execute(disk);
+        Assert.True(model.IsDiskTab);
+        Assert.True(model.IsAdvancedOpen);
+    }
+
+    [Fact]
     public void InstallStepControlsEditTheSamePlanAsTheAdvancedTabs()
     {
         var model = new UnattendViewModel();

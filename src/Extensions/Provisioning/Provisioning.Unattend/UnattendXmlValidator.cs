@@ -20,7 +20,7 @@ public static partial class UnattendValidator
         }
         catch (XmlException exception)
         {
-            return new([new("xml.malformed", $"The file is not valid XML: {exception.Message}")], []);
+            return new([UnattendIssue.Format("xml.malformed", "The file is not valid XML: {0}", exception.Message)], []);
         }
 
         var ns = UnattendXmlBuilder.Ns;
@@ -32,11 +32,11 @@ public static partial class UnattendValidator
         {
             var pass = (string?)settings.Attribute("pass") ?? "";
             if (!UnattendCatalogs.ComponentPasses.Contains(pass))
-                errors.Add(new("xml.pass", $"Unknown configuration pass: '{pass}'."));
+                errors.Add(UnattendIssue.Format("xml.pass", "Unknown configuration pass: '{0}'.", pass));
         }
 
         foreach (var duplicate in root.Elements(ns + "settings").GroupBy(s => (string?)s.Attribute("pass")).Where(g => g.Count() > 1))
-            errors.Add(new("xml.pass", $"The configuration pass '{duplicate.Key}' appears more than once."));
+            errors.Add(UnattendIssue.Format("xml.pass", "The configuration pass '{0}' appears more than once.", duplicate.Key ?? ""));
 
         foreach (var component in root.Descendants(ns + "component"))
         {
@@ -53,9 +53,9 @@ public static partial class UnattendValidator
         }
 
         if (root.Descendants(ns + "Path").Any(p => p.Parent?.Name == ns + "RunSynchronousCommand" && p.Value.Length > MaximumRunPath))
-            errors.Add(new("xml.commandLength", $"A RunSynchronous command is longer than {MaximumRunPath} characters."));
+            errors.Add(UnattendIssue.Format("xml.commandLength", "A RunSynchronous command is longer than {0} characters.", $"{MaximumRunPath}"));
         if (root.Descendants(ns + "CommandLine").Any(c => c.Value.Length > MaximumCommandLine))
-            errors.Add(new("xml.commandLength", $"A first logon command is longer than {MaximumCommandLine} characters."));
+            errors.Add(UnattendIssue.Format("xml.commandLength", "A first logon command is longer than {0} characters.", $"{MaximumCommandLine}"));
 
         foreach (var secret in root.Descendants().Where(e => e.Name == ns + "Password" || e.Name == ns + "AdministratorPassword"))
         {
@@ -76,7 +76,7 @@ public static partial class UnattendValidator
             .GroupBy(a => a.Element(ns + "Name")?.Value.Trim() ?? "", StringComparer.OrdinalIgnoreCase)
             .Where(g => g.Key.Length > 0 && g.Count() > 1))
         {
-            warnings.Add(new("accounts.duplicate", $"The local account '{duplicate.Key}' is declared more than once."));
+            warnings.Add(UnattendIssue.Format("accounts.duplicate", "The local account '{0}' is declared more than once.", duplicate.Key));
         }
 
         if (accounts.Count > 0

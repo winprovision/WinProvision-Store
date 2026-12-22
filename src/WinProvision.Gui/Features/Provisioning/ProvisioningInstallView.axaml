@@ -31,6 +31,8 @@
   <StackPanel Spacing="12">
     <TextBlock Classes="pv-hint" FontSize="13" Text="{t:Translate Settings applied before the first sign-in (autounattend.xml)}"/>
 
+    <un:UnattendProblemsView DataContext="{Binding Unattend}"/>
+
     <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="16">
       <!-- 1. Idioma e região -->
       <Border Classes="pv-card">
@@ -136,7 +138,7 @@
     </Grid>
 
     <!-- Opções avançadas: presets, VM, scripts extras e o restante do que o Provisioning.Unattend já oferece. -->
-    <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Header="{t:Translate Advanced autounattend.xml options}">
+    <Expander IsExpanded="{Binding Unattend.IsAdvancedOpen}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Header="{t:Translate Advanced autounattend.xml options}">
       <un:UnattendAdvancedView DataContext="{Binding Unattend}"/>
     </Expander>
   </StackPanel>

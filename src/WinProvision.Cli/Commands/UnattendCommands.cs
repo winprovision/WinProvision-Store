@@ -256,7 +256,7 @@ internal sealed class UnattendCommands(CliContext context)
     }
 
     private static CliItem Warning(UnattendIssue issue) =>
-        new("warning", Source, issue.Code, issue.Code, null, null, "Warning", issue.Message);
+        new("warning", Source, issue.Code, issue.Field ?? issue.Code, null, null, "Warning", issue.Message);
 
     private int Fail(CliArguments cli, string command, int exitCode, string code, string message) =>
         context.Emit(cli, command, exitCode, "Failed", null, null, [new CliFailure(Source, code, message)]);
