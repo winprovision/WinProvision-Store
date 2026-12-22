@@ -74,6 +74,7 @@ winprovision office export-xml --product <id> --out <arquivo.xml> [...]
 
 ```text
 winprovision unattend presets [--json]
+winprovision unattend plan <origem> --out <plano.json> [sobrescritas] [--json]
 winprovision unattend generate <origem> --out <pasta|arquivo.xml> [sobrescritas] [--not-autounattend] [--json]
 winprovision unattend bundle <origem> --out <pasta> [sobrescritas] [--profile <json>] [--msi <msi>] [--drivers <pasta>] [--not-autounattend] [--json]
 #   origem (exatamente uma): --preset <default|clean|corporate|vm> | --plan <plano.json> | --from-xml <autounattend.xml>
@@ -81,6 +82,8 @@ winprovision unattend bundle <origem> --out <pasta> [sobrescritas] [--profile <j
 #   --ask-disk: instala por script e pergunta o disco (com confirmação) no Windows PE
 winprovision unattend validate <arquivo.xml> [--json]
 ```
+
+- `plan` grava o plano em JSON para editar e usar com `--plan`. Chave de produto, senhas e o XML de Wi-Fi não são gravados, e um arquivo existente não é sobrescrito.
 
 - `--out` terminado em `.xml` é o arquivo; qualquer outro valor é a pasta, onde é gravado `autounattend.xml` (ou `notautounattend.xml`).
 - Exit codes: `0` sucesso; `2` sintaxe, predefinição desconhecida, arquivo inexistente ou XML inválido; `1` falha de gravação.

@@ -57,6 +57,24 @@ public sealed class UnattendCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task ExportsAnEditablePlanThatGeneratesAndIsNeverOverwritten()
+    {
+        var plan = Path.Combine(folder, "plano.json");
+        var (code, _) = await Run("unattend", "plan", "--preset", "default", "--ask-disk", "--out", plan);
+
+        Assert.Equal(ExitCodes.Success, code);
+        var json = File.ReadAllText(plan);
+        Assert.Contains("\"AskTargetDisk\": true", json, StringComparison.Ordinal);
+
+        var (generated, _) = await Run("unattend", "generate", "--plan", plan, "--out", folder);
+        Assert.Equal(ExitCodes.Success, generated);
+
+        var (again, _) = await Run("unattend", "plan", "--preset", "vm", "--out", plan);
+        Assert.Equal(ExitCodes.Usage, again);
+        Assert.Equal(json, File.ReadAllText(plan));
+    }
+
+    [Fact]
     public async Task BundlesMediaWithDriversAndManifest()
     {
         var drivers = Path.Combine(folder, "drivers", "IRST");

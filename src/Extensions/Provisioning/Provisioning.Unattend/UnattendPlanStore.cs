@@ -47,6 +47,24 @@ public static class UnattendPlanStore
         },
     };
 
+    /// <summary>Plano legível para editar à mão, sem chave de produto nem senhas.</summary>
+    public static string ToEditableJson(UnattendPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var context = new UnattendJsonContext(new JsonSerializerOptions(UnattendJsonContext.Default.Options) { WriteIndented = true });
+        return JsonSerializer.Serialize(WithoutSecrets(plan), context.UnattendPlan);
+    }
+
+    /// <summary>Há algo que <see cref="ToEditableJson"/> deixa de fora.</summary>
+    public static bool HasSecrets(UnattendPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var accounts = plan.AccountsAndNetwork;
+        return plan.General.ProductKey.Length > 0 || accounts.BuiltinAdministratorPassword.Length > 0
+            || accounts.Accounts.Any(a => a.Password.Length > 0)
+            || accounts.Wifi.Password.Length > 0 || accounts.Wifi.ProfileXml.Length > 0;
+    }
+
     /// <summary>Sobrepõe o JSON salvo aos valores padrão, para que campos ausentes não virem <c>null</c>.</summary>
     public static UnattendPlan? FromJson(string json)
     {

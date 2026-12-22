@@ -7,7 +7,7 @@ using WinProvision.Providers.Provisioning.Unattend;
 
 namespace WinProvision.Cli.Commands;
 
-/// <summary><c>winprovision unattend presets|generate|bundle|validate</c>.</summary>
+/// <summary><c>winprovision unattend presets|plan|generate|bundle|validate</c>.</summary>
 internal sealed class UnattendCommands(CliContext context)
 {
     private const string Source = "unattend";
@@ -20,6 +20,7 @@ internal sealed class UnattendCommands(CliContext context)
             return cli.Subcommand switch
             {
                 "presets" => Presets(cli, command),
+                "plan" => await ExportPlanAsync(cli, command, ct),
                 "generate" => await GenerateAsync(cli, command, ct),
                 "bundle" => await BundleAsync(cli, command, ct),
                 _ => Validate(cli, command),
@@ -37,6 +38,30 @@ internal sealed class UnattendCommands(CliContext context)
             .Select(p => new CliItem("preset", Source, p.Id, p.Name, null, null, null, p.Description))
             .ToList();
         return context.Emit(cli, command, ExitCodes.Success, "Success", $"{items.Count} predefinições.", items);
+    }
+
+    private async Task<int> ExportPlanAsync(CliArguments cli, string command, CancellationToken ct)
+    {
+        var source = LoadPlan(cli);
+        if (source.Plan is not { } plan)
+            return Fail(cli, command, ExitCodes.Usage, source.Code, source.Message);
+
+        // O plano é editado à mão: nunca sobrescreve um que já exista.
+        var path = Path.GetFullPath(cli.Value("out")!);
+        if (File.Exists(path))
+            return Fail(cli, command, ExitCodes.Usage, "out", $"'{path}' já existe.");
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, UnattendPlanStore.ToEditableJson(plan), new UTF8Encoding(false), ct);
+
+        var items = Summary(plan).Concat(source.Warnings.Select(Warning)).ToList();
+        if (UnattendPlanStore.HasSecrets(plan))
+        {
+            items.Add(Warning(new("plan.secrets",
+                "The product key, passwords and Wi-Fi profile XML were not written; add them to the plan before generating.")));
+        }
+
+        return context.Emit(cli, command, ExitCodes.Success, "Success", $"Plano gravado em '{path}'.", items);
     }
 
     private async Task<int> GenerateAsync(CliArguments cli, string command, CancellationToken ct)
