@@ -4404,7 +4404,7 @@
   "Export autounattend.xml": "Exportar autounattend.xml",
   "Generate ISO (unattend.iso)": "Gerar ISO (unattend.iso)",
   "Prepare zero-touch USB / folder": "Preparar pendrive / pasta zero-touch",
-  "Writes autounattend.xml, profile, wallpapers and manifest ready to install": "Grava autounattend.xml, perfil, papéis de parede e manifesto prontos para instalar",
+  "Writes autounattend.xml and profile with assets ready to install": "Grava autounattend.xml e o perfil com os arquivos prontos para instalar",
   "Zero-touch media ready in {0} ({1} files).": "Mídia zero-touch pronta em {0} ({1} arquivos).",
   "Export profile (JSON)": "Exportar perfil (JSON)",
   "Language and region": "Idioma e região",

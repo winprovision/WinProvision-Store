@@ -108,6 +108,30 @@ public sealed class ImportAndIsoTests
         Assert.Equal("abc", Assert.Single(imported.Plan.AccountsAndNetwork.Accounts).Password);
     }
 
+    [Fact]
+    public void ForeignFileImportsWinPeDriverPaths()
+    {
+        const string xml = """
+            <unattend xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
+              <settings pass="windowsPE">
+                <component name="Microsoft-Windows-PnpCustomizationsWinPE" processorArchitecture="amd64">
+                  <DriverPaths>
+                    <PathAndCredentials wcm:action="add" wcm:keyValue="1">
+                      <Path>D:\Drivers\IRST</Path>
+                    </PathAndCredentials>
+                    <PathAndCredentials wcm:action="add" wcm:keyValue="2">
+                      <Path>D:\Drivers\VirtIO</Path>
+                    </PathAndCredentials>
+                  </DriverPaths>
+                </component>
+              </settings>
+            </unattend>
+            """;
+
+        var imported = UnattendXmlImporter.Import(xml);
+        Assert.Equal([@"D:\Drivers\IRST", @"D:\Drivers\VirtIO"], imported.Plan.DiskAndPe.DriverPaths);
+    }
+
     [Theory]
     [InlineData("<!DOCTYPE unattend [<!ENTITY e SYSTEM \"file:///C:/Windows/win.ini\">]><unattend xmlns=\"urn:schemas-microsoft-com:unattend\">&e;</unattend>")]
     [InlineData("<unattend")]

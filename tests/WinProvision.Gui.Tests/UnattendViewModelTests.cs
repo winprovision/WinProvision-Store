@@ -130,6 +130,9 @@ public sealed class UnattendViewModelTests
         model.RemoveRecommendedApps = true;
         Assert.NotEmpty(model.Plan.AppsAndScripts.RemovedApps);
         Assert.True(model.RemoveRecommendedApps);
+
+        model.DriverPathsText = "  D:\\Drivers\\IRST \n\n E:\\VirtIO  ";
+        Assert.Equal([@"D:\Drivers\IRST", @"E:\VirtIO"], model.Plan.DiskAndPe.DriverPaths);
         Assert.True(model.IsXmlValid);
     }
 }

@@ -54,6 +54,25 @@ public sealed class UnattendCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task BundlesMediaWithDriversAndManifest()
+    {
+        var drivers = Path.Combine(folder, "drivers", "IRST");
+        var outputDir = Path.Combine(folder, "media");
+        Directory.CreateDirectory(drivers);
+        await File.WriteAllTextAsync(Path.Combine(drivers, "iaStorVD.inf"), "[Version]");
+
+        var (code, output) = await Run("unattend", "bundle", "--preset", "vm", "--out", outputDir, "--drivers", drivers, "--json");
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.True(File.Exists(Path.Combine(outputDir, "autounattend.xml")));
+        Assert.True(File.Exists(Path.Combine(outputDir, "$WinPEDriver$", "IRST", "iaStorVD.inf")));
+        Assert.True(File.Exists(Path.Combine(outputDir, "WinProvision", "bundle-manifest.json")));
+        using var json = JsonDocument.Parse(output);
+        Assert.Contains(json.RootElement.GetProperty("items").EnumerateArray(),
+            i => i.GetProperty("id").GetString() == "autounattend.xml");
+    }
+
+    [Fact]
     public async Task ReportsUsageErrors()
     {
         Assert.Equal(ExitCodes.Usage, (await Run("unattend", "generate", "--preset", "nada", "--out", folder)).Code);

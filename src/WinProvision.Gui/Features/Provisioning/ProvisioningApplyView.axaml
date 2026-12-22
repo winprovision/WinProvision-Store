@@ -52,7 +52,7 @@
               <TextBlock Text="💾" FontSize="16" VerticalAlignment="Center"/>
               <StackPanel>
                 <TextBlock Text="{t:Translate Prepare zero-touch USB / folder}"/>
-                <TextBlock Classes="pv-hint" Text="{t:Translate Writes autounattend.xml, profile, wallpapers and manifest ready to install}"/>
+                <TextBlock Classes="pv-hint" Text="{t:Translate Writes autounattend.xml and profile with assets ready to install}"/>
               </StackPanel>
             </StackPanel>
           </Button>
