@@ -119,17 +119,6 @@ public static class UnattendWinPeScriptBuilder
                 if exist %%d:\$WinPEDriver$ set "PEDRIVERS_FOLDER=%%d:\$WinPEDriver$"
                 if exist %%d:\$WinPEPackage$ set "MSU_FOLDER=%%d:\$WinPEPackage$"
             """);
-        if (disk.DriverPaths.Count > 0)
-        {
-            Line("call :print \"Adding configured extra drivers to new installation\"");
-            foreach (var driverPath in disk.DriverPaths)
-            {
-                Line($"if exist \"{driverPath}\\*\" (");
-                Line($"    dism.exe /Add-Driver /Image:W:\\ /Driver:\"{driverPath}\" /Recurse");
-                Line($") else dism.exe /Add-Driver /Image:W:\\ /Driver:\"{driverPath}\"");
-            }
-        }
-
         if (virtIo)
             Line("    if exist %%d:\\virtio-win-guest-tools.exe set \"VIRTIO_DRIVE=%%d:\"");
         Block("""
@@ -146,17 +135,6 @@ public static class UnattendWinPeScriptBuilder
                 for /R %PEDRIVERS_FOLDER% %%f IN (*.inf) do drvload.exe "%%f"
             )
             """);
-        if (disk.DriverPaths.Count > 0)
-        {
-            Line("call :print \"Adding configured extra drivers to new installation\"");
-            foreach (var driverPath in disk.DriverPaths)
-            {
-                Line($"if exist \"{driverPath}\\*\" (");
-                Line($"    dism.exe /Add-Driver /Image:W:\\ /Driver:\"{driverPath}\" /Recurse");
-                Line($") else dism.exe /Add-Driver /Image:W:\\ /Driver:\"{driverPath}\"");
-            }
-        }
-
         if (virtIo)
         {
             Block("""
@@ -169,16 +147,7 @@ public static class UnattendWinPeScriptBuilder
                 """);
         }
 
-        if (disk.DriverPaths.Count > 0)
-        {
-            Line("call :print \"Loading configured extra drivers\"");
-            foreach (var driverPath in disk.DriverPaths)
-            {
-                Line($"if exist \"{driverPath}\\*\" (");
-                Line($"    for /R \"{driverPath}\" %%f IN (*.inf) do drvload.exe \"%%f\"");
-                Line($") else drvload.exe \"{driverPath}\"");
-            }
-        }
+        AppendExtraDrivers(Line, disk.DriverPaths, offlineImage: false);
 
         var custom = disk.CustomDiskpartScript.Trim().Length > 0;
         var target = Invariant($"{disk.DiskIndex}");
@@ -247,19 +216,26 @@ public static class UnattendWinPeScriptBuilder
         }
 
         var edition = UnattendCatalogs.Editions.FirstOrDefault(e => e.Id == general.Edition);
-        if (edition is { GenericKey.Length: > 0 })
+        var byName = edition is { GenericKey.Length: > 0 };
+        if (byName)
         {
-            Line($"set \"IMG_PARAM=/Name:\"Windows %OS_VERSION% {edition.Name}\"\"");
-        }
-        else
-        {
+            // O nome no install.wim varia em ISOs localizadas ou modificadas: confirma antes de usar.
+            Line($"set \"IMG_NAME=Windows %OS_VERSION% {edition!.Name}\"");
             Block("""
-                dism.exe /Get-WimInfo /WimFile:"%IMAGE_FILE%"
-                :choice
-                set /p "CHOICE=Enter index of the image you want to install: " || goto :choice
-                set "IMG_PARAM=/Index:%CHOICE%"
+                set "IMG_PARAM=/Name:"%IMG_NAME%""
+                dism.exe /Get-WimInfo /WimFile:"%IMAGE_FILE%" /Name:"%IMG_NAME%" >nul && goto :image_selected
+                call :print "Image %IMG_NAME% not found, choose one of the images below"
                 """);
         }
+
+        Block("""
+            dism.exe /Get-WimInfo /WimFile:"%IMAGE_FILE%"
+            :choice
+            set /p "CHOICE=Enter index of the image you want to install: " || goto :choice
+            set "IMG_PARAM=/Index:%CHOICE%"
+            """);
+        if (byName)
+            Line(":image_selected");
 
         var compact = disk.CompactOs ? " /Compact" : "";
         Line("call :print \"Applying Windows image to target disk\"");
@@ -294,16 +270,7 @@ public static class UnattendWinPeScriptBuilder
                 dism.exe /Add-Driver /Image:W:\ /Driver:"%PEDRIVERS_FOLDER%" /Recurse
             )
             """);
-        if (disk.DriverPaths.Count > 0)
-        {
-            Line("call :print \"Adding configured extra drivers to new installation\"");
-            foreach (var driverPath in disk.DriverPaths)
-            {
-                Line($"if exist \"{driverPath}\\*\" (");
-                Line($"    dism.exe /Add-Driver /Image:W:\\ /Driver:\"{driverPath}\" /Recurse");
-                Line($") else dism.exe /Add-Driver /Image:W:\\ /Driver:\"{driverPath}\"");
-            }
-        }
+        AppendExtraDrivers(Line, disk.DriverPaths, offlineImage: true);
 
         if (virtIo)
         {
@@ -377,6 +344,35 @@ public static class UnattendWinPeScriptBuilder
             """);
 
         return SplitLines(s.ToString());
+    }
+
+    /// <summary>
+    /// Drivers extras configurados: <c>drvload</c> no PE em execução ou, com <paramref name="offlineImage"/>,
+    /// <c>DISM /Add-Driver</c> na imagem já aplicada em <c>W:\</c>.
+    /// </summary>
+    private static void AppendExtraDrivers(Action<string> line, IReadOnlyList<string> driverPaths, bool offlineImage)
+    {
+        if (driverPaths.Count == 0)
+            return;
+
+        line(offlineImage
+            ? "call :print \"Adding configured extra drivers to new installation\""
+            : "call :print \"Loading configured extra drivers\"");
+        foreach (var driverPath in driverPaths)
+        {
+            if (offlineImage)
+            {
+                line("set \"DRIVER_RECURSE=\"");
+                line($"if exist \"{driverPath}\\*\" set \"DRIVER_RECURSE=/Recurse\"");
+                line($"dism.exe /Add-Driver /Image:W:\\ /Driver:\"{driverPath}\" %DRIVER_RECURSE%");
+            }
+            else
+            {
+                line($"if exist \"{driverPath}\\*\" (");
+                line($"    for /R \"{driverPath}\" %%f IN (*.inf) do drvload.exe \"%%f\"");
+                line($") else drvload.exe \"{driverPath}\"");
+            }
+        }
     }
 
     /// <summary>Comando único que localiza e executa um script <c>pe.cmd</c> externo na raiz da ISO ou pendrive.</summary>

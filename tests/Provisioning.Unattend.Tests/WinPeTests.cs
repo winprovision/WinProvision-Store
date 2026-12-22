@@ -81,6 +81,30 @@ public sealed class WinPeTests
         Assert.DoesNotContain("winre.wim", Script(new()));
     }
 
+    [Fact]
+    public void ExtraDriversAreInjectedOnceAfterTheImageIsApplied()
+    {
+        string[] drivers = [@"D:\Drivers\IRST", @"D:\Drivers\net.inf"];
+        var script = Script(new() { DriverPaths = drivers });
+        var applied = script.IndexOf("/Apply-Image", StringComparison.Ordinal);
+        foreach (var driver in drivers)
+        {
+            var command = $"/Add-Driver /Image:W:\\ /Driver:\"{driver}\"";
+            Assert.Equal(2, script.Split(command).Length);
+            Assert.True(script.IndexOf(command, StringComparison.Ordinal) > applied);
+            Assert.True(script.IndexOf($"drvload.exe \"{driver}\"", StringComparison.Ordinal) < script.IndexOf("diskpart.exe /s", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void EditionNameFallsBackToAnInteractiveIndex()
+    {
+        var script = string.Join('\n', UnattendWinPeScriptBuilder.Build(Preset(UnattendPresets.VirtualMachine)));
+        Assert.Contains("/Name:\"%IMG_NAME%\" >nul && goto :image_selected", script);
+        Assert.Contains("set \"IMG_PARAM=/Index:%CHOICE%\"", script);
+        Assert.True(script.IndexOf("\n:image_selected", StringComparison.Ordinal) < script.IndexOf("/Apply-Image", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData(UnattendPartitionLayout.Gpt, UnattendRecoveryMode.Partition, "4", new[] { "1", "2", "4" })]
     [InlineData(UnattendPartitionLayout.Gpt, UnattendRecoveryMode.None, "3", new[] { "1", "3" })]
