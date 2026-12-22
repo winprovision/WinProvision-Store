@@ -15,6 +15,8 @@ internal static class UnattendPeMediaStage
         s.Line("@echo off");
         s.Line("set \"LOG=X:\\winprovision-pe.log\"");
         s.Step("Preparing installation media and drivers");
+        // As proteções de disco dependem dele: sem a ferramenta, parar é melhor do que apagar sem conferir.
+        s.Line("if not exist %SystemRoot%\\System32\\find.exe call :fail \"find.exe is missing from this Windows PE.\"");
         if (general.DisplayLanguage.Length > 0 && general.Keyboards.Count > 0)
         {
             s.Line("call :print \"Setting keyboard layout for PE session\"");
@@ -101,7 +103,7 @@ internal static class UnattendPeMediaStage
             dism.exe /Get-WimInfo /WimFile:"%IMAGE_FILE%" || call :fail "Could not read the Windows image."
             :choice
             """);
-        s.Ask("CHOICE", "Enter index of the image you want to install: ", "[0-9][0-9]*", ":choice");
+        s.Ask("CHOICE", "Enter index of the image you want to install: ", ":choice");
         s.Block("""
             dism.exe /Get-WimInfo /WimFile:"%IMAGE_FILE%" /Index:%CHOICE% >nul || goto :choice
             set "IMG_PARAM=/Index:%CHOICE%"

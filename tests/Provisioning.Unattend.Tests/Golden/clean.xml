@@ -5,170 +5,190 @@
       <RunSynchronous>
         <RunSynchronousCommand wcm:action="add">
           <Order>1</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:@echo off&amp;echo:set ^"LOG=X:\winprovision-pe.log^"&amp;echo:call :print ^"[1/6] Preparing installation media and drivers^"&amp;echo:call :print ^"Setting keyboard layout for PE session^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:@echo off&amp;echo:set ^"LOG=X:\winprovision-pe.log^"&amp;echo:call :print ^"[1/6] Preparing installation media and drivers^"&amp;echo:if not exist ^%SystemRoot^%\System32\find.exe call :fail ^"find.exe is missing from this Windows PE.^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>2</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:wpeutil.exe SetKeyboardLayout 0416:00010416&amp;echo:for ^%^%d in (C D E F G H I J K L M N O P Q T U V X Y Z^) do (&amp;echo:if exist ^%^%d:\autounattend.xml set ^"XML_FILE=^%^%d:\autounattend.xml^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:call :print ^"Setting keyboard layout for PE session^"&amp;echo:wpeutil.exe SetKeyboardLayout 0416:00010416&amp;echo:for ^%^%d in (C D E F G H I J K L M N O P Q T U V X Y Z^) do ()</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>3</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if exist ^%^%d:\$OEM$ set ^"OEM_FOLDER=^%^%d:\$OEM$^"&amp;echo:if exist ^%^%d:\$WinPEDriver$ set ^"PEDRIVERS_FOLDER=^%^%d:\$WinPEDriver$^"&amp;echo:if exist ^%^%d:\$WinPEPackage$ set ^"MSU_FOLDER=^%^%d:\$WinPEPackage$^"&amp;echo:^))</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if exist ^%^%d:\autounattend.xml set ^"XML_FILE=^%^%d:\autounattend.xml^"&amp;echo:if exist ^%^%d:\$OEM$ set ^"OEM_FOLDER=^%^%d:\$OEM$^"&amp;echo:if exist ^%^%d:\$WinPEDriver$ set ^"PEDRIVERS_FOLDER=^%^%d:\$WinPEDriver$^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>4</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:for /f ^"tokens=3^" ^%^%t in ('reg.exe query HKLM\System\Setup /v UnattendFile 2^^^&gt;nul'^) do ( if exist ^%^%t set ^"XML_FILE=^%^%t^" ^)&amp;echo:if not defined XML_FILE call :fail ^"Could not locate autounattend.xml.^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if exist ^%^%d:\$WinPEPackage$ set ^"MSU_FOLDER=^%^%d:\$WinPEPackage$^"&amp;echo:^)&amp;echo:for /f ^"tokens=3^" ^%^%t in ('reg.exe query HKLM\System\Setup /v UnattendFile 2^^^&gt;nul'^) do ( if exist ^%^%t set ^"XML_FILE=^%^%t^" ^))</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>5</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:for ^%^%f in (^"^%XML_FILE^%^"^) do call :find_image ^%^%~df&amp;echo:for ^%^%d in (C D E F G H I J K L M N O P Q T U V X Y Z^) do call :find_image ^%^%d:)</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if not defined XML_FILE call :fail ^"Could not locate autounattend.xml.^"&amp;echo:for ^%^%f in (^"^%XML_FILE^%^"^) do call :find_image ^%^%~df)</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>6</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if not defined IMAGE_FILE call :fail ^"Could not locate install.wim, install.esd or install.swm.^"&amp;echo:set ^"OS_VERSION=11^"&amp;echo:for /f ^"tokens=3 delims=.^" ^%^%v in ('ver'^) do ()</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:for ^%^%d in (C D E F G H I J K L M N O P Q T U V X Y Z^) do call :find_image ^%^%d:&amp;echo:if not defined IMAGE_FILE call :fail ^"Could not locate install.wim, install.esd or install.swm.^"&amp;echo:set ^"OS_VERSION=11^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>7</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if ^%^%v LSS 20000 set ^"OS_VERSION=10^"&amp;echo:^)&amp;echo:if defined PEDRIVERS_FOLDER (&amp;echo:call :print ^"Loading drivers from ^%PEDRIVERS_FOLDER^%^"&amp;echo:for /R ^%PEDRIVERS_FOLDER^% ^%^%f IN (*.inf^) do drvload.exe ^"^%^%f^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:for /f ^"tokens=3 delims=.^" ^%^%v in ('ver'^) do (&amp;echo:if ^%^%v LSS 20000 set ^"OS_VERSION=10^"&amp;echo:^)&amp;echo:if defined PEDRIVERS_FOLDER (&amp;echo:call :print ^"Loading drivers from ^%PEDRIVERS_FOLDER^%^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>8</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:^)&amp;echo:call :print ^"[2/6] Checking firmware and Windows image^"&amp;echo:wpeutil.exe UpdateBootInfo&amp;echo:for /f ^"tokens=3^" ^%^%t in ('reg.exe query HKLM\System\CurrentControlSet\Control /v PEFirmwareType'^) do ()</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:for /R ^%PEDRIVERS_FOLDER^% ^%^%f IN (*.inf^) do drvload.exe ^"^%^%f^"&amp;echo:^)&amp;echo:call :print ^"[2/6] Checking firmware and Windows image^"&amp;echo:wpeutil.exe UpdateBootInfo)</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>9</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if ^%^%t == 0x1 (&amp;echo:set ^"LAYOUT=MBR^"&amp;echo:set ^"FIRMWARE=BIOS^"&amp;echo:^) else if ^%^%t == 0x2 (&amp;echo:set ^"LAYOUT=GPT^"&amp;echo:set ^"FIRMWARE=UEFI^"&amp;echo:^) else (&amp;echo:call :fail ^"Unexpected PEFirmwareType value ^%^%t.^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:for /f ^"tokens=3^" ^%^%t in ('reg.exe query HKLM\System\CurrentControlSet\Control /v PEFirmwareType'^) do (&amp;echo:if ^%^%t == 0x1 (&amp;echo:set ^"LAYOUT=MBR^"&amp;echo:set ^"FIRMWARE=BIOS^"&amp;echo:^) else if ^%^%t == 0x2 ()</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>10</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:^)&amp;echo:^)&amp;echo:if not ^"^%LAYOUT^%^" == ^"GPT^" call :fail ^"The answer file expects a GPT layout, but the computer booted in ^%FIRMWARE^% mode.^"&amp;echo:set ^"IMG_NAME=Windows ^%OS_VERSION^% Pro^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:set ^"LAYOUT=GPT^"&amp;echo:set ^"FIRMWARE=UEFI^"&amp;echo:^) else (&amp;echo:call :fail ^"Unexpected PEFirmwareType value ^%^%t.^"&amp;echo:^)&amp;echo:^))</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>11</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:set ^"IMG_PARAM=/Name:^"^%IMG_NAME^%^"^"&amp;echo:dism.exe /Get-WimInfo /WimFile:^"^%IMAGE_FILE^%^" /Name:^"^%IMG_NAME^%^" ^&gt;nul ^&amp;^&amp; goto :image_selected)</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if not ^"^%LAYOUT^%^" == ^"GPT^" call :fail ^"The answer file expects a GPT layout, but the computer booted in ^%FIRMWARE^% mode.^"&amp;echo:set ^"IMG_NAME=Windows ^%OS_VERSION^% Pro^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>12</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:call :print ^"Image ^%IMG_NAME^% not found, choose one of the images below^"&amp;echo:dism.exe /Get-WimInfo /WimFile:^"^%IMAGE_FILE^%^" ^|^| call :fail ^"Could not read the Windows image.^"&amp;echo::choice&amp;echo:set ^"CHOICE=^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:set ^"IMG_PARAM=/Name:^"^%IMG_NAME^%^"^"&amp;echo:dism.exe /Get-WimInfo /WimFile:^"^%IMAGE_FILE^%^" /Name:^"^%IMG_NAME^%^" ^&gt;nul ^&amp;^&amp; goto :image_selected)</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>13</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:set /p ^"CHOICE=Enter index of the image you want to install: ^" ^|^| goto :choice&amp;echo:set CHOICE^&gt;X:\answer.txt&amp;echo:findstr.exe /r /x ^"CHOICE=[0-9][0-9]*^" X:\answer.txt ^&gt;nul ^|^| goto :choice)</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:call :print ^"Image ^%IMG_NAME^% not found, choose one of the images below^"&amp;echo:dism.exe /Get-WimInfo /WimFile:^"^%IMAGE_FILE^%^" ^|^| call :fail ^"Could not read the Windows image.^"&amp;echo::choice&amp;echo:set ^"CHOICE=^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>14</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:dism.exe /Get-WimInfo /WimFile:^"^%IMAGE_FILE^%^" /Index:^%CHOICE^% ^&gt;nul ^|^| goto :choice&amp;echo:set ^"IMG_PARAM=/Index:^%CHOICE^%^"&amp;echo::image_selected&amp;echo:call :print ^"[3/6] Preparing the target disk^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:set /p ^"CHOICE=Enter index of the image you want to install: ^" ^|^| goto :choice&amp;echo:set CHOICE^&gt;X:\answer.txt&amp;echo:set ^"ANSWER_OK=^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>15</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:for ^%^%f in (^"^%XML_FILE^%^"^) do set ^"MEDIA_XML=^%^%~df^"&amp;echo:for ^%^%f in (^"^%IMAGE_FILE^%^"^) do set ^"MEDIA_IMAGE=^%^%~df^"&amp;echo:^&gt;X:\check.txt (&amp;echo:echo:SELECT DISK=0&amp;echo:echo:DETAIL DISK&amp;echo:echo:LIST PARTITION)</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:for /f ^"usebackq tokens=1* delims==^" ^%^%a in (^"X:\answer.txt^"^) do for /l ^%^%n in (0,1,99^) do if ^"^%^%b^"==^"^%^%n^" set ^"ANSWER_OK=1^"&amp;echo:if not defined ANSWER_OK goto :choice)</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>16</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:^)&amp;echo:call :print ^"Inspecting target disk^"&amp;echo:diskpart.exe /s X:\check.txt ^&gt;X:\check.out ^|^| call :fail ^"Could not inspect disk 0.^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:dism.exe /Get-WimInfo /WimFile:^"^%IMAGE_FILE^%^" /Index:^%CHOICE^% ^&gt;nul ^|^| goto :choice&amp;echo:set ^"IMG_PARAM=/Index:^%CHOICE^%^"&amp;echo::image_selected&amp;echo:call :print ^"[3/6] Preparing the target disk^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>17</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:findstr.exe /i /r /c:^"^^  [^^ ]*  *[0-9][0-9]*  *^%MEDIA_XML:~0,1^%  ^" X:\check.out ^&gt;nul ^&amp;^&amp; call :fail ^"Disk 0 holds the installation media.^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:for ^%^%f in (^"^%XML_FILE^%^"^) do set ^"MEDIA_XML=^%^%~df^"&amp;echo:for ^%^%f in (^"^%IMAGE_FILE^%^"^) do set ^"MEDIA_IMAGE=^%^%~df^"&amp;echo:^&gt;X:\check.txt (&amp;echo:echo:SELECT DISK=0&amp;echo:echo:DETAIL DISK&amp;echo:echo:LIST PARTITION)</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>18</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:findstr.exe /i /r /c:^"^^  [^^ ]*  *[0-9][0-9]*  *^%MEDIA_IMAGE:~0,1^%  ^" X:\check.out ^&gt;nul ^&amp;^&amp; call :fail ^"Disk 0 holds the installation media.^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:^)&amp;echo:call :print ^"Inspecting target disk^"&amp;echo:diskpart.exe /s X:\check.txt ^&gt;X:\check.out ^|^| call :fail ^"Could not inspect disk 0.^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>19</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:findstr.exe /r /c:^"^^  *---^" X:\check.out ^&gt;nul ^&amp;^&amp; call :fail ^"Disk 0 is not empty.^"&amp;echo:^&gt;X:\diskpart.txt (&amp;echo:echo:SELECT DISK=0&amp;echo:echo:CLEAN&amp;echo:echo:CONVERT GPT&amp;echo:echo:CREATE PARTITION EFI SIZE=300)</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:for /f ^"usebackq tokens=1-4^" ^%^%a in (^"X:\check.out^"^) do if /i ^"^%^%c^"==^"^%MEDIA_XML:~0,1^%^" call :fail ^"Disk 0 holds the installation media.^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>20</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:echo:FORMAT QUICK FS=FAT32 LABEL=^"System^"&amp;echo:echo:ASSIGN LETTER=S&amp;echo:echo:CREATE PARTITION MSR SIZE=16&amp;echo:echo:CREATE PARTITION PRIMARY&amp;echo:echo:SHRINK MINIMUM=1000&amp;echo:echo:FORMAT QUICK FS=NTFS LABEL=^"Windows^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:for /f ^"usebackq tokens=1-4^" ^%^%a in (^"X:\check.out^"^) do if ^"^%^%a^"==^"*^" if /i ^"^%^%d^"==^"^%MEDIA_XML:~0,1^%^" call :fail ^"Disk 0 holds the installation media.^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>21</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:echo:ASSIGN LETTER=W&amp;echo:echo:CREATE PARTITION PRIMARY&amp;echo:echo:FORMAT QUICK FS=NTFS LABEL=^"Recovery^"&amp;echo:echo:ASSIGN LETTER=R&amp;echo:echo:SET ID=^"de94bba4-06d1-4d40-a16a-bfd50179d6ac^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:for /f ^"usebackq tokens=1-4^" ^%^%a in (^"X:\check.out^"^) do if /i ^"^%^%c^"==^"^%MEDIA_IMAGE:~0,1^%^" call :fail ^"Disk 0 holds the installation media.^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>22</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:echo:GPT ATTRIBUTES=0x8000000000000001&amp;echo:^)&amp;echo:call :print ^"diskpart will now wipe, partition and format disk 0^"&amp;echo:diskpart.exe /s X:\diskpart.txt ^|^| call :fail ^"diskpart.exe encountered an error.^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:for /f ^"usebackq tokens=1-4^" ^%^%a in (^"X:\check.out^"^) do if ^"^%^%a^"==^"*^" if /i ^"^%^%d^"==^"^%MEDIA_IMAGE:~0,1^%^" call :fail ^"Disk 0 holds the installation media.^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>23</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:call :print ^"[4/6] Applying Windows image to the target disk^"&amp;echo:dism.exe /Apply-Image /ImageFile:^%IMAGE_FILE^% ^%SWM_PARAM^% ^%IMG_PARAM^% /ApplyDir:W:\ ^|^| call :fail ^"dism.exe encountered an error.^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:^%SystemRoot^%\System32\find.exe ^"---^" X:\check.out ^&lt;nul ^&gt;nul ^&amp;^&amp; call :fail ^"Disk 0 is not empty.^"&amp;echo:^&gt;X:\diskpart.txt (&amp;echo:echo:SELECT DISK=0&amp;echo:echo:CLEAN&amp;echo:echo:CONVERT GPT)</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>24</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:set ^"TARGET_READY=1^"&amp;echo:call :print ^"Making system partition bootable^"&amp;echo:bcdboot.exe W:\Windows /s S: ^|^| call :fail ^"bcdboot.exe encountered an error.^"&amp;echo:if ^%LAYOUT^% == GPT ()</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:echo:CREATE PARTITION EFI SIZE=300&amp;echo:echo:FORMAT QUICK FS=FAT32 LABEL=^"System^"&amp;echo:echo:ASSIGN LETTER=S&amp;echo:echo:CREATE PARTITION MSR SIZE=16&amp;echo:echo:CREATE PARTITION PRIMARY&amp;echo:echo:SHRINK MINIMUM=1000)</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>25</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:bcdedit.exe /set {fwbootmgr} bootsequence {bootmgr} ^|^| call :fail ^"bcdedit.exe encountered an error.^"&amp;echo:^)&amp;echo:if defined MSU_FOLDER (&amp;echo:call :print ^"Adding packages from ^%MSU_FOLDER^% to new installation^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:echo:FORMAT QUICK FS=NTFS LABEL=^"Windows^"&amp;echo:echo:ASSIGN LETTER=W&amp;echo:echo:CREATE PARTITION PRIMARY&amp;echo:echo:FORMAT QUICK FS=NTFS LABEL=^"Recovery^"&amp;echo:echo:ASSIGN LETTER=R)</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>26</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:dism.exe /Add-Package /Image:W:\ /PackagePath:^%MSU_FOLDER^% /ScratchDir:W:\Windows\Temp ^|^| call :fail ^"dism.exe encountered an error.^"&amp;echo:^)&amp;echo:call :print ^"[5/6] Configuring the new installation^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:echo:SET ID=^"de94bba4-06d1-4d40-a16a-bfd50179d6ac^"&amp;echo:echo:GPT ATTRIBUTES=0x8000000000000001&amp;echo:^)&amp;echo:call :print ^"diskpart will now wipe, partition and format disk 0^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>27</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:call :print ^"Copying answer file to target disk^"&amp;echo:mkdir W:\Windows\Panther&amp;echo:copy ^%XML_FILE^% W:\Windows\Panther\unattend.xml ^|^| call :fail ^"Could not copy the answer file.^"&amp;echo:if defined PEDRIVERS_FOLDER ()</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:diskpart.exe /s X:\diskpart.txt ^|^| call :fail ^"diskpart.exe encountered an error.^"&amp;echo:call :print ^"[4/6] Applying Windows image to the target disk^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>28</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:call :print ^"Adding drivers from ^%PEDRIVERS_FOLDER^% to new installation^"&amp;echo:dism.exe /Add-Driver /Image:W:\ /Driver:^"^%PEDRIVERS_FOLDER^%^" /Recurse ^|^| call :warn ^"Some drivers were not added.^"&amp;echo:^))</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:dism.exe /Apply-Image /ImageFile:^%IMAGE_FILE^% ^%SWM_PARAM^% ^%IMG_PARAM^% /ApplyDir:W:\ ^|^| call :fail ^"dism.exe encountered an error.^"&amp;echo:set ^"TARGET_READY=1^"&amp;echo:call :print ^"Making system partition bootable^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>29</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:call :print ^"Setting time zone^"&amp;echo:dism.exe /Image:W:\ /Set-TimeZone:^"E. South America Standard Time^" ^|^| call :warn ^"Could not set the time zone.^"&amp;echo:call :print ^"[6/6] Finishing^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:bcdboot.exe W:\Windows /s S: ^|^| call :fail ^"bcdboot.exe encountered an error.^"&amp;echo:if ^%LAYOUT^% == GPT (&amp;echo:bcdedit.exe /set {fwbootmgr} bootsequence {bootmgr} ^|^| call :fail ^"bcdedit.exe encountered an error.^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>30</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:set ^"ROBOCOPY_ARGS=/E /XX /COPY:DAT /DCOPY:DAT /R:0 /MT:16 /NFL /NDL /NJH /NJS /NP^"&amp;echo:if defined OEM_FOLDER (&amp;echo:call :print ^"Copying contents of ^%OEM_FOLDER^%^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:^)&amp;echo:if defined MSU_FOLDER (&amp;echo:call :print ^"Adding packages from ^%MSU_FOLDER^% to new installation^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>31</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if exist ^"^%OEM_FOLDER^%\$$^" robocopy.exe ^"^%OEM_FOLDER^%\$$^" W:\Windows ^%ROBOCOPY_ARGS^% ^&amp; if errorlevel 8 call :warn ^"Some OEM files were not copied.^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:dism.exe /Add-Package /Image:W:\ /PackagePath:^%MSU_FOLDER^% /ScratchDir:W:\Windows\Temp ^|^| call :fail ^"dism.exe encountered an error.^"&amp;echo:^)&amp;echo:call :print ^"[5/6] Configuring the new installation^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>32</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if exist ^"^%OEM_FOLDER^%\$1^" robocopy.exe ^"^%OEM_FOLDER^%\$1^" W:\ ^%ROBOCOPY_ARGS^% ^&amp; if errorlevel 8 call :warn ^"Some OEM files were not copied.^")</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:call :print ^"Copying answer file to target disk^"&amp;echo:mkdir W:\Windows\Panther&amp;echo:copy ^%XML_FILE^% W:\Windows\Panther\unattend.xml ^|^| call :fail ^"Could not copy the answer file.^"&amp;echo:if defined PEDRIVERS_FOLDER ()</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>33</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:for ^%^%d in (C D E F G H I J K L M N O P Q R S T U V W X Y Z^) do ()</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:call :print ^"Adding drivers from ^%PEDRIVERS_FOLDER^% to new installation^"&amp;echo:dism.exe /Add-Driver /Image:W:\ /Driver:^"^%PEDRIVERS_FOLDER^%^" /Recurse ^|^| call :warn ^"Some drivers were not added.^"&amp;echo:^))</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>34</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if exist ^"^%OEM_FOLDER^%\^%^%d^" robocopy.exe ^"^%OEM_FOLDER^%\^%^%d^" ^%^%d:\ ^%ROBOCOPY_ARGS^% ^&amp; if errorlevel 8 call :warn ^"Some OEM files were not copied.^"&amp;echo:^)&amp;echo:^))</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:call :print ^"Setting time zone^"&amp;echo:dism.exe /Image:W:\ /Set-TimeZone:^"E. South America Standard Time^" ^|^| call :warn ^"Could not set the time zone.^"&amp;echo:call :print ^"[6/6] Finishing^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>35</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if defined WARNINGS call :print ^"Finished with warnings, see Windows\Panther\winprovision-pe.log^"&amp;echo:call :print ^"Computer will now reboot^"&amp;echo:call :save_log&amp;echo:wpeutil.exe reboot&amp;echo:goto :eof&amp;echo::fail)</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:set ^"ROBOCOPY_ARGS=/E /XX /COPY:DAT /DCOPY:DAT /R:0 /MT:16 /NFL /NDL /NJH /NJS /NP^"&amp;echo:if defined OEM_FOLDER (&amp;echo:call :print ^"Copying contents of ^%OEM_FOLDER^%^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>36</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:echo:&amp;echo:echo:Fatal error: ^%~1&amp;echo:echo:&amp;echo:^&gt;^&gt;^"^%LOG^%^" echo:[^%TIME^%] FATAL: ^%~1&amp;echo:call :save_log&amp;echo:if defined MEDIA_XML copy /y ^"^%LOG^%^" ^"^%MEDIA_XML^%\winprovision-pe.log^" ^&gt;nul 2^&gt;nul)</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if exist ^"^%OEM_FOLDER^%\$$^" robocopy.exe ^"^%OEM_FOLDER^%\$$^" W:\Windows ^%ROBOCOPY_ARGS^% ^&amp; if errorlevel 8 call :warn ^"Some OEM files were not copied.^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>37</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:echo:Log: ^%LOG^%&amp;echo:echo:Press any key to open a command prompt for diagnosis.&amp;echo:pause ^&gt;nul&amp;echo:cmd.exe /k&amp;echo:exit 1&amp;echo::warn&amp;echo:set ^"WARNINGS=1^"&amp;echo:call :print ^"WARNING: ^%~1^"&amp;echo:goto :eof&amp;echo::print)</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if exist ^"^%OEM_FOLDER^%\$1^" robocopy.exe ^"^%OEM_FOLDER^%\$1^" W:\ ^%ROBOCOPY_ARGS^% ^&amp; if errorlevel 8 call :warn ^"Some OEM files were not copied.^")</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>38</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:echo:&amp;echo:echo:*** ^%~1 ***&amp;echo:echo:&amp;echo:^&gt;^&gt;^"^%LOG^%^" echo:[^%TIME^%] ^%~1&amp;echo:goto :eof&amp;echo::save_log&amp;echo:if not defined TARGET_READY goto :eof)</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:for ^%^%d in (C D E F G H I J K L M N O P Q R S T U V W X Y Z^) do ()</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>39</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:copy /y ^"^%LOG^%^" W:\Windows\Panther\winprovision-pe.log ^&gt;nul 2^&gt;nul&amp;echo:copy /y X:\Windows\Logs\DISM\dism.log W:\Windows\Panther\winprovision-dism.log ^&gt;nul 2^&gt;nul&amp;echo:goto :eof&amp;echo::find_image)</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if exist ^"^%OEM_FOLDER^%\^%^%d^" robocopy.exe ^"^%OEM_FOLDER^%\^%^%d^" ^%^%d:\ ^%ROBOCOPY_ARGS^% ^&amp; if errorlevel 8 call :warn ^"Some OEM files were not copied.^"&amp;echo:^)&amp;echo:^))</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>40</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if defined IMAGE_FILE goto :eof&amp;echo:if exist ^%1\sources\install.wim set ^"IMAGE_FILE=^%1\sources\install.wim^" ^&amp; goto :eof&amp;echo:if exist ^%1\sources\install.esd set ^"IMAGE_FILE=^%1\sources\install.esd^" ^&amp; goto :eof)</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if defined WARNINGS call :print ^"Finished with warnings, see Windows\Panther\winprovision-pe.log^"&amp;echo:call :print ^"Computer will now reboot^"&amp;echo:call :save_log&amp;echo:wpeutil.exe reboot&amp;echo:goto :eof&amp;echo::fail)</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>41</Order>
-          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if exist ^%1\sources\install.swm set ^"IMAGE_FILE=^%1\sources\install.swm^" ^&amp; set ^"SWM_PARAM=/SWMFile:^%1\sources\install*.swm^"&amp;echo:goto :eof)</Path>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:echo:&amp;echo:echo:Fatal error: ^%~1&amp;echo:echo:&amp;echo:^&gt;^&gt;^"^%LOG^%^" echo:[^%TIME^%] FATAL: ^%~1&amp;echo:call :save_log&amp;echo:if defined MEDIA_XML copy /y ^"^%LOG^%^" ^"^%MEDIA_XML^%\winprovision-pe.log^" ^&gt;nul 2^&gt;nul)</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>42</Order>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:echo:Log: ^%LOG^%&amp;echo:echo:Press any key to open a command prompt for diagnosis.&amp;echo:pause ^&gt;nul&amp;echo:cmd.exe /k&amp;echo:exit 1&amp;echo::warn&amp;echo:set ^"WARNINGS=1^"&amp;echo:call :print ^"WARNING: ^%~1^"&amp;echo:goto :eof&amp;echo::print)</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>43</Order>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:echo:&amp;echo:echo:*** ^%~1 ***&amp;echo:echo:&amp;echo:^&gt;^&gt;^"^%LOG^%^" echo:[^%TIME^%] ^%~1&amp;echo:goto :eof&amp;echo::save_log&amp;echo:if not defined TARGET_READY goto :eof)</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>44</Order>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:copy /y ^"^%LOG^%^" W:\Windows\Panther\winprovision-pe.log ^&gt;nul 2^&gt;nul&amp;echo:copy /y X:\Windows\Logs\DISM\dism.log W:\Windows\Panther\winprovision-dism.log ^&gt;nul 2^&gt;nul&amp;echo:goto :eof&amp;echo::find_image)</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>45</Order>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if defined IMAGE_FILE goto :eof&amp;echo:if exist ^%1\sources\install.wim set ^"IMAGE_FILE=^%1\sources\install.wim^" ^&amp; goto :eof&amp;echo:if exist ^%1\sources\install.esd set ^"IMAGE_FILE=^%1\sources\install.esd^" ^&amp; goto :eof)</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>46</Order>
+          <Path>cmd.exe /c &gt;&gt;X:\pe.cmd (echo:if exist ^%1\sources\install.swm set ^"IMAGE_FILE=^%1\sources\install.swm^" ^&amp; set ^"SWM_PARAM=/SWMFile:^%1\sources\install*.swm^"&amp;echo:goto :eof)</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>47</Order>
           <Path>cmd.exe /c "X:\pe.cmd"</Path>
         </RunSynchronousCommand>
       </RunSynchronous>

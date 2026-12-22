@@ -9,6 +9,8 @@ internal static class UnattendPeDiskStage
 {
     private const string DiskpartScriptPath = @"X:\diskpart.txt";
     private const string CheckScriptPath = @"X:\check.txt";
+/// <summary>Caminho completo: nenhum outro <c>find</c> do PATH entra no lugar.</summary>
+    private const string Find = @"%SystemRoot%\System32\find.exe";
     private const string CheckOutputPath = @"X:\check.out";
 
     private static List<string> BuildCheckDiskScript(string target) =>
@@ -33,15 +35,30 @@ internal static class UnattendPeDiskStage
             for %%f in ("%IMAGE_FILE%") do set "MEDIA_IMAGE=%%~df"
             """;
 
-        // Cada verificação é um findstr sobre o "detail disk": encontrar (&&) ou não (||) reprova o disco.
-        IEnumerable<(string Match, string Operator, string Problem)> DiskChecks()
+        // Verificações sobre o "detail disk" e a lista de partições; cada linha reprova o disco chamando "reject".
+        // Só com find.exe e o próprio cmd: o Windows PE não tem findstr.
+        IEnumerable<string> DiskChecks(Func<string, string> reject)
         {
             foreach (var media in new[] { "%MEDIA_XML:~0,1%", "%MEDIA_IMAGE:~0,1%" })
-                yield return ($"/i /r /c:\"^  [^ ]*  *[0-9][0-9]*  *{media}  \"", "&&", "holds the installation media");
+            {
+                // Linha de volume: "Volume 2  E  ..." ou, com foco nele, "* Volume 2  E  ...".
+                var holds = reject("holds the installation media");
+                yield return $"for /f \"usebackq tokens=1-4\" %%a in (\"{CheckOutputPath}\") do if /i \"%%c\"==\"{media}\" {holds}";
+                yield return $"for /f \"usebackq tokens=1-4\" %%a in (\"{CheckOutputPath}\") do if \"%%a\"==\"*\" if /i \"%%d\"==\"{media}\" {holds}";
+            }
+
             if (disk.OnlyFixedDisk)
-                yield return ("/i /c:\": USB\" /c:\": SD\" /c:\": MMC\"", "&&", "is removable");
+            {
+                foreach (var bus in new[] { "USB", "SD", "MMC" })
+                    yield return $"{Find} /i \": {bus}\" {CheckOutputPath} <nul >nul && {reject("is removable")}";
+            }
+
             if (disk.OnlySataNvmeScsi)
-                yield return ("/i /c:\": SATA\" /c:\": NVMe\" /c:\": SCSI\" /c:\": IDE\" /c:\": SAS\" /c:\": RAID\"", "||", "is unsupported");
+            {
+                yield return "set \"BUS_OK=\"";
+                yield return $"for %%t in (SATA NVMe SCSI IDE SAS RAID) do {Find} /i \": %%t\" {CheckOutputPath} <nul >nul && set \"BUS_OK=1\"";
+                yield return $"if not defined BUS_OK {reject("is unsupported")}";
+            }
         }
 
         if (!custom && !ask)
@@ -50,10 +67,11 @@ internal static class UnattendPeDiskStage
             s.Embed(CheckScriptPath, BuildCheckDiskScript(target), escape: false);
             s.Line("call :print \"Inspecting target disk\"");
             s.Line($"diskpart.exe /s {CheckScriptPath} >{CheckOutputPath} || call :fail \"Could not inspect disk {target}.\"");
-            foreach (var (match, op, problem) in DiskChecks())
-                s.Line($"findstr.exe {match} {CheckOutputPath} >nul {op} call :fail \"Disk {target} {problem}.\"");
+            foreach (var line in DiskChecks(problem => $"call :fail \"Disk {target} {problem}.\""))
+                s.Line(line);
+            // Só um disco sem partições não traz nenhuma tabela (linhas "---").
             if (disk.RequireEmptyDisk)
-                s.Line($"findstr.exe /r /c:\"^  *---\" {CheckOutputPath} >nul && call :fail \"Disk {target} is not empty.\"");
+                s.Line($"{Find} \"---\" {CheckOutputPath} <nul >nul && call :fail \"Disk {target} is not empty.\"");
         }
 
         // A escolha do disco é a última pergunta: dali em diante a instalação segue sozinha.
@@ -66,20 +84,20 @@ internal static class UnattendPeDiskStage
                 call :print "Choose the disk where Windows will be installed"
                 diskpart.exe /s X:\list.txt || call :fail "Could not list the disks."
                 """);
-            s.Ask("TARGET_DISK", "Disk number: ", "[0-9][0-9]*", ":select_disk");
+            s.Ask("TARGET_DISK", "Disk number: ", ":select_disk");
             s.Embed(CheckScriptPath, BuildCheckDiskScript(target), escape: false);
             s.Block($"""
                 set "DISK_PROBLEM="
                 diskpart.exe /s {CheckScriptPath} >{CheckOutputPath} || set "DISK_PROBLEM=could not be read"
                 if defined DISK_PROBLEM goto :disk_rejected
                 """);
-            foreach (var (match, op, problem) in DiskChecks())
-                s.Line($"findstr.exe {match} {CheckOutputPath} >nul {op} set \"DISK_PROBLEM={problem}\"");
+            foreach (var line in DiskChecks(problem => $"set \"DISK_PROBLEM={problem}\""))
+                s.Line(line);
             s.Block($"""
                 if defined DISK_PROBLEM goto :disk_rejected
                 type {CheckOutputPath}
                 """);
-            s.Ask("CONFIRM", "Everything on disk %TARGET_DISK% will be erased. Type ERASE to continue: ", "ERASE", ":select_disk", ignoreCase: true);
+            s.Ask("CONFIRM", "Everything on disk %TARGET_DISK% will be erased. Type ERASE to continue: ", ":select_disk", "ERASE");
             s.Block("""
                 goto :disk_selected
                 :disk_rejected

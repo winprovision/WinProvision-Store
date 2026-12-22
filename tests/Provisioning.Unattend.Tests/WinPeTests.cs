@@ -56,7 +56,7 @@ public sealed class WinPeTests
         Assert.Contains("LIST PARTITION", safe);
         Assert.Contains("DETAIL DISK", safe);
         Assert.Contains(": USB", safe);
-        Assert.Contains(": NVMe", safe);
+        Assert.Contains("SATA NVMe SCSI", safe);
         Assert.Contains("SELECT DISK=0", safe);
 
         var direct = Script(new() { RequireEmptyDisk = false, DiskIndex = 2 });
@@ -285,6 +285,50 @@ public sealed class WinPeTests
         {
             folder.Delete(recursive: true);
         }
+    }
+
+    /// <summary>Roda as proteções do modo de disco fixo no cmd.exe sobre saídas de "detail disk" prontas.</summary>
+    [Theory]
+    [InlineData("", "NVMe", "PASSED")]
+    [InlineData("  Partition ###  Type\r\n  -------------  ----", "NVMe", "Disk 0 is not empty.")]
+    [InlineData("  Volume 2     E   DATA   NTFS", "NVMe", "Disk 0 holds the installation media.")]
+    [InlineData("* Volume 2     E          NTFS", "NVMe", "Disk 0 holds the installation media.")]
+    [InlineData("", "USB", "Disk 0 is removable.")]
+    [InlineData("", "1394", "Disk 0 is unsupported.")]
+    public void FixedDiskChecksStopBeforeErasing(string extra, string type, string expected)
+    {
+        var plan = new UnattendPlan { DiskAndPe = new() { OnlyFixedDisk = true, OnlySataNvmeScsi = true } };
+        var script = UnattendWinPeScriptBuilder.Build(plan).ToList();
+        var start = script.FindIndex(l => l.StartsWith("call :print \"Inspecting target disk", StringComparison.Ordinal)) + 2;
+        var end = script.FindIndex(l => l.StartsWith("call :print \"diskpart will now", StringComparison.Ordinal));
+        var folder = Directory.CreateTempSubdirectory("unattendfixed");
+        try
+        {
+            File.WriteAllText(Path.Combine(folder.FullName, "check.out"), $"SSD\r\nType   : {type}\r\n{extra}\r\n");
+            string[] batch =
+            [
+                "@echo off", "set \"MEDIA_XML=E:\"", "set \"MEDIA_IMAGE=E:\"",
+                .. script.GetRange(start, end - start).Select(l => l.Replace(@"X:\", @"%~dp0", StringComparison.Ordinal)),
+                "echo PASSED", "goto :eof", ":fail", "echo %~1", "exit 1",
+            ];
+            var runner = Path.Combine(folder.FullName, "run.cmd");
+            File.WriteAllText(runner, string.Join("\r\n", batch), Encoding.ASCII);
+
+            Assert.Equal(expected, XmlBuilderTests.Run("cmd.exe", ["/d", "/c", runner]).Trim());
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void PeScriptOnlyUsesToolsThatExistInWindowsPe()
+    {
+        var plan = new UnattendPlan { DiskAndPe = new() { AskTargetDisk = true, OnlyFixedDisk = true, OnlySataNvmeScsi = true } };
+
+        foreach (var candidate in new[] { plan, new UnattendPlan() })
+            Assert.DoesNotContain("findstr", string.Join('\n', UnattendWinPeScriptBuilder.Build(candidate)), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
