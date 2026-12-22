@@ -276,5 +276,9 @@
   "The Wi-Fi password must have between 8 and 63 characters.": "A senha do Wi-Fi deve ter de 8 a 63 caracteres.",
   "Invalid extra component '{0}' in pass '{component.Pass}'.": "Componente extra inválido '{0}'.",
   "The XML of '{0}' must contain only the component's own elements.": "O XML de '{0}' deve conter apenas os elementos do componente.",
-  "The XML of '{0}' is not well-formed.": "O XML de '{0}' está malformado."
+  "The XML of '{0}' is not well-formed.": "O XML de '{0}' está malformado.",
+  "Automatic (Native Setup)": "Automático (Setup nativo)",
+  "Windows Setup partitions and installs natively with zero CMD windows.": "O Setup do Windows particiona e instala de forma nativa, sem nenhuma janela CMD.",
+  "Native Windows Setup requires an explicit GPT or MBR layout; use Automatic script (.cmd) for runtime detection.": "O modo nativo exige layout GPT ou MBR explícito; use o script automático (.cmd) para detecção em tempo de execução.",
+  "Classic context menu is no longer supported on recent Windows 11 updates and is ignored.": "O menu de contexto clássico não é mais suportado nas atualizações recentes do Windows 11 e será ignorado."
 }

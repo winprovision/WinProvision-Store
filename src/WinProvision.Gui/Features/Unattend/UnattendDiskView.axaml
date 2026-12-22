@@ -10,12 +10,13 @@
         <TextBlock Classes="un-section" Text="{t:Translate Windows PE mode}"/>
         <ListBox Classes="un-segment" ItemsSource="{Binding PeModes}" SelectedItem="{Binding PeMode}"/>
         <TextBlock Classes="un-hint" Text="{t:Translate Windows Setup asks where to install. No disk is changed without your confirmation.}" IsVisible="{Binding IsInteractivePe}"/>
+        <TextBlock Classes="un-hint" Text="{t:Translate Windows Setup partitions and installs natively with zero CMD windows.}" IsVisible="{Binding IsNativePe}"/>
         <StackPanel Spacing="8" IsVisible="{Binding IsCustomScript}">
           <TextBlock Classes="un-hint" Text="{t:Translate This script replaces Windows Setup in PE and runs without safety checks.}"/>
           <TextBox Text="{Binding CustomPeScript}" AcceptsReturn="True" MinHeight="180" FontFamily="Consolas" PlaceholderText="@echo off"/>
         </StackPanel>
+        <CheckBox Classes="un-toggle" Content="Compact OS" IsChecked="{Binding CompactOs}" IsVisible="{Binding HasPartitionOptions}"/>
         <UniformGrid Columns="2" IsVisible="{Binding IsGeneratedScript}">
-          <CheckBox Classes="un-toggle" Content="Compact OS" IsChecked="{Binding CompactOs}"/>
           <CheckBox Classes="un-toggle" Content="{t:Translate Disable 8.3 file names}" IsChecked="{Binding Disable8Dot3}"/>
           <CheckBox Classes="un-toggle" Content="{t:Translate Pause before partitioning}" IsChecked="{Binding PauseBeforePartitioning}"/>
           <CheckBox Classes="un-toggle" Content="{t:Translate Pause before restarting}" IsChecked="{Binding PauseBeforeReboot}"/>
@@ -23,7 +24,7 @@
       </StackPanel>
     </Border>
 
-    <Border Classes="un-card" IsVisible="{Binding IsGeneratedScript}">
+    <Border Classes="un-card" IsVisible="{Binding HasPartitionOptions}">
       <StackPanel Spacing="12">
         <TextBlock Classes="un-section" Text="{t:Translate Partitions}"/>
         <UniformGrid Columns="2">
@@ -45,16 +46,18 @@
           </StackPanel>
         </UniformGrid>
         <CheckBox Classes="un-toggle" Content="{t:Translate Create a recovery partition}" IsChecked="{Binding RecoveryPartition}"/>
-        <StackPanel Classes="un-field">
-          <TextBlock Text="{t:Translate Own diskpart script (optional - replaces the layout above)}"/>
-          <TextBox Text="{Binding CustomDiskpartScript}" AcceptsReturn="True" MinHeight="90" FontFamily="Consolas"/>
+        <StackPanel Spacing="12" IsVisible="{Binding IsGeneratedScript}">
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Own diskpart script (optional - replaces the layout above)}"/>
+            <TextBox Text="{Binding CustomDiskpartScript}" AcceptsReturn="True" MinHeight="90" FontFamily="Consolas"/>
+          </StackPanel>
+          <TextBlock Classes="un-section" Text="{t:Translate Safety filters}"/>
+          <UniformGrid Columns="2">
+            <CheckBox Classes="un-toggle" Content="{t:Translate Only an empty disk}" IsChecked="{Binding RequireEmptyDisk}"/>
+            <CheckBox Classes="un-toggle" Content="{t:Translate Only SATA/NVMe/SCSI disks}" IsChecked="{Binding OnlySataNvmeScsi}"/>
+            <CheckBox Classes="un-toggle" Content="{t:Translate Only internal (fixed) disks}" IsChecked="{Binding OnlyFixedDisk}"/>
+          </UniformGrid>
         </StackPanel>
-        <TextBlock Classes="un-section" Text="{t:Translate Safety filters}"/>
-        <UniformGrid Columns="2">
-          <CheckBox Classes="un-toggle" Content="{t:Translate Only an empty disk}" IsChecked="{Binding RequireEmptyDisk}"/>
-          <CheckBox Classes="un-toggle" Content="{t:Translate Only SATA/NVMe/SCSI disks}" IsChecked="{Binding OnlySataNvmeScsi}"/>
-          <CheckBox Classes="un-toggle" Content="{t:Translate Only internal (fixed) disks}" IsChecked="{Binding OnlyFixedDisk}"/>
-        </UniformGrid>
       </StackPanel>
     </Border>
 

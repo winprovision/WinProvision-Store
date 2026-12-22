@@ -29,10 +29,11 @@ public sealed class UnattendViewModelTests
         Assert.NotEmpty(model.Problems);
 
         model.ComputerName = "PC01";
-        model.PeMode = model.PeModes[1];
+        model.PeMode = model.PeModes[2];
         model.UseNotAutounattendName = true;
 
         Assert.True(model.IsXmlValid);
+        Assert.Equal(4, model.PeModes.Count);
         Assert.Equal(UnattendPeMode.GeneratedScript, model.Plan.DiskAndPe.PeMode);
         Assert.Equal("notautounattend.xml", model.Plan.OutputOptions.FileName);
     }
@@ -102,8 +103,9 @@ public sealed class UnattendViewModelTests
         var model = new UnattendViewModel();
 
         model.PartitionAutomatic = true;
-        Assert.Equal(UnattendPeMode.GeneratedScript, model.Plan.DiskAndPe.PeMode);
-        Assert.True(model.IsGeneratedScript);
+        Assert.Equal(UnattendPeMode.Native, model.Plan.DiskAndPe.PeMode);
+        Assert.True(model.IsNativePe);
+        Assert.True(model.HasPartitionOptions);
         model.PartitionAsk = true;
         Assert.Equal(UnattendPeMode.Interactive, model.Plan.DiskAndPe.PeMode);
 

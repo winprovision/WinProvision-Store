@@ -136,6 +136,7 @@ public sealed record UnattendAppearanceSection
 {
     public UnattendHiddenFiles HiddenFiles { get; init; }
     public bool ShowFileExtensions { get; init; }
+    /// <summary>Mantido apenas para compatibilidade de planos antigos; ignorado em atualizações recentes do Windows 11.</summary>
     public bool ClassicContextMenu { get; init; }
     public bool LaunchToThisPc { get; init; }
     public bool ShowEndTask { get; init; }

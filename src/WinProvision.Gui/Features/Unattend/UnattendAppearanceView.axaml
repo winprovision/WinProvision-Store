@@ -15,7 +15,6 @@
         <UniformGrid Columns="2">
           <CheckBox Classes="un-toggle" Content="{t:Translate Show file extensions}" IsChecked="{Binding ShowExtensions}"/>
           <CheckBox Classes="un-toggle" Content="{t:Translate Open File Explorer in This PC}" IsChecked="{Binding LaunchToThisPc}"/>
-          <CheckBox Classes="un-toggle" Content="{t:Translate Classic context menu}" IsChecked="{Binding ClassicMenu}"/>
           <CheckBox Classes="un-toggle" Content="{t:Translate Show End task on the taskbar}" IsChecked="{Binding EndTask}"/>
         </UniformGrid>
       </StackPanel>

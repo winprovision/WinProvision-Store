@@ -149,6 +149,7 @@
       <OOBE>
         <ProtectYourPC>3</ProtectYourPC>
         <HideEULAPage>true</HideEULAPage>
+        <HideOEMRegistrationScreen>true</HideOEMRegistrationScreen>
         <HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE>
         <HideOnlineAccountScreens>true</HideOnlineAccountScreens>
       </OOBE>

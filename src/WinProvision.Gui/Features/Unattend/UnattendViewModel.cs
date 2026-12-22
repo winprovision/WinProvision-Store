@@ -178,7 +178,10 @@ public sealed partial class UnattendViewModel : ObservableObject
     // ---- 2. Disco e PE ----
 
     public IReadOnlyList<UnattendChoice> PeModes { get; } = Choices(
-        (UnattendPeMode.Interactive, "Interactive"), (UnattendPeMode.GeneratedScript, "Automatic script (.cmd)"), (UnattendPeMode.CustomScript, "Own .cmd script"));
+        (UnattendPeMode.Interactive, "Interactive"),
+        (UnattendPeMode.Native, "Automatic (Native Setup)"),
+        (UnattendPeMode.GeneratedScript, "Automatic script (.cmd)"),
+        (UnattendPeMode.CustomScript, "Own .cmd script"));
     public IReadOnlyList<UnattendChoice> Layouts { get; } = Choices(
         (UnattendPartitionLayout.Automatic, "Automatic"), (UnattendPartitionLayout.Gpt, "GPT (UEFI)"), (UnattendPartitionLayout.Mbr, "MBR (BIOS)"));
     public IReadOnlyList<UnattendChoice> PagingModes { get; } = Choices(
@@ -192,15 +195,19 @@ public sealed partial class UnattendViewModel : ObservableObject
             if (value is null)
                 return;
             Disk(d => d with { PeMode = (UnattendPeMode)value.Value });
+            OnPropertyChanged(nameof(IsNativePe));
             OnPropertyChanged(nameof(IsGeneratedScript));
             OnPropertyChanged(nameof(IsCustomScript));
             OnPropertyChanged(nameof(IsInteractivePe));
+            OnPropertyChanged(nameof(HasPartitionOptions));
         }
     }
 
     public bool IsInteractivePe => _plan.DiskAndPe.PeMode == UnattendPeMode.Interactive;
+    public bool IsNativePe => _plan.DiskAndPe.PeMode == UnattendPeMode.Native;
     public bool IsGeneratedScript => _plan.DiskAndPe.PeMode == UnattendPeMode.GeneratedScript;
     public bool IsCustomScript => _plan.DiskAndPe.PeMode == UnattendPeMode.CustomScript;
+    public bool HasPartitionOptions => IsNativePe || IsGeneratedScript;
 
     public UnattendChoice? Layout
     {
@@ -476,6 +483,7 @@ public sealed partial class UnattendViewModel : ObservableObject
         var disk = _plan.DiskAndPe;
         yield return disk.PeMode switch
         {
+            UnattendPeMode.Native => $"PE: {Localizer.T("Automatic (Native Setup)")} ({(disk.Layout == UnattendPartitionLayout.Mbr ? "MBR" : "GPT")})",
             UnattendPeMode.GeneratedScript => $"PE: {Localizer.T("Automatic script (.cmd)")} ({(disk.Layout == UnattendPartitionLayout.Mbr ? "MBR" : disk.Layout == UnattendPartitionLayout.Gpt ? "GPT" : Localizer.T("Automatic"))})",
             UnattendPeMode.CustomScript => $"PE: {Localizer.T("Own .cmd script")}",
             _ => $"PE: {Localizer.T("Interactive")}",

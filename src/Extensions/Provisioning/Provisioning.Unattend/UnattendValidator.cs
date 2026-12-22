@@ -41,6 +41,8 @@ public static partial class UnattendValidator
         CheckGeneral(plan, Error, Warn);
         CheckDisk(plan, Error, Warn);
         CheckAccounts(plan, Error, Warn);
+        if (plan.Appearance.ClassicContextMenu)
+            Warn("appearance.classicContextMenu", "Classic context menu is no longer supported on recent Windows 11 updates and is ignored.");
         CheckApps(plan, Error);
 
         // Limites que só aparecem ao montar o arquivo (ex.: linha longa demais no script do PE).

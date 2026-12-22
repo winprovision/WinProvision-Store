@@ -274,6 +274,7 @@ public static class UnattendXmlBuilder
             if (plan.System.ExpressSettings != UnattendExpressSettings.Interactive)
                 oobe.Add(E("ProtectYourPC", plan.System.ExpressSettings == UnattendExpressSettings.EnableAll ? "1" : "3"));
             oobe.Add(E("HideEULAPage", "true"));
+            oobe.Add(E("HideOEMRegistrationScreen", "true"));
             if (Accounts.Wifi.Mode is UnattendWifiMode.Interactive or UnattendWifiMode.Skip)
                 oobe.Add(E("HideWirelessSetupInOOBE", Accounts.Wifi.Mode == UnattendWifiMode.Skip ? "true" : "false"));
             oobe.Add(E("HideOnlineAccountScreens", Accounts.Mode == UnattendAccountMode.InteractiveMicrosoft ? "false" : "true"));
@@ -702,11 +703,6 @@ public static class UnattendXmlBuilder
                 DefaultRegistry(advanced, "ShowSuperHidden", 0);
             else if (a.HiddenFiles == UnattendHiddenFiles.ShowAll)
                 DefaultRegistry(advanced, "ShowSuperHidden", 1);
-            if (a.ClassicContextMenu)
-            {
-                userOnce.Add("reg.exe add \"HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32\" /ve /f;");
-                userOnce.RestartExplorer = true;
-            }
 
             if (a.LaunchToThisPc)
                 userOnce.Add($@"Set-ItemProperty -LiteralPath 'Registry::HKCU\{advanced}' -Name 'LaunchTo' -Type 'DWord' -Value 1;");
