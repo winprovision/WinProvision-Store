@@ -173,6 +173,47 @@ public sealed class WinPeTests
         }
     }
 
+    [Fact]
+    public void StagesAreNumberedInOrder()
+    {
+        var script = Script(new());
+
+        var positions = Enumerable.Range(1, 6).Select(n => script.IndexOf($"call :print \"[{n}/6] ", StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain(-1, positions);
+        Assert.Equal(positions.Order(), positions);
+    }
+
+    /// <summary>Roda as sub-rotinas de mensagem no cmd.exe: avisos e erro fatal ficam no log, também na mídia.</summary>
+    [Fact]
+    public void WarningsAndFatalErrorsReachTheLog()
+    {
+        var routines = UnattendWinPeScriptBuilder.Build(new UnattendPlan()).SkipWhile(l => l != ":fail").TakeWhile(l => l != ":find_image");
+        var folder = Directory.CreateTempSubdirectory("unattendlog");
+        try
+        {
+            var media = Directory.CreateDirectory(Path.Combine(folder.FullName, "media"));
+            string[] batch =
+            [
+                "@echo off", "set \"LOG=%~dp0pe.log\"", "set \"MEDIA_XML=%~dp0media\"",
+                "call :warn \"Could not set the time zone.\"", "if not defined WARNINGS echo NO-WARNINGS", "call :fail \"Boom.\"",
+                .. routines.Select(l => l.Replace("cmd.exe /k", "rem", StringComparison.Ordinal).Replace("pause >nul", "rem", StringComparison.Ordinal)),
+            ];
+            var runner = Path.Combine(folder.FullName, "run.cmd");
+            File.WriteAllText(runner, string.Join("\r\n", batch), Encoding.ASCII);
+            var output = XmlBuilderTests.Run("cmd.exe", ["/d", "/c", runner]);
+
+            var log = File.ReadAllText(Path.Combine(media.FullName, "winprovision-pe.log"));
+            Assert.Contains("WARNING: Could not set the time zone.", log, StringComparison.Ordinal);
+            Assert.Contains("FATAL: Boom.", log, StringComparison.Ordinal);
+            Assert.Contains("Fatal error: Boom.", output, StringComparison.Ordinal);
+            Assert.DoesNotContain("NO-WARNINGS", output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     private static string DetailDisk(string letter, string type) => $"""
         Disk 1 is now the selected disk.
 
