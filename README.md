@@ -1,6 +1,8 @@
-# WinProvision.Next
+# WinProvision Store
 
-Motor modular de gerenciamento de pacotes e provisionamento automatizado para Windows (`SetupComplete`, `FirstLogon` e uso interativo), licenciado sob **MIT**.
+Gerenciador de aplicativos e provisionamento automatizado para Windows (`SetupComplete`, `FirstLogon` e uso interativo), com interface em Avalonia e linha de comando (`winprovision`), licenciado sob **MIT**.
+
+Repositório oficial: <https://github.com/winprovision/WinProvision-Store>. A versão 2.0.0 ainda não foi publicada; o instalador MSI é gerado por [installer/build-msi.ps1](installer/README.md).
 
 ## Documentação da Arquitetura e Implantação
 
