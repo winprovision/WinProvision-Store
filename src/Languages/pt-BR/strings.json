@@ -4473,5 +4473,10 @@
   "Installation (autounattend.xml)": "Instalação (autounattend.xml)",
   "Cloud synced": "Nuvem sincronizada",
   "Cloud not synced": "Nuvem não sincronizada",
-  "Almost ready to provision": "Quase pronto para provisionar"
+  "Almost ready to provision": "Quase pronto para provisionar",
+  "Profiles": "Perfis",
+  "Disk and WinPE": "Disco e WinPE",
+  "System and Privacy": "Sistema e Privacidade",
+  "Software and Office": "Software e Office",
+  "Review and apply": "Revisar e Aplicar"
 }

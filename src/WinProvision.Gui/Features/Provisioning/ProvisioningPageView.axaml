@@ -55,7 +55,27 @@
       <Setter Property="BorderBrush" Value="#4CC2FF"/>
       <Setter Property="Foreground" Value="#000000"/>
     </Style>
-    <!-- Stepper de seis etapas: sublinhado azul na etapa ativa, check nas concluídas. -->
+    <!-- Selo discreto de origem (autounattend.xml, XML + CLI, CLI · WinGet, CLI · ODT). -->
+    <Style Selector="Border.pv-badge">
+      <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="10,2"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.pv-badge > TextBlock">
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="Opacity" Value="0.75"/>
+    </Style>
+    <Style Selector="TextBlock.pv-section">
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Expander.pv-row">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <!-- Stepper de sete etapas: sublinhado azul na etapa ativa, check nas concluídas. -->
     <Style Selector="Button.pv-step">
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0,0,0,2"/>
@@ -130,6 +150,7 @@
       <Panel Margin="0,0,10,0" IsEnabled="{Binding !IsBusy}">
         <vm:ProvisioningProfilesView IsVisible="{Binding IsStartStep}"/>
         <vm:ProvisioningInstallView IsVisible="{Binding IsInstallStep}"/>
+        <vm:ProvisioningDiskView IsVisible="{Binding IsDiskStep}"/>
         <vm:ProvisioningAppearanceView IsVisible="{Binding IsPersonalizationStep}"/>
         <vm:ProvisioningGeneralView IsVisible="{Binding IsSystemStep}"/>
         <vm:ProvisioningAppsView IsVisible="{Binding IsSoftwareStep}"/>
@@ -137,10 +158,20 @@
       </Panel>
     </ScrollViewer>
 
-    <!-- Rodapé fixo: Voltar à esquerda, Próximo (primário) à direita. -->
+    <!-- Rodapé fixo: Voltar e as ações da etapa à esquerda, Próximo (primário) à direita. -->
     <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto" Margin="0,10,0,0">
-      <Button Content="{t:Translate Back}" Command="{Binding PreviousStepCommand}" IsVisible="{Binding CanGoPrevious}"
-              MinHeight="34" MinWidth="90" HorizontalContentAlignment="Center"/>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="{t:Translate Back}" Command="{Binding PreviousStepCommand}" IsVisible="{Binding CanGoPrevious}"
+                MinHeight="34" MinWidth="90" HorizontalContentAlignment="Center"/>
+        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsInstallStep}">
+          <Button Content="{t:Translate XML preview}" Command="{Binding Unattend.PreviewCommand}" MinHeight="34"/>
+          <Button Content="{t:Translate Import XML}" Command="{Binding Unattend.ImportCommand}" MinHeight="34"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" IsVisible="{Binding IsDiskStep}">
+          <Button Content="{t:Translate pe.cmd preview}" Command="{Binding Unattend.PreviewPeScriptCommand}"
+                  IsVisible="{Binding Unattend.HasPeScript}" MinHeight="34"/>
+        </StackPanel>
+      </StackPanel>
       <Button Grid.Column="2" Classes="accent" Content="{Binding NextLabel}" Command="{Binding NextStepCommand}"
               IsVisible="{Binding CanGoNext}" MinHeight="34" HorizontalContentAlignment="Center"/>
     </Grid>

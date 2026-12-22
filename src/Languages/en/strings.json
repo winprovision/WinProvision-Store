@@ -4473,5 +4473,10 @@
   "Installation (autounattend.xml)": "Installation (autounattend.xml)",
   "Cloud synced": "Cloud synced",
   "Cloud not synced": "Cloud not synced",
-  "Almost ready to provision": "Almost ready to provision"
+  "Almost ready to provision": "Almost ready to provision",
+  "Profiles": "Profiles",
+  "Disk and WinPE": "Disk and WinPE",
+  "System and Privacy": "System and Privacy",
+  "Software and Office": "Software and Office",
+  "Review and apply": "Review and apply"
 }

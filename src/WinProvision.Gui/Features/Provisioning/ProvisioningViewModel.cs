@@ -44,6 +44,9 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         Unattend = unattend ?? new UnattendViewModel();
         Unattend.PropertyChanged += (_, e) =>
         {
+            // A importação de XML e as predefinições avisam pelo modelo do arquivo de resposta.
+            if (e.PropertyName == nameof(UnattendViewModel.StatusMessage))
+                StatusMessage = Unattend.StatusMessage;
             if (e.PropertyName is nameof(UnattendViewModel.IsXmlValid) or "" or null)
             {
                 OnPropertyChanged(nameof(Readiness));
