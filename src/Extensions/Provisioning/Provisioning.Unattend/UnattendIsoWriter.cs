@@ -4,9 +4,12 @@ using System.Text;
 
 namespace WinProvision.Providers.Provisioning.Unattend;
 
+/// <summary>Arquivo incluído na raiz de uma imagem ISO 9660 + Joliet gerada por <see cref="UnattendIsoWriter"/>.</summary>
+public sealed record UnattendIsoFile(string FileName, byte[] Content);
+
 /// <summary>
-/// Gera um ISO 9660 + Joliet com um único arquivo na raiz (o arquivo de resposta), sem dependências.
-/// Setores: 16 PVD, 17 Joliet, 18 terminador, 19-22 tabelas de caminho, 23-24 diretórios raiz, 25 dados.
+/// Gera um ISO 9660 + Joliet com um ou mais arquivos na raiz, sem dependências.
+/// Setores: 16 PVD, 17 Joliet, 18 terminador, 19-22 tabelas de caminho, 23-24 diretórios raiz, 25+ dados.
 /// </summary>
 public static class UnattendIsoWriter
 {
@@ -17,21 +20,65 @@ public static class UnattendIsoWriter
     private const int Data = 25;
 
     public const string VolumeLabel = "UNATTEND";
+    public const string ExternalPeScriptFileName = "pe.cmd";
 
-    public static byte[] Build(UnattendPlan plan, DateTimeOffset? timestamp = null) =>
-        Build(plan.OutputOptions.FileName, UnattendXmlBuilder.BuildBytes(plan), timestamp);
-
-    public static byte[] Build(string fileName, ReadOnlySpan<byte> content, DateTimeOffset? timestamp = null)
+    public static byte[] Build(UnattendPlan plan, DateTimeOffset? timestamp = null)
     {
-        if (fileName.Length is 0 or > 30 || !fileName.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_'))
-            throw new ArgumentException("Use up to 30 ASCII letters, digits, '.' or '_'.", nameof(fileName));
-        if (content.Length > UnattendXmlImporter.MaximumBytes)
-            throw new ArgumentException("The file is too large.", nameof(content));
+        ArgumentNullException.ThrowIfNull(plan);
+        if (plan.DiskAndPe.PeMode is UnattendPeMode.GeneratedScript or UnattendPeMode.CustomScript)
+        {
+            var xmlBytes = UnattendXmlBuilder.BuildBytes(plan, new UnattendWinPeBuildOptions(ExternalPeScriptFileName));
+            var peBytes = UnattendWinPeScriptBuilder.BuildScriptBytes(plan);
+            return Build(
+            [
+                new(plan.OutputOptions.FileName, xmlBytes),
+                new(ExternalPeScriptFileName, peBytes),
+            ], timestamp);
+        }
+
+        return Build(plan.OutputOptions.FileName, UnattendXmlBuilder.BuildBytes(plan), timestamp);
+    }
+
+    public static byte[] Build(string fileName, ReadOnlySpan<byte> content, DateTimeOffset? timestamp = null) =>
+        Build([new(fileName, content.ToArray())], timestamp);
+
+    public static byte[] Build(IReadOnlyList<UnattendIsoFile> files, DateTimeOffset? timestamp = null)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        if (files.Count == 0)
+            throw new ArgumentException("At least one file is required.", nameof(files));
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long totalBytes = 0;
+        var entries = new List<Entry>(files.Count);
+        var nextSector = Data;
+
+        foreach (var file in files)
+        {
+            if (file.FileName.Length is 0 or > 30 || !file.FileName.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_'))
+                throw new ArgumentException("Use up to 30 ASCII letters, digits, '.' or '_'.", nameof(files));
+            if (!seen.Add(file.FileName))
+                throw new ArgumentException($"Duplicate file name '{file.FileName}'.", nameof(files));
+            totalBytes += file.Content.Length;
+            if (totalBytes > UnattendXmlImporter.MaximumBytes)
+                throw new ArgumentException("The files are too large.", nameof(files));
+
+            var sectorCount = Math.Max(1, (file.Content.Length + Sector - 1) / Sector);
+            entries.Add(new Entry(
+                file.FileName,
+                file.Content,
+                nextSector,
+                Encoding.ASCII.GetBytes(file.FileName.ToUpperInvariant() + ";1"),
+                Encoding.BigEndianUnicode.GetBytes(file.FileName + ";1")));
+            nextSector += sectorCount;
+        }
 
         var when = (timestamp ?? DateTimeOffset.UtcNow).UtcDateTime;
-        var sectors = Data + Math.Max(1, (content.Length + Sector - 1) / Sector);
+        var sectors = nextSector;
         var image = new byte[sectors * Sector];
-        content.CopyTo(image.AsSpan(Data * Sector));
+
+        foreach (var entry in entries)
+            entry.Content.CopyTo(image.AsSpan(entry.Location * Sector));
 
         VolumeDescriptor(image.AsSpan(16 * Sector, Sector), joliet: false, sectors, when);
         VolumeDescriptor(image.AsSpan(17 * Sector, Sector), joliet: true, sectors, when);
@@ -57,23 +104,41 @@ public static class UnattendIsoWriter
             }
         }
 
-        Root(image.AsSpan(PrimaryRoot * Sector, Sector), PrimaryRoot,
-            Encoding.ASCII.GetBytes(fileName.ToUpperInvariant() + ";1"), content.Length, when);
-        Root(image.AsSpan(JolietRoot * Sector, Sector), JolietRoot,
-            Encoding.BigEndianUnicode.GetBytes(fileName + ";1"), content.Length, when);
+        var primarySorted = entries.OrderBy(e => e.PrimaryId, ByteSpanComparer.Instance).ToList();
+        var jolietSorted = entries.OrderBy(e => e.JolietId, ByteSpanComparer.Instance).ToList();
+
+        Root(image.AsSpan(PrimaryRoot * Sector, Sector), PrimaryRoot, primarySorted, joliet: false, when);
+        Root(image.AsSpan(JolietRoot * Sector, Sector), JolietRoot, jolietSorted, joliet: true, when);
         return image;
     }
 
-    private static void Root(Span<byte> sector, int location, byte[] fileId, int fileLength, DateTime when)
+    private sealed record Entry(string FileName, byte[] Content, int Location, byte[] PrimaryId, byte[] JolietId);
+
+    private sealed class ByteSpanComparer : IComparer<byte[]>
+    {
+        public static readonly ByteSpanComparer Instance = new();
+        public int Compare(byte[]? x, byte[]? y) => x.AsSpan().SequenceCompareTo(y);
+    }
+
+    private static void Root(Span<byte> sector, int location, List<Entry> entries, bool joliet, DateTime when)
     {
         var offset = Record(sector, location, Sector, directory: true, [0], when);
         offset += Record(sector[offset..], location, Sector, directory: true, [1], when);
-        Record(sector[offset..], Data, fileLength, directory: false, fileId, when);
+        foreach (var entry in entries)
+        {
+            var id = joliet ? entry.JolietId : entry.PrimaryId;
+            var size = RecordSize(id.Length);
+            if (offset + size > Sector)
+                throw new ArgumentException("Too many files for a single ISO root directory sector.");
+            offset += Record(sector[offset..], entry.Location, entry.Content.Length, directory: false, id, when);
+        }
     }
+
+    private static int RecordSize(int idLength) => 33 + idLength + (idLength % 2 == 0 ? 1 : 0);
 
     private static int Record(Span<byte> target, int extent, int length, bool directory, ReadOnlySpan<byte> id, DateTime when)
     {
-        var size = 33 + id.Length + (id.Length % 2 == 0 ? 1 : 0);
+        var size = RecordSize(id.Length);
         target[0] = (byte)size;
         Both32(target[2..], extent);
         Both32(target[10..], length);

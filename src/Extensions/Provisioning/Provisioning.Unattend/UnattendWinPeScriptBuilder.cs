@@ -16,8 +16,8 @@ public static class UnattendWinPeScriptBuilder
     public const int MaxCommandLength = 255;
 
     private const string DiskpartScriptPath = @"X:\diskpart.txt";
-    private const string TargetScriptPath = @"X:\target.vbs";
-    private const string TargetOutputPath = @"X:\target.out";
+    private const string CheckScriptPath = @"X:\check.txt";
+    private const string CheckOutputPath = @"X:\check.out";
     private static readonly string[] RecoveryMarkers = ["SET ID=27", "LABEL=\"Recovery\"", "de94bba4-06d1-4d40-a16a-bfd50179d6ac"];
 
     /// <summary>Passos do diskpart. <paramref name="target"/> é o índice do disco ou <c>%TARGET_DISK%</c>.</summary>
@@ -69,52 +69,19 @@ public static class UnattendWinPeScriptBuilder
         return lines;
     }
 
-    /// <summary>Há filtro de segurança que exige consultar o WMI antes de apagar o disco.</summary>
+    /// <summary>Há filtro de segurança que exige inspecionar o disco via diskpart antes de apagá-lo.</summary>
     public static bool NeedsTargetDiskScript(UnattendDiskSection disk)
     {
         ArgumentNullException.ThrowIfNull(disk);
         return disk.RequireEmptyDisk || disk.OnlySataNvmeScsi || disk.OnlyFixedDisk;
     }
 
-    private static List<string> BuildTargetDiskScript(UnattendDiskSection disk)
-    {
-        var lines = new List<string>
-        {
-            "Function Fail(message)",
-            "WScript.Echo message",
-            "WScript.Quit 1",
-            "End Function",
-            "On Error Resume Next",
-            "Set wmi = GetObject(\"winmgmts:\\\\.\\root\\cimv2\")",
-            "Set drives = wmi.InstancesOf(\"Win32_DiskDrive\")",
-            "If Err.Number <> 0 Then",
-            "Fail \"Could not enumerate disks: \" & Err.Description",
-            "End If",
-            "Set accepted = CreateObject(\"Scripting.Dictionary\")",
-            "For Each drive In drives",
-            "accept = True",
-            Invariant($"If drive.Index <> {disk.DiskIndex} Then accept = False"),
-        };
-        if (disk.OnlySataNvmeScsi)
-            lines.Add("If drive.InterfaceType <> \"IDE\" And drive.InterfaceType <> \"SCSI\" Then accept = False");
-        if (disk.OnlyFixedDisk)
-            lines.Add("If drive.MediaType <> \"Fixed hard disk media\" Then accept = False");
-        if (disk.RequireEmptyDisk)
-            lines.Add("If drive.Partitions > 0 Then accept = False");
-        lines.AddRange(
-        [
-            "If accept Then",
-            "accepted.Add drive.Index, \"\"",
-            "End If",
-            "Next",
-            "If accepted.Count <> 1 Then",
-            "Fail \"No disk satisfied the given criteria.\"",
-            "End If",
-            "WScript.Echo Join(accepted.Keys)",
-            "WScript.Quit 0",
-        ]);
-        return lines;
-    }
+    private static List<string> BuildCheckDiskScript(UnattendDiskSection disk) =>
+    [
+        Invariant($"SELECT DISK={disk.DiskIndex}"),
+        "DETAIL DISK",
+        "LIST PARTITION",
+    ];
 
     /// <summary>Linhas do <c>pe.cmd</c> para o modo de script automático.</summary>
     public static IReadOnlyList<string> Build(UnattendPlan plan)
@@ -152,6 +119,17 @@ public static class UnattendWinPeScriptBuilder
                 if exist %%d:\$WinPEDriver$ set "PEDRIVERS_FOLDER=%%d:\$WinPEDriver$"
                 if exist %%d:\$WinPEPackage$ set "MSU_FOLDER=%%d:\$WinPEPackage$"
             """);
+        if (disk.DriverPaths.Count > 0)
+        {
+            Line("call :print \"Adding configured extra drivers to new installation\"");
+            foreach (var driverPath in disk.DriverPaths)
+            {
+                Line($"if exist \"{driverPath}\\*\" (");
+                Line($"    dism.exe /Add-Driver /Image:W:\\ /Driver:\"{driverPath}\" /Recurse");
+                Line($") else dism.exe /Add-Driver /Image:W:\\ /Driver:\"{driverPath}\"");
+            }
+        }
+
         if (virtIo)
             Line("    if exist %%d:\\virtio-win-guest-tools.exe set \"VIRTIO_DRIVE=%%d:\"");
         Block("""
@@ -168,6 +146,17 @@ public static class UnattendWinPeScriptBuilder
                 for /R %PEDRIVERS_FOLDER% %%f IN (*.inf) do drvload.exe "%%f"
             )
             """);
+        if (disk.DriverPaths.Count > 0)
+        {
+            Line("call :print \"Adding configured extra drivers to new installation\"");
+            foreach (var driverPath in disk.DriverPaths)
+            {
+                Line($"if exist \"{driverPath}\\*\" (");
+                Line($"    dism.exe /Add-Driver /Image:W:\\ /Driver:\"{driverPath}\" /Recurse");
+                Line($") else dism.exe /Add-Driver /Image:W:\\ /Driver:\"{driverPath}\"");
+            }
+        }
+
         if (virtIo)
         {
             Block("""
@@ -180,15 +169,30 @@ public static class UnattendWinPeScriptBuilder
                 """);
         }
 
+        if (disk.DriverPaths.Count > 0)
+        {
+            Line("call :print \"Loading configured extra drivers\"");
+            foreach (var driverPath in disk.DriverPaths)
+            {
+                Line($"if exist \"{driverPath}\\*\" (");
+                Line($"    for /R \"{driverPath}\" %%f IN (*.inf) do drvload.exe \"%%f\"");
+                Line($") else drvload.exe \"{driverPath}\"");
+            }
+        }
+
         var custom = disk.CustomDiskpartScript.Trim().Length > 0;
         var target = Invariant($"{disk.DiskIndex}");
         if (!custom && NeedsTargetDiskScript(disk))
         {
-            target = "%TARGET_DISK%";
-            Embed(TargetScriptPath, BuildTargetDiskScript(disk), escape: true);
-            Line("call :print \"Determining target disk\"");
-            Line($"(cscript.exe //E:vbscript \"{TargetScriptPath}\" //Nologo >{TargetOutputPath}) || (type {TargetOutputPath} & call :fail \"Could not determine target disk. Windows Setup will halt to avoid potential data loss.\")");
-            Line($"for /f %%t in ({TargetOutputPath}) do set \"TARGET_DISK=%%t\"");
+            Embed(CheckScriptPath, BuildCheckDiskScript(disk), escape: false);
+            Line("call :print \"Inspecting target disk\"");
+            Line($"diskpart.exe /s {CheckScriptPath} >{CheckOutputPath} || call :fail \"Could not inspect disk {target}.\"");
+            if (disk.RequireEmptyDisk)
+                Line($"findstr.exe /r /c:\"^  *---\" {CheckOutputPath} >nul && call :fail \"Disk {target} is not empty.\"");
+            if (disk.OnlyFixedDisk)
+                Line($"findstr.exe /i /c:\": USB\" /c:\": SD\" /c:\": MMC\" {CheckOutputPath} >nul && call :fail \"Disk {target} is removable.\"");
+            if (disk.OnlySataNvmeScsi)
+                Line($"findstr.exe /i /c:\": SATA\" /c:\": NVMe\" /c:\": SCSI\" /c:\": IDE\" /c:\": SAS\" /c:\": RAID\" {CheckOutputPath} >nul || call :fail \"Disk {target} is unsupported.\"");
         }
 
         Block("""
@@ -290,6 +294,17 @@ public static class UnattendWinPeScriptBuilder
                 dism.exe /Add-Driver /Image:W:\ /Driver:"%PEDRIVERS_FOLDER%" /Recurse
             )
             """);
+        if (disk.DriverPaths.Count > 0)
+        {
+            Line("call :print \"Adding configured extra drivers to new installation\"");
+            foreach (var driverPath in disk.DriverPaths)
+            {
+                Line($"if exist \"{driverPath}\\*\" (");
+                Line($"    dism.exe /Add-Driver /Image:W:\\ /Driver:\"{driverPath}\" /Recurse");
+                Line($") else dism.exe /Add-Driver /Image:W:\\ /Driver:\"{driverPath}\"");
+            }
+        }
+
         if (virtIo)
         {
             Block("""
@@ -367,6 +382,17 @@ public static class UnattendWinPeScriptBuilder
     /// <summary>Comando único que localiza e executa um script <c>pe.cmd</c> externo na raiz da ISO ou pendrive.</summary>
     public static string BuildExternalRunnerCommand(string fileName = "pe.cmd") =>
         $"cmd.exe /c \"for %d in (C D E F G H I J K L M N O P Q R S T U V W X Y Z) do @if exist %d:\\{fileName} call %d:\\{fileName}\"";
+
+    /// <summary>Gera o conteúdo UTF-8 (sem BOM, CRLF) do script <c>pe.cmd</c> para gravação externa na ISO ou pendrive.</summary>
+    public static byte[] BuildScriptBytes(UnattendPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var lines = plan.DiskAndPe.PeMode == UnattendPeMode.CustomScript
+            ? SplitLines(plan.DiskAndPe.CustomPeScript)
+            : Build(plan);
+        var content = string.Join("\r\n", lines) + "\r\n";
+        return new UTF8Encoding(false).GetBytes(content);
+    }
 
     /// <summary>
     /// Comandos <c>echo</c> que recriam o script em <see cref="PeScriptPath"/>, cada um dentro do limite de

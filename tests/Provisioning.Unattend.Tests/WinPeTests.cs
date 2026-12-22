@@ -50,13 +50,17 @@ public sealed class WinPeTests
     public void SafetyFlagsControlTheTargetDiskQuery()
     {
         var safe = Script(new() { OnlyFixedDisk = true, OnlySataNvmeScsi = true });
-        Assert.Contains("drive.Partitions", safe);
-        Assert.Contains("drive.MediaType", safe);
-        Assert.Contains("drive.InterfaceType", safe);
-        Assert.Contains("SELECT DISK=%TARGET_DISK%", safe);
+        Assert.DoesNotContain("target.vbs", safe, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("cscript.exe", safe, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("diskpart.exe /s X:\\check.txt", safe);
+        Assert.Contains("LIST PARTITION", safe);
+        Assert.Contains("DETAIL DISK", safe);
+        Assert.Contains(": USB", safe);
+        Assert.Contains(": NVMe", safe);
+        Assert.Contains("SELECT DISK=0", safe);
 
         var direct = Script(new() { RequireEmptyDisk = false, DiskIndex = 2 });
-        Assert.DoesNotContain("target.vbs", direct);
+        Assert.DoesNotContain("check.txt", direct);
         Assert.Contains("SELECT DISK=2", direct);
     }
 
@@ -65,7 +69,7 @@ public sealed class WinPeTests
     {
         var script = Script(new());
         var guard = script.IndexOf("if not \"%LAYOUT%\" == \"GPT\" call :fail", StringComparison.Ordinal);
-        Assert.InRange(guard, 0, script.IndexOf("diskpart.exe /s", StringComparison.Ordinal));
+        Assert.InRange(guard, 0, script.IndexOf("diskpart.exe /s X:\\diskpart.txt", StringComparison.Ordinal));
     }
 
     [Fact]
