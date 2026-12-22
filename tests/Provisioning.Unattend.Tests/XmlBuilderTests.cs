@@ -81,7 +81,7 @@ public sealed class XmlBuilderTests
     {
         static (string? Key, string Ui) Read(string edition)
         {
-            var doc = Build(new UnattendPlan { General = new() { Edition = edition } });
+            var doc = Build(new UnattendPlan { DiskAndPe = new() { PeMode = UnattendPeMode.Interactive }, General = new() { Edition = edition } });
             var product = doc.Descendants(U + "UserData").Single().Element(U + "ProductKey")!;
             return (product.Element(U + "Key")?.Value, product.Element(U + "WillShowUI")!.Value);
         }
@@ -94,7 +94,8 @@ public sealed class XmlBuilderTests
     [Fact]
     public void LabConfigAndBypassNroOnlyWhenEnabled()
     {
-        var onDoc = Build(new UnattendPlan { General = new() { BypassWindows11Requirements = true, BypassNetworkRequirement = true } });
+        var interactive = new UnattendDiskSection { PeMode = UnattendPeMode.Interactive };
+        var onDoc = Build(new UnattendPlan { DiskAndPe = interactive, General = new() { BypassWindows11Requirements = true, BypassNetworkRequirement = true } });
         var on = onDoc.ToString();
         var off = UnattendXmlBuilder.Build(new UnattendPlan());
 
@@ -146,7 +147,8 @@ public sealed class XmlBuilderTests
     [Fact]
     public void InteractiveModeNeverTouchesTheDisk()
     {
-        var document = Build(Preset(UnattendPresets.Default));
+        var preset = Preset(UnattendPresets.Default);
+        var document = Build(preset with { DiskAndPe = preset.DiskAndPe with { PeMode = UnattendPeMode.Interactive } });
         document.Descendants(UnattendXmlBuilder.Extensions + "Plan").ToList().ForEach(e => e.Remove());
         var xml = document.ToString();
         Assert.DoesNotContain("diskpart", xml, StringComparison.OrdinalIgnoreCase);

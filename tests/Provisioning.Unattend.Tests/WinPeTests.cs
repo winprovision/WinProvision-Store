@@ -105,6 +105,72 @@ public sealed class WinPeTests
         Assert.True(script.IndexOf("\n:image_selected", StringComparison.Ordinal) < script.IndexOf("/Apply-Image", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void ScriptIsTheDefaultModeAndNativeModeWarnsAboutIgnoredDiskChecks()
+    {
+        Assert.Equal(UnattendPeMode.GeneratedScript, new UnattendPlan().DiskAndPe.PeMode);
+        var native = UnattendValidator.Validate(new UnattendPlan { DiskAndPe = new() { PeMode = UnattendPeMode.Native } });
+        Assert.Contains(native.Warnings, w => w.Code == "disk.safetyIgnored");
+    }
+
+    [Theory]
+    [InlineData("pro")]
+    [InlineData(UnattendCatalogs.InteractiveEdition)]
+    public void ImageIsCheckedBeforeTheDiskIsTouched(string edition)
+    {
+        var script = string.Join('\n', UnattendWinPeScriptBuilder.Build(new UnattendPlan { General = new() { Edition = edition } }));
+        var wipe = script.IndexOf(@"diskpart.exe /s X:\diskpart.txt", StringComparison.Ordinal);
+
+        Assert.InRange(script.IndexOf("/Get-WimInfo", StringComparison.Ordinal), 0, wipe);
+        Assert.InRange(script.IndexOf("/Index:%CHOICE% >nul || goto :choice", StringComparison.Ordinal), 0, wipe);
+    }
+
+    /// <summary>Executa a busca da imagem no cmd.exe, com pastas no lugar das unidades C: a Z:.</summary>
+    [Theory]
+    [InlineData("E", "D/install.swm E/install.wim", "E/install.wim", false)]
+    [InlineData("D", "D/install.swm E/install.wim", "D/install.swm", true)]
+    [InlineData("D", "D/install.wim E/install.esd", "D/install.wim", false)]
+    [InlineData("E", "D/install.wim E/install.esd", "E/install.esd", false)]
+    [InlineData("Z", "D/install.esd E/install.wim", "D/install.esd", false)]
+    public void ImageSearchPrefersTheAnswerFileDriveAndStopsAtTheFirst(string media, string images, string expected, bool split)
+    {
+        var script = UnattendWinPeScriptBuilder.Build(new UnattendPlan()).ToList();
+        var search = script.Where(l => l.Contains("call :find_image", StringComparison.Ordinal))
+            .Select(l => l.Replace("%%~df", "%%~dpf", StringComparison.Ordinal).Replace("%%d:", "%~dp0%%d", StringComparison.Ordinal));
+        var routine = script.SkipWhile(l => l != ":find_image").ToList();
+        var folder = Directory.CreateTempSubdirectory("unattendimg");
+        try
+        {
+            Assert.DoesNotContain(' ', folder.FullName);
+            foreach (var image in images.Split(' '))
+            {
+                var parts = image.Split('/');
+                var sources = Directory.CreateDirectory(Path.Combine(folder.FullName, parts[0], "sources"));
+                File.WriteAllText(Path.Combine(sources.FullName, parts[1]), "");
+            }
+
+            string[] batch =
+            [
+                "@echo off", $"set \"XML_FILE=%~dp0{media}\\autounattend.xml\"", .. search,
+                "echo %IMAGE_FILE%", "echo [%SWM_PARAM%]", "goto :eof", .. routine,
+            ];
+            var runner = Path.Combine(folder.FullName, "run.cmd");
+            File.WriteAllText(runner, string.Join("\r\n", batch), Encoding.ASCII);
+            var output = XmlBuilderTests.Run("cmd.exe", ["/d", "/c", runner]).Trim().Split('\n', StringSplitOptions.TrimEntries);
+
+            var parts2 = expected.Split('/');
+            Assert.EndsWith($@"{parts2[0]}\sources\{parts2[1]}", output[0].Replace(@"\\", @"\", StringComparison.Ordinal));
+            if (split)
+                Assert.EndsWith($@"{parts2[0]}\sources\install*.swm]", output[1].Replace(@"\\", @"\", StringComparison.Ordinal));
+            else
+                Assert.Equal("[]", output[1]);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData(UnattendPartitionLayout.Gpt, UnattendRecoveryMode.Partition, "4", new[] { "1", "2", "4" })]
     [InlineData(UnattendPartitionLayout.Gpt, UnattendRecoveryMode.None, "3", new[] { "1", "3" })]

@@ -88,6 +88,8 @@ public static class UnattendXmlImporter
         {
             General = new() { DisplayLanguage = "", Keyboards = [], TimeZone = "", Edition = UnattendCatalogs.InteractiveEdition },
             System = new() { ExpressSettings = UnattendExpressSettings.Interactive },
+            // As opções de disco de um arquivo externo não são importadas: nada de particionar por conta própria.
+            DiskAndPe = new() { PeMode = UnattendPeMode.Interactive },
         }, root);
     }
 

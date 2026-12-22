@@ -151,6 +151,8 @@ public static partial class UnattendValidator
             if (d.Recovery == UnattendRecoveryMode.Partition && d.RecoveryPartitionMb is < 300 or > 20000)
                 error("disk.recoverySize", "The recovery partition must have between 300 and 20000 MB.");
             warn("disk.wipe", "Windows Setup will erase the selected disk without asking.");
+            if (UnattendWinPeScriptBuilder.NeedsTargetDiskScript(d))
+                warn("disk.safetyIgnored", "Native Windows Setup ignores the empty, fixed and SATA/NVMe disk checks; use Automatic script (.cmd) to enforce them.");
             return;
         }
 

@@ -62,7 +62,7 @@ public sealed record UnattendGeneralSection
 
 public sealed record UnattendDiskSection
 {
-    public UnattendPeMode PeMode { get; init; } = UnattendPeMode.Interactive;
+    public UnattendPeMode PeMode { get; init; } = UnattendPeMode.GeneratedScript;
     public string CustomPeScript { get; init; } = "";
     public bool CompactOs { get; init; }
     public bool Disable8Dot3Names { get; init; }

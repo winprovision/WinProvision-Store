@@ -111,9 +111,6 @@ public static class UnattendWinPeScriptBuilder
 
         Block("""
             for %%d in (C D E F G H I J K L M N O P Q T U V X Y Z) do (
-                if exist %%d:\sources\install.wim set "IMAGE_FILE=%%d:\sources\install.wim"
-                if exist %%d:\sources\install.esd set "IMAGE_FILE=%%d:\sources\install.esd"
-                if exist %%d:\sources\install.swm set "IMAGE_FILE=%%d:\sources\install.swm" & set "SWM_PARAM=/SWMFile:%%d:\sources\install*.swm"
                 if exist %%d:\autounattend.xml set "XML_FILE=%%d:\autounattend.xml"
                 if exist %%d:\$OEM$ set "OEM_FOLDER=%%d:\$OEM$"
                 if exist %%d:\$WinPEDriver$ set "PEDRIVERS_FOLDER=%%d:\$WinPEDriver$"
@@ -124,8 +121,10 @@ public static class UnattendWinPeScriptBuilder
         Block("""
             )
             for /f "tokens=3" %%t in ('reg.exe query HKLM\System\Setup /v UnattendFile 2^>nul') do ( if exist %%t set "XML_FILE=%%t" )
-            if not defined IMAGE_FILE call :fail "Could not locate install.wim, install.esd or install.swm."
             if not defined XML_FILE call :fail "Could not locate autounattend.xml."
+            for %%f in ("%XML_FILE%") do call :find_image %%~df
+            for %%d in (C D E F G H I J K L M N O P Q T U V X Y Z) do call :find_image %%d:
+            if not defined IMAGE_FILE call :fail "Could not locate install.wim, install.esd or install.swm."
             set "OS_VERSION=11"
             for /f "tokens=3 delims=." %%v in ('ver') do (
                 if %%v LSS 20000 set "OS_VERSION=10"
@@ -186,6 +185,31 @@ public static class UnattendWinPeScriptBuilder
             Line($"if not \"%LAYOUT%\" == \"{expected}\" call :fail \"The answer file expects a {expected} layout, but the computer booted in %FIRMWARE% mode.\"");
         }
 
+        // A imagem é conferida antes do diskpart: um erro aqui deixa o disco intacto.
+        var edition = UnattendCatalogs.Editions.FirstOrDefault(e => e.Id == general.Edition);
+        var byName = edition is { GenericKey.Length: > 0 };
+        if (byName)
+        {
+            // O nome no install.wim varia em ISOs localizadas ou modificadas: confirma antes de usar.
+            Line($"set \"IMG_NAME=Windows %OS_VERSION% {edition!.Name}\"");
+            Block("""
+                set "IMG_PARAM=/Name:"%IMG_NAME%""
+                dism.exe /Get-WimInfo /WimFile:"%IMAGE_FILE%" /Name:"%IMG_NAME%" >nul && goto :image_selected
+                call :print "Image %IMG_NAME% not found, choose one of the images below"
+                """);
+        }
+
+        Block("""
+            dism.exe /Get-WimInfo /WimFile:"%IMAGE_FILE%" || call :fail "Could not read the Windows image."
+            :choice
+            set "CHOICE="
+            set /p "CHOICE=Enter index of the image you want to install: " || goto :choice
+            dism.exe /Get-WimInfo /WimFile:"%IMAGE_FILE%" /Index:%CHOICE% >nul || goto :choice
+            set "IMG_PARAM=/Index:%CHOICE%"
+            """);
+        if (byName)
+            Line(":image_selected");
+
         void RunDiskpart(string path, string message)
         {
             Line($"call :print \"{message}\"");
@@ -214,28 +238,6 @@ public static class UnattendWinPeScriptBuilder
                 RunDiskpart(DiskpartScriptPath, message);
             }
         }
-
-        var edition = UnattendCatalogs.Editions.FirstOrDefault(e => e.Id == general.Edition);
-        var byName = edition is { GenericKey.Length: > 0 };
-        if (byName)
-        {
-            // O nome no install.wim varia em ISOs localizadas ou modificadas: confirma antes de usar.
-            Line($"set \"IMG_NAME=Windows %OS_VERSION% {edition!.Name}\"");
-            Block("""
-                set "IMG_PARAM=/Name:"%IMG_NAME%""
-                dism.exe /Get-WimInfo /WimFile:"%IMAGE_FILE%" /Name:"%IMG_NAME%" >nul && goto :image_selected
-                call :print "Image %IMG_NAME% not found, choose one of the images below"
-                """);
-        }
-
-        Block("""
-            dism.exe /Get-WimInfo /WimFile:"%IMAGE_FILE%"
-            :choice
-            set /p "CHOICE=Enter index of the image you want to install: " || goto :choice
-            set "IMG_PARAM=/Index:%CHOICE%"
-            """);
-        if (byName)
-            Line(":image_selected");
 
         var compact = disk.CompactOs ? " /Compact" : "";
         Line("call :print \"Applying Windows image to target disk\"");
@@ -340,6 +342,12 @@ public static class UnattendWinPeScriptBuilder
             echo:
             echo:*** %~1 ***
             echo:
+            goto :eof
+            :find_image
+            if defined IMAGE_FILE goto :eof
+            if exist %1\sources\install.wim set "IMAGE_FILE=%1\sources\install.wim" & goto :eof
+            if exist %1\sources\install.esd set "IMAGE_FILE=%1\sources\install.esd" & goto :eof
+            if exist %1\sources\install.swm set "IMAGE_FILE=%1\sources\install.swm" & set "SWM_PARAM=/SWMFile:%1\sources\install*.swm"
             goto :eof
             """);
 
