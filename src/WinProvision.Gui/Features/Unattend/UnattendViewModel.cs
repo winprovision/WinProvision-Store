@@ -59,6 +59,7 @@ public sealed partial class UnattendViewModel : ObservableObject
     public Func<Task<string?>>? PickImport { get; set; }
     public Func<string, string, Task<string?>>? PickSave { get; set; }
     public Func<Task>? ShowPreview { get; set; }
+    public Func<Task>? ShowPeScript { get; set; }
     public Func<UnattendAccountEditor, Task<bool>>? EditAccountDialog { get; set; }
 
     partial void OnSelectedTabChanging(UnattendChoice value) => ArgumentNullException.ThrowIfNull(value);
@@ -500,42 +501,27 @@ public sealed partial class UnattendViewModel : ObservableObject
     private static UnattendProblem ToProblem(UnattendIssue issue, bool isError) =>
         new(Translate(issue), issue.Section == UnattendSection.File ? null : (int)issue.Section, isError);
 
-    private IEnumerable<string> SummaryLines()
-    {
-        var general = _plan.General;
-        var edition = UnattendCatalogs.Editions.FirstOrDefault(e => e.Id == general.Edition);
-        var architecture = general.Architecture == UnattendArchitecture.Amd64 ? "x64" : general.Architecture.ToString().ToLowerInvariant();
-        var language = general.DisplayLanguage.Length == 0 ? Localizer.T("Ask during Setup") : general.DisplayLanguage.ToUpperInvariant();
-        var editionName = edition?.GenericKey.Length > 0 ? $"Windows 11 {edition.Name}" : Localizer.T(edition?.Name ?? "Ask during Setup");
-        yield return $"{editionName} • {architecture} • {language}";
-
-        var disk = _plan.DiskAndPe;
-        yield return disk.PeMode switch
-        {
-            UnattendPeMode.Native => $"PE: {Localizer.T("Automatic (Native Setup)")} ({(disk.Layout == UnattendPartitionLayout.Mbr ? "MBR" : "GPT")})",
-            UnattendPeMode.GeneratedScript => $"PE: {Localizer.T("Automatic script (.cmd)")} ({(disk.Layout == UnattendPartitionLayout.Mbr ? "MBR" : disk.Layout == UnattendPartitionLayout.Gpt ? "GPT" : Localizer.T("Automatic"))}){(disk.AskTargetDisk ? $" • {Localizer.T("Ask which disk during installation")}" : "")}",
-            UnattendPeMode.CustomScript => $"PE: {Localizer.T("Own .cmd script")}",
-            _ => $"PE: {Localizer.T("Interactive")}",
-        };
-
-        var accounts = _plan.AccountsAndNetwork;
-        var who = accounts.Mode == UnattendAccountMode.LocalAccounts
-            ? string.Format(System.Globalization.CultureInfo.CurrentCulture, Localizer.T("{0} local account(s)"), accounts.Accounts.Count)
-            : Localizer.T("Account chosen during Setup");
-        yield return accounts.Wifi.Mode is UnattendWifiMode.Configure or UnattendWifiMode.ProfileXml
-            ? $"{who} • {Localizer.T("Wi-Fi configured")}"
-            : who;
-
-        var apps = _plan.AppsAndScripts;
-        yield return string.Format(System.Globalization.CultureInfo.CurrentCulture,
-            Localizer.T("{0} app(s) removed • {1} script(s)"), apps.RemovedApps.Count, apps.Scripts.Count);
-    }
+    private IEnumerable<string> SummaryLines() => UnattendPlanSummary.Describe(_plan).Select(line => string.Format(
+        System.Globalization.CultureInfo.CurrentCulture,
+        Localizer.T(line.Template),
+        [.. line.Arguments.Select(a => Localizer.T(a))]));
 
     [RelayCommand]
     private void Back() => GoBack?.Invoke();
 
     [RelayCommand]
     private Task PreviewAsync() => ShowPreview?.Invoke() ?? Task.CompletedTask;
+
+    [RelayCommand]
+    private Task PreviewPeScriptAsync() => ShowPeScript?.Invoke() ?? Task.CompletedTask;
+
+    /// <summary>Há um <c>pe.cmd</c> para mostrar.</summary>
+    public bool HasPeScript => IsGeneratedScript || IsCustomScript;
+
+    /// <summary>O <c>pe.cmd</c> legível; no XML ele aparece picado em comandos <c>echo</c>.</summary>
+    public string PeScriptText() => IsXmlValid && HasPeScript
+        ? System.Text.Encoding.UTF8.GetString(UnattendWinPeScriptBuilder.BuildScriptBytes(_plan))
+        : string.Join(Environment.NewLine, Problems);
 
     /// <summary>XML da prévia, ou a lista de erros quando o plano é inválido.</summary>
     public string PreviewText() => IsXmlValid ? UnattendXmlBuilder.Build(_plan) : string.Join(Environment.NewLine, Problems);

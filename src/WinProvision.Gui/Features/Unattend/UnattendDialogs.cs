@@ -20,7 +20,8 @@ public static class UnattendDialogs
     {
         model.PickImport = () => PickImportAsync(anchor);
         model.PickSave = (name, extension) => PickSaveAsync(anchor, name, extension);
-        model.ShowPreview = () => ShowPreviewAsync(model, anchor);
+        model.ShowPreview = () => ShowTextAsync(anchor, Localizer.T("XML preview"), model.PreviewText());
+        model.ShowPeScript = () => ShowTextAsync(anchor, Localizer.T("pe.cmd preview"), model.PeScriptText());
         model.EditAccountDialog = editor => EditAccountAsync(anchor, editor);
     }
 
@@ -49,10 +50,9 @@ public static class UnattendDialogs
         return file?.TryGetLocalPath();
     }
 
-    private static Task ShowPreviewAsync(UnattendViewModel model, Control anchor) =>
-        ModalDialog.ShowAsync<bool>(anchor, Localizer.T("XML preview"), close =>
+    private static Task ShowTextAsync(Control anchor, string title, string text) =>
+        ModalDialog.ShowAsync<bool>(anchor, title, close =>
         {
-            var text = model.PreviewText();
             var box = new TextBox
             {
                 Text = text,

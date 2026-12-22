@@ -173,6 +173,19 @@ public sealed class WinPeTests
         }
     }
 
+    [Theory]
+    [InlineData(UnattendPeMode.Interactive, true, false, "Windows Setup asks where to install.")]
+    [InlineData(UnattendPeMode.Native, true, false, "Windows Setup erases disk 0 without asking (GPT).")]
+    [InlineData(UnattendPeMode.GeneratedScript, true, false, "The script installs on disk 0 only if it is empty (GPT).")]
+    [InlineData(UnattendPeMode.GeneratedScript, false, false, "The script erases disk 0 without asking (GPT).")]
+    [InlineData(UnattendPeMode.GeneratedScript, true, true, "The script asks which disk to use and erases it only after you type ERASE (GPT).")]
+    public void SummaryTellsWhatWillBeErased(UnattendPeMode mode, bool onlyEmpty, bool ask, string expected)
+    {
+        var plan = new UnattendPlan { DiskAndPe = new() { PeMode = mode, RequireEmptyDisk = onlyEmpty, AskTargetDisk = ask } };
+
+        Assert.Equal(expected, UnattendPlanSummary.Describe(plan)[1].ToString());
+    }
+
     [Fact]
     public void StagesAreNumberedInOrder()
     {

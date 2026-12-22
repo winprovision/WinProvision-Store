@@ -137,6 +137,20 @@
       </Border>
     </Grid>
 
+    <!-- O que a instalação vai fazer, inclusive o que será apagado. -->
+    <Border Classes="pv-card">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="pv-title" Text="{t:Translate What will happen}"/>
+        <ItemsControl ItemsSource="{Binding Unattend.Summary}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
     <!-- Opções avançadas: presets, VM, scripts extras e o restante do que o Provisioning.Unattend já oferece. -->
     <Expander IsExpanded="{Binding Unattend.IsAdvancedOpen}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Header="{t:Translate Advanced autounattend.xml options}">
       <un:UnattendAdvancedView DataContext="{Binding Unattend}"/>

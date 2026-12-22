@@ -66,7 +66,7 @@ internal sealed class UnattendCommands(CliContext context)
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await File.WriteAllBytesAsync(path, content, ct);
 
-        var warnings = source.Warnings.Concat(UnattendValidator.Validate(plan).Warnings).Select(Warning).ToList();
+        var warnings = Summary(plan).Concat(source.Warnings.Concat(UnattendValidator.Validate(plan).Warnings).Select(Warning)).ToList();
         return context.Emit(cli, command, ExitCodes.Success, "Success", $"Arquivo de resposta gravado em '{path}'.", warnings);
     }
 
@@ -135,6 +135,7 @@ internal sealed class UnattendCommands(CliContext context)
 
         var items = result.Files
             .Select(f => new CliItem("file", Source, f.RelativePath, f.RelativePath, null, null, null, $"{f.SizeBytes} bytes • sha256:{f.Sha256}"))
+            .Concat(Summary(plan))
             .Concat(source.Warnings.Concat(result.Warnings).Select(Warning))
             .ToList();
         return context.Emit(cli, command, ExitCodes.Success, "Success",
@@ -254,6 +255,10 @@ internal sealed class UnattendCommands(CliContext context)
             : context.Emit(cli, command, ExitCodes.Usage, "Failed", $"XML inválido: '{path}'.", warnings,
                 [.. result.Errors.Select(e => new CliFailure(Source, e.Code, e.Message))]);
     }
+
+    private static IEnumerable<CliItem> Summary(UnattendPlan plan) =>
+        UnattendPlanSummary.Describe(plan).Select((line, i) =>
+            new CliItem("summary", Source, $"{i + 1}", line.ToString(), null, null, null, line.ToString()));
 
     private static CliItem Warning(UnattendIssue issue) =>
         new("warning", Source, issue.Code, issue.Field ?? issue.Code, null, null, "Warning", issue.Message);

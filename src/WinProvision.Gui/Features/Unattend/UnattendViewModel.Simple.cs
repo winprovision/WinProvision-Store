@@ -53,7 +53,7 @@ public sealed partial class UnattendViewModel
                  {
                      nameof(PartitionAutomatic), nameof(PartitionAsk), nameof(PeMode), nameof(IsInteractivePe),
                      nameof(IsNativePe), nameof(IsGeneratedScript), nameof(IsCustomScript), nameof(HasPartitionOptions),
-                     nameof(AskTargetDisk), nameof(UsesFixedDisk),
+                     nameof(AskTargetDisk), nameof(UsesFixedDisk), nameof(HasPeScript),
                  })
             OnPropertyChanged(name);
     }

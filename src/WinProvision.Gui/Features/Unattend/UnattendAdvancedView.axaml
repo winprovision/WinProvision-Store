@@ -75,10 +75,11 @@
       <vm:UnattendSystemView IsVisible="{Binding IsSystemTab}"/>
       <vm:UnattendAppsView IsVisible="{Binding IsAppsTab}"/>
     </Panel>
-    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
+    <Grid ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="8">
       <Button Content="{t:Translate Import XML}" Command="{Binding ImportCommand}"/>
       <Button Grid.Column="1" Content="{t:Translate XML preview}" Command="{Binding PreviewCommand}"/>
-      <TextBlock Grid.Column="2" Classes="un-hint" Text="{Binding StatusMessage}" VerticalAlignment="Center"/>
+      <Button Grid.Column="2" Content="{t:Translate pe.cmd preview}" Command="{Binding PreviewPeScriptCommand}" IsVisible="{Binding HasPeScript}"/>
+      <TextBlock Grid.Column="3" Classes="un-hint" Text="{Binding StatusMessage}" VerticalAlignment="Center"/>
     </Grid>
   </StackPanel>
 </UserControl>

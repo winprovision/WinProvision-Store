@@ -98,6 +98,19 @@ public sealed class UnattendViewModelTests
     }
 
     [Fact]
+    public void SummaryAndScriptPreviewFollowTheDiskChoice()
+    {
+        var model = new UnattendViewModel();
+
+        Assert.Contains("GPT", model.Summary[1], StringComparison.Ordinal);
+        Assert.Contains("diskpart.exe", model.PeScriptText(), StringComparison.Ordinal);
+        var fixedDisk = model.Summary[1];
+        model.PartitionAsk = true;
+        Assert.NotEqual(fixedDisk, model.Summary[1]);
+        Assert.Contains("ERASE", model.Summary[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ClickingAProblemOpensTheTabThatFixesIt()
     {
         var model = new UnattendViewModel { ComputerName = "1234", DiskIndex = -1 };
