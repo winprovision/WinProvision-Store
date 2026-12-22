@@ -9,7 +9,8 @@ internal static class UnattendPeDiskStage
 {
     private const string DiskpartScriptPath = @"X:\diskpart.txt";
     private const string CheckScriptPath = @"X:\check.txt";
-/// <summary>Caminho completo: nenhum outro <c>find</c> do PATH entra no lugar.</summary>
+
+    /// <summary>Caminho completo: nenhum outro <c>find</c> do PATH entra no lugar.</summary>
     private const string Find = @"%SystemRoot%\System32\find.exe";
     private const string CheckOutputPath = @"X:\check.out";
 
@@ -79,30 +80,68 @@ internal static class UnattendPeDiskStage
         {
             s.Block(FindMediaDrives);
             s.Embed(@"X:\list.txt", ["LIST DISK"], escape: false);
-            s.Block("""
-                :select_disk
-                call :print "Choose the disk where Windows will be installed"
-                diskpart.exe /s X:\list.txt || call :fail "Could not list the disks."
-                """);
-            s.Ask("TARGET_DISK", "Disk number: ", ":select_disk");
+            s.Line("goto :select_disk");
+
+            // Confere o disco %TARGET_DISK%; o motivo da recusa, se houver, fica em DISK_PROBLEM.
+            s.Line(":inspect_disk");
             s.Embed(CheckScriptPath, BuildCheckDiskScript(target), escape: false);
             s.Block($"""
                 set "DISK_PROBLEM="
                 diskpart.exe /s {CheckScriptPath} >{CheckOutputPath} || set "DISK_PROBLEM=could not be read"
-                if defined DISK_PROBLEM goto :disk_rejected
+                if defined DISK_PROBLEM goto :eof
                 """);
             foreach (var line in DiskChecks(problem => $"set \"DISK_PROBLEM={problem}\""))
                 s.Line(line);
+            s.Line("goto :eof");
+
+            // Modelo, tipo e volumes. As linhas do diskpart são traduzidas, então vale a posição: depois do
+            // cabeçalho e do "disco selecionado" vêm o modelo (5ª linha), a identificação e o tipo (7ª).
+            // As condições vão da última para a primeira para cada linha avançar um passo só.
             s.Block($"""
-                if defined DISK_PROBLEM goto :disk_rejected
-                type {CheckOutputPath}
+                :show_disk
+                set "TARGET_DISK=%1"
+                call :inspect_disk
+                echo:
+                echo:Disk %TARGET_DISK%
+                for %%i in (1 2 3 4 5 6 7) do set "N%%i="
+                for /f "usebackq delims=" %%a in ("{CheckOutputPath}") do (
+                    if defined N6 if not defined N7 (echo:    %%a& set "N7=1")
+                    if defined N5 if not defined N6 set "N6=1"
+                    if defined N4 if not defined N5 (echo:    %%a& set "N5=1")
+                    if defined N3 if not defined N4 set "N4=1"
+                    if defined N2 if not defined N3 set "N3=1"
+                    if defined N1 if not defined N2 set "N2=1"
+                    if not defined N1 set "N1=1"
+                )
+                type {CheckOutputPath} | {Find} " Volume "
+                if defined DISK_PROBLEM echo:    NOT AVAILABLE: %DISK_PROBLEM%
+                goto :eof
+                :select_disk
+                call :print "Choose the disk where Windows will be installed"
+                diskpart.exe /s X:\list.txt >X:\list.out || call :fail "Could not list the disks."
+                type X:\list.out
+                for /f "usebackq tokens=2" %%n in ("X:\list.out") do for /l %%i in (0,1,99) do if "%%n"=="%%i" call :show_disk %%i
+                echo:
+                echo:Type Q to cancel and restart without changing any disk.
+                :ask_disk
                 """);
+            s.Ask("TARGET_DISK", "Disk number: ", ":ask_disk", "Q", orNumber: true);
+            s.Block("""
+                if /i "%TARGET_DISK%"=="Q" goto :cancel_install
+                call :inspect_disk
+                if defined DISK_PROBLEM goto :disk_rejected
+                """);
+            s.Line($"type {CheckOutputPath}");
             s.Ask("CONFIRM", "Everything on disk %TARGET_DISK% will be erased. Type ERASE to continue: ", ":select_disk", "ERASE");
             s.Block("""
                 goto :disk_selected
                 :disk_rejected
                 call :print "Disk %TARGET_DISK% %DISK_PROBLEM%."
-                goto :select_disk
+                goto :ask_disk
+                :cancel_install
+                call :print "Installation cancelled, no disk was changed."
+                wpeutil.exe reboot
+                exit /b 0
                 :disk_selected
                 """);
         }

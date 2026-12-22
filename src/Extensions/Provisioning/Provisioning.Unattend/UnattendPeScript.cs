@@ -21,20 +21,21 @@ internal sealed class UnattendPeScript
 
     /// <summary>
     /// Pergunta no PE e volta a <paramref name="retry"/> se a resposta não for <paramref name="word"/> ou, sem ela,
-    /// um número de 0 a 99. A resposta é lida de um arquivo como variável de <c>for</c>, que o <c>cmd</c> não
+    /// um número de 0 a 99; com <paramref name="orNumber"/>, valem os dois. A resposta é lida de um arquivo como variável de <c>for</c>, que o <c>cmd</c> não
     /// interpreta: aspas ou <c>&amp;</c> digitados não são executados. O Windows PE não tem <c>findstr</c>.
     /// </summary>
-    public void Ask(string variable, string prompt, string retry, string? word = null)
+    public void Ask(string variable, string prompt, string retry, string? word = null, bool orNumber = false)
     {
         const string answer = @"X:\answer.txt";
-        var matches = word is null
-            ? "for /l %%n in (0,1,99) do if \"%%b\"==\"%%n\" set \"ANSWER_OK=1\""
-            : $"if /i \"%%b\"==\"{word}\" set \"ANSWER_OK=1\"";
         Line($"set \"{variable}=\"");
         Line($"set /p \"{variable}={prompt}\" || goto {retry}");
         Line($"set {variable}>{answer}");
         Line("set \"ANSWER_OK=\"");
-        Line($"for /f \"usebackq tokens=1* delims==\" %%a in (\"{answer}\") do {matches}");
+        var read = $"for /f \"usebackq tokens=1* delims==\" %%a in (\"{answer}\") do ";
+        if (word is null || orNumber)
+            Line(read + "for /l %%n in (0,1,99) do if \"%%b\"==\"%%n\" set \"ANSWER_OK=1\"");
+        if (word is not null)
+            Line(read + $"if /i \"%%b\"==\"{word}\" set \"ANSWER_OK=1\"");
         Line($"if not defined ANSWER_OK goto {retry}");
     }
 

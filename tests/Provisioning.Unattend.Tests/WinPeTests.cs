@@ -228,9 +228,15 @@ public sealed class WinPeTests
     }
 
     private static string DetailDisk(string letter, string type) => $"""
+        Microsoft DiskPart version 10.0
+
+        Copyright (C) Microsoft Corporation.
+        On computer: MININT
+
         Disk 1 is now the selected disk.
 
-        SAMSUNG SSD
+        SAMSUNG SSD ({letter})
+        Disk ID: 1234
         Type   : {type}
 
           Volume ###  Ltr  Label        Fs     Type        Size     Status     Info
@@ -254,9 +260,11 @@ public sealed class WinPeTests
             File.WriteAllText(Path.Combine(folder.FullName, "disk1.txt"), DetailDisk("F", "USB"));
             File.WriteAllText(Path.Combine(folder.FullName, "disk2.txt"), DetailDisk("C", "NVMe"));
             File.WriteAllText(Path.Combine(folder.FullName, "answers.txt"), "abc\r\n\"\r\na&b\r\n   \r\n7\r\n0\r\n1\r\n2\r\n\"&echo HACK\r\n2\r\nerase\r\n");
+            File.WriteAllText(Path.Combine(folder.FullName, "disks.txt"),
+                "  Disk ###  Status\r\n  --------  ------\r\n  Disk 0    Online\r\n  Disk 1    Online\r\n  Disk 2    Online\r\n");
             File.WriteAllText(Path.Combine(folder.FullName, "diskpart.cmd"), string.Join("\r\n",
                 "@echo off",
-                "if /i \"%~nx1\"==\"list.txt\" exit /b 0",
+                "if /i \"%~nx1\"==\"list.txt\" type \"%~dp0disks.txt\" & exit /b 0",
                 "for /f \"tokens=2 delims==\" %%n in ('findstr SELECT %1') do (",
                 "    if not exist \"%~dp0disk%%n.txt\" exit /b 1",
                 "    type \"%~dp0disk%%n.txt\"",
@@ -274,10 +282,17 @@ public sealed class WinPeTests
             File.WriteAllText(runner, string.Join("\r\n", batch), Encoding.ASCII);
             var output = XmlBuilderTests.Run("cmd.exe", ["/d", "/c", $"{runner} < {Path.Combine(folder.FullName, "answers.txt")}"]);
 
+            // A lista já mostra modelo, tipo, volumes e o motivo da recusa de cada disco.
+            Assert.Contains("Disk 2\r\n    SAMSUNG SSD (C)\r\n    Type   : NVMe\r\n", output, StringComparison.Ordinal);
+            Assert.Contains("NOT AVAILABLE: holds the installation media", output, StringComparison.Ordinal);
+            Assert.Contains("NOT AVAILABLE: is removable", output, StringComparison.Ordinal);
+            Assert.Contains("Volume 2     C   DATA", output, StringComparison.Ordinal);
             Assert.Contains("Disk 7 could not be read.", output, StringComparison.Ordinal);
             Assert.Contains("Disk 0 holds the installation media.", output, StringComparison.Ordinal);
             Assert.Contains("Disk 1 is removable.", output, StringComparison.Ordinal);
             Assert.Contains("SELECTED=2", output, StringComparison.Ordinal);
+            // A lista só volta após a confirmação errada; recusar um disco repete apenas a pergunta, sem esconder o motivo.
+            Assert.Equal(2, output.Split("Choose the disk where").Length - 1);
             Assert.DoesNotContain("\nHACK", output, StringComparison.Ordinal);
             Assert.Equal(2, output.Split("Type ERASE to continue").Length - 1);
         }
@@ -285,6 +300,16 @@ public sealed class WinPeTests
         {
             folder.Delete(recursive: true);
         }
+    }
+
+    [Fact]
+    public void AskedDiskCanBeCancelledBeforeAnyChange()
+    {
+        var script = UnattendWinPeScriptBuilder.Build(new UnattendPlan { DiskAndPe = new() { AskTargetDisk = true } }).ToList();
+        var cancel = script.IndexOf(":cancel_install");
+
+        Assert.Contains("if /i \"%TARGET_DISK%\"==\"Q\" goto :cancel_install", script);
+        Assert.Equal(["wpeutil.exe reboot", "exit /b 0", ":disk_selected"], script.GetRange(cancel + 2, 3));
     }
 
     /// <summary>Roda as proteções do modo de disco fixo no cmd.exe sobre saídas de "detail disk" prontas.</summary>
