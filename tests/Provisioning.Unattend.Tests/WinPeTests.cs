@@ -81,6 +81,64 @@ public sealed class WinPeTests
         Assert.DoesNotContain("winre.wim", Script(new()));
     }
 
+    [Theory]
+    [InlineData(UnattendPartitionLayout.Gpt, UnattendRecoveryMode.Partition, "4", new[] { "1", "2", "4" })]
+    [InlineData(UnattendPartitionLayout.Gpt, UnattendRecoveryMode.None, "3", new[] { "1", "3" })]
+    [InlineData(UnattendPartitionLayout.Mbr, UnattendRecoveryMode.Partition, "3", new[] { "1", "2", "3" })]
+    [InlineData(UnattendPartitionLayout.Mbr, UnattendRecoveryMode.None, "2", new[] { "1", "2" })]
+    public void NativeModeBuildsOfficialDiskConfigurationAndImageInstall(
+        UnattendPartitionLayout layout,
+        UnattendRecoveryMode recovery,
+        string windowsPartitionId,
+        string[] modifiedPartitionIds)
+    {
+        var plan = new UnattendPlan
+        {
+            DiskAndPe = new()
+            {
+                PeMode = UnattendPeMode.Native,
+                Layout = layout,
+                Recovery = recovery,
+                DiskIndex = 1,
+                CompactOs = true,
+                DriverPaths = [@"D:\Drivers\IRST", @"D:\Drivers\VirtIO"],
+            },
+        };
+
+        var doc = Build(plan);
+        var xml = doc.ToString();
+        Assert.DoesNotContain("pe.cmd", xml, StringComparison.OrdinalIgnoreCase);
+
+        var winPe = Settings(doc, "windowsPE")!;
+        var intl = winPe.Elements(U + "component").Single(c => (string?)c.Attribute("name") == "Microsoft-Windows-International-Core-WinPE");
+        Assert.Equal("pt-BR", intl.Element(U + "SetupUILanguage")?.Element(U + "UILanguage")?.Value);
+        Assert.Equal("pt-BR", intl.Element(U + "UILanguage")?.Value);
+
+        var pnp = winPe.Elements(U + "component").Single(c => (string?)c.Attribute("name") == "Microsoft-Windows-PnpCustomizationsWinPE");
+        Assert.Equal([@"D:\Drivers\IRST", @"D:\Drivers\VirtIO"], pnp.Descendants(U + "Path").Select(p => p.Value).ToArray());
+
+        var disk = winPe.Descendants(U + "DiskConfiguration").Single().Element(U + "Disk")!;
+        Assert.Equal("1", disk.Element(U + "DiskID")?.Value);
+        Assert.Equal("true", disk.Element(U + "WillWipeDisk")?.Value);
+
+        var modify = disk.Element(U + "ModifyPartitions")!.Elements(U + "ModifyPartition").ToList();
+        Assert.Equal(Enumerable.Range(1, modify.Count).Select(i => i.ToString(System.Globalization.CultureInfo.InvariantCulture)), modify.Select(m => m.Element(U + "Order")!.Value));
+        Assert.Equal(modifiedPartitionIds, modify.Select(m => m.Element(U + "PartitionID")!.Value).ToArray());
+
+        var osImage = winPe.Descendants(U + "ImageInstall").Single().Element(U + "OSImage")!;
+        Assert.Equal("1", osImage.Element(U + "InstallTo")?.Element(U + "DiskID")?.Value);
+        Assert.Equal(windowsPartitionId, osImage.Element(U + "InstallTo")?.Element(U + "PartitionID")?.Value);
+        Assert.Equal("true", osImage.Element(U + "Compact")?.Value);
+    }
+
+    [Fact]
+    public void ExternalRunnerCommandFitsRunSynchronousLimit()
+    {
+        var command = UnattendWinPeScriptBuilder.BuildExternalRunnerCommand();
+        Assert.True(command.Length <= UnattendWinPeScriptBuilder.MaxCommandLength, command);
+        Assert.Contains(@"call %d:\pe.cmd", command);
+    }
+
     /// <summary>Executa os <c>echo</c> no cmd.exe (em uma pasta temporária) e compara com o script original.</summary>
     [Theory]
     [InlineData(false)]

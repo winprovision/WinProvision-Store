@@ -8,11 +8,23 @@ namespace WinProvision.Provisioning.Unattend.Tests;
 
 public sealed class ImportAndIsoTests
 {
-    public static TheoryData<string> Plans() => new([.. UnattendPresets.All.Select(p => p.Id), "everything", "profile", "builtin"]);
+    public static TheoryData<string> Plans() => new([.. UnattendPresets.All.Select(p => p.Id), "everything", "native", "profile", "builtin"]);
 
     private static UnattendPlan Plan(string name) => name switch
     {
         "everything" => Everything(),
+        "native" => new()
+        {
+            General = new() { BypassWindows11Requirements = true },
+            DiskAndPe = new()
+            {
+                PeMode = UnattendPeMode.Native,
+                Layout = UnattendPartitionLayout.Gpt,
+                Recovery = UnattendRecoveryMode.Partition,
+                CompactOs = true,
+                DriverPaths = [@"D:\Drivers\IRST"],
+            },
+        },
         "profile" => new()
         {
             AccountsAndNetwork = new()

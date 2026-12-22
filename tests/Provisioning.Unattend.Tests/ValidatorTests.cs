@@ -54,6 +54,9 @@ public sealed class ValidatorTests
         Rejects("disk.diskpartLetters", Disk(new() { CustomDiskpartScript = "CLEAN" }));
         Rejects("disk.peScript", new() { DiskAndPe = new() { PeMode = UnattendPeMode.CustomScript } });
         Rejects("build", new() { DiskAndPe = new() { PeMode = UnattendPeMode.CustomScript, CustomPeScript = new string('x', 300) } });
+        Rejects("disk.nativeLayout", new() { DiskAndPe = new() { PeMode = UnattendPeMode.Native, Layout = UnattendPartitionLayout.Automatic } });
+        Rejects("disk.driverPath", new() { DiskAndPe = new() { DriverPaths = [@"D:\bad""path"] } });
+        Rejects("disk.driverPath", new() { DiskAndPe = new() { DriverPaths = ["  "] } });
     }
 
     [Fact]
@@ -74,6 +77,10 @@ public sealed class ValidatorTests
         Assert.True(result.IsValid);
         Assert.Contains(result.Warnings, w => w.Code == "disk.wipe");
         Assert.Contains(result.Warnings, w => w.Code == "accounts.emptyPassword");
+
+        var classic = UnattendValidator.Validate(new UnattendPlan { Appearance = new() { ClassicContextMenu = true } });
+        Assert.True(classic.IsValid);
+        Assert.Contains(classic.Warnings, w => w.Code == "appearance.classicContextMenu");
     }
 
     [Fact]

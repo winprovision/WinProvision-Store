@@ -94,14 +94,28 @@ public sealed class XmlBuilderTests
     [Fact]
     public void LabConfigAndBypassNroOnlyWhenEnabled()
     {
-        var on = UnattendXmlBuilder.Build(new UnattendPlan { General = new() { BypassWindows11Requirements = true, BypassNetworkRequirement = true } });
+        var onDoc = Build(new UnattendPlan { General = new() { BypassWindows11Requirements = true, BypassNetworkRequirement = true } });
+        var on = onDoc.ToString();
         var off = UnattendXmlBuilder.Build(new UnattendPlan());
+
+        var winPeCommands = Settings(onDoc, "windowsPE")!.Descendants(U + "RunSynchronousCommand").ToList();
+        Assert.Single(winPeCommands);
+        Assert.True(winPeCommands[0].Element(U + "Path")!.Value.Length <= UnattendWinPeScriptBuilder.MaxCommandLength);
 
         foreach (var value in new[] { "BypassTPMCheck", "BypassSecureBootCheck", "BypassRAMCheck", "BypassNRO" })
         {
             Assert.Contains(value, on);
             Assert.DoesNotContain(value, off);
         }
+    }
+
+    [Fact]
+    public void OobeHidesOemRegistrationAndDropsClassicContextMenuClsid()
+    {
+        var doc = Build(new UnattendPlan { Appearance = new() { ClassicContextMenu = true } });
+        var oobe = Settings(doc, "oobeSystem")!.Descendants(U + "OOBE").Single();
+        Assert.Equal("true", oobe.Element(U + "HideOEMRegistrationScreen")?.Value);
+        Assert.DoesNotContain("86ca1aa0-34aa-4e8b-a509-50c905bae2a2", doc.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
