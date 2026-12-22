@@ -31,9 +31,10 @@ public sealed class BundleTests : IDisposable
         File.WriteAllText(infPath, "[Version]");
 
         var profileBytes = Encoding.UTF8.GetBytes("{\"schemaVersion\":2}");
+        var vm = Preset(UnattendPresets.VirtualMachine);
         var result = UnattendMediaBundleBuilder.Export(new UnattendMediaBundleOptions
         {
-            Plan = Preset(UnattendPresets.VirtualMachine),
+            Plan = vm with { DiskAndPe = vm.DiskAndPe with { PeMode = UnattendPeMode.Native } },
             TargetDirectory = targetDir,
             ProfileJsonBytes = profileBytes,
             ProfileAssets =

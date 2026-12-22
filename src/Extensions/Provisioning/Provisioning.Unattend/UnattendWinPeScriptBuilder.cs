@@ -263,7 +263,7 @@ public static class UnattendWinPeScriptBuilder
 
         var compact = disk.CompactOs ? " /Compact" : "";
         Line("call :print \"Applying Windows image to target disk\"");
-        Line($"dism.exe /Apply-Image /ImageFile:%IMAGE_FILE% %SWM_PARAM% %IMG_PARAM% /ApplyDir:W:\\{compact} /CheckIntegrity /Verify || call :fail \"dism.exe encountered an error.\"");
+        Line($"dism.exe /Apply-Image /ImageFile:%IMAGE_FILE% %SWM_PARAM% %IMG_PARAM% /ApplyDir:W:\\{compact} || call :fail \"dism.exe encountered an error.\"");
         Block("""
             call :print "Making system partition bootable"
             bcdboot.exe W:\Windows /s S: || call :fail "bcdboot.exe encountered an error."
@@ -347,7 +347,7 @@ public static class UnattendWinPeScriptBuilder
         }
 
         Block("""
-            set "ROBOCOPY_ARGS=/E /XX /COPY:DAT /DCOPY:DAT /R:0"
+            set "ROBOCOPY_ARGS=/E /XX /COPY:DAT /DCOPY:DAT /R:0 /MT:16 /NFL /NDL /NJH /NJS /NP"
             if defined OEM_FOLDER (
                 call :print "Copying contents of %OEM_FOLDER%"
                 if exist "%OEM_FOLDER%\$$" robocopy.exe "%OEM_FOLDER%\$$" W:\Windows %ROBOCOPY_ARGS%

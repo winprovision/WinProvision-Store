@@ -17,7 +17,7 @@ public sealed partial class UnattendViewModel
             if (value == PartitionAutomatic)
                 return;
 
-            Disk(d => d with { PeMode = value ? UnattendPeMode.Native : UnattendPeMode.Interactive }, nameof(PeMode));
+            Disk(d => d with { PeMode = value ? UnattendPeMode.GeneratedScript : UnattendPeMode.Interactive }, nameof(PeMode));
             RaisePartitionMode();
         }
     }

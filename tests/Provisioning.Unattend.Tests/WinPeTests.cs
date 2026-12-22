@@ -139,6 +139,32 @@ public sealed class WinPeTests
         Assert.Contains(@"call %d:\pe.cmd", command);
     }
 
+    [Fact]
+    public void DismAndRobocopyUseFastFlagsAndVmIsoEmbedsSingleCommand()
+    {
+        var vm = Preset(UnattendPresets.VirtualMachine);
+        var script = string.Join('\n', UnattendWinPeScriptBuilder.Build(vm));
+        Assert.Contains("dism.exe /Apply-Image", script);
+        Assert.DoesNotContain("/CheckIntegrity", script);
+        Assert.DoesNotContain("/Verify", script);
+        Assert.Contains("/MT:16 /NFL /NDL /NJH /NJS /NP", script);
+
+        var image = UnattendIsoWriter.Build(vm);
+        var primary = image.AsSpan(16 * 2048);
+        var directory = image.AsSpan(System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(primary[158..]) * 2048);
+        var first = directory[(directory[0] + directory[directory[0]])..];
+        var xmlBytes = image.AsSpan(
+            System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(first[2..]) * 2048,
+            System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(first[10..]));
+        var xmlDoc = UnattendXmlBuilder.ParseXml(Encoding.UTF8.GetString(xmlBytes));
+        var winPeCommands = Settings(xmlDoc, "windowsPE")!.Descendants(U + "RunSynchronousCommand").ToList();
+        Assert.Single(winPeCommands);
+        Assert.Contains(@"call %d:\pe.cmd", winPeCommands[0].Element(U + "Path")!.Value);
+
+        var second = first[first[0]..];
+        Assert.Equal("PE.CMD;1", Encoding.ASCII.GetString(second.Slice(33, second[32])));
+    }
+
     /// <summary>Executa os <c>echo</c> no cmd.exe (em uma pasta temporária) e compara com o script original.</summary>
     [Theory]
     [InlineData(false)]

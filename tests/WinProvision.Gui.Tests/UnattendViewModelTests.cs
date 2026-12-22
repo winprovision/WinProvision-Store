@@ -103,8 +103,8 @@ public sealed class UnattendViewModelTests
         var model = new UnattendViewModel();
 
         model.PartitionAutomatic = true;
-        Assert.Equal(UnattendPeMode.Native, model.Plan.DiskAndPe.PeMode);
-        Assert.True(model.IsNativePe);
+        Assert.Equal(UnattendPeMode.GeneratedScript, model.Plan.DiskAndPe.PeMode);
+        Assert.True(model.IsGeneratedScript);
         Assert.True(model.HasPartitionOptions);
         model.PartitionAsk = true;
         Assert.Equal(UnattendPeMode.Interactive, model.Plan.DiskAndPe.PeMode);
