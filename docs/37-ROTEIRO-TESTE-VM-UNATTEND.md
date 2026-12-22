@@ -1,4 +1,4 @@
-# Roteiro de teste em VM — `pe.cmd` (BLOCO-333 a 345)
+# Roteiro de teste em VM — `pe.cmd` (BLOCO-333 a 346)
 
 Valida no Windows PE real o que os testes automáticos só simulam: `diskpart`, DISM, `bcdboot`, a escolha do disco, as recusas e o prompt de erro.
 
@@ -10,6 +10,7 @@ Usa **VMware Workstation, UEFI**, sem precisar de administrador no PC. Os comand
 | B — disco já usado | passou (BLOCO-341) |
 | C — escolha do disco | instalação completa passou no BLOCO-341; lista, recusa e `Q` passaram no BLOCO-343 (até a confirmação `ERASE`) |
 | D — imagem dividida (`.swm`) | instalação completa passou com o `pe.cmd` do BLOCO-343 (duas partes, nenhum `WARNING`) |
+| D — variante `install.esd` | instalação completa passou; `/Apply-Image` leu `install.esd`, nenhum `WARNING` no log do PE |
 | E — interface | **nunca executado** |
 | BIOS, TPM/Secure Boot, ISO em outro idioma | **sem roteiro e sem teste** |
 
@@ -214,7 +215,14 @@ No disco, escolha `0` e confirme com `erase`.
 - [ ] Instala até a área de trabalho.
 - [ ] No Windows instalado, `findstr /i install.swm C:\Windows\Panther\winprovision-dism.log` encontra linhas.
 
-Para `.esd`, use uma ISO que já traga `install.esd` no Cenário A.
+Para `.esd` sem uma ISO própria, converta no Windows PE (Shift+F10), com a mídia no disco 1. Leva cerca de 30 minutos e precisa de área temporária no disco, porque a unidade `X:` é pequena demais (erro 112):
+
+```text
+mkdir M:\scratch
+dism /ScratchDir:M:\scratch /Export-Image /SourceImageFile:D:\sources\install.wim /SourceName:"Windows 11 Pro" /DestinationImageFile:M:\sources\install.esd /Compress:recovery /CheckIntegrity
+```
+
+Apague os `.wim` e `.swm` do disco 1, reinicie a VM e instale. No Windows instalado, `findstr install.esd C:\Windows\Panther\winprovision-dism.log` deve encontrar linhas.
 
 ## Cenário E — Interface (no Windows do seu PC)
 
