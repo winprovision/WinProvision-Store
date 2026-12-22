@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:vm="using:WinProvision.Gui.Features.Unattend"
+             x:Class="WinProvision.Gui.Features.Unattend.UnattendAccountsDialogView"
+             x:DataType="vm:UnattendViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="avares://WinProvision.Gui/Features/Unattend/UnattendStyles.axaml"/>
+  </UserControl.Styles>
+  <DockPanel Margin="16,4,16,16">
+    <Button DockPanel.Dock="Bottom" Classes="accent" Content="{t:Translate Done}" Click="OnDone"
+            HorizontalAlignment="Right" Margin="0,12,0,0" MinWidth="120" HorizontalContentAlignment="Center"/>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <vm:UnattendAccountsView Margin="0,0,12,0"/>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

@@ -23,6 +23,12 @@ public static class UnattendDialogs
         model.ShowPreview = () => ShowTextAsync(anchor, Localizer.T("XML preview"), model.PreviewText());
         model.ShowPeScript = () => ShowTextAsync(anchor, Localizer.T("pe.cmd preview"), model.PeScriptText());
         model.EditAccountDialog = editor => EditAccountAsync(anchor, editor);
+        model.ShowAccounts = () => ShowAccountsAsync(anchor, model);
+        model.CopyText = async text =>
+        {
+            if (TopLevel.GetTopLevel(anchor)?.Clipboard is { } clipboard)
+                await clipboard.SetTextAsync(text);
+        };
     }
 
     private static async Task<string?> PickImportAsync(Control anchor)
@@ -77,6 +83,14 @@ public static class UnattendDialogs
             };
             return new StackPanel { Margin = new Thickness(16, 4, 16, 16), Spacing = 12, Children = { box, buttons } };
         }, maxWidth: 860);
+
+    private static Task ShowAccountsAsync(Control anchor, UnattendViewModel model) =>
+        ModalDialog.ShowAsync<bool>(anchor, Localizer.T("Accounts, network and virtual machine"), close =>
+        {
+            var view = new UnattendAccountsDialogView { DataContext = model };
+            view.Closed += () => close(true);
+            return view;
+        }, maxWidth: 820, maxHeight: 760, fitContent: false);
 
     private static async Task<bool> EditAccountAsync(Control anchor, UnattendAccountEditor editor) =>
         await ModalDialog.ShowAsync<bool>(anchor, Localizer.T("Local account"), close =>

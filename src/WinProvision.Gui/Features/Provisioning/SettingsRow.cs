@@ -62,3 +62,27 @@ public sealed class RowHeader : UserControl
             _subtitle.Text = Subtitle;
     }
 }
+
+/// <summary>Ícone Fluent no tamanho das linhas, para os cartões montados à mão.</summary>
+public sealed class RowIcon : SvgIcon
+{
+    public RowIcon()
+    {
+        Width = 22;
+        Height = 22;
+        VerticalAlignment = VerticalAlignment.Center;
+    }
+}
+
+/// <summary>Triângulo âmbar dos avisos.</summary>
+public sealed class WarningIcon : SvgIcon
+{
+    public WarningIcon()
+    {
+        Path = "icon:status.warning-filled";
+        Width = 18;
+        Height = 18;
+        Foreground = new SolidColorBrush(Color.Parse("#E0A030"));
+        VerticalAlignment = VerticalAlignment.Center;
+    }
+}

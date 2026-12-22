@@ -16,7 +16,7 @@ public delegate Task<ProvisioningReport> ProfileApply(
 
 /// <summary>Cartão da lista de perfis.</summary>
 public sealed record ProfileCard(
-    ProfileEntry Entry, string Name, IReadOnlyList<string> Chips, bool IsDefault,
+    ProfileEntry Entry, string Name, string Summary, bool IsDefault,
     bool IsSelected, string ActionLabel, IRelayCommand Command, IRelayCommand Rename)
 {
     public bool NotSelected => !IsSelected;
@@ -42,6 +42,14 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         UnattendViewModel? unattend = null)
     {
         Unattend = unattend ?? new UnattendViewModel();
+        // A ordem segue UnattendSection: geral, disco, contas, aparência, sistema e scripts.
+        Unattend.ProblemOpened = tab => GoToStep(tab switch
+        {
+            1 => DiskStep,
+            3 => PersonalizationStep,
+            4 => SystemStep,
+            _ => InstallStep,
+        });
         Unattend.PropertyChanged += (_, e) =>
         {
             // A importação de XML e as predefinições avisam pelo modelo do arquivo de resposta.
@@ -65,8 +73,6 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
 
         Profiles = new(_library.Entries);
         _selectedProfile = Profiles[0];
-        if (_library.Unreadable > 0)
-            StatusMessage = string.Format(Localizer.T("{0} file(s) in the profiles folder could not be read and were left untouched."), _library.Unreadable);
         Show();
         ShowHistory();
         BuildSteps();
@@ -96,6 +102,13 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     public Func<string, Task>? CopyText { get; set; }
 
     public ObservableCollection<ProfileEntry> Profiles { get; }
+
+    /// <summary>Banner da etapa Perfis: arquivos da pasta que não são perfis válidos.</summary>
+    public string UnreadableWarning => _library.Unreadable > 0
+        ? string.Format(Localizer.T("{0} file(s) in the profiles folder could not be read and were left untouched."), _library.Unreadable)
+        : "";
+
+    public bool HasUnreadableProfiles => _library.Unreadable > 0;
 
     public ObservableCollection<ProfileCard> Cards { get; } = [];
 
@@ -190,7 +203,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         {
             var selected = entry == SelectedProfile;
             var target = entry;
-            Cards.Add(new(entry, entry.Name, DescribeChips(entry.Profile), entry.IsDefault, selected,
+            Cards.Add(new(entry, entry.Name, DescribeProfile(entry.Profile), entry.IsDefault, selected,
                 selected ? Localizer.T("Selected") : Localizer.T("Select"),
                 new RelayCommand(() => SelectedProfile = target),
                 new AsyncRelayCommand(async () =>
@@ -201,22 +214,21 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         }
     }
 
-    /// <summary>Resumo do perfil em marcas curtas: tema, quantidade de aplicativos, Office e papel de parede.</summary>
-    private static List<string> DescribeChips(ProvisioningProfile profile)
+    /// <summary>Resumo do perfil em uma linha: aplicativos, Office, tema e papel de parede.</summary>
+    private static string DescribeProfile(ProvisioningProfile profile)
     {
-        var chips = new List<string>();
-        switch (profile.Appearance.Theme?.AppsMode)
-        {
-            case ThemeMode.Dark: chips.Add(Localizer.T("Dark theme")); break;
-            case ThemeMode.Light: chips.Add(Localizer.T("Light theme")); break;
-        }
-
-        chips.Add(string.Format(Localizer.T("{0} apps"), profile.Software.Packages.Count));
+        var parts = new List<string> { string.Format(Localizer.T("{0} apps"), profile.Software.Packages.Count) };
         if (profile.Software.Office is not null)
-            chips.Add(Localizer.T("Office"));
+            parts.Add(Localizer.T("Microsoft Office"));
+        parts.Add(Localizer.T(profile.Appearance.Theme?.AppsMode switch
+        {
+            ThemeMode.Dark => "Dark theme",
+            ThemeMode.Light => "Light theme",
+            _ => "Default theme",
+        }));
         if (profile.Appearance.Wallpaper is { Mode: not WallpaperMode.None })
-            chips.Add(Localizer.T("Wallpaper"));
-        return chips;
+            parts.Add(Localizer.T("Wallpaper"));
+        return string.Join(" · ", parts);
     }
 
     protected override void OnQueryChanged(string query)
@@ -316,6 +328,8 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
             Profiles.Add(entry);
         SelectedProfile = _library.Find(key) ?? Profiles[0];
         _showing = false;
+        OnPropertyChanged(nameof(UnreadableWarning));
+        OnPropertyChanged(nameof(HasUnreadableProfiles));
         Show();
     }
 

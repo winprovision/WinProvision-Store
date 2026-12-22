@@ -61,6 +61,49 @@ public sealed partial class UnattendViewModel : ObservableObject
     public Func<Task>? ShowPreview { get; set; }
     public Func<Task>? ShowPeScript { get; set; }
     public Func<UnattendAccountEditor, Task<bool>>? EditAccountDialog { get; set; }
+    public Func<Task>? ShowAccounts { get; set; }
+    public Func<string, Task>? CopyText { get; set; }
+
+    /// <summary>A tela hospedeira leva à etapa que corrige o problema clicado.</summary>
+    public Action<int>? ProblemOpened { get; set; }
+
+    [RelayCommand]
+    private Task ManageAccountsAsync() => ShowAccounts?.Invoke() ?? Task.CompletedTask;
+
+    [RelayCommand]
+    private async Task CopyScriptAsync()
+    {
+        if (CopyText is null || ScriptText.Length == 0)
+            return;
+
+        await CopyText(ScriptText);
+        StatusMessage = Localizer.T("Script copied.");
+    }
+
+    /// <summary>A conta que a instalação cria, em uma linha.</summary>
+    public string AccountSummary
+    {
+        get
+        {
+            var section = _plan.AccountsAndNetwork;
+            if (section.Mode != UnattendAccountMode.LocalAccounts || section.Accounts.Count == 0)
+                return AccountMode?.Label ?? "";
+
+            var first = section.Accounts[0];
+            var parts = new List<string>
+            {
+                first.Name.Length > 0 ? first.Name : Localizer.T("(no name)"),
+                Localizer.T(first.Administrator ? "Administrators" : "Users"),
+            };
+            if (section.AutoLogon != UnattendAutoLogonMode.None)
+                parts.Add(Localizer.T("Automatic sign-in at first boot"));
+            if (section.Accounts.Count > 1)
+                parts.Add(string.Format(System.Globalization.CultureInfo.CurrentCulture, Localizer.T("+{0} account(s)"), section.Accounts.Count - 1));
+            return string.Join(" · ", parts);
+        }
+    }
+
+    public bool HasWifiDetails => IsWifiConfigure || IsWifiXml;
 
     partial void OnSelectedTabChanging(UnattendChoice value) => ArgumentNullException.ThrowIfNull(value);
 
@@ -362,6 +405,7 @@ public sealed partial class UnattendViewModel : ObservableObject
             Wifi(w => w with { Mode = (UnattendWifiMode)value.Value });
             OnPropertyChanged(nameof(IsWifiConfigure));
             OnPropertyChanged(nameof(IsWifiXml));
+            OnPropertyChanged(nameof(HasWifiDetails));
         }
     }
 
@@ -452,6 +496,7 @@ public sealed partial class UnattendViewModel : ObservableObject
 
         SelectedTab = Tabs[tab];
         IsAdvancedOpen = true;
+        ProblemOpened?.Invoke(tab);
     }
 
     public bool IsXmlValid => Problems.Count == 0;
@@ -484,6 +529,7 @@ public sealed partial class UnattendViewModel : ObservableObject
         OnPropertyChanged(nameof(IsXmlValid));
         OnPropertyChanged(nameof(HasProblems));
         OnPropertyChanged(nameof(ValidationText));
+        OnPropertyChanged(nameof(AccountSummary));
     }
 
     private static void Fill<T>(ObservableCollection<T> target, IEnumerable<T> lines)
