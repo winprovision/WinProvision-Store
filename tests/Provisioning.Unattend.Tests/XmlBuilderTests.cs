@@ -162,6 +162,21 @@ public sealed class XmlBuilderTests
         Assert.Contains("netsh.exe wlan connect name='Casa d''Ana';", files["Specialize.ps1"]);
     }
 
+    [Theory]
+    [InlineData(UnattendAccountMode.InteractiveLocal)]
+    [InlineData(UnattendAccountMode.InteractiveMicrosoft)]
+    public void WifiSecretsAreRemovedWithoutAutoLogon(UnattendAccountMode mode)
+    {
+        var wifi = new UnattendWifi { Mode = UnattendWifiMode.Configure, Ssid = "rede", Password = "12345678" };
+        var files = Files(Build(new UnattendPlan { AccountsAndNetwork = new() { Mode = mode, Wifi = wifi } }));
+
+        var specialize = files["Specialize.ps1"];
+        var removal = specialize.IndexOf("Remove-Item -LiteralPath 'C:\\Windows\\Setup\\Scripts\\Wifi.xml'", StringComparison.Ordinal);
+        Assert.True(removal > specialize.IndexOf("netsh.exe wlan connect", StringComparison.Ordinal));
+        Assert.Contains("'C:\\Windows\\Panther\\unattend.xml'", files["FirstLogon.ps1"]);
+        Assert.DoesNotContain("AutoLogonCount", files["FirstLogon.ps1"]);
+    }
+
     [Fact]
     public void GeneratedPowerShellParses()
     {

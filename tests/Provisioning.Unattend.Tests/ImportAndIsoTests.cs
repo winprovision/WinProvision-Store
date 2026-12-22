@@ -61,6 +61,22 @@ public sealed class ImportAndIsoTests
         Assert.True(UnattendValidator.ValidateXml(xml).IsValid);
     }
 
+    [Theory]
+    [InlineData("pro")]
+    [InlineData(UnattendCatalogs.InteractiveEdition)]
+    [InlineData(UnattendCatalogs.FirmwareEdition)]
+    public void ProductKeyRoundTripsWithoutBeingStoredInThePlan(string edition)
+    {
+        const string key = "ABCDE-12345-ABCDE-12345-ABCDE";
+        var xml = UnattendXmlBuilder.Build(new UnattendPlan { General = new() { Edition = edition, ProductKey = key } });
+        var stored = UnattendXmlBuilder.ParseXml(xml).Descendants(UnattendXmlBuilder.Extensions + "Plan").Single().Value;
+
+        Assert.DoesNotContain(key, stored);
+        var imported = UnattendXmlImporter.Import(xml).Plan;
+        Assert.Equal(key, imported.General.ProductKey);
+        Assert.Equal(edition, imported.General.Edition);
+    }
+
     [Fact]
     public void StoredPlanHoldsNoPasswords()
     {

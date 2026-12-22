@@ -37,6 +37,8 @@ internal static class UnattendPlanStore
 
     private static UnattendPlan WithoutSecrets(UnattendPlan plan) => plan with
     {
+        // A chave continua nos elementos padrão do XML, de onde a importação a relê.
+        General = plan.General with { ProductKey = "" },
         AccountsAndNetwork = plan.AccountsAndNetwork with
         {
             BuiltinAdministratorPassword = "",

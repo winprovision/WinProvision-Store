@@ -318,7 +318,7 @@ reg.exe add "HKLM\SYSTEM\CurrentControlSet\Control\BitLocker" /v "PreventDeviceE
 Set-ItemProperty -LiteralPath 'Registry::HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' -Name 'AutoLogonCount' -Type 'DWord' -Force -Value 0;
 	};
 	{
-Remove-Item -LiteralPath 'C:\Windows\Panther\unattend.xml', 'C:\Windows\Panther\unattend-original.xml', 'C:\Windows\Setup\Scripts\Wifi.xml' -Force -ErrorAction 'SilentlyContinue' -Verbose;
+Remove-Item -LiteralPath 'C:\Windows\Panther\unattend.xml', 'C:\Windows\Panther\unattend-original.xml' -Force -ErrorAction 'SilentlyContinue' -Verbose;
 	};
 	{
 &amp; 'C:\Windows\Setup\Scripts\VBoxGuestAdditions.ps1';

@@ -359,12 +359,13 @@ public static class UnattendXmlBuilder
 
         private void AddAccountSteps()
         {
-            if (Accounts.Mode == UnattendAccountMode.LocalAccounts && Accounts.AutoLogon != UnattendAutoLogonMode.None)
-            {
+            var autoLogon = Accounts.Mode == UnattendAccountMode.LocalAccounts && Accounts.AutoLogon != UnattendAutoLogonMode.None;
+            if (autoLogon)
                 firstLogon.Add(@"Set-ItemProperty -LiteralPath 'Registry::HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' -Name 'AutoLogonCount' -Type 'DWord' -Force -Value 0;");
-                // Apaga as cópias do arquivo de resposta, que contêm senhas.
-                firstLogon.Add(@"Remove-Item -LiteralPath 'C:\Windows\Panther\unattend.xml', 'C:\Windows\Panther\unattend-original.xml', 'C:\Windows\Setup\Scripts\Wifi.xml' -Force -ErrorAction 'SilentlyContinue' -Verbose;");
-            }
+
+            // Apaga as cópias do arquivo de resposta, que contêm senhas (de contas ou do Wi-Fi embutido).
+            if (autoLogon || Accounts.Wifi.Mode is UnattendWifiMode.Configure or UnattendWifiMode.ProfileXml)
+                firstLogon.Add(@"Remove-Item -LiteralPath 'C:\Windows\Panther\unattend.xml', 'C:\Windows\Panther\unattend-original.xml' -Force -ErrorAction 'SilentlyContinue' -Verbose;");
 
             if (Accounts.PasswordExpiration == UnattendPasswordExpiration.Never)
                 system.Add("net.exe accounts /maxpwage:UNLIMITED;");
@@ -409,6 +410,8 @@ public static class UnattendXmlBuilder
             system.Add($"netsh.exe wlan add profile filename=\"{path}\" user=all;");
             if (profile.Root.Element(w + "connectionMode")?.Value == "auto")
                 system.Add($"netsh.exe wlan connect name={PsQuote(name)};");
+            // O perfil já foi importado: a senha em texto puro não fica no disco.
+            system.Add($"Remove-Item -LiteralPath {PsQuote(path)} -Force -ErrorAction 'SilentlyContinue';");
         }
 
         private void AddBloatwareSteps()

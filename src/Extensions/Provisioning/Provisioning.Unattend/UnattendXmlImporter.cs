@@ -202,8 +202,16 @@ public static class UnattendXmlImporter
             }
         }
 
+        // specialize vem primeiro: em windowsPE a chave pode ser a genérica da edição.
+        var productKey = new[]
+        {
+            Component(root, "specialize", "Microsoft-Windows-Shell-Setup")?.Element(Ns + "ProductKey")?.Value,
+            Component(root, "windowsPE", "Microsoft-Windows-Setup")?.Element(Ns + "UserData")?.Element(Ns + "ProductKey")?.Element(Ns + "Key")?.Value,
+        }.FirstOrDefault(IsUserProductKey);
+
         return plan with
         {
+            General = productKey is null ? plan.General : plan.General with { ProductKey = productKey },
             AccountsAndNetwork = accounts with
             {
                 Wifi = wifi,
@@ -217,6 +225,11 @@ public static class UnattendXmlImporter
             },
         };
     }
+
+    private static bool IsUserProductKey(string? key) =>
+        !string.IsNullOrEmpty(key)
+        && !key.StartsWith("00000-", StringComparison.Ordinal)
+        && !UnattendCatalogs.Editions.Any(e => string.Equals(e.GenericKey, key, StringComparison.OrdinalIgnoreCase));
 
     private static string Password(XElement? element, string suffix)
     {
