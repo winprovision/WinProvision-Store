@@ -117,8 +117,10 @@ public static class CliHelp
 
         Arquivo de resposta do Windows (autounattend.xml):
           winprovision unattend presets [--json]
-          winprovision unattend generate --preset <default|clean|corporate|vm> --out <pasta|arquivo.xml> [--not-autounattend] [--json]
-          winprovision unattend bundle --preset <default|clean|corporate|vm> --out <pasta> [--profile <json>] [--msi <msi>] [--drivers <pasta>] [--not-autounattend] [--json]
+          winprovision unattend generate <origem> --out <pasta|arquivo.xml> [sobrescritas] [--not-autounattend] [--json]
+          winprovision unattend bundle <origem> --out <pasta> [sobrescritas] [--profile <json>] [--msi <msi>] [--drivers <pasta>] [--not-autounattend] [--json]
+            origem: --preset <default|clean|corporate|vm> | --plan <plano.json> | --from-xml <autounattend.xml>
+            sobrescritas: --edition <id> --computer-name <nome> --language <pt-BR> --bypass-win11
           winprovision unattend validate <arquivo.xml> [--json]
 
         Diagnóstico e motores:

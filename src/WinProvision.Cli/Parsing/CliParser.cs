@@ -48,7 +48,7 @@ public static class CliParser
         "interval", "file", "to", "from", "out", "dir", "port", "pin",
         "product", "arch", "channel", "lang", "exclude", "odt-url", "odt-sha256", "slot",
         "config", "add-product", "display", "logging", "log-path", "update-path", "target-version", "preset",
-        "profile", "msi", "drivers",
+        "profile", "msi", "drivers", "plan", "from-xml", "edition", "computer-name", "language",
     };
 
     private static readonly HashSet<string> FlagOptions = new(StringComparer.Ordinal)
@@ -56,7 +56,7 @@ public static class CliParser
         "exact", "versions", "json", "all", "include-unknown", "silent", "interactive", "force",
         "include-versions", "ignore-unavailable", "ignore-versions", "continue-on-error", "background",
         "check", "apply", "remove-msi", "no-updates",
-        "dry-run", "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend",
+        "dry-run", "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend", "bypass-win11",
     };
 
     private static readonly Dictionary<string, string[]> AllowedOptions = new(StringComparer.Ordinal)
@@ -85,7 +85,8 @@ public static class CliParser
         ["office"] = ["product", "arch", "channel", "lang", "exclude", "remove-msi", "no-updates", "out", "odt-url", "odt-sha256", "json",
             "config", "add-product", "version", "migrate-arch", "display", "force-shutdown", "pin-taskbar", "logging", "log-path",
             "shared-licensing", "auto-activate", "update-path", "target-version", "aggressive"],
-        ["unattend"] = ["preset", "out", "profile", "msi", "drivers", "not-autounattend", "json"],
+        ["unattend"] = ["preset", "plan", "from-xml", "edition", "computer-name", "language", "bypass-win11",
+            "out", "profile", "msi", "drivers", "not-autounattend", "json"],
         ["completion"] = [],
     };
 
@@ -135,6 +136,7 @@ public static class CliParser
         ["--display"] = ["none", "full"],
         ["--logging"] = ["standard", "off"],
         ["--preset"] = [.. UnattendPresets.All.Select(p => p.Id)],
+        ["--edition"] = [.. UnattendCatalogs.Editions.Select(e => e.Id)],
     };
 
     internal static IReadOnlyDictionary<string, string[]> VerbOptions => AllowedOptions;
@@ -489,11 +491,12 @@ public static class CliParser
 
     private static void ValidateUnattend(string subcommand, List<string> rest, Dictionary<string, string?> options)
     {
+        string[] planOptions = ["preset", "plan", "from-xml", "edition", "computer-name", "language", "bypass-win11"];
         string[] allowed = subcommand switch
         {
             "presets" => ["json"],
-            "generate" => ["preset", "out", "not-autounattend", "json"],
-            "bundle" => ["preset", "out", "profile", "msi", "drivers", "not-autounattend", "json"],
+            "generate" => [.. planOptions, "out", "not-autounattend", "json"],
+            "bundle" => [.. planOptions, "out", "profile", "msi", "drivers", "not-autounattend", "json"],
             "validate" => ["json"],
             _ => throw new CliUsageException($"ação desconhecida: 'unattend {subcommand}'. Use presets, generate, bundle ou validate."),
         };
@@ -501,8 +504,11 @@ public static class CliParser
             throw new CliUsageException($"a opção --{extra} não se aplica a 'unattend {subcommand}'.");
 
         Exactly($"unattend {subcommand}", rest, subcommand == "validate" ? 1 : 0, "o arquivo XML");
-        if (subcommand is "generate" or "bundle" && !(options.ContainsKey("preset") && options.ContainsKey("out")))
-            throw new CliUsageException($"'unattend {subcommand}' exige --preset <nome> e --out <caminho>.");
+        if (subcommand is "generate" or "bundle"
+            && !(planOptions.Take(3).Count(options.ContainsKey) == 1 && options.ContainsKey("out")))
+        {
+            throw new CliUsageException($"'unattend {subcommand}' exige --preset <nome>, --plan <json> ou --from-xml <xml> (apenas um) e --out <caminho>.");
+        }
     }
 
     private static string ParseOfficeOdt(List<string> rest, Dictionary<string, string?> options)

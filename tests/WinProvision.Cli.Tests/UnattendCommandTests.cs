@@ -22,6 +22,9 @@ public sealed class UnattendCommandTests : IDisposable
     [InlineData("unattend generate --out a.xml")]
     [InlineData("unattend generate --preset default")]
     [InlineData("unattend presets --preset default")]
+    [InlineData("unattend generate --preset default --plan p.json --out a.xml")]
+    [InlineData("unattend generate --edition pro --out a.xml")]
+    [InlineData("unattend validate a.xml --bypass-win11")]
     [InlineData("unattend validate")]
     [InlineData("unattend validate a.xml b.xml")]
     [InlineData("unattend validate a.xml --out b.xml")]
@@ -70,6 +73,37 @@ public sealed class UnattendCommandTests : IDisposable
         using var json = JsonDocument.Parse(output);
         Assert.Contains(json.RootElement.GetProperty("items").EnumerateArray(),
             i => i.GetProperty("id").GetString() == "autounattend.xml");
+    }
+
+    [Fact]
+    public async Task GeneratesFromPlanAndXmlWithOverrides()
+    {
+        var plan = Path.Combine(folder, "plan.json");
+        await File.WriteAllTextAsync(plan, """{ "General": { "ComputerName": "DO-PLANO" } }""");
+        var first = Path.Combine(folder, "first.xml");
+        Assert.Equal(ExitCodes.Success, (await Run("unattend", "generate", "--plan", plan, "--out", first)).Code);
+        Assert.Contains("<ComputerName>DO-PLANO</ComputerName>", await File.ReadAllTextAsync(first));
+
+        var second = Path.Combine(folder, "second.xml");
+        Assert.Equal(ExitCodes.Success, (await Run("unattend", "generate", "--from-xml", first, "--out", second,
+            "--computer-name", "NOVO-PC", "--edition", "HOME", "--language", "en-US", "--bypass-win11")).Code);
+        var xml = await File.ReadAllTextAsync(second);
+        Assert.Contains("<ComputerName>NOVO-PC</ComputerName>", xml);
+        Assert.Contains("<UILanguage>en-US</UILanguage>", xml);
+        Assert.Contains("BypassStorageCheck", xml);
+    }
+
+    [Theory]
+    [InlineData("""{ "general": {} }""")]
+    [InlineData("[]")]
+    [InlineData("{ quebrado")]
+    public async Task RejectsAnInvalidPlanFile(string json)
+    {
+        var plan = Path.Combine(folder, "bad.json");
+        await File.WriteAllTextAsync(plan, json);
+
+        Assert.Equal(ExitCodes.Usage, (await Run("unattend", "generate", "--plan", plan, "--out", folder)).Code);
+        Assert.False(File.Exists(Path.Combine(folder, "autounattend.xml")));
     }
 
     [Fact]

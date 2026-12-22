@@ -14,12 +14,12 @@ internal sealed partial class UnattendJsonContext : JsonSerializerContext;
 /// Cópia do plano dentro de <c>Extensions</c>. Nenhuma senha é gravada aqui: elas são relidas dos elementos
 /// padrão do próprio XML. O hash detecta edição manual do arquivo.
 /// </summary>
-internal static class UnattendPlanStore
+public static class UnattendPlanStore
 {
-    public const string ElementName = "Plan";
+    internal const string ElementName = "Plan";
 
     /// <summary>Ignora a indentação entre elementos, que o documento lido traz e o gerado não.</summary>
-    public static string Hash(XDocument documentWithoutPlan)
+    internal static string Hash(XDocument documentWithoutPlan)
     {
         var copy = new XDocument(documentWithoutPlan);
         copy.DescendantNodes().OfType<XText>()
@@ -30,7 +30,7 @@ internal static class UnattendPlanStore
         return Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(canonical)));
     }
 
-    public static XElement ToElement(UnattendPlan plan, string hash) => new(
+    internal static XElement ToElement(UnattendPlan plan, string hash) => new(
         UnattendXmlBuilder.Extensions + ElementName,
         new XAttribute("sha256", hash),
         JsonSerializer.Serialize(WithoutSecrets(plan), UnattendJsonContext.Default.UnattendPlan));
