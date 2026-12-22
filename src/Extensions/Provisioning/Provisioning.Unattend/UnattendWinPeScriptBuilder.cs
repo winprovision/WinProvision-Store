@@ -364,6 +364,10 @@ public static class UnattendWinPeScriptBuilder
         return SplitLines(s.ToString());
     }
 
+    /// <summary>Comando único que localiza e executa um script <c>pe.cmd</c> externo na raiz da ISO ou pendrive.</summary>
+    public static string BuildExternalRunnerCommand(string fileName = "pe.cmd") =>
+        $"cmd.exe /c \"for %d in (C D E F G H I J K L M N O P Q R S T U V W X Y Z) do @if exist %d:\\{fileName} call %d:\\{fileName}\"";
+
     /// <summary>
     /// Comandos <c>echo</c> que recriam o script em <see cref="PeScriptPath"/>, cada um dentro do limite de
     /// <c>Path</c>, seguidos do comando que o executa.

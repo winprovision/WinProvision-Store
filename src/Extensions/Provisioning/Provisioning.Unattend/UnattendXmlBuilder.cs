@@ -18,7 +18,6 @@ public static class UnattendXmlBuilder
 
     internal const string ScriptsFolder = @"C:\Windows\Setup\Scripts";
     internal const string WifiNamespace = "http://www.microsoft.com/networking/WLAN/profile/v1";
-    private static readonly string[] LabConfigValues = ["BypassTPMCheck", "BypassSecureBootCheck", "BypassRAMCheck"];
 
     /// <summary>Valida e gera. Plano inválido lança <see cref="UnattendException"/>.</summary>
     public static string Build(UnattendPlan plan)
@@ -30,7 +29,16 @@ public static class UnattendXmlBuilder
     }
 
     /// <summary>UTF-8 sem BOM, com CRLF.</summary>
-    public static byte[] BuildBytes(UnattendPlan plan) => new UTF8Encoding(false).GetBytes(Build(plan));
+    public static byte[] BuildBytes(UnattendPlan plan) => BuildBytes(plan, winPeOptions: null);
+
+    /// <summary>UTF-8 sem BOM, com CRLF, permitindo opções internas de <c>windowsPE</c>.</summary>
+    internal static byte[] BuildBytes(UnattendPlan plan, UnattendWinPeBuildOptions? winPeOptions)
+    {
+        var validation = UnattendValidator.Validate(plan);
+        return validation.IsValid
+            ? new UTF8Encoding(false).GetBytes(Serialize(BuildDocument(plan, winPeOptions)))
+            : throw new UnattendException(string.Join(Environment.NewLine, validation.Errors.Select(e => e.Message)));
+    }
 
     internal static string Serialize(XDocument document)
     {
@@ -41,7 +49,8 @@ public static class UnattendXmlBuilder
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
-    internal static XDocument BuildDocument(UnattendPlan plan) => new Context(plan).Build();
+    internal static XDocument BuildDocument(UnattendPlan plan, UnattendWinPeBuildOptions? winPeOptions = null) =>
+        new Context(plan, winPeOptions).Build();
 
     /// <summary>Leitura sem DTD nem entidades externas (XXE).</summary>
     internal static XDocument ParseXml(string xml)
@@ -98,7 +107,7 @@ public static class UnattendXmlBuilder
                     new XElement(w + "keyMaterial", wifi.Password))))));
     }
 
-    private sealed class Context(UnattendPlan plan)
+    private sealed class Context(UnattendPlan plan, UnattendWinPeBuildOptions? winPeOptions = null)
     {
         private readonly UnattendScriptSequence system = new("Specialize.ps1", "Running scripts to customize your Windows installation.", ScriptsFolder + @"\Specialize.log");
         private readonly UnattendScriptSequence defaultUser = new("DefaultUser.ps1", "Running scripts to modify the default user registry hive.", ScriptsFolder + @"\DefaultUser.log");
@@ -192,48 +201,8 @@ public static class UnattendXmlBuilder
 
         // ---- windowsPE ----
 
-        private IEnumerable<XElement?> BuildWindowsPe()
-        {
-            if (Disk.PeMode != UnattendPeMode.Interactive)
-            {
-                var script = Disk.PeMode == UnattendPeMode.CustomScript
-                    ? UnattendWinPeScriptBuilder.SplitLines(Disk.CustomPeScript)
-                    : UnattendWinPeScriptBuilder.Build(plan);
-                return [Component("Microsoft-Windows-Setup",
-                    Commands("RunSynchronous", "RunSynchronousCommand", "Path", UnattendWinPeScriptBuilder.ToRunCommands(script)))];
-            }
-
-            var commands = new List<string>();
-            if (General.BypassWindows11Requirements)
-            {
-                commands.AddRange(LabConfigValues.Select(value =>
-                    $"reg.exe add \"HKLM\\SYSTEM\\Setup\\LabConfig\" /v {value} /t REG_DWORD /d 1 /f"));
-            }
-
-            var edition = UnattendCatalogs.Editions.FirstOrDefault(e => e.Id == General.Edition);
-            var productKey = edition switch
-            {
-                { GenericKey.Length: > 0 } => Key(edition.GenericKey, "OnError"),
-                _ when General.ProductKey.Length > 0 => Key(General.ProductKey.ToUpperInvariant(), "OnError"),
-                { Id: UnattendCatalogs.FirmwareEdition } => E("ProductKey", E("WillShowUI", "Never")),
-                _ => Key("00000-00000-00000-00000-00000", "Always"),
-            };
-
-            var international = General.DisplayLanguage.Length == 0
-                ? null
-                : Component("Microsoft-Windows-International-Core-WinPE", E("UILanguage", General.DisplayLanguage));
-
-            return
-            [
-                international,
-                Component("Microsoft-Windows-Setup",
-                    E("UserData", productKey, E("AcceptEula", "true")),
-                    E("UseConfigurationSet", General.UseDistributionShare ? "true" : "false"),
-                    Commands("RunSynchronous", "RunSynchronousCommand", "Path", commands)),
-            ];
-
-            static XElement Key(string key, string ui) => E("ProductKey", E("Key", key), E("WillShowUI", ui));
-        }
+        private IEnumerable<XElement?> BuildWindowsPe() =>
+            UnattendWinPeBuilder.Build(plan, Component, winPeOptions);
 
         // ---- specialize ----
 

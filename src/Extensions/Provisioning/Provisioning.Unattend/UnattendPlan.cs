@@ -4,7 +4,7 @@ namespace WinProvision.Providers.Provisioning.Unattend;
 // (Copyright (c) 2024-2026 Christoph Schneegans, MIT License).
 
 public enum UnattendArchitecture { Amd64, X86, Arm64 }
-public enum UnattendPeMode { Interactive, GeneratedScript, CustomScript }
+public enum UnattendPeMode { Interactive, Native, GeneratedScript, CustomScript }
 public enum UnattendPartitionLayout { Automatic, Gpt, Mbr }
 public enum UnattendRecoveryMode { Partition, None }
 public enum UnattendPagingFileMode { Automatic, Custom, None }
@@ -80,6 +80,9 @@ public sealed record UnattendDiskSection
     public UnattendPagingFileMode PagingFile { get; init; } = UnattendPagingFileMode.Automatic;
     public int PagingInitialMb { get; init; } = 4096;
     public int PagingMaximumMb { get; init; } = 8192;
+
+    /// <summary>Caminhos extras de drivers carregados no WinPE (ex.: Intel VMD/IRST, VirtIO).</summary>
+    public IReadOnlyList<string> DriverPaths { get; init; } = [];
 }
 
 public sealed record UnattendAccount

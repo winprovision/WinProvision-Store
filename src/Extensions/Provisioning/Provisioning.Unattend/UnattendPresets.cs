@@ -77,7 +77,7 @@ public static class UnattendPresets
         return plan with
         {
             General = new() { BypassWindows11Requirements = true, BypassNetworkRequirement = true },
-            DiskAndPe = new() { PeMode = UnattendPeMode.GeneratedScript, RequireEmptyDisk = false },
+            DiskAndPe = new() { PeMode = UnattendPeMode.Native, Layout = UnattendPartitionLayout.Gpt, RequireEmptyDisk = false },
             AccountsAndNetwork = plan.AccountsAndNetwork with
             {
                 Wifi = new() { Mode = UnattendWifiMode.Skip },

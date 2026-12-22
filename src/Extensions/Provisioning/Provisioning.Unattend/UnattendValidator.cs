@@ -8,6 +8,7 @@ namespace WinProvision.Providers.Provisioning.Unattend;
 /// <summary>Barra, antes da exportação, o que faria o Windows Setup falhar no meio da instalação.</summary>
 public static partial class UnattendValidator
 {
+    private static readonly SearchValues<char> InvalidDriverPathChars = SearchValues.Create("\r\n\"");
     private static readonly SearchValues<char> InvalidComputerChars = SearchValues.Create("{|}~[\\]^':;<=>?@!\"#$%`()+/.,*&");
     private static readonly SearchValues<char> InvalidAccountChars = SearchValues.Create("/\\[]:;|=,+*?<>\"%@");
     private static readonly string[] ReservedNames =
@@ -123,11 +124,33 @@ public static partial class UnattendValidator
     {
         var d = plan.DiskAndPe;
 
-        if (d.PeMode != UnattendPeMode.Interactive && plan.AppsAndScripts.ExtraComponents.Any(c => c.Pass == "windowsPE"))
+        if (d.DriverPaths.Any(p => string.IsNullOrWhiteSpace(p) || p.AsSpan().ContainsAny(InvalidDriverPathChars)))
+            error("disk.driverPath", "Each driver path must be non-empty and cannot contain line breaks or quotes.");
+
+        if (d.PeMode is UnattendPeMode.GeneratedScript or UnattendPeMode.CustomScript
+            && plan.AppsAndScripts.ExtraComponents.Any(c => c.Pass == "windowsPE"))
+        {
             error("disk.components", "Custom windowsPE components cannot be combined with a Windows PE .cmd script.");
+        }
 
         if (d.PeMode == UnattendPeMode.CustomScript && d.CustomPeScript.Trim().Length == 0)
             error("disk.peScript", "The custom Windows PE script is empty.");
+
+        if (d.PeMode == UnattendPeMode.Native)
+        {
+            if (d.DiskIndex < 0)
+                error("disk.index", "The disk index cannot be negative.");
+            if (d.Layout == UnattendPartitionLayout.Automatic)
+                error("disk.nativeLayout", "Native Windows Setup requires an explicit GPT or MBR layout; use Automatic script (.cmd) for runtime detection.");
+            if (plan.General.Architecture == UnattendArchitecture.Arm64 && d.Layout == UnattendPartitionLayout.Mbr)
+                error("disk.layout", "ARM64 computers boot only in UEFI mode; use GPT.");
+            if (d.SystemPartitionMb is < 100 or > 4096)
+                error("disk.systemSize", "The system partition must have between 100 and 4096 MB.");
+            if (d.Recovery == UnattendRecoveryMode.Partition && d.RecoveryPartitionMb is < 300 or > 20000)
+                error("disk.recoverySize", "The recovery partition must have between 300 and 20000 MB.");
+            warn("disk.wipe", "Windows Setup will erase the selected disk without asking.");
+            return;
+        }
 
         if (d.PeMode != UnattendPeMode.GeneratedScript)
             return;
