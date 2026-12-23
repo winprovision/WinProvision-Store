@@ -44,6 +44,8 @@ public sealed class ObservablePackageCollection : ObservableCollection<PackageWr
         Sorter.Version => w => w.Package.Version,
         Sorter.NewVersion => w => w.Package.NewVersionString,
         Sorter.Source => w => w.Package.Source.Name,
+        Sorter.InstallerHost => w => w.InstallerHostText,
+        Sorter.DownloadSize => w => w.Package.DownloadSizeSortKey,
         Sorter.ReleaseDate => w => w.Package.ReleaseDateSortKey,
         _ => w => w.Package.Name,
     };

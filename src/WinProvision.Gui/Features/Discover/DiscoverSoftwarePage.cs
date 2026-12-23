@@ -7,6 +7,7 @@ using WinProvision.Platform.Localization;
 using WinProvision.Contracts.Packages;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input.Platform;
 using WinProvision.Gui.Features.Manual;
 using WinProvision.Engine.Base.Bundles;
 using WinProvision.Gui.Features.Bundles;
@@ -20,6 +21,7 @@ public sealed class DiscoverSoftwarePage : AbstractPackagesPage
 {
     private readonly DiscoverPackagesService _service;
     private HashSet<string>? _selectedProviders;
+    private string? _copyLink;
 
     public DiscoverSoftwarePage(DiscoverPackagesService service) : base(CreateData(service))
     {
@@ -95,8 +97,7 @@ public sealed class DiscoverSoftwarePage : AbstractPackagesPage
             new(Localizer.T("Download installer"), "icon:action.download", () => DownloadInstallersAsync(Focused())),
             RowMenuItem.Separator,
             new(Localizer.T("Package details"), "icon:status.info", ShowDetailsAsync),
-            new(Localizer.T("Copy link"), "icon:action.share")
-                { UnavailableReason = Localizer.T("Unavailable: the WinProvision engine does not offer this option yet.") },
+            new(Localizer.T("Copy link"), "icon:object.link", CopyLinkAsync) { IsEnabledAsync = LoadCopyLinkAsync },
         ],
         RowAction = package => InstallAsync([package]),
         HasDetailsPane = true,
@@ -106,6 +107,27 @@ public sealed class DiscoverSoftwarePage : AbstractPackagesPage
 
     /// <summary>"Adicionar seleção à coleção".</summary>
     public event Action<IReadOnlyList<PackageRow>>? AddToBundleRequested;
+
+    // O link copiado é a página oficial do pacote informada pelo gerenciador.
+    private async Task<bool> LoadCopyLinkAsync(PackageRow package)
+    {
+        _copyLink = null;
+        var details = await _service.GetDetailsAsync(package.Identity, CancellationToken.None);
+        var link = Uri.TryCreate(details.Value?.Homepage, UriKind.Absolute, out var url)
+            && (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp)
+                ? url.AbsoluteUri
+                : null;
+        // Uma resposta atrasada de outro pacote não pode trocar o link do menu aberto.
+        if (SelectedItem is { } selected && ReferenceEquals(selected, package))
+            _copyLink = link;
+        return link is not null;
+    }
+
+    private async Task CopyLinkAsync()
+    {
+        if (_copyLink is { } link && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            await clipboard.SetTextAsync(link);
+    }
 
     private Task ShowDetailsAsync() => SelectedItem is { } package
         ? PackageDetailsDialog.ShowAsync(this, package, DetailsActions(package))

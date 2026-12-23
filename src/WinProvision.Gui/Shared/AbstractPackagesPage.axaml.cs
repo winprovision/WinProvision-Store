@@ -2,6 +2,7 @@
 // Removidos: MainWindow, persistência (Settings), exportação CSV, copiar link e registro de logs
 // (ficam para os blocos 32c/33). Ver THIRD-PARTY-NOTICES.md.
 using System.ComponentModel;
+using System.Net.Http;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
@@ -39,6 +40,9 @@ public abstract partial class AbstractPackagesPage : UserControl,
     private IDisposable? _inlineSidePanelBgBinding;
     private CancellationTokenSource? _inlineFilterPaneAnimCts;
     private CancellationTokenSource? _overlayFilterPaneAnimCts;
+    private static readonly HttpClient SharedHeadClient = new() { Timeout = Timeout.InfiniteTimeSpan };
+    private readonly PackageMetadataEnricher _metadataEnricher = new();
+    private CancellationTokenSource? _metadataCts;
     private double? _overlayRestingOffsetX;
 
     protected AbstractPackagesPage(PackagesPageData data)
@@ -88,6 +92,7 @@ public abstract partial class AbstractPackagesPage : UserControl,
         ViewModel.FilteredPackagesRebuilt += RestoreListSelection;
         // Linhas já chegam marcadas (seleção preservada) sem disparar SelectionStateChanged.
         ViewModel.FilteredPackagesRebuilt += ScheduleSelectionGatesRefresh;
+        ViewModel.FilteredPackagesRebuilt += ScheduleMetadataEnrichment;
         ScheduleSelectionGatesRefresh();
 
         // Duplo clique em uma linha abre os detalhes; cabeçalhos e checkboxes são ignorados
@@ -212,12 +217,14 @@ public abstract partial class AbstractPackagesPage : UserControl,
                 break;
             case nameof(PackagesPageViewModel.DownloadSizeColumnVisible):
                 OrderByDownloadSize_Menu.IsVisible = ViewModel.DownloadSizeColumnVisible;
+                ScheduleMetadataEnrichment();
                 break;
             case nameof(PackagesPageViewModel.ReleaseDateColumnVisible):
                 OrderByReleaseDate_Menu.IsVisible = ViewModel.ReleaseDateColumnVisible;
                 break;
             case nameof(PackagesPageViewModel.InstallerHostColumnVisible):
                 OrderByInstallerHost_Menu.IsVisible = ViewModel.InstallerHostColumnVisible;
+                ScheduleMetadataEnrichment();
                 break;
             case nameof(PackagesPageViewModel.PriceColumnVisible):
                 OrderByPrice_Menu.IsVisible = ViewModel.PriceColumnVisible;
@@ -605,7 +612,39 @@ public abstract partial class AbstractPackagesPage : UserControl,
 
     public virtual void OnEnter() => ViewModel.ReloadIfManagerBecameReady();
 
-    public virtual void OnLeave() { }
+    public virtual void OnLeave() => CancelMetadataEnrichment();
+
+    private void ScheduleMetadataEnrichment()
+    {
+        CancelMetadataEnrichment();
+
+        bool needHost = ViewModel.InstallerHostColumnVisible;
+        bool needSize = ViewModel.DownloadSizeColumnVisible;
+        if ((!needHost && !needSize) || ViewModel.FilteredPackages.Count == 0)
+            return;
+
+        var rows = ViewModel.FilteredPackages.Select(w => w.Package).Take(60).ToList();
+        var loadDetails = rows
+            .Select(row => _recipe.Details(row)?.LoadDetails)
+            .FirstOrDefault(loader => loader is not null);
+        if (loadDetails is null)
+            return;
+
+        var cts = new CancellationTokenSource();
+        _metadataCts = cts;
+        _ = _metadataEnricher.EnrichAsync(rows, needHost, needSize, loadDetails, SharedHeadClient, cts.Token);
+    }
+
+    private void CancelMetadataEnrichment()
+    {
+        var cts = _metadataCts;
+        _metadataCts = null;
+        if (cts is null)
+            return;
+
+        cts.Cancel();
+        cts.Dispose();
+    }
 
     public string SearchBoxPlaceholder => ViewModel.SearchBoxPlaceholder;
 
