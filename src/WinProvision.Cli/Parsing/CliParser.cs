@@ -48,7 +48,7 @@ public static class CliParser
         "interval", "file", "to", "from", "out", "dir", "port", "pin",
         "product", "arch", "channel", "lang", "exclude", "odt-url", "odt-sha256", "slot",
         "config", "add-product", "display", "logging", "log-path", "update-path", "target-version", "preset",
-        "profile", "msi", "drivers", "plan", "from-xml", "edition", "computer-name", "language",
+        "profile", "leftovers", "msi", "drivers", "plan", "from-xml", "edition", "computer-name", "language",
     };
 
     private static readonly HashSet<string> FlagOptions = new(StringComparer.Ordinal)
@@ -67,7 +67,7 @@ public static class CliParser
         ["updates"] = ["source", "include-suppressed", "json"],
         ["install"] = ["source", "version", "scope", "silent", "interactive", "override", "force", "json"],
         ["upgrade"] = ["source", "all", "include-unknown", "silent", "json"],
-        ["uninstall"] = ["source", "scope", "silent", "json"],
+        ["uninstall"] = ["source", "scope", "silent", "leftovers", "json"],
         ["source"] = ["provider", "name", "url", "force", "json"],
         ["export"] = ["source", "include-versions"],
         ["import"] = ["ignore-unavailable", "ignore-versions"],
@@ -693,8 +693,12 @@ public static class CliParser
                 Exactly(verb, rest, 1, "<id>");
                 break;
             case "install":
+                Exactly(verb, rest, 1, "<id>");
+                break;
             case "uninstall":
                 Exactly(verb, rest, 1, "<id>");
+                if (options.TryGetValue("leftovers", out var mode) && mode is not ("list" or "remove"))
+                    throw new CliUsageException("--leftovers aceita 'list' ou 'remove'.");
                 break;
             case "export":
                 Exactly(verb, rest, 1, "<caminho>");

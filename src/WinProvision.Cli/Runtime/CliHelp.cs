@@ -56,7 +56,8 @@ public static class CliHelp
           winprovision install <id> [--source <src>] [--version <v>] [--scope user|machine]
                        [--silent|--interactive] [--override <args>] [--force] [--json]
           winprovision upgrade [<id>|--all] [--source <src>] [--include-unknown] [--silent] [--json]   (alias: update)
-          winprovision uninstall <id> [--source <src>] [--scope user|machine] [--silent] [--json]
+          winprovision uninstall <id> [--source <src>] [--scope user|machine] [--silent]
+                                  [--leftovers list|remove] [--json]
 
         Fontes e bundles:
           winprovision source list [--provider winget|choco|winps|pwsh] [--json]

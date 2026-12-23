@@ -1,3 +1,4 @@
+using WinProvision.Platform.Leftovers;
 using System.Globalization;
 using WinProvision.Cli.Output;
 using WinProvision.Cli.Parsing;
@@ -213,8 +214,53 @@ internal sealed class PackageCommands(CliContext context)
         var id = cli.Positional(0)!;
         var providerId = ProviderIdFor(cli.Value("source")) ?? ProviderIds.WinGet;
         var request = new UninstallRequest(new PackageIdentity(providerId, id), ParseScope(cli.Value("scope")), Silent: true);
+        var mode = cli.Value("leftovers");
+        var snapshot = mode is null ? null : await CaptureLeftoversAsync(cli, id, providerId, ct);
         var result = await services.Packages.UninstallAsync(request, context.ProgressFor(cli), ct);
-        return context.EmitOperation(cli, "uninstall", $"{id} ({providerId})", result);
+        if (mode is null || !result.IsSuccess)
+            return context.EmitOperation(cli, "uninstall", $"{id} ({providerId})", result);
+
+        var items = new List<CliItem>();
+        var message = $"uninstall concluído: {id} ({providerId}).";
+        if (snapshot is null)
+        {
+            message += " Não foi possível identificar as sobras deste pacote.";
+        }
+        else
+        {
+            var leftovers = await services.Leftovers!.ScanAsync(snapshot, ct);
+            // "remove" só apaga o que é provadamente do pacote; sugestões nunca saem pela CLI.
+            var removals = mode == "remove"
+                ? await services.Leftovers.RemoveAsync(snapshot, leftovers.Where(item => item.Certain).ToList(), ct)
+                : [];
+            foreach (var item in leftovers)
+            {
+                var removal = removals.FirstOrDefault(done => done.Item == item);
+                var status = removal is null ? item.Certain ? "leftover" : "suggestion" : removal.Removed ? "removed" : "failed";
+                items.Add(new CliItem("leftover", providerId, item.Target, item.Kind.ToString(), null, null, status,
+                    removal?.Error ?? item.Reason));
+            }
+
+            message += leftovers.Count == 0 ? " Nenhuma sobra encontrada." : $" Sobras: {leftovers.Count}.";
+        }
+
+        var code = ExitCodes.From(result);
+        return context.Emit(cli, "uninstall", code, StatusFor(code), message, items);
+    }
+
+    // O nome e a versão vêm da lista de instalados, antes de desinstalar.
+    private async Task<LeftoverSnapshot?> CaptureLeftoversAsync(CliArguments cli, string id, string providerId, CancellationToken ct)
+    {
+        if (services.Leftovers is null)
+            return null;
+
+        var installed = await context.QueryAsync<InstalledPackage>(
+            providerId,
+            orchestrator => orchestrator.GetInstalledAsync(cancellationToken: ct),
+            (provider, token) => provider.GetInstalledAsync(token),
+            ct);
+        var package = installed.Items.FirstOrDefault(item => Same(item.Identity.PackageId, id));
+        return package is null ? null : await services.Leftovers.CaptureAsync(package.Name, package.InstalledVersion, ct);
     }
 
     private static int LimitOf(CliArguments cli) =>

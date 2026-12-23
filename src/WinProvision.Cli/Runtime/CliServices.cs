@@ -1,3 +1,4 @@
+using WinProvision.Platform.Leftovers;
 using WinProvision.Contracts.Auth;
 using WinProvision.Contracts.Gist;
 using WinProvision.Contracts.Diagnostics;
@@ -55,4 +56,5 @@ public sealed record CliServices(
     ILanDistributionService? Lan = null,
     IGitHubAuthService? GitHubAuth = null,
     IGistBackupService? Gists = null,
-    ProfileServices? Profiles = null);
+    ProfileServices? Profiles = null,
+    ILeftoverService? Leftovers = null);

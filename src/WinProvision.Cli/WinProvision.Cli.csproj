@@ -22,6 +22,7 @@
     <ProjectReference Include="..\Platform\Platform.InstallOptions\Platform.InstallOptions.csproj" />
     <ProjectReference Include="..\Platform\Platform.Logs\Platform.Logs.csproj" />
     <ProjectReference Include="..\Platform\Platform.Scheduler\Platform.Scheduler.csproj" />
+    <ProjectReference Include="..\Platform\Platform.Leftovers\Platform.Leftovers.csproj" />
     <ProjectReference Include="..\Platform\Platform.AutoUpdate\Platform.AutoUpdate.csproj" />
     <ProjectReference Include="..\Platform\Platform.CloudBackup\Platform.CloudBackup.csproj" />
     <ProjectReference Include="..\Platform\Platform.GitHubAuth\Platform.GitHubAuth.csproj" />

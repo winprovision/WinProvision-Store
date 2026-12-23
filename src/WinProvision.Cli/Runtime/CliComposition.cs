@@ -1,3 +1,4 @@
+using WinProvision.Platform.Leftovers;
 using WinProvision.Providers.WinGet.ComCatalog;
 using WinProvision.Providers.WinGet.ComInstaller;
 using WinProvision.Providers.WinGet.Interop.Com;
@@ -357,7 +358,9 @@ public static class CliComposition
             lan,
             GitHubAuth: gitHubAuth,
             Gists: gistBackups,
-            Profiles: profiles);
+            Profiles: profiles,
+            Leftovers: new LeftoverService(processRunner, elevationModule.Elevation,
+                Path.Combine(userData, "Backup", "Leftovers")));
     }
 
     /// <summary>
