@@ -267,6 +267,8 @@ public sealed class InstalledSoftwarePage : AbstractPackagesPage
 
             var failed = (await TryLeftoversAsync(() => leftovers.RemoveAsync(snapshot, chosen)))?
                 .Where(removal => !removal.Removed).ToList();
+            foreach (var removal in failed ?? [])
+                AppLog.Warn($"Sobras: não removido {removal.Item.Target}: {removal.Error}");
             if (failed is { Count: > 0 })
                 await MessageDialog.ShowAsync(this, Localizer.T("Leftovers"),
                     string.Join('\n', failed.Select(removal => $"- {removal.Item.Target}: {removal.Error}")));

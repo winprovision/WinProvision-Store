@@ -427,7 +427,43 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
             result = await _installer.TryUninstallLocallyAsync(local, scoped, progress, cancellationToken).ConfigureAwait(false)
                 ?? result;
 
-        return Complete(result);
+        // NSIS e InstallShield se copiam para %TEMP% e devolvem o controle antes de terminar.
+        if (local is not null && result.Status == OperationStatus.Success)
+            result = await ConfirmRemovedAsync(local, request.Identity.PackageId, result, progress, cancellationToken).ConfigureAwait(false);
+
+        // Mesmo com falha a lista pode ter mudado (ou já estar velha, como num "pacote não encontrado").
+        InvalidateSnapshot();
+        return result;
+    }
+
+    /// <summary>A entrada ainda está no "Adicionar ou remover programas"? Padrão: o registro.</summary>
+    public Func<string, bool> IsArpRegistered { get; set; } = id => ArpRegistryReader.TryReadUninstallInfo(id) is not null;
+
+    /// <summary>Espera entre as consultas de <see cref="IsArpRegistered"/>.</summary>
+    public Func<TimeSpan, CancellationToken, Task> Delay { get; set; } = Task.Delay;
+
+    private async Task<OperationResult> ConfirmRemovedAsync(string arpId, string packageId, OperationResult success,
+        IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
+    {
+        var step = TimeSpan.FromSeconds(1);
+        for (var elapsed = TimeSpan.Zero; IsArpRegistered(arpId); elapsed += step)
+        {
+            if (elapsed >= LocalUninstaller.RemovalTimeout)
+                return OperationResult.Fail(OperationErrorCode.ProcessNonZeroExit,
+                    $"O desinstalador de '{packageId}' terminou, mas o programa continua registrado no Windows.");
+
+            progress?.Report(new OperationProgress("winget.uninstall", Message: "Aguardando o desinstalador terminar..."));
+            try
+            {
+                await Delay(step, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return OperationResult.CancelledResult("Desinstalação cancelada.");
+            }
+        }
+
+        return success;
     }
 
     /// <summary>Localiza a entrada do "Adicionar ou remover programas" de um pacote; padrão: o registro.</summary>

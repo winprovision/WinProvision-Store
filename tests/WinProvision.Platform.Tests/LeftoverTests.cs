@@ -49,6 +49,13 @@ public sealed class LeftoverTests : IDisposable
         Assert.False(results.Single(result => result.Item == stranger).Removed);
     }
 
+    [Theory]
+    [InlineData(@"C:\Program Files\App", @"'C:\Program Files\App'")]
+    [InlineData("a'; calc; '", "'a''; calc; '''")]
+    [InlineData("a\u2019b", "'a\u2019\u2019b'")]
+    public void QuotesPathsForPowerShell(string path, string expected) =>
+        Assert.Equal(expected, LeftoverRemover.Literal(path));
+
     [Fact]
     public void ReadsTaskNamesAndCommands()
     {

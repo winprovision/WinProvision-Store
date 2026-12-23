@@ -21,10 +21,15 @@ public sealed class LeftoverRemover(LeftoverScanner scanner, ILeftoverSystem sys
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                results.Add(!snapshot.Items.Contains(item)
-                        || !await scanner.StillValidAsync(snapshot, item, cancellationToken).ConfigureAwait(false)
-                    ? new(item, false, "O item mudou ou já não existe.")
-                    : await RemoveOneAsync(item, cancellationToken).ConfigureAwait(false));
+                if (!snapshot.Items.Contains(item))
+                    results.Add(new(item, false, "O item não faz parte do inventário."));
+                // O desinstalador pode ter terminado de apagar enquanto o usuário escolhia: é o resultado pedido.
+                else if (!item.NeedsAdministrator && !Path.Exists(item.Target))
+                    results.Add(new(item, true));
+                else if (!await scanner.StillValidAsync(snapshot, item, cancellationToken).ConfigureAwait(false))
+                    results.Add(new(item, false, "O item mudou."));
+                else
+                    results.Add(await RemoveOneAsync(item, cancellationToken).ConfigureAwait(false));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
             {
@@ -35,13 +40,45 @@ public sealed class LeftoverRemover(LeftoverScanner scanner, ILeftoverSystem sys
         return results;
     }
 
+    // Continua indo para a Lixeira, só que por um processo elevado.
+    private async Task<LeftoverRemoval> RecycleElevatedAsync(Leftover item, CancellationToken cancellationToken)
+    {
+        var method = item.Kind == LeftoverKind.Folder ? "DeleteDirectory" : "DeleteFile";
+        var script = "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::"
+            + $"{method}({Literal(item.Target)}, 'OnlyErrorDialogs', 'SendToRecycleBin')";
+        var command = await elevation.PrepareAsync(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe"),
+            ["-NoProfile", "-NonInteractive", "-Command", script], cancellationToken).ConfigureAwait(false);
+        if (command.Value is null)
+            return new(item, false, command.Message);
+
+        var run = await runner.RunAsync(new ProcessRunOptions(command.Value.FileName, command.Value.Arguments), cancellationToken)
+            .ConfigureAwait(false);
+        return run.ExitCode == 0 && !Path.Exists(item.Target)
+            ? new(item, true)
+            : new(item, false, "Não foi possível remover (arquivo em uso ou permissão negada).");
+    }
+
+    // Texto literal do PowerShell: todas as aspas simples, inclusive as tipográficas, são dobradas.
+    internal static string Literal(string text)
+    {
+        foreach (var quote in "'\u2018\u2019\u201A\u201B")
+            text = text.Replace(quote.ToString(), new string(quote, 2), StringComparison.Ordinal);
+        return $"'{text}'";
+    }
+
     private async Task<LeftoverRemoval> RemoveOneAsync(Leftover item, CancellationToken cancellationToken)
     {
         if (!item.NeedsAdministrator)
         {
-            return system.Recycle(item.Target)
-                ? new(item, true)
-                : new(item, false, "Não foi possível enviar para a Lixeira (em uso ou exige administrador).");
+            if (system.Recycle(item.Target))
+                return new(item, true);
+
+            // Fora do perfil do usuário (Program Files, menu Iniciar comum) falta permissão: repete como administrador.
+            var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            return LeftoverRules.IsInside(item.Target, profile)
+                ? new(item, false, "Não foi possível enviar para a Lixeira (arquivo em uso).")
+                : await RecycleElevatedAsync(item, cancellationToken).ConfigureAwait(false);
         }
 
         Directory.CreateDirectory(backupDirectory);
