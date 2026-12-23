@@ -190,6 +190,8 @@ public partial class App : Application
             viewModel.IgnoredUpdates = ignoredUpdates;
             viewModel.PendingReboots = orchestrator.PendingReboots = new PendingRebootStore(Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "pending-reboots.json"));
+            orchestrator.StuckUpgrades = new StuckUpgradeStore(Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "stuck-upgrades.json"));
 
             // Repetir após reiniciar (UniGetUI): adiado para depois da janela abrir.
             viewModel.RetryAfterRestart = new RetryAfterRestartStore(Path.Combine(

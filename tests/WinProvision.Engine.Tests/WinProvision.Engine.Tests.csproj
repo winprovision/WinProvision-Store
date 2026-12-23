@@ -11,5 +11,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\WinProvision.Contracts\WinProvision.Contracts.csproj" />
     <ProjectReference Include="..\..\src\WinProvision.Engine.Base\WinProvision.Engine.Base.csproj" />
+    <ProjectReference Include="..\..\src\WinProvision.Orchestration\WinProvision.Orchestration.csproj" />
   </ItemGroup>
 </Project>

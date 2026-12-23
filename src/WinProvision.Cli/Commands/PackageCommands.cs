@@ -121,17 +121,36 @@ internal sealed class PackageCommands(CliContext context)
 
     public async Task<int> UpdatesAsync(CliArguments cli, CancellationToken ct)
     {
+        var includeSuppressed = cli.Has("include-suppressed");
         var result = await context.QueryAsync<InstalledPackage>(
             cli.Value("source"),
-            orchestrator => orchestrator.GetUpgradesAsync(includeUnknown: cli.Has("include-unknown"), cancellationToken: ct),
+            orchestrator => orchestrator.GetUpgradesAsync(
+                includeUnknown: cli.Has("include-unknown"),
+                cancellationToken: ct,
+                includeSuppressed: true),
             (provider, token) => provider.GetUpgradesAsync(cli.Has("include-unknown"), token),
             ct);
 
-        var items = result.Items
+        var stuck = services.Packages.StuckUpgrades;
+        var suppressedCount = stuck is null
+            ? 0
+            : result.Items.Count(package => stuck.IsSuppressed(package.Identity, package.InstalledVersion, package.AvailableVersion));
+
+        var visible = includeSuppressed || stuck is null
+            ? result.Items
+            : result.Items
+                .Where(package => !stuck.IsSuppressed(package.Identity, package.InstalledVersion, package.AvailableVersion))
+                .ToList();
+
+        var items = visible
             .Select(package => PackageItem(package.Identity, package.Name, package.InstalledVersion, package.AvailableVersion))
             .ToList();
 
-        var message = items.Count == 0 ? "Nenhuma atualização disponível." : null;
+        var message = items.Count == 0
+            ? suppressedCount > 0
+                ? $"Nenhuma atualização disponível ({suppressedCount} suprimida(s) após repetições sem avanço de versão; use --include-suppressed para exibir)."
+                : "Nenhuma atualização disponível."
+            : null;
         return context.Emit(cli, "updates", ExitCodes.Success, StatusFor(ExitCodes.Success), message, items, FailuresOf(result));
     }
 

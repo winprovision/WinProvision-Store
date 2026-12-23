@@ -52,7 +52,7 @@ public static class CliHelp
           winprovision search <consulta> [--source winget|msstore|choco|winps|pwsh|all] [--exact] [--limit <n>] [--json]
           winprovision show <id> [--source <src>] [--versions] [--json]
           winprovision list [--source <src>] [--query <filtro>] [--json]          (alias: installed)
-          winprovision updates [--source <src>] [--json]
+          winprovision updates [--source <src>] [--include-suppressed] [--json]
           winprovision install <id> [--source <src>] [--version <v>] [--scope user|machine]
                        [--silent|--interactive] [--override <args>] [--force] [--json]
           winprovision upgrade [<id>|--all] [--source <src>] [--include-unknown] [--silent] [--json]   (alias: update)

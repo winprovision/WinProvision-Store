@@ -47,6 +47,9 @@ public sealed class MultiProviderOrchestrator : IDisposable
     /// <summary>Pacotes que só terminam depois de reiniciar o computador; nulo não registra.</summary>
     public PendingRebootStore? PendingReboots { get; set; }
 
+    /// <summary>Pacotes cujo upgrade repetido não avançou a versão; nulo desativa a supressão.</summary>
+    public StuckUpgradeStore? StuckUpgrades { get; set; }
+
     /// <summary>Gerenciadores desativados ficam fora das consultas e recusam operações. Nulo = todos ativos.</summary>
     public Func<string, bool>? IsProviderEnabled { get; set; }
 
@@ -150,14 +153,23 @@ public sealed class MultiProviderOrchestrator : IDisposable
     public async Task<AggregatedResult<InstalledPackage>> GetUpgradesAsync(
         TimeSpan? providerTimeout = null,
         bool includeUnknown = false,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool includeSuppressed = false)
     {
         var result = await FanOutAsync<InstalledPackage>(
             (provider, token) => provider.GetUpgradesAsync(includeUnknown, token),
             package => package.Identity,
             providerTimeout ?? DefaultProviderTimeout,
             cancellationToken).ConfigureAwait(false);
-        return new AggregatedResult<InstalledPackage>(PackageDeduplication.DeduplicateInstalled(result.Items), result.Failures);
+        var deduped = PackageDeduplication.DeduplicateInstalled(result.Items);
+        if (!includeSuppressed && StuckUpgrades is { } stuck)
+        {
+            deduped = deduped
+                .Where(item => !stuck.IsSuppressed(item.Identity, item.InstalledVersion, item.AvailableVersion))
+                .ToList();
+        }
+
+        return new AggregatedResult<InstalledPackage>(deduped, result.Failures);
     }
 
     /// <summary>
@@ -638,6 +650,10 @@ public sealed class MultiProviderOrchestrator : IDisposable
             PendingReboots?.Record(run.Identity, run.Description.Name);
         else if (result.IsSuccess && run.Action == "uninstall")
             PendingReboots?.Clear(run.Identity);
+        if (result.IsSuccess && run.Action == "upgrade")
+            StuckUpgrades?.RecordUpgradeSuccess(run.Identity, run.Description.VersionBefore, run.Description.VersionAfter);
+        else if (result.IsSuccess && run.Action == "uninstall")
+            StuckUpgrades?.Clear(run.Identity);
         return result;
     }
 

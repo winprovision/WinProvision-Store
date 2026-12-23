@@ -183,6 +183,7 @@ public static class CliComposition
         registry.Register(ProviderIds.PowerShell7, () => powerShell7.Value);
 
         var packages = new MultiProviderOrchestrator(registry);
+        packages.StuckUpgrades = new StuckUpgradeStore(Path.Combine(userData, "stuck-upgrades.json"));
         // Opções de instalação: salvas por pacote, aplicadas a toda operação (interface, CLI e tarefas agendadas).
         packages.InstallOptions = new InstallOptionsPipeline(
             new JsonInstallOptionsStore(

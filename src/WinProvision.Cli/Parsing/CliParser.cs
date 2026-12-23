@@ -53,7 +53,7 @@ public static class CliParser
 
     private static readonly HashSet<string> FlagOptions = new(StringComparer.Ordinal)
     {
-        "exact", "versions", "json", "all", "include-unknown", "silent", "interactive", "force",
+        "exact", "versions", "json", "all", "include-unknown", "include-suppressed", "silent", "interactive", "force",
         "include-versions", "ignore-unavailable", "ignore-versions", "continue-on-error", "background",
         "check", "apply", "remove-msi", "no-updates",
         "dry-run", "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend", "bypass-win11", "ask-disk",
@@ -64,7 +64,7 @@ public static class CliParser
         ["search"] = ["source", "exact", "limit", "json"],
         ["show"] = ["source", "versions", "json"],
         ["list"] = ["source", "query", "json"],
-        ["updates"] = ["source", "json"],
+        ["updates"] = ["source", "include-suppressed", "json"],
         ["install"] = ["source", "version", "scope", "silent", "interactive", "override", "force", "json"],
         ["upgrade"] = ["source", "all", "include-unknown", "silent", "json"],
         ["uninstall"] = ["source", "scope", "silent", "json"],
