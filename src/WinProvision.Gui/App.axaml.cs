@@ -98,6 +98,7 @@ public partial class App : Application
             // Raiz de composição da GUI (GuiComposition): provedores reais, orquestrador, gestão de motores,
             // provisionamento, LAN e logs. Os provedores só são criados no primeiro uso.
             // Notificações só quando a janela está minimizada ou oculta, como no UniGetUI.
+            var startupTimer = Stopwatch.StartNew();
             var appOnScreen = true;
             var services = GuiComposition.Create(
                 AppContext.BaseDirectory, () => ManagerPreferencesStore.Get(ProviderIds.WinGet).UsePinget,
@@ -190,10 +191,9 @@ public partial class App : Application
             viewModel.PendingReboots = orchestrator.PendingReboots = new PendingRebootStore(Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "pending-reboots.json"));
 
-            // Repetir após reiniciar (UniGetUI): o que ficou agendado antes deste boot roda agora.
+            // Repetir após reiniciar (UniGetUI): adiado para depois da janela abrir.
             viewModel.RetryAfterRestart = new RetryAfterRestartStore(Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "retry-after-restart.json"));
-            viewModel.RunDueRetries();
 
             // Coleções (BLOCO-43): como no UniGetUI, Descobrir e Instalados acrescentam à coleção aberta.
             var bundlesService = new BundlesService(orchestrator, services.Settings)
@@ -230,7 +230,6 @@ public partial class App : Application
                 Path.Combine(appData, "lan", "received"),
                 services.Settings,
                 services.Secrets);
-            _ = InitializeLanAsync(lanModel, services.Settings);
             lanModel.ImportBundle = async path =>
             {
                 viewModel.Navigate(NavKeys.Bundles);
@@ -394,13 +393,12 @@ public partial class App : Application
             });
             services.CloudSync.StateChanged += () => Dispatcher.UIThread.Post(provisioningModel.RefreshCloudSync);
             services.CloudSync.LocalFilesChanged += () => Dispatcher.UIThread.Post(provisioningModel.ReloadLibrary);
-            // A foto do botão da conta acompanha a página Conta; a sessão salva é lida já na abertura.
+            // A foto do botão da conta acompanha a página Conta; a sessão salva é lida logo após a janela abrir.
             accountModel.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(AccountViewModel.Avatar))
                     viewModel.AccountAvatar = accountModel.Avatar;
             };
-            _ = accountModel.RefreshAsync();
             settingsView.AccountRequested += () => viewModel.Navigate(NavKeys.Account);
 
             var window = new MainWindow(
@@ -521,10 +519,19 @@ public partial class App : Application
             idleTimer.Start();
             window.Opened += async (_, _) =>
             {
+                AppLog.Info($"Janela principal aberta em {startupTimer.ElapsedMilliseconds} ms");
+                Dispatcher.UIThread.Post(() =>
+                {
+                    viewModel.RunDueRetries();
+                    _ = InitializeLanAsync(lanModel, services.Settings);
+                    _ = accountModel.RefreshAsync();
+                }, DispatcherPriority.Background);
+
                 // BLOCO-133: sem a pasta Tools (execução de desenvolvimento) não há o que conferir, como no UniGetUI sem IntegrityTree.json.
                 if (InterfacePreferences.Current.CheckIntegrityAtStartup
                     && Directory.Exists(Path.Combine(AppContext.BaseDirectory, "Tools")))
                 {
+                    await Task.Delay(TimeSpan.FromSeconds(2));
                     var registry = new WinProvision.Core.Tools.ToolRegistry(
                         Path.Combine(AppContext.BaseDirectory, "Tools"), pins: WinProvision.Core.Tools.ToolPins.Official);
                     var report = await Task.Run(() => WinProvision.Core.Tools.ToolIntegrityChecker.CheckAsync(
@@ -604,7 +611,11 @@ public partial class App : Application
                     viewModel.OpenStartPage(preferences.Interface.StartupPage);
                 }
             };
-            window.Opened += (_, _) => _ = Task.Run(() => services.CloudSync.SyncNowAsync());
+            window.Opened += (_, _) => _ = Task.Run(async () =>
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+                await services.CloudSync.SyncNowAsync().ConfigureAwait(false);
+            });
             // Como no UniGetUI, a verificação de atualizações começa junto com o app (e alimenta o badge).
             window.Opened += (_, _) => updates.ViewModel.TriggerReload();
             // A lista de instalados também carrega junto com o app, como no UniGetUI.
@@ -625,6 +636,7 @@ public partial class App : Application
             // Tarefas "ao abrir o app". Sem tarefa de backup configurada, vale o que está ativado em Backup de pacotes.
             window.Opened += (_, _) => _ = Task.Run(async () =>
             {
+                await Task.Delay(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
                 var tasks = await ScheduledTasksAsync(services);
                 if (!tasks.Any(task => task.Enabled
                     && task.Kind is MaintenanceTaskKind.LocalBackup or MaintenanceTaskKind.CloudBackup))
