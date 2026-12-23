@@ -4548,5 +4548,13 @@
   "Appearance and desktop": "Appearance and desktop",
   "Theme and accent color": "Theme and accent color",
   "Advanced appearance options": "Advanced appearance options",
-  "Slideshow · search · task view · clock · pins · visual effects · icons and Start folders": "Slideshow · search · task view · clock · pins · visual effects · icons and Start folders"
+  "Slideshow · search · task view · clock · pins · visual effects · icons and Start folders": "Slideshow · search · task view · clock · pins · visual effects · icons and Start folders",
+  "Not included in this profile": "Not included in this profile",
+  "{0} enabled": "{0} enabled",
+  "Configure Microsoft Office": "Configure Microsoft Office",
+  "Profile applications": "Profile applications",
+  "Filter applications...": "Filter applications...",
+  "Productivity": "Productivity",
+  "Online installation via Office Deployment Tool (ODT) applied by the CLI": "Online installation via Office Deployment Tool (ODT) applied by the CLI",
+  "Save configuration": "Save configuration"
 }

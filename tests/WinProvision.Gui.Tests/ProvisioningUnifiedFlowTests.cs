@@ -83,6 +83,29 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task CancellingTheOfficeDialogRestoresTheSectionAndExportWritesTheXml()
+    {
+        var vm = Create();
+        vm.ShowOffice = () =>
+        {
+            vm.OfficeArchitectureIndex = 1;
+            return Task.FromResult(false);
+        };
+        await vm.ConfigureOfficeCommand.ExecuteAsync(null);
+        Assert.False(vm.OfficeEnabled);
+
+        vm.ShowOffice = () => Task.FromResult(true);
+        await vm.ConfigureOfficeCommand.ExecuteAsync(null);
+        Assert.True(vm.OfficeEnabled);
+        Assert.Contains("Word", vm.OfficeSummary);
+
+        var target = Path.Combine(_directory, "office.xml");
+        vm.PickSave = _ => Task.FromResult<string?>(target);
+        await vm.ExportOfficeXmlCommand.ExecuteAsync(null);
+        Assert.Contains("<Configuration>", await File.ReadAllTextAsync(target), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ExportingTheAutounattendEmbedsTheFirstLogonForTheSelectedProfile()
     {
         var vm = Create();

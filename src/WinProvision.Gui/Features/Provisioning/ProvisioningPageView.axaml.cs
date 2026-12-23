@@ -25,6 +25,7 @@ public sealed partial class ProvisioningPageView : UserControl
             model.PickSave = PickSaveAsync;
             model.PickFolder = PickFolderAsync;
             model.PickPackage = PickPackageAsync;
+            model.ShowOffice = () => ShowOfficeAsync(model);
             UnattendDialogs.Attach(model.Unattend, this);
             model.CopyText = async text =>
             {
@@ -73,6 +74,14 @@ public sealed partial class ProvisioningPageView : UserControl
                 ModalDialog.Button(Localizer.T("Add"), Add, accent: true),
                 ModalDialog.Button(Localizer.T("Cancel"), () => close(null)));
         }, ModalDialog.ConfirmationWidth);
+
+    private async Task<bool> ShowOfficeAsync(ProvisioningViewModel model) =>
+        await ModalDialog.ShowAsync<bool>(this, Localizer.T("Configure Microsoft Office"), close =>
+        {
+            var view = new OfficeDialogView { DataContext = model };
+            view.Closed += saved => close(saved);
+            return view;
+        }, maxWidth: 640, maxHeight: 760);
 
     private async Task<string?> PickOpenAsync(string[] patterns)
     {

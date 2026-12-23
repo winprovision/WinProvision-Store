@@ -26,6 +26,83 @@ public sealed partial class ProvisioningViewModel
 
     public ObservableCollection<OfficeAppChip> OfficeApps { get; } = [];
 
+    /// <summary>Abre o diálogo "Configurar Microsoft Office"; verdadeiro quando o usuário salva.</summary>
+    public Func<Task<bool>>? ShowOffice { get; set; }
+
+    /// <summary>Ex.: <c>Microsoft 365 Apps para empresas · 64 bits · Word, Excel</c>.</summary>
+    public string OfficeSummary
+    {
+        get
+        {
+            if (Office is not { } office)
+                return Localizer.T("Not included in this profile");
+            if (office.ConfigurationFile is not null)
+                return OfficeFileText;
+
+            var product = OfficeCatalog.Products.FirstOrDefault(p => string.Equals(p.ProductId, office.ProductId, StringComparison.OrdinalIgnoreCase));
+            var apps = OfficeChipApps.Where(app => office.ExcludedApps?.Contains(app, StringComparer.OrdinalIgnoreCase) != true);
+            return string.Join(" · ", product?.DisplayName ?? office.ProductId,
+                Localizer.T(office.Architecture == OfficeArchitecture.X86 ? "32 bits" : "64 bits"), string.Join(", ", apps));
+        }
+    }
+
+    /// <summary>O diálogo grava ao vivo; cancelar devolve a seção como estava.</summary>
+    [RelayCommand]
+    private async Task ConfigureOfficeAsync()
+    {
+        if (ShowOffice is null)
+            return;
+
+        var entry = SelectedProfile;
+        var before = Copy(Office);
+        OfficeEnabled = true;
+        if (!await ShowOffice() && SelectedProfile == entry)
+        {
+            entry.Profile.Software.Office = before;
+            OfficeChanged();
+        }
+    }
+
+    private static OfficeSection? Copy(OfficeSection? office) => office is null ? null : new OfficeSection
+    {
+        ConfigurationFile = office.ConfigurationFile,
+        ProductId = office.ProductId,
+        Channel = office.Channel,
+        Languages = office.Languages?.ToList(),
+        Architecture = office.Architecture,
+        ExcludedApps = office.ExcludedApps?.ToList(),
+    };
+
+    /// <summary>Grava o <c>configuration.xml</c> que a CLI entregaria ao ODT.</summary>
+    [RelayCommand]
+    private async Task ExportOfficeXmlAsync()
+    {
+        if (Office is not { } office || PickSave is null || await PickSave("configuration.xml") is not { Length: > 0 } target)
+            return;
+
+        string? xml = null;
+        if (office.ConfigurationFile is { } file)
+        {
+            if (file.RelativePath is { } relative && ProvisioningProfileValidator.IsSafeRelativePath(relative))
+                Try(() => xml = File.ReadAllText(Path.GetFullPath(relative, _library.Directory)));
+        }
+        else if (office.ProductId is { Length: > 0 } product)
+        {
+            var built = OfficeConfigurationBuilder.Build(new OfficeDeploymentPlan(
+                product,
+                office.Languages is { Count: > 0 } languages ? languages : ["MatchOS"],
+                office.ExcludedApps ?? [],
+                office.Channel ?? OfficeCatalog.DefaultChannel(product),
+                office.Architecture == OfficeArchitecture.X86 ? "32" : "64"));
+            xml = built.Value;
+            if (xml is null)
+                StatusMessage = built.Message ?? "";
+        }
+
+        if (xml is not null && Try(() => File.WriteAllText(target, xml)))
+            StatusMessage = $"{Localizer.T("File saved:")} {target}";
+    }
+
     public IReadOnlyList<string> OfficeProducts { get; } = [.. OfficeCatalog.Products.Select(p => p.DisplayName)];
 
     public bool OfficeEnabled
@@ -225,7 +302,7 @@ public sealed partial class ProvisioningViewModel
             [
                 nameof(OfficeEnabled), nameof(OfficeUsesFile), nameof(OfficeUsesHere), nameof(ShowOfficeFile), nameof(ShowOfficeHere),
                 nameof(OfficeFileText), nameof(OfficeProductIndex), nameof(OfficeChannelIndex), nameof(OfficeLanguageIndex),
-                nameof(OfficeArchitectureIndex),
+                nameof(OfficeArchitectureIndex), nameof(OfficeSummary),
             ])
             OnPropertyChanged(name);
     }

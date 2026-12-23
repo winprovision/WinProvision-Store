@@ -9,7 +9,10 @@ namespace WinProvision.Gui.Features.Provisioning;
 
 /// <summary>Cartão de pacote do perfil; desligado, sai do <c>profile.json</c> mas continua na tela.</summary>
 public sealed record AppCard(
-    string Name, string Id, string Provider, string ProviderIconId, bool IsEnabled, IRelayCommand Toggle, IRelayCommand Remove);
+    string Name, string Id, string Provider, string ProviderIconId, bool IsEnabled, IRelayCommand Toggle, IRelayCommand Remove)
+{
+    public string Detail => $"{Id} · {Provider}";
+}
 
 /// <summary>Aba 4: pacotes do perfil e atalhos dos módulos vinculados.</summary>
 public sealed partial class ProvisioningViewModel
@@ -22,6 +25,8 @@ public sealed partial class ProvisioningViewModel
     public Func<Task<ProfilePackage?>>? PickPackage { get; set; }
 
     public string SelectedCount => string.Format(Localizer.T("{0} packages chosen"), SelectedProfile.Profile.Software.Packages.Count);
+
+    public string EnabledCount => string.Format(Localizer.T("{0} enabled"), SelectedProfile.Profile.Software.Packages.Count);
 
     partial void OnPackageFilterChanged(string value) => ShowApps();
 
@@ -52,6 +57,7 @@ public sealed partial class ProvisioningViewModel
         }
 
         OnPropertyChanged(nameof(SelectedCount));
+        OnPropertyChanged(nameof(EnabledCount));
     }
 
     [RelayCommand]
