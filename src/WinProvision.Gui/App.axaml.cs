@@ -91,6 +91,7 @@ public partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         Styles.Add(new ScrollBarStyles());
+        SmoothWheelScrolling.Enable();
 
         // Mica (Windows 11) substitui as superfícies sólidas do Styles.Common.axaml.
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
