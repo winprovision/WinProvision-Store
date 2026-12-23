@@ -1,6 +1,9 @@
 # 41 — Desinstalação por tipo de instalador e limpeza de sobras (BLOCOS 388–394)
 
-Status: **BLOCOS 388–390 implementados; 391–394 pendentes.** Não testado com desinstaladores reais.
+Status: **BLOCOS 388–390 implementados; 391–394 pendentes.** Teste real (sem elevação, direto no `LocalUninstaller`): NSIS (Obsidian) e Squirrel (Postman) removidos do
+registro. O NSIS retorna antes de terminar e a confirmação do BLOCO-389 esperou corretamente. O Squirrel deixa
+`%LOCALAPPDATA%\<app>` para trás (caso para o BLOCO-391). Não testados: InstallShield, Wise, MSI elevado e o
+fallback pelo orquestrador.
 
 Ajustes na implementação: NSIS só é reconhecido pela assinatura do executável; Chocolatey, Scoop e Store ficam
 com os próprios provedores; o fallback do 390 exige nome (e versão) de uma única entrada no registro.
