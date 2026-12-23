@@ -34,6 +34,20 @@ public sealed partial class ProvisioningViewModel
 
     public bool HasSelectedRun => SelectedRun is not null;
 
+    public Action? OpenHistory { get; set; }
+
+    public Action? OpenLogs { get; set; }
+
+    public string LatestRunSummary => Runs.Count > 0
+        ? $"{Runs[0].When} · {Runs[0].Title} · {Runs[0].Status}"
+        : Localizer.T("No profile has been applied yet.");
+
+    [RelayCommand]
+    private void OpenHistoryPage() => OpenHistory?.Invoke();
+
+    [RelayCommand]
+    private void OpenLogsPage() => OpenLogs?.Invoke();
+
     public string RunLog => SelectedRun is null ? "" : string.Join(Environment.NewLine, SelectedRun.Lines.Select(Readable));
 
     public bool ShowsAllRuns { get => HistoryFilter == 0; set => Filter(0, value); }
@@ -89,6 +103,7 @@ public sealed partial class ProvisioningViewModel
         }
 
         OnPropertyChanged(nameof(IsHistoryEmpty));
+        OnPropertyChanged(nameof(LatestRunSummary));
     }
 
     private static string Readable(string line)

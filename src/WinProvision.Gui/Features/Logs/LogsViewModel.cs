@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WinProvision.Contracts.Diagnostics;
+using WinProvision.Providers.Provisioning.Profile;
 
 namespace WinProvision.Gui.Features.Logs;
 
@@ -18,6 +19,8 @@ public sealed record LogLevelChoice(LogSeverity? Minimum, string Label);
 /// </summary>
 public sealed partial class LogsViewModel : ObservableObject
 {
+    public const string ProvisioningSource = "provisioning";
+
     /// <summary>Linhas exibidas por consulta; o leitor limita a 1000 (<c>LogReaderService.MaxLines</c>).</summary>
     public const int DefaultLines = 200;
 
@@ -42,6 +45,7 @@ public sealed partial class LogsViewModel : ObservableObject
         Sources =
         [
             new LogSourceChoice(null, Localizer.T("All sources (logs)")),
+            new LogSourceChoice(ProvisioningSource, Localizer.T("Provisioning")),
             .. LogSources.Known.Select(source => new LogSourceChoice(source, Label(source))),
         ];
         Levels =
@@ -122,9 +126,28 @@ public sealed partial class LogsViewModel : ObservableObject
         IsBusy = true;
         try
         {
+            Entries.Clear();
+            if (SelectedSource.Source == ProvisioningSource)
+            {
+                var runs = ProvisioningHistory.Read(ProvisioningLog.Default.Paths);
+                foreach (var line in runs.SelectMany(r => r.Lines).TakeLast(DefaultLines).Reverse())
+                {
+                    Entries.Add(new LogEntry(
+                        ProvisioningSource,
+                        DateTimeOffset.UtcNow,
+                        SelectedLevel.Minimum ?? LogSeverity.Info,
+                        "Provisioning",
+                        line));
+                }
+
+                StatusMessage = Entries.Count == 0
+                    ? Localizer.T("No line found for the current filter.")
+                    : string.Format(Localizer.T("{0} line(s) loaded."), Entries.Count);
+                return;
+            }
+
             var query = new LogQuery(SelectedSource.Source, SelectedLevel.Minimum, DefaultLines);
             var result = await _reader.TailAsync(query, cancellationToken);
-            Entries.Clear();
 
             if (!result.IsSuccess || result.Value is null)
             {

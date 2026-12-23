@@ -3,6 +3,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using WinProvision.Gui.Features.Unattend;
 using WinProvision.Gui.Shared.Dialogs;
+using WinProvision.Gui.Shell;
 using WinProvision.Platform.Localization;
 using WinProvision.Providers.Provisioning.Profile;
 
@@ -26,6 +27,8 @@ public sealed partial class ProvisioningPageView : UserControl
             model.PickFolder = PickFolderAsync;
             model.PickPackage = PickPackageAsync;
             model.ShowOffice = () => ShowOfficeAsync(model);
+            model.OpenHistory = () => (TopLevel.GetTopLevel(this)?.DataContext as MainWindowViewModel)?.Navigate(NavKeys.History);
+            model.OpenLogs = () => (TopLevel.GetTopLevel(this)?.DataContext as MainWindowViewModel)?.Navigate(NavKeys.Logs);
             UnattendDialogs.Attach(model.Unattend, this);
             model.CopyText = async text =>
             {

@@ -2,12 +2,20 @@
 // Origem: https://github.com/Devolutions/UniGetUI. Ver THIRD-PARTY-NOTICES.md (BLOCO-38).
 using WinProvision.Platform.Localization;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using WinProvision.Gui.Shared.Controls;
 using WinProvision.Gui.Shared.Models;
 using WinProvision.Orchestration;
+using WinProvision.Providers.Provisioning.Profile;
 
 namespace WinProvision.Gui.Features.History;
+
+/// <summary>Execução do Provisionamento exibida na aba dedicada da página Histórico.</summary>
+public sealed record ProvisioningHistoryRow(
+    ProvisioningRun Run, string Title, string When, string Duration, string Status, StatusBadgeSeverity Tone, IRelayCommand Select);
 
 /// <summary>Valor de filtro (estado, tipo ou gerenciador). Chave vazia significa "todos".</summary>
 public sealed record HistoryFilterOption(string Key, string Label)
@@ -48,6 +56,25 @@ public sealed partial class HistoryViewModel : ObservableObject
     public OperationActions Actions { get; }
 
     public ObservableCollection<HistoryRowViewModel> Entries { get; } = [];
+
+    public ObservableCollection<ProvisioningHistoryRow> ProvisioningRuns { get; } = [];
+
+    [ObservableProperty]
+    private ProvisioningRun? _selectedProvisioningRun;
+
+    public bool IsProvisioningHistoryEmpty => ProvisioningRuns.Count == 0;
+
+    public bool HasSelectedProvisioningRun => SelectedProvisioningRun is not null;
+
+    public string ProvisioningRunLog => SelectedProvisioningRun is null
+        ? ""
+        : string.Join(Environment.NewLine, SelectedProvisioningRun.Lines.Select(ReadableProvisioningLine));
+
+    partial void OnSelectedProvisioningRunChanged(ProvisioningRun? value)
+    {
+        OnPropertyChanged(nameof(HasSelectedProvisioningRun));
+        OnPropertyChanged(nameof(ProvisioningRunLog));
+    }
 
     public IReadOnlyList<HistoryFilterOption> StatusOptions { get; }
 
@@ -96,6 +123,39 @@ public sealed partial class HistoryViewModel : ObservableObject
         _loading = false;
         ApplyFilter();
         LogText = BuildLog(_all);
+        LoadProvisioningRuns();
+    }
+
+    public void LoadProvisioningRuns()
+    {
+        var runs = ProvisioningHistory.Read(ProvisioningLog.Default.Paths);
+        ProvisioningRuns.Clear();
+        foreach (var run in runs)
+        {
+            var (status, tone) = !run.Completed ? (Localizer.T("Failed"), StatusBadgeSeverity.Error)
+                : run.Failures > 0 ? (Localizer.T("Completed with warnings"), StatusBadgeSeverity.Warning)
+                : (Localizer.T("Done"), StatusBadgeSeverity.Success);
+            var target = run;
+            ProvisioningRuns.Add(new(
+                run,
+                run.Profile,
+                string.Create(CultureInfo.InvariantCulture, $"{run.StartedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm}"),
+                string.Create(CultureInfo.InvariantCulture, $"{(int)run.Duration.TotalMinutes}m {run.Duration.Seconds:00}s"),
+                run.DryRun ? $"{status} · {Localizer.T("Simulation")}" : status,
+                tone,
+                new RelayCommand(() => SelectedProvisioningRun = target)));
+        }
+
+        SelectedProvisioningRun = runs.Count > 0 ? runs[0] : null;
+        OnPropertyChanged(nameof(IsProvisioningHistoryEmpty));
+    }
+
+    private static string ReadableProvisioningLine(string line)
+    {
+        var space = line.IndexOf(' ', StringComparison.Ordinal);
+        return space > 0 && DateTimeOffset.TryParse(line.AsSpan(0, space), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at)
+            ? $"[{at.ToLocalTime():HH:mm:ss}] {line[(space + 1)..]}"
+            : line;
     }
 
     public void SetFilter(string? query)

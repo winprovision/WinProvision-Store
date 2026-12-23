@@ -74,50 +74,16 @@
       </WrapPanel>
     </StackPanel>
 
-    <!-- Histórico recente -->
+    <!-- BLOCO-362: histórico e logs completos vivem nas páginas dedicadas Histórico e Logs. -->
     <Border Classes="pv-card">
-      <StackPanel Spacing="8">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-          <TextBlock Text="🕘" FontSize="18" VerticalAlignment="Center"/>
-          <TextBlock Grid.Column="1" Classes="pv-title" Text="{t:Translate Recent history}"/>
-          <Button Grid.Column="2" Content="{t:Translate Export logs}" Command="{Binding ExportLogsCommand}"/>
-        </Grid>
-        <TextBlock Text="{t:Translate No profile has been applied yet.}" IsVisible="{Binding IsHistoryEmpty}" Opacity="0.65"/>
-        <Grid ColumnDefinitions="1.3*,1.4*,*,1.6*,Auto" Opacity="0.7" IsVisible="{Binding !IsHistoryEmpty}">
-          <TextBlock Text="{t:Translate Date / time}"/>
-          <TextBlock Grid.Column="1" Text="{t:Translate Profile}"/>
-          <TextBlock Grid.Column="2" Text="{t:Translate Duration}"/>
-          <TextBlock Grid.Column="3" Text="{t:Translate Status}"/>
-          <Border Grid.Column="4" Width="86"/>
-        </Grid>
-        <ItemsControl ItemsSource="{Binding Runs}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:RunCard">
-              <Border BorderBrush="{DynamicResource SettingsCardBorderBrush}" BorderThickness="0,1,0,0" Padding="0,8">
-                <Grid ColumnDefinitions="1.3*,1.4*,*,1.6*,Auto">
-                  <TextBlock Text="{Binding When}" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock Grid.Column="2" Text="{Binding Duration}" VerticalAlignment="Center"/>
-                  <c:StatusBadge Grid.Column="3" Text="{Binding Status}" Severity="{Binding Tone}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                  <Button Grid.Column="4" Content="{t:Translate View log}" Command="{Binding Select}" MinWidth="86" HorizontalContentAlignment="Center"/>
-                </Grid>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-    </Border>
-
-    <Border Classes="pv-card" IsVisible="{Binding HasSelectedRun}">
-      <StackPanel Spacing="10">
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-          <TextBlock Classes="pv-title" Text="{t:Translate Selected run log}"/>
-          <Button Grid.Column="1" Content="{t:Translate Copy log}" Command="{Binding CopyLogCommand}"/>
-          <Button Grid.Column="2" Content="{t:Translate Run profile again}" Command="{Binding RunAgainCommand}"/>
-        </Grid>
-        <TextBox Text="{Binding RunLog, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" FontFamily="Consolas" FontSize="12"
-                 Height="200" TextWrapping="Wrap"/>
-      </StackPanel>
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="{t:Translate Recent history}" FontWeight="SemiBold"/>
+          <TextBlock Classes="pv-hint" Text="{Binding LatestRunSummary}"/>
+        </StackPanel>
+        <Button Grid.Column="1" Content="{t:Translate View history}" Command="{Binding OpenHistoryPageCommand}" MinHeight="32"/>
+        <Button Grid.Column="2" Content="{t:Translate View logs}" Command="{Binding OpenLogsPageCommand}" MinHeight="32"/>
+      </Grid>
     </Border>
   </StackPanel>
 </UserControl>
