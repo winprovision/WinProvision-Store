@@ -1,0 +1,201 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versão SemVer da release (ex.: 2.0.0 ou 2.0.0-beta.1)'
+        required: true
+        type: string
+        default: '2.0.0'
+      mode:
+        description: 'Modo de execução'
+        required: true
+        type: choice
+        default: 'Somente validar'
+        options:
+          - 'Somente validar'
+          - 'Publicar release'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  build:
+    name: Build e validação
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+
+      - name: Validar versão SemVer
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          if ($env:RELEASE_VERSION -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$') {
+            throw "Versão SemVer inválida: '$($env:RELEASE_VERSION)'"
+          }
+
+      - name: Verificar repositório
+        run: .\scripts\Check-Repository.ps1
+
+      - name: Restore
+        run: dotnet restore WinProvision.Next.slnx
+
+      - name: Test
+        run: dotnet test WinProvision.Next.slnx -c Release --no-restore --verbosity minimal
+
+      - name: Gerar bundle de release (MSI + SHA-256 + release.json)
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: .\scripts\New-ReleaseBundle.ps1 -Version $env:RELEASE_VERSION
+
+      - name: Conferir integridade do bundle
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          $version = $env:RELEASE_VERSION
+          $msiName = "WinProvision.Store-$version-x64.msi"
+          $msiPath = Join-Path 'artifacts\release' $msiName
+          $shaPath = Join-Path 'artifacts\release' "$msiName.sha256"
+          $jsonPath = 'artifacts\release\release.json'
+
+          $actualHash = (Get-FileHash -LiteralPath $msiPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $shaLine = (Get-Content -LiteralPath $shaPath -Raw).Trim()
+          $shaToken = ($shaLine -split '\s+')[0].ToLowerInvariant()
+          if ($actualHash -ne $shaToken) {
+            throw "SHA-256 do MSI diverge do arquivo .sha256. MSI=$actualHash Arquivo=$shaToken"
+          }
+
+          $release = Get-Content -LiteralPath $jsonPath -Raw | ConvertFrom-Json
+          $msiEntry = @($release.files | Where-Object { $_.name -eq $msiName })[0]
+          if ($null -eq $msiEntry -or $msiEntry.sha256.ToLowerInvariant() -ne $actualHash) {
+            throw "SHA-256 do MSI diverge de release.json."
+          }
+
+          $shaFileHash = (Get-FileHash -LiteralPath $shaPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $shaEntry = @($release.files | Where-Object { $_.name -eq "$msiName.sha256" })[0]
+          if ($null -eq $shaEntry -or $shaEntry.sha256.ToLowerInvariant() -ne $shaFileHash) {
+            throw "SHA-256 do arquivo .sha256 diverge de release.json."
+          }
+
+          Write-Host "Integridade confirmada para $msiName ($actualHash)."
+
+      - name: Gerar manifesto WinGet (somente versão estável)
+        id: winget
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          if ($env:RELEASE_VERSION -notmatch '-') {
+            $msiPath = "artifacts\release\WinProvision.Store-$($env:RELEASE_VERSION)-x64.msi"
+            .\scripts\New-WingetManifest.ps1 -Version $env:RELEASE_VERSION -InstallerPath $msiPath -SkipValidate
+            "generated=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding ascii
+          } else {
+            Write-Host "Versão de pré-lançamento ($($env:RELEASE_VERSION)): manifesto WinGet ignorado."
+            "generated=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding ascii
+          }
+
+      - name: Enviar artefato de release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/release
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Enviar manifesto WinGet
+        if: steps.winget.outputs.generated == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: winget-manifest-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/winget
+          retention-days: 14
+          if-no-files-found: error
+
+  publish:
+    name: Publicar GitHub Release
+    needs: [build]
+    if: inputs.mode == 'Publicar release' && github.repository == 'winprovision/WinProvision-Store' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Baixar artefato de release
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/release
+
+      - name: Revalidar integridade do bundle
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          $version = $env:RELEASE_VERSION
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$') {
+            throw "Versão SemVer inválida: '$version'"
+          }
+
+          $msiName = "WinProvision.Store-$version-x64.msi"
+          $msiPath = Join-Path 'artifacts\release' $msiName
+          $shaPath = Join-Path 'artifacts\release' "$msiName.sha256"
+          $jsonPath = 'artifacts\release\release.json'
+
+          $actualHash = (Get-FileHash -LiteralPath $msiPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $shaLine = (Get-Content -LiteralPath $shaPath -Raw).Trim()
+          $shaToken = ($shaLine -split '\s+')[0].ToLowerInvariant()
+          if ($actualHash -ne $shaToken) {
+            throw "SHA-256 do MSI diverge do arquivo .sha256. MSI=$actualHash Arquivo=$shaToken"
+          }
+
+          $release = Get-Content -LiteralPath $jsonPath -Raw | ConvertFrom-Json
+          $msiEntry = @($release.files | Where-Object { $_.name -eq $msiName })[0]
+          if ($null -eq $msiEntry -or $msiEntry.sha256.ToLowerInvariant() -ne $actualHash) {
+            throw "SHA-256 do MSI diverge de release.json."
+          }
+
+          $shaFileHash = (Get-FileHash -LiteralPath $shaPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $shaEntry = @($release.files | Where-Object { $_.name -eq "$msiName.sha256" })[0]
+          if ($null -eq $shaEntry -or $shaEntry.sha256.ToLowerInvariant() -ne $shaFileHash) {
+            throw "SHA-256 do arquivo .sha256 diverge de release.json."
+          }
+
+          Write-Host "Integridade revalidada para $msiName ($actualHash)."
+
+      - name: Criar e publicar GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          $version = $env:RELEASE_VERSION
+          $tag = "v$version"
+          $isPrerelease = $version -match '-'
+          $prereleaseArg = if ($isPrerelease) { 'true' } else { 'false' }
+          $latestArg = if ($isPrerelease) { 'false' } else { 'true' }
+
+          $msiPath = "artifacts\release\WinProvision.Store-$version-x64.msi"
+          $shaPath = "$msiPath.sha256"
+          $jsonPath = 'artifacts\release\release.json'
+
+          gh release create $tag $msiPath $shaPath $jsonPath --draft --title "WinProvision Store $version" --generate-notes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          gh release edit $tag --draft=false --prerelease=$prereleaseArg --latest=$latestArg
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

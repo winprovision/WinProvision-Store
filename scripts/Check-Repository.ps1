@@ -36,7 +36,11 @@ $requiredFiles = @(
     '.github/CODEOWNERS',
     '.github/dependabot.yml',
     '.github/workflows/ci.yml',
-    '.github/workflows/codeql.yml'
+    '.github/workflows/codeql.yml',
+    '.github/workflows/release.yml',
+    '.github/workflows/winget-publication.yml',
+    'scripts/New-ReleaseBundle.ps1',
+    'scripts/New-WingetManifest.ps1'
 )
 
 foreach ($relPath in $requiredFiles) {
