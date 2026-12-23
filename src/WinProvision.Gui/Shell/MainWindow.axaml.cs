@@ -65,6 +65,7 @@ public partial class MainWindow : Window
         AccountView accountPage)
     {
         InitializeComponent();
+        Taskbar.TaskbarProgressPresenter.Attach(this);
         DataContextChanged += (_, _) =>
         {
             RegisterSearch();
