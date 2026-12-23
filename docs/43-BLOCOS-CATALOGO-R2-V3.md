@@ -37,14 +37,15 @@ e **subagentes Helium**. Revisão final: Claude Code.
 ## 4. Blocos
 
 ### BLOCO-404 — Contrato v3 (CAT e APP)
-Esquemas JSON de `root`, índice, `pkg`, versão, override e curado em `schemas/v3/`. Fixtures pequenas e reais
+Esquemas JSON de `root`, busca, produto, versão, estado, override e curado em `schemas/v3/`. Fixtures pequenas e reais
 (MSI, Inno, NSIS, EXE sem parâmetro, ZIP aninhado, portátil, MSIX, com dependência). Par de chaves **de teste**.
 As mesmas fixtures são copiadas para os testes do APP.
 **Aceite:** fixtures válidas passam e inválidas falham na validação.
 
 ### BLOCO-405 — Geração v3 em Rust (CAT)
 Ler `winget-pkgs` (singleton e multi-arquivo), aplicar herança raiz → instalador, escolher idiomas, ordenar
-versões como o WinGet e gerar `pkg`, versões e índice de forma determinística.
+versões como o WinGet e gerar produto, versões e busca de forma determinística, nas pastas do doc 42. Ler o
+`v3/index.json` publicado para apontar cada produto ao seu ícone; a regra de pasta deve coincidir com a dos ícones.
 **Aceite:** mesma entrada gera bytes idênticos; saída valida contra o BLOCO-404; casos dos testes Python cobertos.
 
 ### BLOCO-406 — Instalação resolvida, exceções e curados (CAT)
@@ -53,18 +54,20 @@ versões como o WinGet e gerar `pkg`, versões e índice de forma determinístic
 
 ### BLOCO-407 — Assinatura, publicação e sincronização incremental (CAT)
 `root.json` assinado, ordem de envio do doc 42, `Cache-Control`, limite de gravações, `--dry-run` sem rede de
-escrita, estado incremental por commit do `winget-pkgs`, coleta após 7 dias restrita a `catalog/v3/`.
-**Aceite:** testes com armazenamento falso: falha no meio não altera o `root` publicado; coleta nunca toca outro prefixo.
+escrita, sincronização por `git diff` (seção 3.6), coleta após 7 dias restrita aos arquivos do catálogo.
+**Aceite:** testes com armazenamento falso: falha no meio não altera o `root` publicado; coleta nunca toca ícones nem
+`v3/index.json`; teste com repositório git de exemplo (pacote novo, alterado e removido) em que a sincronização
+incremental dá o mesmo resultado da geração completa.
 
 ### BLOCO-408 — Workflow e limpeza (CAT)
 `sync-v3.yml` (agendado a cada 6 h, `timeout-minutes`, `concurrency`, `dry_run` padrão no manual, sem gatilho de
 PR/fork para publicar). Agendamento entregue **desativado**. README atualizado. Varredura de segredos no histórico
-inteiro, com relatório. Remoção do Python **somente** do que o v3 substituiu, em commit separado; nada do v2 em uso
-pelo Worker é removido sem o dono confirmar.
+inteiro, com relatório. Remover, em commit separado, o código morto de v2: Python, `worker/`, D1 e REST (já
+excluídos na Cloudflare). Se algo gerar os ícones ou o `v3/index.json` atuais, preservar e registrar em pendências.
 **Aceite:** relatório de segredos entregue; `actionlint` limpo.
 
 ### BLOCO-409 — Leitura confiável do catálogo (APP)
-Novo módulo `WinProvisionCatalog.Catalog`: root, assinatura, anti-retrocesso, índice, `pkg`, versão, SHA-256 de
+Novo módulo `WinProvisionCatalog.Catalog`: root, assinatura, anti-retrocesso, busca, produto, versão, SHA-256 de
 cada elo, cache em disco limitado. `JsonSerializerContext` (NativeAOT), limites de tamanho, só HTTPS.
 **Aceite:** testes para assinatura inválida, hash divergente, `sequence` menor, schema novo, caminho com `..`,
 resposta grande demais e offline com cache.
@@ -106,5 +109,5 @@ o dono, em `docs/44`.
 ## 6. O que a revisão vai conferir
 
 Cadeia de confiança completa; nenhum caminho que execute instalador sem hash; reserva sem reexecutar instalador;
-nenhuma escrita fora de `catalog/v3/`; parâmetros silenciosos conferidos contra o `winget-cli`; isolamento modular,
+ícones e `v3/index.json` intactos; sincronização incremental igual à geração completa; parâmetros silenciosos conferidos contra o `winget-cli`; isolamento modular,
 NativeAOT e testes; segredos ausentes do diff.

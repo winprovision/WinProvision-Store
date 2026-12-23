@@ -11,35 +11,48 @@ Blocos de execução: [43-BLOCOS-CATALOGO-R2-V3.md](43-BLOCOS-CATALOGO-R2-V3.md)
 | Formato | Redesenho (v3), sem obrigação de compatibilidade com o v2 |
 | Pipeline | Somente Rust (`winprovision-catalog/rust`) |
 | Execução | GitHub Actions em repositório público. R2 serve, GitHub só gera |
+| Organização | A da pasta `v3/` atual, parecida com o `winget-pkgs` |
+| Arquivos | JSON de busca e JSON do produto no modelo do v2 (`app.<sha8>.json`) |
+| Sincronização | Periódica e incremental, pelo `git diff` do `winget-pkgs` |
+
+Contexto: Worker, D1, REST e os dados v2 do R2 **já foram excluídos**. O bucket hoje tem só `v3/`, criado para os
+ícones e já pensado para receber este catálogo.
 
 ## 2. Decisões técnicas
 
-1. **Somente arquivos estáticos.** O app não usa Worker, D1 nem REST. Os que existem ficam como estão.
-2. **Prefixo `catalog/v3/`** em `https://cdn.winprovisionstore.com.br`. O prefixo `v3/` já é dos ícones: não usar.
-3. **Nada do que já está no R2 é apagado ou sobrescrito.** A coleta de lixo só atua em `catalog/v3/`.
-4. **Ícones** continuam no repositório atual (`Platform.Icons`). O catálogo não duplica mídia na 1ª entrega.
+1. **Somente arquivos estáticos** no R2. Sem Worker, D1 ou REST.
+2. **Dentro da própria `v3/`**, na pasta que cada pacote já tem para o ícone. O WinGet fica em `v3/winget/`.
+3. **Ícones e `v3/index.json` não são tocados.** O app já publicado usa esse índice. O catálogo só grava, e a coleta
+   de lixo só apaga, `app.*.json`, `@versions/**`, `search/**`, `root.json(.sig)` e `state.*` em `v3/winget/`.
+4. **Ícones** continuam com o `Platform.Icons`. O JSON do produto aponta para o ícone existente, sem duplicar.
 5. **Cadeia de confiança obrigatória**, porque o app instala como SYSTEM:
-   assinatura do `root.json` (ECDSA P-256, chave pública embutida no app) → SHA-256 do índice →
-   SHA-256 do arquivo do pacote → SHA-256 do arquivo da versão → SHA-256 do instalador. Falhou um elo, não instala.
+   assinatura do `root.json` (ECDSA P-256, chave pública embutida no app) → SHA-256 do índice de busca →
+   SHA-256 do JSON do produto → SHA-256 do arquivo da versão → SHA-256 do instalador. Falhou um elo, não instala.
 6. **O pipeline resolve tudo.** Herança raiz → instalador, parâmetros silenciosos e exceções são aplicados antes de
    publicar. O app não interpreta YAML nem deduz parâmetros.
 7. **Sem parâmetro confiável, não instala** pelo catálogo (`installable: false` com o motivo).
 8. **Binários ficam no fabricante.** O R2 guarda só metadados.
-9. Fora da 1ª entrega: `msstore`, busca e atualização pelo catálogo no uso normal.
+9. Fora da 1ª entrega: `msstore` e `choco`, e a busca e atualização pelo catálogo na interface.
 
 ## 3. Layout
 
 ```text
-catalog/v3/
-  root.json                          cache curto (300 s)
-  root.json.sig                      assinatura dos bytes exatos do root.json
-  index/index.<sha8>.json.br         imutável
-  p/<slug>/pkg.<sha8>.json           imutável
-  p/<slug>/v/<versão>.<sha8>.json    imutável
+v3/
+  index.json                                   índice de ícones (já existe, não mexer)
+  winget/
+    root.json  root.json.sig                   cache curto (300 s)
+    state.json.br                              estado do pipeline
+    search/search.<sha8>.json.br               busca (imutável)
+    g/google/chrome/                           pasta que já existe
+      icon-54057c98.png                        já existe
+      app.<sha8>.json                          produto
+      @versions/158.0.8127.108/app.<sha8>.json detalhe da versão
+      beta/  dev/  exe/                        outros pacotes (Google.Chrome.Beta…), mesma regra
 ```
 
-Arquivos com hash no nome: `Cache-Control: public, max-age=31536000, immutable`.
-`<slug>` e `<versão>` passam por normalização segura para caminho (sem `..`, `/`, `\`); o nome original fica no JSON.
+A pasta é `<primeira letra>/<segmentos do ID em minúsculas>`, a mesma regra dos ícones. O `@` impede que `@versions`
+colida com um subpacote. Arquivos com hash no nome: `Cache-Control: public, max-age=31536000, immutable`.
+Segmentos passam por normalização segura (sem `..`, `/`, `\`); o ID original fica no JSON.
 
 ### 3.1 `root.json`
 
@@ -49,26 +62,55 @@ Arquivos com hash no nome: `Cache-Control: public, max-age=31536000, immutable`.
   "sequence": 128,
   "generatedUtc": "2026-12-23T12:00:00Z",
   "upstreamCommit": "<sha do winget-pkgs>",
-  "index": { "path": "index/index.1a2b3c4d.json.br", "sha256": "<64>", "size": 1234567 },
+  "search": { "path": "search/search.1a2b3c4d.json.br", "sha256": "<64>", "size": 1234567 },
   "packageCount": 0
 }
 ```
 
-`sequence` só cresce. O app recusa um `root.json` com `sequence` menor que o já aceito (anti-retrocesso).
-`sha256` e `size` valem para os bytes publicados (comprimidos). Publicar: imutáveis primeiro, `root.json` e
-assinatura por último. Como os dois últimos não são atômicos entre si, o app repete a leitura uma vez se a
-assinatura não conferir.
+Caminhos relativos a `v3/winget/`. `sequence` só cresce; o app recusa um `root.json` mais antigo que o já aceito.
+`sha256` e `size` valem para os bytes publicados. Publicar: imutáveis primeiro, `root.json` e assinatura por último.
+Como os dois não são atômicos entre si, o app repete a leitura uma vez se a assinatura não conferir.
 
-### 3.2 Índice
+### 3.2 JSON de busca
 
-Uma entrada por pacote, só o que a busca e a resolução precisam: `id`, `name`, `publisher`, `moniker`,
-`latest`, `path` e `sha256` do `pkg`. Lista ordenada por `id`.
+Uma entrada por pacote, ordenada por `id`:
 
-### 3.3 `pkg`
+```json
+{ "id": "Google.Chrome", "name": "Google Chrome", "publisher": "Google LLC", "moniker": "chrome",
+  "tags": ["browser"], "latest": "158.0.8127.108", "architectures": ["arm64", "x64", "x86"],
+  "path": "g/google/chrome/app.c56b4d13.json", "sha256": "<64>" }
+```
 
-`schema`, `id`, `name`, `publisher`, `moniker`, `homepage`, `license`, `tags`, `descriptions` (apenas `pt-BR`,
-`en-US` e o idioma padrão), `origin` (`winget` ou `curated`) e `versions[]` (`version`, `path`, `sha256`),
-da mais nova para a mais antiga, no máximo 3.
+Serve para buscar por nome, ID, fabricante, apelido e tag, e para achar o produto pelo ID.
+
+### 3.3 JSON do produto (`app.<sha8>.json`)
+
+Mesmo desenho do exemplo v2, sem o que era do REST:
+
+```json
+{
+  "schema": 3,
+  "id": "Google.Chrome",
+  "source": "winget",
+  "slug": "google/chrome",
+  "latestVersion": "158.0.8127.108",
+  "architectures": ["arm64", "x64", "x86"],
+  "package": {
+    "name": "Google Chrome", "publisher": "Google LLC", "author": "Google LLC", "moniker": "chrome",
+    "defaultLocale": "en-US", "description": "…", "longDescription": "…",
+    "homepage": "…", "packageUrl": "…", "publisherUrl": "…", "publisherSupportUrl": "…",
+    "license": "Freeware", "licenseUrl": "…", "tags": ["browser"], "documentations": [],
+    "locales": { "pt-BR": { "description": "…", "longDescription": "…" } }
+  },
+  "media": { "icon": "icon-54057c98.png", "screenshots": [] },
+  "versions": [
+    { "version": "158.0.8127.108", "architectures": ["arm64", "x64", "x86"], "releaseDate": null,
+      "detailPath": "@versions/158.0.8127.108/app.c19fefa0.json", "detailSha256": "<64>" }
+  ]
+}
+```
+
+No máximo 3 versões, da mais nova para a mais antiga. `source` é `winget` ou `curated`.
 
 ### 3.4 Versão
 
@@ -110,8 +152,19 @@ da mais nova para a mais antiga, no máximo 3.
 ### 3.5 Exceções e curados (no repositório do pipeline)
 
 - `overrides/<id>.json`: corrige parâmetros, códigos de saída ou marca `installable: false`.
-- `curated/<id>.json`: app fora do WinGet, no mesmo formato de `pkg` + versão, com `origin: "curated"`.
+- `curated/<id>.json`: app fora do WinGet, no mesmo formato de produto + versão, com `source: "curated"`.
 - ID curado que colidir com ID do WinGet é erro de build.
+
+### 3.6 Sincronização pelo `git diff`
+
+1. Ler o `state.json.br`: último commit do `winget-pkgs` processado e, por pacote, a entrada de busca e os arquivos.
+2. `git diff --name-status --no-renames <último>..<HEAD> -- manifests/` (clone com `--filter=blob:none`).
+3. Regerar **só os pacotes afetados**; versão ou pacote removido sai do produto e da busca.
+4. Enviar o que mudou, montar a busca a partir do estado, publicar `state`, depois `root.json` e assinatura.
+
+Geração completa quando não há estado, o commit anterior não existe mais, ou o esquema ou o gerador mudam.
+Mudança em `overrides/` ou `curated/` regera os pacotes afetados. Falhou no meio: o `root.json` antigo continua
+válido e a próxima execução parte do mesmo commit.
 
 ## 4. Comportamento no app
 
@@ -126,10 +179,10 @@ da mais nova para a mais antiga, no máximo 3.
 
 ## 5. Operação
 
-- **R2/Cloudflare** (ação do dono): regra de cache para `catalog/v3/*` (JSON não é cacheado por padrão),
+- **R2/Cloudflare** (ação do dono): regra de cache para os JSON de `v3/winget/` (não são cacheados por padrão),
   limite por IP com folga para várias máquinas atrás do mesmo endereço, `r2.dev` desativado, alerta de uso.
 - **Repositório público** (ação do dono): só depois de varrer todo o histórico atrás de segredos. Workflows que
   publicam não rodam em PR nem em fork; chaves ficam nos secrets.
 - **Workflow:** `timeout-minutes`, `concurrency`, sem repetição automática, modo `dry_run` padrão no disparo manual.
-- **Coleta:** objeto de `catalog/v3/` sem referência é apagado depois de 7 dias.
+- **Coleta:** arquivo do catálogo (lista do item 3) sem referência é apagado depois de 7 dias. Ícones nunca.
 - **Reserva:** o mesmo binário Rust roda no PC do dono.
