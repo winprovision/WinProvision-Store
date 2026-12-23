@@ -1,6 +1,8 @@
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Core.Elevation;
+using WinProvision.Core.Process;
+using WinProvision.Core.Storage;
 using WinProvision.Core.WindowsApi;
 using WinProvision.Providers.WinGet.Interop;
 
@@ -44,6 +46,8 @@ public sealed class WinGetInstaller
     private readonly IElevationService? _elevation;
     private readonly Func<TimeSpan, CancellationToken, Task> _waitForDownloadRetry;
     private readonly int _downloadRetries;
+    private readonly Func<string, ArpUninstallInfo?> _readArpUninstall;
+    private readonly LocalUninstaller _localUninstaller;
 
     /// <param name="client">Shared WinGet transport.</param>
     /// <param name="waitForInstaller">Back-off used before retrying a busy installer; defaults to <see cref="WindowsInstallerLock"/>.</param>
@@ -51,13 +55,17 @@ public sealed class WinGetInstaller
     /// <param name="elevation">Optional elevation service used when machine scope or retry requires admin rights.</param>
     /// <param name="waitForDownloadRetry">Back-off used before retrying a transient download failure; defaults to <see cref="Task.Delay(TimeSpan, CancellationToken)"/>.</param>
     /// <param name="downloadRetries">How many times a transient download failure (<c>0x8A150008</c>) is retried before the installer starts.</param>
+    /// <param name="readArpUninstall">Optional reader for local ARP uninstall registry entries; defaults to <see cref="ArpRegistryReader.TryReadUninstallInfo"/>.</param>
+    /// <param name="localUninstaller">Optional local uninstaller used directly for Steam apps and as fallback for failed local ARP removals.</param>
     public WinGetInstaller(
         WinGetClient client,
         Func<CancellationToken, Task>? waitForInstaller = null,
         int lockRetries = DefaultLockRetries,
         IElevationService? elevation = null,
         Func<TimeSpan, CancellationToken, Task>? waitForDownloadRetry = null,
-        int downloadRetries = WinGetDownloadRetryPolicy.DefaultMaxRetries)
+        int downloadRetries = WinGetDownloadRetryPolicy.DefaultMaxRetries,
+        Func<string, ArpUninstallInfo?>? readArpUninstall = null,
+        LocalUninstaller? localUninstaller = null)
     {
         _elevation = elevation;
         ArgumentOutOfRangeException.ThrowIfNegative(lockRetries);
@@ -67,6 +75,8 @@ public sealed class WinGetInstaller
         _lockRetries = lockRetries;
         _waitForDownloadRetry = waitForDownloadRetry ?? ((delay, ct) => Task.Delay(delay, ct));
         _downloadRetries = downloadRetries;
+        _readArpUninstall = readArpUninstall ?? ArpRegistryReader.TryReadUninstallInfo;
+        _localUninstaller = localUninstaller ?? new LocalUninstaller(RunLocalProcessAsync, _elevation, waitForInstaller: _waitForInstaller);
     }
 
     public Task<OperationResult> InstallAsync(
@@ -95,16 +105,59 @@ public sealed class WinGetInstaller
                 : OptionArguments(request));
     }
 
-    public Task<OperationResult> UninstallAsync(
+    public async Task<OperationResult> UninstallAsync(
         UninstallRequest request,
         string executable,
         IProgress<OperationProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return ExecuteAsync(WinGetInstallAction.Uninstall, executable, request.Identity, request.Scope,
+
+        LocalUninstallPlan? plan = null;
+        if (request.Identity.Source is null
+            && request.Identity.PackageId.StartsWith(@"ARP\", StringComparison.OrdinalIgnoreCase))
+        {
+            var arpInfo = _readArpUninstall(request.Identity.PackageId);
+            plan = arpInfo is null ? null : LocalUninstallPlanner.TryPlan(arpInfo, request.Silent);
+            if (plan?.Kind == LocalUninstallKind.Steam)
+            {
+                return await _localUninstaller
+                    .UninstallAsync(plan, request.Identity.PackageId, request.RunElevated, progress, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        var outcome = await ExecuteAsync(WinGetInstallAction.Uninstall, executable, request.Identity, request.Scope,
             request.Silent, null, null, force: false, progress, cancellationToken,
-            request.RunElevated, request.RemoveData, request.ExtraArguments);
+            request.RunElevated, request.RemoveData, request.ExtraArguments).ConfigureAwait(false);
+
+        if (!outcome.IsSuccess
+            && outcome.Status is not (OperationStatus.Cancelled or OperationStatus.RequiresElevation or OperationStatus.NeedsReboot)
+            && plan is not null)
+        {
+            progress?.Report(new OperationProgress(Stage, Message: "WinGet não conseguiu remover o pacote local; executando o desinstalador registrado no Windows..."));
+            return await _localUninstaller
+                .UninstallAsync(plan, request.Identity.PackageId, request.RunElevated, progress, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        return outcome;
+    }
+
+    private async Task<OperationResult<ProcessRunResult>> RunLocalProcessAsync(
+        string fileName,
+        IReadOnlyList<string> arguments,
+        Action<string>? onOutput,
+        TimeSpan? timeout,
+        CancellationToken cancellationToken)
+    {
+        var run = await _client.RunProcessAsync(fileName, arguments, onOutput, timeout, cancellationToken).ConfigureAwait(false);
+        if (run.Value is null)
+            return run.Status == OperationStatus.Cancelled
+                ? OperationResults.Cancelled<ProcessRunResult>(run.Message)
+                : OperationResults.Fail<ProcessRunResult>(run.ErrorCode, run.Message ?? "Falha ao executar o processo.", run.NativeExitCode);
+
+        return OperationResults.Ok(new ProcessRunResult(run.Value.ExitCode, run.Value.StandardOutput, run.Value.StandardError, TimedOut: false));
     }
 
     public Task<OperationResult> RepairAsync(

@@ -8,6 +8,15 @@ using Microsoft.Win32;
 namespace WinProvision.Core.Storage;
 
 /// <summary>
+/// Registered uninstall commands and metadata read from an Add/Remove Programs (ARP) registry entry.
+/// </summary>
+public sealed record ArpUninstallInfo(
+    string? UninstallString,
+    string? QuietUninstallString,
+    bool IsMachineWide,
+    bool IsWindowsInstaller);
+
+/// <summary>
 /// Resolves install folders from the Add/Remove Programs (ARP) "Uninstall" keys (HKLM x64/x86 and HKCU x64/x86).
 /// The index is built lazily and cached for a short TTL so repeated lookups stay cheap on CPU and disk.
 /// </summary>
@@ -208,6 +217,112 @@ public sealed partial class ArpRegistryReader : IInstallScopeProbe, IInstallTech
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Reads the registered uninstall commands for a WinGet LocalPC-style id (<c>ARP\Machine|User\X64|X86\{key}</c>).
+    /// Returns null when the id is invalid, the key does not exist, both uninstall strings are empty, or access fails.
+    /// </summary>
+    public static ArpUninstallInfo? TryReadUninstallInfo(string packageId)
+    {
+        if (string.IsNullOrWhiteSpace(packageId))
+            return null;
+
+        var bits = packageId.Split('\\');
+        if (bits.Length < 4 || !bits[0].Equals("ARP", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        RegistryHive hive;
+        bool isMachineWide;
+        if (bits[1].Equals("Machine", StringComparison.OrdinalIgnoreCase))
+        {
+            hive = RegistryHive.LocalMachine;
+            isMachineWide = true;
+        }
+        else if (bits[1].Equals("User", StringComparison.OrdinalIgnoreCase))
+        {
+            hive = RegistryHive.CurrentUser;
+            isMachineWide = false;
+        }
+        else
+        {
+            return null;
+        }
+
+        RegistryView view;
+        if (bits[2].Equals("X64", StringComparison.OrdinalIgnoreCase))
+            view = RegistryView.Registry64;
+        else if (bits[2].Equals("X86", StringComparison.OrdinalIgnoreCase))
+            view = RegistryView.Registry32;
+        else
+            return null;
+
+        var keyName = string.Join('\\', bits[3..]);
+        if (string.IsNullOrWhiteSpace(keyName))
+            return null;
+
+        try
+        {
+            using var baseKey = RegistryKey.OpenBaseKey(hive, view);
+            using var entry = baseKey.OpenSubKey(UninstallSubKey + "\\" + keyName);
+            if (entry is null)
+                return null;
+
+            var uninstallString = ReadExpandedValue(entry, "UninstallString");
+            var quietUninstallString = ReadExpandedValue(entry, "QuietUninstallString");
+            if (uninstallString is null && quietUninstallString is null)
+                return null;
+
+            var isWindowsInstaller = entry.GetValue("WindowsInstaller") is int msi && msi == 1;
+            return new ArpUninstallInfo(uninstallString, quietUninstallString, isMachineWide, isWindowsInstaller);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Returns true when <c>SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App &lt;appId&gt;</c>
+    /// exists in any of the four ARP registry views.
+    /// </summary>
+    public static bool IsSteamAppRegistered(string appId)
+    {
+        if (string.IsNullOrWhiteSpace(appId))
+            return false;
+
+        foreach (var ch in appId)
+        {
+            if (!char.IsAsciiDigit(ch))
+                return false;
+        }
+
+        var subKey = $"{UninstallSubKey}\\Steam App {appId}";
+        foreach (var (hive, view) in UninstallRoots)
+        {
+            try
+            {
+                using var baseKey = RegistryKey.OpenBaseKey(hive, view);
+                using var entry = baseKey.OpenSubKey(subKey);
+                if (entry is not null)
+                    return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                // Skip unreadable hives.
+            }
+        }
+
+        return false;
+    }
+
+    private static string? ReadExpandedValue(RegistryKey entry, string valueName)
+    {
+        if (entry.GetValue(valueName) is not string raw || string.IsNullOrWhiteSpace(raw))
+            return null;
+
+        var expanded = Environment.ExpandEnvironmentVariables(raw).Trim();
+        return expanded.Length > 0 ? expanded : null;
     }
 
     private Dictionary<string, string> GetIndex()
