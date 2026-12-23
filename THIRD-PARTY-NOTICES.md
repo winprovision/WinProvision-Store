@@ -18,9 +18,9 @@ Todo código adaptado de projetos da comunidade sob licença permissiva e todos 
     - `src/WinProvision.Core/WindowsUpdate/WindowsUpdateAgent.cs`, `src/WinProvision.Contracts/Extensions/WindowsUpdateContracts.cs` e `src/Extensions/Extensions.Drivers/` ← `UniGetUI.Extensions.Drivers/` (scripts WUA e modelos).
 
   - **Agent Skills (BLOCO-64)**:
-    - `src/Vendor/Devolutions.AgentSkills/` ← `UniGetUI.AgentSkills` (Devolutions, MIT), sem alterações; ver `LICENSE` na pasta.
+    - `src/Vendor/Devolutions.AgentSkills/` ← `UniGetUI.AgentSkills` (`0.1.0`, `Devolutions/UniGetUI`, MIT), sem alterações; preserva **`Copyright (c) 2026 Vercel, Inc.`** (MIT) conforme o arquivo `LICENSE` interno da pasta.
     - `src/Extensions/Extensions.AgentSkills/` ← `UniGetUI.Extensions.AgentSkills/`, com cabeçalho de atribuição; `Translations.cs` vem de `Languages/lang_pt_BR.json`.
-    - Dependência nova: **YamlDotNet** (MIT — Copyright (c) Antoine Aubry e colaboradores).
+    - Dependência nova: **YamlDotNet** (`18.1.2`) — MIT — Copyright (c) Antoine Aubry e colaboradores — https://github.com/aaubry/YamlDotNet.
   - **Ativação de extensões (BLOCO-65)**: `Features/Settings/Pages/ExtensionsPage.axaml` e a barra lateral seguem `ExtensionsHomepage`/`AppExtensions` do UniGetUI.
   - **Página "Mais" (BLOCO-67)**: `Features/More/MoreView.axaml(.cs)` ← `Views/Pages/MorePage`; `Shell/Navigation/NavigationDrag.cs` ← `Infrastructure/DragGhost.cs`, `EdgeAutoScroller.cs` e `NavigationDropTargets.cs`; o arraste da `SidebarView` e as regras de `NavigationPageOrder` foram adaptados em `Shell/`.
 
@@ -128,8 +128,8 @@ Todo código adaptado de projetos da comunidade sob licença permissiva e todos 
       - Não portados (o motor não tem o recurso): reordenar a fila, repetir como administrador ou sem verificação de integridade, desligar ao concluir.
     - Ícones: Microsoft Fluent UI System Icons (MIT), mesma origem dos ícones já listados (`Platform.Icons`).
 
-- **Microsoft.Windows.CsWin32** (`microsoft/CsWin32`)
-  - Copyright (c) Microsoft Corporation — **MIT License**. Dependência de build (gerador de código-fonte, `PrivateAssets="all"`) em `WinProvision.Core`; não é redistribuída como binário. Declarações nativas restritas a `src/WinProvision.Core/NativeMethods.txt` (Restart Manager, `InternetGetConnectedState` e `SHQueryUserNotificationState`, BLOCO-22).
+- **Microsoft.Windows.CsWin32 (`0.3.183`)** (`microsoft/CsWin32`)
+  - Copyright (c) Microsoft Corporation — **MIT License**. Origem: https://github.com/microsoft/CsWin32. Dependência de build (gerador de código-fonte, `PrivateAssets="all"`) em `WinProvision.Core`; não é redistribuída como binário. Declarações nativas restritas a `src/WinProvision.Core/NativeMethods.txt` (Restart Manager, `InternetGetConnectedState` e `SHQueryUserNotificationState`, BLOCO-22).
   - **Exceção documentada (BLOCO-22)**: `Shell_NotifyIconW` e `NOTIFYICONDATAW` são declarados manualmente com `LibraryImport` em `src/WinProvision.Core/WindowsApi/ShellNotificationSink.cs`, porque o CsWin32 não gera essas APIs para AnyCPU (PInvoke005). O layout segue `shellapi.h` (976 bytes em 64 bits) e é coberto por teste. Nenhum código de terceiros foi copiado.
 
 - **Windows Package Manager (`microsoft/winget-cli`)**
@@ -162,23 +162,36 @@ Todo código adaptado de projetos da comunidade sob licença permissiva e todos 
   - **Atualizações de Software (BLOCO-41)**, portadas do `UniGetUI` (MIT, Copyright (c) 2025 Martí Climent): `Features/Updates/UpdatesSoftwarePage.cs` (barra de ferramentas e menus de `SoftwareUpdatesPage`), `IgnoredUpdatesStore.cs` (`IgnoredUpdatesDatabase`), `ManageIgnoredUpdatesDialog.cs` (`ManageIgnoredUpdatesWindow`), `UpdatesAutoInstaller.cs` (`WhenPackagesLoaded`) e `Shared/Dialogs/PackageFileActions.cs`. Ícones: Microsoft Fluent (MIT).
   - **BLOCO-41-FIX1**: o armazenamento de regras ignoradas passou para `WinProvision.Core/Storage/IgnoredUpdatesStore.cs` (mesma origem MIT); selos "na fila/atualizando" em `PackageRow.cs` e verificação periódica em `App.axaml.cs` seguem o comportamento do `UniGetUI`.
 
+### Bibliotecas NuGet
+
+Gerenciadas centralmente em `Directory.Packages.props` (exceto pacotes exclusivos de teste):
+
+- **`Avalonia`**, **`Avalonia.Desktop`**, **`Avalonia.Themes.Fluent`** (`12.2.1`) — **MIT License** — AvaloniaUI — https://github.com/AvaloniaUI/Avalonia
+- **`Avalonia.Controls.DataGrid`** (`12.1.2`) — **MIT License** — AvaloniaUI — https://github.com/AvaloniaUI/Avalonia.Controls.DataGrid
+  - *Nota*: `src/WinProvision.Gui/WinProvision.Gui.csproj` suprime `IL2104;IL3053` via `NoWarn` porque o pacote emite esses avisos de trimming/AOT durante a análise de terceiros; o risco é verificado na execução do binário NativeAOT.
+- **`CommunityToolkit.Mvvm`** (`8.4.2`) — **MIT License** — .NET Foundation / Microsoft — https://github.com/CommunityToolkit/dotnet
+- **`YamlDotNet`** (`18.1.2`) — **MIT License** — Copyright (c) Antoine Aubry e colaboradores — https://github.com/aaubry/YamlDotNet
+- **`Microsoft.Windows.CsWin32`** (`0.3.183`, build-time) — **MIT License** — Copyright (c) Microsoft Corporation — https://github.com/microsoft/CsWin32
+
 ## 2. Ferramentas Isoladas em `Tools/` (Agregação de Binários)
 
 Cada utilitário de terceiro reside exclusivamente em `Tools/<NomeDaFerramenta>/` com seu próprio arquivo `LICENSE` / `LICENSE.txt` e manifesto `tool.json` (contendo versão, URL oficial e hash SHA-256):
 
-- **`Tools/gsudo/`** — Fork `https://github.com/winprovision-services/gsudo`, baseado em `gerardog/gsudo` (Gerardo Grignoli), **MIT License**. SHA-256 `806c1160…8e0` declarado em `tool.json` (BLOCO-15), conferido contra o binário.
-- **`Tools/winget-interop/`** — `winrtact.dll` (`Microsoft.WinGet.Client`), **MIT License**.
+- **`Tools/gsudo/`** — `WinProvision Elevator.exe` v`2.6.1.2`, fork `https://github.com/winprovision-services/gsudo` baseado no upstream `gerardog/gsudo` v2.6.1 (Gerardo Grignoli), **MIT License**. SHA-256 `806c1160adcc50f168dd9037880a593d12aace9601206368368b8288689238e0` declarado em `Tools/gsudo/tool.json` (BLOCO-15), conferido contra o binário.
+- **`Tools/winget-interop/`** — `winrtact.dll` (`Microsoft.WinGet.Client` `1.29.380`), **MIT License**. Origem: https://www.powershellgallery.com/packages/Microsoft.WinGet.Client/1.29.380. Avisos de terceiros incorporados pela Microsoft registrados em `Tools/winget-interop/NOTICE.txt`.
 - **`Tools/pinget/`** — `Devolutions/pinget` v0.15.0 (`pinget.exe` x64 e ARM64, assets oficiais `pinget-windows-x64.zip` e `pinget-windows-arm64.zip`), **MIT License**. `LICENSE.txt` original e SHA-256 registrados pelo `scripts/Sync-Tools.ps1` (BLOCO-15).
-- **`Tools/aria2/`** — `aria2c.exe` 1.37.0 (`aria2/aria2`, asset oficial `aria2-1.37.0-win-64bit-build1.zip`), **GPL-2.0-or-later**. `LICENSE.txt` (GPL-2.0 integral) e SHA-256 registrados em BLOCO-15.
+- **`Tools/aria2/`** — `aria2c.exe` 1.37.0 (`aria2/aria2`, release https://github.com/aria2/aria2/releases/tag/release-1.37.0, asset oficial `aria2-1.37.0-win-64bit-build1.zip`), **GPL-2.0-or-later**. `LICENSE.txt` (GPL-2.0 integral) e SHA-256 registrados em BLOCO-15.
   - *Nota de Conformidade MIT + GPLv2*: O `aria2c.exe` NUNCA é linkado estática ou dinamicamente ao código do WinProvision. É distribuído sem modificações em subpasta isolada como *mera agregação* e invocado exclusivamente fora de processo (CLI / stdio / JSON-RPC), acompanhado da licença GPL-2.0 integral e referência oficial ao código-fonte da versão exata em `Tools/aria2/tool.json`.
-- **`Tools/7zip-extra/`** — `7zr.exe` (Igor Pavlov / 7-Zip Extra), **Domínio Público / BSD / LGPL-2.1+** (executável standalone não modificado invocado fora de processo). Binário baixado de `https://www.7-zip.org/a/7zr.exe`; licença `license.txt` oficial registrada em `Tools/7zip-extra/LICENSE.txt` (BLOCO-15).
-  - **Pacotes Instalados (BLOCO-42)**, portados do `UniGetUI` (MIT, Copyright (c) 2025 Martí Climent): `Features/Installed/InstalledSoftwarePage.cs` (barra de ferramentas, menu do botão e menu de contexto de `Views/SoftwarePages/InstalledPackagesPage.cs`) e `InstalledPackagesService.cs` (reinstalar, desinstalar e reinstalar). Ícones: Microsoft Fluent (MIT).
+- **`Tools/7zip-extra/`** — `7zr.exe` `24.09` (Igor Pavlov / 7-Zip Extra), **Domínio Público / BSD / LGPL-2.1+** (executável standalone não modificado invocado fora de processo). Origem: https://www.7-zip.org/download.html; binário baixado de `https://www.7-zip.org/a/7zr.exe`; licença `license.txt` oficial registrada em `Tools/7zip-extra/LICENSE.txt` (BLOCO-15).
 
-    - **Coleções de Pacotes (BLOCO-43)**, porte do UniGetUI (MIT — Copyright (c) 2025 Martí Climent):
-      - `src/WinProvision.Gui/Features/Bundles/BundlesSoftwarePage.cs` e `BundlesService.cs` ← `Views/SoftwarePages/PackageBundlesPage.cs` e `PackageBundlesLoader.cs`.
-      - `BundleImportFilter.cs` ← `BundleImportFilter.cs`; `BundleSecurityReportDialog.cs` ← `BundleSecurityReportDialog`; `BundleInstallScript.cs` ← `BundleInstallScript.cs` e o modelo de script da página.
-      - `src/WinProvision.Engine.Base/Bundles/` preserva `InstallationOptions`, `Updates` e `incompatible_packages` do formato .ubundle.
-      - Ícones: Microsoft Fluent UI System Icons (MIT), já listados.
+## BLOCO-42 e BLOCO-43 — Pacotes Instalados e Coleções de Pacotes (UniGetUI)
+
+- **Pacotes Instalados (BLOCO-42)**, portados do `UniGetUI` (MIT, Copyright (c) 2025 Martí Climent): `Features/Installed/InstalledSoftwarePage.cs` (barra de ferramentas, menu do botão e menu de contexto de `Views/SoftwarePages/InstalledPackagesPage.cs`) e `InstalledPackagesService.cs` (reinstalar, desinstalar e reinstalar). Ícones: Microsoft Fluent (MIT).
+- **Coleções de Pacotes (BLOCO-43)**, porte do UniGetUI (MIT — Copyright (c) 2025 Martí Climent):
+  - `src/WinProvision.Gui/Features/Bundles/BundlesSoftwarePage.cs` e `BundlesService.cs` ← `Views/SoftwarePages/PackageBundlesPage.cs` e `PackageBundlesLoader.cs`.
+  - `BundleImportFilter.cs` ← `BundleImportFilter.cs`; `BundleSecurityReportDialog.cs` ← `BundleSecurityReportDialog`; `BundleInstallScript.cs` ← `BundleInstallScript.cs` e o modelo de script da página.
+  - `src/WinProvision.Engine.Base/Bundles/` preserva `InstallationOptions`, `Updates` e `incompatible_packages` do formato .ubundle.
+  - Ícones: Microsoft Fluent UI System Icons (MIT), já listados.
 
 ## BLOCO-44 — Configurações do UniGetUI
 
