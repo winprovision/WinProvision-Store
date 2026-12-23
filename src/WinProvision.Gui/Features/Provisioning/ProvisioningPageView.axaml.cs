@@ -35,6 +35,27 @@ public sealed partial class ProvisioningPageView : UserControl
                 if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
                     await clipboard.SetTextAsync(text);
             };
+
+            MountStep(model.StepIndex);
+            model.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ProvisioningViewModel.StepIndex))
+                    MountStep(model.StepIndex);
+            };
+        };
+    }
+
+    private void MountStep(int stepIndex)
+    {
+        StepHost.Content = stepIndex switch
+        {
+            ProvisioningViewModel.ProfilesStep => new ProvisioningProfilesView(),
+            ProvisioningViewModel.InstallStep => new ProvisioningInstallView(),
+            ProvisioningViewModel.DiskStep => new ProvisioningDiskView(),
+            ProvisioningViewModel.PersonalizationStep => new ProvisioningAppearanceView(),
+            ProvisioningViewModel.SystemStep => new ProvisioningGeneralView(),
+            ProvisioningViewModel.SoftwareStep => new ProvisioningAppsView(),
+            _ => new ProvisioningApplyView(),
         };
     }
 

@@ -64,25 +64,31 @@ public partial class MainWindow : Window
         AccountView accountPage)
     {
         InitializeComponent();
-        DataContextChanged += (_, _) => RegisterSearch();
-        DiscoverPageHost.Content = discoverPage;
-        UpdatesPageHost.Content = updatesPage;
-        InstalledPageHost.Content = installedPage;
-        BundlesPageHost.Content = bundlesPage;
-        ProvisioningPageHost.Content = provisioningPage;
-        ManagersPageHost.Content = managersPage;
-        LanPageHost.Content = lanPage;
-        LogsPageHost.Content = logsPage;
-        WindowsUpdatePageHost.Content = windowsUpdatePage;
-        DriversPageHost.Content = driversPage;
-        GitRepositoriesPageHost.Content = gitRepositoriesPage;
-        AgentSkillsPageHost.Content = agentSkillsPage;
-        SettingsPageHost.Content = settingsPage;
-        MorePageHost.Content = morePage;
-        OfficePageHost.Content = officePage;
-        AccountPageHost.Content = accountPage;
-
-        HistoryPageHost.Content = historyPage;
+        DataContextChanged += (_, _) =>
+        {
+            RegisterSearch();
+            WireActivePage();
+        };
+        _pageHosts = new Dictionary<string, (ContentControl Host, Control Page)>(StringComparer.Ordinal)
+        {
+            [NavKeys.Discover] = (DiscoverPageHost, discoverPage),
+            [NavKeys.Updates] = (UpdatesPageHost, updatesPage),
+            [NavKeys.Installed] = (InstalledPageHost, installedPage),
+            [NavKeys.Bundles] = (BundlesPageHost, bundlesPage),
+            [NavKeys.Provisioning] = (ProvisioningPageHost, provisioningPage),
+            [NavKeys.Managers] = (ManagersPageHost, managersPage),
+            [NavKeys.Lan] = (LanPageHost, lanPage),
+            [NavKeys.Logs] = (LogsPageHost, logsPage),
+            [NavKeys.WindowsUpdate] = (WindowsUpdatePageHost, windowsUpdatePage),
+            [NavKeys.Drivers] = (DriversPageHost, driversPage),
+            [NavKeys.GitRepositories] = (GitRepositoriesPageHost, gitRepositoriesPage),
+            [NavKeys.AgentSkills] = (AgentSkillsPageHost, agentSkillsPage),
+            [NavKeys.Settings] = (SettingsPageHost, settingsPage),
+            [NavKeys.More] = (MorePageHost, morePage),
+            [NavKeys.Office] = (OfficePageHost, officePage),
+            [NavKeys.Account] = (AccountPageHost, accountPage),
+            [NavKeys.History] = (HistoryPageHost, historyPage),
+        };
 
         // Busca por página: cada uma entrega a sua; a caixa da barra de título é uma só.
         _searchPages =
@@ -127,7 +133,41 @@ public partial class MainWindow : Window
     private static ISearchBoxPage SearchOf(Control page) => ((ExtensionPageViewModelBase)page.DataContext!).Search;
 
     private readonly (string Key, ISearchBoxPage Page)[] _searchPages;
+    private readonly Dictionary<string, (ContentControl Host, Control Page)> _pageHosts;
     private MainWindowViewModel? _searchHost;
+    private MainWindowViewModel? _navHost;
+    private string? _activePageKey;
+
+    private void WireActivePage()
+    {
+        if (DataContext is not MainWindowViewModel viewModel || ReferenceEquals(viewModel, _navHost))
+            return;
+
+        _navHost = viewModel;
+        MountActivePage(viewModel.SelectedNav.Key);
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainWindowViewModel.SelectedNav))
+                MountActivePage(viewModel.SelectedNav.Key);
+        };
+    }
+
+    private void MountActivePage(string key)
+    {
+        if (key == _activePageKey)
+            return;
+
+        if (_activePageKey is { } previous && _pageHosts.TryGetValue(previous, out var oldEntry))
+        {
+            oldEntry.Host.Content = null;
+            if (previous == NavKeys.Provisioning)
+                CanvasAssetCache.Shared.ClearBitmaps();
+        }
+
+        _activePageKey = key;
+        if (_pageHosts.TryGetValue(key, out var nextEntry))
+            nextEntry.Host.Content = nextEntry.Page;
+    }
 
     private void RegisterSearch()
     {

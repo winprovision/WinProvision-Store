@@ -157,15 +157,7 @@
     </StackPanel>
 
     <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Disabled">
-      <Panel Margin="0,0,10,0" IsEnabled="{Binding !IsBusy}">
-        <vm:ProvisioningProfilesView IsVisible="{Binding IsStartStep}"/>
-        <vm:ProvisioningInstallView IsVisible="{Binding IsInstallStep}"/>
-        <vm:ProvisioningDiskView IsVisible="{Binding IsDiskStep}"/>
-        <vm:ProvisioningAppearanceView IsVisible="{Binding IsPersonalizationStep}"/>
-        <vm:ProvisioningGeneralView IsVisible="{Binding IsSystemStep}"/>
-        <vm:ProvisioningAppsView IsVisible="{Binding IsSoftwareStep}"/>
-        <vm:ProvisioningApplyView IsVisible="{Binding IsApplyStep}"/>
-      </Panel>
+      <ContentControl x:Name="StepHost" Margin="0,0,10,0" IsEnabled="{Binding !IsBusy}"/>
     </ScrollViewer>
 
     <!-- Rodapé fixo: Voltar e as ações da etapa à esquerda, Próximo (primário) à direita. -->
