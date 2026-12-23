@@ -122,123 +122,125 @@
 
     <Expander Classes="pv-row">
       <Expander.Header>
-        <vm:RowHeader Icon="icon:object.terminal" Title="{t:Translate Advanced environment features}"
-                      Subtitle="{t:Translate Windows Terminal · environment variables · associations · network drives}"/>
+        <vm:RowHeader Icon="icon:object.terminal" Title="{t:Translate Windows Terminal profile}" Subtitle="{Binding TerminalSummary}"/>
       </Expander.Header>
-      <StackPanel Spacing="6">
-        <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-            <Expander.Header>
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{t:Translate Windows Terminal profile}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" Text="{Binding TerminalSummary}" Opacity="0.65" FontSize="12" VerticalAlignment="Center"/>
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="14" RowSpacing="10">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="pv-hint" Text="{t:Translate Windows Terminal profile}"/>
+            <ComboBox SelectedIndex="{Binding TerminalProfileIndex}" HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="{t:Translate Windows Terminal profile}">
+              <ComboBoxItem Content="{t:Translate Keep current}"/>
+              <ComboBoxItem Content="PowerShell"/>
+              <ComboBoxItem Content="Windows PowerShell"/>
+              <ComboBoxItem Content="{t:Translate Command Prompt}"/>
+              <ComboBoxItem Content="WSL"/>
+              <ComboBoxItem Content="{t:Translate Custom}"/>
+            </ComboBox>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="4">
+            <TextBlock Classes="pv-hint" Text="{t:Translate Color scheme (optional)}"/>
+            <TextBox Text="{Binding TerminalColorScheme}" PlaceholderText="One Half Dark"
+                     AutomationProperties.Name="{t:Translate Color scheme (optional)}"/>
+          </StackPanel>
+          <StackPanel Grid.Row="1" Spacing="4">
+            <TextBlock Classes="pv-hint" Text="{t:Translate Font (optional)}"/>
+            <TextBox Text="{Binding TerminalFontFace}" PlaceholderText="Cascadia Mono"
+                     AutomationProperties.Name="{t:Translate Font (optional)}"/>
+          </StackPanel>
+          <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
+            <TextBlock Classes="pv-hint" Text="{t:Translate Font size (optional)}"/>
+            <NumericUpDown Value="{Binding TerminalFontSize}" Minimum="8" Maximum="32" Increment="1" FormatString="0"
+                           ShowButtonSpinner="False" HorizontalAlignment="Stretch" PlaceholderText="12"
+                           AutomationProperties.Name="{t:Translate Font size (optional)}"/>
+          </StackPanel>
+        </Grid>
+        <StackPanel Spacing="4" IsVisible="{Binding IsCustomTerminalProfile}">
+          <TextBlock Classes="pv-hint" Text="{t:Translate Profile name or GUID}"/>
+          <TextBox Text="{Binding TerminalCustomProfile}" PlaceholderText="{t:Translate Profile name or GUID}"
+                   AutomationProperties.Name="{t:Translate Profile name or GUID}"/>
+        </StackPanel>
+      </StackPanel>
+    </Expander>
+
+    <Expander Classes="pv-row">
+      <Expander.Header>
+        <vm:RowHeader Icon="icon:object.code" Title="{t:Translate Custom environment variables}" Subtitle="{Binding VariablesSummary}"/>
+      </Expander.Header>
+      <StackPanel Spacing="8">
+        <ItemsControl ItemsSource="{Binding Variables}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:AdvancedRow">
+              <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
+                <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                <Button Grid.Column="1" Content="{t:Translate Remove}" Command="{Binding Remove}" Margin="8,0,0,0"/>
               </Grid>
-            </Expander.Header>
-            <WrapPanel>
-              <ComboBox SelectedIndex="{Binding TerminalProfileIndex}" AutomationProperties.Name="{t:Translate Windows Terminal profile}" Width="240" Margin="0,0,8,8">
-                <ComboBoxItem Content="{t:Translate Keep current}"/>
-                <ComboBoxItem Content="PowerShell"/>
-                <ComboBoxItem Content="Windows PowerShell"/>
-                <ComboBoxItem Content="{t:Translate Command Prompt}"/>
-                <ComboBoxItem Content="WSL"/>
-                <ComboBoxItem Content="{t:Translate Custom}"/>
-              </ComboBox>
-              <TextBox Text="{Binding TerminalCustomProfile}" PlaceholderText="{t:Translate Profile name or GUID}" AutomationProperties.Name="{t:Translate Profile name or GUID}" IsVisible="{Binding IsCustomTerminalProfile}" Width="240" Margin="0,0,8,8"/>
-              <TextBox Text="{Binding TerminalColorScheme}" PlaceholderText="{t:Translate Color scheme (optional)}" AutomationProperties.Name="{t:Translate Color scheme (optional)}" Width="220" Margin="0,0,8,8"/>
-              <TextBox Text="{Binding TerminalFontFace}" PlaceholderText="{t:Translate Font (optional)}" AutomationProperties.Name="{t:Translate Font (optional)}" Width="220" Margin="0,0,8,8"/>
-              <NumericUpDown Value="{Binding TerminalFontSize}" Minimum="8" Maximum="32" Increment="1" FormatString="0" Width="180" Margin="0,0,8,8"
-                             PlaceholderText="{t:Translate Font size (optional)}" AutomationProperties.Name="{t:Translate Font size (optional)}"/>
-            </WrapPanel>
-          </Expander>
-  
-          <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-            <Expander.Header>
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{t:Translate Custom environment variables}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" Text="{Binding VariablesSummary}" Opacity="0.65" FontSize="12" VerticalAlignment="Center"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Grid ColumnDefinitions="1.2*,1.8*,180,Auto" ColumnSpacing="8">
+          <TextBox Text="{Binding NewVariableName}" PlaceholderText="{t:Translate Name}" AutomationProperties.Name="{t:Translate Name}"/>
+          <TextBox Grid.Column="1" Text="{Binding NewVariableValue}" PlaceholderText="{t:Translate Value}" AutomationProperties.Name="{t:Translate Value}"/>
+          <ComboBox Grid.Column="2" SelectedIndex="{Binding NewVariableScopeIndex}" HorizontalAlignment="Stretch" AutomationProperties.Name="{t:Translate Scope}">
+            <ComboBoxItem Content="{t:Translate Current user}"/>
+            <ComboBoxItem Content="{t:Translate All users}"/>
+          </ComboBox>
+          <Button Grid.Column="3" Content="{t:Translate Add}" Command="{Binding AddVariableCommand}" MinWidth="90" HorizontalContentAlignment="Center"/>
+        </Grid>
+        <TextBlock Classes="pv-hint" Text="{Binding VariableWarning}" IsVisible="{Binding VariableWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <TextBlock Classes="pv-hint" Text="{t:Translate Do not put passwords here: the profile is saved as plain text. All users needs administrator rights.}"/>
+      </StackPanel>
+    </Expander>
+
+    <Expander Classes="pv-row">
+      <Expander.Header>
+        <vm:RowHeader Icon="icon:object.package" Title="{t:Translate Default file associations}" Subtitle="{Binding AssociationsSummary}"/>
+      </Expander.Header>
+      <StackPanel Spacing="8">
+        <ItemsControl ItemsSource="{Binding Associations}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:AdvancedRow">
+              <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
+                <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                <Button Grid.Column="1" Content="{t:Translate Remove}" Command="{Binding Remove}" Margin="8,0,0,0"/>
               </Grid>
-            </Expander.Header>
-            <StackPanel Spacing="6">
-              <ItemsControl ItemsSource="{Binding Variables}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:AdvancedRow">
-                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
-                      <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                      <Button Grid.Column="1" Content="{t:Translate Remove}" Command="{Binding Remove}" Margin="8,0,0,0"/>
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <WrapPanel>
-                <TextBox Text="{Binding NewVariableName}" PlaceholderText="{t:Translate Name}" AutomationProperties.Name="{t:Translate Name}" Width="200" Margin="0,0,8,8"/>
-                <TextBox Text="{Binding NewVariableValue}" PlaceholderText="{t:Translate Value}" AutomationProperties.Name="{t:Translate Value}" Width="300" Margin="0,0,8,8"/>
-                <ComboBox SelectedIndex="{Binding NewVariableScopeIndex}" AutomationProperties.Name="{t:Translate Scope}" Width="180" Margin="0,0,8,8">
-                  <ComboBoxItem Content="{t:Translate Current user}"/>
-                  <ComboBoxItem Content="{t:Translate All users}"/>
-                </ComboBox>
-                <Button Content="{t:Translate Add}" Command="{Binding AddVariableCommand}" Margin="0,0,0,8"/>
-              </WrapPanel>
-              <TextBlock Classes="pv-hint" Text="{Binding VariableWarning}"/>
-              <TextBlock Classes="pv-hint" Text="{t:Translate Do not put passwords here: the profile is saved as plain text. All users needs administrator rights.}"/>
-            </StackPanel>
-          </Expander>
-  
-          <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-            <Expander.Header>
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{t:Translate Default file associations}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" Text="{Binding AssociationsSummary}" Opacity="0.65" FontSize="12" VerticalAlignment="Center"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Grid ColumnDefinitions="160,*,Auto,Auto" ColumnSpacing="8">
+          <TextBox Text="{Binding NewExtension}" PlaceholderText="{t:Translate Extension (.txt)}" AutomationProperties.Name="{t:Translate Extension (.txt)}"/>
+          <TextBox Grid.Column="1" Text="{Binding NewProgId}" PlaceholderText="{t:Translate ProgID}" AutomationProperties.Name="{t:Translate ProgID}"/>
+          <Button Grid.Column="2" Content="{t:Translate Add}" Command="{Binding AddAssociationCommand}" MinWidth="90" HorizontalContentAlignment="Center"/>
+          <Button Grid.Column="3" Content="{t:Translate Import XML}" Command="{Binding ImportAssociationsCommand}"/>
+        </Grid>
+        <TextBlock Classes="pv-hint" Text="{Binding AssociationWarning}" IsVisible="{Binding AssociationWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <TextBlock Classes="pv-hint" Text="{t:Translate Imported with DISM (administrator). Windows applies them only to user accounts created afterwards.}"/>
+      </StackPanel>
+    </Expander>
+
+    <Expander Classes="pv-row">
+      <Expander.Header>
+        <vm:RowHeader Icon="icon:action.open-folder" Title="{t:Translate Network drive mapping}" Subtitle="{Binding DrivesSummary}"/>
+      </Expander.Header>
+      <StackPanel Spacing="8">
+        <ItemsControl ItemsSource="{Binding Drives}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:AdvancedRow">
+              <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
+                <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                <Button Grid.Column="1" Content="{t:Translate Remove}" Command="{Binding Remove}" Margin="8,0,0,0"/>
               </Grid>
-            </Expander.Header>
-            <StackPanel Spacing="6">
-              <ItemsControl ItemsSource="{Binding Associations}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:AdvancedRow">
-                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
-                      <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                      <Button Grid.Column="1" Content="{t:Translate Remove}" Command="{Binding Remove}" Margin="8,0,0,0"/>
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <WrapPanel>
-                <TextBox Text="{Binding NewExtension}" PlaceholderText="{t:Translate Extension (.txt)}" AutomationProperties.Name="{t:Translate Extension (.txt)}" Width="160" Margin="0,0,8,8"/>
-                <TextBox Text="{Binding NewProgId}" PlaceholderText="{t:Translate ProgID}" AutomationProperties.Name="{t:Translate ProgID}" Width="300" Margin="0,0,8,8"/>
-                <Button Content="{t:Translate Add}" Command="{Binding AddAssociationCommand}" Margin="0,0,8,8"/>
-                <Button Content="{t:Translate Import XML}" Command="{Binding ImportAssociationsCommand}" Margin="0,0,0,8"/>
-              </WrapPanel>
-              <TextBlock Classes="pv-hint" Text="{Binding AssociationWarning}"/>
-              <TextBlock Classes="pv-hint" Text="{t:Translate Imported with DISM (administrator). Windows applies them only to user accounts created afterwards.}"/>
-            </StackPanel>
-          </Expander>
-  
-          <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-            <Expander.Header>
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{t:Translate Network drive mapping}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" Text="{Binding DrivesSummary}" Opacity="0.65" FontSize="12" VerticalAlignment="Center"/>
-              </Grid>
-            </Expander.Header>
-            <StackPanel Spacing="6">
-              <ItemsControl ItemsSource="{Binding Drives}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:AdvancedRow">
-                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
-                      <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                      <Button Grid.Column="1" Content="{t:Translate Remove}" Command="{Binding Remove}" Margin="8,0,0,0"/>
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <WrapPanel>
-                <ComboBox ItemsSource="{Binding DriveLetters}" SelectedItem="{Binding NewDriveLetter}" AutomationProperties.Name="{t:Translate Drive letter}" Width="90" Margin="0,0,8,8"/>
-                <TextBox Text="{Binding NewDrivePath}" PlaceholderText="{t:Translate Network path}" AutomationProperties.Name="{t:Translate Network path}" Width="320" Margin="0,0,8,8"/>
-                <CheckBox IsChecked="{Binding NewDrivePersistent}" Content="{t:Translate Reconnect at sign-in}" Margin="0,0,8,8"/>
-                <Button Content="{t:Translate Add}" Command="{Binding AddDriveCommand}" Margin="0,0,0,8"/>
-              </WrapPanel>
-              <TextBlock Classes="pv-hint" Text="{Binding DriveWarning}"/>
-              <TextBlock Classes="pv-hint" Text="{t:Translate No password is stored: Windows uses the credentials saved in Credential Manager.}"/>
-            </StackPanel>
-          </Expander>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Grid ColumnDefinitions="90,*,Auto,Auto" ColumnSpacing="8">
+          <ComboBox ItemsSource="{Binding DriveLetters}" SelectedItem="{Binding NewDriveLetter}" HorizontalAlignment="Stretch" AutomationProperties.Name="{t:Translate Drive letter}"/>
+          <TextBox Grid.Column="1" Text="{Binding NewDrivePath}" PlaceholderText="{t:Translate Network path}" AutomationProperties.Name="{t:Translate Network path}"/>
+          <CheckBox Grid.Column="2" IsChecked="{Binding NewDrivePersistent}" Content="{t:Translate Reconnect at sign-in}" VerticalAlignment="Center"/>
+          <Button Grid.Column="3" Content="{t:Translate Add}" Command="{Binding AddDriveCommand}" MinWidth="90" HorizontalContentAlignment="Center"/>
+        </Grid>
+        <TextBlock Classes="pv-hint" Text="{Binding DriveWarning}" IsVisible="{Binding DriveWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <TextBlock Classes="pv-hint" Text="{t:Translate No password is stored: Windows uses the credentials saved in Credential Manager.}"/>
       </StackPanel>
     </Expander>
   </StackPanel>

@@ -37,6 +37,11 @@ public sealed partial class ProvisioningViewModel
             if (value == _isSlideshow)
                 return;
             _isSlideshow = value;
+            if (!value && _images.Count > 1)
+            {
+                _images = [_images[_slide]];
+                _slide = 0;
+            }
             SaveWallpaper();
         }
     }
@@ -240,8 +245,16 @@ public sealed partial class ProvisioningViewModel
         }
 
         EnsureWallpaper();
-        _images.Add(item);
-        _slide = _images.Count - 1;
+        if (_isSlideshow)
+        {
+            _images.Add(item);
+            _slide = _images.Count - 1;
+        }
+        else
+        {
+            _images = [item];
+            _slide = 0;
+        }
         SaveWallpaper();
     }
 
