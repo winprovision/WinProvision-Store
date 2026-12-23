@@ -91,10 +91,12 @@ function Invoke-Measured {
 
     $outFile = [System.IO.Path]::GetTempFileName()
     $errFile = [System.IO.Path]::GetTempFileName()
+    $process = $null
     try {
         $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
         $process = Start-Process -FilePath $Exe -ArgumentList $Arguments -NoNewWindow -PassThru `
             -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+        try { $null = $process.Handle } catch { }
         $peak = 0L
         while (-not $process.HasExited) {
             try {
@@ -119,6 +121,7 @@ function Invoke-Measured {
         }
     } finally {
         Remove-Item -LiteralPath $outFile, $errFile -Force -ErrorAction SilentlyContinue
+        if ($null -ne $process) { $process.Dispose() }
     }
 }
 
@@ -130,6 +133,8 @@ function Measure-Command-Set {
     )
 
     $before = Get-StateSnapshot -Roots $stateRoots
+    # Aquecimento para reduzir o efeito de cache frio sem mascarar arquivos órfãos.
+    $null = Invoke-Measured -Arguments $Arguments
     $samples = for ($i = 0; $i -lt $Runs; $i++) { Invoke-Measured -Arguments $Arguments }
     $after = Get-StateSnapshot -Roots $stateRoots
 
