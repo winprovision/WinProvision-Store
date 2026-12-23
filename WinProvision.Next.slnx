@@ -22,6 +22,7 @@
     <Project Path="src/Platform/Platform.Logs/Platform.Logs.csproj" />
     <Project Path="src/Platform/Platform.Notifications/Platform.Notifications.csproj" />
     <Project Path="src/Platform/Platform.Scheduler/Platform.Scheduler.csproj" />
+    <Project Path="src/Platform/Platform.Leftovers/Platform.Leftovers.csproj" />
     <Project Path="src/Platform/Platform.AutoUpdate/Platform.AutoUpdate.csproj" />
     <Project Path="src/Platform/Platform.CloudBackup/Platform.CloudBackup.csproj" />
     <Project Path="src/Platform/Platform.CloudSync/Platform.CloudSync.csproj" />
