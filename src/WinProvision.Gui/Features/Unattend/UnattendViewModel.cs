@@ -530,6 +530,10 @@ public sealed partial class UnattendViewModel : ObservableObject
         OnPropertyChanged(nameof(HasProblems));
         OnPropertyChanged(nameof(ValidationText));
         OnPropertyChanged(nameof(AccountSummary));
+        OnPropertyChanged(nameof(PeSummary));
+        OnPropertyChanged(nameof(DiskFilterSummary));
+        OnPropertyChanged(nameof(DriversPagingSummary));
+        OnPropertyChanged(nameof(ShowsEmptyDiskGuard));
     }
 
     private static void Fill<T>(ObservableCollection<T> target, IEnumerable<T> lines)

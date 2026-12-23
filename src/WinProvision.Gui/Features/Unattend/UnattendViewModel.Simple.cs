@@ -1,3 +1,4 @@
+using WinProvision.Platform.Localization;
 using WinProvision.Providers.Provisioning.Unattend;
 
 namespace WinProvision.Gui.Features.Unattend;
@@ -47,13 +48,63 @@ public sealed partial class UnattendViewModel
 
     public bool UsesFixedDisk => !(IsGeneratedScript && AskTargetDisk);
 
+    /// <summary>"Somente disco vazio" só existe no script gerado com disco fixo.</summary>
+    public bool ShowsEmptyDiskGuard => IsGeneratedScript && UsesFixedDisk;
+
+    // ---- Resumos curtos dos expansores da etapa Disco e WinPE ----
+
+    public string PeSummary
+    {
+        get
+        {
+            var disk = _plan.DiskAndPe;
+            var parts = new List<string> { PeMode?.Label ?? "" };
+            if (HasPartitionOptions)
+            {
+                parts.Add($"EFI {disk.SystemPartitionMb} MB");
+                parts.Add(RecoveryPartition ? $"WinRE {disk.RecoveryPartitionMb} MB" : Localizer.T("No recovery partition"));
+                parts.Add(Localizer.T(disk.CompactOs ? "Compact OS on" : "Compact OS off"));
+            }
+
+            return string.Join(" · ", parts);
+        }
+    }
+
+    public string DiskFilterSummary
+    {
+        get
+        {
+            var disk = _plan.DiskAndPe;
+            var parts = new List<string>();
+            if (disk.OnlySataNvmeScsi)
+                parts.Add(Localizer.T("Only SATA/NVMe/SCSI disks"));
+            if (disk.OnlyFixedDisk)
+                parts.Add(Localizer.T("Only internal (fixed) disks"));
+            if (disk.CustomDiskpartScript.Trim().Length > 0)
+                parts.Add(Localizer.T("Own diskpart script"));
+            return parts.Count > 0 ? string.Join(" · ", parts) : Localizer.T("No extra filters");
+        }
+    }
+
+    public string DriversPagingSummary
+    {
+        get
+        {
+            var count = _plan.DiskAndPe.DriverPaths.Count;
+            var drivers = count == 0
+                ? Localizer.T("No extra drivers")
+                : string.Format(System.Globalization.CultureInfo.CurrentCulture, Localizer.T("{0} driver folder(s)"), count);
+            return $"{drivers} · {PagingMode?.Label}";
+        }
+    }
+
     private void RaisePartitionMode()
     {
         foreach (var name in new[]
                  {
                      nameof(PartitionAutomatic), nameof(PartitionAsk), nameof(PeMode), nameof(IsInteractivePe),
                      nameof(IsNativePe), nameof(IsGeneratedScript), nameof(IsCustomScript), nameof(HasPartitionOptions),
-                     nameof(AskTargetDisk), nameof(UsesFixedDisk), nameof(HasPeScript),
+                     nameof(AskTargetDisk), nameof(UsesFixedDisk), nameof(HasPeScript), nameof(ShowsEmptyDiskGuard),
                  })
             OnPropertyChanged(name);
     }

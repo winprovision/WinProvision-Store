@@ -1,11 +1,122 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
              xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
-             xmlns:un="using:WinProvision.Gui.Features.Unattend"
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningDiskView"
              x:DataType="vm:ProvisioningViewModel">
-  <UserControl.Styles>
-    <StyleInclude Source="avares://WinProvision.Gui/Features/Unattend/UnattendStyles.axaml"/>
-  </UserControl.Styles>
-  <un:UnattendDiskView DataContext="{Binding Unattend}"/>
+  <StackPanel Spacing="6">
+    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
+      <TextBlock Classes="pv-section" Text="{t:Translate Partitioning and boot}"/>
+      <Border Grid.Column="1" Classes="pv-badge"><TextBlock Text="autounattend.xml"/></Border>
+    </Grid>
+
+    <vm:SettingsRow Icon="icon:hardware.storage" Header="{t:Translate Partitioning mode}" Description="{t:Translate Whether the script partitions alone or asks during setup}">
+      <StackPanel Orientation="Horizontal">
+        <ToggleButton Classes="pv-seg" Content="{t:Translate Ask}" IsChecked="{Binding Unattend.PartitionAsk}" MinWidth="110"/>
+        <ToggleButton Classes="pv-seg" Content="{t:Translate Automatic}" IsChecked="{Binding Unattend.PartitionAutomatic}" MinWidth="110"/>
+      </StackPanel>
+    </vm:SettingsRow>
+    <vm:SettingsRow Icon="icon:view.details-panel" Header="{t:Translate Layout and target disk}" Description="{t:Translate Modern UEFI default for internal disks}"
+                    IsVisible="{Binding Unattend.HasPartitionOptions}">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <ComboBox ItemsSource="{Binding Unattend.Layouts}" SelectedItem="{Binding Unattend.Layout}" Width="170"
+                  AutomationProperties.Name="{t:Translate Partition layout}"/>
+        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Unattend.UsesFixedDisk}">
+          <TextBlock Text="{t:Translate Disk}" VerticalAlignment="Center"/>
+          <NumericUpDown Value="{Binding Unattend.DiskIndex}" Minimum="0" Maximum="31" FormatString="0" Width="130"
+                         AutomationProperties.Name="{t:Translate Disk number}"/>
+        </StackPanel>
+      </StackPanel>
+    </vm:SettingsRow>
+    <vm:SettingsRow Icon="icon:status.shield" Header="{t:Translate Safety protections}" Description="{t:Translate Avoids formatting disks with data or the installation media}"
+                    IsVisible="{Binding Unattend.ShowsEmptyDiskGuard}">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <ToggleSwitch IsChecked="{Binding Unattend.RequireEmptyDisk}" OnContent="" OffContent="" MinWidth="0"
+                      AutomationProperties.Name="{t:Translate Only an empty disk}"/>
+        <TextBlock Text="{t:Translate Only an empty disk}" VerticalAlignment="Center"/>
+      </StackPanel>
+    </vm:SettingsRow>
+
+    <TextBlock Classes="pv-section" Text="{t:Translate Advanced options}" Margin="0,12,0,4"/>
+
+    <Expander Classes="pv-row">
+      <Expander.Header>
+        <vm:RowHeader Icon="icon:object.terminal" Title="{t:Translate Windows PE mode and partitions}" Subtitle="{Binding Unattend.PeSummary}"/>
+      </Expander.Header>
+      <StackPanel Spacing="10">
+        <ListBox Classes="un-segment" ItemsSource="{Binding Unattend.PeModes}" SelectedItem="{Binding Unattend.PeMode}"/>
+        <TextBlock Classes="un-hint" Text="{t:Translate Windows Setup asks where to install. No disk is changed without your confirmation.}" IsVisible="{Binding Unattend.IsInteractivePe}"/>
+        <TextBlock Classes="un-hint" Text="{t:Translate Windows Setup partitions and installs natively with zero CMD windows.}" IsVisible="{Binding Unattend.IsNativePe}"/>
+        <StackPanel Spacing="8" IsVisible="{Binding Unattend.IsCustomScript}">
+          <TextBlock Classes="un-hint" Text="{t:Translate This script replaces Windows Setup in PE and runs without safety checks.}"/>
+          <TextBox Text="{Binding Unattend.CustomPeScript}" AcceptsReturn="True" MinHeight="180" FontFamily="Consolas" PlaceholderText="@echo off"/>
+        </StackPanel>
+        <CheckBox Content="{t:Translate Ask which disk during installation}" IsChecked="{Binding Unattend.AskTargetDisk}" IsVisible="{Binding Unattend.IsGeneratedScript}"/>
+        <CheckBox Content="Compact OS" IsChecked="{Binding Unattend.CompactOs}" IsVisible="{Binding Unattend.HasPartitionOptions}"/>
+        <UniformGrid Columns="2" IsVisible="{Binding Unattend.IsGeneratedScript}">
+          <CheckBox Content="{t:Translate Disable 8.3 file names}" IsChecked="{Binding Unattend.Disable8Dot3}"/>
+          <CheckBox Content="{t:Translate Pause before partitioning}" IsChecked="{Binding Unattend.PauseBeforePartitioning}"/>
+          <CheckBox Content="{t:Translate Pause before restarting}" IsChecked="{Binding Unattend.PauseBeforeReboot}"/>
+        </UniformGrid>
+        <StackPanel Spacing="8" IsVisible="{Binding Unattend.HasPartitionOptions}">
+          <TextBlock Classes="pv-section" Text="{t:Translate Partitions}"/>
+          <UniformGrid Columns="2">
+            <StackPanel Classes="un-field">
+              <TextBlock Text="{t:Translate System (EFI) partition in MB}"/>
+              <NumericUpDown Value="{Binding Unattend.SystemPartitionMb}" Minimum="100" Maximum="4096" Increment="100" FormatString="0"/>
+            </StackPanel>
+            <StackPanel Classes="un-field">
+              <TextBlock Text="{t:Translate Recovery partition (WinRE) in MB}"/>
+              <NumericUpDown Value="{Binding Unattend.RecoveryPartitionMb}" Minimum="300" Maximum="20000" Increment="100" FormatString="0" IsEnabled="{Binding Unattend.RecoveryPartition}"/>
+            </StackPanel>
+          </UniformGrid>
+          <CheckBox Content="{t:Translate Create a recovery partition}" IsChecked="{Binding Unattend.RecoveryPartition}"/>
+        </StackPanel>
+      </StackPanel>
+    </Expander>
+
+    <Expander Classes="pv-row">
+      <Expander.Header>
+        <vm:RowHeader Icon="icon:action.filter" Title="{t:Translate Additional disk filters}" Subtitle="{Binding Unattend.DiskFilterSummary}"/>
+      </Expander.Header>
+      <StackPanel Spacing="10">
+        <TextBlock Classes="un-hint" Text="{t:Translate Available with the automatic script (.cmd).}" IsVisible="{Binding !Unattend.IsGeneratedScript}"/>
+        <StackPanel Spacing="10" IsVisible="{Binding Unattend.IsGeneratedScript}">
+          <UniformGrid Columns="2">
+            <CheckBox Content="{t:Translate Only SATA/NVMe/SCSI disks}" IsChecked="{Binding Unattend.OnlySataNvmeScsi}"/>
+            <CheckBox Content="{t:Translate Only internal (fixed) disks}" IsChecked="{Binding Unattend.OnlyFixedDisk}"/>
+          </UniformGrid>
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Own diskpart script (optional - replaces the layout above)}"/>
+            <TextBox Text="{Binding Unattend.CustomDiskpartScript}" AcceptsReturn="True" MinHeight="90" FontFamily="Consolas"/>
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </Expander>
+
+    <Expander Classes="pv-row">
+      <Expander.Header>
+        <vm:RowHeader Icon="icon:action.open-folder" Title="{t:Translate WinPE drivers and paging file}" Subtitle="{Binding Unattend.DriversPagingSummary}"/>
+      </Expander.Header>
+      <StackPanel Spacing="10">
+        <StackPanel Spacing="8" IsVisible="{Binding Unattend.CanConfigureDrivers}">
+          <TextBlock Classes="pv-section" Text="{t:Translate WinPE drivers (optional)}"/>
+          <TextBlock Classes="un-hint" Text="{t:Translate One folder per line (e.g. Intel VMD/IRST or VirtIO drivers).}"/>
+          <TextBox Text="{Binding Unattend.DriverPathsText}" AcceptsReturn="True" MinHeight="72" FontFamily="Consolas" PlaceholderText="D:\Drivers\IRST"/>
+        </StackPanel>
+        <TextBlock Classes="pv-section" Text="{t:Translate Paging file}"/>
+        <ListBox Classes="un-segment" ItemsSource="{Binding Unattend.PagingModes}" SelectedItem="{Binding Unattend.PagingMode}"/>
+        <UniformGrid Columns="2" IsVisible="{Binding Unattend.IsCustomPaging}">
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Initial size in MB}"/>
+            <NumericUpDown Value="{Binding Unattend.PagingInitialMb}" Minimum="16" Increment="512" FormatString="0"/>
+          </StackPanel>
+          <StackPanel Classes="un-field">
+            <TextBlock Text="{t:Translate Maximum size in MB}"/>
+            <NumericUpDown Value="{Binding Unattend.PagingMaximumMb}" Minimum="16" Increment="512" FormatString="0"/>
+          </StackPanel>
+        </UniformGrid>
+      </StackPanel>
+    </Expander>
+  </StackPanel>
 </UserControl>
