@@ -76,9 +76,10 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:OfficeAppChip">
             <Border BorderThickness="1" BorderBrush="{DynamicResource SettingsCardBorderBrush}" CornerRadius="6" Padding="12,4" Margin="0,0,8,8">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
-                <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsOn, Mode=OneWay}" Command="{Binding Toggle}" OnContent="" OffContent="" MinWidth="0"
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <Image Source="{Binding Icon}" Width="20" Height="20" Stretch="Uniform" VerticalAlignment="Center" IsVisible="{Binding HasIcon}"/>
+                <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center"/>
+                <ToggleSwitch Grid.Column="2" IsChecked="{Binding IsOn, Mode=OneWay}" Command="{Binding Toggle}" OnContent="" OffContent="" MinWidth="0"
                               AutomationProperties.Name="{Binding Name}"/>
               </Grid>
             </Border>

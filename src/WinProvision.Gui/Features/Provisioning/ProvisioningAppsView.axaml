@@ -27,7 +27,10 @@
               </ContextMenu>
             </Border.ContextMenu>
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-              <c:ProviderIcon ProviderId="{Binding ProviderIconId}" Width="24" Height="24" VerticalAlignment="Center"/>
+              <Panel Width="24" Height="24" VerticalAlignment="Center">
+                <c:ProviderIcon ProviderId="{Binding ProviderIconId}" Width="24" Height="24" IsVisible="{Binding !HasIcon}"/>
+                <Image Source="{Binding Icon}" Width="24" Height="24" Stretch="Uniform" IsVisible="{Binding HasIcon}"/>
+              </Panel>
               <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
                 <TextBlock Classes="pv-hint" Text="{Binding Detail}"/>

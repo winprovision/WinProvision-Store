@@ -1,5 +1,9 @@
 using System.Collections.ObjectModel;
+using Avalonia.Media.Imaging;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WinProvision.Gui.Features.Office;
+using WinProvision.Gui.Shared.Models;
 using WinProvision.Platform.Localization;
 using WinProvision.Providers.Provisioning.Office;
 using WinProvision.Providers.Provisioning.Profile;
@@ -7,7 +11,18 @@ using WinProvision.Providers.Provisioning.Profile;
 namespace WinProvision.Gui.Features.Provisioning;
 
 /// <summary>Aplicativo do Office na lista de chips; ligado, ele entra na instalação.</summary>
-public sealed record OfficeAppChip(string Name, bool IsOn, IRelayCommand Toggle);
+public sealed partial class OfficeAppChip(string name, bool isOn, IRelayCommand toggle) : ObservableObject
+{
+    public string Name { get; } = name;
+    public bool IsOn { get; } = isOn;
+    public IRelayCommand Toggle { get; } = toggle;
+
+    [ObservableProperty] private Bitmap? _icon;
+
+    public bool HasIcon => Icon is not null;
+
+    partial void OnIconChanged(Bitmap? value) => OnPropertyChanged(nameof(HasIcon));
+}
 
 /// <summary>
 /// BLOCO-314: seção <c>software.office</c> do schema v2. Uma fonte por vez: o <c>configuration.xml</c> guardado
@@ -295,7 +310,9 @@ public sealed partial class ProvisioningViewModel
         foreach (var app in OfficeChipApps)
         {
             var name = app;
-            OfficeApps.Add(new(name, !excluded.Contains(name, StringComparer.OrdinalIgnoreCase), new RelayCommand(() => ToggleOfficeApp(name))));
+            var chip = new OfficeAppChip(name, !excluded.Contains(name, StringComparer.OrdinalIgnoreCase), new RelayCommand(() => ToggleOfficeApp(name)));
+            OfficeApps.Add(chip);
+            _ = LoadOfficeAppIconAsync(chip, name);
         }
 
         foreach (var name in (ReadOnlySpan<string>)
@@ -305,6 +322,12 @@ public sealed partial class ProvisioningViewModel
                 nameof(OfficeArchitectureIndex), nameof(OfficeSummary),
             ])
             OnPropertyChanged(name);
+    }
+
+    private static async Task LoadOfficeAppIconAsync(OfficeAppChip chip, string app)
+    {
+        if (PackageIcons.Current is { } icons && OfficeViewModel.IconFile(app) is { } file)
+            chip.Icon = await icons.LoadFileAsync(file);
     }
 
     /// <summary>Lê um bundle (winget export ou .ubundle) e acrescenta os pacotes ao perfil.</summary>

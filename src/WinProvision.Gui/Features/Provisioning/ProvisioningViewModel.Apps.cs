@@ -1,6 +1,9 @@
 using System.Collections.ObjectModel;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WinProvision.Contracts.Packages;
+using WinProvision.Gui.Shared.Models;
 using WinProvision.Orchestration;
 using WinProvision.Platform.Localization;
 using WinProvision.Providers.Provisioning.Profile;
@@ -8,10 +11,24 @@ using WinProvision.Providers.Provisioning.Profile;
 namespace WinProvision.Gui.Features.Provisioning;
 
 /// <summary>Cartão de pacote do perfil; desligado, sai do <c>profile.json</c> mas continua na tela.</summary>
-public sealed record AppCard(
-    string Name, string Id, string Provider, string ProviderIconId, bool IsEnabled, IRelayCommand Toggle, IRelayCommand Remove)
+public sealed partial class AppCard(
+    string name, string id, string provider, string providerIconId, bool isEnabled, IRelayCommand toggle, IRelayCommand remove) : ObservableObject
 {
+    public string Name { get; } = name;
+    public string Id { get; } = id;
+    public string Provider { get; } = provider;
+    public string ProviderIconId { get; } = providerIconId;
+    public bool IsEnabled { get; } = isEnabled;
+    public IRelayCommand Toggle { get; } = toggle;
+    public IRelayCommand Remove { get; } = remove;
+
+    [ObservableProperty] private Bitmap? _icon;
+
+    public bool HasIcon => Icon is not null;
+
     public string Detail => $"{Id} · {Provider}";
+
+    partial void OnIconChanged(Bitmap? value) => OnPropertyChanged(nameof(HasIcon));
 }
 
 /// <summary>Aba 4: pacotes do perfil e atalhos dos módulos vinculados.</summary>
@@ -52,12 +69,22 @@ public sealed partial class ProvisioningViewModel
                 continue;
 
             var target = package;
-            Apps.Add(new(name, package.Id ?? "", label, icon, on,
-                new RelayCommand(() => TogglePackage(target)), new RelayCommand(() => RemovePackage(target))));
+            var card = new AppCard(name, package.Id ?? "", label, icon, on,
+                new RelayCommand(() => TogglePackage(target)), new RelayCommand(() => RemovePackage(target)));
+            Apps.Add(card);
+            _ = LoadAppIconAsync(card, package, icon);
         }
 
         OnPropertyChanged(nameof(SelectedCount));
         OnPropertyChanged(nameof(EnabledCount));
+    }
+
+    private static async Task LoadAppIconAsync(AppCard card, ProfilePackage package, string providerId)
+    {
+        if (PackageIcons.Current is not { } icons || string.IsNullOrWhiteSpace(package.Id))
+            return;
+        var row = new PackageRow(new PackageIdentity(providerId, package.Id, providerId), card.Name, "");
+        card.Icon = await icons.LoadAsync(row);
     }
 
     [RelayCommand]
