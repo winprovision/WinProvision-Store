@@ -32,7 +32,6 @@ public abstract partial class AbstractPackagesPage : UserControl,
 
     private readonly ContextMenu? _contextMenu;
     private readonly PageRecipe _recipe;
-    private readonly MenuFlyout _toolbarOverflowFlyout = new();
     private readonly SplineEasing _fluentEntranceEasing = new(0.1, 0.9, 0.2, 1.0);
     private static readonly TimeSpan FilterAnimationDuration = TimeSpan.FromMilliseconds(300);
     private double _savedFilterPaneWidth = 220;
@@ -260,48 +259,10 @@ public abstract partial class AbstractPackagesPage : UserControl,
 
     private void InitializeToolbarOverflow()
     {
-        Toolbar.ToolBar.OverflowControl = Toolbar.ToolbarOverflowButton;
+        Toolbar.ToolBar.OverflowControl = null;
 
-        Toolbar.ToolBar.Children.Remove(Toolbar.ToolbarOverflowButton);
         foreach (var entry in ViewModel.ToolbarEntries)
             Toolbar.ToolBar.Children.Add(entry.Control);
-        Toolbar.ToolBar.Children.Add(Toolbar.ToolbarOverflowButton);
-
-        _toolbarOverflowFlyout.Opening += (_, _) => PopulateToolbarOverflowFlyout();
-        Toolbar.ToolbarOverflowButton.Flyout = _toolbarOverflowFlyout;
-    }
-
-    private void PopulateToolbarOverflowFlyout()
-    {
-        var items = new List<Control>();
-        foreach (var control in Toolbar.ToolBar.OverflowedItems)
-        {
-            var entry = ViewModel.ToolbarEntries.FirstOrDefault(e => ReferenceEquals(e.Control, control));
-            if (entry is null) continue;
-
-            if (entry.Invoke is null && entry.InvokeAt is null)
-            {
-                if (items.Count > 0 && items[^1] is not Separator) items.Add(new Separator());
-                continue;
-            }
-
-            var item = new MenuItem
-            {
-                Header = entry.Label,
-                Icon = LoadMenuIcon(entry.IconName),
-                IsEnabled = control.IsEnabled,
-            };
-            if (entry.InvokeAt is { } invokeAt)
-                item.Click += (_, _) => Dispatcher.UIThread.Post(() => invokeAt(Toolbar.ToolbarOverflowButton));
-            else if (entry.Invoke is { } invoke)
-                item.Click += (_, _) => invoke();
-            items.Add(item);
-        }
-
-        while (items.Count > 0 && items[^1] is Separator) items.RemoveAt(items.Count - 1);
-
-        _toolbarOverflowFlyout.Items.Clear();
-        foreach (var item in items) _toolbarOverflowFlyout.Items.Add(item);
     }
 
     private void UpdateReloadButtonTooltip(Button reloadButton)
