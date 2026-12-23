@@ -207,6 +207,24 @@ public sealed class LocalUninstallerTests
 
     // ---- LocalUninstaller ----
 
+    [Theory]
+    [InlineData(3, true)] // some depois de o processo retornar
+    [InlineData(int.MaxValue, false)] // nunca some
+    public async Task SucceedsOnlyWhenTheEntryDisappears(int pollsStillRegistered, bool expected)
+    {
+        var polls = 0;
+        var uninstaller = new LocalUninstaller(
+            (_, _, _, _, _) => Task.FromResult(OperationResults.Ok(new ProcessRunResult(0, "", "", false))),
+            delay: (_, _) => Task.CompletedTask,
+            isRegistered: _ => polls++ < pollsStillRegistered);
+        var plan = new LocalUninstallPlan(LocalUninstallKind.Nsis, @"C:\App\uninstall.exe", ["/S"], RequiresElevation: false);
+
+        var result = await uninstaller.UninstallAsync(plan, @"ARP\User\X64\App", forceElevation: false);
+
+        Assert.Equal(expected, result.IsSuccess);
+    }
+
+
     [Fact]
     public async Task SteamUninstallReturnsOkImmediatelyWhenAlreadyUnregistered()
     {

@@ -18,6 +18,9 @@ public sealed class LocalUninstaller
     public static readonly TimeSpan DefaultSteamPollInterval = TimeSpan.FromSeconds(2);
     public static readonly TimeSpan DefaultSteamTimeout = TimeSpan.FromMinutes(15);
 
+    /// <summary>NSIS e InstallShield se copiam para %TEMP% e retornam antes de terminar.</summary>
+    public static readonly TimeSpan RemovalTimeout = TimeSpan.FromMinutes(2);
+
     private const string Stage = "local.uninstaller";
     private const int InstallerBusyWin32 = 1618;
     private const int UnknownProductWin32 = 1605;
@@ -27,6 +30,7 @@ public sealed class LocalUninstaller
     private readonly Func<string, IReadOnlyList<string>, Action<string>?, TimeSpan?, CancellationToken, Task<OperationResult<ProcessRunResult>>> _runProcess;
     private readonly IElevationService? _elevation;
     private readonly Func<string, bool> _isSteamRegistered;
+    private readonly Func<string, bool> _isRegistered;
     private readonly Action<string, IReadOnlyList<string>> _launchSteam;
     private readonly Func<CancellationToken, Task> _waitForInstaller;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
@@ -41,8 +45,10 @@ public sealed class LocalUninstaller
         Func<CancellationToken, Task>? waitForInstaller = null,
         Func<TimeSpan, CancellationToken, Task>? delay = null,
         TimeSpan? steamPollInterval = null,
-        TimeSpan? steamTimeout = null)
+        TimeSpan? steamTimeout = null,
+        Func<string, bool>? isRegistered = null)
     {
+        _isRegistered = isRegistered ?? (id => ArpRegistryReader.TryReadUninstallInfo(id) is not null);
         _runProcess = runProcess ?? throw new ArgumentNullException(nameof(runProcess));
         _elevation = elevation;
         _isSteamRegistered = isSteamRegistered ?? ArpRegistryReader.IsSteamAppRegistered;
@@ -122,8 +128,36 @@ public sealed class LocalUninstaller
                 continue;
             }
 
-            return MapExitCode(plan.Kind, exitCode, packageId);
+            var result = MapExitCode(plan.Kind, exitCode, packageId);
+            // Com reinicialização pendente a entrada pode só sumir depois dela.
+            return result.Status == OperationStatus.Success
+                ? await ConfirmRemovedAsync(packageId, result, progress, cancellationToken).ConfigureAwait(false)
+                : result;
         }
+    }
+
+    /// <summary>Código de saída 0 não basta: a desinstalação só vale quando a entrada some do registro.</summary>
+    private async Task<OperationResult> ConfirmRemovedAsync(
+        string packageId, OperationResult success, IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
+    {
+        for (var elapsed = TimeSpan.Zero; _isRegistered(packageId); elapsed += DefaultSteamPollInterval)
+        {
+            if (elapsed >= RemovalTimeout)
+                return OperationResult.Fail(OperationErrorCode.ProcessNonZeroExit,
+                    $"O desinstalador de '{packageId}' terminou, mas o programa continua registrado no Windows.");
+
+            progress?.Report(new OperationProgress(Stage, Message: "Aguardando o desinstalador terminar..."));
+            try
+            {
+                await _delay(DefaultSteamPollInterval, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return OperationResult.CancelledResult($"Desinstalação de '{packageId}' cancelada.");
+            }
+        }
+
+        return success;
     }
 
     private async Task<OperationResult> UninstallSteamAsync(
