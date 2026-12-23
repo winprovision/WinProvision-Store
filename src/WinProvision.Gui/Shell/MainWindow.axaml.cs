@@ -292,12 +292,97 @@ public partial class MainWindow : Window
 
     private void Window_KeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        var textInputFocused = FocusManager?.GetFocusedElement() is TextBox;
+        var action = GlobalShortcutRouter.Resolve(e.Key, e.KeyModifiers, textInputFocused, _modals.Count > 0);
+        if (action == GlobalShortcutAction.None)
+            return;
+
+        switch (action)
         {
-            GlobalSearchBox.Focus();
-            GlobalSearchBox.SelectAll();
-            e.Handled = true;
+            case GlobalShortcutAction.FocusSearch:
+                GlobalSearchBox.Focus();
+                GlobalSearchBox.SelectAll();
+                e.Handled = true;
+                break;
+
+            case GlobalShortcutAction.ReloadPage:
+                if (_activePageKey is not null
+                    && _pageHosts.TryGetValue(_activePageKey, out var reloadEntry)
+                    && reloadEntry.Page is AbstractPackagesPage reloadPage
+                    && !reloadPage.ViewModel.DisableReload)
+                {
+                    reloadPage.ViewModel.TriggerReload();
+                    e.Handled = true;
+                }
+                break;
+
+            case GlobalShortcutAction.NavigateBack:
+                if (DataContext is MainWindowViewModel { CanGoBack: true } backVm)
+                {
+                    backVm.NavigateBackCommand.Execute(null);
+                    e.Handled = true;
+                }
+                break;
+
+            case GlobalShortcutAction.OpenSettings:
+                if (DataContext is MainWindowViewModel settingsVm)
+                {
+                    settingsVm.Navigate(NavKeys.Settings);
+                    e.Handled = true;
+                }
+                break;
+
+            case GlobalShortcutAction.NavigateDiscover:
+                e.Handled = TryNavigate(NavKeys.Discover);
+                break;
+
+            case GlobalShortcutAction.NavigateUpdates:
+                e.Handled = TryNavigate(NavKeys.Updates);
+                break;
+
+            case GlobalShortcutAction.NavigateInstalled:
+                e.Handled = TryNavigate(NavKeys.Installed);
+                break;
+
+            case GlobalShortcutAction.NavigateBundles:
+                e.Handled = TryNavigate(NavKeys.Bundles);
+                break;
+
+            case GlobalShortcutAction.NavigateProvisioning:
+                e.Handled = TryNavigate(NavKeys.Provisioning);
+                break;
+
+            case GlobalShortcutAction.CloseOverlay:
+                if (DataContext is MainWindowViewModel overlayVm && overlayVm.IsNavExpanded)
+                {
+                    overlayVm.IsNavExpanded = false;
+                    e.Handled = true;
+                }
+                else if (_activePageKey is not null
+                    && _pageHosts.TryGetValue(_activePageKey, out var overlayEntry)
+                    && overlayEntry.Page is AbstractPackagesPage overlayPage
+                    && overlayPage.CanToggleDetailsPane
+                    && overlayPage.DetailsPane.IsVisible)
+                {
+                    overlayPage.ToggleDetailsPane();
+                    e.Handled = true;
+                }
+                break;
         }
+    }
+
+    private bool TryNavigate(string key)
+    {
+        if (DataContext is not MainWindowViewModel vm)
+            return false;
+
+        if (!vm.NavItems.Any(item => item.Key == key)
+            && !vm.FooterNavItems.Any(item => item.Key == key)
+            && !vm.MoreNavItems.Any(item => item.Key == key))
+            return false;
+
+        vm.Navigate(key);
+        return true;
     }
 
     private void FlyoutDismiss_PointerPressed(object? sender, PointerPressedEventArgs e)
