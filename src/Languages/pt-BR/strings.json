@@ -4577,5 +4577,12 @@
   "Shutdown the computer?": "Desligar o computador?",
   "Shutdown now": "Desligar agora",
   "All queued operations finished. The computer will shut down in {0} seconds.": "Todas as operações da fila terminaram. O computador será desligado em {0} segundos.",
-  "All queued operations finished. The computer will restart in {0} seconds.": "Todas as operações da fila terminaram. O computador será reiniciado em {0} segundos."
+  "All queued operations finished. The computer will restart in {0} seconds.": "Todas as operações da fila terminaram. O computador será reiniciado em {0} segundos.",
+  "Unexpected error": "Erro inesperado",
+  "WinProvision Store hit an unexpected error. The report below was sanitized to remove personal paths and tokens.": "O WinProvision Store encontrou um erro inesperado. O relatório abaixo foi sanitizado para remover caminhos pessoais e tokens.",
+  "Saved to: ": "Salvo em: ",
+  "Copy report": "Copiar relatório",
+  "Report on GitHub": "Relatar no GitHub",
+  "No release notes cached locally yet. Check for updates or open the releases page on GitHub.": "Ainda não há notas de lançamento salvas localmente. Verifique atualizações ou abra a página de versões no GitHub.",
+  "View releases on GitHub": "Ver versões no GitHub"
 }

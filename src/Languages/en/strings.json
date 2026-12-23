@@ -4577,5 +4577,12 @@
   "Shutdown the computer?": "Shutdown the computer?",
   "Shutdown now": "Shutdown now",
   "All queued operations finished. The computer will shut down in {0} seconds.": "All queued operations finished. The computer will shut down in {0} seconds.",
-  "All queued operations finished. The computer will restart in {0} seconds.": "All queued operations finished. The computer will restart in {0} seconds."
+  "All queued operations finished. The computer will restart in {0} seconds.": "All queued operations finished. The computer will restart in {0} seconds.",
+  "Unexpected error": "Unexpected error",
+  "WinProvision Store hit an unexpected error. The report below was sanitized to remove personal paths and tokens.": "WinProvision Store hit an unexpected error. The report below was sanitized to remove personal paths and tokens.",
+  "Saved to: ": "Saved to: ",
+  "Copy report": "Copy report",
+  "Report on GitHub": "Report on GitHub",
+  "No release notes cached locally yet. Check for updates or open the releases page on GitHub.": "No release notes cached locally yet. Check for updates or open the releases page on GitHub.",
+  "View releases on GitHub": "View releases on GitHub"
 }

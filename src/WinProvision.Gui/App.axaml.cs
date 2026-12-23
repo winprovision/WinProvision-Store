@@ -48,6 +48,8 @@ namespace WinProvision.Gui;
 
 public partial class App : Application
 {
+    private static int _crashDialogOpen;
+
     private MultiProviderOrchestrator? _orchestrator;
     private BackgroundHost? _background;
 
@@ -109,13 +111,45 @@ public partial class App : Application
             var orchestrator = services.Packages;
             _orchestrator = orchestrator;
             AppLog.Info($"WinProvision {typeof(App).Assembly.GetName().Version} iniciado");
-            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            Dispatcher.UIThread.UnhandledException += (_, args) =>
             {
-                if (e.ExceptionObject is Exception ex)
-                    AppLog.Error(ex, "unhandled");
+                var version = typeof(App).Assembly.GetName().Version?.ToString(3);
+                string report;
+                string? savedPath;
+                try
+                {
+                    report = CrashReportWriter.FormatReport(args.Exception, "Dispatcher.UIThread", version);
+                    savedPath = CrashReportWriter.TryWrite(CrashReportWriter.DefaultLogsDirectory, args.Exception, "Dispatcher.UIThread", version);
+                    AppLog.Error(args.Exception, "ui");
+                }
+                catch
+                {
+                    return;
+                }
+
+                if (desktop.MainWindow is not { IsVisible: true } window)
+                    return;
+
+                if (Interlocked.Exchange(ref _crashDialogOpen, 1) != 0)
+                    return;
+
+                args.Handled = true;
+                Dispatcher.UIThread.Post(async () =>
+                {
+                    try
+                    {
+                        await CrashReportDialog.ShowAsync(window, report, savedPath);
+                    }
+                    catch
+                    {
+                        // Evita loop infinito se o próprio diálogo falhar.
+                    }
+                    finally
+                    {
+                        Interlocked.Exchange(ref _crashDialogOpen, 0);
+                    }
+                });
             };
-            TaskScheduler.UnobservedTaskException += (_, e) => AppLog.Error(e.Exception, "unobserved-task");
-            Dispatcher.UIThread.UnhandledException += (_, e) => AppLog.Error(e.Exception, "ui");
             orchestrator.IsProviderEnabled = id => !ManagerPreferencesStore.Get(id).Disabled;
             var internet = new WinProvision.Core.Network.InternetConnectivity();
             orchestrator.WaitForInternet = async token =>

@@ -1,6 +1,7 @@
 // Entrada inspirada em UniGetUI.Avalonia.Program — Copyright (c) 2025 Martí Climent — MIT License.
 // Reescrita mínima (sem CLI/TUI/IPC do UniGetUI). Ver THIRD-PARTY-NOTICES.md (BLOCO-31).
 using Avalonia;
+using WinProvision.Core.Diagnostics;
 using WinProvision.Gui.Shell;
 
 namespace WinProvision.Gui;
@@ -26,7 +27,44 @@ internal static class Program
             Instance = instance;
         }
 
+        RegisterGlobalExceptionHandlers();
+
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
+
+    private static void RegisterGlobalExceptionHandlers()
+    {
+        var version = typeof(Program).Assembly.GetName().Version?.ToString(3);
+
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            if (e.ExceptionObject is not Exception ex)
+                return;
+
+            try
+            {
+                CrashReportWriter.TryWrite(CrashReportWriter.DefaultLogsDirectory, ex, "AppDomain", version);
+                AppLog.Error(ex, "crash");
+            }
+            catch
+            {
+                // Nunca mascarar o crash original.
+            }
+        };
+
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            try
+            {
+                AppLog.Error(LogSanitizer.Sanitize($"Unobserved task exception: {e.Exception}"), "crash");
+                CrashReportWriter.TryWrite(CrashReportWriter.DefaultLogsDirectory, e.Exception, "TaskScheduler", version);
+                e.SetObserved();
+            }
+            catch
+            {
+                // Nunca mascarar a exceção original.
+            }
+        };
     }
 
     // Configuração do Avalonia, também usada pelo designer visual.

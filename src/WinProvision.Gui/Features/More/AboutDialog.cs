@@ -3,6 +3,8 @@
 // Como no original: janela com abas "Sobre" e Localizer.T("Third-party licenses"); aviso de isenção, versão e links úteis.
 // Colaboradores e tradutores não se aplicam (sem traduções comunitárias nesta etapa).
 using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -59,6 +61,7 @@ public static class AboutDialog
                 Items =
                 {
                     new TabItem { Header = Localizer.T("About"), Content = AboutTab() },
+                    new TabItem { Header = Localizer.T("Release notes"), Content = ReleaseNotesTab() },
                     new TabItem { Header = Localizer.T("Third-party licenses"), Content = LicensesTab() },
                 },
             };
@@ -93,6 +96,60 @@ public static class AboutDialog
         panel.Children.Add(Link(Localizer.T("Report a problem or suggest a feature"), Repository + "/issues/new/choose"));
         panel.Children.Add(Link(Localizer.T("WinProvision Store repository"), Repository));
         return Scroll(panel);
+    }
+
+    private static Control ReleaseNotesTab()
+    {
+        var panel = new StackPanel { Spacing = 8, Margin = new Thickness(16, 8) };
+        panel.Children.Add(Heading(Localizer.T("Release notes")));
+
+        var cached = ReadCachedReleaseNotes();
+        if (cached is not null)
+        {
+            panel.Children.Add(new SelectableTextBlock
+            {
+                Text = cached.Version,
+                FontSize = 15,
+                FontWeight = FontWeight.SemiBold,
+            });
+            panel.Children.Add(new SelectableTextBlock
+            {
+                Text = cached.Notes,
+                FontSize = 14,
+                TextWrapping = TextWrapping.Wrap,
+            });
+        }
+        else
+        {
+            panel.Children.Add(Body(Localizer.T("No release notes cached locally yet. Check for updates or open the releases page on GitHub.")));
+        }
+
+        panel.Children.Add(Link(Localizer.T("View releases on GitHub"), Repository + "/releases"));
+        return Scroll(panel);
+    }
+
+    private static CachedReleaseNotesDocument? ReadCachedReleaseNotes()
+    {
+        try
+        {
+            var path = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "WinProvision",
+                "update-cache.json");
+            if (!File.Exists(path))
+                return null;
+
+            using var stream = File.OpenRead(path);
+            var doc = JsonSerializer.Deserialize(stream, AboutUpdateCacheJsonContext.Default.CachedReleaseNotesDocument);
+            if (doc is null || string.IsNullOrWhiteSpace(doc.Version) || string.IsNullOrWhiteSpace(doc.Notes))
+                return null;
+
+            return doc;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
     }
 
     private static Control LicensesTab()
@@ -233,3 +290,11 @@ public static class AboutDialog
         }
     }
 }
+
+internal sealed record CachedReleaseNotesDocument(string? Version, string? Notes);
+
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    PropertyNameCaseInsensitive = true)]
+[JsonSerializable(typeof(CachedReleaseNotesDocument))]
+internal sealed partial class AboutUpdateCacheJsonContext : JsonSerializerContext;
