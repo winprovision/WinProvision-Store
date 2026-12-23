@@ -26,6 +26,9 @@
 .PARAMETER MaxRamMB
     Limite do pico de Working Set, em MB. Padrão: 25.
 
+.PARAMETER MaxDoctorRamMB
+    Limite próprio do `doctor`, que consulta todos os motores e confere o hash das ferramentas. Padrão: 35.
+
 .PARAMETER MaxStartupMs
     Limite do tempo médio de startup, em milissegundos. Padrão: 500.
 
@@ -42,6 +45,8 @@ param(
     [int] $Runs = 10,
     [ValidateRange(1, 1024)]
     [int] $MaxRamMB = 25,
+    [ValidateRange(1, 1024)]
+    [int] $MaxDoctorRamMB = 35,
     [ValidateRange(1, 60000)]
     [int] $MaxStartupMs = 500,
     [string] $JsonOut
@@ -156,26 +161,27 @@ function Measure-Command-Set {
 }
 
 $checks = @(
-    @{ Name = 'help';   Args = @('--help');            Accepted = @(0) },
-    @{ Name = 'doctor'; Args = @('doctor', '--json');  Accepted = @(0, 1) }
+    @{ Name = 'help';   Args = @('--help');            Accepted = @(0); RamMB = $MaxRamMB },
+    @{ Name = 'doctor'; Args = @('doctor', '--json');  Accepted = @(0, 1); RamMB = $MaxDoctorRamMB }
 )
 
 $results = foreach ($check in $checks) {
-    Measure-Command-Set -Name $check.Name -Arguments $check.Args -AcceptedExitCodes $check.Accepted
+    Measure-Command-Set -Name $check.Name -Arguments $check.Args -AcceptedExitCodes $check.Accepted |
+        Add-Member -NotePropertyName MaxRamMB -NotePropertyValue $check.RamMB -PassThru
 }
 
 $failures = New-Object System.Collections.Generic.List[string]
 foreach ($r in $results) {
     if ($r.InvalidExits -gt 0) { $failures.Add("$($r.Command): $($r.InvalidExits) execução(ões) com código de saída inesperado ($($r.ExitCodes -join ', ')).") }
     if ($r.StartupAvgMs -gt $MaxStartupMs) { $failures.Add("$($r.Command): startup médio $($r.StartupAvgMs) ms acima de $MaxStartupMs ms.") }
-    if ($r.PeakRamMB -gt $MaxRamMB) { $failures.Add("$($r.Command): pico de RAM $($r.PeakRamMB) MB acima de $MaxRamMB MB.") }
+    if ($r.PeakRamMB -gt $r.MaxRamMB) { $failures.Add("$($r.Command): pico de RAM $($r.PeakRamMB) MB acima de $($r.MaxRamMB) MB.") }
     if ($r.OrphanFiles.Count -gt 0) { $failures.Add("$($r.Command): $($r.OrphanFiles.Count) arquivo(s) órfão(s) criado(s) em disco.") }
 }
 
 $report = [pscustomobject]@{
     Executable   = $Exe
     Runs         = $Runs
-    Limits       = [pscustomobject]@{ MaxRamMB = $MaxRamMB; MaxStartupMs = $MaxStartupMs }
+    Limits       = [pscustomobject]@{ MaxRamMB = $MaxRamMB; MaxDoctorRamMB = $MaxDoctorRamMB; MaxStartupMs = $MaxStartupMs }
     Results      = $results
     Passed       = ($failures.Count -eq 0)
     Failures     = $failures.ToArray()
@@ -192,7 +198,7 @@ if ($JsonOut) {
 }
 
 if ($report.Passed) {
-    Write-Host "Footprint APROVADO (RAM <= $MaxRamMB MB, startup <= $MaxStartupMs ms, sem arquivos órfãos)."
+    Write-Host "Footprint APROVADO (RAM <= $MaxRamMB MB, doctor <= $MaxDoctorRamMB MB, startup <= $MaxStartupMs ms, sem arquivos órfãos)."
     exit 0
 }
 
