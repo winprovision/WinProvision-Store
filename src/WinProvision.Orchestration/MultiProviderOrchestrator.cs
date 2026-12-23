@@ -101,7 +101,7 @@ public sealed class MultiProviderOrchestrator : IDisposable
             cancellationToken);
 
     /// <summary>Ordem de relevância da busca; provedores fora da lista vêm depois.</summary>
-    private static readonly string[] SearchPriority = [ProviderIds.WinGet, ProviderIds.MicrosoftStore, ProviderIds.Chocolatey, ProviderIds.PowerShell7, ProviderIds.WindowsPowerShell];
+    private static readonly string[] SearchPriority = PackageDeduplication.PriorityOrder;
 
     /// <summary>
     /// Busca um provedor por vez, na ordem de relevância, cada um com o próprio timeout. Entrega o resultado de cada
@@ -133,26 +133,32 @@ public sealed class MultiProviderOrchestrator : IDisposable
         }
     }
 
-    /// <summary>Lista os pacotes instalados de todos os provedores, sem duplicatas.</summary>
-    public Task<AggregatedResult<InstalledPackage>> GetInstalledAsync(
+    /// <summary>Lista os pacotes instalados de todos os provedores, com deduplicação por prioridade (WinGet &gt; Microsoft Store).</summary>
+    public async Task<AggregatedResult<InstalledPackage>> GetInstalledAsync(
         TimeSpan? providerTimeout = null,
-        CancellationToken cancellationToken = default) =>
-        FanOutAsync<InstalledPackage>(
+        CancellationToken cancellationToken = default)
+    {
+        var result = await FanOutAsync<InstalledPackage>(
             (provider, token) => provider.GetInstalledAsync(token),
             package => package.Identity,
             providerTimeout ?? DefaultProviderTimeout,
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
+        return new AggregatedResult<InstalledPackage>(PackageDeduplication.DeduplicateInstalled(result.Items), result.Failures);
+    }
 
-    /// <summary>Lista as atualizações disponíveis de todos os provedores.</summary>
-    public Task<AggregatedResult<InstalledPackage>> GetUpgradesAsync(
+    /// <summary>Lista as atualizações disponíveis de todos os provedores, com deduplicação por prioridade (WinGet &gt; Microsoft Store).</summary>
+    public async Task<AggregatedResult<InstalledPackage>> GetUpgradesAsync(
         TimeSpan? providerTimeout = null,
         bool includeUnknown = false,
-        CancellationToken cancellationToken = default) =>
-        FanOutAsync<InstalledPackage>(
+        CancellationToken cancellationToken = default)
+    {
+        var result = await FanOutAsync<InstalledPackage>(
             (provider, token) => provider.GetUpgradesAsync(includeUnknown, token),
             package => package.Identity,
             providerTimeout ?? DefaultProviderTimeout,
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
+        return new AggregatedResult<InstalledPackage>(PackageDeduplication.DeduplicateInstalled(result.Items), result.Failures);
+    }
 
     /// <summary>
     /// Metadados completos de um pacote (<see cref="PackageDetails"/>), roteados ao provedor que o identifica.
@@ -470,7 +476,10 @@ public sealed class MultiProviderOrchestrator : IDisposable
         TimeSpan timeout,
         CancellationToken cancellationToken)
     {
-        var providerIds = _registry.ProviderIds.Where(id => IsProviderEnabled?.Invoke(id) != false).ToList();
+        var providerIds = _registry.ProviderIds
+            .Where(id => IsProviderEnabled?.Invoke(id) != false)
+            .OrderBy(PackageDeduplication.GetProviderRank)
+            .ToList();
         var outcomes = await Task.WhenAll(
             providerIds.Select(id => QueryProviderAsync(id, call, timeout, cancellationToken))).ConfigureAwait(false);
 
