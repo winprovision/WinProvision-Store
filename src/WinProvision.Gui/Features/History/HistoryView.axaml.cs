@@ -47,7 +47,7 @@ public partial class HistoryView : UserControl
 
     private void HistoryTabs_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (HistoryTabs.SelectedIndex == 1)
+        if (sender is TabControl { SelectedIndex: 1 })
             Model?.EnsureProvisioningRunsLoaded();
     }
 
