@@ -35,11 +35,14 @@ public static class AboutDialog
         ("Avalonia.Controls.DataGrid (12.1.2)", "MIT — AvaloniaUI", "https://github.com/AvaloniaUI/Avalonia.Controls.DataGrid"),
         ("CommunityToolkit.Mvvm (8.4.2)", "MIT — .NET Foundation / Microsoft", "https://github.com/CommunityToolkit/dotnet"),
         ("YamlDotNet (18.1.2)", "MIT — Antoine Aubry e colaboradores", "https://github.com/aaubry/YamlDotNet"),
+        ("Microsoft.WindowsPackageManager.ComInterop (1.29.380)", "MIT — Microsoft Corporation", "https://github.com/microsoft/winget-cli"),
+        ("Microsoft.Windows.CsWinRT (2.3.1)", "MIT — Microsoft Corporation", "https://github.com/microsoft/CsWinRT"),
         ("Microsoft.Windows.CsWin32 (0.3.183, build-time)", "MIT — Microsoft Corporation", "https://github.com/microsoft/CsWin32"),
 
         // Ferramentas isoladas em Tools/
         ("gsudo (WinProvision Elevator 2.6.1.2)", "MIT — Gerardo Grignoli / WinProvision", "https://github.com/winprovision-services/gsudo"),
         ("winget-interop (Microsoft.WinGet.Client 1.29.380)", "MIT — Microsoft Corporation", "https://www.powershellgallery.com/packages/Microsoft.WinGet.Client/1.29.380"),
+        ("winget-com (Microsoft.WindowsPackageManager.InProcCom 1.29.380)", "MIT — Microsoft Corporation", "https://www.nuget.org/packages/Microsoft.WindowsPackageManager.InProcCom/1.29.380"),
         ("pinget (0.15.0)", "MIT — Devolutions", "https://github.com/Devolutions/pinget"),
         ("aria2 (1.37.0)", "GPL-2.0-or-later — aria2", "https://github.com/aria2/aria2/releases/tag/release-1.37.0"),
         ("7-Zip Extra / 7zr (24.09)", "LGPL-2.1+ / BSD — Igor Pavlov", "https://www.7-zip.org/"),

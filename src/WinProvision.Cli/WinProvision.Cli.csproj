@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled>
+    <MicrosoftManagementDeployment-FactoryLinkage>none</MicrosoftManagementDeployment-FactoryLinkage>
     <AssemblyName>winprovision</AssemblyName>
     <RootNamespace>WinProvision.Cli</RootNamespace>
     <OutputType>Exe</OutputType>

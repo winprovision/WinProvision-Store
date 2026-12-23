@@ -178,11 +178,17 @@ Gerenciadas centralmente em `Directory.Packages.props` (exceto pacotes exclusivo
 Cada utilitário de terceiro reside exclusivamente em `Tools/<NomeDaFerramenta>/` com seu próprio arquivo `LICENSE` / `LICENSE.txt` e manifesto `tool.json` (contendo versão, URL oficial e hash SHA-256):
 
 - **`Tools/gsudo/`** — `WinProvision Elevator.exe` v`2.6.1.2`, fork `https://github.com/winprovision-services/gsudo` baseado no upstream `gerardog/gsudo` v2.6.1 (Gerardo Grignoli), **MIT License**. SHA-256 `806c1160adcc50f168dd9037880a593d12aace9601206368368b8288689238e0` declarado em `Tools/gsudo/tool.json` (BLOCO-15), conferido contra o binário.
+- **`Tools/winget-com/`** — `Microsoft.Management.Deployment.InProc.dll` e `WindowsPackageManager.dll` (`Microsoft.WindowsPackageManager.InProcCom` `1.29.380`), **MIT License**. Origem: https://www.nuget.org/packages/Microsoft.WindowsPackageManager.InProcCom/1.29.380. Avisos em `Tools/winget-com/NOTICE.txt`.
 - **`Tools/winget-interop/`** — `winrtact.dll` (`Microsoft.WinGet.Client` `1.29.380`), **MIT License**. Origem: https://www.powershellgallery.com/packages/Microsoft.WinGet.Client/1.29.380. Avisos de terceiros incorporados pela Microsoft registrados em `Tools/winget-interop/NOTICE.txt`.
 - **`Tools/pinget/`** — `Devolutions/pinget` v0.15.0 (`pinget.exe` x64 e ARM64, assets oficiais `pinget-windows-x64.zip` e `pinget-windows-arm64.zip`), **MIT License**. `LICENSE.txt` original e SHA-256 registrados pelo `scripts/Sync-Tools.ps1` (BLOCO-15).
 - **`Tools/aria2/`** — `aria2c.exe` 1.37.0 (`aria2/aria2`, release https://github.com/aria2/aria2/releases/tag/release-1.37.0, asset oficial `aria2-1.37.0-win-64bit-build1.zip`), **GPL-2.0-or-later**. `LICENSE.txt` (GPL-2.0 integral) e SHA-256 registrados em BLOCO-15.
   - *Nota de Conformidade MIT + GPLv2*: O `aria2c.exe` NUNCA é linkado estática ou dinamicamente ao código do WinProvision. É distribuído sem modificações em subpasta isolada como *mera agregação* e invocado exclusivamente fora de processo (CLI / stdio / JSON-RPC), acompanhado da licença GPL-2.0 integral e referência oficial ao código-fonte da versão exata em `Tools/aria2/tool.json`.
 - **`Tools/7zip-extra/`** — `7zr.exe` `24.09` (Igor Pavlov / 7-Zip Extra), **Domínio Público / BSD / LGPL-2.1+** (executável standalone não modificado invocado fora de processo). Origem: https://www.7-zip.org/download.html; binário baixado de `https://www.7-zip.org/a/7zr.exe`; licença `license.txt` oficial registrada em `Tools/7zip-extra/LICENSE.txt` (BLOCO-15).
+
+## BLOCO-381 a 386 — API COM do WinGet
+
+- Pacotes NuGet `Microsoft.WindowsPackageManager.ComInterop` `1.29.380` e `Microsoft.Windows.CsWinRT` `2.3.1` (**MIT**, Microsoft Corporation).
+- Ativação COM e consultas no modelo do UniGetUI (**MIT**, Copyright (c) Martí Climent) e do winget-cli (**MIT**, Copyright (c) Microsoft Corporation).
 
 ## BLOCO-42 e BLOCO-43 — Pacotes Instalados e Coleções de Pacotes (UniGetUI)
 

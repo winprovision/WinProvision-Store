@@ -1,5 +1,6 @@
 // Inicialização inspirada em UniGetUI.Avalonia.App — Copyright (c) 2025 Martí Climent — MIT License.
 // Reescrita mínima (sem serviços do UniGetUI.Core). Ver THIRD-PARTY-NOTICES.md (BLOCO-31).
+using WinProvision.Providers.WinGet.ComInstaller;
 using System.Text;
 using System.Diagnostics;
 using WinProvision.Providers.Provisioning.Profile;
@@ -104,7 +105,10 @@ public partial class App : Application
             var appOnScreen = true;
             var services = GuiComposition.Create(
                 AppContext.BaseDirectory, () => ManagerPreferencesStore.Get(ProviderIds.WinGet).UsePinget,
-                isAppOnScreen: () => Volatile.Read(ref appOnScreen), decorateBackup: BundlesService.AttachSavedOptions);
+                isAppOnScreen: () => Volatile.Read(ref appOnScreen), decorateBackup: BundlesService.AttachSavedOptions,
+                preferCom: () => ManagerPreferencesStore.Get(ProviderIds.WinGet).ComApi is { } com
+                    ? com != "Disabled"
+                    : WinGetComPolicy.IsEnabled());
             // Idioma de exibição (AppSettings.DisplayLanguage) antes de montar as telas. Lido fora da thread de UI para não bloquear.
             var displayLanguage = Task.Run(async () => (await services.Settings.LoadAsync()).Value?.DisplayLanguage).GetAwaiter().GetResult();
             Localizer.Initialize(string.IsNullOrWhiteSpace(displayLanguage) ? Localizer.DefaultLocale : displayLanguage);

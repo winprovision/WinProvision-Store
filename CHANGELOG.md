@@ -8,6 +8,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Adicionado
 
+- **API COM do WinGet**: no modo Padrão, consultas e operações usam a API COM e recorrem ao WinGet CLI em caso de falha; pacotes que exigem administrador são instalados por um processo elevado pelo WinProvision Elevator. Pode ser desativada em Gerenciadores → WinGet.
+
 - **Governança e templates do repositório**: `CHANGELOG.md`, `SECURITY.md`, `PRIVACY.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `.github/CODEOWNERS`, `.github/dependabot.yml`, `.github/PULL_REQUEST_TEMPLATE.md` e formulários de issues em `.github/ISSUE_TEMPLATE/`.
 
 ## [2.0.0] — Em preparação

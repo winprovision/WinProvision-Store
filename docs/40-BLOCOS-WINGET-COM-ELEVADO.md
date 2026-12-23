@@ -1,6 +1,17 @@
 # BLOCOS 381–386 — Instalação pela API COM do WinGet em processo elevado
 
-Status: **planejado, não implementado**.
+Status: **implementado (BLOCOS 382–385); validação em VM pendente (BLOCO-386).**
+
+Mudanças em relação ao plano abaixo:
+
+- O escopo cresceu para paridade com o UniGetUI e o app antigo: a API COM também atende busca, instalados e
+  atualizações (`WinGet.ComCatalog`), e operações sem elevação, no próprio processo.
+- Modo **Padrão** (Gerenciadores → WinGet → API COM do WinGet): API COM primeiro, WinGet CLI em caso de falha.
+  `Desativado` usa só a CLI. A CLI também obedece a `WINPROVISION_WINGET_COM=disabled`; ela não lê a escolha da tela.
+- Com `pinget` ou executável personalizado, a COM não é usada (regra do UniGetUI).
+- Detalhes, versões, fontes e download continuam pela CLI do WinGet.
+- Verificado: consultas reais em NativeAOT sem elevação. **Não verificado:** instalar, atualizar e desinstalar pela
+  COM, o worker elevado com UAC, `SYSTEM` e ARM64.
 
 ## Objetivo
 

@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
+    <CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled>
+    <MicrosoftManagementDeployment-FactoryLinkage>none</MicrosoftManagementDeployment-FactoryLinkage>
         <AssemblyName>WinProvision.Gui</AssemblyName>
         <RootNamespace>WinProvision.Gui</RootNamespace>
         <OutputType>WinExe</OutputType>

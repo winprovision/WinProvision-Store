@@ -13,6 +13,8 @@ public static class ToolPins
         ["gsudo/win-x64"] = "806c1160adcc50f168dd9037880a593d12aace9601206368368b8288689238e0",
         ["pinget/win-x64"] = "f447c31d2dd0f326d2e086649a50124e697eae37c52effe377c15d71b9c365af",
         ["pinget/win-arm64"] = "374e8064f1ab8c3b3331952e49cfd717067c38661636360f600e7a52f6085d1c",
+        ["winget-com/win-x64"] = "5ab84530dc02019e06c6e482c61ceca3eea87c90cb0962b8a42a0e4c55b08fa3",
+        ["winget-com/win-arm64"] = "6491dadf6d4b259dab328485e9981974067f1b07a8524afbb770a6fab168e724",
         ["winget-interop/win-x64"] = "e25048cd0cce68f9d9bc50410ffab104992ce7b6a79b7a3f4e3e78aaeb0657e7",
         ["winget-interop/win-arm64"] = "d814b74ca12345205e87dcdb9e0c2f2140223c087d9d9cbc9fb6176d931f6e22"
     };

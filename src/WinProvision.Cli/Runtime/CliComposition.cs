@@ -1,3 +1,7 @@
+using WinProvision.Providers.WinGet.ComCatalog;
+using WinProvision.Providers.WinGet.ComInstaller;
+using WinProvision.Providers.WinGet.Interop.Com;
+using WinProvision.Contracts.Execution;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Diagnostics;
@@ -68,6 +72,15 @@ namespace WinProvision.Cli.Runtime;
 /// </summary>
 public static class CliComposition
 {
+    /// <summary>Verbo interno: executa uma operação COM no processo elevado pelo WinProvision Elevator (BLOCO-384).</summary>
+    public static Task<int> RunWinGetComWorkerAsync(string appDirectory, IReadOnlyList<string> arguments, TextWriter output)
+    {
+        var environment = new ExecutionEnvironment();
+        var tools = new ToolRegistry(Path.Combine(appDirectory, "Tools"), pins: ToolPins.Official);
+        bool IsElevated() => environment.GetCurrent().Privilege != PrivilegeLevel.StandardUser;
+        return ElevatedComWorker.RunAsync(arguments, new WinGetComEngine(new WinGetComFactory(tools, IsElevated)), IsElevated(), output);
+    }
+
     public static CliServices Create(string appDirectory, string executablePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(appDirectory);
@@ -106,6 +119,12 @@ public static class CliComposition
         var winGetFiles = new SystemWinGetFileProbe();
         var winGetClient = new WinGetClient(logHub.Manager(LogSources.WinGet, processRunner), tools, winGetFiles);
         var elevation = elevationModule.Elevation;
+        // API COM do WinGet (BLOCO-383/385): primeira tentativa; a CLI fica de reserva.
+        bool IsElevated() => environment.GetCurrent().Privilege != PrivilegeLevel.StandardUser;
+        var comFactory = new WinGetComFactory(tools, IsElevated);
+        var comInstaller = new WinGetComInstaller(new WinGetComEngine(comFactory), elevation,
+            logHub.Manager(LogSources.WinGet, processRunner), IsElevated,
+            () => Path.Combine(appDirectory, "winprovision.exe") is var worker && File.Exists(worker) ? worker : null);
         var winGet = new Lazy<WinGetOrchestrator>(() => new WinGetOrchestrator(
             winGetClient,
             new WinGetBootstrap(
@@ -121,7 +140,7 @@ public static class CliComposition
             new WinGetCatalog(winGetClient),
             new WinGetInventory(winGetClient, new ArpRegistryReader()),
             new WinGetInstaller(winGetClient, elevation: elevation),
-            environment) { CustomExecutable = ct => managerPaths.GetCustomPathAsync("winget", ct), DownloadPolicy = new SettingsInstallerDownloadPolicy(settings) });
+            environment) { ComCatalog = new WinGetComCatalog(comFactory), ComInstaller = comInstaller, PreferCom = WinGetComPolicy.IsEnabled, CustomExecutable = ct => managerPaths.GetCustomPathAsync("winget", ct), DownloadPolicy = new SettingsInstallerDownloadPolicy(settings) });
 
         // Microsoft Store
         var storeFiles = new SystemStoreFileProbe();

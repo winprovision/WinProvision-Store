@@ -11,6 +11,9 @@ using WinProvision.Providers.WinGet.Catalog;
 using WinProvision.Providers.WinGet.Installer;
 using WinProvision.Providers.WinGet.Interop;
 using WinProvision.Providers.WinGet.Inventory;
+using WinProvision.Core.Diagnostics;
+using WinProvision.Providers.WinGet.ComCatalog;
+using WinProvision.Providers.WinGet.ComInstaller;
 
 namespace WinProvision.Providers.WinGet.Orchestrator;
 
@@ -78,6 +81,15 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
     /// <summary>Esquema de nome dos instaladores baixados (Operações de pacotes); nulo mantém o nome do WinGet.</summary>
     public IInstallerDownloadPolicy? DownloadPolicy { get; set; }
 
+    /// <summary>Consultas pela API COM; nulo usa só a linha de comando.</summary>
+    public IWinGetComCatalog? ComCatalog { get; set; }
+
+    /// <summary>Operações pela API COM; nulo usa só a linha de comando.</summary>
+    public IWinGetComInstaller? ComInstaller { get; set; }
+
+    /// <summary>Preferência "API COM do WinGet"; nulo conta como ligada (modo Padrão: COM e, se falhar, CLI).</summary>
+    public Func<bool>? PreferCom { get; set; }
+
     public async Task<ManagerExecutableInfo> GetManagerInfoAsync(CancellationToken cancellationToken = default)
     {
         var executable = await ResolveExecutableAsync(cancellationToken).ConfigureAwait(false);
@@ -102,14 +114,28 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         string query,
         int limit = 25,
         CancellationToken cancellationToken = default) =>
-        _catalog.SearchAsync(query, limit, cancellationToken);
+        SearchCoreAsync(query, limit, cancellationToken);
+
+    private async Task<OperationResult<IReadOnlyList<PackageSearchResult>>> SearchCoreAsync(
+        string query, int limit, CancellationToken cancellationToken)
+    {
+        var term = query?.Trim() ?? string.Empty;
+        // Entradas inválidas seguem para o especialista da CLI, que devolve o erro padronizado.
+        if (term.Length > 0 && !term.StartsWith('-') && limit is >= 1 and <= WinGetCatalog.MaxSearchLimit
+            && await QueryComAsync(com => com.SearchAsync(term, limit, cancellationToken), cancellationToken).ConfigureAwait(false) is { } found)
+            return OperationResults.Ok(found);
+
+        return await _catalog.SearchAsync(term, limit, cancellationToken).ConfigureAwait(false);
+    }
 
     public async Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetInstalledAsync(CancellationToken cancellationToken = default)
     {
         if (InstalledSnapshot.TryGet(out var cached) && cached is not null)
             return OperationResults.Ok(cached);
 
-        var listing = await _inventory.ListInstalledAsync(cancellationToken).ConfigureAwait(false);
+        var listing = await QueryComAsync(com => com.ListInstalledAsync(cancellationToken), cancellationToken).ConfigureAwait(false) is { } fromCom
+            ? OperationResults.Ok(fromCom)
+            : await _inventory.ListInstalledAsync(cancellationToken).ConfigureAwait(false);
         if (listing.Value is { } installed)
             InstalledSnapshot.Store(installed);
 
@@ -124,7 +150,9 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         bool includeUnknown = false,
         CancellationToken cancellationToken = default)
     {
-        var listing = await _inventory.ListUpgradesAsync(includeUnknown, cancellationToken).ConfigureAwait(false);
+        var listing = await QueryComAsync(com => com.ListUpgradesAsync(includeUnknown, cancellationToken), cancellationToken).ConfigureAwait(false) is { } fromCom
+            ? OperationResults.Ok(await WithoutPinnedAsync(fromCom, cancellationToken).ConfigureAwait(false))
+            : await _inventory.ListUpgradesAsync(includeUnknown, cancellationToken).ConfigureAwait(false);
         if (listing.Value is not { Count: > 0 } upgrades)
             return listing;
 
@@ -343,6 +371,8 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
             return OperationResult.Ok($"'{request.Identity.PackageId}' já está instalado.");
 
         var scoped = request with { Scope = ResolveScope(request.Scope) };
+        if (await TryComAsync(ComAction.Install, scoped, progress, cancellationToken).ConfigureAwait(false) is { } com)
+            return Complete(com);
         return Complete(await _installer.InstallAsync(scoped, executable.Value, progress, cancellationToken).ConfigureAwait(false));
     }
 
@@ -363,6 +393,8 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         var scoped = request with { Scope = PackageScope.Default };
         if (await IsMachineWideAsync(request.Identity, cancellationToken).ConfigureAwait(false))
             scoped = scoped with { RunElevated = true };
+        if (await TryComAsync(ComAction.Upgrade, scoped, progress, cancellationToken).ConfigureAwait(false) is { } com)
+            return Complete(com);
         return Complete(await _installer.UpgradeAsync(scoped, executable.Value, progress, cancellationToken).ConfigureAwait(false));
     }
 
@@ -382,6 +414,8 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         var scoped = request with { Scope = ResolveScope(request.Scope) };
         if (scoped.Scope == PackageScope.Default && await IsMachineWideAsync(request.Identity, cancellationToken).ConfigureAwait(false))
             scoped = scoped with { RunElevated = true };
+        if (await TryComUninstallAsync(scoped, progress, cancellationToken).ConfigureAwait(false) is { } com)
+            return Complete(com);
         return Complete(await _installer.UninstallAsync(scoped, executable.Value, progress, cancellationToken).ConfigureAwait(false));
     }
 
@@ -440,6 +474,96 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         var name = installed.Value?.FirstOrDefault(package =>
             string.Equals(package.Identity.PackageId, identity.PackageId, StringComparison.OrdinalIgnoreCase))?.Name;
         return _inventory.IsMachineWide(identity.PackageId, name);
+    }
+
+    // Uma falha de ativação vale por um tempo: não repete o custo da COM a cada consulta.
+    private static readonly TimeSpan ComQueryCooldown = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan ComQueryTimeout = TimeSpan.FromSeconds(90);
+    private long _comBlockedUntil;
+
+    /// <summary>COM ligada, sem pinget escolhido e sem executável personalizado (mesma regra do UniGetUI).</summary>
+    private async Task<bool> IsComSelectedAsync(CancellationToken cancellationToken) =>
+        PreferCom?.Invoke() != false
+        && PreferPinget?.Invoke() != true
+        && (CustomExecutable is null || await CustomExecutable(cancellationToken).ConfigureAwait(false) is null);
+
+    /// <summary>Nulo manda o chamador usar a linha de comando.</summary>
+    private async Task<IReadOnlyList<T>?> QueryComAsync<T>(Func<IWinGetComCatalog, Task<IReadOnlyList<T>>> query,
+        CancellationToken cancellationToken)
+    {
+        if (ComCatalog is not { } com || Environment.TickCount64 < Interlocked.Read(ref _comBlockedUntil)
+            || !await IsComSelectedAsync(cancellationToken).ConfigureAwait(false))
+            return null;
+
+        try
+        {
+            return await query(com).WaitAsync(ComQueryTimeout, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Qualquer falha da COM cai na CLI: é a segunda tentativa do modo Padrão.
+            Interlocked.Exchange(ref _comBlockedUntil, Environment.TickCount64 + (long)ComQueryCooldown.TotalMilliseconds);
+            AppLog.Warn($"API COM do WinGet indisponível; usando a CLI. {ex.GetType().Name}: {ex.Message}");
+            return null;
+        }
+    }
+
+    // A API COM não conhece os pins do usuário, que o "winget upgrade" respeita.
+    private async Task<IReadOnlyList<InstalledPackage>> WithoutPinnedAsync(
+        IReadOnlyList<InstalledPackage> upgrades, CancellationToken cancellationToken)
+    {
+        if (upgrades.Count == 0)
+            return upgrades;
+
+        var pins = await _inventory.ListPinsAsync(cancellationToken).ConfigureAwait(false);
+        if (pins.Value is not { Count: > 0 } pinned)
+            return upgrades;
+
+        var ids = pinned.Select(pin => pin.PackageId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return upgrades.Where(package => !ids.Contains(package.Identity.PackageId)).ToList();
+    }
+
+    private Task<OperationResult?> TryComAsync(ComAction action, InstallRequest request,
+        IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
+    {
+        // Só a CLI cumpre argumentos próprios, ignorar hash, pré-lançamento e arquitetura escolhida.
+        if (!string.IsNullOrWhiteSpace(request.CustomArguments) || request.ExtraArguments.Count > 0
+            || request.SkipHashCheck || request.PreRelease || request.Architecture is not null)
+            return Task.FromResult<OperationResult?>(null);
+
+        return ExecuteComAsync(request.Identity,
+            new ComOperationRequest(action, request.Identity.PackageId, request.Version, request.Scope, request.Silent,
+                request.Force, string.IsNullOrWhiteSpace(request.InstallLocation) ? null : request.InstallLocation),
+            request.RunElevated || request.Scope == PackageScope.Machine, progress, cancellationToken);
+    }
+
+    private Task<OperationResult?> TryComUninstallAsync(UninstallRequest request,
+        IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
+    {
+        if (request.ExtraArguments.Count > 0 || request.RemoveData || request.Version is not null)
+            return Task.FromResult<OperationResult?>(null);
+
+        return ExecuteComAsync(request.Identity,
+            new ComOperationRequest(ComAction.Uninstall, request.Identity.PackageId, Scope: request.Scope, Silent: request.Silent),
+            request.RunElevated || request.Scope == PackageScope.Machine, progress, cancellationToken);
+    }
+
+    private async Task<OperationResult?> ExecuteComAsync(PackageIdentity identity, ComOperationRequest request,
+        bool needsElevation, IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
+    {
+        // Ids de ARP/MSIX e outras fontes (msstore) continuam na CLI.
+        if (ComInstaller is not { } com || !request.IsValid()
+            || (identity.Source is { Length: > 0 } source && !source.Equals("winget", StringComparison.OrdinalIgnoreCase))
+            || !await IsComSelectedAsync(cancellationToken).ConfigureAwait(false))
+            return null;
+
+        var outcome = await com.ExecuteAsync(request, needsElevation, progress, cancellationToken).ConfigureAwait(false);
+        if (!outcome.CanFallback)
+            return outcome.Result;
+
+        AppLog.Warn($"{outcome.Result.Message} Tentando pela CLI do WinGet.");
+        progress?.Report(new OperationProgress("winget.com", Message: "API COM indisponível; usando a CLI do WinGet..."));
+        return null;
     }
 
     private OperationResult Complete(OperationResult result)

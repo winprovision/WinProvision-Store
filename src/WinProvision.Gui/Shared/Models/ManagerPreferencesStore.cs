@@ -17,6 +17,9 @@ public sealed record ManagerPreferences
     /// <summary>Só para o WinGet: usar o <c>pinget.exe</c> nas operações.</summary>
     public bool UsePinget { get; set; }
 
+    /// <summary>Só para o WinGet: "API COM do WinGet" (<c>Enabled</c>, <c>Disabled</c> ou nulo para o padrão).</summary>
+    public string? ComApi { get; set; }
+
     /// <summary>Opções usadas nos pacotes deste gerenciador que não têm opções próprias.</summary>
     public InstallOptions? InstallDefaults { get; set; }
 }

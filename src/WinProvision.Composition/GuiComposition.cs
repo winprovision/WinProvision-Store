@@ -1,3 +1,7 @@
+using WinProvision.Providers.WinGet.ComCatalog;
+using WinProvision.Providers.WinGet.ComInstaller;
+using WinProvision.Providers.WinGet.Interop.Com;
+using WinProvision.Contracts.Execution;
 using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Auth;
 using WinProvision.Contracts.Gist;
@@ -117,7 +121,7 @@ public sealed record GuiServices(
 public static class GuiComposition
 {
     public static GuiServices Create(string appDirectory, Func<bool>? preferPinget = null, Func<bool>? isAppOnScreen = null,
-        Func<PackageBundle, PackageBundle>? decorateBackup = null)
+        Func<PackageBundle, PackageBundle>? decorateBackup = null, Func<bool>? preferCom = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(appDirectory);
 
@@ -144,6 +148,12 @@ public static class GuiComposition
         // WinGet
         var winGetFiles = new SystemWinGetFileProbe();
         var winGetClient = new WinGetClient(logHub.Manager(LogSources.WinGet, processRunner), tools, winGetFiles);
+        // API COM do WinGet (BLOCO-383/385): primeira tentativa; a CLI fica de reserva.
+        bool IsElevated() => environment.GetCurrent().Privilege != PrivilegeLevel.StandardUser;
+        var comFactory = new WinGetComFactory(tools, IsElevated);
+        var comInstaller = new WinGetComInstaller(new WinGetComEngine(comFactory), elevation,
+            logHub.Manager(LogSources.WinGet, processRunner), IsElevated,
+            () => Path.Combine(appDirectory, "winprovision.exe") is var worker && File.Exists(worker) ? worker : null);
         var winGet = new Lazy<WinGetOrchestrator>(() => new WinGetOrchestrator(
             winGetClient,
             new WinGetBootstrap(
@@ -159,7 +169,7 @@ public static class GuiComposition
             new WinGetCatalog(winGetClient),
             new WinGetInventory(winGetClient, new ArpRegistryReader()),
             new WinGetInstaller(winGetClient, elevation: elevation),
-            environment) { PreferPinget = preferPinget, CustomExecutable = ct => managerPaths.GetCustomPathAsync("winget", ct), DownloadPolicy = new SettingsInstallerDownloadPolicy(settings) });
+            environment) { ComCatalog = new WinGetComCatalog(comFactory), ComInstaller = comInstaller, PreferCom = preferCom, PreferPinget = preferPinget, CustomExecutable = ct => managerPaths.GetCustomPathAsync("winget", ct), DownloadPolicy = new SettingsInstallerDownloadPolicy(settings) });
 
         // Microsoft Store
         var storeFiles = new SystemStoreFileProbe();

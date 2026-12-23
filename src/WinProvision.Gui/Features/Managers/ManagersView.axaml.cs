@@ -371,7 +371,26 @@ public partial class ManagersView : UserControl
             model.NotifyManagersChanged();
         };
         panel.Children.Add(tool);
-        panel.Children.Add(new ComboCard { Text = Localizer.T("WinGet COM API"), UnavailableValue = Localizer.T("Default") });
+        // Mesmas três opções do UniGetUI. Padrão: API COM primeiro e WinGet CLI em caso de falha.
+        string?[] policies = [null, "Enabled", "Disabled"];
+        string[] labels = [Localizer.T("Default"), Localizer.T("Enabled"), Localizer.T("Disabled")];
+        var comApi = new ComboCard
+        {
+            Text = Localizer.T("WinGet COM API"),
+            ItemsSource = labels,
+            SelectedItem = labels[Math.Max(0, Array.IndexOf(policies, ManagerPreferencesStore.Get(row.ProviderId).ComApi))],
+        };
+        comApi.PropertyChanged += async (_, e) =>
+        {
+            if (e.Property != ComboCard.SelectedItemProperty)
+                return;
+
+            var index = Array.IndexOf(labels, comApi.SelectedItem as string);
+            ManagerPreferencesStore.Update(row.ProviderId, p => p with { ComApi = policies[Math.Max(0, index)] });
+            await model.RefreshAsync();
+            model.NotifyManagersChanged();
+        };
+        panel.Children.Add(comApi);
         panel.Children.Add(new ButtonCard
         {
             Text = Localizer.T("Reset WinGet (may help if no package is listed)"),
