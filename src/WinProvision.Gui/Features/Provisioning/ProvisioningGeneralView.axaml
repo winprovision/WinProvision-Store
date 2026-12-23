@@ -140,18 +140,27 @@
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="4">
             <TextBlock Classes="pv-hint" Text="{t:Translate Color scheme (optional)}"/>
+            <ComboBox ItemsSource="{Binding TerminalSchemeOptions}" SelectedIndex="{Binding TerminalSchemePresetIndex}"
+                      HorizontalAlignment="Stretch" AutomationProperties.Name="{t:Translate Color scheme (optional)}"/>
             <TextBox Text="{Binding TerminalColorScheme}" PlaceholderText="One Half Dark"
+                     IsVisible="{Binding IsCustomTerminalScheme}"
                      AutomationProperties.Name="{t:Translate Color scheme (optional)}"/>
           </StackPanel>
           <StackPanel Grid.Row="1" Spacing="4">
             <TextBlock Classes="pv-hint" Text="{t:Translate Font (optional)}"/>
+            <ComboBox ItemsSource="{Binding TerminalFontOptions}" SelectedIndex="{Binding TerminalFontPresetIndex}"
+                      HorizontalAlignment="Stretch" AutomationProperties.Name="{t:Translate Font (optional)}"/>
             <TextBox Text="{Binding TerminalFontFace}" PlaceholderText="Cascadia Mono"
+                     IsVisible="{Binding IsCustomTerminalFont}"
                      AutomationProperties.Name="{t:Translate Font (optional)}"/>
           </StackPanel>
           <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
             <TextBlock Classes="pv-hint" Text="{t:Translate Font size (optional)}"/>
+            <ComboBox ItemsSource="{Binding TerminalFontSizeOptions}" SelectedIndex="{Binding TerminalFontSizePresetIndex}"
+                      HorizontalAlignment="Stretch" AutomationProperties.Name="{t:Translate Font size (optional)}"/>
             <NumericUpDown Value="{Binding TerminalFontSize}" Minimum="8" Maximum="32" Increment="1" FormatString="0"
                            ShowButtonSpinner="False" HorizontalAlignment="Stretch" PlaceholderText="12"
+                           IsVisible="{Binding IsCustomTerminalFontSize}"
                            AutomationProperties.Name="{t:Translate Font size (optional)}"/>
           </StackPanel>
         </Grid>

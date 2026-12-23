@@ -16,11 +16,20 @@ public sealed partial class ProvisioningViewModel
     private const int CustomTerminalIndex = 5;
     private static readonly string[] TerminalPresets = ["PowerShell", "WindowsPowerShell", "Cmd", "Wsl"];
 
+    private static readonly string[] TerminalColorSchemePresets =
+        ["Campbell", "Campbell Powershell", "One Half Dark", "One Half Light", "Solarized Dark", "Solarized Light", "Tango Dark", "Tango Light", "Vintage"];
+    private static readonly string[] TerminalFontPresets =
+        ["Cascadia Mono", "Cascadia Code", "Consolas", "JetBrains Mono", "Fira Code", "MesloLGS NF"];
+    private static readonly int[] TerminalFontSizePresets = [10, 11, 12, 13, 14, 16, 18];
+
     private int _terminalIndex;
     private string _terminalCustom = "";
     private string _terminalScheme = "";
     private string _terminalFont = "";
     private decimal? _terminalFontSize;
+    private bool _customTerminalScheme;
+    private bool _customTerminalFont;
+    private bool _customTerminalFontSize;
 
     [ObservableProperty] private string _newVariableName = "";
     [ObservableProperty] private string _newVariableValue = "";
@@ -58,6 +67,102 @@ public sealed partial class ProvisioningViewModel
         get => _terminalCustom;
         set => EditTerminal(ref _terminalCustom, value ?? "", nameof(TerminalCustomProfile));
     }
+
+    public IReadOnlyList<string> TerminalSchemeOptions { get; } =
+        [Localizer.T("Keep current"), .. TerminalColorSchemePresets, Localizer.T("Custom")];
+
+    public IReadOnlyList<string> TerminalFontOptions { get; } =
+        [Localizer.T("Keep current"), .. TerminalFontPresets, Localizer.T("Custom")];
+
+    public IReadOnlyList<string> TerminalFontSizeOptions { get; } =
+        [Localizer.T("Keep current"), .. TerminalFontSizePresets.Select(s => s.ToString(System.Globalization.CultureInfo.InvariantCulture)), Localizer.T("Custom")];
+
+    public int TerminalSchemePresetIndex
+    {
+        get
+        {
+            if (_customTerminalScheme)
+                return TerminalSchemeOptions.Count - 1;
+            if (string.IsNullOrWhiteSpace(_terminalScheme))
+                return 0;
+            var match = Array.FindIndex(TerminalColorSchemePresets, s => s.Equals(_terminalScheme, StringComparison.OrdinalIgnoreCase));
+            return match >= 0 ? match + 1 : TerminalSchemeOptions.Count - 1;
+        }
+        set
+        {
+            if (value < 0 || value >= TerminalSchemeOptions.Count)
+                return;
+            var customIndex = TerminalSchemeOptions.Count - 1;
+            _customTerminalScheme = value == customIndex;
+            if (value == 0)
+                TerminalColorScheme = "";
+            else if (!_customTerminalScheme)
+                TerminalColorScheme = TerminalColorSchemePresets[value - 1];
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsCustomTerminalScheme));
+        }
+    }
+
+    public bool IsCustomTerminalScheme => _customTerminalScheme ||
+        (!string.IsNullOrWhiteSpace(_terminalScheme) && !TerminalColorSchemePresets.Contains(_terminalScheme, StringComparer.OrdinalIgnoreCase));
+
+    public int TerminalFontPresetIndex
+    {
+        get
+        {
+            if (_customTerminalFont)
+                return TerminalFontOptions.Count - 1;
+            if (string.IsNullOrWhiteSpace(_terminalFont))
+                return 0;
+            var match = Array.FindIndex(TerminalFontPresets, f => f.Equals(_terminalFont, StringComparison.OrdinalIgnoreCase));
+            return match >= 0 ? match + 1 : TerminalFontOptions.Count - 1;
+        }
+        set
+        {
+            if (value < 0 || value >= TerminalFontOptions.Count)
+                return;
+            var customIndex = TerminalFontOptions.Count - 1;
+            _customTerminalFont = value == customIndex;
+            if (value == 0)
+                TerminalFontFace = "";
+            else if (!_customTerminalFont)
+                TerminalFontFace = TerminalFontPresets[value - 1];
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsCustomTerminalFont));
+        }
+    }
+
+    public bool IsCustomTerminalFont => _customTerminalFont ||
+        (!string.IsNullOrWhiteSpace(_terminalFont) && !TerminalFontPresets.Contains(_terminalFont, StringComparer.OrdinalIgnoreCase));
+
+    public int TerminalFontSizePresetIndex
+    {
+        get
+        {
+            if (_customTerminalFontSize)
+                return TerminalFontSizeOptions.Count - 1;
+            if (_terminalFontSize is not { } size)
+                return 0;
+            var match = Array.IndexOf(TerminalFontSizePresets, (int)size);
+            return match >= 0 ? match + 1 : TerminalFontSizeOptions.Count - 1;
+        }
+        set
+        {
+            if (value < 0 || value >= TerminalFontSizeOptions.Count)
+                return;
+            var customIndex = TerminalFontSizeOptions.Count - 1;
+            _customTerminalFontSize = value == customIndex;
+            if (value == 0)
+                TerminalFontSize = null;
+            else if (!_customTerminalFontSize)
+                TerminalFontSize = TerminalFontSizePresets[value - 1];
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsCustomTerminalFontSize));
+        }
+    }
+
+    public bool IsCustomTerminalFontSize => _customTerminalFontSize ||
+        (_terminalFontSize is { } size && !TerminalFontSizePresets.Contains((int)size));
 
     public string TerminalColorScheme
     {
@@ -250,6 +355,9 @@ public sealed partial class ProvisioningViewModel
         _terminalScheme = terminal?.ColorScheme ?? "";
         _terminalFont = terminal?.FontFace ?? "";
         _terminalFontSize = terminal?.FontSize;
+        _customTerminalScheme = !string.IsNullOrWhiteSpace(_terminalScheme) && !TerminalColorSchemePresets.Contains(_terminalScheme, StringComparer.OrdinalIgnoreCase);
+        _customTerminalFont = !string.IsNullOrWhiteSpace(_terminalFont) && !TerminalFontPresets.Contains(_terminalFont, StringComparer.OrdinalIgnoreCase);
+        _customTerminalFontSize = _terminalFontSize is { } sz && !TerminalFontSizePresets.Contains((int)sz);
 
         NewVariableName = NewVariableValue = NewExtension = NewProgId = NewDrivePath = "";
         VariableWarning = AssociationWarning = DriveWarning = "";
@@ -259,6 +367,9 @@ public sealed partial class ProvisioningViewModel
             [
                 nameof(TerminalProfileIndex), nameof(IsCustomTerminalProfile), nameof(TerminalCustomProfile),
                 nameof(TerminalColorScheme), nameof(TerminalFontFace), nameof(TerminalFontSize),
+                nameof(TerminalSchemePresetIndex), nameof(IsCustomTerminalScheme),
+                nameof(TerminalFontPresetIndex), nameof(IsCustomTerminalFont),
+                nameof(TerminalFontSizePresetIndex), nameof(IsCustomTerminalFontSize),
             ])
             OnPropertyChanged(name);
     }
