@@ -66,8 +66,8 @@ public sealed class SchedulerService(
         if (!loaded.IsSuccess || loaded.Value is null)
             return OperationResult.Fail(loaded.ErrorCode, loaded.Message ?? "agendamento indisponível.");
 
-        // Semanal sem dias ou disparo por evento: nada a registrar, só retirar o que houver.
-        var registered = schedule.NeverRuns || schedule.IsEventBased
+        // Semanal sem dias ou disparo por evento: nada a registrar, só retirar o que houver (salvo a tarefa sob demanda).
+        var registered = schedule.NeverRuns || (schedule.IsEventBased && !ScheduledTaskDefinition.IsOnDemand(kind, schedule))
             ? await RemoveIfPresentAsync(kind, cancellationToken).ConfigureAwait(false)
             : await registrar.RegisterAsync(ScheduledTaskDefinition.Build(kind, schedule, executablePath, _clock.GetLocalNow()),
                 kind, cancellationToken).ConfigureAwait(false);
@@ -141,7 +141,12 @@ public sealed class SchedulerService(
             if (kind == MaintenanceTaskKind.CheckUpdates && result.IsSuccess
                 && entries.Value?.Any(e => e is { Kind: MaintenanceTaskKind.AutoUpdatePackages, Enabled: true, Frequency: ScheduleFrequency.AfterEveryUpdateCheck }) == true)
             {
-                await RunAsync(MaintenanceTaskKind.AutoUpdatePackages, background, cancellationToken).ConfigureAwait(false);
+                // Em segundo plano a instalação vai para a tarefa elevada. Sem ela (opção ativada em versão anterior,
+                // ou início recusado), instala neste processo, como antes.
+                var started = background
+                    && (await registrar.StartAsync(MaintenanceTaskKind.AutoUpdatePackages, cancellationToken).ConfigureAwait(false)).IsSuccess;
+                if (!started)
+                    await RunAsync(MaintenanceTaskKind.AutoUpdatePackages, background, cancellationToken).ConfigureAwait(false);
             }
 
             return result;
