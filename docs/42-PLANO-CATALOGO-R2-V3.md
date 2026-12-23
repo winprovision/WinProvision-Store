@@ -9,8 +9,9 @@ Blocos de execução: [43-BLOCOS-CATALOGO-R2-V3.md](43-BLOCOS-CATALOGO-R2-V3.md)
 | --- | --- |
 | Escopo da 1ª entrega | Detalhes, download e instalação silenciosa no `SetupComplete` e `FirstLogon`. No uso normal o WinGet segue principal |
 | Formato | Redesenho (v3), sem obrigação de compatibilidade com o v2 |
-| Pipeline | Somente Rust (`winprovision-catalog/rust`) |
-| Execução | GitHub Actions em repositório público. R2 serve, GitHub só gera |
+| Pipeline | Somente Rust, em **repositório novo e exclusivo** (`manifest-sync`) |
+| Execução | GitHub Actions no repositório novo, público. R2 serve, GitHub só gera |
+| Discrição | O repositório novo não revela a CDN nem o produto |
 | Organização | A da pasta `v3/` atual, parecida com o `winget-pkgs` |
 | Arquivos | JSON de busca e JSON do produto no modelo do v2 (`app.<sha8>.json`) |
 | Sincronização | Periódica e incremental, pelo `git diff` do `winget-pkgs` |
@@ -181,8 +182,22 @@ válido e a próxima execução parte do mesmo commit.
 
 - **R2/Cloudflare** (ação do dono): regra de cache para os JSON de `v3/winget/` (não são cacheados por padrão),
   limite por IP com folga para várias máquinas atrás do mesmo endereço, `r2.dev` desativado, alerta de uso.
-- **Repositório público** (ação do dono): só depois de varrer todo o histórico atrás de segredos. Workflows que
-  publicam não rodam em PR nem em fork; chaves ficam nos secrets.
+- **Repositório novo** (`manifest-sync`): começa sem histórico, recebendo só o código Rust necessário. O
+  `winprovision-catalog` continua privado e não é alterado. Nasce privado; o dono torna público após revisar.
+  Workflows que publicam não rodam em PR nem em fork.
+
+### 5.1 Discrição do repositório público
+
+- **Fora do código, dos testes, dos documentos e do histórico:** domínio da CDN, nome do bucket, ID da conta,
+  endpoint, nome do produto e nome do app. Fixtures usam `example.invalid`.
+- **Nos secrets do GitHub:** `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
+  `R2_PREFIX` (o `v3`) e `SIGNING_KEY`.
+- **O pipeline não usa o domínio público:** lê e grava pela API S3, com chaves relativas, inclusive o índice de ícones.
+- **Logs são públicos:** só contagens e IDs de pacotes; nunca URL, bucket, endpoint ou corpo de erro da API.
+  Sem artefatos de build com o catálogo ou o estado.
+- **Nomes neutros** no repositório, README, workflow e `User-Agent`.
+- **Limite:** isso só dificulta. O endereço continua visível no app e no tráfego de rede; a proteção contra abuso é
+  o limite por IP e o cache na Cloudflare.
 - **Workflow:** `timeout-minutes`, `concurrency`, sem repetição automática, modo `dry_run` padrão no disparo manual.
 - **Coleta:** arquivo do catálogo (lista do item 3) sem referência é apagado depois de 7 dias. Ícones nunca.
 - **Reserva:** o mesmo binário Rust roda no PC do dono.

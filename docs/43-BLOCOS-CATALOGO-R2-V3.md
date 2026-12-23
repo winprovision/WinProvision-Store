@@ -7,7 +7,7 @@ e **subagentes Helium**. Revisão final: Claude Code.
 
 | Sigla | Caminho | Branch |
 | --- | --- | --- |
-| **CAT** | `C:\Users\Gabriel\Documents\WinProvision_Store\winprovision-catalog` | `feat/catalog-v3` |
+| **CAT** | `C:\Users\Gabriel\Documents\WinProvision_Store\manifest-sync` (**novo**) | `main` |
 | **APP** | `C:\Users\Gabriel\Documents\WinProvision_Store\WinProvision.Next` | `feat/catalog-v3`, criada a partir da branch que contém este documento |
 
 ## 2. Regras do orquestrador
@@ -23,6 +23,10 @@ e **subagentes Helium**. Revisão final: Claude Code.
 8. Ambiguidade no doc 42: registrar em `docs/44-PENDENCIAS-CATALOGO-V3.md` e perguntar ao dono. Não inventar.
 9. Parâmetros silenciosos padrão e códigos de saída vêm do código do `microsoft/winget-cli` (MIT), nunca de memória.
    Registrar a origem em `THIRD-PARTY-NOTICES.md`.
+
+10. **CAT é um repositório novo**: criar com `git init` e, no GitHub, **privado**. Copiar de `winprovision-catalog/rust`
+    só o código necessário, sem histórico; o repositório antigo é somente leitura.
+11. **Discrição (doc 42, seção 5.1)** vale para todo arquivo e mensagem de commit do CAT. Docs 42 e 43 não vão para lá.
 
 ## 3. Ondas
 
@@ -40,7 +44,7 @@ e **subagentes Helium**. Revisão final: Claude Code.
 Esquemas JSON de `root`, busca, produto, versão, estado, override e curado em `schemas/v3/`. Fixtures pequenas e reais
 (MSI, Inno, NSIS, EXE sem parâmetro, ZIP aninhado, portátil, MSIX, com dependência). Par de chaves **de teste**.
 As mesmas fixtures são copiadas para os testes do APP.
-**Aceite:** fixtures válidas passam e inválidas falham na validação.
+**Aceite:** fixtures válidas passam e inválidas falham na validação; nenhuma cita a CDN ou o produto.
 
 ### BLOCO-405 — Geração v3 em Rust (CAT)
 Ler `winget-pkgs` (singleton e multi-arquivo), aplicar herança raiz → instalador, escolher idiomas, ordenar
@@ -59,12 +63,12 @@ escrita, sincronização por `git diff` (seção 3.6), coleta após 7 dias restr
 `v3/index.json`; teste com repositório git de exemplo (pacote novo, alterado e removido) em que a sincronização
 incremental dá o mesmo resultado da geração completa.
 
-### BLOCO-408 — Workflow e limpeza (CAT)
-`sync-v3.yml` (agendado a cada 6 h, `timeout-minutes`, `concurrency`, `dry_run` padrão no manual, sem gatilho de
-PR/fork para publicar). Agendamento entregue **desativado**. README atualizado. Varredura de segredos no histórico
-inteiro, com relatório. Remover, em commit separado, o código morto de v2: Python, `worker/`, D1 e REST (já
-excluídos na Cloudflare). Se algo gerar os ícones ou o `v3/index.json` atuais, preservar e registrar em pendências.
-**Aceite:** relatório de segredos entregue; `actionlint` limpo.
+### BLOCO-408 — Workflow e discrição (CAT)
+`sync.yml` (agendado a cada 6 h, `timeout-minutes`, `concurrency`, `dry_run` padrão no manual, sem gatilho de
+PR/fork para publicar), entregue **desativado**. README neutro. Configuração só por secrets. Verificação no CI que
+falha se domínio, bucket ou nome do produto aparecerem (a lista de termos vem de um secret, não do repositório).
+Varredura de todo o histórico novo, com relatório.
+**Aceite:** relatório sem ocorrências; `actionlint` limpo; log de um `dry_run` sem URL nem nome de bucket.
 
 ### BLOCO-409 — Leitura confiável do catálogo (APP)
 Novo módulo `WinProvisionCatalog.Catalog`: root, assinatura, anti-retrocesso, busca, produto, versão, SHA-256 de
@@ -100,8 +104,8 @@ o dono, em `docs/44`.
 ## 5. Portões do dono (fora do Antigravity)
 
 1. Revisão do Claude Code aprovada.
-2. Gerar a chave de produção; privada no secret `SIGNING_KEY_V3`, pública no app.
-3. Revisar o relatório de segredos e tornar o repositório público.
+2. Gerar a chave de produção; privada no secret `SIGNING_KEY`, pública no app.
+3. Cadastrar os secrets, revisar o relatório e tornar o `manifest-sync` público.
 4. Regras de cache e limite na Cloudflare.
 5. Primeira publicação (`dry_run`, depois real, se possível pelo PC).
 6. Teste em VM e só então ativar o agendamento.
