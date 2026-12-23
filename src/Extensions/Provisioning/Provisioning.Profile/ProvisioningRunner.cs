@@ -21,7 +21,8 @@ public sealed class ProvisioningRunner(
     AdvancedFeaturesApplier advanced,
     ProvisioningLog? log = null,
     IDesktopShell? desktop = null,
-    IProfileOfficeApplier? office = null)
+    IProfileOfficeApplier? office = null,
+    ProvisioningCheckpointStore? checkpoints = null)
 {
     private readonly ProvisioningLog _log = log ?? ProvisioningLog.Default;
 
@@ -35,6 +36,7 @@ public sealed class ProvisioningRunner(
         var profile = loaded.Profile;
         var steps = new List<ProvisioningStep>();
         var shellChanged = false;
+        var checkpoint = dryRun ? null : checkpoints?.Open(profile.Metadata?.Name ?? string.Empty);
         _log.Write($"{ProvisioningHistory.Start}{(dryRun ? " (dry-run)" : string.Empty)}: {profile.Metadata?.Name ?? "perfil sem nome"}.");
 
         var errors = ProvisioningProfileValidator.Validate(profile);
@@ -124,8 +126,24 @@ public sealed class ProvisioningRunner(
                 package.Id!,
                 Version: null,
                 package.Scope switch { "user" => PackageScope.User, "machine" => PackageScope.Machine, _ => PackageScope.Default });
-            await StepAsync($"package:{package.Provider}:{package.Id}", $"instalar {package.DisplayName ?? package.Id}",
-                () => packages.InstallAsync(item, progress, cancellationToken));
+            var name = $"package:{package.Provider}:{package.Id}";
+            var description = $"instalar {package.DisplayName ?? package.Id}";
+            var key = $"{name}:{item.Scope}";
+            if (AlreadyHandled(name, key, description))
+                continue;
+
+            checkpoint?.Set(key, CheckpointState.Started);
+            try
+            {
+                Remember(key, await StepAsync(name, description,
+                    () => packages.InstallAsync(item, progress, cancellationToken)));
+            }
+            catch (OperationCanceledException)
+            {
+                // Cancelado pela pessoa: tentar de novo é o esperado. Só uma queda deixa o item incerto.
+                checkpoint?.Forget(key);
+                throw;
+            }
         }
 
         if (profile.Software?.Office is { } officeSection)
@@ -161,6 +179,9 @@ public sealed class ProvisioningRunner(
             }
         }
 
+        if (steps.All(step => step.Status != ProvisioningStepStatus.Failed && !step.Warning))
+            checkpoint?.Clear();
+
         _log.Write(ProvisioningHistory.End);
 
         return new ProvisioningReport(dryRun, steps);
@@ -175,6 +196,12 @@ public sealed class ProvisioningRunner(
                 return;
             }
 
+            var key = $"office:{section.ProductId}:{section.Channel}:{section.Architecture}:{section.ConfigurationFile?.Sha256}:"
+                + $"{string.Join(',', section.Languages ?? [])}:{string.Join(',', section.ExcludedApps ?? [])}";
+            if (AlreadyHandled("office", key, description))
+                return;
+
+            checkpoint?.Set(key, CheckpointState.Started);
             var watch = Stopwatch.StartNew();
             OperationResult result;
             try
@@ -185,11 +212,17 @@ public sealed class ProvisioningRunner(
                         ? await office.InstallAsync(request, progress, cancellationToken).ConfigureAwait(false)
                         : OperationResult.Fail(OperationErrorCode.InvalidArgument, "não foi possível obter o configuration.xml do perfil.");
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (OperationCanceledException)
+            {
+                checkpoint?.Forget(key);
+                throw;
+            }
+            catch (Exception ex)
             {
                 result = OperationResult.Fail(OperationErrorCode.Unknown, ex.Message);
             }
 
+            Remember(key, result.IsSuccess);
             if (result.IsSuccess)
                 Add(steps, "office", ProvisioningStepStatus.Applied, $"{description}.", watch.ElapsedMilliseconds);
             else
@@ -217,6 +250,33 @@ public sealed class ProvisioningRunner(
             if (!hash.Equals(file.Sha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("o configuration.xml não confere com o sha256 do perfil.");
             return new ProfileOfficeRequest(ConfigurationPath: local.Value);
+        }
+
+        // Instalado antes: pula. Interrompido no meio: pula uma vez e avisa, sem repetir o instalador às cegas.
+        bool AlreadyHandled(string name, string key, string description)
+        {
+            switch (checkpoint?.StateOf(key))
+            {
+                case CheckpointState.Done:
+                    Add(steps, name, ProvisioningStepStatus.Skipped, $"{description}: já concluído numa execução anterior.", 0);
+                    return true;
+                case CheckpointState.Started:
+                    checkpoint.Forget(key);
+                    Add(steps, name, ProvisioningStepStatus.Skipped,
+                        $"{description}: a execução anterior foi interrompida durante este item; confira se ficou instalado e aplique de novo se preciso.", 0, warning: true);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        // Falha não fica registrada: a próxima execução tenta de novo.
+        void Remember(string key, bool succeeded)
+        {
+            if (succeeded)
+                checkpoint?.Set(key, CheckpointState.Done);
+            else
+                checkpoint?.Forget(key);
         }
 
         async Task<bool> StepAsync(string name, string description, Func<Task<OperationResult>> action)

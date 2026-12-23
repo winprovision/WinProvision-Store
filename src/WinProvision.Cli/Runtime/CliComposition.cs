@@ -322,7 +322,8 @@ public static class CliComposition
                 new TerminalSettingsApplier(),
                 new AdvancedFeaturesApplier(registryService, processRunner, elevationModule.Elevation),
                 desktop: desktop,
-                office: new ProfileOfficeApplier(officeInstaller)),
+                office: new ProfileOfficeApplier(officeInstaller),
+                checkpoints: ProvisioningCheckpointStore.Default),
             new GitHubProfileClient(backupHttp, gitHubAuth));
 
         var scheduler = new SchedulerService(

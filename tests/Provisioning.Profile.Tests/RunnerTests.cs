@@ -126,7 +126,8 @@ public sealed class RunnerTests
                 new AdvancedFeaturesApplier(Registry, new FakeProcesses(), new FakeElevation(), new FakeEnvironment()),
                 new ProvisioningLog(LogFile),
                 Desktop,
-                Office);
+                Office,
+                new ProvisioningCheckpointStore(Path.Combine(_folder.Path, "checkpoints")));
             return await runner.RunAsync(loaded, dryRun);
         }
 
@@ -204,6 +205,53 @@ public sealed class RunnerTests
 
         Assert.Empty(harness.Office.Requests);
         Assert.Equal(ProvisioningStepStatus.Skipped, report.Steps.Single(s => s.Name == "office").Status);
+    }
+
+    private const string TwoPackages = """{"schemaVersion":2,"software":{"packages":[{"provider":"winget","id":"7zip.7zip"},{"provider":"winget","id":"Bad.App"}]}}""";
+
+    [Fact]
+    public async Task ResumeSkipsWhatAlreadyFinishedAndRetriesTheFailure()
+    {
+        using var harness = new Harness();
+        await harness.RunAsync(TwoPackages);
+
+        var report = await harness.RunAsync(TwoPackages);
+
+        Assert.Equal(["winget:7zip.7zip", "winget:Bad.App", "winget:Bad.App"], harness.Packages.Installed);
+        Assert.Equal(ProvisioningStepStatus.Skipped, report.Steps.Single(s => s.Name == "package:winget:7zip.7zip").Status);
+    }
+
+    [Fact]
+    public async Task ACleanRunStartsOverNextTime()
+    {
+        using var harness = new Harness();
+        const string json = """{"schemaVersion":2,"software":{"packages":[{"provider":"winget","id":"7zip.7zip"}]}}""";
+
+        await harness.RunAsync(json);
+        await harness.RunAsync(json);
+
+        Assert.Equal(2, harness.Packages.Installed.Count);
+    }
+
+    [Fact]
+    public void InterruptedItemsSurviveARestartAndExpire()
+    {
+        using var folder = new TempFolder();
+        var clock = new ShiftedClock();
+        new ProvisioningCheckpointStore(folder.Path, clock).Open("p").Set("a", CheckpointState.Started);
+
+        var reopened = new ProvisioningCheckpointStore(folder.Path, clock).Open("p");
+        Assert.Equal(CheckpointState.Started, reopened.StateOf("a"));
+
+        clock.Offset = ProvisioningCheckpointStore.Lifetime + TimeSpan.FromMinutes(1);
+        Assert.Null(reopened.StateOf("a"));
+    }
+
+    private sealed class ShiftedClock : TimeProvider
+    {
+        public TimeSpan Offset { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => System.GetUtcNow() + Offset;
     }
 
     private sealed class FakePackages : IProfilePackageApplier
