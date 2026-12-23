@@ -26,7 +26,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+        <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="9" />
     </ItemGroup>
 
     <ItemGroup>

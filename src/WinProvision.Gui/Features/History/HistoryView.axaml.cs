@@ -45,6 +45,12 @@ public partial class HistoryView : UserControl
 
     private HistoryViewModel? Model => DataContext as HistoryViewModel;
 
+    private void HistoryTabs_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (HistoryTabs.SelectedIndex == 1)
+            Model?.EnsureProvisioningRunsLoaded();
+    }
+
     private HistoryRowViewModel? SelectedRow => HistoryList.SelectedItem as HistoryRowViewModel;
 
     private void OnHistoryKeyDown(object? sender, KeyEventArgs e)

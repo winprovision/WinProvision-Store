@@ -25,15 +25,21 @@ public sealed record HistoryFilterOption(string Key, string Label)
 
 public sealed partial class HistoryViewModel : ObservableObject
 {
+    private const int MaxProvisioningLogLines = 200;
+
     private readonly OperationHistory _history;
+    private readonly Func<IReadOnlyList<ProvisioningRun>> _readProvisioningRuns;
     private List<HistoryRowViewModel> _all = [];
     private string _filter = "";
     private bool _loading;
+    private bool _provisioningRunsLoaded;
 
-    public HistoryViewModel(OperationHistory history, OperationActions actions, Action<Action>? dispatch = null)
+    public HistoryViewModel(OperationHistory history, OperationActions actions, Action<Action>? dispatch = null,
+        Func<IReadOnlyList<ProvisioningRun>>? readProvisioningRuns = null)
     {
         ArgumentNullException.ThrowIfNull(history);
         _history = history;
+        _readProvisioningRuns = readProvisioningRuns ?? (() => ProvisioningHistory.Read(ProvisioningLog.Default.Paths));
         Actions = actions;
         var post = dispatch ?? (action => action());
         StatusOptions =
@@ -68,7 +74,7 @@ public sealed partial class HistoryViewModel : ObservableObject
 
     public string ProvisioningRunLog => SelectedProvisioningRun is null
         ? ""
-        : string.Join(Environment.NewLine, SelectedProvisioningRun.Lines.Select(ReadableProvisioningLine));
+        : string.Join(Environment.NewLine, SelectedProvisioningRun.Lines.TakeLast(MaxProvisioningLogLines).Select(ReadableProvisioningLine));
 
     partial void OnSelectedProvisioningRunChanged(ProvisioningRun? value)
     {
@@ -123,12 +129,25 @@ public sealed partial class HistoryViewModel : ObservableObject
         _loading = false;
         ApplyFilter();
         LogText = BuildLog(_all);
+        if (_provisioningRunsLoaded)
+            LoadProvisioningRuns();
+    }
+
+    public bool IsProvisioningRunsLoaded => _provisioningRunsLoaded;
+
+    /// <summary>Carrega as execuções de provisionamento apenas quando a aba Provisionamento é aberta.</summary>
+    public void EnsureProvisioningRunsLoaded()
+    {
+        if (_provisioningRunsLoaded)
+            return;
+
         LoadProvisioningRuns();
     }
 
     public void LoadProvisioningRuns()
     {
-        var runs = ProvisioningHistory.Read(ProvisioningLog.Default.Paths);
+        _provisioningRunsLoaded = true;
+        var runs = _readProvisioningRuns();
         ProvisioningRuns.Clear();
         foreach (var run in runs)
         {
