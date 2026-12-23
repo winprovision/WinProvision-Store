@@ -167,6 +167,9 @@ public sealed partial class UnattendViewModel
 
     private IReadOnlyList<UnattendChoice>? _tweakFilters;
 
+    public string TweaksSummary => string.Format(System.Globalization.CultureInfo.CurrentCulture,
+        Localizer.T("{0} tweaks available · {1} selected"), UnattendCatalogs.Tweaks.Count, _plan.System.Tweaks.Count);
+
     public UnattendChoice? TweakFilter
     {
         get => _tweakFilter ?? TweakFilters[0];
@@ -256,6 +259,20 @@ public sealed partial class UnattendViewModel
                 OnPropertyChanged(nameof(SelectedAppsText));
             });
         OnPropertyChanged(nameof(SelectedAppsText));
+    }
+
+    /// <summary>Ex.: <c>14 aplicativos selecionados de 60 disponíveis</c>.</summary>
+    public string BloatwareSummary => string.Format(System.Globalization.CultureInfo.CurrentCulture,
+        Localizer.T("{0} apps selected out of {1} available"), _plan.AppsAndScripts.RemovedApps.Count, UnattendAppCatalog.Bloatware.Count);
+
+    public Func<BloatwarePicker, Task<bool>>? ShowBloatware { get; set; }
+
+    [RelayCommand]
+    private async Task ManageBloatwareAsync()
+    {
+        var picker = new BloatwarePicker(_plan.AppsAndScripts.RemovedApps);
+        if (ShowBloatware is not null && await ShowBloatware(picker))
+            SelectApps(picker.Selected);
     }
 
     [RelayCommand]

@@ -23,6 +23,7 @@ public static class UnattendDialogs
         model.ShowPreview = () => ShowTextAsync(anchor, Localizer.T("XML preview"), model.PreviewText());
         model.ShowPeScript = () => ShowTextAsync(anchor, Localizer.T("pe.cmd preview"), model.PeScriptText());
         model.EditAccountDialog = editor => EditAccountAsync(anchor, editor);
+        model.ShowBloatware = picker => ShowBloatwareAsync(anchor, picker);
         model.ShowAccounts = () => ShowAccountsAsync(anchor, model);
         model.CopyText = async text =>
         {
@@ -83,6 +84,14 @@ public static class UnattendDialogs
             };
             return new StackPanel { Margin = new Thickness(16, 4, 16, 16), Spacing = 12, Children = { box, buttons } };
         }, maxWidth: 860);
+
+    private static async Task<bool> ShowBloatwareAsync(Control anchor, BloatwarePicker picker) =>
+        await ModalDialog.ShowAsync<bool>(anchor, Localizer.T("Remove bloatware"), close =>
+        {
+            var view = new BloatwareDialogView { DataContext = picker };
+            view.Closed += applied => close(applied);
+            return view;
+        }, maxWidth: 720, maxHeight: 640, fitContent: false);
 
     private static Task ShowAccountsAsync(Control anchor, UnattendViewModel model) =>
         ModalDialog.ShowAsync<bool>(anchor, Localizer.T("Accounts, network and virtual machine"), close =>

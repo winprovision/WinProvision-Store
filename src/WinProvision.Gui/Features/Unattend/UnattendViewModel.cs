@@ -530,6 +530,8 @@ public sealed partial class UnattendViewModel : ObservableObject
         OnPropertyChanged(nameof(HasProblems));
         OnPropertyChanged(nameof(ValidationText));
         OnPropertyChanged(nameof(AccountSummary));
+        OnPropertyChanged(nameof(BloatwareSummary));
+        OnPropertyChanged(nameof(TweaksSummary));
         OnPropertyChanged(nameof(PeSummary));
         OnPropertyChanged(nameof(DiskFilterSummary));
         OnPropertyChanged(nameof(DriversPagingSummary));
