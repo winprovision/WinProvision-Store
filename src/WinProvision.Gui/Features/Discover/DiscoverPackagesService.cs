@@ -19,6 +19,12 @@ public sealed class DiscoverPackagesService(MultiProviderOrchestrator orchestrat
     /// </summary>
     public const int SearchLimit = 1000;
 
+    /// <summary>Provedores habilitados, na ordem de prioridade da busca.</summary>
+    public IReadOnlyList<string> GetAvailableProviders() => orchestrator.EnabledProviderIds();
+
+    /// <summary>Filtro de provedores da busca. Nulo consulta todos os habilitados; conjunto vazio não consulta nenhum.</summary>
+    public IReadOnlyCollection<string>? SelectedProviders { get; set; }
+
     /// <summary>
     /// Busca um provedor por vez (WinGet, Microsoft Store, Chocolatey) e entrega a lista acumulada a cada resposta.
     /// Consulta vazia não chama provedor nenhum.
@@ -34,7 +40,8 @@ public sealed class DiscoverPackagesService(MultiProviderOrchestrator orchestrat
 
         var rows = new List<PackageRow>();
         ProviderFailure? failure = null;
-        await foreach (var batch in orchestrator.SearchByPriorityAsync(text, SearchLimit, cancellationToken: cancellationToken))
+        await foreach (var batch in orchestrator.SearchByPriorityAsync(
+            text, SearchLimit, providerTimeout: null, cancellationToken: cancellationToken, providerFilter: SelectedProviders))
         {
             failure ??= batch.Failures.Count > 0 ? batch.Failures[0] : null;
             if (batch.Items.Count == 0)

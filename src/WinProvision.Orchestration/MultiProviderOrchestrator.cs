@@ -106,6 +106,13 @@ public sealed class MultiProviderOrchestrator : IDisposable
     /// <summary>Ordem de relevância da busca; provedores fora da lista vêm depois.</summary>
     private static readonly string[] SearchPriority = PackageDeduplication.PriorityOrder;
 
+    /// <summary>IDs dos provedores habilitados, na ordem de prioridade da busca.</summary>
+    public IReadOnlyList<string> EnabledProviderIds() =>
+        _registry.ProviderIds
+            .Where(id => IsProviderEnabled?.Invoke(id) != false)
+            .OrderBy(id => Array.IndexOf(SearchPriority, id.ToLowerInvariant()) is var rank and >= 0 ? rank : SearchPriority.Length)
+            .ToList();
+
     /// <summary>
     /// Busca um provedor por vez, na ordem de relevância, cada um com o próprio timeout. Entrega o resultado de cada
     /// provedor assim que ele termina, para a tela não esperar pelo mais lento.
@@ -114,12 +121,18 @@ public sealed class MultiProviderOrchestrator : IDisposable
         string query,
         int limit = 25,
         TimeSpan? providerTimeout = null,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        [EnumeratorCancellation] CancellationToken cancellationToken = default,
+        IReadOnlyCollection<string>? providerFilter = null)
     {
-        var providerIds = _registry.ProviderIds
-            .Where(id => IsProviderEnabled?.Invoke(id) != false)
-            .OrderBy(id => Array.IndexOf(SearchPriority, id.ToLowerInvariant()) is var rank and >= 0 ? rank : SearchPriority.Length)
-            .ToList();
+        var providerIds = EnabledProviderIds();
+        if (providerFilter is not null)
+        {
+            var allowed = new HashSet<string>(providerFilter, StringComparer.OrdinalIgnoreCase);
+            providerIds = providerIds.Where(allowed.Contains).ToList();
+        }
+
+        if (providerIds.Count == 0)
+            yield break;
 
         foreach (var id in providerIds)
         {
