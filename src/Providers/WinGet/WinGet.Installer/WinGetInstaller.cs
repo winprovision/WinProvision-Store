@@ -118,7 +118,7 @@ public sealed class WinGetInstaller
             && request.Identity.PackageId.StartsWith(@"ARP\", StringComparison.OrdinalIgnoreCase))
         {
             var arpInfo = _readArpUninstall(request.Identity.PackageId);
-            plan = arpInfo is null ? null : LocalUninstallPlanner.TryPlan(arpInfo, request.Silent);
+            plan = arpInfo is null ? null : LocalUninstallPlanner.TryPlan(arpInfo, request.Silent, InstallerSignature.IsNsis);
             if (plan?.Kind == LocalUninstallKind.Steam)
             {
                 return await _localUninstaller

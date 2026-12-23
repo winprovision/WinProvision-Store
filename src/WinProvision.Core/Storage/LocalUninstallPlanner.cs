@@ -10,7 +10,11 @@ public enum LocalUninstallKind
     Steam,
     Msiexec,
     InnoSetup,
-    QuietString
+    QuietString,
+    Squirrel,
+    InstallShield,
+    Nsis,
+    Wise
 }
 
 /// <summary>Deterministic, shell-free plan for removing a locally registered ARP package.</summary>
@@ -84,7 +88,10 @@ public static partial class LocalUninstallPlanner
     /// <summary>
     /// Computes an uninstall plan from ARP registry values. Returns null when no reliable strategy is recognized.
     /// </summary>
-    public static LocalUninstallPlan? TryPlan(ArpUninstallInfo info, bool silent)
+    /// <param name="info">Comandos registrados no ARP.</param>
+    /// <param name="silent">Acrescentar os parâmetros silenciosos da tecnologia reconhecida.</param>
+    /// <param name="isNsis">Confirma a assinatura do executável: "uninstall.exe" sozinho não prova que é NSIS.</param>
+    public static LocalUninstallPlan? TryPlan(ArpUninstallInfo info, bool silent, Func<string, bool>? isNsis = null)
     {
         ArgumentNullException.ThrowIfNull(info);
 
@@ -131,7 +138,49 @@ public static partial class LocalUninstallPlanner
                 RequiresElevation: info.IsMachineWide);
         }
 
-        // 5. Unknown
+        // 5. Demais tecnologias (regras do UninstallerEngineService do WinProvision legado, MIT).
+        // Nunca misturar parâmetros de motores diferentes; desconhecido fica sem plano.
+        if (!TrySplitCommandLine(info.UninstallString, out var exe, out var args))
+            return null;
+
+        var file = SafeFileName(exe);
+        LocalUninstallPlan Plan(LocalUninstallKind kind) => new(kind, exe, args, RequiresElevation: info.IsMachineWide);
+
+        if (file.Equals("Update.exe", StringComparison.OrdinalIgnoreCase)
+            && args.Any(arg => arg.StartsWith("--uninstall", StringComparison.OrdinalIgnoreCase)))
+        {
+            if (silent)
+                AddFlagIfMissing(args, "-s");
+            return Plan(LocalUninstallKind.Squirrel);
+        }
+
+        if (info.UninstallString!.Contains("InstallShield Installation Information", StringComparison.OrdinalIgnoreCase))
+        {
+            if (silent)
+            {
+                AddFlagIfMissing(args, "/s");
+                AddFlagIfMissing(args, "/sms");
+            }
+
+            return Plan(LocalUninstallKind.InstallShield);
+        }
+
+        if (file.Equals("unwise.exe", StringComparison.OrdinalIgnoreCase)
+            || file.Equals("unwise32.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            // O Wise espera os parâmetros antes do arquivo de log.
+            if (silent && !args.Contains("/S", StringComparer.OrdinalIgnoreCase))
+                args.Insert(0, "/S");
+            return Plan(LocalUninstallKind.Wise);
+        }
+
+        if (file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && isNsis?.Invoke(exe) == true)
+        {
+            if (silent)
+                AddFlagIfMissing(args, "/S");
+            return Plan(LocalUninstallKind.Nsis);
+        }
+
         return null;
     }
 

@@ -184,6 +184,27 @@ public sealed class LocalUninstallerTests
     public void IsSteamAppRegisteredReturnsFalseForInvalidAppId(string appId) =>
         Assert.False(ArpRegistryReader.IsSteamAppRegistered(appId));
 
+    [Theory]
+    [InlineData(@"""C:\Users\a\AppData\Local\Discord\Update.exe"" --uninstall", false, LocalUninstallKind.Squirrel, "-s")]
+    [InlineData(@"""C:\Program Files (x86)\InstallShield Installation Information\{1}\setup.exe"" -runfromtemp", false, LocalUninstallKind.InstallShield, "/sms")]
+    [InlineData(@"C:\Windows\UNWISE.EXE C:\App\INSTALL.LOG", false, LocalUninstallKind.Wise, "/S")]
+    [InlineData(@"""C:\Program Files\App\uninstall.exe""", true, LocalUninstallKind.Nsis, "/S")]
+    public void RecognizesOtherInstallerTechnologies(string command, bool nsis, LocalUninstallKind kind, string flag)
+    {
+        var info = new ArpUninstallInfo(command, null, IsMachineWide: true, IsWindowsInstaller: false);
+
+        var plan = LocalUninstallPlanner.TryPlan(info, silent: true, _ => nsis);
+
+        Assert.Equal(kind, plan!.Kind);
+        Assert.Contains(flag, plan.Arguments);
+        Assert.DoesNotContain(flag, LocalUninstallPlanner.TryPlan(info, silent: false, _ => nsis)!.Arguments);
+    }
+
+    [Fact]
+    public void UnsignedUninstallExeHasNoPlan() =>
+        Assert.Null(LocalUninstallPlanner.TryPlan(
+            new ArpUninstallInfo(@"""C:\App\uninstall.exe""", null, false, false), silent: true, _ => false));
+
     // ---- LocalUninstaller ----
 
     [Fact]
