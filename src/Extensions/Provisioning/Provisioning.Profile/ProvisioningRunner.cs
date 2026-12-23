@@ -22,7 +22,9 @@ public sealed class ProvisioningRunner(
     ProvisioningLog? log = null,
     IDesktopShell? desktop = null,
     IProfileOfficeApplier? office = null,
-    ProvisioningCheckpointStore? checkpoints = null)
+    ProvisioningCheckpointStore? checkpoints = null,
+    MachineSettingsApplier? machine = null,
+    TempCleanupApplier? cleanup = null)
 {
     private readonly ProvisioningLog _log = log ?? ProvisioningLog.Default;
 
@@ -119,6 +121,16 @@ public sealed class ProvisioningRunner(
             await StepAsync("powershellPolicy", "permitir scripts do PowerShell do usuário (RemoteSigned)",
                 () => settings.ApplyExecutionPolicyAsync(cancellationToken));
 
+        if (system?.PowerTimeouts is { } timeouts)
+            await MachineStepAsync("powerTimeouts", "ajustar o tempo de tela e suspensão", m => m.ApplyPowerTimeoutsAsync(timeouts, cancellationToken));
+        if (system?.Clock is { } clock && (clock.AutomaticTime == true || clock.AutomaticTimeZone == true))
+            await MachineStepAsync("clock", "ativar a data e hora automáticas", m => m.ApplyClockAsync(clock, cancellationToken));
+        if (system?.Oem is { } oem)
+            await MachineStepAsync("oem", "gravar as informações OEM", m => m.ApplyOemAsync(oem, cancellationToken));
+        if (system?.ComputerName is { } computerName)
+            await MachineStepAsync("computerName", $"renomear o computador para {computerName}",
+                m => m.ApplyComputerNameAsync(computerName, cancellationToken));
+
         foreach (var package in profile.Software?.Packages ?? [])
         {
             var item = new PackageApplyItem(
@@ -165,6 +177,12 @@ public sealed class ProvisioningRunner(
         foreach (var drive in system?.NetworkDrives ?? [])
             await StepAsync($"drive:{drive.Letter}", $"mapear {drive.Letter} para {drive.Path}",
                 () => advanced.ApplyDriveAsync(drive, cancellationToken));
+
+        // Por último: os instaladores acabaram de usar as pastas temporárias.
+        if (system?.TempCleanup is { } temp && (temp.UserTemp == true || temp.WindowsTemp == true))
+            await StepAsync("tempCleanup", "apagar arquivos temporários antigos", () => cleanup is null
+                ? Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "a limpeza não está disponível neste host."))
+                : cleanup.ApplyAsync(temp, cancellationToken));
 
         if (shellChanged && !dryRun && desktop is not null)
         {
@@ -278,6 +296,11 @@ public sealed class ProvisioningRunner(
             else
                 checkpoint?.Forget(key);
         }
+
+        Task<bool> MachineStepAsync(string name, string description, Func<MachineSettingsApplier, Task<OperationResult>> action) =>
+            StepAsync(name, description, () => machine is null
+                ? Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "este ajuste não está disponível neste host."))
+                : action(machine));
 
         async Task<bool> StepAsync(string name, string description, Func<Task<OperationResult>> action)
         {

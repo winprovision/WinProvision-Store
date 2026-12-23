@@ -111,6 +111,7 @@ public sealed partial class ProvisioningViewModel
         _dnsSecondary = SystemSettings.Dns?.Secondary ?? "";
         RaiseGeneral();
         ShowAdvanced();
+        ShowDevice();
     }
 
     private void SaveDns()

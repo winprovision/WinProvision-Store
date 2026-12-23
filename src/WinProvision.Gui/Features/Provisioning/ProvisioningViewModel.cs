@@ -158,7 +158,8 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     {
         var explorer = system.Explorer;
         var count = explorer is null ? 0 : new[] { explorer.ShowFileExtensions, explorer.ShowHiddenFiles, explorer.OpenExplorerToThisPc }.Count(v => v == true);
-        count += new object?[] { system.PowerPlan, system.Dns, system.LongPaths, system.PowerShellExecutionPolicy, system.Terminal }.Count(v => v is not null);
+        count += new object?[] { system.PowerPlan, system.Dns, system.LongPaths, system.PowerShellExecutionPolicy, system.Terminal,
+            system.ComputerName, system.PowerTimeouts, system.Clock, system.Oem, system.TempCleanup }.Count(v => v is not null);
         return count + (system.EnvironmentVariables?.Count > 0 ? 1 : 0) + (system.FileAssociations?.Count > 0 ? 1 : 0)
             + (system.NetworkDrives?.Count > 0 ? 1 : 0);
     }

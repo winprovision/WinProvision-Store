@@ -323,7 +323,9 @@ public static class CliComposition
                 new AdvancedFeaturesApplier(registryService, processRunner, elevationModule.Elevation),
                 desktop: desktop,
                 office: new ProfileOfficeApplier(officeInstaller),
-                checkpoints: ProvisioningCheckpointStore.Default),
+                checkpoints: ProvisioningCheckpointStore.Default,
+                machine: new MachineSettingsApplier(registryService, processRunner, elevationModule.Elevation),
+                cleanup: new TempCleanupApplier()),
             new GitHubProfileClient(backupHttp, gitHubAuth));
 
         var scheduler = new SchedulerService(

@@ -57,6 +57,11 @@ public sealed class SystemSection
     public List<EnvironmentVariableItem>? EnvironmentVariables { get; set; }
     public List<FileAssociationItem>? FileAssociations { get; set; }
     public List<NetworkDriveItem>? NetworkDrives { get; set; }
+    public string? ComputerName { get; set; }
+    public PowerTimeoutsSection? PowerTimeouts { get; set; }
+    public ClockSection? Clock { get; set; }
+    public OemSection? Oem { get; set; }
+    public TempCleanupSection? TempCleanup { get; set; }
 }
 
 /// <summary>Programas a instalar.</summary>
