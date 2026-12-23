@@ -19,7 +19,6 @@ public interface IWinGetComEngine
 
 public sealed class WinGetComEngine : IWinGetComEngine
 {
-    private const string Stage = "winget.com";
     private const string SourceName = "winget";
 
     private readonly IWinGetComFactory _factory;
@@ -42,6 +41,7 @@ public sealed class WinGetComEngine : IWinGetComEngine
                 return Failed(OperationErrorCode.InvalidArgument, "Pedido COM inválido.", false);
 
             cancellationToken.ThrowIfCancellationRequested();
+            var meter = new ComProgressMeter(request.PackageId, TimeProvider.System);
             var (manager, catalog) = await WinGetComSession.ConnectAsync(_factory, SourceName,
                 request.Action == ComAction.Install
                     ? CompositeSearchBehavior.RemotePackagesFromAllCatalogs
@@ -63,7 +63,8 @@ public sealed class WinGetComEngine : IWinGetComEngine
                 var removed = await removal.AsTask(cancellationToken, new Relay<UninstallProgress>(value =>
                 {
                     started |= value.State >= UninstallState.Uninstalling;
-                    progress?.Report(new OperationProgress(Stage, Message: $"Desinstalando {request.PackageId}..."));
+                    if (meter.Read(value) is { } update)
+                        progress?.Report(update);
                 })).ConfigureAwait(false);
 
                 if (removed.Status == UninstallResultStatus.Ok)
@@ -107,7 +108,8 @@ public sealed class WinGetComEngine : IWinGetComEngine
             var result = await operation.AsTask(cancellationToken, new Relay<InstallProgress>(value =>
             {
                 started |= value.State >= InstallState.Installing;
-                progress?.Report(Describe(request.PackageId, value));
+                if (meter.Read(value) is { } update)
+                    progress?.Report(update);
             })).ConfigureAwait(false);
 
             if (result.Status == InstallResultStatus.Ok)
@@ -154,15 +156,6 @@ public sealed class WinGetComEngine : IWinGetComEngine
         var found = await catalog.FindPackagesAsync(options).AsTask(cancellationToken).ConfigureAwait(false);
         return found.Status == FindPackagesResultStatus.Ok && found.Matches.Count == 1 ? found.Matches[0].CatalogPackage : null;
     }
-
-    private static OperationProgress Describe(string packageId, InstallProgress value) => value.State switch
-    {
-        InstallState.Downloading => new OperationProgress(Stage, value.DownloadProgress * 100,
-            $"Baixando {packageId}...", (long)value.BytesDownloaded, (long)value.BytesRequired),
-        InstallState.Installing => new OperationProgress(Stage, Message: $"Instalando {packageId}..."),
-        InstallState.Queued => new OperationProgress(Stage, Message: $"Na fila do WinGet: {packageId}"),
-        _ => new OperationProgress(Stage, Message: $"Finalizando {packageId}...")
-    };
 
     private static ComOperationOutcome? Known(int installerCode, Exception? extended, string packageId, bool started)
     {
