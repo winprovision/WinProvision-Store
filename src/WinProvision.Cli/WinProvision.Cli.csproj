@@ -68,6 +68,7 @@
     Copia para o PublishDir somente o necessário: tool.json, LICENSE* e NOTICE* de cada ferramenta,
     os binários da arquitetura alvo ($(RuntimeIdentifier)) e os ativos de Platform.Icons/Assets/Icons/.
     Binários de outras arquiteturas (ex.: win-arm64 ao publicar win-x64) nunca entram no publish.
+    Apenas win-x64 traz todas as ferramentas de Tools/; win-arm64 atualmente possui apenas pinget e winget-interop.
   -->
   <PropertyGroup>
     <WinProvisionToolsSourceRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', 'Tools'))</WinProvisionToolsSourceRoot>
@@ -76,7 +77,7 @@
 
   <Target Name="WinProvisionCopyPublishAssets" AfterTargets="Publish" Condition="'$(PublishDir)' != ''">
     <Error Condition="'$(RuntimeIdentifier)' == ''"
-           Text="BLOCO-30: publish sem RuntimeIdentifier; informe -r win-x64 ou -r win-arm64 para selecionar os binários de Tools/." />
+           Text="BLOCO-30: publish sem RuntimeIdentifier; informe -r win-x64 (todas as ferramentas de Tools/) ou -r win-arm64 (atualmente apenas pinget e winget-interop) para selecionar os binários de Tools/." />
 
     <ItemGroup>
       <_WinProvisionToolManifestFiles Include="$(WinProvisionToolsSourceRoot)**\tool.json;$(WinProvisionToolsSourceRoot)**\LICENSE*;$(WinProvisionToolsSourceRoot)**\NOTICE*" />

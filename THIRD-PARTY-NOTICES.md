@@ -166,7 +166,7 @@ Todo código adaptado de projetos da comunidade sob licença permissiva e todos 
 
 Cada utilitário de terceiro reside exclusivamente em `Tools/<NomeDaFerramenta>/` com seu próprio arquivo `LICENSE` / `LICENSE.txt` e manifesto `tool.json` (contendo versão, URL oficial e hash SHA-256):
 
-- **`Tools/gsudo/`** — Baseado em `gsudo` (Gerardo Grignoli), **MIT License**. SHA-256 `806c1160…8e0` declarado em `tool.json` (BLOCO-15), conferido contra o binário.
+- **`Tools/gsudo/`** — Fork `https://github.com/winprovision-services/gsudo`, baseado em `gerardog/gsudo` (Gerardo Grignoli), **MIT License**. SHA-256 `806c1160…8e0` declarado em `tool.json` (BLOCO-15), conferido contra o binário.
 - **`Tools/winget-interop/`** — `winrtact.dll` (`Microsoft.WinGet.Client`), **MIT License**.
 - **`Tools/pinget/`** — `Devolutions/pinget` v0.15.0 (`pinget.exe` x64 e ARM64, assets oficiais `pinget-windows-x64.zip` e `pinget-windows-arm64.zip`), **MIT License**. `LICENSE.txt` original e SHA-256 registrados pelo `scripts/Sync-Tools.ps1` (BLOCO-15).
 - **`Tools/aria2/`** — `aria2c.exe` 1.37.0 (`aria2/aria2`, asset oficial `aria2-1.37.0-win-64bit-build1.zip`), **GPL-2.0-or-later**. `LICENSE.txt` (GPL-2.0 integral) e SHA-256 registrados em BLOCO-15.
