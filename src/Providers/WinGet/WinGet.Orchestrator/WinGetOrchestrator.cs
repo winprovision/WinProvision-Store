@@ -12,6 +12,7 @@ using WinProvision.Providers.WinGet.Installer;
 using WinProvision.Providers.WinGet.Interop;
 using WinProvision.Providers.WinGet.Inventory;
 using WinProvision.Core.Diagnostics;
+using WinProvision.Core.Storage;
 using WinProvision.Providers.WinGet.ComCatalog;
 using WinProvision.Providers.WinGet.ComInstaller;
 
@@ -416,9 +417,44 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         var scoped = request with { Scope = ResolveScope(request.Scope) };
         if (scoped.Scope == PackageScope.Default && await IsMachineWideAsync(request.Identity, cancellationToken).ConfigureAwait(false))
             scoped = scoped with { RunElevated = true };
-        if (await TryComUninstallAsync(scoped, progress, cancellationToken).ConfigureAwait(false) is { } com)
-            return Complete(com);
-        return Complete(await _installer.UninstallAsync(scoped, executable.Value, progress, cancellationToken).ConfigureAwait(false));
+        // Antes de desinstalar: depois de uma falha a lista pode já não trazer o nome.
+        var local = await FindLocalEntryAsync(scoped, cancellationToken).ConfigureAwait(false);
+        var result = await TryComUninstallAsync(scoped, progress, cancellationToken).ConfigureAwait(false)
+            ?? await _installer.UninstallAsync(scoped, executable.Value, progress, cancellationToken).ConfigureAwait(false);
+
+        // Só quando o desinstalador em si falhou. Cancelamento, UAC recusado e política são finais.
+        if (local is not null && result.Status == OperationStatus.Failed && result.ErrorCode == OperationErrorCode.ProcessNonZeroExit)
+            result = await _installer.TryUninstallLocallyAsync(local, scoped, progress, cancellationToken).ConfigureAwait(false)
+                ?? result;
+
+        return Complete(result);
+    }
+
+    /// <summary>Localiza a entrada do "Adicionar ou remover programas" de um pacote; padrão: o registro.</summary>
+    public Func<string?, string?, string?> FindArpEntry { get; set; } = ArpRegistryReader.FindUniqueId;
+
+    private async Task<string?> FindLocalEntryAsync(UninstallRequest request, CancellationToken cancellationToken)
+    {
+        // Ids ARP\ já têm o próprio fallback no instalador; versão específica fica só com o WinGet.
+        if (request.Version is not null
+            || request.Identity.PackageId.StartsWith(@"ARP\", StringComparison.OrdinalIgnoreCase)
+            || (request.Identity.Source is { Length: > 0 } source && !source.Equals("winget", StringComparison.OrdinalIgnoreCase)))
+            return null;
+
+        var installed = await GetInstalledAsync(cancellationToken).ConfigureAwait(false);
+        var package = installed.Value?.FirstOrDefault(item =>
+            string.Equals(item.Identity.PackageId, request.Identity.PackageId, StringComparison.OrdinalIgnoreCase));
+        if (package is null)
+            return null;
+
+        var id = FindArpEntry(package.Name, package.InstalledVersion);
+        var wanted = request.Scope switch
+        {
+            PackageScope.Machine => @"ARP\Machine\",
+            PackageScope.User => @"ARP\User\",
+            _ => @"ARP\"
+        };
+        return id?.StartsWith(wanted, StringComparison.OrdinalIgnoreCase) == true ? id : null;
     }
 
     /// <summary>

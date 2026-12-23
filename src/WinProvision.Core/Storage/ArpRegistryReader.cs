@@ -193,6 +193,60 @@ public sealed partial class ArpRegistryReader : IInstallScopeProbe, IInstallTech
     }
 
     /// <summary>
+    /// Id <c>ARP\...</c> da única entrada com este nome (e versão, quando conhecida). Nulo se não houver
+    /// exatamente uma: na dúvida, nada é desinstalado.
+    /// </summary>
+    public static string? FindUniqueId(string? displayName, string? version)
+    {
+        var entries = new List<(string Id, string Name, string? Version)>();
+        foreach (var (hive, view) in UninstallRoots)
+        {
+            try
+            {
+                using var baseKey = RegistryKey.OpenBaseKey(hive, view);
+                using var root = baseKey.OpenSubKey(UninstallSubKey);
+                foreach (var key in root?.GetSubKeyNames() ?? [])
+                {
+                    using var entry = root!.OpenSubKey(key);
+                    if (entry?.GetValue("DisplayName") is not string name || entry.GetValue("SystemComponent") is 1)
+                        continue;
+
+                    var scope = hive == RegistryHive.LocalMachine ? "Machine" : "User";
+                    var bits = view == RegistryView.Registry32 ? "X86" : "X64";
+                    entries.Add(($@"ARP\{scope}\{bits}\{key}", name, entry.GetValue("DisplayVersion") as string));
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                // Skip unreadable hives.
+            }
+        }
+
+        return SelectUnique(entries, displayName, version);
+    }
+
+    internal static string? SelectUnique(
+        IEnumerable<(string Id, string Name, string? Version)> entries, string? displayName, string? version)
+    {
+        var target = Normalize(displayName);
+        if (target.Length < 3)
+            return null;
+
+        var matches = entries
+            .Where(entry => Normalize(entry.Name) == target
+                && (string.IsNullOrWhiteSpace(version) || string.IsNullOrWhiteSpace(entry.Version)
+                    || string.Equals(entry.Version, version, StringComparison.OrdinalIgnoreCase)))
+            // HKCU não é redirecionado: a mesma chave aparece nas duas vistas.
+            .DistinctBy(entry => entry.Id.StartsWith(@"ARP\User\", StringComparison.Ordinal)
+                ? "User" + entry.Id[(entry.Id.LastIndexOf('\\') + 1)..]
+                : entry.Id, StringComparer.OrdinalIgnoreCase)
+            .Take(2)
+            .ToList();
+
+        return matches.Count == 1 ? matches[0].Id : null;
+    }
+
+    /// <summary>
     /// Resolves the install folder for a WinGet LocalPC-style id: <c>ARP\Machine\X64\{key}</c>.
     /// </summary>
     public static string? GetLocationFromEncodedId(string packageId)

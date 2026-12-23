@@ -144,6 +144,27 @@ public sealed class WinGetInstaller
         return outcome;
     }
 
+    /// <summary>
+    /// Desinstala pela entrada <c>ARP\...</c> indicada, sem o WinGet. Nulo quando não há plano confiável.
+    /// </summary>
+    public async Task<OperationResult?> TryUninstallLocallyAsync(
+        string arpId,
+        UninstallRequest request,
+        IProgress<OperationProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var info = _readArpUninstall(arpId);
+        var plan = info is null ? null : LocalUninstallPlanner.TryPlan(info, request.Silent, InstallerSignature.IsNsis);
+        if (plan is null)
+            return null;
+
+        progress?.Report(new OperationProgress(Stage, Message: "WinGet não conseguiu remover o pacote; executando o desinstalador registrado no Windows..."));
+        return await _localUninstaller
+            .UninstallAsync(plan, arpId, request.RunElevated, progress, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     private async Task<OperationResult<ProcessRunResult>> RunLocalProcessAsync(
         string fileName,
         IReadOnlyList<string> arguments,
