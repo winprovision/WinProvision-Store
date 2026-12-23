@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  validate:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+
+      - name: Verificar repositório
+        run: .\scripts\Check-Repository.ps1
+
+      - name: Restore
+        run: dotnet restore WinProvision.Next.slnx
+
+      - name: Test
+        run: dotnet test WinProvision.Next.slnx --configuration Release --no-restore --verbosity minimal
+
+      - name: Publish NativeAOT (GUI + CLI)
+        run: |
+          $env:PATH += ";${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+          dotnet publish src\WinProvision.Gui\WinProvision.Gui.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained -o artifacts\ci\publish\win-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Smoke test CLI e footprint
+        run: |
+          $cli = 'artifacts\ci\publish\win-x64\winprovision.exe'
+          & $cli --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli --help
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli comando-invalido
+          if ($LASTEXITCODE -ne 2) { throw "Esperado exit code 2 para comando inválido, obtido $LASTEXITCODE." }
+          $global:LASTEXITCODE = 0
+          .\scripts\Measure-Footprint.ps1 -Exe $cli -Runs 5 -JsonOut artifacts\ci\footprint.json
+
+      - name: Publicar footprint da CLI
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: cli-footprint
+          path: artifacts/ci/footprint.json
+          retention-days: 7
+          if-no-files-found: warn
