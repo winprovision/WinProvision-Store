@@ -190,7 +190,10 @@ public partial class App : Application
                 },
                 async () => (await services.Settings.LoadAsync()).Value?.Packages.DisableInstallerHostChangeWarning == false);
             var updates = new UpdatesSoftwarePage(updatesService);
-            var installed = new InstalledSoftwarePage(new InstalledPackagesService(orchestrator, iconCache), updatesService);
+            var installed = new InstalledSoftwarePage(new InstalledPackagesService(orchestrator, iconCache), updatesService)
+            {
+                Leftovers = services.Leftovers
+            };
             // Ignorar ou atualizar pela página Instalados muda o que a página Atualizações mostra.
             installed.UpdatesChanged += () => updates.ViewModel.TriggerReload();
 

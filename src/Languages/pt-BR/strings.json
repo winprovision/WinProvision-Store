@@ -4584,5 +4584,14 @@
   "Copy report": "Copiar relatório",
   "Report on GitHub": "Relatar no GitHub",
   "No release notes cached locally yet. Check for updates or open the releases page on GitHub.": "Ainda não há notas de lançamento salvas localmente. Verifique atualizações ou abra a página de versões no GitHub.",
-  "View releases on GitHub": "Ver versões no GitHub"
+  "View releases on GitHub": "Ver versões no GitHub",
+  "Leftovers": "Sobras",
+  "{0} left these items behind. Select what to remove.": "{0} deixou estes itens para trás. Marque o que remover.",
+  "Keep everything": "Manter tudo",
+  "Remove selected": "Remover selecionados",
+  "Pasta de instalação": "Pasta de instalação",
+  "Atalho para a pasta do programa": "Atalho para a pasta do programa",
+  "Serviço executado da pasta do programa": "Serviço executado da pasta do programa",
+  "Tarefa que executa da pasta do programa": "Tarefa que executa da pasta do programa",
+  "Pasta de dados com o nome do programa": "Pasta de dados com o nome do programa"
 }

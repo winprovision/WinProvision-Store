@@ -8,6 +8,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Adicionado
 
+- **Sobras**: depois de desinstalar pela página Instalados, o app lista pastas, atalhos, serviços e tarefas que restaram e remove só o que você marcar (CLI: `uninstall --leftovers list|remove`).
+
 - **Desinstalação**: reconhece NSIS, InstallShield, Wise e Squirrel; usa o desinstalador registrado quando o do WinGet falha; e só informa sucesso quando o programa sai do registro.
 
 - **Menos pedidos do UAC**: por padrão, um único pedido vale para as operações seguidas (expira após 5 minutos parado); e instaladores que exigem administrador, segundo o manifesto do WinGet, já começam pelo WinProvision Elevator.

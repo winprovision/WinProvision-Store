@@ -4584,5 +4584,14 @@
   "Copy report": "Copy report",
   "Report on GitHub": "Report on GitHub",
   "No release notes cached locally yet. Check for updates or open the releases page on GitHub.": "No release notes cached locally yet. Check for updates or open the releases page on GitHub.",
-  "View releases on GitHub": "View releases on GitHub"
+  "View releases on GitHub": "View releases on GitHub",
+  "Leftovers": "Leftovers",
+  "{0} left these items behind. Select what to remove.": "{0} left these items behind. Select what to remove.",
+  "Keep everything": "Keep everything",
+  "Remove selected": "Remove selected",
+  "Pasta de instalação": "Installation folder",
+  "Atalho para a pasta do programa": "Shortcut to the program folder",
+  "Serviço executado da pasta do programa": "Service running from the program folder",
+  "Tarefa que executa da pasta do programa": "Task running from the program folder",
+  "Pasta de dados com o nome do programa": "Data folder named after the program"
 }
