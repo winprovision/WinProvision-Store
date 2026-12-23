@@ -1,0 +1,28 @@
+# Histórico de alterações
+
+Todas as mudanças relevantes do **WinProvision Store** são documentadas neste arquivo.
+
+O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
+
+## [Não publicado]
+
+### Adicionado
+
+- **Governança e templates do repositório**: `CHANGELOG.md`, `SECURITY.md`, `PRIVACY.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `.github/CODEOWNERS`, `.github/dependabot.yml`, `.github/PULL_REQUEST_TEMPLATE.md` e formulários de issues em `.github/ISSUE_TEMPLATE/`.
+
+## [2.0.0] — Em preparação
+
+Reconstrução modular do **WinProvision Store** para Windows (x64 e ARM64), licenciada sob MIT.
+
+### Adicionado
+
+- **Interface gráfica em Avalonia 12**: telas para descoberta, atualizações, pacotes instalados, coleções (`.ubundle` e JSON do `winget`), gerenciadores, histórico/logs, provisionamento, Office, rede LAN, conta GitHub, extensões e configurações, com temas claro/escuro e localização `pt-BR` e `en`.
+- **Arquitetura modular compatível com NativeAOT**: bibliotecas isoladas por camada (`Contracts`, `Core`, `Engine.Base`, `Orchestration`, `Composition`, `Providers`, `Platform`, `Extensions`, `Cli`, `Gui`), serialização JSON via source generators (`JsonSerializerContext`), streaming de processos e testes de fronteira em `WinProvision.Architecture.Tests`.
+- **Provedores de pacotes e fonte local**: suporte a **WinGet**, **Microsoft Store**, **Chocolatey**, **PowerShell 5.1** e **PowerShell 7**, além da reconciliação local de aplicativos Windows (ARP/MSIX).
+- **Provisionamento unificado em 7 etapas**: geração de perfil declarativo e `autounattend.xml` com suporte a WinPE, limpeza de pacotes Appx, ajustes de sistema (`Machine`/`User`), `SetupComplete` e `FirstLogon`.
+- **Microsoft Office via ODT**: instalação configurável com Office Deployment Tool oficial, detecção de produtos instalados e remoção completa.
+- **Distribuição LAN P2P (LocalSend v2)**: descoberta multicast e transferência local de pacotes/instaladores (desativada por padrão e restrita à rede local).
+- **Conta GitHub e sincronização opcional**: autenticação por GitHub OAuth Device Flow com tokens protegidos por Windows DPAPI, backup em Gist secreto (`Platform.CloudBackup`) e sincronização opcional em repositório privado `winprovision-data` (`Platform.CloudSync`).
+- **Extensões**: **Drivers**, **Windows Update**, **Repositórios Git** (`Extensions.GitRepositories`) e **Agent Skills** (`Extensions.AgentSkills`).
+- **Plataforma e segurança**: elevação centralizada exclusivamente via `WinProvision Elevator` (`IElevationService`), verificação obrigatória de SHA-256 para ferramentas em `Tools/` (`ToolPins.cs` + `tool.json`), self-update via MSI com conferência de SHA-256, redação automática de segredos em logs (`LogSanitizer`), agendador de tarefas, notificações nativas e modo de eficiência em segundo plano.
+- **Instalador WiX MSI e CLI no `PATH`**: empacotamento WiX Toolset 5 (`installer/build-msi.ps1`) com a CLI `winprovision` registrada no `PATH`.

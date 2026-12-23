@@ -1,0 +1,43 @@
+name: Relatar bug
+description: Falha reproduzível na GUI Avalonia ou na CLI winprovision.
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: Para vulnerabilidades de segurança, siga [SECURITY.md](https://github.com/winprovision/WinProvision-Store/blob/main/SECURITY.md). Não publique tokens, dados pessoais ou arquivos maliciosos.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Componente afetado
+      options:
+        - GUI (Avalonia 12)
+        - CLI (winprovision)
+        - Instalador MSI
+        - Outro
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versão ou commit
+      placeholder: Ex.: 2.0.0 ou hash do commit
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Versão do Windows e arquitetura
+      placeholder: Ex.: Windows 11 24H2 (x64)
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Passos para reproduzir, resultado esperado e observado
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnóstico sanitizado
+      description: Revise os logs antes de colar. Remova usuários, caminhos pessoais, tokens e qualquer informação sensível.
