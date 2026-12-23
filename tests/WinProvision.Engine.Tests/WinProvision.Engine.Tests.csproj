@@ -10,7 +10,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\WinProvision.Contracts\WinProvision.Contracts.csproj" />
-    <ProjectReference Include="..\..\src\WinProvision.Core\WinProvision.Core.csproj" />
     <ProjectReference Include="..\..\src\WinProvision.Engine.Base\WinProvision.Engine.Base.csproj" />
   </ItemGroup>
 </Project>

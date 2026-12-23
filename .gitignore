@@ -29,3 +29,13 @@ out/
 # Estado local de ferramentas
 .claude/settings.local.json
 .claude/worktrees/
+
+# Arquivos temporários e de sistema
+*.tmp
+*.bak
+*.cache
+*.pdb
+coverage/
+Thumbs.db
+Desktop.ini
+*.swp
