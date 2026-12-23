@@ -10,6 +10,13 @@ namespace WinProvision.Gui.Features.Provisioning;
 /// <summary>Linha das listas de Recursos avançados.</summary>
 public sealed record AdvancedRow(string Text, IRelayCommand Remove);
 
+/// <summary>Associação comum pré-definida para evitar digitar ProgID manualmente.</summary>
+public sealed record AssociationPreset(string Extension, string ApplicationName, string ProgId)
+{
+    public string Label => $"{Extension} → {ApplicationName}";
+    public override string ToString() => Label;
+}
+
 /// <summary>Recursos avançados da aba Geral: sem item ou campo preenchido, o perfil não altera nada.</summary>
 public sealed partial class ProvisioningViewModel
 {
@@ -38,7 +45,29 @@ public sealed partial class ProvisioningViewModel
 
     [ObservableProperty] private string _newExtension = "";
     [ObservableProperty] private string _newProgId = "";
+    [ObservableProperty] private AssociationPreset? _selectedAssociationPreset;
     [ObservableProperty] private string _associationWarning = "";
+
+    public IReadOnlyList<AssociationPreset> AssociationPresets { get; } =
+    [
+        new(".pdf", "Microsoft Edge", "MSEdgePDF"),
+        new(".pdf", "Google Chrome", "ChromeHTML"),
+        new(".pdf", "Mozilla Firefox", "FirefoxHTML"),
+        new(".txt", "Bloco de Notas", "txtfilelegacy"),
+        new(".txt", "Notepad++", "Notepad++_file"),
+        new(".txt", "VS Code", "VSCode.txt"),
+        new(".log", "Notepad++", "Notepad++_file"),
+        new(".json", "VS Code", "VSCode.json"),
+        new(".xml", "VS Code", "VSCode.xml"),
+        new(".md", "VS Code", "VSCode.md"),
+        new(".yml", "VS Code", "VSCode.yml"),
+        new(".zip", "7-Zip", "7-Zip.zip"),
+        new(".7z", "7-Zip", "7-Zip.7z"),
+        new(".rar", "7-Zip", "7-Zip.rar"),
+        new(".mp4", "VLC Media Player", "VLC.mp4"),
+        new(".mkv", "VLC Media Player", "VLC.mkv"),
+        new(".mp3", "VLC Media Player", "VLC.mp3"),
+    ];
 
     [ObservableProperty] private string _newDriveLetter = "Z:";
     [ObservableProperty] private string _newDrivePath = "";
@@ -230,6 +259,29 @@ public sealed partial class ProvisioningViewModel
         list.RemoveAll(v => v.Scope == item.Scope && string.Equals(v.Name, item.Name, StringComparison.OrdinalIgnoreCase));
         list.Add(item);
         NewVariableName = NewVariableValue = VariableWarning = "";
+        SaveAdvancedLists();
+    }
+
+    [RelayCommand]
+    private void AddAssociationPreset()
+    {
+        if (SelectedAssociationPreset is not { } preset)
+            return;
+
+        var item = new FileAssociationItem
+        {
+            Extension = preset.Extension,
+            ProgId = preset.ProgId,
+            ApplicationName = preset.ApplicationName,
+        };
+        if (!IsValid(new() { System = { FileAssociations = [item] } }))
+        {
+            AssociationWarning = Localizer.T("Enter an extension such as .txt and the ProgID of the program.");
+            return;
+        }
+
+        Put(item);
+        AssociationWarning = "";
         SaveAdvancedLists();
     }
 
