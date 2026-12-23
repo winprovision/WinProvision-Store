@@ -51,4 +51,5 @@ Total de documentos indexados: **43** (excluindo este `README.md`).
 | [37-ROTEIRO-TESTE-VM-UNATTEND.md](37-ROTEIRO-TESTE-VM-UNATTEND.md) | Roteiro de teste em VM — `pe.cmd` (BLOCO-333 a 346) |
 | [38-BLOCOS-PROVISIONAMENTO-MESCLADO-7-ETAPAS.md](38-BLOCOS-PROVISIONAMENTO-MESCLADO-7-ETAPAS.md) | BLOCOS 349–356 — Provisionamento Mesclado em 7 Etapas (`autounattend.xml` + Perfil v2) |
 | [39-BLOCOS-PROVISIONAMENTO-PREDEFINICOES-ICONES-E-HISTORICO.md](39-BLOCOS-PROVISIONAMENTO-PREDEFINICOES-ICONES-E-HISTORICO.md) | BLOCOS 358–362 — Pré-definições, Ícones Reais dos Apps e Separação de Histórico/Logs |
-| [40-BLOCOS-WINGET-COM-ELEVADO.md](40-BLOCOS-WINGET-COM-ELEVADO.md) | BLOCOS 381–386 — Instalação pela API COM do WinGet em processo elevado (planejado) |
+| [40-BLOCOS-WINGET-COM-ELEVADO.md](40-BLOCOS-WINGET-COM-ELEVADO.md) | BLOCOS 381–386 — Instalação pela API COM do WinGet em processo elevado (implementado; VM pendente) |
+| [41-BLOCOS-DESINSTALACAO-E-SOBRAS.md](41-BLOCOS-DESINSTALACAO-E-SOBRAS.md) | BLOCOS 388–394 — Desinstalação por tipo de instalador e limpeza de sobras (planejado) |
