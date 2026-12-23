@@ -42,21 +42,31 @@ public sealed class WinGetInstaller
     private readonly Func<CancellationToken, Task> _waitForInstaller;
     private readonly int _lockRetries;
     private readonly IElevationService? _elevation;
+    private readonly Func<TimeSpan, CancellationToken, Task> _waitForDownloadRetry;
+    private readonly int _downloadRetries;
 
     /// <param name="client">Shared WinGet transport.</param>
     /// <param name="waitForInstaller">Back-off used before retrying a busy installer; defaults to <see cref="WindowsInstallerLock"/>.</param>
     /// <param name="lockRetries">How many times a busy installer (1618) is retried after waiting.</param>
+    /// <param name="elevation">Optional elevation service used when machine scope or retry requires admin rights.</param>
+    /// <param name="waitForDownloadRetry">Back-off used before retrying a transient download failure; defaults to <see cref="Task.Delay(TimeSpan, CancellationToken)"/>.</param>
+    /// <param name="downloadRetries">How many times a transient download failure (<c>0x8A150008</c>) is retried before the installer starts.</param>
     public WinGetInstaller(
         WinGetClient client,
         Func<CancellationToken, Task>? waitForInstaller = null,
         int lockRetries = DefaultLockRetries,
-        IElevationService? elevation = null)
+        IElevationService? elevation = null,
+        Func<TimeSpan, CancellationToken, Task>? waitForDownloadRetry = null,
+        int downloadRetries = WinGetDownloadRetryPolicy.DefaultMaxRetries)
     {
         _elevation = elevation;
         ArgumentOutOfRangeException.ThrowIfNegative(lockRetries);
+        ArgumentOutOfRangeException.ThrowIfNegative(downloadRetries);
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _waitForInstaller = waitForInstaller ?? (ct => WindowsInstallerLock.WaitBeforeRetryAsync(ct));
         _lockRetries = lockRetries;
+        _waitForDownloadRetry = waitForDownloadRetry ?? ((delay, ct) => Task.Delay(delay, ct));
+        _downloadRetries = downloadRetries;
     }
 
     public Task<OperationResult> InstallAsync(
@@ -328,25 +338,42 @@ public sealed class WinGetInstaller
 
         progress?.Report(new OperationProgress(Stage, Message: $"{VerbPresentOf(action)} {identity.PackageId}..."));
 
-        void Forward(string line)
-        {
-            if (!string.IsNullOrWhiteSpace(line))
-                progress?.Report(new OperationProgress(Stage, Message: line));
-        }
-
         var filtersDropped = false;
         var sourcePinned = false;
-        for (var attempt = 0; ; attempt++)
+        var lockAttempts = 0;
+        var downloadAttempts = 0;
+        for (;;)
         {
+            var installerStarted = false;
+            void Forward(string line)
+            {
+                if (!string.IsNullOrWhiteSpace(line))
+                {
+                    if (WinGetDownloadRetryPolicy.IndicatesInstallerStarted(line))
+                        installerStarted = true;
+                    progress?.Report(new OperationProgress(Stage, Message: line));
+                }
+            }
+
             var run = await _client.RunProcessAsync(executable, arguments, Forward, WinGetClient.InstallTimeout, cancellationToken).ConfigureAwait(false);
             if (run.Value is null)
                 return OperationResult.Fail(run.ErrorCode, run.Message ?? "Falha ao executar o WinGet.", run.NativeExitCode);
 
             var exitCode = run.Value.ExitCode;
-            if (exitCode is InstallerBusyWin32 && attempt < _lockRetries)
+            if (exitCode is InstallerBusyWin32 && lockAttempts < _lockRetries)
             {
+                lockAttempts++;
                 progress?.Report(new OperationProgress(Stage, Message: "Windows Installer ocupado; aguardando para tentar novamente..."));
                 await _waitForInstaller(cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            if (WinGetDownloadRetryPolicy.CanRetry(action, exitCode, downloadAttempts, _downloadRetries, installerStarted, cancellationToken.IsCancellationRequested))
+            {
+                downloadAttempts++;
+                var delay = WinGetDownloadRetryPolicy.GetDelay(downloadAttempts);
+                progress?.Report(new OperationProgress(Stage, Message: $"Falha temporária no download; tentando novamente ({downloadAttempts}/{_downloadRetries}) em {(int)delay.TotalSeconds} s..."));
+                await _waitForDownloadRetry(delay, cancellationToken).ConfigureAwait(false);
                 continue;
             }
 
