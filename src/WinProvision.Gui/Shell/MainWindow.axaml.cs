@@ -22,6 +22,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using WinProvision.Gui.Shared.Extensions;
 using WinProvision.Gui.Shared;
 using Avalonia.VisualTree;
@@ -68,6 +69,7 @@ public partial class MainWindow : Window
         {
             RegisterSearch();
             WireActivePage();
+            WirePowerAfterQueue();
         };
         _pageHosts = new Dictionary<string, (ContentControl Host, Control Page)>(StringComparer.Ordinal)
         {
@@ -133,7 +135,10 @@ public partial class MainWindow : Window
         Closing += (_, e) =>
         {
             if (!e.Cancel)
+            {
+                CancelPowerCountdown();
                 SaveWindowPlacement();
+            }
         };
         TitleBarGrid.GetObservable(BoundsProperty).SubscribeTo(_ => LayoutTitleBarSearch());
         BackButton.GetObservable(IsVisibleProperty).SubscribeTo(_ => LayoutTitleBarSearch());
@@ -208,7 +213,80 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, (ContentControl Host, Control Page)> _pageHosts;
     private MainWindowViewModel? _searchHost;
     private MainWindowViewModel? _navHost;
+    private MainWindowViewModel? _powerHost;
+    private CancellationTokenSource? _powerCountdownCts;
     private string? _activePageKey;
+
+    private void WirePowerAfterQueue()
+    {
+        if (DataContext is not MainWindowViewModel viewModel || ReferenceEquals(viewModel, _powerHost))
+            return;
+
+        _powerHost = viewModel;
+        viewModel.PowerAfterQueue.CountdownCancelled += OnPowerCountdownCancelled;
+        viewModel.PowerAfterQueue.TriggerRequested += OnPowerTriggerRequested;
+    }
+
+    private void OnPowerCountdownCancelled()
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+            CancelPowerCountdown();
+        else
+            Dispatcher.UIThread.Post(CancelPowerCountdown);
+    }
+
+    private void CancelPowerCountdown()
+    {
+        var cts = _powerCountdownCts;
+        if (cts is null)
+            return;
+
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private void OnPowerTriggerRequested(PostQueuePowerAction action)
+    {
+        Dispatcher.UIThread.Post(async () =>
+        {
+            var previous = _powerCountdownCts;
+            var cts = new CancellationTokenSource();
+            _powerCountdownCts = cts;
+            try
+            {
+                previous?.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+
+            try
+            {
+                var confirmed = await PowerActionCountdownDialog.ShowAsync(this, action, cts.Token);
+                if (!confirmed || cts.IsCancellationRequested)
+                    return;
+
+                var args = action == PostQueuePowerAction.Shutdown ? "/s /t 0" : "/r /t 0";
+                using var process = Process.Start(new ProcessStartInfo(
+                    Path.Combine(Environment.SystemDirectory, "shutdown.exe"), args)
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                });
+            }
+            finally
+            {
+                if (ReferenceEquals(_powerCountdownCts, cts))
+                    _powerCountdownCts = null;
+                cts.Dispose();
+            }
+        });
+    }
 
     private void WireActivePage()
     {

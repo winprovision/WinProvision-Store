@@ -4571,5 +4571,11 @@
   "1000 MB (recommended)": "1000 MB (recommended)",
   "Common associations": "Common associations",
   "View history": "View history",
-  "View logs": "View logs"
+  "View logs": "View logs",
+  "Shutdown when finished": "Shutdown when finished",
+  "Restart when finished": "Restart when finished",
+  "Shutdown the computer?": "Shutdown the computer?",
+  "Shutdown now": "Shutdown now",
+  "All queued operations finished. The computer will shut down in {0} seconds.": "All queued operations finished. The computer will shut down in {0} seconds.",
+  "All queued operations finished. The computer will restart in {0} seconds.": "All queued operations finished. The computer will restart in {0} seconds."
 }

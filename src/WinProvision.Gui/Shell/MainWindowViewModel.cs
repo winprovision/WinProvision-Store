@@ -87,6 +87,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
             item.PropertyChanged += (_, _) => UpdateMoreBadge();
         _selectedNav = NavItems[0];
         Operations = new ObservableCollection<OperationItemViewModel>();
+        PowerAfterQueue.StateChanged += () =>
+        {
+            OnPropertyChanged(nameof(ShutdownWhenFinishedArmed));
+            OnPropertyChanged(nameof(RestartWhenFinishedArmed));
+        };
         orchestrator.OperationStarted += run => _dispatch(() => Track(run));
     }
 
@@ -293,6 +298,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
         MoreNavItems.Contains(SelectedNav) || ToolItems.Contains(SelectedNav) ? MoreItem : SelectedNav;
 
     public ObservableCollection<OperationItemViewModel> Operations { get; }
+
+    public ShutdownWhenFinishedController PowerAfterQueue { get; } = new();
+
+    public bool ShutdownWhenFinishedArmed => PowerAfterQueue.ArmedAction == PostQueuePowerAction.Shutdown;
+
+    public bool RestartWhenFinishedArmed => PowerAfterQueue.ArmedAction == PostQueuePowerAction.Restart;
 
     /// <summary>Disparado quando a seção selecionada muda (ex.: para carregar a página ao entrar nela).</summary>
     public event Action<NavItem>? NavigationChanged;
@@ -562,6 +573,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private void ClearFinishedOperations() => RemoveWhere(item => item.IsFinished);
 
+    [RelayCommand]
+    private void ToggleShutdownWhenFinished() =>
+        PowerAfterQueue.Toggle(PostQueuePowerAction.Shutdown, Operations.Any(item => !item.IsFinished));
+
+    [RelayCommand]
+    private void ToggleRestartWhenFinished() =>
+        PowerAfterQueue.Toggle(PostQueuePowerAction.Restart, Operations.Any(item => !item.IsFinished));
+
     /// <summary>Repete uma operação com falha: o cartão antigo sai e a nova entra no fim da fila.</summary>
     public void Retry(OperationItemViewModel item, RetryMode mode)
     {
@@ -682,6 +701,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowFailedOperationBadge));
         OnPropertyChanged(nameof(RestartPending));
         OnPropertyChanged(nameof(RestartText));
+        PowerAfterQueue.OnQueueChanged(Operations.Count(item => !item.IsFinished));
     }
 
 }

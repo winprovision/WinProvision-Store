@@ -291,6 +291,15 @@
                                                   Command="{Binding ClearSuccessfulOperationsCommand}"/>
                                         <MenuItem Header="{t:Translate Clear finished}"
                                                   Command="{Binding ClearFinishedOperationsCommand}"/>
+                                        <Separator/>
+                                        <MenuItem Header="{t:Translate Shutdown when finished}"
+                                                  ToggleType="CheckBox"
+                                                  IsChecked="{Binding ShutdownWhenFinishedArmed, Mode=OneWay}"
+                                                  Command="{Binding ToggleShutdownWhenFinishedCommand}"/>
+                                        <MenuItem Header="{t:Translate Restart when finished}"
+                                                  ToggleType="CheckBox"
+                                                  IsChecked="{Binding RestartWhenFinishedArmed, Mode=OneWay}"
+                                                  Command="{Binding ToggleRestartWhenFinishedCommand}"/>
                                     </MenuFlyout>
                                 </Button.Flyout>
                             </Button>

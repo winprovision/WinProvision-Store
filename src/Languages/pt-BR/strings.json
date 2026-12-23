@@ -4571,5 +4571,11 @@
   "1000 MB (recommended)": "1000 MB (recomendado)",
   "Common associations": "Associações comuns",
   "View history": "Ver histórico",
-  "View logs": "Ver logs"
+  "View logs": "Ver logs",
+  "Shutdown when finished": "Desligar ao concluir",
+  "Restart when finished": "Reiniciar ao concluir",
+  "Shutdown the computer?": "Desligar o computador?",
+  "Shutdown now": "Desligar agora",
+  "All queued operations finished. The computer will shut down in {0} seconds.": "Todas as operações da fila terminaram. O computador será desligado em {0} segundos.",
+  "All queued operations finished. The computer will restart in {0} seconds.": "Todas as operações da fila terminaram. O computador será reiniciado em {0} segundos."
 }
