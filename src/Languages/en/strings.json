@@ -4566,5 +4566,7 @@
   "{0} WinGet apps": "{0} WinGet apps",
   "Configuration summary": "Configuration summary",
   "Generate or apply": "Generate or apply",
-  "{0} applications": "{0} applications"
+  "{0} applications": "{0} applications",
+  "300 MB (recommended)": "300 MB (recommended)",
+  "1000 MB (recommended)": "1000 MB (recommended)"
 }

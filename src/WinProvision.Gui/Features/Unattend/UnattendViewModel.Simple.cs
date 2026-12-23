@@ -231,4 +231,75 @@ public sealed partial class UnattendViewModel
         _winProvisionSource = source;
         InsertWinProvision(source);
     }
+
+    // ---- BLOCO-358: pré-definições de tamanho de partições EFI e WinRE ----
+
+    private static readonly int[] EfiSizes = [100, 260, 300, 512, 1024];
+    private static readonly int[] RecoverySizes = [500, 750, 1000, 1500, 2048];
+    private const int CustomSizeValue = -1;
+
+    private IReadOnlyList<UnattendChoice>? _efiSizeChoices;
+    private IReadOnlyList<UnattendChoice>? _recoverySizeChoices;
+    private bool _customEfi;
+    private bool _customRecovery;
+
+    public IReadOnlyList<UnattendChoice> SystemPartitionPresets => _efiSizeChoices ??=
+    [
+        new(100, "100 MB"),
+        new(260, "260 MB"),
+        new(300, WinProvision.Platform.Localization.Localizer.T("300 MB (recommended)")),
+        new(512, "512 MB"),
+        new(1024, "1024 MB"),
+        new(CustomSizeValue, WinProvision.Platform.Localization.Localizer.T("Custom")),
+    ];
+
+    public IReadOnlyList<UnattendChoice> RecoveryPartitionPresets => _recoverySizeChoices ??=
+    [
+        new(500, "500 MB"),
+        new(750, "750 MB"),
+        new(1000, WinProvision.Platform.Localization.Localizer.T("1000 MB (recommended)")),
+        new(1500, "1500 MB"),
+        new(2048, "2048 MB"),
+        new(CustomSizeValue, WinProvision.Platform.Localization.Localizer.T("Custom")),
+    ];
+
+    public UnattendChoice? SystemPartitionPreset
+    {
+        get => _customEfi || !EfiSizes.Contains(_plan.DiskAndPe.SystemPartitionMb)
+            ? SystemPartitionPresets[^1]
+            : Find(SystemPartitionPresets, _plan.DiskAndPe.SystemPartitionMb);
+        set
+        {
+            if (value is null)
+                return;
+            var mb = (int)value.Value;
+            _customEfi = mb == CustomSizeValue;
+            if (!_customEfi && mb != _plan.DiskAndPe.SystemPartitionMb)
+                Disk(d => d with { SystemPartitionMb = mb }, nameof(SystemPartitionMb));
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsCustomSystemPartition));
+        }
+    }
+
+    public bool IsCustomSystemPartition => _customEfi || !EfiSizes.Contains(_plan.DiskAndPe.SystemPartitionMb);
+
+    public UnattendChoice? RecoveryPartitionPreset
+    {
+        get => _customRecovery || !RecoverySizes.Contains(_plan.DiskAndPe.RecoveryPartitionMb)
+            ? RecoveryPartitionPresets[^1]
+            : Find(RecoveryPartitionPresets, _plan.DiskAndPe.RecoveryPartitionMb);
+        set
+        {
+            if (value is null)
+                return;
+            var mb = (int)value.Value;
+            _customRecovery = mb == CustomSizeValue;
+            if (!_customRecovery && mb != _plan.DiskAndPe.RecoveryPartitionMb)
+                Disk(d => d with { RecoveryPartitionMb = mb }, nameof(RecoveryPartitionMb));
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsCustomRecoveryPartition));
+        }
+    }
+
+    public bool IsCustomRecoveryPartition => _customRecovery || !RecoverySizes.Contains(_plan.DiskAndPe.RecoveryPartitionMb);
 }

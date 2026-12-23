@@ -61,13 +61,23 @@
         <StackPanel Spacing="8" IsVisible="{Binding Unattend.HasPartitionOptions}">
           <TextBlock Classes="pv-section" Text="{t:Translate Partitions}"/>
           <UniformGrid Columns="2">
-            <StackPanel Classes="un-field">
+            <StackPanel Classes="un-field" Spacing="6">
               <TextBlock Text="{t:Translate System (EFI) partition in MB}"/>
-              <NumericUpDown Value="{Binding Unattend.SystemPartitionMb}" Minimum="100" Maximum="4096" Increment="100" FormatString="0"/>
+              <ComboBox ItemsSource="{Binding Unattend.SystemPartitionPresets}" SelectedItem="{Binding Unattend.SystemPartitionPreset}"
+                        HorizontalAlignment="Stretch" AutomationProperties.Name="{t:Translate System (EFI) partition in MB}"/>
+              <NumericUpDown Value="{Binding Unattend.SystemPartitionMb}" Minimum="100" Maximum="4096" Increment="100" FormatString="0"
+                             ShowButtonSpinner="False" IsVisible="{Binding Unattend.IsCustomSystemPartition}"
+                             AutomationProperties.Name="{t:Translate System (EFI) partition in MB}"/>
             </StackPanel>
-            <StackPanel Classes="un-field">
+            <StackPanel Classes="un-field" Spacing="6">
               <TextBlock Text="{t:Translate Recovery partition (WinRE) in MB}"/>
-              <NumericUpDown Value="{Binding Unattend.RecoveryPartitionMb}" Minimum="300" Maximum="20000" Increment="100" FormatString="0" IsEnabled="{Binding Unattend.RecoveryPartition}"/>
+              <ComboBox ItemsSource="{Binding Unattend.RecoveryPartitionPresets}" SelectedItem="{Binding Unattend.RecoveryPartitionPreset}"
+                        HorizontalAlignment="Stretch" IsEnabled="{Binding Unattend.RecoveryPartition}"
+                        AutomationProperties.Name="{t:Translate Recovery partition (WinRE) in MB}"/>
+              <NumericUpDown Value="{Binding Unattend.RecoveryPartitionMb}" Minimum="300" Maximum="20000" Increment="100" FormatString="0"
+                             ShowButtonSpinner="False" IsEnabled="{Binding Unattend.RecoveryPartition}"
+                             IsVisible="{Binding Unattend.IsCustomRecoveryPartition}"
+                             AutomationProperties.Name="{t:Translate Recovery partition (WinRE) in MB}"/>
             </StackPanel>
           </UniformGrid>
           <CheckBox Content="{t:Translate Create a recovery partition}" IsChecked="{Binding Unattend.RecoveryPartition}"/>
