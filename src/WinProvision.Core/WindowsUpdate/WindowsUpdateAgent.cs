@@ -42,6 +42,18 @@ public sealed class WindowsUpdateAgent(
 {
     internal const string OutputMarker = "WINPROVISION-WUA:";
 
+    // Carrega o script real via stdin para nunca estourar o limite de 8191 caracteres do cmd.exe (ex.: ao passar pelo elevator/gsudo).
+    internal const string StandardInputLoader = "$script = [Console]::In.ReadToEnd(); & ([scriptblock]::Create($script))";
+
+    private static readonly string EncodedStandardInputLoader =
+        Convert.ToBase64String(Encoding.Unicode.GetBytes(StandardInputLoader));
+
+    private static readonly string[] LoaderArguments =
+    [
+        "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+        "-EncodedCommand", EncodedStandardInputLoader,
+    ];
+
     private static readonly TimeSpan ScanTimeout = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan InstallTimeout = TimeSpan.FromHours(4);
 
@@ -99,27 +111,38 @@ public sealed class WindowsUpdateAgent(
         $results = @()
         $seen = @{}
         $toDownload = New-Object -ComObject Microsoft.Update.UpdateColl
+        $ready = New-Object -ComObject Microsoft.Update.UpdateColl
         foreach ($update in $found) {
             $id = [string]$update.Identity.UpdateID
             if ($Ids -notcontains $id) { continue }
             $seen[$id] = $true
             if (-not $update.EulaAccepted) { $results += [ordered]@{ id = $id; resultCode = 101 }; continue }
-            [void]$toDownload.Add($update)
+            if ($update.IsDownloaded) { [void]$ready.Add($update) } else { [void]$toDownload.Add($update) }
         }
         foreach ($id in $Ids) { if (-not $seen.ContainsKey($id)) { $results += [ordered]@{ id = $id; resultCode = 100 } } }
         $rebootRequired = $false
-        if ($toDownload.Count -gt 0) {
+        if ($toDownload.Count -gt 0 -or $ready.Count -gt 0) {
             if ($session.CreateUpdateInstaller().IsBusy) { throw 'O Windows Update esta ocupado com outra instalacao.' }
-            $downloader = $session.CreateUpdateDownloader()
-            $downloader.Updates = $toDownload
-            $download = $downloader.Download()
+            $toInstall = New-Object -ComObject Microsoft.Update.UpdateColl
+            for ($i = 0; $i -lt $ready.Count; $i++) { [void]$toInstall.Add($ready.Item($i)) }
+            if ($toDownload.Count -gt 0) {
+                $downloader = $session.CreateUpdateDownloader()
+                $downloader.Updates = $toDownload
+                $download = $downloader.Download()
+                for ($i = 0; $i -lt $toDownload.Count; $i++) {
+                    $update = $toDownload.Item($i)
+                    if ($update.IsDownloaded) {
+                        [void]$toInstall.Add($update)
+                    } else {
+                        $results += [ordered]@{ id = [string]$update.Identity.UpdateID; resultCode = 102; hResult = [int]$download.GetUpdateResult($i).HResult }
+                    }
+                }
+            }
             $shared = New-Object -ComObject Microsoft.Update.UpdateColl
             $batches = @()
-            for ($i = 0; $i -lt $toDownload.Count; $i++) {
-                $update = $toDownload.Item($i)
-                if (-not $update.IsDownloaded) {
-                    $results += [ordered]@{ id = [string]$update.Identity.UpdateID; resultCode = 102; hResult = [int]$download.GetUpdateResult($i).HResult }
-                } elseif ([int]$update.InstallationBehavior.Impact -eq 2) {
+            for ($i = 0; $i -lt $toInstall.Count; $i++) {
+                $update = $toInstall.Item($i)
+                if ([int]$update.InstallationBehavior.Impact -eq 2) {
                     # Impacto 2: exige instalacao exclusiva.
                     $alone = New-Object -ComObject Microsoft.Update.UpdateColl
                     [void]$alone.Add($update)
@@ -169,7 +192,7 @@ public sealed class WindowsUpdateAgent(
 
     public async Task<OperationResult<WindowsUpdateScan>> ScanAsync(CancellationToken cancellationToken = default)
     {
-        var run = await RunAsync(PowerShellPath, Arguments(BuildScanScript()), ScanTimeout, cancellationToken)
+        var run = await RunAsync(PowerShellPath, LoaderArguments, BuildScanScript(), ScanTimeout, cancellationToken)
             .ConfigureAwait(false);
         if (run.Value is not { } payload)
             return new OperationResult<WindowsUpdateScan>(run.Status, null, run.ErrorCode, run.Message, run.NativeExitCode);
@@ -185,13 +208,14 @@ public sealed class WindowsUpdateAgent(
         if (updateIds.Count == 0)
             return OperationResults.Ok(new WindowsUpdateInstallReport([], false));
 
-        var command = await elevation.PrepareAsync(PowerShellPath, Arguments(BuildInstallScript(updateIds)))
+        var script = BuildInstallScript(updateIds);
+        var command = await elevation.PrepareAsync(PowerShellPath, LoaderArguments)
             .ConfigureAwait(false);
         if (command.Value is not { } elevated)
             return OperationResults.Fail<WindowsUpdateInstallReport>(command.ErrorCode, command.Message ?? "Elevação negada.");
 
         // Sem cancelamento: interromper uma instalação em andamento pode deixar o sistema inconsistente.
-        var run = await RunAsync(elevated.FileName, elevated.Arguments, InstallTimeout, CancellationToken.None)
+        var run = await RunAsync(elevated.FileName, elevated.Arguments, script, InstallTimeout, CancellationToken.None)
             .ConfigureAwait(false);
         if (run.Value is not { } payload)
             return new OperationResult<WindowsUpdateInstallReport>(run.Status, null, run.ErrorCode, run.Message, run.NativeExitCode);
@@ -201,18 +225,13 @@ public sealed class WindowsUpdateAgent(
             results, payload.RebootRequired || results.Any(result => result.RebootRequired)));
     }
 
-    private static string[] Arguments(string script) =>
-    [
-        "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-        "-EncodedCommand", Convert.ToBase64String(Encoding.Unicode.GetBytes(script)),
-    ];
-
     private async Task<OperationResult<WuaPayload>> RunAsync(
-        string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
+        string fileName, IReadOnlyList<string> arguments, string script, TimeSpan timeout, CancellationToken cancellationToken)
     {
         try
         {
-            var output = await runner.RunAsync(new ProcessRunOptions(fileName, arguments, Timeout: timeout), cancellationToken)
+            var output = await runner.RunAsync(
+                new ProcessRunOptions(fileName, arguments, Timeout: timeout, StandardInput: script), cancellationToken)
                 .ConfigureAwait(false);
             return Parse(output);
         }

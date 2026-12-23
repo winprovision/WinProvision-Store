@@ -24,10 +24,13 @@ public sealed class ProcessRunner : IProcessRunner
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            RedirectStandardInput = options.CloseStandardInput,
+            RedirectStandardInput = options.CloseStandardInput || options.StandardInput is not null,
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8
         };
+
+        if (options.StandardInput is not null)
+            process.StartInfo.StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
         if (!string.IsNullOrWhiteSpace(options.WorkingDirectory))
             process.StartInfo.WorkingDirectory = options.WorkingDirectory;
@@ -63,8 +66,22 @@ public sealed class ProcessRunner : IProcessRunner
         if (!process.Start())
             throw new InvalidOperationException($"Failed to start process '{options.FileName}'.");
 
-        if (options.CloseStandardInput)
+        if (options.StandardInput is not null)
+        {
+            try
+            {
+                await process.StandardInput.WriteAsync(options.StandardInput).ConfigureAwait(false);
+                process.StandardInput.Close();
+            }
+            catch (IOException)
+            {
+                // O processo filho encerrou antes de ler todo o stdin; o código de saída e stderr informarão o motivo.
+            }
+        }
+        else if (options.CloseStandardInput)
+        {
             process.StandardInput.Close();
+        }
 
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();

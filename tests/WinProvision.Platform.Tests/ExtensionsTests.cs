@@ -21,7 +21,7 @@ public sealed class ExtensionsTests
             return Task.FromResult(new ProcessRunResult(0, output, "", false));
         }
 
-        public string Script => System.Text.Encoding.Unicode.GetString(Convert.FromBase64String(Last!.Arguments[^1]));
+        public string Script => Last!.StandardInput ?? System.Text.Encoding.Unicode.GetString(Convert.FromBase64String(Last.Arguments[^1]));
     }
 
     private sealed class Elevation(bool allow) : IElevationService
@@ -61,6 +61,24 @@ public sealed class ExtensionsTests
         Assert.Null(runner.Last);
         await Assert.ThrowsAsync<FormatException>(() =>
             new SystemUpdatesExtension(runner, new Elevation(true)).InstallAsync(["'; Remove-Item C:\\ #"]));
+    }
+
+    [Fact]
+    public async Task InstallUsesShortCommandLineAndStreamsScriptOverStdin()
+    {
+        var runner = new Runner("""WINPROVISION-WUA:{"results":[],"rebootRequired":false}""");
+        var ids = Enumerable.Range(0, 50).Select(_ => Guid.NewGuid().ToString()).ToArray();
+
+        var result = await new SystemUpdatesExtension(runner, new Elevation(true)).InstallAsync(ids);
+
+        Assert.True(result.IsSuccess);
+        var options = runner.Last!;
+        var commandLineLength = options.FileName.Length + options.Arguments.Sum(a => a.Length + 3);
+        Assert.True(commandLineLength < 1000, $"Linha de comando longa demais: {commandLineLength} caracteres.");
+        Assert.NotNull(options.StandardInput);
+        Assert.Contains("$Ids = @(", options.StandardInput);
+        Assert.All(options.StandardInput, ch => Assert.True(ch < 128, $"Caractere não ASCII no script: '{ch}'"));
+        Assert.Contains("if ($update.IsDownloaded)", options.StandardInput);
     }
 
     [Fact]
