@@ -10,8 +10,9 @@ Mudanças em relação ao plano abaixo:
   `Desativado` usa só a CLI. A CLI também obedece a `WINPROVISION_WINGET_COM=disabled`; ela não lê a escolha da tela.
 - Com `pinget` ou executável personalizado, a COM não é usada (regra do UniGetUI).
 - Detalhes, versões, fontes e download continuam pela CLI do WinGet.
-- Verificado: consultas reais em NativeAOT sem elevação. **Não verificado:** instalar, atualizar e desinstalar pela
-  COM, o worker elevado com UAC, `SYSTEM` e ARM64.
+- Verificado em NativeAOT (win-x64, CLI publicada): consultas; instalar, atualizar e desinstalar sem elevação;
+  instalar e desinstalar em escopo de máquina pelo Elevator. **Não verificado:** cancelamento, atualização elevada,
+  uso pela interface, `SYSTEM` e ARM64.
 
 ## Objetivo
 
