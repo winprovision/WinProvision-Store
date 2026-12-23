@@ -129,6 +129,23 @@ public sealed partial class UnattendViewModel : ObservableObject
         RebuildLists();
         OnPropertyChanged(string.Empty);
         Refresh();
+        PlanLoaded?.Invoke(_plan);
+    }
+
+    /// <summary>Uma predefinição ou um XML trocou o plano inteiro.</summary>
+    public Action<UnattendPlan>? PlanLoaded { get; set; }
+
+    /// <summary>A tela hospedeira projeta no plano os valores que são dela (fonte única), sem disparar <see cref="PlanLoaded"/>.</summary>
+    public void Mirror(Func<UnattendPlan, UnattendPlan> change)
+    {
+        var next = change(_plan);
+        if (next.Equals(_plan))
+            return;
+
+        _plan = next;
+        RebuildTweaks();
+        OnPropertyChanged(string.Empty);
+        Refresh();
     }
 
     // ---- Infraestrutura ----

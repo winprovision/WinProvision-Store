@@ -42,6 +42,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         UnattendViewModel? unattend = null)
     {
         Unattend = unattend ?? new UnattendViewModel();
+        Unattend.PlanLoaded = AdoptFromPlan;
         // A ordem segue UnattendSection: geral, disco, contas, aparência, sistema e scripts.
         Unattend.ProblemOpened = tab => GoToStep(tab switch
         {
@@ -245,6 +246,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         ShowApps();
         ShowGeneral();
         RaiseOffice();
+        ProjectToPlan();
         RefreshSummary();
     }
 
@@ -336,6 +338,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     private void Edited()
     {
         Persist();
+        ProjectToPlan();
         RefreshSummary();
     }
 

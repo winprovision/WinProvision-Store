@@ -4544,5 +4544,9 @@
   "Security and Update and Edge tweaks": "Security and Update and Edge tweaks",
   "{0} tweaks available · {1} selected": "{0} tweaks available · {1} selected",
   "Advanced environment features": "Advanced environment features",
-  "Windows Terminal · environment variables · associations · network drives": "Windows Terminal · environment variables · associations · network drives"
+  "Windows Terminal · environment variables · associations · network drives": "Windows Terminal · environment variables · associations · network drives",
+  "Appearance and desktop": "Appearance and desktop",
+  "Theme and accent color": "Theme and accent color",
+  "Advanced appearance options": "Advanced appearance options",
+  "Slideshow · search · task view · clock · pins · visual effects · icons and Start folders": "Slideshow · search · task view · clock · pins · visual effects · icons and Start folders"
 }
