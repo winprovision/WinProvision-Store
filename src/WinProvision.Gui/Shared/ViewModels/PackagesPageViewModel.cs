@@ -17,6 +17,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WinProvision.Gui.Shared.Controls;
 using WinProvision.Gui.Shared.Models;
+using WinProvision.Gui.Shell;
 using WinProvision.Platform.Localization;
 
 namespace WinProvision.Gui.Shared.ViewModels;
@@ -54,6 +55,7 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
     private DateTime _lastLoadTime = DateTime.Now;
     private double _trackedFilterPaneWidth = 220.0;
     private bool _filterPaneOverlaysContent;
+    private bool _layoutReady;
 
     public PackagesPageViewModel(PackagesPageData data)
     {
@@ -93,6 +95,7 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
         };
 
         ReloadButtonVisible = !DisableReload;
+        RestorePageLayout();
         LoadColumnLayout();
         UpdateHeaderTexts();
         if (MegaQueryBoxEnabled)
@@ -101,6 +104,57 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
             BackgroundTextVisible = false;
         }
         UpdateFilteredState("");
+        _layoutReady = true;
+    }
+
+    private void RestorePageLayout()
+    {
+        if (string.IsNullOrWhiteSpace(PageName) || UiLayoutStore.Current?.GetPage(PageName) is not { } saved)
+            return;
+
+        _hiddenColumns.Clear();
+        if (saved.HiddenColumns is not null)
+        {
+            foreach (var column in saved.HiddenColumns)
+            {
+                if (!string.IsNullOrWhiteSpace(column))
+                    _hiddenColumns.Add(column);
+            }
+        }
+
+        if (saved.SortFieldIndex is { } sf && sf >= 0 && sf <= RelevanceSortIndex
+            && (sf != RelevanceSortIndex || RelevanceSortAvailable))
+        {
+            _sortFieldIndex = sf;
+            FilteredPackages.SortBy(SorterForIndex(sf));
+        }
+
+        if (saved.SortAscending is { } sa)
+        {
+            _sortAscending = sa;
+            FilteredPackages.SetSortDirection(sa);
+        }
+
+        if (saved.ViewMode is { } vm && Enum.IsDefined((PackageViewMode)vm))
+            _viewMode = (PackageViewMode)vm;
+
+        if (saved.FilterPaneWidth is { } fw && double.IsFinite(fw) && fw >= 140 && fw <= 600)
+            _trackedFilterPaneWidth = fw;
+    }
+
+    private void SavePageLayout()
+    {
+        if (!_layoutReady || string.IsNullOrWhiteSpace(PageName) || UiLayoutStore.Current is null)
+            return;
+
+        UiLayoutStore.Current.SavePage(PageName, new PageLayoutData
+        {
+            HiddenColumns = _hiddenColumns.ToList(),
+            SortFieldIndex = SortFieldIndex,
+            SortAscending = SortAscending,
+            ViewMode = (int)ViewMode,
+            FilterPaneWidth = _trackedFilterPaneWidth,
+        });
     }
 
     // ─── Configuração estática (definida no construtor) ─────────────────────
@@ -179,6 +233,7 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
             if (Math.Abs(_trackedFilterPaneWidth - value) < 0.5) return;
             _trackedFilterPaneWidth = value;
             if (IsFilterPaneOpen) OnPropertyChanged(nameof(FilterPaneColumnWidth));
+            SavePageLayout();
         }
     }
 
@@ -580,12 +635,14 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
         FilteredPackages.SortBy(SorterForIndex(value));
         OnPropertyChanged(nameof(SortFieldName));
         FilterPackages();
+        SavePageLayout();
     }
 
     partial void OnSortAscendingChanged(bool value)
     {
         FilteredPackages.SetSortDirection(value);
         FilterPackages();
+        SavePageLayout();
     }
 
     // ─── Colunas ──────────────────────────────────────────────────────────────
@@ -607,6 +664,7 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
         if (visible) _hiddenColumns.Remove(column);
         else _hiddenColumns.Add(column);
         LoadColumnLayout();
+        SavePageLayout();
     }
 
     /// <summary>Preço só aparece em páginas que o declaram (<c>ShowsPrices</c>).</summary>
@@ -850,6 +908,7 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
         OnPropertyChanged(nameof(IsGridViewMode));
         OnPropertyChanged(nameof(IsIconsViewMode));
         OnPropertyChanged(nameof(ViewModeIndex));
+        SavePageLayout();
     }
 
     // ─── Imagens de estado (carregando / sem pacotes) ─────────────────────────

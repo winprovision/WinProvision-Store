@@ -117,7 +117,24 @@ public partial class MainWindow : Window
         {
             if (bounds.Width > 0 && DataContext is MainWindowViewModel viewModel)
                 viewModel.WindowWidth = bounds.Width;
+
+            if (_placementRestored && WindowState == WindowState.Normal && bounds.Width > 0 && bounds.Height > 0)
+            {
+                _lastNormalWidth = bounds.Width;
+                _lastNormalHeight = bounds.Height;
+            }
         });
+        PositionChanged += (_, e) =>
+        {
+            if (_placementRestored && WindowState == WindowState.Normal)
+                _lastNormalPosition = e.Point;
+        };
+        Opened += (_, _) => RestoreWindowPlacement();
+        Closing += (_, e) =>
+        {
+            if (!e.Cancel)
+                SaveWindowPlacement();
+        };
         TitleBarGrid.GetObservable(BoundsProperty).SubscribeTo(_ => LayoutTitleBarSearch());
         BackButton.GetObservable(IsVisibleProperty).SubscribeTo(_ => LayoutTitleBarSearch());
         AddHandler(KeyDownEvent, Window_KeyDown, RoutingStrategies.Tunnel);
@@ -128,6 +145,61 @@ public partial class MainWindow : Window
             if (args.PropertyName == nameof(discover.IsLoading) && DataContext is MainWindowViewModel viewModel)
                 viewModel.Item(NavKeys.Discover).IsLoading = discover.IsLoading;
         };
+
+        RestoreWindowPlacement();
+    }
+
+    private double _lastNormalWidth;
+    private double _lastNormalHeight;
+    private PixelPoint? _lastNormalPosition;
+    private bool _placementRestored;
+
+    private void RestoreWindowPlacement()
+    {
+        if (_placementRestored)
+            return;
+
+        IReadOnlyList<PixelRect> workAreas = Screens?.All is { Count: > 0 } screens
+            ? screens.Select(s => s.WorkingArea).ToList()
+            : [];
+        var result = WindowPlacementMath.ClampToWorkAreas(
+            UiLayoutStore.Current?.GetWindow(),
+            workAreas,
+            defaultWidth: 1450,
+            defaultHeight: 900,
+            minWidth: 800,
+            minHeight: 560);
+
+        Width = result.Width;
+        Height = result.Height;
+        if (result.Position is { } pos)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Position = pos;
+        }
+
+        if (result.IsMaximized)
+            WindowState = WindowState.Maximized;
+
+        _lastNormalWidth = Width;
+        _lastNormalHeight = Height;
+        _lastNormalPosition = result.Position;
+        _placementRestored = true;
+    }
+
+    private void SaveWindowPlacement()
+    {
+        if (!_placementRestored)
+            return;
+
+        UiLayoutStore.Current?.SaveWindow(new WindowLayoutData
+        {
+            Width = _lastNormalWidth > 0 ? _lastNormalWidth : Width,
+            Height = _lastNormalHeight > 0 ? _lastNormalHeight : Height,
+            X = _lastNormalPosition?.X,
+            Y = _lastNormalPosition?.Y,
+            IsMaximized = WindowState == WindowState.Maximized,
+        });
     }
 
     private static ISearchBoxPage SearchOf(Control page) => ((ExtensionPageViewModelBase)page.DataContext!).Search;

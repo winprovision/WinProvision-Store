@@ -128,6 +128,7 @@ public partial class App : Application
             var downloadPolicy = new WinProvision.Core.Download.SettingsInstallerDownloadPolicy(services.Settings);
             PackageFileActions.ConfiguredDirectory = () => downloadPolicy.GetDirectoryAsync();
             var iconRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision");
+            UiLayoutStore.Current = new UiLayoutStore(Path.Combine(iconRoot, "ui-layout.json"));
             var iconCache = new BoundedIconCache(Path.Combine(iconRoot, "icons"));
             var localIcons = new LocalIconStore(
                 Path.Combine(iconRoot, "local-icons"),
