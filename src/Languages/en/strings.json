@@ -4556,5 +4556,14 @@
   "Filter applications...": "Filter applications...",
   "Productivity": "Productivity",
   "Online installation via Office Deployment Tool (ODT) applied by the CLI": "Online installation via Office Deployment Tool (ODT) applied by the CLI",
-  "Save configuration": "Save configuration"
+  "Save configuration": "Save configuration",
+  "Disk {0}": "Disk {0}",
+  "Ask which disk": "Ask which disk",
+  "Empty disk only": "Empty disk only",
+  "{0} bloatwares": "{0} bloatwares",
+  "BitLocker blocked": "BitLocker blocked",
+  "No changes": "No changes",
+  "{0} WinGet apps": "{0} WinGet apps",
+  "Configuration summary": "Configuration summary",
+  "Generate or apply": "Generate or apply"
 }

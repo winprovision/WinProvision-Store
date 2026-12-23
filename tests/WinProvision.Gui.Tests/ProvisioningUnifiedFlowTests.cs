@@ -106,6 +106,20 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
     }
 
     [Fact]
+    public void ReviewShowsFiveCardsThatLeadBackToTheirSteps()
+    {
+        var vm = Create();
+        vm.GoToStep(ProvisioningViewModel.ApplyStep);
+
+        Assert.Equal(5, vm.ReviewCards.Count);
+        Assert.All(vm.ReviewCards, card => Assert.NotEqual("", card.Summary));
+        Assert.True(vm.HasReviewAlerts);
+
+        vm.ReviewCards[1].Go.Execute(null);
+        Assert.Equal(ProvisioningViewModel.DiskStep, vm.StepIndex);
+    }
+
+    [Fact]
     public async Task ExportingTheAutounattendEmbedsTheFirstLogonForTheSelectedProfile()
     {
         var vm = Create();

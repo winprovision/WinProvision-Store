@@ -134,7 +134,7 @@ public sealed partial class ProvisioningViewModel
 
         foreach (var name in new[]
                  {
-                     nameof(Readiness), nameof(IsReady), nameof(ReadyTitle),
+                     nameof(Readiness), nameof(IsReady), nameof(ReadyTitle), nameof(ReviewCards), nameof(ReviewAlerts), nameof(HasReviewAlerts),
                      nameof(IsStartStep), nameof(IsInstallStep), nameof(IsDiskStep), nameof(IsPersonalizationStep), nameof(IsSystemStep),
                      nameof(IsSoftwareStep), nameof(IsApplyStep), nameof(CanGoPrevious), nameof(CanGoNext), nameof(NextLabel),
                  })
