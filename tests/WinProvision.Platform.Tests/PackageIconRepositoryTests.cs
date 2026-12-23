@@ -46,6 +46,29 @@ public sealed class PackageIconRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task GetPathAsync_usa_icone_local_sem_nenhuma_requisicao_ao_r2()
+    {
+        var handler = new FakeCdn();
+        var localIcons = new LocalIconStore(
+            Path.Combine(_root, "local-icons"),
+            Path.Combine(_root, "local-icons-index.json"));
+        var png = LocalIconNormalizer.EncodePng(new byte[4 * 4 * 4], 4, 4);
+        Assert.True(localIcons.StorePng(["name:Google Chrome"], png));
+
+        using var repository = new PackageIconRepository(
+            new BoundedIconCache(Path.Combine(_root, "icons")),
+            Path.Combine(_root, "index.json"),
+            handler,
+            localIcons: localIcons);
+
+        var path = await repository.GetPathAsync("winget", "Google.Chrome", "winget", displayName: "Google Chrome");
+
+        Assert.NotNull(path);
+        Assert.True(File.Exists(path));
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
     public async Task GetPathAsync_sem_rede_devolve_nulo()
     {
         using var repository = new PackageIconRepository(

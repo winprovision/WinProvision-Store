@@ -14,6 +14,7 @@ public sealed class PackageIconRepository : IDisposable
     private static readonly TimeSpan RetryInterval = TimeSpan.FromMinutes(5);
 
     private readonly BoundedIconCache _cache;
+    private readonly LocalIconStore? _localIcons;
     private readonly string _indexFile;
     private readonly Uri _baseUrl;
     private readonly HttpClient _http;
@@ -21,9 +22,15 @@ public sealed class PackageIconRepository : IDisposable
     private PackageIconIndex? _index;
     private DateTime _retryAfter;
 
-    public PackageIconRepository(BoundedIconCache cache, string indexFile, HttpMessageHandler? handler = null, Uri? baseUrl = null)
+    public PackageIconRepository(
+        BoundedIconCache cache,
+        string indexFile,
+        HttpMessageHandler? handler = null,
+        Uri? baseUrl = null,
+        LocalIconStore? localIcons = null)
     {
         _cache = cache ?? throw new ArgumentNullException(nameof(cache));
+        _localIcons = localIcons;
         ArgumentException.ThrowIfNullOrWhiteSpace(indexFile);
         _indexFile = indexFile;
         _baseUrl = baseUrl ?? DefaultBaseUrl;
@@ -32,9 +39,39 @@ public sealed class PackageIconRepository : IDisposable
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("WinProvision-Store");
     }
 
-    /// <summary>Caminho local do ícone do pacote; nulo quando não há ícone ou não há rede.</summary>
-    public async Task<string?> GetPathAsync(string providerId, string packageId, string? source, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Caminho local do ícone do pacote; nulo quando não há ícone ou não há rede.
+    /// Ordem: cache já baixado (se índice já carregado) → ícone local extraído (zero tráfego no R2) → CDN/R2.
+    /// </summary>
+    public async Task<string?> GetPathAsync(
+        string providerId,
+        string packageId,
+        string? source,
+        CancellationToken cancellationToken = default) =>
+        await GetPathAsync(providerId, packageId, source, displayName: null, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>
+    /// Versão com <paramref name="displayName"/> opcional para aumentar a taxa de acerto nos ícones locais extraídos.
+    /// </summary>
+    public async Task<string?> GetPathAsync(
+        string providerId,
+        string packageId,
+        string? source,
+        string? displayName,
+        CancellationToken cancellationToken = default)
     {
+        // 1. Se o índice já estiver em memória e o ícone do CDN já estiver em cache, retorna sem tocar na rede.
+        if (_index is { } loaded && loaded.Find(providerId, packageId, source) is { } cachedRelative)
+        {
+            if (_cache.TryGetPath(cachedRelative) is { } cachedPath)
+                return cachedPath;
+        }
+
+        // 2. Ícone local extraído do próprio Windows: evita ida ao R2 (nem sequer baixa o index.json).
+        if (_localIcons?.TryGetPath(providerId, packageId, source, displayName) is { } localPath)
+            return localPath;
+
+        // 3. Consulta o índice remoto (atualizado no máximo 1× por dia) e baixa para o BoundedIconCache.
         var index = await LoadIndexAsync(cancellationToken).ConfigureAwait(false);
         var relative = index?.Find(providerId, packageId, source);
         if (relative is null)

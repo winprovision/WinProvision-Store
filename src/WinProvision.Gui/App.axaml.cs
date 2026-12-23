@@ -126,10 +126,16 @@ public partial class App : Application
             orchestrator.ReadParallelLimit = async () => (await services.Settings.LoadAsync()).Value?.ParallelOperations ?? 1;
             var downloadPolicy = new WinProvision.Core.Download.SettingsInstallerDownloadPolicy(services.Settings);
             PackageFileActions.ConfiguredDirectory = () => downloadPolicy.GetDirectoryAsync();
-            var iconCache = new BoundedIconCache(Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "icons"));
-            PackageIcons.Current = new PackageIcons(new PackageIconRepository(iconCache, Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "Cache", "icon-index-v3.json")));
+            var iconRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision");
+            var iconCache = new BoundedIconCache(Path.Combine(iconRoot, "icons"));
+            var localIcons = new LocalIconStore(
+                Path.Combine(iconRoot, "local-icons"),
+                Path.Combine(iconRoot, "Cache", "local-icons-index.json"));
+            var localIconCollector = new LocalIconCollector(localIcons);
+            PackageIcons.Current = new PackageIcons(new PackageIconRepository(
+                iconCache,
+                Path.Combine(iconRoot, "Cache", "icon-index-v3.json"),
+                localIcons: localIcons));
             ManualOperations.Orchestrator = orchestrator;
             var discover = new DiscoverSoftwarePage(new DiscoverPackagesService(orchestrator, iconCache));
 
@@ -603,6 +609,18 @@ public partial class App : Application
             window.Opened += (_, _) => updates.ViewModel.TriggerReload();
             // A lista de instalados também carrega junto com o app, como no UniGetUI.
             window.Opened += (_, _) => installed.ViewModel.TriggerReload();
+            // Coleta periódica de ícones locais (a cada 7 dias, sem travar a inicialização nem consumir RAM em excesso).
+            window.Opened += (_, _) => _ = Task.Run(async () =>
+            {
+                await Task.Delay(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+                var result = await localIconCollector.CollectIfDueAsync(LocalIconStore.DefaultCollectionInterval).ConfigureAwait(false);
+                if (result.Ran)
+                {
+                    AppLog.Info($"Coleta periódica de ícones locais: {result.Extracted} extraídos, {result.Skipped} ignorados, {result.Failed} falhas ({result.TotalBytes / 1024} KB).");
+                    if (result.Extracted > 0)
+                        Dispatcher.UIThread.Post(() => PackageIcons.Current?.ClearFailures());
+                }
+            });
             // E se repete de hora em hora (intervalo padrão do UniGetUI), sem interromper uma operação em andamento.
             // Tarefas "ao abrir o app". Sem tarefa de backup configurada, vale o que está ativado em Backup de pacotes.
             window.Opened += (_, _) => _ = Task.Run(async () =>
@@ -630,6 +648,7 @@ public partial class App : Application
             updatesTimer.Start();
             desktop.ShutdownRequested += (_, _) =>
             {
+                localIconCollector.Dispose();
                 lanModel.Dispose();
                 orchestrator.Dispose();
                 AppLog.Info("WinProvision encerrado");
