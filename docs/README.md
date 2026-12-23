@@ -53,3 +53,5 @@ Total de documentos indexados: **43** (excluindo este `README.md`).
 | [39-BLOCOS-PROVISIONAMENTO-PREDEFINICOES-ICONES-E-HISTORICO.md](39-BLOCOS-PROVISIONAMENTO-PREDEFINICOES-ICONES-E-HISTORICO.md) | BLOCOS 358–362 — Pré-definições, Ícones Reais dos Apps e Separação de Histórico/Logs |
 | [40-BLOCOS-WINGET-COM-ELEVADO.md](40-BLOCOS-WINGET-COM-ELEVADO.md) | BLOCOS 381–386 — Instalação pela API COM do WinGet em processo elevado (implementado; VM pendente) |
 | [41-BLOCOS-DESINSTALACAO-E-SOBRAS.md](41-BLOCOS-DESINSTALACAO-E-SOBRAS.md) | BLOCOS 388–394 — Desinstalação por tipo de instalador e limpeza de sobras (planejado) |
+| [42-PLANO-CATALOGO-R2-V3.md](42-PLANO-CATALOGO-R2-V3.md) | Catálogo próprio no R2 (v3): decisões, formato e segurança |
+| [43-BLOCOS-CATALOGO-R2-V3.md](43-BLOCOS-CATALOGO-R2-V3.md) | BLOCOS 404–414 — Pipeline Rust, leitura e instalação pelo catálogo (planejado) |
