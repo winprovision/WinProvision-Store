@@ -216,6 +216,10 @@ public sealed class LocalUninstaller
         if (exitCode is RebootRequiredWin32 or RebootInitiatedWin32)
             return OperationResult.RebootRequired($"Desinstalação concluída: {packageId}. Reinicialização necessária.");
 
+        // 1602 e 1223: o próprio usuário fechou o desinstalador ou o aviso do Windows.
+        if (exitCode is 1602 or 1223)
+            return OperationResult.CancelledResult($"Desinstalação cancelada: {packageId}.");
+
         return OperationResult.Fail(
             OperationErrorCode.ProcessNonZeroExit,
             $"O desinstalador local de '{packageId}' terminou com código {exitCode}.",

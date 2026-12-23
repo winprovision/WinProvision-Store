@@ -8,6 +8,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Adicionado
 
+- **Códigos de saída**: cancelamento, versão já instalada, instalador que recusa administrador e falhas conhecidas passam a ter resultado e mensagem próprios, na CLI do WinGet, na API COM e no desinstalador local.
+
 - **Sobras**: depois de desinstalar pela página Instalados, o app lista pastas, atalhos, serviços e tarefas que restaram e remove só o que você marcar (CLI: `uninstall --leftovers list|remove`).
 
 - **Desinstalação**: reconhece NSIS, InstallShield, Wise e Squirrel; usa o desinstalador registrado quando o do WinGet falha; e só informa sucesso quando o programa sai do registro.

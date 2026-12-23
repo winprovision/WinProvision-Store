@@ -50,6 +50,68 @@ public sealed class WinGetUninstallFallbackTests
         Assert.Equal(expected ? 1 : 0, localRuns);
     }
 
+    [Theory]
+    [InlineData(3, true)]            // o desinstalador ainda roda por alguns segundos
+    [InlineData(int.MaxValue, false)] // nunca saiu do registro
+    public async Task SuccessWaitsUntilTheProgramLeavesTheRegistry(int checksWhileRegistered, bool expected)
+    {
+        var runner = new FakeProcessRunner(_ => new ProcessRunResult(0, string.Empty, string.Empty, TimedOut: false));
+        var files = new FakeWinGetFiles();
+        files.ExistingFiles.Add(files.WinGetAlias);
+        var client = new WinGetClient(runner, new FakeToolLocator(), files);
+        var environment = new FakeExecutionEnvironment(PrivilegeLevel.StandardUser);
+        var checks = 0;
+        var orchestrator = new WinGetOrchestrator(client, new WinGetBootstrap(client, files, environment),
+            new WinGetCatalog(client), new WinGetInventory(client), new WinGetInstaller(client, _ => Task.CompletedTask),
+            environment)
+        {
+            ComCatalog = new OneInstalled(),
+            ComInstaller = new Succeeding(),
+            FindArpEntry = (_, _) => @"ARP\User\X64\App",
+            IsArpRegistered = _ => checks++ < checksWhileRegistered,
+            Delay = (_, _) => Task.CompletedTask
+        };
+
+        var result = await orchestrator.UninstallAsync(new UninstallRequest(new PackageIdentity("winget", "A.App", "winget")));
+
+        Assert.Equal(expected, result.IsSuccess);
+        Assert.False(orchestrator.InstalledSnapshot.TryGet(out _));
+    }
+
+    private sealed class Succeeding : IWinGetComInstaller
+    {
+        public Task<ComOperationOutcome> ExecuteAsync(ComOperationRequest request, bool needsElevation,
+            IProgress<OperationProgress>? progress, CancellationToken cancellationToken) =>
+            Task.FromResult(new ComOperationOutcome(OperationResult.Ok("ok"), false));
+    }
+
+    [Theory]
+    [InlineData(1602, OperationStatus.Cancelled)]
+    [InlineData(unchecked((int)0x8A150005), OperationStatus.Cancelled)]
+    [InlineData(unchecked((int)0x8A150077), OperationStatus.Cancelled)]
+    [InlineData(unchecked((int)0x8A15004F), OperationStatus.Success)]
+    [InlineData(unchecked((int)0x8A15010E), OperationStatus.Success)]
+    [InlineData(unchecked((int)0x8A150011), OperationStatus.Failed)]
+    public void KnownExitCodesHaveTheirOwnOutcome(int code, OperationStatus expected) =>
+        Assert.Equal(expected, WinGetInstaller.MapOutcome(WinGetInstallAction.Install, code, "A.App").Status);
+
+    [Fact]
+    public async Task InstallerThatRefusesAdministratorRunsAgainWithoutElevation()
+    {
+        var runner = new FakeProcessRunner(start => new ProcessRunResult(
+            start.FileName == "elevator.exe" ? WinGetOutcomes.ElevationProhibited : 0, string.Empty, string.Empty, false));
+        var files = new FakeWinGetFiles();
+        files.ExistingFiles.Add(files.WinGetAlias);
+        var installer = new WinGetInstaller(new WinGetClient(runner, new FakeToolLocator(), files), _ => Task.CompletedTask,
+            elevation: new WinGetInstallerOrchestratorTests.WrappingElevation());
+
+        var result = await installer.InstallAsync(
+            new InstallRequest(new PackageIdentity("winget", "A.App", "winget"), Scope: PackageScope.Machine), files.WinGetAlias);
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Equal(["elevator.exe", files.WinGetAlias], runner.Calls.Select(call => call.FileName));
+    }
+
     private sealed class Failing(OperationErrorCode code) : IWinGetComInstaller
     {
         public Task<ComOperationOutcome> ExecuteAsync(ComOperationRequest request, bool needsElevation,

@@ -349,12 +349,14 @@ public sealed class WinGetInstaller
             case "APPINSTALLER_CLI_ERROR_MISSING_PACKAGE":
                 return OperationResult.Fail(OperationErrorCode.PackageNotFound, $"Pacote '{packageId}' não encontrado no WinGet ({known}).", exitCode);
             case "APPINSTALLER_CLI_ERROR_COMMAND_REQUIRES_ADMIN":
-            case "APPINSTALLER_CLI_ERROR_INSTALL_INSTALL_LOCATION_REQUIRED":
                 return OperationResult.ElevationRequired($"'{packageId}' exige privilégios de administrador ({known}).");
             case "APPINSTALLER_CLI_ERROR_BLOCKED_BY_POLICY":
             case "APPINSTALLER_CLI_ERROR_INSTALL_BLOCKED_BY_POLICY":
                 return OperationResult.Fail(OperationErrorCode.ProviderUnavailable, $"Bloqueado por política para '{packageId}' ({known}).", exitCode);
         }
+
+        if (WinGetOutcomes.TryMap(exitCode, packageId) is { } mapped)
+            return mapped;
 
         var name = known is null ? string.Empty : $" ({known})";
         return OperationResult.Fail(
@@ -396,6 +398,8 @@ public sealed class WinGetInstaller
         // Machine-scope packages need admin rights: ask through the WinProvision Elevator up front, so the installer
         // never raises its own UAC prompt.
         var wrapped = false;
+        var plain = (executable, arguments);
+        var elevationRefused = false;
         if (elevated || (scope == PackageScope.Machine && _elevation is not null))
         {
             if (_elevation is null)
@@ -451,6 +455,14 @@ public sealed class WinGetInstaller
                 continue;
             }
 
+            // Como no UniGetUI: o instalador que recusa administrador roda de novo sem elevação.
+            if (exitCode == WinGetOutcomes.ElevationProhibited && wrapped)
+            {
+                progress?.Report(new OperationProgress(Stage, Message: "O instalador não aceita administrador; repetindo sem elevação..."));
+                (executable, arguments, wrapped, elevationRefused) = (plain.executable, plain.arguments, false, true);
+                continue;
+            }
+
             // Mesma escada do UniGetUI na desinstalação: erros de permissão repetem elevado e "nenhum pacote
             // instalado" repete sem o filtro de fonte/escopo (o item pode vir do registro, com outra fonte).
             if (action is WinGetInstallAction.Uninstall)
@@ -492,7 +504,7 @@ public sealed class WinGetInstaller
             }
 
             var outcome = MapOutcome(action, exitCode, identity.PackageId);
-            if (outcome.Status != OperationStatus.RequiresElevation || wrapped || _elevation is null)
+            if (outcome.Status != OperationStatus.RequiresElevation || wrapped || elevationRefused || _elevation is null)
                 return outcome;
 
             // WinGet asked for administrator rights: repeat once through the elevator.

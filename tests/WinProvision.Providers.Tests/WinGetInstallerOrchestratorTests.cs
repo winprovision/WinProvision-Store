@@ -260,7 +260,7 @@ public sealed class WinGetInstallerOrchestratorTests
         public bool IsMachineWide(string packageId, string? displayName) => value;
     }
 
-    private sealed class WrappingElevation : IElevationService
+    internal sealed class WrappingElevation : IElevationService
     {
         public Task<OperationResult<ElevatedCommand>> PrepareAsync(
             string fileName, IReadOnlyList<string> arguments, CancellationToken cancellationToken = default) =>

@@ -1,6 +1,7 @@
 // Instalação pela API COM, no modelo do WinGetService do WinProvision legado (MIT).
 using System.Runtime.InteropServices;
 using Microsoft.Management.Deployment;
+using WinProvision.Providers.WinGet.Interop;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Providers.WinGet.Interop.Com;
@@ -69,6 +70,8 @@ public sealed class WinGetComEngine : IWinGetComEngine
                     return Succeeded(removed.RebootRequired, $"Desinstalado: {request.PackageId}.");
 
                 started |= removed.Status == UninstallResultStatus.UninstallError;
+                if (Known((int)removed.UninstallerErrorCode, removed.ExtendedErrorCode, request.PackageId, started) is { } knownRemoval)
+                    return knownRemoval;
                 return Failed(
                     removed.Status == UninstallResultStatus.BlockedByPolicy ? OperationErrorCode.ProviderUnavailable : OperationErrorCode.ProcessNonZeroExit,
                     $"A desinstalação COM de '{request.PackageId}' falhou ({removed.Status}, 0x{removed.ExtendedErrorCode?.HResult ?? 0:X8}).",
@@ -111,6 +114,8 @@ public sealed class WinGetComEngine : IWinGetComEngine
                 return Succeeded(result.RebootRequired, $"Concluído: {request.PackageId}.");
 
             started |= result.Status == InstallResultStatus.InstallError;
+            if (Known((int)result.InstallerErrorCode, result.ExtendedErrorCode, request.PackageId, started) is { } knownResult)
+                return knownResult;
             var final = result.Status is InstallResultStatus.BlockedByPolicy or InstallResultStatus.PackageAgreementsNotAccepted;
             return Failed(
                 result.Status switch
@@ -158,6 +163,18 @@ public sealed class WinGetComEngine : IWinGetComEngine
         InstallState.Queued => new OperationProgress(Stage, Message: $"Na fila do WinGet: {packageId}"),
         _ => new OperationProgress(Stage, Message: $"Finalizando {packageId}...")
     };
+
+    private static ComOperationOutcome? Known(int installerCode, Exception? extended, string packageId, bool started)
+    {
+        if ((WinGetOutcomes.TryMap(installerCode, packageId)
+                ?? WinGetOutcomes.TryMap(extended?.HResult ?? 0, packageId)) is not { } mapped)
+            return null;
+
+        // Instalador ocupado ou que recusou administrador não mudou nada: a CLI pode esperar ou repetir.
+        var untouched = mapped.ErrorCode == OperationErrorCode.InstallerLocked
+            || mapped.NativeExitCode == WinGetOutcomes.ElevationProhibited;
+        return new ComOperationOutcome(mapped, started && !untouched);
+    }
 
     private static ComOperationOutcome Succeeded(bool reboot, string message) =>
         new(reboot ? OperationResult.RebootRequired(message) : OperationResult.Ok(message), true);
