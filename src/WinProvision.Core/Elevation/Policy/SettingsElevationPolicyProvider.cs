@@ -15,7 +15,7 @@ public sealed class SettingsElevationPolicyProvider(ISettingsStore settings) : I
 
         var elevation = loaded.Value.Elevation;
         var mode = elevation.CacheOnce ? ElevationCacheMode.Session
-            : elevation.CachePerBatch ? ElevationCacheMode.PerBatch
+            : elevation.ReuseForBatch ? ElevationCacheMode.PerBatch
             : ElevationCacheMode.PerOperation;
         return new ElevationPolicy(elevation.Prohibited, mode);
     }

@@ -905,7 +905,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         ProhibitElevation = settings.Elevation.Prohibited;
         CacheAdminOnce = settings.Elevation.CacheOnce;
-        CacheAdminPerBatch = settings.Elevation.CachePerBatch;
+        CacheAdminPerBatch = settings.Elevation.ReuseForBatch;
         AllowCustomArguments = settings.InstallOptions.AllowCustomArguments;
         AllowPrePostCommands = settings.InstallOptions.AllowPrePostCommands;
         AllowCustomManagerPaths = settings.Managers.AllowCustomPaths;
@@ -1154,7 +1154,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 {
                     Prohibited = ProhibitElevation,
                     CacheOnce = CacheAdminOnce,
-                    CachePerBatch = CacheAdminPerBatch,
+                    ReuseForBatch = CacheAdminPerBatch,
                 },
                 InstallOptions = baseline.InstallOptions with
                 {

@@ -371,6 +371,7 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
             return OperationResult.Ok($"'{request.Identity.PackageId}' já está instalado.");
 
         var scoped = request with { Scope = ResolveScope(request.Scope) };
+        scoped = await ApplyManifestElevationAsync(scoped, request.RunElevated, cancellationToken).ConfigureAwait(false);
         if (await TryComAsync(ComAction.Install, scoped, progress, cancellationToken).ConfigureAwait(false) is { } com)
             return Complete(com);
         return Complete(await _installer.InstallAsync(scoped, executable.Value, progress, cancellationToken).ConfigureAwait(false));
@@ -393,6 +394,7 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         var scoped = request with { Scope = PackageScope.Default };
         if (await IsMachineWideAsync(request.Identity, cancellationToken).ConfigureAwait(false))
             scoped = scoped with { RunElevated = true };
+        scoped = await ApplyManifestElevationAsync(scoped, request.RunElevated, cancellationToken).ConfigureAwait(false);
         if (await TryComAsync(ComAction.Upgrade, scoped, progress, cancellationToken).ConfigureAwait(false) is { } com)
             return Complete(com);
         return Complete(await _installer.UpgradeAsync(scoped, executable.Value, progress, cancellationToken).ConfigureAwait(false));
@@ -506,6 +508,28 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
             AppLog.Warn($"API COM do WinGet indisponível; usando a CLI. {ex.GetType().Name}: {ex.Message}");
             return null;
         }
+    }
+
+    /// <summary>
+    /// Liga <see cref="InstallRequest.RunElevated"/> conforme o manifesto, nos dois caminhos (COM e CLI). Um instalador
+    /// que proíbe elevação só a mantém quando o próprio usuário a pediu.
+    /// </summary>
+    private async Task<InstallRequest> ApplyManifestElevationAsync(
+        InstallRequest request, bool askedByUser, CancellationToken cancellationToken)
+    {
+        if (askedByUser || _environment.GetCurrent().Privilege != PrivilegeLevel.StandardUser
+            || (request.Identity.Source is { Length: > 0 } source && !source.Equals("winget", StringComparison.OrdinalIgnoreCase)))
+            return request;
+
+        var traits = await QueryComAsync(com => com.GetInstallerTraitsAsync(
+            request.Identity.PackageId, request.Version, request.Scope, cancellationToken), cancellationToken).ConfigureAwait(false);
+        if (traits is not [var installer, ..])
+            return request;
+
+        if (installer.Elevation == ManifestElevation.Prohibited)
+            return request with { RunElevated = false };
+
+        return installer.NeedsElevation(request.Scope) ? request with { RunElevated = true } : request;
     }
 
     // A API COM não conhece os pins do usuário, que o "winget upgrade" respeita.

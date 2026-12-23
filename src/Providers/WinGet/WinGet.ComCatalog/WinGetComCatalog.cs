@@ -8,6 +8,10 @@ namespace WinProvision.Providers.WinGet.ComCatalog;
 /// <summary>Consultas do WinGet que a API COM atende. Falhas saem como exceção: o orquestrador decide o fallback.</summary>
 public interface IWinGetComCatalog
 {
+    /// <summary>O que o manifesto diz sobre administrador; vazio quando não há instalador aplicável.</summary>
+    Task<IReadOnlyList<InstallerTraits>> GetInstallerTraitsAsync(string packageId, string? version, PackageScope scope,
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyList<PackageSearchResult>> SearchAsync(string query, int limit, CancellationToken cancellationToken);
     Task<IReadOnlyList<InstalledPackage>> ListInstalledAsync(CancellationToken cancellationToken);
     Task<IReadOnlyList<InstalledPackage>> ListUpgradesAsync(bool includeUnknown, CancellationToken cancellationToken);
@@ -49,6 +53,50 @@ public sealed class WinGetComCatalog : IWinGetComCatalog
             }
 
             return results;
+        }, cancellationToken);
+
+    public Task<IReadOnlyList<InstallerTraits>> GetInstallerTraitsAsync(string packageId, string? version, PackageScope scope,
+        CancellationToken cancellationToken) =>
+        Task.Run<IReadOnlyList<InstallerTraits>>(async () =>
+        {
+            var (_, catalog) = await WinGetComSession.ConnectAsync(_factory, ProviderId,
+                CompositeSearchBehavior.RemotePackagesFromAllCatalogs, cancellationToken).ConfigureAwait(false);
+            var filter = _factory.CreatePackageMatchFilter();
+            filter.Field = PackageMatchField.Id;
+            filter.Option = PackageFieldMatchOption.EqualsCaseInsensitive;
+            filter.Value = packageId;
+            var options = _factory.CreateFindPackagesOptions();
+            options.Selectors.Add(filter);
+
+            var matches = await FindAsync(catalog, options, cancellationToken).ConfigureAwait(false);
+            if (matches.Count != 1)
+                return [];
+
+            var chosen = matches[0].DefaultInstallVersion;
+            if (version is { Length: > 0 }
+                && WinGetComSession.Copy(matches[0].AvailableVersions)
+                    .FirstOrDefault(item => item.Version.Equals(version, StringComparison.OrdinalIgnoreCase)) is { } wanted)
+                chosen = matches[0].GetPackageVersionInfo(wanted);
+
+            var install = _factory.CreateInstallOptions();
+            install.PackageInstallMode = PackageInstallMode.Silent;
+            install.AcceptPackageAgreements = true;
+            if (scope == PackageScope.User)
+                install.PackageInstallScope = PackageInstallScope.User;
+            else if (scope == PackageScope.Machine)
+                install.PackageInstallScope = PackageInstallScope.SystemOrUnknown;
+
+            if (chosen?.GetApplicableInstaller(install) is not { } installer)
+                return [];
+
+            var elevation = installer.ElevationRequirement switch
+            {
+                ElevationRequirement.ElevationRequired => ManifestElevation.Required,
+                ElevationRequirement.ElevationProhibited => ManifestElevation.Prohibited,
+                ElevationRequirement.ElevatesSelf => ManifestElevation.ElevatesSelf,
+                _ => ManifestElevation.Unspecified
+            };
+            return [new InstallerTraits(elevation, installer.Scope == PackageInstallerScope.System)];
         }, cancellationToken);
 
     public Task<IReadOnlyList<InstalledPackage>> ListInstalledAsync(CancellationToken cancellationToken) =>

@@ -126,17 +126,60 @@ public sealed class WinGetComTests
     private sealed class FakeComInstaller(ComOperationOutcome outcome) : IWinGetComInstaller
     {
         public int Calls { get; private set; }
+        public bool Elevated { get; private set; }
 
         public Task<ComOperationOutcome> ExecuteAsync(ComOperationRequest request, bool needsElevation,
             IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
         {
             Calls++;
+            Elevated = needsElevation;
             return Task.FromResult(outcome);
         }
     }
 
+    [Theory]
+    [InlineData(ManifestElevation.Required, false, PackageScope.User, true)]
+    [InlineData(ManifestElevation.ElevatesSelf, false, PackageScope.Default, true)]
+    [InlineData(ManifestElevation.ElevatesSelf, false, PackageScope.User, false)]
+    [InlineData(ManifestElevation.Unspecified, true, PackageScope.Default, true)]
+    [InlineData(ManifestElevation.Unspecified, false, PackageScope.Default, false)]
+    [InlineData(ManifestElevation.Prohibited, true, PackageScope.Default, false)]
+    public void ManifestDecidesPreElevation(ManifestElevation elevation, bool machine, PackageScope scope, bool expected) =>
+        Assert.Equal(expected, new InstallerTraits(elevation, machine).NeedsElevation(scope));
+
+    [Fact]
+    public async Task InstallerThatElevatesItselfStartsElevated()
+    {
+        var (orchestrator, _) = Build();
+        var com = new FakeComInstaller(new ComOperationOutcome(OperationResult.Ok(), true));
+        orchestrator.ComInstaller = com;
+        orchestrator.ComCatalog = new TraitsCatalog(new(ManifestElevation.ElevatesSelf, MachineScope: false));
+
+        await orchestrator.InstallAsync(new InstallRequest(Vlc));
+
+        Assert.True(com.Elevated);
+    }
+
+    private sealed class TraitsCatalog(InstallerTraits traits) : IWinGetComCatalog
+    {
+        public Task<IReadOnlyList<InstallerTraits>> GetInstallerTraitsAsync(string packageId, string? version,
+            PackageScope scope, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<InstallerTraits>>([traits]);
+
+        public Task<IReadOnlyList<PackageSearchResult>> SearchAsync(string query, int limit, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<PackageSearchResult>>([]);
+
+        public Task<IReadOnlyList<InstalledPackage>> ListInstalledAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<InstalledPackage>>([]);
+
+        public Task<IReadOnlyList<InstalledPackage>> ListUpgradesAsync(bool includeUnknown, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<InstalledPackage>>([]);
+    }
+
     private sealed class BrokenCatalog : IWinGetComCatalog
     {
+        public Task<IReadOnlyList<InstallerTraits>> GetInstallerTraitsAsync(string packageId, string? version,
+            PackageScope scope, CancellationToken cancellationToken) => throw new InvalidOperationException("sem COM");
+
         public Task<IReadOnlyList<PackageSearchResult>> SearchAsync(string query, int limit, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("sem COM");
 
