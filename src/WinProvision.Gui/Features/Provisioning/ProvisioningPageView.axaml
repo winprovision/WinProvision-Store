@@ -7,6 +7,10 @@
              x:DataType="vm:ProvisioningViewModel">
 
   <UserControl.Styles>
+    <!-- As linhas usam a largura toda, como os expansores (o SettingsCard recua 40 px por padrão). -->
+    <Style Selector="vm|SettingsRow Border.settings-card">
+      <Setter Property="Margin" Value="0"/>
+    </Style>
     <Style Selector="Border.pv-card">
       <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>

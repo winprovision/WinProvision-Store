@@ -41,7 +41,7 @@
     </ItemsControl>
 
     <TextBlock Classes="pv-section" Text="{t:Translate Productivity}" Margin="0,10,0,4"/>
-    <vm:SettingsRow ProviderIconId="Office" Header="{t:Translate Microsoft Office}" Description="{Binding OfficeSummary}">
+    <vm:SettingsRow Icon="icon:brand.office" Header="{t:Translate Microsoft Office}" Description="{Binding OfficeSummary}">
       <StackPanel Orientation="Horizontal" Spacing="12">
         <Button Content="{t:Translate Configure}" Command="{Binding ConfigureOfficeCommand}" MinHeight="32"/>
         <ToggleSwitch IsChecked="{Binding OfficeEnabled}" OnContent="" OffContent="" MinWidth="0"

@@ -10,6 +10,11 @@
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="MinHeight" Value="32"/>
     </Style>
+    <!-- A janela modal não herda os estilos da página; a aba ativa precisa do próprio destaque. -->
+    <Style Selector="ToggleButton:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#4CC2FF"/>
+      <Setter Property="Foreground" Value="#000000"/>
+    </Style>
   </UserControl.Styles>
 
   <StackPanel Margin="16,4,16,16" Spacing="14">

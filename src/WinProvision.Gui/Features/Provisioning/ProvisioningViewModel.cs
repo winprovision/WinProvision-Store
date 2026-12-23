@@ -148,7 +148,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     public string SummaryAppearance => DescribeAppearance(SelectedProfile.Profile);
 
     public string SummaryPackages => string.Format(
-        Localizer.T(SelectedProfile.Profile.Software.Office is null ? "{0} apps" : "{0} apps + Office"),
+        Localizer.T(SelectedProfile.Profile.Software.Office is null ? "{0} applications" : "{0} apps + Office"),
         SelectedProfile.Profile.Software.Packages.Count);
 
     /// <summary>Quantos ajustes de sistema o perfil realmente altera.</summary>
@@ -218,7 +218,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     /// <summary>Resumo do perfil em uma linha: aplicativos, Office, tema e papel de parede.</summary>
     private static string DescribeProfile(ProvisioningProfile profile)
     {
-        var parts = new List<string> { string.Format(Localizer.T("{0} apps"), profile.Software.Packages.Count) };
+        var parts = new List<string> { string.Format(Localizer.T("{0} applications"), profile.Software.Packages.Count) };
         if (profile.Software.Office is not null)
             parts.Add(Localizer.T("Microsoft Office"));
         parts.Add(Localizer.T(profile.Appearance.Theme?.AppsMode switch
