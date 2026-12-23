@@ -38,6 +38,7 @@
     "brand.msstore": "brands/msstore.svg",
     "brand.office": "brands/office.svg",
     "brand.powershell": "brands/powershell.svg",
+    "brand.windows": "brands/windows.svg",
     "brand.windows-update": "brands/windows-update.svg",
     "brand.winget": "brands/winget.svg",
     "hardware.audio": "ui/hardware/audio.svg",

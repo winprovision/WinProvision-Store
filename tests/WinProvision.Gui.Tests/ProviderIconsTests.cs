@@ -11,6 +11,7 @@ public sealed class ProviderIconsTests
     [InlineData(ProviderIds.MicrosoftStore, "brand.msstore")]
     [InlineData(ProviderIds.Chocolatey, "brand.chocolatey")]
     [InlineData(ProviderIds.WindowsPowerShell, "brand.powershell")]
+    [InlineData(ProviderIcons.Windows, "brand.windows")]
     [InlineData(ProviderIcons.WindowsUpdate, "brand.windows-update")]
     [InlineData(ProviderIcons.Gpu, "hardware.gpu")]
     [InlineData(ProviderIds.PowerShell7, "brand.powershell")]
@@ -22,6 +23,18 @@ public sealed class ProviderIconsTests
 
     [Fact]
     public void UnknownProvidersHaveNoIcon() => Assert.Null(ProviderIcons.PathFor("office"));
+
+    [Theory]
+    [InlineData(@"ARP\Machine\X64\{12345678-1234-1234-1234-1234567890AB}", ProviderIcons.Windows, "Windows")]
+    [InlineData(@"MSIX\Microsoft.Example_1.0.0.0_x64__8wekyb3d8bbwe", ProviderIcons.Windows, "Windows")]
+    [InlineData("Google.Chrome", ProviderIds.WinGet, "WinGet")]
+    public void LocalWindowsPackagesUseWindowsSourceAndIcon(string packageId, string expectedProviderId, string expectedDisplayName)
+    {
+        var row = new PackageRow(new WinProvision.Contracts.Packages.PackageIdentity(ProviderIds.WinGet, packageId), "App", "1.0");
+        Assert.Equal(expectedProviderId, row.Source.ProviderId);
+        Assert.Equal(expectedDisplayName, row.Source.AsString_DisplayName);
+        Assert.Equal(ProviderIds.WinGet, row.Identity.ProviderId);
+    }
 }
 
 public sealed class ProviderOrderTests

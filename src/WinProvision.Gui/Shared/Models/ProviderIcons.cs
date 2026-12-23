@@ -13,7 +13,8 @@ public static class ProviderIcons
     public const string Office = "extension:office";
     public const string Git = "extension:git";
 
-    /// <summary>Ids de ícone do Windows Update e da placa de vídeo.</summary>
+    /// <summary>Ids de ícone do Windows Update, Windows (programas locais) e da placa de vídeo.</summary>
+    public const string Windows = "windows";
     public const string WindowsUpdate = "extension:windows-update";
     public const string Gpu = "hardware:gpu";
 
@@ -26,6 +27,7 @@ public static class ProviderIcons
         ProviderIds.WindowsPowerShell or ProviderIds.PowerShell7 => "icon:brand.powershell",
         Office => "icon:brand.office",
         Git => "icon:brand.git",
+        Windows => "icon:brand.windows",
         WindowsUpdate => "icon:brand.windows-update",
         Gpu => "icon:hardware.gpu",
         _ => null,

@@ -43,8 +43,19 @@ public sealed class PackageRow
         Name = string.IsNullOrWhiteSpace(name) ? identity.PackageId : name;
         Version = version ?? "";
         NewVersion = string.IsNullOrWhiteSpace(newVersion) ? null : newVersion;
-        Source = new PackageSourceLabel(identity.ProviderId, identity.Source ?? identity.ProviderId);
+        Source = IsLocalWindowsIdentity(identity)
+            ? new PackageSourceLabel(ProviderIcons.Windows, ProviderIcons.Windows)
+            : new PackageSourceLabel(identity.ProviderId, identity.Source ?? identity.ProviderId);
     }
+
+    /// <summary>
+    /// Identifica programas locais/máquina listados pelo <c>winget list</c> sem ID válido de catálogo
+    /// (ex.: <c>ARP\Machine\X64\...</c> ou <c>MSIX\...</c>), exibidos com a fonte "Windows".
+    /// </summary>
+    public static bool IsLocalWindowsIdentity(PackageIdentity identity) =>
+        identity.ProviderId == WinProvision.Orchestration.ProviderIds.WinGet
+        && (identity.PackageId.StartsWith("ARP\\", StringComparison.OrdinalIgnoreCase)
+            || identity.PackageId.StartsWith("MSIX\\", StringComparison.OrdinalIgnoreCase));
 
     public PackageIdentity Identity { get; }
 
