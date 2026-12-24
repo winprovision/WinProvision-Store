@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using WinProvision.Contracts.Health;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Providers;
@@ -50,6 +52,9 @@ public sealed class MultiProviderOrchestrator : IDisposable
     /// <summary>Pacotes cujo upgrade repetido não avançou a versão; nulo desativa a supressão.</summary>
     public StuckUpgradeStore? StuckUpgrades { get; set; }
 
+    /// <summary>Recebe o desfecho de cada listagem (integridade dos gerenciadores). Nulo não registra.</summary>
+    public IManagerHealthRecorder? Health { get; set; }
+
     /// <summary>Gerenciadores desativados ficam fora das consultas e recusam operações. Nulo = todos ativos.</summary>
     public Func<string, bool>? IsProviderEnabled { get; set; }
 
@@ -98,6 +103,7 @@ public sealed class MultiProviderOrchestrator : IDisposable
         TimeSpan? providerTimeout = null,
         CancellationToken cancellationToken = default) =>
         FanOutAsync<PackageSearchResult>(
+            ManagerListingKind.Search,
             (provider, token) => provider.SearchAsync(query, limit, token),
             result => result.Identity,
             providerTimeout ?? DefaultProviderTimeout,
@@ -139,6 +145,7 @@ public sealed class MultiProviderOrchestrator : IDisposable
             cancellationToken.ThrowIfCancellationRequested();
             var outcome = await QueryProviderAsync<PackageSearchResult>(
                 id,
+                ManagerListingKind.Search,
                 (provider, token) => provider.SearchAsync(query, limit, token),
                 providerTimeout ?? DefaultProviderTimeout,
                 cancellationToken).ConfigureAwait(false);
@@ -155,6 +162,7 @@ public sealed class MultiProviderOrchestrator : IDisposable
         CancellationToken cancellationToken = default)
     {
         var result = await FanOutAsync<InstalledPackage>(
+            ManagerListingKind.Installed,
             (provider, token) => provider.GetInstalledAsync(token),
             package => package.Identity,
             providerTimeout ?? DefaultProviderTimeout,
@@ -170,6 +178,7 @@ public sealed class MultiProviderOrchestrator : IDisposable
         bool includeSuppressed = false)
     {
         var result = await FanOutAsync<InstalledPackage>(
+            ManagerListingKind.Updates,
             (provider, token) => provider.GetUpgradesAsync(includeUnknown, token),
             package => package.Identity,
             providerTimeout ?? DefaultProviderTimeout,
@@ -496,6 +505,7 @@ public sealed class MultiProviderOrchestrator : IDisposable
     }
 
     private async Task<AggregatedResult<T>> FanOutAsync<T>(
+        ManagerListingKind kind,
         Func<IPackageProvider, CancellationToken, Task<OperationResult<IReadOnlyList<T>>>> call,
         Func<T, PackageIdentity> identityOf,
         TimeSpan timeout,
@@ -506,7 +516,7 @@ public sealed class MultiProviderOrchestrator : IDisposable
             .OrderBy(PackageDeduplication.GetProviderRank)
             .ToList();
         var outcomes = await Task.WhenAll(
-            providerIds.Select(id => QueryProviderAsync(id, call, timeout, cancellationToken))).ConfigureAwait(false);
+            providerIds.Select(id => QueryProviderAsync(id, kind, call, timeout, cancellationToken))).ConfigureAwait(false);
 
         var seen = new HashSet<(string, string)>();
         var items = new List<T>();
@@ -535,13 +545,15 @@ public sealed class MultiProviderOrchestrator : IDisposable
     /// </summary>
     private Task<ProviderOutcome<T>> QueryProviderAsync<T>(
         string providerId,
+        ManagerListingKind kind,
         Func<IPackageProvider, CancellationToken, Task<OperationResult<IReadOnlyList<T>>>> call,
         TimeSpan timeout,
         CancellationToken cancellationToken) =>
-        Task.Run(() => QueryProviderCoreAsync(providerId, call, timeout, cancellationToken), CancellationToken.None);
+        Task.Run(() => QueryProviderCoreAsync(providerId, kind, call, timeout, cancellationToken), CancellationToken.None);
 
     private async Task<ProviderOutcome<T>> QueryProviderCoreAsync<T>(
         string providerId,
+        ManagerListingKind kind,
         Func<IPackageProvider, CancellationToken, Task<OperationResult<IReadOnlyList<T>>>> call,
         TimeSpan timeout,
         CancellationToken cancellationToken)
@@ -560,21 +572,42 @@ public sealed class MultiProviderOrchestrator : IDisposable
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(ListingTimeoutDisabled?.Invoke() == true ? Timeout.InfiniteTimeSpan : timeout);
 
+        var watch = Stopwatch.StartNew();
+        ProviderOutcome<T> outcome;
         try
         {
             var result = await call(resolved.Value, timeoutCts.Token).ConfigureAwait(false);
-            return new ProviderOutcome<T>(providerId, result.Value ?? [], result);
+            outcome = new ProviderOutcome<T>(providerId, result.Value ?? [], result);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new ProviderOutcome<T>(providerId, [],
+            outcome = new ProviderOutcome<T>(providerId, [],
                 OperationResult.Fail(OperationErrorCode.Timeout, $"'{providerId}' excedeu o limite de {timeout.TotalSeconds:0} s."));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return new ProviderOutcome<T>(providerId, [],
+            outcome = new ProviderOutcome<T>(providerId, [],
                 OperationResult.Fail(OperationErrorCode.Unknown, $"'{providerId}': {ex.Message}"));
         }
+
+        RecordHealth(kind, outcome, watch.Elapsed, timeoutCts.IsCancellationRequested, cancellationToken);
+        return outcome;
+    }
+
+    /// <summary>Cancelamento pedido pelo usuário e recurso que o provedor não tem não dizem nada sobre a saúde dele.</summary>
+    private void RecordHealth<T>(
+        ManagerListingKind kind, ProviderOutcome<T> outcome, TimeSpan duration, bool limitReached, CancellationToken cancellationToken)
+    {
+        if (Health is null || cancellationToken.IsCancellationRequested)
+            return;
+
+        var result = outcome.Result;
+        if (result.ErrorCode == OperationErrorCode.NotSupported)
+            return;
+
+        var failure = result.IsSuccess ? null : result.Message ?? result.ErrorCode.ToString();
+        Health.RecordListing(outcome.ProviderId, kind, duration, outcome.Items.Count, failure,
+            timedOut: failure is not null && (limitReached || result.ErrorCode == OperationErrorCode.Timeout));
     }
 
     private sealed record ProviderOutcome<T>(string ProviderId, IReadOnlyList<T> Items, OperationResult Result);

@@ -72,6 +72,7 @@ public static class CliParser
         ["export"] = ["source", "include-versions"],
         ["import"] = ["ignore-unavailable", "ignore-versions"],
         ["doctor"] = ["json"],
+        ["health"] = ["check", "json"],
         ["bootstrap"] = ["force", "json"],
         ["error"] = [],
         ["apply"] = ["phase", "continue-on-error", "dry-run", "json"],

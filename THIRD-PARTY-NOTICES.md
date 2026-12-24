@@ -359,3 +359,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+### BLOCO-417 — Integridade dos gerenciadores
+
+Porte adaptado de `ManagerHealth`, `ManagerHealthEvaluator`, `ManagerHealthStore`, `ManagerHealthViewModel` e
+`ManagerHealthPage` do UniGetUI (https://github.com/Devolutions/UniGetUI), Copyright (c) 2025 Martí Climent — MIT License.
+Destinos: `WinProvision.Contracts/Health`, `Platform.ManagerHealth` e `WinProvision.Gui/Features/ManagerIntegrity`.

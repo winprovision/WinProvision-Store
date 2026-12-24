@@ -50,6 +50,7 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
         var system = new SystemCommands(context);
         var unattend = new UnattendCommands(context);
         var profiles = new ProfileCommands(context);
+        var health = new HealthCommands(context);
 
         try
         {
@@ -65,6 +66,7 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
                 "source" => await sources.SourceVerbAsync(cli, cancellationToken),
                 "export" => await sources.ExportAsync(cli, cancellationToken),
                 "import" => await sources.ImportAsync(cli, cancellationToken),
+                "health" => await health.HealthAsync(cli, cancellationToken),
                 "doctor" => await system.DoctorAsync(cli, cancellationToken),
                 "bootstrap" => await system.BootstrapAsync(cli, cancellationToken),
                 "error" => system.ErrorVerb(cli),

@@ -13,6 +13,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Providers;
+using WinProvision.Gui.Features.ManagerIntegrity;
 using WinProvision.Gui.Features.Settings;
 using WinProvision.Gui.Shared.Controls;
 using WinProvision.Gui.Shared.Controls.Settings;
@@ -30,13 +31,17 @@ public partial class ManagersView : UserControl
 
     private ManagerHealthRow? _open;
     private Action? _refreshOpen;
+    private bool _integrityOpen;
+
+    /// <summary>Integridade dos gerenciadores; nulo esconde a entrada na página.</summary>
+    public ManagerIntegrityViewModel? Integrity { get; set; }
 
     public ManagersView()
     {
         InitializeComponent();
         BackButton.Click += (_, _) =>
         {
-            if (_open is null)
+            if (_open is null && !_integrityOpen)
                 BackRequested?.Invoke();
             else
                 ShowHome();
@@ -57,6 +62,7 @@ public partial class ManagersView : UserControl
 
         _open = null;
         _refreshOpen = null;
+        _integrityOpen = false;
         TitleText.Text = Localizer.T("Package manager preferences (managers)");
         Body.Children.Clear();
 
@@ -96,6 +102,28 @@ public partial class ManagersView : UserControl
             Body.Children.Add(card);
         }
 
+        if (Integrity is not null)
+        {
+            var integrity = Card(Localizer.T("Manager health"),
+                Localizer.T("History of each manager's listings, with failures and repair."), null, 0, 1);
+            integrity.HeaderIcon = Icon("icon:object.code", 24);
+            integrity.IsClickEnabled = true;
+            integrity.Click += (_, _) => OpenIntegrity();
+            Body.Children.Add(integrity);
+        }
+
+        _search?.Refresh();
+    }
+
+    private void OpenIntegrity()
+    {
+        if (Integrity is not { } integrity)
+            return;
+
+        _integrityOpen = true;
+        TitleText.Text = Localizer.T("Manager health");
+        Body.Children.Clear();
+        Body.Children.Add(new ManagerIntegrityPanel(integrity));
         _search?.Refresh();
     }
 
@@ -111,6 +139,7 @@ public partial class ManagersView : UserControl
         if (Model is not { } model)
             return;
 
+        _integrityOpen = false;
         _open = row;
         model.SelectedManager = row;
         var id = row.ProviderId;

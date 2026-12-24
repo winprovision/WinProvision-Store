@@ -1,6 +1,7 @@
 using WinProvision.Platform.Leftovers;
 using WinProvision.Contracts.Auth;
 using WinProvision.Contracts.Gist;
+using WinProvision.Contracts.Health;
 using WinProvision.Contracts.Diagnostics;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Scheduling;
@@ -62,4 +63,5 @@ public sealed record CliServices(
     ProfileServices? Profiles = null,
     ILeftoverService? Leftovers = null,
     Func<CatalogCacheStatus>? CatalogStatus = null,
-    TimeProvider? Clock = null);
+    TimeProvider? Clock = null,
+    IManagerHealthService? ManagerHealth = null);

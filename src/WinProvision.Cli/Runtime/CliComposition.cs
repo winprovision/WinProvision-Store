@@ -27,6 +27,7 @@ using WinProvision.Orchestration;
 using WinProvision.Platform.LanDistribution;
 using WinProvision.Platform.Logs;
 using WinProvision.Platform.InstallOptions;
+using WinProvision.Platform.ManagerHealth;
 using WinProvision.Platform.Settings;
 using WinProvision.Providers.Chocolatey.Bootstrap;
 using WinProvision.Providers.Chocolatey.Catalog;
@@ -231,6 +232,8 @@ public static class CliComposition
         registry.Register(ProviderIds.PowerShell7, () => powerShell7.Value);
 
         var packages = new MultiProviderOrchestrator(registry);
+        var managerHealth = new ManagerHealthStore(Path.Combine(userData, "manager-health.json"));
+        packages.Health = managerHealth;
         packages.StuckUpgrades = new StuckUpgradeStore(Path.Combine(userData, "stuck-upgrades.json"));
         // Opções de instalação: salvas por pacote, aplicadas a toda operação (interface, CLI e tarefas agendadas).
         packages.InstallOptions = new InstallOptionsPipeline(
@@ -412,6 +415,7 @@ public static class CliComposition
             Profiles: profiles,
             Leftovers: new LeftoverService(processRunner, elevationModule.Elevation,
                 Path.Combine(userData, "Backup", "Leftovers")),
+            ManagerHealth: managerHealth,
             CatalogStatus: () => Directory.Exists(catalogCacheDirectory)
                 ? catalogClient.Value.GetCachedStatus()
                 : new CatalogCacheStatus(

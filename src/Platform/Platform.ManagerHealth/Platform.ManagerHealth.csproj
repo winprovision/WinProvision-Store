@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>WinProvision.Platform.ManagerHealth</AssemblyName>
+    <RootNamespace>WinProvision.Platform.ManagerHealth</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\WinProvision.Contracts\WinProvision.Contracts.csproj" />
+  </ItemGroup>
+</Project>

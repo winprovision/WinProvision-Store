@@ -20,6 +20,7 @@
   <Folder Name="/src/Platform/">
     <Project Path="src/Platform/Platform.Settings/Platform.Settings.csproj" />
     <Project Path="src/Platform/Platform.Logs/Platform.Logs.csproj" />
+    <Project Path="src/Platform/Platform.ManagerHealth/Platform.ManagerHealth.csproj" />
     <Project Path="src/Platform/Platform.Notifications/Platform.Notifications.csproj" />
     <Project Path="src/Platform/Platform.Scheduler/Platform.Scheduler.csproj" />
     <Project Path="src/Platform/Platform.Leftovers/Platform.Leftovers.csproj" />

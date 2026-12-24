@@ -6,6 +6,7 @@ using WinProvision.Contracts.Execution;
 using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Auth;
 using WinProvision.Contracts.Gist;
+using WinProvision.Contracts.Health;
 using WinProvision.Contracts.Diagnostics;
 using WinProvision.Contracts.Extensions;
 using WinProvision.Extensions.AgentSkills;
@@ -39,6 +40,7 @@ using WinProvision.Contracts.Updates;
 using WinProvision.Platform.Notifications;
 using WinProvision.Platform.Scheduler;
 using WinProvision.Platform.InstallOptions;
+using WinProvision.Platform.ManagerHealth;
 using WinProvision.Platform.Settings;
 using WinProvision.Providers.Chocolatey.Bootstrap;
 using WinProvision.Providers.Chocolatey.Catalog;
@@ -114,7 +116,8 @@ public sealed record GuiServices(
     IProfileGitHubClient ProfileGitHub,
     ICloudSyncService CloudSync,
     string ProfilesDirectory,
-    ILeftoverService? Leftovers = null);
+    ILeftoverService? Leftovers = null,
+    IManagerHealthService? ManagerHealth = null);
 
 /// <summary>
 /// Raiz de composição da GUI. Espelha <c>CliComposition</c>: cada motor é criado sob demanda (<see cref="Lazy{T}"/>), e o
@@ -234,6 +237,8 @@ public static class GuiComposition
 
         var packages = new MultiProviderOrchestrator(
             registry, new OperationHistory(filePath: Path.Combine(userData, "operation-history.json")));
+        var managerHealth = new ManagerHealthStore(Path.Combine(userData, "manager-health.json"));
+        packages.Health = managerHealth;
         // Opções de instalação: salvas por pacote, aplicadas a toda operação (interface, CLI e tarefas agendadas).
         packages.InstallOptions = new InstallOptionsPipeline(
             new JsonInstallOptionsStore(

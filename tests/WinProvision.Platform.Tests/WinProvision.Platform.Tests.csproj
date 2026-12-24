@@ -9,6 +9,7 @@
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Platform\Platform.ManagerHealth\Platform.ManagerHealth.csproj" />
     <ProjectReference Include="..\..\src\WinProvision.Contracts\WinProvision.Contracts.csproj" />
     <ProjectReference Include="..\..\src\WinProvision.Core\WinProvision.Core.csproj" />
     <ProjectReference Include="..\..\src\Platform\Platform.Settings\Platform.Settings.csproj" />

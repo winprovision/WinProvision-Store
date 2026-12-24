@@ -27,6 +27,7 @@ using WinProvision.Gui.Features.More;
 using WinProvision.Gui.Features.Office;
 using WinProvision.Gui.Features.Unattend;
 using WinProvision.Gui.Shared.Controls;
+using WinProvision.Gui.Features.ManagerIntegrity;
 using WinProvision.Gui.Features.Managers;
 using WinProvision.Gui.Features.Provisioning;
 using WinProvision.Gui.Features.Settings;
@@ -353,7 +354,13 @@ public partial class App : Application
                 viewModel.Navigate(NavKeys.Managers);
             settingsView.BackRequested += () => viewModel.NavigateBackCommand.Execute(null);
 
-            var managersView = new ManagersView { DataContext = managersModel };
+            var managersView = new ManagersView
+            {
+                Integrity = services.ManagerHealth is { } managerHealth
+                    ? new ManagerIntegrityViewModel(managerHealth, managersModel, orchestrator)
+                    : null,
+                DataContext = managersModel,
+            };
             managersView.BackRequested += () => viewModel.NavigateBackCommand.Execute(null);
             managersModel.ManagersChanged += () =>
             {

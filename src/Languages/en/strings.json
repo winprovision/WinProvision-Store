@@ -4614,5 +4614,8 @@
   "Clean user temporary files": "Clean user temporary files",
   "Deletes files older than 7 days": "Deletes files older than 7 days",
   "Clean Windows temporary files": "Clean Windows temporary files",
-  "Deletes files older than 7 days that you have access to": "Deletes files older than 7 days that you have access to"
+  "Deletes files older than 7 days that you have access to": "Deletes files older than 7 days that you have access to",
+  "History of each manager's listings, with failures and repair.": "History of each manager's listings, with failures and repair.",
+  "{0} listed no installed packages, which usually means it is not working properly.": "{0} listed no installed packages, which usually means it is not working properly.",
+  "{0} is enabled but could not be found on this computer.": "{0} is enabled but could not be found on this computer."
 }
