@@ -1,0 +1,8 @@
+{
+  "schema": 99,
+  "upstreamCommit": "0123456789abcdef0123456789abcdef01234567",
+  "sequence": 128,
+  "generatorVersion": "0.1.0",
+  "packages": {},
+  "gcCandidates": {}
+}

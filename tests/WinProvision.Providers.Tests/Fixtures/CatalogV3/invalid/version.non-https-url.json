@@ -1,0 +1,35 @@
+{
+  "schema": 3,
+  "id": "Example.MsiApp",
+  "version": "3.4.0",
+  "installers": [
+    {
+      "architecture": "x64",
+      "scope": "machine",
+      "locale": "en-US",
+      "type": "msi",
+      "nestedType": null,
+      "nestedFiles": [],
+      "url": "http://example.invalid/example/msiapp/3.4.0/msiapp-x64.msi",
+      "sha256": "222233334444555566667777888899990000aaaabbbbccccddddeeeeffff1111",
+      "install": {
+        "installable": true,
+        "reason": null,
+        "silentArgs": "/quiet /norestart",
+        "customArgs": null,
+        "source": "type-default"
+      },
+      "elevation": "required",
+      "successCodes": [0],
+      "rebootCodes": [1641, 3010],
+      "dependencies": [],
+      "windowsFeatures": [],
+      "minimumOS": null,
+      "productCode": null,
+      "upgradeCode": null,
+      "displayName": null,
+      "displayVersion": null,
+      "upgradeBehavior": "install"
+    }
+  ]
+}

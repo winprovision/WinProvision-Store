@@ -1,0 +1,70 @@
+{
+  "schema": 3,
+  "id": "Example.CuratedTool",
+  "source": "curated",
+  "slug": "e/example/curatedtool",
+  "latestVersion": "2.1.0",
+  "package": {
+    "name": "Curated Tool",
+    "publisher": "Example Org",
+    "author": "Example Org",
+    "moniker": "curatedtool",
+    "defaultLocale": "en-US",
+    "description": "Standalone utility published outside upstream manifests.",
+    "longDescription": "Standalone utility published outside upstream manifests for automated provisioning.",
+    "homepage": "https://example.invalid/curatedtool",
+    "packageUrl": "https://example.invalid/curatedtool",
+    "publisherUrl": "https://example.invalid",
+    "publisherSupportUrl": "https://example.invalid/support",
+    "license": "MIT",
+    "licenseUrl": "https://example.invalid/license",
+    "tags": ["cli", "utility"],
+    "documentations": [],
+    "locales": {
+      "pt-BR": {
+        "description": "Utilitario autonomo publicado fora do catalogo principal.",
+        "longDescription": null
+      }
+    }
+  },
+  "media": {
+    "icon": null,
+    "screenshots": []
+  },
+  "versions": [
+    {
+      "version": "2.1.0",
+      "releaseDate": "2026-12-01",
+      "installers": [
+        {
+          "architecture": "x64",
+          "scope": "machine",
+          "locale": "en-US",
+          "type": "msi",
+          "nestedType": null,
+          "nestedFiles": [],
+          "url": "https://example.invalid/curatedtool/2.1.0/curatedtool-x64.msi",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "install": {
+            "installable": true,
+            "reason": null,
+            "silentArgs": "/quiet /norestart",
+            "customArgs": null,
+            "source": "type-default"
+          },
+          "elevation": "required",
+          "successCodes": [0],
+          "rebootCodes": [1641, 3010],
+          "dependencies": [],
+          "windowsFeatures": [],
+          "minimumOS": "10.0.19041.0",
+          "productCode": "{11111111-2222-3333-4444-555555555555}",
+          "upgradeCode": "{66666666-7777-8888-9999-AAAAAAAAAAAA}",
+          "displayName": "Curated Tool",
+          "displayVersion": "2.1.0",
+          "upgradeBehavior": "install"
+        }
+      ]
+    }
+  ]
+}

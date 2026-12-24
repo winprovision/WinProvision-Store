@@ -1,0 +1,63 @@
+{
+  "schema": 3,
+  "id": "0state.scafld",
+  "version": "2.3.11",
+  "installers": [
+    {
+      "architecture": "x64",
+      "scope": null,
+      "locale": "en-US",
+      "type": "portable",
+      "nestedType": null,
+      "nestedFiles": [],
+      "url": "https://example.invalid/0state/scafld/v2.3.11/scafld_2.3.11_windows_amd64.exe",
+      "sha256": "ee3b185f5b632f27064c58fcb75d0f7b8924cd5e4224fc0accad5b5e1529bbcc",
+      "install": {
+        "installable": true,
+        "reason": null,
+        "silentArgs": null,
+        "customArgs": null,
+        "source": "type-default"
+      },
+      "elevation": "unknown",
+      "successCodes": [0],
+      "rebootCodes": [],
+      "dependencies": [],
+      "windowsFeatures": [],
+      "minimumOS": null,
+      "productCode": null,
+      "upgradeCode": null,
+      "displayName": null,
+      "displayVersion": null,
+      "upgradeBehavior": "install"
+    },
+    {
+      "architecture": "arm64",
+      "scope": null,
+      "locale": "en-US",
+      "type": "portable",
+      "nestedType": null,
+      "nestedFiles": [],
+      "url": "https://example.invalid/0state/scafld/v2.3.11/scafld_2.3.11_windows_arm64.exe",
+      "sha256": "e12fb7107ffeb5d22817e84ad2c8e4696afea965e4b946ccef1bdbe2ce9f03e7",
+      "install": {
+        "installable": true,
+        "reason": null,
+        "silentArgs": null,
+        "customArgs": null,
+        "source": "type-default"
+      },
+      "elevation": "unknown",
+      "successCodes": [0],
+      "rebootCodes": [],
+      "dependencies": [],
+      "windowsFeatures": [],
+      "minimumOS": null,
+      "productCode": null,
+      "upgradeCode": null,
+      "displayName": null,
+      "displayVersion": null,
+      "upgradeBehavior": "install"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "schema": 3,
+  "sequence": 128,
+  "generatedUtc": "2026-12-23T12:00:00Z",
+  "upstreamCommit": "0123456789abcdef0123456789abcdef01234567",
+  "search": {
+    "path": "../search/search.1a2b3c4d.json.br",
+    "sha256": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809",
+    "size": 123456
+  },
+  "packageCount": 4
+}

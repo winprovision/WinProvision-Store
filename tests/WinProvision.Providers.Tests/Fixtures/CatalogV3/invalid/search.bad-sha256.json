@@ -1,0 +1,13 @@
+[
+  {
+    "id": "0x4D696E61.Kiwi",
+    "name": "Kiwi",
+    "publisher": "0x4D696E61",
+    "moniker": "kiwi",
+    "tags": ["editor"],
+    "latest": "0.2.00",
+    "architectures": ["x64"],
+    "path": "0/0x4d696e61/kiwi/app.c56b4d13.json",
+    "sha256": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+  }
+]

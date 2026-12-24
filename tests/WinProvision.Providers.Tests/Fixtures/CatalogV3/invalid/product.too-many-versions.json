@@ -1,0 +1,47 @@
+{
+  "schema": 3,
+  "id": "0x4D696E61.Kiwi",
+  "source": "winget",
+  "slug": "0/0x4d696e61/kiwi",
+  "latestVersion": "0.4.00",
+  "architectures": ["x64"],
+  "package": {
+    "name": "Kiwi",
+    "publisher": "0x4D696E61",
+    "defaultLocale": "en-US"
+  },
+  "media": {
+    "icon": null,
+    "screenshots": []
+  },
+  "versions": [
+    {
+      "version": "0.4.00",
+      "architectures": ["x64"],
+      "releaseDate": null,
+      "detailPath": "@versions/0.4.00/app.11111111.json",
+      "detailSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+      "version": "0.3.00",
+      "architectures": ["x64"],
+      "releaseDate": null,
+      "detailPath": "@versions/0.3.00/app.22222222.json",
+      "detailSha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    {
+      "version": "0.2.00",
+      "architectures": ["x64"],
+      "releaseDate": null,
+      "detailPath": "@versions/0.2.00/app.33333333.json",
+      "detailSha256": "3333333333333333333333333333333333333333333333333333333333333333"
+    },
+    {
+      "version": "0.1.00",
+      "architectures": ["x64"],
+      "releaseDate": null,
+      "detailPath": "@versions/0.1.00/app.44444444.json",
+      "detailSha256": "4444444444444444444444444444444444444444444444444444444444444444"
+    }
+  ]
+}

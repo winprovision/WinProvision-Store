@@ -1,0 +1,46 @@
+[
+  {
+    "id": "0-don.clippy",
+    "name": "Clippy",
+    "publisher": "0-don",
+    "moniker": null,
+    "tags": ["clipboard", "utility"],
+    "latest": "1.6.12",
+    "architectures": ["x64"],
+    "path": "0/0-don/clippy/app.11112222.json",
+    "sha256": "1111222233334444555566667777888899990000aaaabbbbccccddddeeeeffff"
+  },
+  {
+    "id": "0state.scafld",
+    "name": "scafld",
+    "publisher": "0state",
+    "moniker": null,
+    "tags": [],
+    "latest": "2.3.11",
+    "architectures": ["arm64", "x64"],
+    "path": "0/0state/scafld/app.33334444.json",
+    "sha256": "33334444555566667777888899990000aaaabbbbccccddddeeeeffff11112222"
+  },
+  {
+    "id": "0x4D696E61.Kiwi",
+    "name": "Kiwi",
+    "publisher": "0x4D696E61",
+    "moniker": "kiwi",
+    "tags": ["editor", "terminal-editor"],
+    "latest": "0.2.00",
+    "architectures": ["x64"],
+    "path": "0/0x4d696e61/kiwi/app.c56b4d13.json",
+    "sha256": "c56b4d135e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809"
+  },
+  {
+    "id": "0xErwin1.DBFlux",
+    "name": "DBFlux",
+    "publisher": "Ignacio Perez",
+    "moniker": null,
+    "tags": ["database", "sql"],
+    "latest": "0.10.2",
+    "architectures": ["x64"],
+    "path": "0/0xerwin1/dbflux/app.55556666.json",
+    "sha256": "555566667777888899990000aaaabbbbccccddddeeeeffff1111222233334444"
+  }
+]

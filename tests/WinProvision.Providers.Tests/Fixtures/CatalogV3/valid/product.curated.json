@@ -1,0 +1,39 @@
+{
+  "schema": 3,
+  "id": "Example.CuratedTool",
+  "source": "curated",
+  "slug": "e/example/curatedtool",
+  "latestVersion": "2.1.0",
+  "architectures": ["x64"],
+  "package": {
+    "name": "Curated Tool",
+    "publisher": "Example Org",
+    "author": "Example Org",
+    "moniker": "curatedtool",
+    "defaultLocale": "en-US",
+    "description": "Standalone utility published outside upstream manifests.",
+    "longDescription": null,
+    "homepage": "https://example.invalid/curatedtool",
+    "packageUrl": "https://example.invalid/curatedtool",
+    "publisherUrl": "https://example.invalid",
+    "publisherSupportUrl": null,
+    "license": "MIT",
+    "licenseUrl": "https://example.invalid/license",
+    "tags": ["cli", "utility"],
+    "documentations": [],
+    "locales": {}
+  },
+  "media": {
+    "icon": null,
+    "screenshots": []
+  },
+  "versions": [
+    {
+      "version": "2.1.0",
+      "architectures": ["x64"],
+      "releaseDate": "2026-12-01",
+      "detailPath": "@versions/2.1.0/app.abcd1234.json",
+      "detailSha256": "abcd12345e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809"
+    }
+  ]
+}

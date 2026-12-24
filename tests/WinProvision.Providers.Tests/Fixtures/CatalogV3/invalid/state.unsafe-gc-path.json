@@ -1,0 +1,10 @@
+{
+  "schema": 3,
+  "upstreamCommit": "0123456789abcdef0123456789abcdef01234567",
+  "sequence": 128,
+  "generatorVersion": "0.1.0",
+  "packages": {},
+  "gcCandidates": {
+    "../escape/app.11112222.json": "2026-12-20T06:00:00Z"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "schema": 3,
+  "id": "0xErwin1.DBFlux",
+  "version": "0.10.2",
+  "installers": [
+    {
+      "architecture": "x64",
+      "scope": null,
+      "locale": null,
+      "type": "zip",
+      "nestedType": "portable",
+      "nestedFiles": [
+        {
+          "relativeFilePath": "../../evil.exe",
+          "portableCommandAlias": null
+        }
+      ],
+      "url": "https://example.invalid/0xErwin1/dbflux/v0.10.2/dbflux-windows-amd64.zip",
+      "sha256": "7358d245c0abf413c7cbb4802f3022476fd01e705a25f9ab7e9540fccbdfcc23",
+      "install": {
+        "installable": true,
+        "reason": null,
+        "silentArgs": null,
+        "customArgs": null,
+        "source": "type-default"
+      },
+      "elevation": "unknown",
+      "successCodes": [0],
+      "rebootCodes": [],
+      "dependencies": [],
+      "windowsFeatures": [],
+      "minimumOS": null,
+      "productCode": null,
+      "upgradeCode": null,
+      "displayName": null,
+      "displayVersion": null,
+      "upgradeBehavior": "install"
+    }
+  ]
+}

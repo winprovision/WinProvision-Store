@@ -1,0 +1,40 @@
+{
+  "schema": 3,
+  "id": "Example.AppWithDependency",
+  "version": "2.5.0",
+  "installers": [
+    {
+      "architecture": "x64",
+      "scope": "machine",
+      "locale": "en-US",
+      "type": "exe",
+      "nestedType": null,
+      "nestedFiles": [],
+      "url": "https://example.invalid/example/depapp/2.5.0/depapp-x64.exe",
+      "sha256": "66667777888899990000aaaabbbbccccddddeeeeffff11112222333344445555",
+      "install": {
+        "installable": true,
+        "reason": null,
+        "silentArgs": "/quiet /norestart",
+        "customArgs": "--install-service",
+        "source": "manifest"
+      },
+      "elevation": "required",
+      "successCodes": [0],
+      "rebootCodes": [3010],
+      "dependencies": [
+        {
+          "id": "Microsoft.VCRedist.2015+.x64",
+          "minVersion": "14.40.33810.0"
+        }
+      ],
+      "windowsFeatures": ["VirtualMachinePlatform"],
+      "minimumOS": "10.0.19041.0",
+      "productCode": null,
+      "upgradeCode": null,
+      "displayName": "Example App With Dependency",
+      "displayVersion": "2.5.0",
+      "upgradeBehavior": "install"
+    }
+  ]
+}

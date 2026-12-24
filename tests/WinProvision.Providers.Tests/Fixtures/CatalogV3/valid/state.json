@@ -1,0 +1,31 @@
+{
+  "schema": 3,
+  "upstreamCommit": "0123456789abcdef0123456789abcdef01234567",
+  "sequence": 128,
+  "generatorVersion": "0.1.0",
+  "packages": {
+    "0x4D696E61.Kiwi": {
+      "searchEntry": {
+        "id": "0x4D696E61.Kiwi",
+        "name": "Kiwi",
+        "publisher": "0x4D696E61",
+        "moniker": "kiwi",
+        "tags": ["editor", "terminal-editor"],
+        "latest": "0.2.00",
+        "architectures": ["x64"],
+        "path": "0/0x4d696e61/kiwi/app.c56b4d13.json",
+        "sha256": "c56b4d135e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809"
+      },
+      "files": [
+        "0/0x4d696e61/kiwi/app.c56b4d13.json",
+        "0/0x4d696e61/kiwi/@versions/0.2.00/app.c19fefa0.json"
+      ],
+      "productPath": "0/0x4d696e61/kiwi/app.c56b4d13.json",
+      "productSha256": "c56b4d135e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809",
+      "updatedUtc": "2026-12-23T12:00:00Z"
+    }
+  },
+  "gcCandidates": {
+    "0/0x4d696e61/kiwi/app.00001111.json": "2026-12-20T06:00:00Z"
+  }
+}

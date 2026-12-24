@@ -49,4 +49,9 @@
     <ProjectReference Include="..\..\src\Extensions\Provisioning\Provisioning.Orchestrator\Provisioning.Orchestrator.csproj" />
     <ProjectReference Include="..\..\src\WinProvision.Orchestration\WinProvision.Orchestration.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="Fixtures\CatalogV3\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
 </Project>

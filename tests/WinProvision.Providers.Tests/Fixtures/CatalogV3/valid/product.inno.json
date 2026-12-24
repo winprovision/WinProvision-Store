@@ -1,0 +1,44 @@
+{
+  "schema": 3,
+  "id": "0x4D696E61.Kiwi",
+  "source": "winget",
+  "slug": "0/0x4d696e61/kiwi",
+  "latestVersion": "0.2.00",
+  "architectures": ["x64"],
+  "package": {
+    "name": "Kiwi",
+    "publisher": "0x4D696E61",
+    "author": "0x4D696E61",
+    "moniker": "kiwi",
+    "defaultLocale": "en-US",
+    "description": "A lightweight key-driven terminal text editor for Windows, written in C++23.",
+    "longDescription": "Kiwi is a lightweight key-driven terminal text editor for Windows, written in C++23.",
+    "homepage": "https://example.invalid/0x4D696E61/Kiwi",
+    "packageUrl": "https://example.invalid/0x4D696E61/Kiwi",
+    "publisherUrl": "https://example.invalid/0x4D696E61",
+    "publisherSupportUrl": "https://example.invalid/0x4D696E61/Kiwi/issues",
+    "license": "MIT License",
+    "licenseUrl": "https://example.invalid/0x4D696E61/Kiwi/LICENSE",
+    "tags": ["terminal-editor", "editor"],
+    "documentations": [],
+    "locales": {
+      "pt-BR": {
+        "description": "Editor de texto leve para terminal no Windows.",
+        "longDescription": null
+      }
+    }
+  },
+  "media": {
+    "icon": "icon-54057c98.png",
+    "screenshots": []
+  },
+  "versions": [
+    {
+      "version": "0.2.00",
+      "architectures": ["x64"],
+      "releaseDate": null,
+      "detailPath": "@versions/0.2.00/app.c19fefa0.json",
+      "detailSha256": "c19fefa01111222233334444555566667777888899990000aaaabbbbccccdddd"
+    }
+  ]
+}
