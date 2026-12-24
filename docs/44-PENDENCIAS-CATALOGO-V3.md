@@ -67,3 +67,64 @@ Executar após os portões do dono ([43-BLOCOS-CATALOGO-R2-V3.md](43-BLOCOS-CATA
 4. **Variáveis de desenvolvimento (exclusivas de build `DEBUG`):**
    - Em builds `DEBUG`, `CliComposition` aceita `WPN_CATALOG_DEV_BASEURL` (apenas `http://` em loopback: `localhost`, `127.0.0.1` ou `[::1]`) e `WPN_CATALOG_DEV_PUBKEY_FILE` (caminho para arquivo PEM público de teste) para apontar `winprovision` a um servidor HTTP local de desenvolvimento.
    - Em builds `Release`, essas variáveis e propriedades (`DevelopmentPublicKeyPem`, `AllowDevelopmentLoopbackHttp`) não existem no código compilado.
+
+## Decisões do dono após a revisão (23/12/2026)
+
+- **P2 resolvida:** `manifest-sync` fica em uma organização neutra nova. Manter a participação na organização privada;
+  execuções e pushes de um repositório público mostram a conta que os fez, então usar uma conta sem ligação com o produto.
+- **Primeira publicação:** pelo PC do dono, com o roteiro abaixo.
+
+## Roteiro da primeira publicação (PowerShell 7, no PC do dono)
+
+Gerar a chave uma única vez, fora de qualquer repositório, e guardar uma cópia segura:
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\catalog-keys"
+```
+
+```powershell
+& "$env:ProgramFiles\Git\usr\bin\openssl.exe" genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$HOME\catalog-keys\signing.pem"
+```
+
+```powershell
+& "$env:ProgramFiles\Git\usr\bin\openssl.exe" pkey -in "$HOME\catalog-keys\signing.pem" -pubout -out "$HOME\catalog-keys\signing.pub.pem"
+```
+
+Só `signing.pub.pem` vai para o app (`CatalogSignatureVerifier.ProductionPublicKeyPem`). A privada vai depois para o
+secret `SIGNING_KEY`.
+
+Baixar os manifestos:
+
+```powershell
+git -c core.longpaths=true clone --filter=blob:none --sparse --single-branch https://github.com/microsoft/winget-pkgs.git "$HOME\winget-pkgs"
+```
+
+```powershell
+git -C "$HOME\winget-pkgs" -c core.longpaths=true sparse-checkout set manifests
+```
+
+Criar na Cloudflare um token de API do R2 com leitura e escrita só no bucket da CDN. Depois, na mesma janela:
+
+```powershell
+$env:R2_ENDPOINT = Read-Host "Endpoint S3 do R2"
+$env:R2_BUCKET = Read-Host "Bucket"
+$env:R2_ACCESS_KEY_ID = Read-Host "Access Key ID"
+$env:R2_SECRET_ACCESS_KEY = Read-Host "Secret Access Key" -MaskInput
+$env:R2_PREFIX = "v3"
+$env:SIGNING_KEY = Get-Content -Raw "$HOME\catalog-keys\signing.pem"
+Set-Location "$HOME\Documents\WinProvision_Store\manifest-sync"
+```
+
+Simular (lê o R2, não grava) e conferir as contagens:
+
+```powershell
+cargo run --release --locked -- sync --repo "$HOME\winget-pkgs" --overrides overrides --curated curated --dry-run
+```
+
+Publicar. Se interromper, rodar o mesmo comando de novo:
+
+```powershell
+cargo run --release --locked -- sync --repo "$HOME\winget-pkgs" --overrides overrides --curated curated
+```
+
+Ao terminar, fechar a janela para descartar as variáveis.
