@@ -20,8 +20,18 @@ public sealed class CanvasAssetCache(HttpClient http, string directory)
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "WinProvision", "cache", "canvas-assets", "barra-de-tarefas"));
 
+    private const int MaxBitmaps = 32;
+
     /// <summary>Bitmap em memória, compartilhado: quem recebe não deve descartá-lo.</summary>
-    public Task<Bitmap?> GetAsync(string relative) => Once(_bitmaps, relative, DecodeAsync);
+    public Task<Bitmap?> GetAsync(string relative)
+    {
+        if (_bitmaps.Count >= MaxBitmaps && !_bitmaps.ContainsKey(relative))
+            _bitmaps.Clear();
+        return Once(_bitmaps, relative, DecodeAsync);
+    }
+
+    /// <summary>Libera os bitmaps em memória (os arquivos continuam no cache em disco).</summary>
+    public void ClearBitmaps() => _bitmaps.Clear();
 
     /// <summary>Caminho local do PNG, baixando-o na primeira vez. Chamadas simultâneas compartilham o download.</summary>
     public Task<string?> GetFileAsync(string relative) => Once(_files, relative, DownloadAsync);

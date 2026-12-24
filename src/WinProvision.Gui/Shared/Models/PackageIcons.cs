@@ -9,8 +9,8 @@ namespace WinProvision.Gui.Shared.Models;
 /// <summary>Usado apenas na thread da interface; só o download e a decodificação saem dela.</summary>
 public sealed class PackageIcons(PackageIconRepository repository)
 {
-    /// <summary>64 px na grade (o maior modo) a 150% de escala.</summary>
-    private const int DecodeWidth = 96;
+    /// <summary>64 px na grade (o maior modo) a 200% de escala — alinhado 1:1 com os ícones locais 128×128.</summary>
+    private const int DecodeWidth = 128;
 
     /// <summary>Teto de ~5 MB de pixels; cobre com folga as linhas visíveis.</summary>
     private const int Capacity = 128;
@@ -48,6 +48,9 @@ public sealed class PackageIcons(PackageIconRepository repository)
     /// <summary>Definido na composição do aplicativo; nulo nos testes e no designer.</summary>
     public static PackageIcons? Current { get; set; }
 
+    /// <summary>Limpa o cache negativo para que ícones locais recém-coletados sejam carregados imediatamente.</summary>
+    public void ClearFailures() => _failures.Clear();
+
     /// <summary>Bitmap já em memória, sem disparar carregamento.</summary>
     public Bitmap? TryGet(PackageRow row)
     {
@@ -81,9 +84,10 @@ public sealed class PackageIcons(PackageIconRepository repository)
         try
         {
             var identity = row.Identity;
+            var displayName = row.Name;
             var (bitmap, path) = await Task.Run(async () =>
             {
-                var file = await repository.GetPathAsync(identity.ProviderId, identity.PackageId, identity.Source);
+                var file = await repository.GetPathAsync(identity.ProviderId, identity.PackageId, identity.Source, displayName);
                 return (file is null ? null : Decode(file), file);
             });
 
@@ -123,7 +127,7 @@ public sealed class PackageIcons(PackageIconRepository repository)
         try
         {
             using var stream = File.OpenRead(path);
-            return Bitmap.DecodeToWidth(stream, DecodeWidth);
+            return Bitmap.DecodeToWidth(stream, DecodeWidth, BitmapInterpolationMode.HighQuality);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NullReferenceException)
         {

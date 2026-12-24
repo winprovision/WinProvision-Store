@@ -44,7 +44,8 @@ public static unsafe partial class AuthenticodeVerifier
         }
     }
 
-    private static bool HasValidSignature(string path)
+    /// <summary>Se o Windows reconhece a assinatura do arquivo, seja quem for o publicador.</summary>
+    public static bool HasValidSignature(string path)
     {
         fixed (char* filePath = path)
         {

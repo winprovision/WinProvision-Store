@@ -43,4 +43,16 @@ public sealed class NotificationMappingTests
         if (Environment.Is64BitProcess)
             Assert.Equal(976, ShellNotificationSink.StructSize);
     }
+
+    [Fact]
+    public void TrayIconIsReallyRemovedAfterBeingAdded()
+    {
+        // Título e corpo vazios: o shell cria o ícone sem exibir balão.
+        var silent = new AppNotification("", "", NotificationSeverity.Info, "teste-bandeja");
+        if (!ShellNotificationSink.Add(silent, out _))
+            return; // Sessão sem bandeja (CI/serviço).
+
+        Assert.True(ShellNotificationSink.Remove());
+        Assert.False(ShellNotificationSink.Remove());
+    }
 }

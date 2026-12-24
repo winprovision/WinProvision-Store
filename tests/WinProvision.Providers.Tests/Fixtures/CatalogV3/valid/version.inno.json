@@ -1,0 +1,35 @@
+{
+  "schema": 3,
+  "id": "0x4D696E61.Kiwi",
+  "version": "0.2.00",
+  "installers": [
+    {
+      "architecture": "x64",
+      "scope": null,
+      "locale": null,
+      "type": "inno",
+      "nestedType": null,
+      "nestedFiles": [],
+      "url": "https://example.invalid/0x4D696E61/Kiwi/v0.2.00/Kiwi-Setup-0.2.00.exe",
+      "sha256": "6dada5a31725390f4ea9dfa77b9313cd5d8f404a5c03ad2116f2aef9020e4097",
+      "install": {
+        "installable": true,
+        "reason": null,
+        "silentArgs": "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART",
+        "customArgs": null,
+        "source": "type-default"
+      },
+      "elevation": "unknown",
+      "successCodes": [0],
+      "rebootCodes": [3010],
+      "dependencies": [],
+      "windowsFeatures": [],
+      "minimumOS": null,
+      "productCode": null,
+      "upgradeCode": null,
+      "displayName": null,
+      "displayVersion": null,
+      "upgradeBehavior": "install"
+    }
+  ]
+}

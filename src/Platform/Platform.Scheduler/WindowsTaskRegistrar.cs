@@ -51,6 +51,23 @@ public sealed class WindowsTaskRegistrar(IProcessRunner processRunner, IElevatio
         return run.ExitCode == 0;
     }
 
+    /// <summary>Dispara uma tarefa já registrada (<c>schtasks /Run</c>). Não pede elevação: o dono pode iniciá-la.</summary>
+    public async Task<OperationResult> StartAsync(MaintenanceTaskKind kind, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var run = await RunAsync(["/Run", "/TN", ScheduledTaskDefinition.TaskPath(kind)], kind, cancellationToken, elevate: false)
+                .ConfigureAwait(false);
+            return run.ExitCode == 0
+                ? OperationResult.Ok()
+                : OperationResult.Fail(OperationErrorCode.ProcessNonZeroExit, $"schtasks /Run falhou ({run.ExitCode}): {Summary(run)}", run.ExitCode);
+        }
+        catch (Win32Exception ex)
+        {
+            return OperationResult.Fail(OperationErrorCode.ProcessLaunchFailed, $"não foi possível executar schtasks: {ex.Message}");
+        }
+    }
+
     public async Task<OperationResult> RemoveAsync(MaintenanceTaskKind kind, CancellationToken cancellationToken)
     {
         var run = await RunAsync(["/Delete", "/TN", ScheduledTaskDefinition.TaskPath(kind), "/F"], kind, cancellationToken).ConfigureAwait(false);

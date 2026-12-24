@@ -1,7 +1,10 @@
 // Testes das opções de instalação: herança, política de segurança, resolução do pedido e comandos pré-operação.
+using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
+using WinProvision.Contracts.Providers;
 using WinProvision.Contracts.Settings;
 using WinProvision.Core.Process;
+using WinProvision.Orchestration;
 using WinProvision.Platform.InstallOptions;
 using Xunit;
 
@@ -71,6 +74,48 @@ public sealed class InstallOptionsTests : IDisposable
         Assert.Equal("calc", allowed.Options!.PreInstallCommand);
     }
 
+    [Theory]
+    [InlineData("winget", false, PackageOperationKind.Update, false)]
+    [InlineData("winget", true, PackageOperationKind.Update, true)]
+    [InlineData("winget", false, PackageOperationKind.Install, true)]
+    [InlineData("choco", false, PackageOperationKind.Update, true)]
+    public async Task InheritedLocationOnlyMovesWinGetUpdatesWhenForced(string provider, bool force, PackageOperationKind kind, bool applied)
+    {
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Path.Combine(_root, "managers.json"),
+            """{"ID":{"ForceLocationOnUpdate":FORCE,"InstallDefaults":{"InstallLocation":"D:\\Apps"}}}"""
+                .Replace("ID", provider, StringComparison.Ordinal).Replace("FORCE", force ? "true" : "false", StringComparison.Ordinal));
+
+        var resolved = await Pipeline(new InstallOptionsSettings())
+            .ResolveAsync(new InstallRequest(new PackageIdentity(provider, "a")), kind, "A", default);
+
+        Assert.Equal(applied ? @"D:\Apps" : null, resolved.InstallLocation);
+    }
+
+    [Fact]
+    public async Task LocationChosenForThePackageAlwaysAppliesToItsUpdates()
+    {
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Path.Combine(_root, "managers.json"), """{"winget":{"InstallDefaults":{"InstallLocation":"D:\\Apps"}}}""");
+        Store().Save("winget", "a", new InstallOptions { InstallLocation = @"D:\Apps", FollowDefaults = false });
+
+        var resolved = await Pipeline(new InstallOptionsSettings())
+            .ResolveAsync(new InstallRequest(new PackageIdentity("winget", "a")), PackageOperationKind.Update, "A", default);
+
+        Assert.Equal(@"D:\Apps", resolved.InstallLocation);
+    }
+
+    [Fact]
+    public void ManagerBehaviorIsReadFromTheManagersFile()
+    {
+        Assert.Equal(new ManagerBehavior(false, false, 0), Store().LoadBehavior("winget"));
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Path.Combine(_root, "managers.json"),
+            """{"winget":{"ForceLocationOnUpdate":true,"DownloadFullManifest":true,"StuckUpgradeThreshold":5}}""");
+
+        Assert.Equal(new ManagerBehavior(true, true, 5), Store().LoadBehavior("WinGet"));
+    }
+
     [Fact]
     public async Task SavedVersionDoesNotPinUpdates()
     {
@@ -132,6 +177,91 @@ public sealed class InstallOptionsTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(null, PackageScope.Default, PackageScope.Default)]
+    [InlineData(PackageScope.User, PackageScope.Default, PackageScope.User)]
+    [InlineData(null, PackageScope.Machine, PackageScope.Machine)]
+    public async Task UninstallIgnoresTheScopeInheritedFromTheManager(PackageScope? own, PackageScope asked, PackageScope expected)
+    {
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Path.Combine(_root, "managers.json"), """{"winget":{"InstallDefaults":{"Scope":2}}}""");
+        var identity = new PackageIdentity("winget", "a");
+        if (own is { } scope)
+            Store().Save("winget", "a", new InstallOptions(Scope: scope) { FollowDefaults = false });
+        var pipeline = Pipeline(new InstallOptionsSettings());
+
+        var direct = await pipeline.ResolveAsync(new UninstallRequest(identity, asked), "A", default);
+        // A interface manda as opções já carregadas junto com o pedido.
+        var fromPage = await pipeline.ResolveAsync(
+            new UninstallRequest(identity, asked) { Options = Store().Load("winget", "a") }, "A", default);
+        var install = await pipeline.ResolveAsync(new InstallRequest(identity), PackageOperationKind.Install, "A", default);
+
+        Assert.Equal(expected, direct.Scope);
+        Assert.Equal(expected, fromPage.Scope);
+        Assert.Equal(own ?? PackageScope.Machine, install.Scope);
+    }
+
+    [Theory]
+    [InlineData(OperationStatus.Failed)]
+    [InlineData(OperationStatus.Cancelled)]
+    [InlineData(OperationStatus.RequiresElevation)]
+    public async Task UninstallBeforeUpdateAlwaysTellsThatThePackageIsGone(OperationStatus install)
+    {
+        var provider = new RemovesThenStops(new OperationResult(install));
+        var registry = new ProviderRegistry();
+        registry.Register("fake", () => provider);
+        using var orchestrator = new MultiProviderOrchestrator(registry) { InstallOptions = Pipeline(new InstallOptionsSettings()) };
+
+        orchestrator.OperationStarted += run => provider.Cancel = run.Cancel;
+
+        var result = await orchestrator.UpgradeAsync(new InstallRequest(new PackageIdentity("fake", "a"), Scope: PackageScope.Machine)
+        {
+            Options = new InstallOptions { UninstallBeforeUpdate = true },
+        }, description: new OperationDescription("App"));
+
+        Assert.Equal(OperationStatus.Failed, result.Status);
+        Assert.Contains("App foi desinstalado", result.Message, StringComparison.Ordinal);
+        Assert.Equal(PackageScope.Default, provider.Uninstalled!.Scope);
+    }
+
+    [Theory]
+    [InlineData(PackageScope.User, PackageScope.Default)]
+    [InlineData(PackageScope.Machine, PackageScope.Machine)]
+    [InlineData(PackageScope.Default, PackageScope.Machine)]
+    public async Task UninstallBeforeUpdateKeepsAnInstallThatIsOnlyForTheUser(PackageScope installed, PackageScope expected)
+    {
+        var provider = new RemovesThenStops(OperationResult.Ok(), installed);
+        var registry = new ProviderRegistry();
+        registry.Register("fake", () => provider);
+        using var orchestrator = new MultiProviderOrchestrator(registry) { InstallOptions = Pipeline(new InstallOptionsSettings()) };
+
+        await orchestrator.UpgradeAsync(new InstallRequest(new PackageIdentity("fake", "a"), Scope: PackageScope.Machine)
+        {
+            Options = new InstallOptions { UninstallBeforeUpdate = true, Scope = PackageScope.Machine },
+        });
+
+        Assert.Equal(expected, provider.Requested!.Scope);
+    }
+
+    [Theory]
+    [InlineData(PackageScope.User, PackageScope.Default, PackageScope.Default)]
+    [InlineData(PackageScope.Machine, PackageScope.Default, PackageScope.Machine)]
+    [InlineData(PackageScope.User, PackageScope.Machine, PackageScope.Machine)] // pedido explícito
+    public async Task UninstallDoesNotUseASavedScopeThatIsNotTheInstalledOne(PackageScope installed, PackageScope asked, PackageScope expected)
+    {
+        var provider = new RemovesThenStops(OperationResult.Ok(), installed);
+        var registry = new ProviderRegistry();
+        registry.Register("fake", () => provider);
+        using var orchestrator = new MultiProviderOrchestrator(registry) { InstallOptions = Pipeline(new InstallOptionsSettings()) };
+
+        await orchestrator.UninstallAsync(new UninstallRequest(new PackageIdentity("fake", "a"), asked)
+        {
+            Options = new InstallOptions(Scope: PackageScope.Machine) { FollowDefaults = false },
+        });
+
+        Assert.Equal(expected, provider.Uninstalled!.Scope);
+    }
+
     [Fact]
     public async Task MissingProcessIsNotAFailure() =>
         Assert.True((await Pipeline(new InstallOptionsSettings())
@@ -169,6 +299,51 @@ public sealed class InstallOptionsTests : IDisposable
     [Fact]
     public void LocationExpandsPlaceholdersWithoutEscapingTheFolder() =>
         Assert.Equal(@"C:\Apps\a.b\My App", InstallOptionsPipeline.ExpandLocation("C:/Apps/%PACKAGE%/%NAME%", @"a\.b", @"My\ App"));
+
+    private sealed class RemovesThenStops(OperationResult install, PackageScope installed = PackageScope.Default) : IPackageProvider
+    {
+        public string ProviderId => "fake";
+
+        public Action? Cancel { get; set; }
+
+        public UninstallRequest? Uninstalled { get; private set; }
+
+        public InstallRequest? Requested { get; private set; }
+
+        public Task<OperationResult> InstallAsync(InstallRequest request, IProgress<OperationProgress>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            Requested = request;
+            if (install.Status == OperationStatus.Cancelled)
+                Cancel!();
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(install);
+        }
+
+        public Task<OperationResult> UninstallAsync(UninstallRequest request, IProgress<OperationProgress>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            Uninstalled = request;
+            return Task.FromResult(OperationResult.Ok());
+        }
+
+        public Task<OperationResult> UpgradeAsync(InstallRequest request, IProgress<OperationProgress>? progress = null,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<OperationResult<bool>> CheckHealthAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<OperationResult<IReadOnlyList<PackageSearchResult>>> SearchAsync(string query, int limit = 25,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetInstalledAsync(CancellationToken cancellationToken = default) =>
+            // Depois de desinstalar o escopo já não aparece: precisa ser lido antes.
+            Task.FromResult(OperationResults.Ok<IReadOnlyList<InstalledPackage>>(Uninstalled is null
+                ? [new InstalledPackage(new PackageIdentity("fake", "a"), "App", "1.0", Scope: installed)]
+                : []));
+
+        public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetUpgradesAsync(bool includeUnknown = false,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
 
     private sealed class FakeRunner(int exitCode) : IProcessRunner
     {

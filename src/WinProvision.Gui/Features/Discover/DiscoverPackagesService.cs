@@ -19,12 +19,19 @@ public sealed class DiscoverPackagesService(MultiProviderOrchestrator orchestrat
     /// </summary>
     public const int SearchLimit = 1000;
 
+    /// <summary>Provedores habilitados, na ordem de prioridade da busca.</summary>
+    public IReadOnlyList<string> GetAvailableProviders() => orchestrator.EnabledProviderIds();
+
+    /// <summary>Filtro de provedores da busca. Nulo consulta todos os habilitados; conjunto vazio não consulta nenhum.</summary>
+    public IReadOnlyCollection<string>? SelectedProviders { get; set; }
+
     /// <summary>
-    /// Busca um provedor por vez (WinGet, Microsoft Store, Chocolatey) e entrega a lista acumulada a cada resposta.
+    /// Busca em todos os provedores ao mesmo tempo e entrega a lista acumulada a cada resposta, sempre na ordem de
+    /// relevância (WinGet, Microsoft Store, Chocolatey...), seja qual for o primeiro a responder.
     /// Consulta vazia não chama provedor nenhum.
     /// Só lança quando nenhum provedor devolveu resultados e algum falhou.
     /// </summary>
-    public async IAsyncEnumerable<IReadOnlyList<PackageRow>> SearchByPriorityAsync(
+    public async IAsyncEnumerable<IReadOnlyList<PackageRow>> SearchStreamAsync(
         string query,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
@@ -34,14 +41,15 @@ public sealed class DiscoverPackagesService(MultiProviderOrchestrator orchestrat
 
         var rows = new List<PackageRow>();
         ProviderFailure? failure = null;
-        await foreach (var batch in orchestrator.SearchByPriorityAsync(text, SearchLimit, cancellationToken: cancellationToken))
+        await foreach (var batch in orchestrator.SearchStreamAsync(
+            text, SearchLimit, providerTimeout: null, cancellationToken: cancellationToken, providerFilter: SelectedProviders))
         {
             failure ??= batch.Failures.Count > 0 ? batch.Failures[0] : null;
             if (batch.Items.Count == 0)
                 continue;
 
             rows.AddRange(batch.Items.Select(ToRow));
-            yield return rows.ToList();
+            yield return rows.OrderBy(row => MultiProviderOrchestrator.SearchRank(row.Identity.ProviderId)).ToList();
         }
 
         if (rows.Count == 0 && failure is not null)
@@ -53,7 +61,7 @@ public sealed class DiscoverPackagesService(MultiProviderOrchestrator orchestrat
     public async Task<IReadOnlyList<PackageRow>> SearchAsync(string query, CancellationToken cancellationToken)
     {
         IReadOnlyList<PackageRow> rows = [];
-        await foreach (var batch in SearchByPriorityAsync(query, cancellationToken))
+        await foreach (var batch in SearchStreamAsync(query, cancellationToken))
             rows = batch;
 
         return rows;
@@ -73,23 +81,24 @@ public sealed class DiscoverPackagesService(MultiProviderOrchestrator orchestrat
         return new PackageOperationOutcome(package, result);
     }
 
-    /// <summary>Instala as linhas em ordem. Uma falha não interrompe as demais; cada resultado é devolvido.</summary>
-    public async Task<IReadOnlyList<PackageOperationOutcome>> InstallAsync(
+    /// <summary>
+    /// Põe as linhas na fila, com as opções salvas de cada uma ajustadas por <paramref name="change"/>. Uma falha não
+    /// interrompe as demais; cada resultado é devolvido.
+    /// </summary>
+    public Task<IReadOnlyList<PackageOperationOutcome>> InstallAsync(
         List<PackageRow> packages,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<InstallOptions, InstallOptions>? change = null)
     {
         ArgumentNullException.ThrowIfNull(packages);
-
-        var outcomes = new List<PackageOperationOutcome>(packages.Count);
-        foreach (var package in packages)
+        return PackageBatch.RunAsync(packages, package =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var result = await orchestrator.InstallAsync(InstallOptionsStore.Load(package).ToInstallRequest(package), null, cancellationToken,
-                new OperationDescription(package.Name, VersionAfter: package.Version));
-            outcomes.Add(new PackageOperationOutcome(package, result));
-        }
-
-        return outcomes;
+            var options = InstallOptionsStore.Load(package);
+            if (change is not null)
+                options = change(options);
+            return orchestrator.InstallAsync(options.ToInstallRequest(package), null, cancellationToken,
+                new OperationDescription(package.Name, VersionAfter: options.Version ?? package.Version));
+        });
     }
 
     /// <summary>Baixa o instalador do pacote para a pasta escolhida.</summary>

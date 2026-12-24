@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using WinProvision.Contracts.Health;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Providers;
@@ -46,6 +48,12 @@ public sealed class MultiProviderOrchestrator : IDisposable
 
     /// <summary>Pacotes que só terminam depois de reiniciar o computador; nulo não registra.</summary>
     public PendingRebootStore? PendingReboots { get; set; }
+
+    /// <summary>Pacotes cujo upgrade repetido não avançou a versão; nulo desativa a supressão.</summary>
+    public StuckUpgradeStore? StuckUpgrades { get; set; }
+
+    /// <summary>Recebe o desfecho de cada listagem (integridade dos gerenciadores). Nulo não registra.</summary>
+    public IManagerHealthRecorder? Health { get; set; }
 
     /// <summary>Gerenciadores desativados ficam fora das consultas e recusam operações. Nulo = todos ativos.</summary>
     public Func<string, bool>? IsProviderEnabled { get; set; }
@@ -95,64 +103,136 @@ public sealed class MultiProviderOrchestrator : IDisposable
         TimeSpan? providerTimeout = null,
         CancellationToken cancellationToken = default) =>
         FanOutAsync<PackageSearchResult>(
+            ManagerListingKind.Search,
             (provider, token) => provider.SearchAsync(query, limit, token),
             result => result.Identity,
             providerTimeout ?? DefaultProviderTimeout,
             cancellationToken);
 
     /// <summary>Ordem de relevância da busca; provedores fora da lista vêm depois.</summary>
-    private static readonly string[] SearchPriority = [ProviderIds.WinGet, ProviderIds.MicrosoftStore, ProviderIds.Chocolatey, ProviderIds.PowerShell7, ProviderIds.WindowsPowerShell];
+    private static readonly string[] SearchPriority = PackageDeduplication.PriorityOrder;
+
+    /// <summary>IDs dos provedores habilitados, na ordem de prioridade da busca.</summary>
+    public IReadOnlyList<string> EnabledProviderIds() =>
+        _registry.ProviderIds
+            .Where(id => IsProviderEnabled?.Invoke(id) != false)
+            .OrderBy(SearchRank)
+            .ToList();
+
+    /// <summary>Posição do provedor na ordem de relevância da busca; menor vem primeiro.</summary>
+    public static int SearchRank(string providerId)
+    {
+        ArgumentNullException.ThrowIfNull(providerId);
+        return Array.IndexOf(SearchPriority, providerId.ToLowerInvariant()) is var rank and >= 0 ? rank : SearchPriority.Length;
+    }
 
     /// <summary>
-    /// Busca um provedor por vez, na ordem de relevância, cada um com o próprio timeout. Entrega o resultado de cada
-    /// provedor assim que ele termina, para a tela não esperar pelo mais lento.
+    /// Busca em todos os provedores ao mesmo tempo, cada um com o próprio timeout. Entrega o resultado de cada provedor
+    /// assim que ele termina, em qualquer ordem: quem chama ordena por <see cref="SearchRank"/>. Parar de enumerar
+    /// cancela as consultas que faltam.
     /// </summary>
-    public async IAsyncEnumerable<AggregatedResult<PackageSearchResult>> SearchByPriorityAsync(
+    public async IAsyncEnumerable<AggregatedResult<PackageSearchResult>> SearchStreamAsync(
         string query,
         int limit = 25,
         TimeSpan? providerTimeout = null,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        [EnumeratorCancellation] CancellationToken cancellationToken = default,
+        IReadOnlyCollection<string>? providerFilter = null)
     {
-        var providerIds = _registry.ProviderIds
-            .Where(id => IsProviderEnabled?.Invoke(id) != false)
-            .OrderBy(id => Array.IndexOf(SearchPriority, id.ToLowerInvariant()) is var rank and >= 0 ? rank : SearchPriority.Length)
-            .ToList();
-
-        foreach (var id in providerIds)
+        var providerIds = EnabledProviderIds();
+        if (providerFilter is not null)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var outcome = await QueryProviderAsync<PackageSearchResult>(
-                id,
-                (provider, token) => provider.SearchAsync(query, limit, token),
-                providerTimeout ?? DefaultProviderTimeout,
-                cancellationToken).ConfigureAwait(false);
+            var allowed = new HashSet<string>(providerFilter, StringComparer.OrdinalIgnoreCase);
+            providerIds = providerIds.Where(allowed.Contains).ToList();
+        }
 
-            var items = outcome.Items.DistinctBy(result => result.Identity.PackageId, StringComparer.OrdinalIgnoreCase).ToList();
-            List<ProviderFailure> failures = outcome.Result.IsSuccess ? [] : [new(id, outcome.Result)];
-            yield return new AggregatedResult<PackageSearchResult>(items, failures);
+        if (providerIds.Count == 0)
+            yield break;
+
+        cancellationToken.ThrowIfCancellationRequested();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var queries = providerIds.Select(id => QueryProviderAsync<PackageSearchResult>(
+            id,
+            ManagerListingKind.Search,
+            (provider, token) => provider.SearchAsync(query, limit, token),
+            providerTimeout ?? DefaultProviderTimeout,
+            stop.Token)).ToList();
+        try
+        {
+            await foreach (var finished in Task.WhenEach(queries).WithCancellation(cancellationToken).ConfigureAwait(false))
+            {
+                var outcome = await finished.ConfigureAwait(false);
+                var items = outcome.Items.DistinctBy(result => result.Identity.PackageId, StringComparer.OrdinalIgnoreCase).ToList();
+                List<ProviderFailure> failures = outcome.Result.IsSuccess ? [] : [new(outcome.ProviderId, outcome.Result)];
+                yield return new AggregatedResult<PackageSearchResult>(items, failures);
+            }
+        }
+        finally
+        {
+            await stop.CancelAsync().ConfigureAwait(false);
         }
     }
 
-    /// <summary>Lista os pacotes instalados de todos os provedores, sem duplicatas.</summary>
-    public Task<AggregatedResult<InstalledPackage>> GetInstalledAsync(
+    /// <summary>Lista os pacotes instalados de todos os provedores, com deduplicação por prioridade (WinGet &gt; Microsoft Store).</summary>
+    public async Task<AggregatedResult<InstalledPackage>> GetInstalledAsync(
         TimeSpan? providerTimeout = null,
-        CancellationToken cancellationToken = default) =>
-        FanOutAsync<InstalledPackage>(
+        CancellationToken cancellationToken = default)
+    {
+        var result = await FanOutAsync<InstalledPackage>(
+            ManagerListingKind.Installed,
             (provider, token) => provider.GetInstalledAsync(token),
             package => package.Identity,
             providerTimeout ?? DefaultProviderTimeout,
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
+        return new AggregatedResult<InstalledPackage>(PackageDeduplication.DeduplicateInstalled(result.Items), result.Failures);
+    }
 
-    /// <summary>Lista as atualizações disponíveis de todos os provedores.</summary>
-    public Task<AggregatedResult<InstalledPackage>> GetUpgradesAsync(
+    /// <summary>Indica se o pacote já está instalado. Provedor desativado, indisponível ou que não responde conta como não.</summary>
+    public async Task<bool> IsInstalledAsync(PackageIdentity identity, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        if (IsProviderEnabled?.Invoke(identity.ProviderId) == false || _registry.Resolve(identity.ProviderId).Value is not { } provider)
+            return false;
+
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(DefaultProviderTimeout);
+        try
+        {
+            if (provider is IPackageInstalledCheckProvider check)
+                return await check.IsInstalledAsync(identity, limit.Token).ConfigureAwait(false);
+
+            var installed = await provider.GetInstalledAsync(limit.Token).ConfigureAwait(false);
+            return installed.Value?.Any(package =>
+                string.Equals(package.Identity.PackageId, identity.PackageId, StringComparison.OrdinalIgnoreCase)) == true;
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Lista as atualizações disponíveis de todos os provedores, com deduplicação por prioridade (WinGet &gt; Microsoft Store).</summary>
+    public async Task<AggregatedResult<InstalledPackage>> GetUpgradesAsync(
         TimeSpan? providerTimeout = null,
         bool includeUnknown = false,
-        CancellationToken cancellationToken = default) =>
-        FanOutAsync<InstalledPackage>(
+        CancellationToken cancellationToken = default,
+        bool includeSuppressed = false)
+    {
+        var result = await FanOutAsync<InstalledPackage>(
+            ManagerListingKind.Updates,
             (provider, token) => provider.GetUpgradesAsync(includeUnknown, token),
             package => package.Identity,
             providerTimeout ?? DefaultProviderTimeout,
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
+        var deduped = PackageDeduplication.DeduplicateInstalled(result.Items);
+        if (!includeSuppressed && StuckUpgrades is { } stuck)
+        {
+            deduped = deduped
+                .Where(item => !stuck.IsSuppressed(item.Identity, item.InstalledVersion, item.AvailableVersion))
+                .ToList();
+        }
+
+        return new AggregatedResult<InstalledPackage>(deduped, result.Failures);
+    }
 
     /// <summary>
     /// Metadados completos de um pacote (<see cref="PackageDetails"/>), roteados ao provedor que o identifica.
@@ -286,6 +366,30 @@ public sealed class MultiProviderOrchestrator : IDisposable
             ? locator.FindInstallLocation(identity, name, version)
             : null);
 
+    /// <summary>
+    /// Escopo para instalar de novo um pacote que já está no computador. Pedir "todos os usuários" para o que é só do
+    /// usuário atual trocaria a instalação de lugar e exigiria administrador; aí o gerenciador escolhe. Deve ser
+    /// consultado antes de desinstalar.
+    /// </summary>
+    public async Task<PackageScope> ReinstallScopeAsync(PackageIdentity identity, PackageScope wanted, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        if (wanted != PackageScope.Machine || _registry.Resolve(identity.ProviderId).Value is not { } provider)
+            return wanted;
+
+        return await IsForCurrentUserOnlyAsync(provider, identity, cancellationToken).ConfigureAwait(false) ? PackageScope.Default : wanted;
+    }
+
+    private static async Task<bool> IsForCurrentUserOnlyAsync(IPackageProvider provider, PackageIdentity identity, CancellationToken cancellationToken)
+    {
+        if (provider is IPackageInstalledScopeProvider scopes)
+            return await scopes.IsInstalledForCurrentUserOnlyAsync(identity, cancellationToken).ConfigureAwait(false);
+
+        var copies = (await provider.GetInstalledAsync(cancellationToken).ConfigureAwait(false)).Value?
+            .Where(item => string.Equals(item.Identity.PackageId, identity.PackageId, StringComparison.OrdinalIgnoreCase)).ToList();
+        return copies is { Count: > 0 } && copies.TrueForAll(item => item.Scope == PackageScope.User);
+    }
+
     public Task<OperationResult> InstallAsync(
         InstallRequest request,
         IProgress<OperationProgress>? progress = null,
@@ -357,20 +461,27 @@ public sealed class MultiProviderOrchestrator : IDisposable
                     $"{name} não foi desinstalado: não foi possível confirmar que ele pode ser instalado de novo. {missing.Message}");
             }
 
-            result = await provider.UninstallAsync(new UninstallRequest(resolved.Identity, resolved.Scope, resolved.Silent)
+            if (resolved.Scope == PackageScope.Machine
+                && await IsForCurrentUserOnlyAsync(provider, resolved.Identity, cancellationToken).ConfigureAwait(false))
+                resolved = resolved with { Scope = PackageScope.Default };
+
+            result = await provider.UninstallAsync(new UninstallRequest(resolved.Identity, Silent: resolved.Silent)
             {
                 RunElevated = resolved.RunElevated,
             }, progress, cancellationToken).ConfigureAwait(false);
             if (result.IsSuccess)
             {
-                result = await provider.InstallAsync(resolved, progress, cancellationToken).ConfigureAwait(false);
-                if (result.Status == OperationStatus.Failed)
+                try
                 {
-                    result = result with
-                    {
-                        Message = $"{name} foi desinstalado, mas a nova instalação falhou: ele não está mais instalado. {result.Message}",
-                    };
+                    result = await provider.InstallAsync(resolved, progress, cancellationToken).ConfigureAwait(false);
                 }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    result = OperationResult.CancelledResult();
+                }
+
+                if (!result.IsSuccess)
+                    result = OperationDiagnostics.RemovedButNotInstalled(name, result);
             }
         }
         else
@@ -410,6 +521,10 @@ public sealed class MultiProviderOrchestrator : IDisposable
             return await provider.UninstallAsync(request, progress, cancellationToken).ConfigureAwait(false);
 
         var resolved = await pipeline.ResolveAsync(request, name, cancellationToken).ConfigureAwait(false);
+        // O escopo salvo descreve a instalação desejada; se a cópia que existe é só do usuário, ele pediria administrador à toa.
+        if (request.Scope == PackageScope.Default && resolved.Scope == PackageScope.Machine
+            && await IsForCurrentUserOnlyAsync(provider, request.Identity, cancellationToken).ConfigureAwait(false))
+            resolved = resolved with { Scope = PackageScope.Default };
         var options = resolved.Options ?? Contracts.Packages.InstallOptions.Default;
         var before = await pipeline.RunBeforeAsync(options, PackageOperationKind.Uninstall, progress, cancellationToken).ConfigureAwait(false);
         if (!before.IsSuccess)
@@ -465,14 +580,18 @@ public sealed class MultiProviderOrchestrator : IDisposable
     }
 
     private async Task<AggregatedResult<T>> FanOutAsync<T>(
+        ManagerListingKind kind,
         Func<IPackageProvider, CancellationToken, Task<OperationResult<IReadOnlyList<T>>>> call,
         Func<T, PackageIdentity> identityOf,
         TimeSpan timeout,
         CancellationToken cancellationToken)
     {
-        var providerIds = _registry.ProviderIds.Where(id => IsProviderEnabled?.Invoke(id) != false).ToList();
+        var providerIds = _registry.ProviderIds
+            .Where(id => IsProviderEnabled?.Invoke(id) != false)
+            .OrderBy(PackageDeduplication.GetProviderRank)
+            .ToList();
         var outcomes = await Task.WhenAll(
-            providerIds.Select(id => QueryProviderAsync(id, call, timeout, cancellationToken))).ConfigureAwait(false);
+            providerIds.Select(id => QueryProviderAsync(id, kind, call, timeout, cancellationToken))).ConfigureAwait(false);
 
         var seen = new HashSet<(string, string)>();
         var items = new List<T>();
@@ -501,13 +620,15 @@ public sealed class MultiProviderOrchestrator : IDisposable
     /// </summary>
     private Task<ProviderOutcome<T>> QueryProviderAsync<T>(
         string providerId,
+        ManagerListingKind kind,
         Func<IPackageProvider, CancellationToken, Task<OperationResult<IReadOnlyList<T>>>> call,
         TimeSpan timeout,
         CancellationToken cancellationToken) =>
-        Task.Run(() => QueryProviderCoreAsync(providerId, call, timeout, cancellationToken), CancellationToken.None);
+        Task.Run(() => QueryProviderCoreAsync(providerId, kind, call, timeout, cancellationToken), CancellationToken.None);
 
     private async Task<ProviderOutcome<T>> QueryProviderCoreAsync<T>(
         string providerId,
+        ManagerListingKind kind,
         Func<IPackageProvider, CancellationToken, Task<OperationResult<IReadOnlyList<T>>>> call,
         TimeSpan timeout,
         CancellationToken cancellationToken)
@@ -526,21 +647,42 @@ public sealed class MultiProviderOrchestrator : IDisposable
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(ListingTimeoutDisabled?.Invoke() == true ? Timeout.InfiniteTimeSpan : timeout);
 
+        var watch = Stopwatch.StartNew();
+        ProviderOutcome<T> outcome;
         try
         {
             var result = await call(resolved.Value, timeoutCts.Token).ConfigureAwait(false);
-            return new ProviderOutcome<T>(providerId, result.Value ?? [], result);
+            outcome = new ProviderOutcome<T>(providerId, result.Value ?? [], result);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new ProviderOutcome<T>(providerId, [],
+            outcome = new ProviderOutcome<T>(providerId, [],
                 OperationResult.Fail(OperationErrorCode.Timeout, $"'{providerId}' excedeu o limite de {timeout.TotalSeconds:0} s."));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return new ProviderOutcome<T>(providerId, [],
+            outcome = new ProviderOutcome<T>(providerId, [],
                 OperationResult.Fail(OperationErrorCode.Unknown, $"'{providerId}': {ex.Message}"));
         }
+
+        RecordHealth(kind, outcome, watch.Elapsed, timeoutCts.IsCancellationRequested, cancellationToken);
+        return outcome;
+    }
+
+    /// <summary>Cancelamento pedido pelo usuário e recurso que o provedor não tem não dizem nada sobre a saúde dele.</summary>
+    private void RecordHealth<T>(
+        ManagerListingKind kind, ProviderOutcome<T> outcome, TimeSpan duration, bool limitReached, CancellationToken cancellationToken)
+    {
+        if (Health is null || cancellationToken.IsCancellationRequested)
+            return;
+
+        var result = outcome.Result;
+        if (result.ErrorCode == OperationErrorCode.NotSupported)
+            return;
+
+        var failure = result.IsSuccess ? null : result.Message ?? result.ErrorCode.ToString();
+        Health.RecordListing(outcome.ProviderId, kind, duration, outcome.Items.Count, failure,
+            timedOut: failure is not null && (limitReached || result.ErrorCode == OperationErrorCode.Timeout));
     }
 
     private sealed record ProviderOutcome<T>(string ProviderId, IReadOnlyList<T> Items, OperationResult Result);
@@ -581,6 +723,7 @@ public sealed class MultiProviderOrchestrator : IDisposable
             try
             {
                 run.Start();
+                run.Description.Started?.Invoke();
                 var sink = new RunProgress(run, progress);
                 if (run.Description.CloseFirst is { Count: > 0 } blockers)
                     await CloseBlockersAsync(blockers, sink, run.Token).ConfigureAwait(false);
@@ -629,6 +772,10 @@ public sealed class MultiProviderOrchestrator : IDisposable
             PendingReboots?.Record(run.Identity, run.Description.Name);
         else if (result.IsSuccess && run.Action == "uninstall")
             PendingReboots?.Clear(run.Identity);
+        if (result.IsSuccess && run.Action == "upgrade")
+            StuckUpgrades?.RecordUpgradeSuccess(run.Identity, run.Description.VersionBefore, run.Description.VersionAfter);
+        else if (result.IsSuccess && run.Action == "uninstall")
+            StuckUpgrades?.Clear(run.Identity);
         return result;
     }
 

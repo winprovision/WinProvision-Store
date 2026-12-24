@@ -16,12 +16,17 @@ public sealed class IdleResourceGovernor(
 {
     public static readonly TimeSpan QuietPeriod = TimeSpan.FromSeconds(3);
 
+    /// <summary>Espera depois do último clique, tecla ou rolagem; maior, para não coletar em cada pausa de leitura.</summary>
+    public static readonly TimeSpan InteractionQuietPeriod = TimeSpan.FromSeconds(10);
+
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
     private readonly List<Func<bool>> _busySources = [];
     private CancellationTokenSource? _pending;
     private bool _onScreen = true;
     private bool _efficiency;
     private bool _wasBusy;
+    private int _interactions;
+    private bool _waitingForQuiet;
 
     /// <summary>Devolve falso para nunca ligar o EcoQoS (opção experimental, BLOCO-130). Nulo = permitido. A liberação de memória não muda.</summary>
     public Func<bool>? EfficiencyAllowed { get; set; }
@@ -62,6 +67,40 @@ public sealed class IdleResourceGovernor(
             CancelTrim();
         else
             ScheduleTrim();
+    }
+
+    /// <summary>
+    /// Clique, tecla ou rolagem. Abrir uma página e rolar uma lista também deixam memória para trás, sem nenhum
+    /// carregamento que a libere no fim. Barato o bastante para cada evento da roda do mouse.
+    /// </summary>
+    public void NotifyInteraction()
+    {
+        _interactions++;
+        if (!_waitingForQuiet)
+            _ = TrimAfterInteractionAsync();
+    }
+
+    private async Task TrimAfterInteractionAsync()
+    {
+        _waitingForQuiet = true;
+        try
+        {
+            int seen;
+            do
+            {
+                seen = _interactions;
+                await _delay(InteractionQuietPeriod, CancellationToken.None);
+            }
+            while (seen != _interactions);
+        }
+        finally
+        {
+            _waitingForQuiet = false;
+        }
+
+        // Com trabalho em andamento, quem libera é o fim dele.
+        if (!IsBusy)
+            await Task.Run(trimMemory);
     }
 
     private void ApplyEfficiency(bool busy)

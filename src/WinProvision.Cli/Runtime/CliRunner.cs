@@ -50,6 +50,7 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
         var system = new SystemCommands(context);
         var unattend = new UnattendCommands(context);
         var profiles = new ProfileCommands(context);
+        var health = new HealthCommands(context);
 
         try
         {
@@ -63,8 +64,11 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
                 "upgrade" => await packages.UpgradeAsync(cli, cancellationToken),
                 "uninstall" => await packages.UninstallAsync(cli, cancellationToken),
                 "source" => await sources.SourceVerbAsync(cli, cancellationToken),
+                "pkg-index" => await sources.PackageIndexAsync(cli, cancellationToken),
                 "export" => await sources.ExportAsync(cli, cancellationToken),
                 "import" => await sources.ImportAsync(cli, cancellationToken),
+                "health" => await health.HealthAsync(cli, cancellationToken),
+                "app" => await new AppCommands(context).AppAsync(cli, cancellationToken),
                 "doctor" => await system.DoctorAsync(cli, cancellationToken),
                 "bootstrap" => await system.BootstrapAsync(cli, cancellationToken),
                 "error" => system.ErrorVerb(cli),
@@ -121,6 +125,7 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
         "choco" or "chocolatey" => ProviderIds.Chocolatey,
         "winps" => ProviderIds.WindowsPowerShell,
         "pwsh" => ProviderIds.PowerShell7,
+        "installer" => ProviderIds.InstallerPackages,
         _ => null,
     };
 

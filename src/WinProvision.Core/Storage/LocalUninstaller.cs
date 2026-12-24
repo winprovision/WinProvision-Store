@@ -1,0 +1,282 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Text;
+using WinProvision.Contracts.Operations;
+using WinProvision.Core.Elevation;
+using WinProvision.Core.Process;
+using WinProvision.Core.WindowsApi;
+
+namespace WinProvision.Core.Storage;
+
+/// <summary>
+/// Executes validated <see cref="LocalUninstallPlan"/> instances (Steam, Msiexec, Inno Setup and QuietUninstallString).
+/// Machine-wide elevations always go through <see cref="IElevationService"/>.
+/// </summary>
+public sealed class LocalUninstaller
+{
+    public static readonly TimeSpan DefaultProcessTimeout = TimeSpan.FromMinutes(20);
+    public static readonly TimeSpan DefaultSteamPollInterval = TimeSpan.FromSeconds(2);
+    public static readonly TimeSpan DefaultSteamTimeout = TimeSpan.FromMinutes(15);
+
+    /// <summary>NSIS e InstallShield se copiam para %TEMP% e retornam antes de terminar.</summary>
+    public static readonly TimeSpan RemovalTimeout = TimeSpan.FromMinutes(2);
+
+    private const string Stage = "local.uninstaller";
+    private const int InstallerBusyWin32 = 1618;
+    private const int UnknownProductWin32 = 1605;
+    private const int RebootRequiredWin32 = 3010;
+    private const int RebootInitiatedWin32 = 1641;
+
+    private readonly Func<string, IReadOnlyList<string>, Action<string>?, TimeSpan?, CancellationToken, Task<OperationResult<ProcessRunResult>>> _runProcess;
+    private readonly IElevationService? _elevation;
+    private readonly Func<string, bool> _isSteamRegistered;
+    private readonly Func<string, bool> _isRegistered;
+    private readonly Action<string, IReadOnlyList<string>> _launchSteam;
+    private readonly Func<CancellationToken, Task> _waitForInstaller;
+    private readonly Func<TimeSpan, CancellationToken, Task> _delay;
+    private readonly TimeSpan _steamPollInterval;
+    private readonly TimeSpan _steamTimeout;
+
+    public LocalUninstaller(
+        Func<string, IReadOnlyList<string>, Action<string>?, TimeSpan?, CancellationToken, Task<OperationResult<ProcessRunResult>>> runProcess,
+        IElevationService? elevation = null,
+        Func<string, bool>? isSteamRegistered = null,
+        Action<string, IReadOnlyList<string>>? launchSteam = null,
+        Func<CancellationToken, Task>? waitForInstaller = null,
+        Func<TimeSpan, CancellationToken, Task>? delay = null,
+        TimeSpan? steamPollInterval = null,
+        TimeSpan? steamTimeout = null,
+        Func<string, bool>? isRegistered = null)
+    {
+        _isRegistered = isRegistered ?? (id => ArpRegistryReader.TryReadUninstallInfo(id) is not null);
+        _runProcess = runProcess ?? throw new ArgumentNullException(nameof(runProcess));
+        _elevation = elevation;
+        _isSteamRegistered = isSteamRegistered ?? ArpRegistryReader.IsSteamAppRegistered;
+        _launchSteam = launchSteam ?? DefaultLaunchSteam;
+        _waitForInstaller = waitForInstaller ?? (ct => WindowsInstallerLock.WaitBeforeRetryAsync(ct));
+        _delay = delay ?? ((duration, ct) => Task.Delay(duration, ct));
+        _steamPollInterval = steamPollInterval ?? DefaultSteamPollInterval;
+        _steamTimeout = steamTimeout ?? DefaultSteamTimeout;
+    }
+
+    public async Task<OperationResult> UninstallAsync(
+        LocalUninstallPlan plan,
+        string packageId,
+        bool forceElevation,
+        IProgress<OperationProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+
+        if (plan.Kind == LocalUninstallKind.Steam)
+            return await UninstallSteamAsync(plan, packageId, progress, cancellationToken).ConfigureAwait(false);
+
+        if (plan.Kind == LocalUninstallKind.Unknown)
+            return OperationResult.Fail(OperationErrorCode.NotSupported, $"Estratégia de desinstalação desconhecida para '{packageId}'.");
+
+        var executable = plan.Executable;
+        var arguments = plan.Arguments;
+
+        if (plan.RequiresElevation || forceElevation)
+        {
+            if (_elevation is null)
+                return OperationResult.ElevationRequired($"'{packageId}' exige privilégios de administrador para desinstalação.");
+
+            var prepared = await _elevation.PrepareAsync(executable, arguments, cancellationToken).ConfigureAwait(false);
+            if (prepared.Value is null)
+            {
+                return prepared.Status switch
+                {
+                    OperationStatus.Cancelled => OperationResult.CancelledResult(prepared.Message ?? $"Desinstalação de '{packageId}' cancelada."),
+                    OperationStatus.RequiresElevation => OperationResult.ElevationRequired(prepared.Message ?? $"'{packageId}' exige privilégios de administrador."),
+                    _ => OperationResult.Fail(prepared.ErrorCode, prepared.Message ?? "Falha ao elevar o desinstalador.", prepared.NativeExitCode)
+                };
+            }
+
+            executable = prepared.Value.FileName;
+            arguments = prepared.Value.Arguments;
+        }
+
+        progress?.Report(new OperationProgress(Stage, Message: $"Desinstalando {packageId}..."));
+
+        void Forward(string line)
+        {
+            if (!string.IsNullOrWhiteSpace(line))
+                progress?.Report(new OperationProgress(Stage, Message: line));
+        }
+
+        var lockAttempts = 0;
+        for (;;)
+        {
+            var run = await _runProcess(executable, arguments, Forward, DefaultProcessTimeout, cancellationToken).ConfigureAwait(false);
+            if (run.Value is null)
+            {
+                return run.Status == OperationStatus.Cancelled
+                    ? OperationResult.CancelledResult(run.Message ?? $"Desinstalação de '{packageId}' cancelada.")
+                    : OperationResult.Fail(run.ErrorCode, run.Message ?? "Falha ao executar o desinstalador.", run.NativeExitCode);
+            }
+
+            if (run.Value.TimedOut)
+                return OperationResult.Fail(OperationErrorCode.Timeout, $"Tempo esgotado ao desinstalar '{packageId}'.");
+
+            var exitCode = run.Value.ExitCode;
+            if (plan.Kind == LocalUninstallKind.Msiexec && exitCode == InstallerBusyWin32 && lockAttempts == 0)
+            {
+                lockAttempts++;
+                progress?.Report(new OperationProgress(Stage, Message: "Windows Installer ocupado; aguardando para tentar novamente..."));
+                await _waitForInstaller(cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            var result = MapExitCode(plan.Kind, exitCode, packageId);
+            // Com reinicialização pendente a entrada pode só sumir depois dela.
+            return result.Status == OperationStatus.Success
+                ? await ConfirmRemovedAsync(packageId, result, progress, cancellationToken).ConfigureAwait(false)
+                : result;
+        }
+    }
+
+    /// <summary>Código de saída 0 não basta: a desinstalação só vale quando a entrada some do registro.</summary>
+    private async Task<OperationResult> ConfirmRemovedAsync(
+        string packageId, OperationResult success, IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
+    {
+        for (var elapsed = TimeSpan.Zero; _isRegistered(packageId); elapsed += DefaultSteamPollInterval)
+        {
+            if (elapsed >= RemovalTimeout)
+                return OperationResult.Fail(OperationErrorCode.ProcessNonZeroExit,
+                    $"O desinstalador de '{packageId}' terminou, mas o programa continua registrado no Windows.");
+
+            progress?.Report(new OperationProgress(Stage, Message: "Aguardando o desinstalador terminar..."));
+            try
+            {
+                await _delay(DefaultSteamPollInterval, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return OperationResult.CancelledResult($"Desinstalação de '{packageId}' cancelada.");
+            }
+        }
+
+        return success;
+    }
+
+    private async Task<OperationResult> UninstallSteamAsync(
+        LocalUninstallPlan plan,
+        string packageId,
+        IProgress<OperationProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(plan.SteamAppId))
+            return OperationResult.Fail(OperationErrorCode.InvalidArgument, $"AppId da Steam ausente para '{packageId}'.");
+
+        if (!_isSteamRegistered(plan.SteamAppId))
+            return OperationResult.Ok($"'{packageId}' já não está registrado na Steam.");
+
+        try
+        {
+            _launchSteam(plan.Executable, plan.Arguments);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or IOException)
+        {
+            return OperationResult.Fail(OperationErrorCode.ProcessLaunchFailed, $"Falha ao iniciar a Steam para remover '{packageId}': {ex.Message}");
+        }
+
+        progress?.Report(new OperationProgress(Stage, Message: "Aguardando a Steam concluir a remoção..."));
+
+        var elapsed = TimeSpan.Zero;
+        while (true)
+        {
+            if (cancellationToken.IsCancellationRequested)
+                return OperationResult.CancelledResult($"Desinstalação de '{packageId}' cancelada.");
+
+            if (elapsed >= _steamTimeout)
+                return OperationResult.Fail(OperationErrorCode.Timeout, $"Tempo esgotado aguardando a Steam concluir a remoção de '{packageId}'.");
+
+            try
+            {
+                await _delay(_steamPollInterval, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return OperationResult.CancelledResult($"Desinstalação de '{packageId}' cancelada.");
+            }
+
+            elapsed += _steamPollInterval;
+
+            if (!_isSteamRegistered(plan.SteamAppId))
+                return OperationResult.Ok($"Desinstalação concluída: {packageId}.");
+        }
+    }
+
+    private static OperationResult MapExitCode(LocalUninstallKind kind, int exitCode, string packageId)
+    {
+        if (exitCode == 0 || (kind == LocalUninstallKind.Msiexec && exitCode == UnknownProductWin32))
+            return OperationResult.Ok($"Desinstalação concluída: {packageId}.");
+
+        if (exitCode is RebootRequiredWin32 or RebootInitiatedWin32)
+            return OperationResult.RebootRequired($"Desinstalação concluída: {packageId}. Reinicialização necessária.");
+
+        // 1602 e 1223: o próprio usuário fechou o desinstalador ou o aviso do Windows.
+        if (exitCode is 1602 or 1223)
+            return OperationResult.CancelledResult($"Desinstalação cancelada: {packageId}.");
+
+        return OperationResult.Fail(
+            OperationErrorCode.ProcessNonZeroExit,
+            $"O desinstalador local de '{packageId}' terminou com código {exitCode}.",
+            exitCode);
+    }
+
+    private static void DefaultLaunchSteam(string executable, IReadOnlyList<string> arguments)
+    {
+        var startInfo = new ProcessStartInfo(executable)
+        {
+            UseShellExecute = true,
+            Arguments = string.Join(' ', arguments.Select(QuoteArgument)),
+        };
+        System.Diagnostics.Process.Start(startInfo);
+    }
+
+    private static string QuoteArgument(string argument)
+    {
+        if (argument.Length == 0)
+            return "\"\"";
+
+        if (!argument.Any(ch => char.IsWhiteSpace(ch) || ch == '"'))
+            return argument;
+
+        var builder = new StringBuilder(argument.Length + 2);
+        builder.Append('"');
+        var backslashes = 0;
+
+        foreach (var ch in argument)
+        {
+            if (ch == '\\')
+            {
+                backslashes++;
+                continue;
+            }
+
+            if (ch == '"')
+            {
+                builder.Append('\\', (backslashes * 2) + 1);
+                builder.Append('"');
+                backslashes = 0;
+                continue;
+            }
+
+            if (backslashes > 0)
+            {
+                builder.Append('\\', backslashes);
+                backslashes = 0;
+            }
+
+            builder.Append(ch);
+        }
+
+        if (backslashes > 0)
+            builder.Append('\\', backslashes * 2);
+
+        builder.Append('"');
+        return builder.ToString();
+    }
+}

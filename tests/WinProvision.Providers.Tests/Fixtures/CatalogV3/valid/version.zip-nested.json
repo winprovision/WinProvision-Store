@@ -1,0 +1,96 @@
+{
+  "schema": 3,
+  "id": "0xErwin1.DBFlux",
+  "version": "0.10.2",
+  "installers": [
+    {
+      "architecture": "x64",
+      "scope": null,
+      "locale": null,
+      "type": "zip",
+      "nestedType": "portable",
+      "nestedFiles": [
+        {
+          "relativeFilePath": "dbflux.exe",
+          "portableCommandAlias": null
+        }
+      ],
+      "url": "https://example.invalid/0xErwin1/dbflux/v0.10.2/dbflux-windows-amd64.zip",
+      "sha256": "7358d245c0abf413c7cbb4802f3022476fd01e705a25f9ab7e9540fccbdfcc23",
+      "install": {
+        "installable": true,
+        "reason": null,
+        "silentArgs": null,
+        "customArgs": null,
+        "source": "type-default"
+      },
+      "elevation": "unknown",
+      "successCodes": [0],
+      "rebootCodes": [],
+      "dependencies": [],
+      "windowsFeatures": [],
+      "minimumOS": null,
+      "productCode": null,
+      "upgradeCode": null,
+      "displayName": null,
+      "displayVersion": null,
+      "upgradeBehavior": "install"
+    },
+    {
+      "architecture": "x64",
+      "scope": "user",
+      "locale": "en-US",
+      "type": "inno",
+      "nestedType": null,
+      "nestedFiles": [],
+      "url": "https://example.invalid/0xErwin1/dbflux/v0.10.2/dbflux-windows-amd64-setup.exe",
+      "sha256": "dbac0c202d578b06a235770da19c604923d0048f4c60899784db9a51e208d007",
+      "install": {
+        "installable": true,
+        "reason": null,
+        "silentArgs": "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART",
+        "customArgs": "/CURRENTUSER",
+        "source": "type-default"
+      },
+      "elevation": "self",
+      "successCodes": [0],
+      "rebootCodes": [3010],
+      "dependencies": [],
+      "windowsFeatures": [],
+      "minimumOS": null,
+      "productCode": "{D8A3E981-6A8D-4B8F-9E09-86D8DEB7A6F1}_is1",
+      "upgradeCode": null,
+      "displayName": null,
+      "displayVersion": "0.10.2",
+      "upgradeBehavior": "install"
+    },
+    {
+      "architecture": "x64",
+      "scope": "machine",
+      "locale": "en-US",
+      "type": "inno",
+      "nestedType": null,
+      "nestedFiles": [],
+      "url": "https://example.invalid/0xErwin1/dbflux/v0.10.2/dbflux-windows-amd64-setup.exe",
+      "sha256": "dbac0c202d578b06a235770da19c604923d0048f4c60899784db9a51e208d007",
+      "install": {
+        "installable": true,
+        "reason": null,
+        "silentArgs": "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART",
+        "customArgs": "/ALLUSERS",
+        "source": "type-default"
+      },
+      "elevation": "self",
+      "successCodes": [0],
+      "rebootCodes": [3010],
+      "dependencies": [],
+      "windowsFeatures": [],
+      "minimumOS": null,
+      "productCode": "{D8A3E981-6A8D-4B8F-9E09-86D8DEB7A6F1}_is1",
+      "upgradeCode": null,
+      "displayName": null,
+      "displayVersion": "0.10.2",
+      "upgradeBehavior": "install"
+    }
+  ]
+}

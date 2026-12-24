@@ -38,6 +38,8 @@ public sealed class OperationActions(MultiProviderOrchestrator orchestrator)
         var description = run.Description with
         {
             CloseFirst = mode == RetryMode.CloseLockingProcesses ? run.LockingProcesses : null,
+            // A marca era da linha que pediu a operação original.
+            Started = null,
         };
         if (run.DownloadDirectory is { } directory)
         {

@@ -1,0 +1,16 @@
+name: Propor melhoria
+description: Sugira uma nova funcionalidade ou aprimoramento para o WinProvision Store v2.
+labels: []
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema que a melhoria resolve
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposta e exemplos de uso
+    validations:
+      required: true

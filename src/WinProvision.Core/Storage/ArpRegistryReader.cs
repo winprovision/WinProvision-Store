@@ -8,6 +8,15 @@ using Microsoft.Win32;
 namespace WinProvision.Core.Storage;
 
 /// <summary>
+/// Registered uninstall commands and metadata read from an Add/Remove Programs (ARP) registry entry.
+/// </summary>
+public sealed record ArpUninstallInfo(
+    string? UninstallString,
+    string? QuietUninstallString,
+    bool IsMachineWide,
+    bool IsWindowsInstaller);
+
+/// <summary>
 /// Resolves install folders from the Add/Remove Programs (ARP) "Uninstall" keys (HKLM x64/x86 and HKCU x64/x86).
 /// The index is built lazily and cached for a short TTL so repeated lookups stay cheap on CPU and disk.
 /// </summary>
@@ -83,22 +92,35 @@ public sealed partial class ArpRegistryReader : IInstallScopeProbe, IInstallTech
         return IsOnlyIn(displayName, DisplayNames(RegistryHive.LocalMachine), DisplayNames(RegistryHive.CurrentUser));
     }
 
+    public bool IsCurrentUserOnly(string packageId, string? displayName)
+    {
+        if (packageId.StartsWith(@"ARP\", StringComparison.OrdinalIgnoreCase))
+            return packageId.StartsWith(@"ARP\User\", StringComparison.OrdinalIgnoreCase);
+
+        return IsOnlyIn(displayName, DisplayNames(RegistryHive.CurrentUser), DisplayNames(RegistryHive.LocalMachine));
+    }
+
     /// <summary>
-    /// True when the name is registered for all users and not for the current one. <c>winget list</c> may cut long names
+    /// True when the name is registered in the first list and not in the second. <c>winget list</c> may cut long names
     /// with "…", which is then matched as a prefix.
     /// </summary>
-    internal static bool IsOnlyIn(string? displayName, IEnumerable<string> machine, IEnumerable<string> user)
+    internal static bool IsOnlyIn(string? displayName, IEnumerable<string> expected, IEnumerable<string> other)
     {
         var truncated = displayName?.EndsWith('…') == true;
         var target = Normalize(displayName);
-        if (target.Length < 3)
+
+        // Sem os símbolos, um nome curto ("fd", "C++") vira quase nada: só vale o texto exato.
+        var isShort = target.Length < 3;
+        if (isShort && (truncated || string.IsNullOrWhiteSpace(displayName)))
             return false;
 
-        bool Matches(string name) => truncated
+        bool Matches(string name) => isShort
+            ? string.Equals(name.Trim(), displayName!.Trim(), StringComparison.OrdinalIgnoreCase)
+            : truncated
             ? Normalize(name).StartsWith(target, StringComparison.Ordinal)
             : Normalize(name) == target;
 
-        return !user.Any(Matches) && machine.Any(Matches);
+        return !other.Any(Matches) && expected.Any(Matches);
     }
 
     public bool IsNonMsiInstall(string? displayName, string? version) =>
@@ -184,6 +206,60 @@ public sealed partial class ArpRegistryReader : IInstallScopeProbe, IInstallTech
     }
 
     /// <summary>
+    /// Id <c>ARP\...</c> da única entrada com este nome (e versão, quando conhecida). Nulo se não houver
+    /// exatamente uma: na dúvida, nada é desinstalado.
+    /// </summary>
+    public static string? FindUniqueId(string? displayName, string? version)
+    {
+        var entries = new List<(string Id, string Name, string? Version)>();
+        foreach (var (hive, view) in UninstallRoots)
+        {
+            try
+            {
+                using var baseKey = RegistryKey.OpenBaseKey(hive, view);
+                using var root = baseKey.OpenSubKey(UninstallSubKey);
+                foreach (var key in root?.GetSubKeyNames() ?? [])
+                {
+                    using var entry = root!.OpenSubKey(key);
+                    if (entry?.GetValue("DisplayName") is not string name || entry.GetValue("SystemComponent") is 1)
+                        continue;
+
+                    var scope = hive == RegistryHive.LocalMachine ? "Machine" : "User";
+                    var bits = view == RegistryView.Registry32 ? "X86" : "X64";
+                    entries.Add(($@"ARP\{scope}\{bits}\{key}", name, entry.GetValue("DisplayVersion") as string));
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                // Skip unreadable hives.
+            }
+        }
+
+        return SelectUnique(entries, displayName, version);
+    }
+
+    internal static string? SelectUnique(
+        IEnumerable<(string Id, string Name, string? Version)> entries, string? displayName, string? version)
+    {
+        var target = Normalize(displayName);
+        if (target.Length < 3)
+            return null;
+
+        var matches = entries
+            .Where(entry => Normalize(entry.Name) == target
+                && (string.IsNullOrWhiteSpace(version) || string.IsNullOrWhiteSpace(entry.Version)
+                    || string.Equals(entry.Version, version, StringComparison.OrdinalIgnoreCase)))
+            // HKCU não é redirecionado: a mesma chave aparece nas duas vistas.
+            .DistinctBy(entry => entry.Id.StartsWith(@"ARP\User\", StringComparison.Ordinal)
+                ? "User" + entry.Id[(entry.Id.LastIndexOf('\\') + 1)..]
+                : entry.Id, StringComparer.OrdinalIgnoreCase)
+            .Take(2)
+            .ToList();
+
+        return matches.Count == 1 ? matches[0].Id : null;
+    }
+
+    /// <summary>
     /// Resolves the install folder for a WinGet LocalPC-style id: <c>ARP\Machine\X64\{key}</c>.
     /// </summary>
     public static string? GetLocationFromEncodedId(string packageId)
@@ -208,6 +284,146 @@ public sealed partial class ArpRegistryReader : IInstallScopeProbe, IInstallTech
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Pasta atual de um pacote portátil do WinGet, gravada por ele no registro; nulo para os demais. Sem ela na
+    /// atualização, o WinGet reinstala o portátil na pasta padrão e apaga a original.
+    /// </summary>
+    // Portado de UniGetUI WinGetPkgOperationHelper.FindPortableArpEntry — Copyright (c) 2025 Martí Climent — MIT License.
+    public static string? FindPortableLocation(string packageId)
+    {
+        try
+        {
+            foreach (var hive in (RegistryHive[])[RegistryHive.CurrentUser, RegistryHive.LocalMachine])
+            {
+                using var root = RegistryKey.OpenBaseKey(hive, RegistryView.Default);
+                using var uninstall = root.OpenSubKey(UninstallSubKey);
+                foreach (var name in uninstall?.GetSubKeyNames() ?? [])
+                {
+                    using var entry = uninstall!.OpenSubKey(name);
+                    if (entry?.GetValue("WinGetPackageIdentifier") is not string id
+                        || !id.Equals(packageId, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    if (entry.GetValue("WinGetInstallerType") is not string type
+                        || !type.Equals("portable", StringComparison.OrdinalIgnoreCase))
+                        return null;
+                    if (entry.GetValue("InstallLocation") is string { Length: > 0 } location)
+                        return location;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Reads the registered uninstall commands for a WinGet LocalPC-style id (<c>ARP\Machine|User\X64|X86\{key}</c>).
+    /// Returns null when the id is invalid, the key does not exist, both uninstall strings are empty, or access fails.
+    /// </summary>
+    public static ArpUninstallInfo? TryReadUninstallInfo(string packageId)
+    {
+        if (string.IsNullOrWhiteSpace(packageId))
+            return null;
+
+        var bits = packageId.Split('\\');
+        if (bits.Length < 4 || !bits[0].Equals("ARP", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        RegistryHive hive;
+        bool isMachineWide;
+        if (bits[1].Equals("Machine", StringComparison.OrdinalIgnoreCase))
+        {
+            hive = RegistryHive.LocalMachine;
+            isMachineWide = true;
+        }
+        else if (bits[1].Equals("User", StringComparison.OrdinalIgnoreCase))
+        {
+            hive = RegistryHive.CurrentUser;
+            isMachineWide = false;
+        }
+        else
+        {
+            return null;
+        }
+
+        RegistryView view;
+        if (bits[2].Equals("X64", StringComparison.OrdinalIgnoreCase))
+            view = RegistryView.Registry64;
+        else if (bits[2].Equals("X86", StringComparison.OrdinalIgnoreCase))
+            view = RegistryView.Registry32;
+        else
+            return null;
+
+        var keyName = string.Join('\\', bits[3..]);
+        if (string.IsNullOrWhiteSpace(keyName))
+            return null;
+
+        try
+        {
+            using var baseKey = RegistryKey.OpenBaseKey(hive, view);
+            using var entry = baseKey.OpenSubKey(UninstallSubKey + "\\" + keyName);
+            if (entry is null)
+                return null;
+
+            var uninstallString = ReadExpandedValue(entry, "UninstallString");
+            var quietUninstallString = ReadExpandedValue(entry, "QuietUninstallString");
+            if (uninstallString is null && quietUninstallString is null)
+                return null;
+
+            var isWindowsInstaller = entry.GetValue("WindowsInstaller") is int msi && msi == 1;
+            return new ArpUninstallInfo(uninstallString, quietUninstallString, isMachineWide, isWindowsInstaller);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Returns true when <c>SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App &lt;appId&gt;</c>
+    /// exists in any of the four ARP registry views.
+    /// </summary>
+    public static bool IsSteamAppRegistered(string appId)
+    {
+        if (string.IsNullOrWhiteSpace(appId))
+            return false;
+
+        foreach (var ch in appId)
+        {
+            if (!char.IsAsciiDigit(ch))
+                return false;
+        }
+
+        var subKey = $"{UninstallSubKey}\\Steam App {appId}";
+        foreach (var (hive, view) in UninstallRoots)
+        {
+            try
+            {
+                using var baseKey = RegistryKey.OpenBaseKey(hive, view);
+                using var entry = baseKey.OpenSubKey(subKey);
+                if (entry is not null)
+                    return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                // Skip unreadable hives.
+            }
+        }
+
+        return false;
+    }
+
+    private static string? ReadExpandedValue(RegistryKey entry, string valueName)
+    {
+        if (entry.GetValue(valueName) is not string raw || string.IsNullOrWhiteSpace(raw))
+            return null;
+
+        var expanded = Environment.ExpandEnvironmentVariables(raw).Trim();
+        return expanded.Length > 0 ? expanded : null;
     }
 
     private Dictionary<string, string> GetIndex()

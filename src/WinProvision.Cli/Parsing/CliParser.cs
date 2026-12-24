@@ -48,14 +48,14 @@ public static class CliParser
         "interval", "file", "to", "from", "out", "dir", "port", "pin",
         "product", "arch", "channel", "lang", "exclude", "odt-url", "odt-sha256", "slot",
         "config", "add-product", "display", "logging", "log-path", "update-path", "target-version", "preset",
-        "profile", "msi", "drivers", "plan", "from-xml", "edition", "computer-name", "language",
+        "profile", "leftovers", "msi", "drivers", "plan", "from-xml", "edition", "computer-name", "language",
     };
 
     private static readonly HashSet<string> FlagOptions = new(StringComparer.Ordinal)
     {
-        "exact", "versions", "json", "all", "include-unknown", "silent", "interactive", "force",
+        "exact", "versions", "json", "all", "include-unknown", "include-suppressed", "silent", "interactive", "force",
         "include-versions", "ignore-unavailable", "ignore-versions", "continue-on-error", "background",
-        "check", "apply", "remove-msi", "no-updates",
+        "check", "apply", "remove-msi", "no-updates", "allow-unsigned",
         "dry-run", "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend", "bypass-win11", "ask-disk",
     };
 
@@ -64,14 +64,17 @@ public static class CliParser
         ["search"] = ["source", "exact", "limit", "json"],
         ["show"] = ["source", "versions", "json"],
         ["list"] = ["source", "query", "json"],
-        ["updates"] = ["source", "json"],
+        ["updates"] = ["source", "include-suppressed", "json"],
         ["install"] = ["source", "version", "scope", "silent", "interactive", "override", "force", "json"],
         ["upgrade"] = ["source", "all", "include-unknown", "silent", "json"],
-        ["uninstall"] = ["source", "scope", "silent", "json"],
-        ["source"] = ["provider", "name", "url", "force", "json"],
+        ["uninstall"] = ["source", "scope", "silent", "leftovers", "json"],
+        ["source"] = ["provider", "name", "url", "allow-unsigned", "force", "json"],
+        ["pkg-index"] = ["json"],
         ["export"] = ["source", "include-versions"],
         ["import"] = ["ignore-unavailable", "ignore-versions"],
         ["doctor"] = ["json"],
+        ["health"] = ["check", "json"],
+        ["app"] = ["json"],
         ["bootstrap"] = ["force", "json"],
         ["error"] = [],
         ["apply"] = ["phase", "continue-on-error", "dry-run", "json"],
@@ -92,11 +95,12 @@ public static class CliParser
 
     private static readonly string[] LogLevelValues = ["debug", "info", "warning", "error"];
     private static readonly string[] LogActions = ["list", "tail", "clear", "export"];
-    private static readonly string[] SourceValues = ["winget", "msstore", "choco", "winps", "pwsh", "all"];
-    private static readonly string[] SourceManagementValues = ["winget", "choco", "winps", "pwsh"];
+    private static readonly string[] SourceValues = ["winget", "msstore", "choco", "winps", "pwsh", "installer", "all"];
+    private static readonly string[] SourceManagementValues = ["winget", "choco", "winps", "pwsh", "installer"];
     private static readonly string[] ScopeValues = ["user", "machine"];
     private static readonly string[] PhaseValues = ["setup-complete", "first-logon", "interactive"];
     private static readonly string[] BootstrapTargets = ["all", "winget", "msstore", "choco", "winps", "pwsh", "tools"];
+    private static readonly string[] AppActions = ["status", "updates", "show"];
     private static readonly string[] SourceActions = ["list", "add", "remove", "reset"];
     private static readonly string[] LocalBackupActions = ["push", "list", "status"];
     private static readonly string[] GistBackupActions = ["login", "logout", "push", "pull", "delete", "list", "status"];
@@ -108,6 +112,7 @@ public static class CliParser
     internal static IReadOnlyDictionary<string, string[]> CompletionWords() => new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["source"] = SourceActions,
+        ["app"] = AppActions,
         ["logs"] = LogActions,
         ["config"] = ["list", "get", "set", "reset", "export", "import"],
         ["schedule"] = ["list", "enable", "disable", "status", "run"],
@@ -256,6 +261,19 @@ public static class CliParser
 
             if (subcommand == "add" && !options.ContainsKey("url"))
                 throw new CliUsageException("'source add' exige --url.");
+
+            if (options.ContainsKey("allow-unsigned") && (subcommand != "add" || options.GetValueOrDefault("provider") != "installer"))
+                throw new CliUsageException("--allow-unsigned só vale em 'source add --provider installer'.");
+        }
+
+        if (verb == "app")
+        {
+            if (rest.Count == 0 || Array.IndexOf(AppActions, rest[0]) < 0)
+                throw new CliUsageException("informe a ação do aplicativo: status, updates ou show.");
+
+            subcommand = rest[0];
+            rest.RemoveAt(0);
+            Exactly($"app {subcommand}", rest, 0, string.Empty);
         }
 
         if (verb == "logs")
@@ -693,8 +711,12 @@ public static class CliParser
                 Exactly(verb, rest, 1, "<id>");
                 break;
             case "install":
+                Exactly(verb, rest, 1, "<id>");
+                break;
             case "uninstall":
                 Exactly(verb, rest, 1, "<id>");
+                if (options.TryGetValue("leftovers", out var mode) && mode is not ("list" or "remove"))
+                    throw new CliUsageException("--leftovers aceita 'list' ou 'remove'.");
                 break;
             case "export":
                 Exactly(verb, rest, 1, "<caminho>");
@@ -719,7 +741,10 @@ public static class CliParser
                     throw new CliUsageException("'upgrade' exige <id> ou --all.");
 
                 if (rest.Count == 1 && options.TryGetValue("source", out var source) && source == "all")
-                    throw new CliUsageException("'upgrade <id>' exige uma fonte específica: winget, msstore, choco, winps ou pwsh.");
+                    throw new CliUsageException("'upgrade <id>' exige uma fonte específica: winget, msstore, choco, winps, pwsh ou installer.");
+                break;
+            case "pkg-index":
+                Exactly(verb, rest, 1, "<pasta>");
                 break;
             case "config":
             case "logs":

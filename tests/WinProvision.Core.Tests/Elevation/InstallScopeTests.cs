@@ -18,6 +18,22 @@ public sealed class InstallScopeTests
             ["Visual Studio Code"]));
 
     [Theory]
+    [InlineData("fd", true)]
+    [InlineData("FD ", true)]
+    [InlineData("C", false)]
+    [InlineData("f…", false)]
+    [InlineData(" ", false)]
+    public void ShortNamesNeedTheExactText(string name, bool expected) =>
+        Assert.Equal(expected, ArpRegistryReader.IsOnlyIn(name, ["fd", "C++"], ["bat"]));
+
+    [Theory]
+    [InlineData(@"ARP\User\X64\app", true)]
+    [InlineData(@"ARP\Machine\X64\app", false)]
+    [InlineData("Programa.Que.Nao.Existe", false)]
+    public void CurrentUserOnlyNeedsProof(string id, bool expected) =>
+        Assert.Equal(expected, new ArpRegistryReader().IsCurrentUserOnly(id, id));
+
+    [Theory]
     [InlineData(@"ARP\Machine\X64\app", true)]
     [InlineData(@"ARP\User\X64\app", false)]
     public void EncodedIdsCarryTheirScope(string id, bool expected) =>

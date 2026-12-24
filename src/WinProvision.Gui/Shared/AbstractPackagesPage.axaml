@@ -458,7 +458,7 @@
                                         <DataTemplate x:DataType="pkg:PackageWrapper">
                                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" VerticalAlignment="Center" Margin="4,0"
                                                   automation:AutomationProperties.Name="{Binding Package.Source.AsString_DisplayName}">
-                                                <controls:ProviderIcon Grid.Column="0" ProviderId="{Binding Package.Identity.ProviderId}"
+                                                <controls:ProviderIcon Grid.Column="0" ProviderId="{Binding Package.Source.ProviderId}"
                                                                   Width="24" Height="24" VerticalAlignment="Center"/>
                                                 <TextBlock Grid.Column="1" Text="{Binding Package.Source.AsString_DisplayName}" VerticalAlignment="Center"
                                                            TextTrimming="CharacterEllipsis"/>
@@ -477,7 +477,7 @@
                                                   automation:AutomationProperties.Name="{Binding InstallerHostAutomationName}">
                                                 <controls:SvgIcon Grid.Column="0" Path="icon:action.open-external"
                                                                   Width="24" Height="24" VerticalAlignment="Center"
-                                                                  IsVisible="{Binding !InstallerHostChanged}"/>
+                                                                  IsVisible="{Binding ShowsInstallerHostIcon}"/>
                                                 <controls:SvgIcon Grid.Column="0" Path="icon:status.warning-filled"
                                                                   Width="22" Height="22" VerticalAlignment="Center"
                                                                   Foreground="#F59E0B"
@@ -500,7 +500,7 @@
                                                   controls:PackageRowValueLoader.Track="True"
                                                   automation:AutomationProperties.Name="{Binding DownloadSizeText}">
                                                 <controls:SvgIcon Grid.Column="0" Path="icon:hardware.storage"
-                                                                  Width="24" Height="24" VerticalAlignment="Center"/>
+                                                                  Width="24" Height="24" VerticalAlignment="Center" IsVisible="{Binding DownloadSizeText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                                 <TextBlock Grid.Column="1" Text="{Binding DownloadSizeText}" VerticalAlignment="Center"
                                                            TextTrimming="CharacterEllipsis"/>
                                             </Grid>
@@ -517,7 +517,7 @@
                                                   controls:PackageRowValueLoader.Track="True"
                                                   automation:AutomationProperties.Name="{Binding ReleaseDateText}">
                                                 <controls:SvgIcon Grid.Column="0" Path="icon:object.history"
-                                                                  Width="24" Height="24" VerticalAlignment="Center"/>
+                                                                  Width="24" Height="24" VerticalAlignment="Center" IsVisible="{Binding ReleaseDateText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                                 <TextBlock Grid.Column="1" Text="{Binding ReleaseDateText}" VerticalAlignment="Center"
                                                            TextTrimming="CharacterEllipsis"/>
                                             </Grid>

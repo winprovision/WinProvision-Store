@@ -1,0 +1,101 @@
+name: Publicação WinGet
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versão estável já publicada no GitHub Releases (ex.: 2.0.0)'
+        required: true
+        type: string
+        default: '2.0.0'
+      submit:
+        description: 'Submeter Pull Request ao repositório oficial do WinGet'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: winget-publication
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  publish:
+    name: Validar e publicar manifesto WinGet
+    if: github.repository == 'winprovision/WinProvision-Store' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validar versão estável
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          if ($env:RELEASE_VERSION -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Publicação no WinGet exige versão estável X.Y.Z. Recebido: '$($env:RELEASE_VERSION)'"
+          }
+
+      - name: Baixar instalador e checksum da release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          $version = $env:RELEASE_VERSION
+          $tag = "v$version"
+          $msiName = "WinProvision.Store-$version-x64.msi"
+          $shaName = "$msiName.sha256"
+          $downloadDir = 'artifacts\published-release'
+
+          New-Item -ItemType Directory -Force -Path $downloadDir | Out-Null
+          gh release download $tag --pattern $msiName --pattern $shaName --dir $downloadDir --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Conferir SHA-256 do instalador
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          $version = $env:RELEASE_VERSION
+          $msiName = "WinProvision.Store-$version-x64.msi"
+          $msiPath = Join-Path 'artifacts\published-release' $msiName
+          $shaPath = Join-Path 'artifacts\published-release' "$msiName.sha256"
+
+          $actualHash = (Get-FileHash -LiteralPath $msiPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $shaLine = (Get-Content -LiteralPath $shaPath -Raw).Trim()
+          $shaToken = ($shaLine -split '\s+')[0].ToLowerInvariant()
+          if ($actualHash -ne $shaToken) {
+            throw "SHA-256 do MSI diverge do arquivo .sha256. MSI=$actualHash Arquivo=$shaToken"
+          }
+
+          Write-Host "SHA-256 conferido: $actualHash"
+
+      - name: Gerar, validar e opcionalmente submeter manifesto WinGet
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          SHOULD_SUBMIT: ${{ inputs.submit }}
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_CREATE_GITHUB_TOKEN }}
+        run: |
+          $msiPath = "artifacts\published-release\WinProvision.Store-$($env:RELEASE_VERSION)-x64.msi"
+          if ($env:SHOULD_SUBMIT -eq 'true') {
+            .\scripts\New-WingetManifest.ps1 -Version $env:RELEASE_VERSION -InstallerPath $msiPath -Submit
+          } else {
+            .\scripts\New-WingetManifest.ps1 -Version $env:RELEASE_VERSION -InstallerPath $msiPath
+          }
+
+      - name: Enviar manifestos WinGet
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: winget-manifests-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/winget
+          retention-days: 14
+          if-no-files-found: warn

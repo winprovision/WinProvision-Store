@@ -82,6 +82,21 @@ public static class OperationDiagnostics
         return found;
     }
 
+    /// <summary>
+    /// O pacote saiu e a instalação seguinte não terminou, seja por falha, UAC recusado ou cancelamento. Conta sempre
+    /// como falha: o programa não está mais no computador e o usuário precisa saber.
+    /// </summary>
+    public static OperationResult RemovedButNotInstalled(string name, OperationResult install)
+    {
+        ArgumentNullException.ThrowIfNull(install);
+        var reason = install.Status == OperationStatus.Cancelled ? "a nova instalação foi cancelada" : "a nova instalação falhou";
+        return install with
+        {
+            Status = OperationStatus.Failed,
+            Message = $"{name} foi desinstalado, mas {reason}: ele não está mais instalado. {install.Message}".TrimEnd(),
+        };
+    }
+
     public static bool IsHashMismatch(OperationResult result) =>
         result.ErrorCode == OperationErrorCode.HashMismatch || result.NativeExitCode == HashMismatch;
 }

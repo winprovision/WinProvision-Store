@@ -148,6 +148,9 @@ public sealed record InterfaceSettings
 
     /// <summary>Espera o computador ter Internet (até 30 s) antes de listar pacotes (BLOCO-134, experimental). Padrão ligado.</summary>
     public bool WaitForInternet { get; set; } = true;
+
+    /// <summary>Deixa outros programas do mesmo usuário (como <c>winprovision app</c>) consultarem o aplicativo aberto (BLOCO-428).</summary>
+    public bool BackgroundApi { get; set; }
 }
 
 /// <summary>

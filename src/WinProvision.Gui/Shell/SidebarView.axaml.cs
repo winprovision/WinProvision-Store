@@ -76,7 +76,13 @@ public partial class SidebarView : UserControl, INavigationDropTarget
 
     private static ListBoxItem? ItemAt(object? source) => (source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
 
-    private static void MarkNavItem(object? sender, ContainerPreparedEventArgs e) => e.Container.Classes.Add("nav-item");
+    private static void MarkNavItem(object? sender, ContainerPreparedEventArgs e)
+    {
+        e.Container.Classes.Add("nav-item");
+        // Sem nome próprio, o leitor de tela anuncia o nome da classe do item.
+        if ((sender as ItemsControl)?.Items[e.Index] is NavItem item)
+            Avalonia.Automation.AutomationProperties.SetName(e.Container, item.Title);
+    }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {

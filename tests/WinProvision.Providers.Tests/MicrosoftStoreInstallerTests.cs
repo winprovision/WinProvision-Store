@@ -286,6 +286,19 @@ public sealed class MicrosoftStoreOrchestratorTests
         Assert.Empty(harness.Runner.Calls);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InstalledProductIsOnlyInstalledAgainWhenForced(bool force)
+    {
+        var harness = Build();
+        harness.Orchestrator.InstalledSnapshot.Store([new InstalledPackage(Store(VsCodeProductId), "Code", "1.0")]);
+
+        await harness.Orchestrator.InstallAsync(new InstallRequest(Store(VsCodeProductId), Force: force));
+
+        Assert.Equal(force, harness.Runner.Calls.Any(call => call.Arguments[0] == "install"));
+    }
+
     [Fact]
     public async Task InstallWithoutStoreCliIsProviderUnavailable()
     {

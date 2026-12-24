@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
+             x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningDeviceView"
+             x:DataType="vm:ProvisioningViewModel">
+  <StackPanel Spacing="4">
+    <Grid ColumnDefinitions="*,Auto" Margin="0,12,0,4">
+      <TextBlock Classes="pv-section" Text="{t:Translate Computer}"/>
+      <Border Grid.Column="1" Classes="pv-badge"><TextBlock Text="CLI"/></Border>
+    </Grid>
+
+    <vm:SettingsRow Icon="icon:action.settings" Header="{t:Translate Computer name}" Description="{t:Translate Letters digits and hyphens up to 15. Requires a restart}">
+      <TextBox Text="{Binding ComputerName}" MaxLength="15" Width="180" AutomationProperties.Name="{t:Translate Computer name}"/>
+    </vm:SettingsRow>
+
+    <Expander Classes="pv-row">
+      <Expander.Header>
+        <vm:RowHeader Icon="icon:action.options" Title="{t:Translate Screen and sleep}" Subtitle="{t:Translate Plugged in and on battery}"/>
+      </Expander.Header>
+      <UniformGrid Columns="2">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="pv-hint" Text="{t:Translate Turn off screen (plugged in)}"/>
+          <ComboBox ItemsSource="{Binding TimeoutOptions}" SelectedIndex="{Binding DisplayOnAcIndex}" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="{t:Translate Turn off screen (plugged in)}"/>
+        </StackPanel>
+        <StackPanel Spacing="4">
+          <TextBlock Classes="pv-hint" Text="{t:Translate Turn off screen (on battery)}"/>
+          <ComboBox ItemsSource="{Binding TimeoutOptions}" SelectedIndex="{Binding DisplayOnBatteryIndex}" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="{t:Translate Turn off screen (on battery)}"/>
+        </StackPanel>
+        <StackPanel Spacing="4">
+          <TextBlock Classes="pv-hint" Text="{t:Translate Sleep (plugged in)}"/>
+          <ComboBox ItemsSource="{Binding TimeoutOptions}" SelectedIndex="{Binding SleepOnAcIndex}" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="{t:Translate Sleep (plugged in)}"/>
+        </StackPanel>
+        <StackPanel Spacing="4">
+          <TextBlock Classes="pv-hint" Text="{t:Translate Sleep (on battery)}"/>
+          <ComboBox ItemsSource="{Binding TimeoutOptions}" SelectedIndex="{Binding SleepOnBatteryIndex}" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="{t:Translate Sleep (on battery)}"/>
+        </StackPanel>
+      </UniformGrid>
+    </Expander>
+
+    <vm:SettingsRow Icon="icon:action.settings" Header="{t:Translate Automatic date and time}" Description="{t:Translate Keep the clock synchronized}">
+      <ToggleSwitch IsChecked="{Binding AutomaticTime}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Automatic date and time}"/>
+    </vm:SettingsRow>
+    <vm:SettingsRow Icon="icon:action.settings" Header="{t:Translate Automatic time zone}" Description="{t:Translate Depends on the location permission}">
+      <ToggleSwitch IsChecked="{Binding AutomaticTimeZone}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Automatic time zone}"/>
+    </vm:SettingsRow>
+
+    <Expander Classes="pv-row">
+      <Expander.Header>
+        <vm:RowHeader Icon="icon:status.shield" Title="{t:Translate Manufacturer information}" Subtitle="{t:Translate Shown in the Windows About page}"/>
+      </Expander.Header>
+      <StackPanel Spacing="6">
+        <TextBox Text="{Binding OemManufacturer}" MaxLength="128" PlaceholderText="{t:Translate Manufacturer}" AutomationProperties.Name="{t:Translate Manufacturer}"/>
+        <TextBox Text="{Binding OemModel}" MaxLength="128" PlaceholderText="{t:Translate Model}" AutomationProperties.Name="{t:Translate Model}"/>
+        <TextBox Text="{Binding OemSupportUrl}" MaxLength="128" PlaceholderText="{t:Translate Support website}" AutomationProperties.Name="{t:Translate Support website}"/>
+        <TextBox Text="{Binding OemSupportPhone}" MaxLength="128" PlaceholderText="{t:Translate Support phone}" AutomationProperties.Name="{t:Translate Support phone}"/>
+      </StackPanel>
+    </Expander>
+
+    <vm:SettingsRow Icon="icon:action.clean" Header="{t:Translate Clean user temporary files}" Description="{t:Translate Deletes files older than 7 days}">
+      <ToggleSwitch IsChecked="{Binding CleanUserTemp}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Clean user temporary files}"/>
+    </vm:SettingsRow>
+    <vm:SettingsRow Icon="icon:action.clean" Header="{t:Translate Clean Windows temporary files}" Description="{t:Translate Deletes files older than 7 days that you have access to}">
+      <ToggleSwitch IsChecked="{Binding CleanWindowsTemp}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Clean Windows temporary files}"/>
+    </vm:SettingsRow>
+  </StackPanel>
+</UserControl>

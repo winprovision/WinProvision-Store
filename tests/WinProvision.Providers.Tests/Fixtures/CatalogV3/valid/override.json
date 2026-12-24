@@ -1,0 +1,22 @@
+{
+  "schema": 3,
+  "id": "Example.ExeNoSwitch",
+  "installable": false,
+  "reason": "Installer opens interactive wizard even with standard switches",
+  "silentArgs": null,
+  "customArgs": null,
+  "successCodes": [0, 3010],
+  "rebootCodes": [3010],
+  "elevation": "required",
+  "notes": "Verified against vendor release notes",
+  "installers": [
+    {
+      "version": "1.2.0",
+      "architecture": "x64",
+      "scope": "machine",
+      "type": "exe",
+      "installable": false,
+      "reason": "Interactive only in 1.2.0"
+    }
+  ]
+}

@@ -28,7 +28,7 @@ Cada toggle ativado perde o `Unavailable` e passa a gravar em `Platform.Configur
 |---|---|---|---|
 | BLOCO-135 | Proxy personalizado, endereço e autenticação | `ProxyURL`, `EnableProxyAuth`, `ProxyUsername` | Senha guardada com DPAPI (bloco 20). Aplicar em `HttpClient`, variáveis de ambiente dos processos dos provedores e nas ferramentas de `Tools/`. Capabilities por provedor (`SupportsProxyAuth`), como em `ProcessEnvironmentConfigurator`. Sem reflexão, compatível com NativeAOT. |
 
-## Decisão pendente (fora dos blocos acima)
+## Decisões (fora dos blocos acima)
 
-- **API em segundo plano** (`DisableApi`, porta 7058): o WinProvision não tem widgets nem app de compartilhamento. Decidir se vira API de status da CLI/LAN ou se sai da tela.
+- **API em segundo plano** (`DisableApi`, porta 7058): concluída no BLOCO-428 com outro desenho. Em vez de porta HTTP, o app aberto atende um pipe nomeado restrito ao mesmo usuário e sessão (`AppChannel`), desligado por padrão (`interface.backgroundApi`) e consultado por `winprovision app status|updates|show`. Os links `winprovision://` usam o mesmo canal e não dependem da opção.
 - **GSudo, Catálogo de software, Editor de catálogo**: existem só no UniGetUI; ficam fora, conforme `docs/12`.

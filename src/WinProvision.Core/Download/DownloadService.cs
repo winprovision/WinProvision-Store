@@ -117,7 +117,7 @@ public sealed class DownloadService : IDownloadService, IDisposable
         if (await TryLanCacheAsync(request, partialPath, progress, cancellationToken).ConfigureAwait(false) is { } lanHash)
             return (OperationResult.Ok(partialPath), lanHash);
 
-        var useAria2 = request.ExpectedSizeBytes is null || request.ExpectedSizeBytes >= Aria2ThresholdBytes;
+        var useAria2 = !request.SingleConnection && (request.ExpectedSizeBytes is null || request.ExpectedSizeBytes >= Aria2ThresholdBytes);
         if (useAria2)
         {
             var aria2 = await _tools.ResolveAsync(Aria2ToolName, cancellationToken).ConfigureAwait(false);
@@ -226,6 +226,11 @@ public sealed class DownloadService : IDownloadService, IDisposable
         try
         {
             using var response = await _http.GetAsync(request.Source, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                return (OperationResult.Fail(OperationErrorCode.NetworkUnavailable,
+                    $"O servidor {request.Source.Host} bloqueou temporariamente os downloads desta rede por excesso de pedidos (HTTP 429). Tente mais tarde.",
+                    (int)HttpStatusCode.TooManyRequests), null);
+
             if (!response.IsSuccessStatusCode)
                 return (OperationResult.Fail(OperationErrorCode.NetworkUnavailable, $"HTTP {(int)response.StatusCode} ao baixar o arquivo."), null);
 

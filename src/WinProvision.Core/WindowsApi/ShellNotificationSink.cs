@@ -1,6 +1,7 @@
 // EXCEÇÃO documentada a NativeMethods.txt: Shell_NotifyIconW e NOTIFYICONDATAW são declarados manualmente aqui porque
 // o CsWin32 não gera essas APIs para AnyCPU (PInvoke005: NOTIFYICONDATAW depende do tamanho do ponteiro).
 // Layout conforme shellapi.h (Windows 10+): 976 bytes em 64 bits (x64 e ARM64). Ver THIRD-PARTY-NOTICES.md.
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using WinProvision.Contracts.Notifications;
@@ -42,13 +43,18 @@ public sealed partial class ShellNotificationSink(TimeSpan visibleFor) : IUserNo
             if (!Add(notification, out var error))
                 return OperationResult.Fail(OperationErrorCode.Unknown, error);
 
+            // Se o app fechar com o balão na tela, o finally abaixo não roda: o ícone sai no encerramento do processo.
+            EventHandler onExit = (_, _) => Remove();
+            AppDomain.CurrentDomain.ProcessExit += onExit;
             try
             {
                 await Task.Delay(visibleFor, cancellationToken).ConfigureAwait(false);
             }
             finally
             {
-                Remove();
+                AppDomain.CurrentDomain.ProcessExit -= onExit;
+                if (!Remove())
+                    Trace.TraceWarning("Shell_NotifyIconW(NIM_DELETE) falhou; o ícone de notificação pode ter ficado na bandeja.");
             }
 
             return OperationResult.Ok();
@@ -72,8 +78,11 @@ public sealed partial class ShellNotificationSink(TimeSpan visibleFor) : IUserNo
         _ => NiifInfo,
     };
 
-    private static bool Add(AppNotification notification, out string error)
+    internal static bool Add(AppNotification notification, out string error)
     {
+        // Um ícone órfão (processo encerrado à força) ocuparia o mesmo identificador e faria NIM_ADD falhar.
+        Remove();
+
         var data = new NotifyIconDataW
         {
             cbSize = (uint)StructSize,
@@ -81,12 +90,12 @@ public sealed partial class ShellNotificationSink(TimeSpan visibleFor) : IUserNo
             // Com hWnd nulo, NIM_ADD falha com E_FAIL neste Windows; a janela da área de trabalho foi a que funcionou (smoke real).
             hWnd = GetDesktopWindow(),
             uFlags = NifIcon | NifTip | NifInfo,
-            hIcon = LoadIconW(0, IdiApplication),
+            hIcon = LoadAppIcon(),
             dwInfoFlags = MapFlags(notification.Severity)
                 | (notification.Category == NotificationCategory.OperationProgress ? NiifNoSound : 0),
         };
 
-        WriteFixed(ref data.szTip, TipCapacity, "WinProvision");
+        WriteFixed(ref data.szTip, TipCapacity, "WinProvision Store");
         WriteFixed(ref data.szInfoTitle, TitleCapacity, notification.Title);
         WriteFixed(ref data.szInfo, InfoCapacity, notification.Body);
 
@@ -100,15 +109,27 @@ public sealed partial class ShellNotificationSink(TimeSpan visibleFor) : IUserNo
         return false;
     }
 
-    private static void Remove()
+    /// <summary>
+    /// Remove o ícone. O shell o identifica pelo par janela + <c>uID</c>: sem a mesma janela do NIM_ADD a remoção falha,
+    /// e o ícone sobrevive ao processo, porque a área de trabalho nunca é destruída.
+    /// </summary>
+    internal static bool Remove()
     {
         var data = new NotifyIconDataW
         {
             cbSize = (uint)StructSize,
             uID = IconId,
+            hWnd = GetDesktopWindow(),
         };
 
-        ShellNotifyIconW(NimDelete, ref data);
+        return ShellNotifyIconW(NimDelete, ref data);
+    }
+
+    /// <summary>Ícone do executável (o SDK do .NET o grava com o mesmo id de IDI_APPLICATION) ou, sem ele, o genérico do Windows.</summary>
+    private static nint LoadAppIcon()
+    {
+        var icon = LoadIconW(GetModuleHandleW(0), IdiApplication);
+        return icon != 0 ? icon : LoadIconW(0, IdiApplication);
     }
 
     /// <summary>Copia <paramref name="text"/> para um buffer WCHAR fixo, truncando e terminando em nulo.</summary>
@@ -122,6 +143,9 @@ public sealed partial class ShellNotificationSink(TimeSpan visibleFor) : IUserNo
 
     [LibraryImport("user32.dll", EntryPoint = "GetDesktopWindow")]
     private static partial nint GetDesktopWindow();
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetModuleHandleW")]
+    private static partial nint GetModuleHandleW(nint moduleName);
 
     [LibraryImport("user32.dll", EntryPoint = "LoadIconW", SetLastError = true)]
     private static partial nint LoadIconW(nint instance, nint iconName);

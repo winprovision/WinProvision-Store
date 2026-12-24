@@ -91,7 +91,37 @@ public sealed class DiscoverPageTests : IDisposable
     }
 
     [Fact]
-    public async Task SearchDeliversProvidersOneAtATimeInRelevanceOrder()
+    public async Task SlowProviderDoesNotHoldTheOthersAndRelevanceOrderIsKept()
+    {
+        var slow = new TaskCompletionSource();
+        using var orchestrator = SearchOrchestrator(id => id == "winget" ? slow.Task : Task.CompletedTask);
+        var service = new DiscoverPackagesService(orchestrator, new BoundedIconCache(_iconRoot));
+
+        var batches = new List<string[]>();
+        await foreach (var rows in service.SearchStreamAsync("pkg", CancellationToken.None))
+        {
+            batches.Add(rows.Select(row => row.Name).ToArray());
+            if (batches.Count == 2)
+                slow.SetResult(); // os outros dois já responderam com o WinGet ainda parado
+        }
+
+        Assert.Equal(3, batches.Count);
+        Assert.Equal(["msstore", "chocolatey"], batches[1]);
+        Assert.Equal(["winget", "msstore", "chocolatey"], batches[2]);
+    }
+
+    [Fact]
+    public async Task LinkWithoutManagerPrefersTheMostRelevantProviderEvenWhenItIsSlow()
+    {
+        using var orchestrator = SearchOrchestrator(id => id == "winget" ? Task.Delay(100) : Task.CompletedTask);
+
+        var (row, message) = await new PackageLinkOpener(orchestrator).FindAsync(new PackageLink("pkg", null, null, null), CancellationToken.None);
+
+        Assert.Null(message);
+        Assert.Equal("winget", row!.Identity.ProviderId);
+    }
+
+    private static MultiProviderOrchestrator SearchOrchestrator(Func<string, Task> waitFor)
     {
         var registry = new ProviderRegistry();
         foreach (var id in new[] { "chocolatey", "msstore", "winget" })
@@ -99,20 +129,12 @@ public sealed class DiscoverPageTests : IDisposable
             var provider = new FakeProvider(id)
             {
                 SearchResults = [new PackageSearchResult(new PackageIdentity(id, "pkg"), id, "1.0")],
+                BeforeSearch = waitFor(id),
             };
             registry.Register(id, () => provider);
         }
 
-        using var orchestrator = new MultiProviderOrchestrator(registry);
-        var service = new DiscoverPackagesService(orchestrator, new BoundedIconCache(_iconRoot));
-
-        var batches = new List<string[]>();
-        await foreach (var rows in service.SearchByPriorityAsync("pkg", CancellationToken.None))
-            batches.Add(rows.Select(row => row.Name).ToArray());
-
-        Assert.Equal(3, batches.Count);
-        Assert.Equal(["winget"], batches[0]);
-        Assert.Equal(["winget", "msstore", "chocolatey"], batches[2]);
+        return new MultiProviderOrchestrator(registry);
     }
 
     [Fact]
@@ -197,13 +219,16 @@ public sealed class DiscoverPageTests : IDisposable
         public Task<OperationResult<bool>> CheckHealthAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(OperationResults.Ok(true));
 
-        public Task<OperationResult<IReadOnlyList<PackageSearchResult>>> SearchAsync(
+        public Task BeforeSearch { get; init; } = Task.CompletedTask;
+
+        public async Task<OperationResult<IReadOnlyList<PackageSearchResult>>> SearchAsync(
             string query,
             int limit = 25,
             CancellationToken cancellationToken = default)
         {
             SearchCalls++;
-            return Task.FromResult(SearchOverride ?? OperationResults.Ok<IReadOnlyList<PackageSearchResult>>(SearchResults));
+            await BeforeSearch;
+            return (SearchOverride ?? OperationResults.Ok<IReadOnlyList<PackageSearchResult>>(SearchResults));
         }
 
         public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetInstalledAsync(CancellationToken cancellationToken = default) =>

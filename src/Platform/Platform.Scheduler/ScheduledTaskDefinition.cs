@@ -25,6 +25,13 @@ public static class ScheduledTaskDefinition
     public static bool RequiresElevation(MaintenanceTaskKind kind) =>
         kind is MaintenanceTaskKind.AutoUpdatePackages or MaintenanceTaskKind.SelfUpdate;
 
+    /// <summary>
+    /// A instalação "após cada verificação" não tem horário, mas precisa da tarefa: a verificação roda sem privilégio e
+    /// dispara esta, já elevada, para instalar sem UAC no meio do uso.
+    /// </summary>
+    public static bool IsOnDemand(MaintenanceTaskKind kind, ScheduleSpec schedule) =>
+        kind == MaintenanceTaskKind.AutoUpdatePackages && schedule.Frequency == ScheduleFrequency.AfterEveryUpdateCheck;
+
     /// <summary>Argumentos passados ao executável quando o Task Scheduler dispara a tarefa.</summary>
     public static string Arguments(MaintenanceTaskKind kind) =>
         $"schedule run {MaintenanceTaskNames.Name(kind)} --background";
@@ -42,7 +49,8 @@ public static class ScheduledTaskDefinition
         if (minutes is < ScheduleSpec.MinimumIntervalMinutes or > ScheduleSpec.MaximumIntervalMinutes)
             throw new ArgumentOutOfRangeException(nameof(schedule), minutes, "o intervalo deve ficar entre 10 minutos e 720 horas.");
 
-        if (schedule.IsEventBased)
+        var onDemand = IsOnDemand(kind, schedule);
+        if (schedule.IsEventBased && !onDemand)
             throw new ArgumentException("esta frequência não usa o Agendador de Tarefas.", nameof(schedule));
 
         if (schedule.NeverRuns)
@@ -51,7 +59,7 @@ public static class ScheduledTaskDefinition
         var workingDirectory = System.IO.Path.GetDirectoryName(executablePath) ?? string.Empty;
         var start = startBoundary.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
 
-        XElement trigger;
+        XElement? trigger = null;
         if (schedule.Frequency == ScheduleFrequency.Interval)
         {
             trigger = new XElement(TaskNs + "TimeTrigger",
@@ -60,7 +68,7 @@ public static class ScheduledTaskDefinition
                 new XElement(TaskNs + "StartBoundary", start),
                 new XElement(TaskNs + "Enabled", "true"));
         }
-        else
+        else if (!onDemand)
         {
             var at = startBoundary.Date.AddMinutes(schedule.StartMinutes).ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
             var recurrence = schedule.Frequency == ScheduleFrequency.Daily

@@ -31,6 +31,11 @@ public sealed class InstallOptionsPipeline(
         var allowed = await policy(cancellationToken).ConfigureAwait(false);
         var options = Secure(request.Options ?? store.Load(request.Identity.ProviderId, request.Identity.PackageId), allowed);
         var update = kind == PackageOperationKind.Update;
+        var location = options.InstallLocation;
+        // Desinstalar antes de atualizar é uma instalação nova: aí a pasta sempre vale.
+        if (update && location is not null && !options.UninstallBeforeUpdate
+            && store.SkipsLocationOnUpdate(request.Identity.ProviderId, request.Identity.PackageId, location))
+            location = null;
 
         // O que o pedido diz explicitamente vence a opção salva. A versão salva não fixa atualizações.
         return request with
@@ -44,7 +49,7 @@ public sealed class InstallOptionsPipeline(
             SkipHashCheck = request.SkipHashCheck || options.SkipHashCheck,
             PreRelease = request.PreRelease || options.PreRelease,
             Architecture = request.Architecture ?? options.Architecture,
-            InstallLocation = ExpandLocation(options.InstallLocation, request.Identity.PackageId, packageName, allowed.ExpandEnvVarsWithPercentSyntax),
+            InstallLocation = ExpandLocation(location, request.Identity.PackageId, packageName, allowed.ExpandEnvVarsWithPercentSyntax),
             ExtraArguments = [.. request.ExtraArguments, .. SplitArguments(update ? options.UpdateParameters : options.InstallParameters)],
             Options = options,
         };
@@ -57,7 +62,10 @@ public sealed class InstallOptionsPipeline(
         var options = Secure(request.Options ?? store.Load(request.Identity.ProviderId, request.Identity.PackageId), allowed);
         return request with
         {
-            Scope = request.Scope != PackageScope.Default ? request.Scope : options.Scope,
+            // O escopo herdado do gerenciador vale para instalar; ao remover, quem decide é a cópia instalada.
+            Scope = request.Scope != PackageScope.Default ? request.Scope
+                : options.FollowDefaults == false ? options.Scope
+                : PackageScope.Default,
             Silent = request.Silent && options.Silent,
             RunElevated = request.RunElevated || options.RunElevated,
             RemoveData = request.RemoveData || options.RemoveData,

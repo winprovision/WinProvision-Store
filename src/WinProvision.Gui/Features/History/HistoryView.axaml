@@ -30,7 +30,7 @@
         </Style>
     </UserControl.Styles>
 
-    <TabControl Background="Transparent" Margin="8" Padding="0">
+    <TabControl x:Name="HistoryTabs" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}" Background="Transparent" Margin="8" Padding="0" SelectionChanged="HistoryTabs_SelectionChanged">
 
         <TabItem automation:AutomationProperties.Name="{t:Translate History}">
             <TabItem.Header>
@@ -161,6 +161,52 @@
                                   automation:AutomationProperties.Name="{t:Translate Filter by manager}"/>
                     </StackPanel>
                 </Grid>
+            </Grid>
+        </TabItem>
+
+        <TabItem automation:AutomationProperties.Name="{t:Translate Provisioning}">
+            <TabItem.Header>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <controls:SvgIcon Path="icon:object.document" Width="16" Height="16"/>
+                    <TextBlock Text="{t:Translate Provisioning}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </TabItem.Header>
+            <Grid RowDefinitions="*,Auto" RowSpacing="10" Margin="0,8,0,0">
+                <Panel>
+                    <Border CornerRadius="8" Background="{DynamicResource PackageListBackground}" Padding="8,4">
+                        <ScrollViewer>
+                            <ItemsControl ItemsSource="{Binding ProvisioningRuns}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ProvisioningHistoryRow">
+                                        <Border BorderBrush="{DynamicResource SettingsCardBorderBrush}" BorderThickness="0,0,0,1" Padding="8,10">
+                                            <Grid ColumnDefinitions="1.3*,1.5*,*,1.6*,Auto" ColumnSpacing="12">
+                                                <TextBlock Text="{Binding When}" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding Duration}" VerticalAlignment="Center"/>
+                                                <controls:StatusBadge Grid.Column="3" Text="{Binding Status}" Severity="{Binding Tone}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                                <Button Grid.Column="4" Content="{t:Translate View log}" Command="{Binding Select}" MinWidth="86" HorizontalContentAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Border>
+                    <StackPanel IsVisible="{Binding IsProvisioningHistoryEmpty}"
+                                HorizontalAlignment="Center" VerticalAlignment="Center"
+                                Spacing="12" IsHitTestVisible="False">
+                        <controls:SvgIcon Path="icon:object.history" Width="48" Height="48" Opacity="0.4"/>
+                        <TextBlock Text="{t:Translate No profile has been applied yet.}" Opacity="0.6" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Panel>
+                <Border Grid.Row="1" CornerRadius="8" Background="{DynamicResource SettingsCardBackground}" Padding="10"
+                        IsVisible="{Binding HasSelectedProvisioningRun}">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="{t:Translate Selected run log}" FontWeight="SemiBold"/>
+                        <TextBox Text="{Binding ProvisioningRunLog, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
+                                 FontFamily="Consolas,Cascadia Mono,monospace" FontSize="12" Height="180" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
             </Grid>
         </TabItem>
 

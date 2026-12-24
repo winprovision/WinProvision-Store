@@ -13,6 +13,8 @@ public static class ProviderDisplayNames
         ProviderIds.Chocolatey => "Chocolatey",
         ProviderIds.WindowsPowerShell => "PowerShell 5.x",
         ProviderIds.PowerShell7 => "PowerShell 7.x",
+        ProviderIds.InstallerPackages => "Installer packages",
+        ProviderIcons.Windows => "Windows",
         "office" => "Office",
         _ => providerId,
     };

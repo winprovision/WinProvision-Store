@@ -344,6 +344,7 @@ public sealed class ChocolateyTests
 
         Assert.True(result.IsSuccess);
         var request = Assert.Single(downloads.Requests);
+        Assert.True(request.SingleConnection);
         Assert.Equal(package.ExpectedSha256, request.ExpectedSha256);
         Assert.Equal(package.Source, request.Source);
         var call = Assert.Single(runner.Calls);
@@ -392,6 +393,19 @@ public sealed class ChocolateyTests
         Assert.True(result.IsSuccess);
         var call = Assert.Single(runner.Calls);
         Assert.Equal("list", call.Arguments[0]);
+    }
+
+    [Fact]
+    public async Task ForcedInstallRunsEvenWhenThePackageIsInstalled()
+    {
+        var files = new FakeChocolateyFiles();
+        files.ExistingFiles.Add(files.ChocoExecutable);
+        var runner = new FakeProcessRunner(o => o.Arguments[0] == "list" ? Ok("git|2.47.1\n") : Ok());
+        var components = Build(files, runner, PrivilegeLevel.Administrator);
+
+        await components.Orchestrator.InstallAsync(new InstallRequest(new PackageIdentity(ProviderId, "git"), Force: true));
+
+        Assert.Contains(runner.Calls, o => o.Arguments[0] == "install" && o.Arguments.Contains("--force"));
     }
 
     [Fact]

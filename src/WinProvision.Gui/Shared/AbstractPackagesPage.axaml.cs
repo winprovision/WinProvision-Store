@@ -2,6 +2,7 @@
 // Removidos: MainWindow, persistência (Settings), exportação CSV, copiar link e registro de logs
 // (ficam para os blocos 32c/33). Ver THIRD-PARTY-NOTICES.md.
 using System.ComponentModel;
+using System.Net.Http;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
@@ -32,7 +33,6 @@ public abstract partial class AbstractPackagesPage : UserControl,
 
     private readonly ContextMenu? _contextMenu;
     private readonly PageRecipe _recipe;
-    private readonly MenuFlyout _toolbarOverflowFlyout = new();
     private readonly SplineEasing _fluentEntranceEasing = new(0.1, 0.9, 0.2, 1.0);
     private static readonly TimeSpan FilterAnimationDuration = TimeSpan.FromMilliseconds(300);
     private double _savedFilterPaneWidth = 220;
@@ -40,6 +40,9 @@ public abstract partial class AbstractPackagesPage : UserControl,
     private IDisposable? _inlineSidePanelBgBinding;
     private CancellationTokenSource? _inlineFilterPaneAnimCts;
     private CancellationTokenSource? _overlayFilterPaneAnimCts;
+    private static readonly HttpClient SharedHeadClient = new() { Timeout = Timeout.InfiniteTimeSpan };
+    private readonly PackageMetadataEnricher _metadataEnricher = new();
+    private CancellationTokenSource? _metadataCts;
     private double? _overlayRestingOffsetX;
 
     protected AbstractPackagesPage(PackagesPageData data)
@@ -89,6 +92,8 @@ public abstract partial class AbstractPackagesPage : UserControl,
         ViewModel.FilteredPackagesRebuilt += RestoreListSelection;
         // Linhas já chegam marcadas (seleção preservada) sem disparar SelectionStateChanged.
         ViewModel.FilteredPackagesRebuilt += ScheduleSelectionGatesRefresh;
+        ViewModel.FilteredPackagesRebuilt += ScheduleMetadataEnrichment;
+        PackageList.LoadingRow += (_, _) => ScheduleMetadataEnrichment();
         ScheduleSelectionGatesRefresh();
 
         // Duplo clique em uma linha abre os detalhes; cabeçalhos e checkboxes são ignorados
@@ -110,6 +115,8 @@ public abstract partial class AbstractPackagesPage : UserControl,
             if (PackagesPageViewModel.SortIndexForColumn(col.Tag as string) is not null)
                 col.CanUserSort = true;
         }
+        _columns = PackageList.Columns.ToList();
+        SyncColumns();
         PackageList.Sorting += (_, e) =>
         {
             e.Handled = true;
@@ -213,17 +220,36 @@ public abstract partial class AbstractPackagesPage : UserControl,
                 break;
             case nameof(PackagesPageViewModel.DownloadSizeColumnVisible):
                 OrderByDownloadSize_Menu.IsVisible = ViewModel.DownloadSizeColumnVisible;
+                SyncColumns();
+                ApplyColumnSizing();
+                ScheduleMetadataEnrichment();
                 break;
             case nameof(PackagesPageViewModel.ReleaseDateColumnVisible):
                 OrderByReleaseDate_Menu.IsVisible = ViewModel.ReleaseDateColumnVisible;
+                SyncColumns();
+                ApplyColumnSizing();
+                ScheduleMetadataEnrichment();
                 break;
             case nameof(PackagesPageViewModel.InstallerHostColumnVisible):
                 OrderByInstallerHost_Menu.IsVisible = ViewModel.InstallerHostColumnVisible;
+                SyncColumns();
+                ApplyColumnSizing();
+                ScheduleMetadataEnrichment();
                 break;
             case nameof(PackagesPageViewModel.PriceColumnVisible):
                 OrderByPrice_Menu.IsVisible = ViewModel.PriceColumnVisible;
+                SyncColumns();
+                ApplyColumnSizing();
                 break;
             case nameof(PackagesPageViewModel.ColumnsFitToWindow):
+                ApplyColumnSizing();
+                break;
+            case nameof(PackagesPageViewModel.NameColumnVisible):
+            case nameof(PackagesPageViewModel.IdColumnVisible):
+            case nameof(PackagesPageViewModel.VersionColumnVisible):
+            case nameof(PackagesPageViewModel.NewVersionHeaderVisible):
+            case nameof(PackagesPageViewModel.SourceColumnVisible):
+                SyncColumns();
                 ApplyColumnSizing();
                 break;
             case nameof(PackagesPageViewModel.IsFilterPaneOpen):
@@ -260,48 +286,10 @@ public abstract partial class AbstractPackagesPage : UserControl,
 
     private void InitializeToolbarOverflow()
     {
-        Toolbar.ToolBar.OverflowControl = Toolbar.ToolbarOverflowButton;
+        Toolbar.ToolBar.OverflowControl = null;
 
-        Toolbar.ToolBar.Children.Remove(Toolbar.ToolbarOverflowButton);
         foreach (var entry in ViewModel.ToolbarEntries)
             Toolbar.ToolBar.Children.Add(entry.Control);
-        Toolbar.ToolBar.Children.Add(Toolbar.ToolbarOverflowButton);
-
-        _toolbarOverflowFlyout.Opening += (_, _) => PopulateToolbarOverflowFlyout();
-        Toolbar.ToolbarOverflowButton.Flyout = _toolbarOverflowFlyout;
-    }
-
-    private void PopulateToolbarOverflowFlyout()
-    {
-        var items = new List<Control>();
-        foreach (var control in Toolbar.ToolBar.OverflowedItems)
-        {
-            var entry = ViewModel.ToolbarEntries.FirstOrDefault(e => ReferenceEquals(e.Control, control));
-            if (entry is null) continue;
-
-            if (entry.Invoke is null && entry.InvokeAt is null)
-            {
-                if (items.Count > 0 && items[^1] is not Separator) items.Add(new Separator());
-                continue;
-            }
-
-            var item = new MenuItem
-            {
-                Header = entry.Label,
-                Icon = LoadMenuIcon(entry.IconName),
-                IsEnabled = control.IsEnabled,
-            };
-            if (entry.InvokeAt is { } invokeAt)
-                item.Click += (_, _) => Dispatcher.UIThread.Post(() => invokeAt(Toolbar.ToolbarOverflowButton));
-            else if (entry.Invoke is { } invoke)
-                item.Click += (_, _) => invoke();
-            items.Add(item);
-        }
-
-        while (items.Count > 0 && items[^1] is Separator) items.RemoveAt(items.Count - 1);
-
-        _toolbarOverflowFlyout.Items.Clear();
-        foreach (var item in items) _toolbarOverflowFlyout.Items.Add(item);
     }
 
     private void UpdateReloadButtonTooltip(Button reloadButton)
@@ -479,6 +467,41 @@ public abstract partial class AbstractPackagesPage : UserControl,
         return items;
     }
 
+    private readonly List<DataGridColumn> _columns;
+
+    /// <summary>O DataGrid cria as células das colunas ocultas em cada linha; por isso elas ficam fora dele.</summary>
+    private void SyncColumns()
+    {
+        var index = 0;
+        foreach (var column in _columns)
+        {
+            var wanted = (column.Tag as string) switch
+            {
+                PackagesPageViewModel.NameColumn => ViewModel.NameColumnVisible,
+                PackagesPageViewModel.IdColumn => ViewModel.IdColumnVisible,
+                PackagesPageViewModel.VersionColumn => ViewModel.VersionColumnVisible,
+                PackagesPageViewModel.NewVersionColumn => ViewModel.NewVersionHeaderVisible,
+                PackagesPageViewModel.SourceColumn => ViewModel.SourceColumnVisible,
+                PackagesPageViewModel.InstallerHostColumn => ViewModel.InstallerHostColumnVisible,
+                PackagesPageViewModel.DownloadSizeColumn => ViewModel.DownloadSizeColumnVisible,
+                PackagesPageViewModel.ReleaseDateColumn => ViewModel.ReleaseDateColumnVisible,
+                PackagesPageViewModel.PriceColumn => ViewModel.PriceColumnVisible,
+                _ => true,
+            };
+            var present = PackageList.Columns.Contains(column);
+            if (wanted && !present)
+            {
+                PackageList.Columns.Insert(index, column);
+                // A coluna guarda a posição de quando saiu; sem isto, voltaria fora de ordem.
+                column.DisplayIndex = index;
+            }
+            else if (!wanted && present)
+                PackageList.Columns.Remove(column);
+            if (wanted)
+                index++;
+        }
+    }
+
     private void ApplyColumnSizing()
     {
         // A coluna do checkbox não tem Tag e mantém os 40 px, como no UniGetUI.
@@ -644,7 +667,58 @@ public abstract partial class AbstractPackagesPage : UserControl,
 
     public virtual void OnEnter() => ViewModel.ReloadIfManagerBecameReady();
 
-    public virtual void OnLeave() { }
+    public virtual void OnLeave() => CancelMetadataEnrichment();
+
+    private static readonly TimeSpan MetadataDelay = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>Busca os dados das colunas opcionais só para as linhas na tela, quando a rolagem para.</summary>
+    private void ScheduleMetadataEnrichment()
+    {
+        CancelMetadataEnrichment();
+        if (!ViewModel.InstallerHostColumnVisible && !ViewModel.DownloadSizeColumnVisible && !ViewModel.ReleaseDateColumnVisible)
+            return;
+
+        var cts = new CancellationTokenSource();
+        _metadataCts = cts;
+        _ = EnrichVisibleRowsAsync(cts.Token);
+    }
+
+    private async Task EnrichVisibleRowsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(MetadataDelay, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        // Programas só do registro do Windows não têm fonte para consultar.
+        var rows = PackageList.GetVisualDescendants().OfType<DataGridRow>()
+            .Where(row => row.IsVisible)
+            .Select(row => (row.DataContext as PackageWrapper)?.Package)
+            .OfType<PackageRow>()
+            .Where(row => !PackageRow.IsLocalWindowsIdentity(row.Identity))
+            .ToList();
+        if (rows.Select(row => _recipe.Details(row)?.LoadDetails).FirstOrDefault(loader => loader is not null) is not { } loadDetails)
+            return;
+
+        await _metadataEnricher.EnrichAsync(rows, ViewModel.InstallerHostColumnVisible, ViewModel.DownloadSizeColumnVisible,
+            loadDetails, SharedHeadClient, cancellationToken, needDate: ViewModel.ReleaseDateColumnVisible);
+        ViewModel.NotifyColumnDataLoaded();
+    }
+
+    private void CancelMetadataEnrichment()
+    {
+        var cts = _metadataCts;
+        _metadataCts = null;
+        if (cts is null)
+            return;
+
+        cts.Cancel();
+        cts.Dispose();
+    }
 
     public string SearchBoxPlaceholder => ViewModel.SearchBoxPlaceholder;
 

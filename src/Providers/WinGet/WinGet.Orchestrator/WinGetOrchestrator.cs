@@ -11,6 +11,10 @@ using WinProvision.Providers.WinGet.Catalog;
 using WinProvision.Providers.WinGet.Installer;
 using WinProvision.Providers.WinGet.Interop;
 using WinProvision.Providers.WinGet.Inventory;
+using WinProvision.Core.Diagnostics;
+using WinProvision.Core.Storage;
+using WinProvision.Providers.WinGet.ComCatalog;
+using WinProvision.Providers.WinGet.ComInstaller;
 
 namespace WinProvision.Providers.WinGet.Orchestrator;
 
@@ -23,7 +27,7 @@ namespace WinProvision.Providers.WinGet.Orchestrator;
 /// </list>
 /// Installed-package listings are cached in the shared snapshot and invalidated after every mutation.
 /// </summary>
-public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, IPackageSourceProvider, IPackageDetailsProvider, IPackageInstallerDownloader, IPackageLocationProvider, IPackageManagerInfoProvider, IPackageManualCommandProvider, IPackageReleaseDateSupport, IPackageInstallerHostProvider
+public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, IPackageSourceProvider, IPackageDetailsProvider, IPackageInstallerDownloader, IPackageLocationProvider, IPackageInstalledScopeProvider, IPackageManagerInfoProvider, IPackageManualCommandProvider, IPackageReleaseDateSupport, IPackageInstallerHostProvider
 {
     public const string Id = WinGetCatalog.ProviderId;
 
@@ -78,6 +82,21 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
     /// <summary>Esquema de nome dos instaladores baixados (Operações de pacotes); nulo mantém o nome do WinGet.</summary>
     public IInstallerDownloadPolicy? DownloadPolicy { get; set; }
 
+    /// <summary>Se "Baixar instalador" guarda o manifesto que o WinGet salva junto; nulo guarda.</summary>
+    public Func<bool>? KeepDownloadedManifest { get; set; }
+
+    /// <summary>Pasta atual de um pacote portátil; padrão: o registro.</summary>
+    public Func<string, string?> FindPortableLocation { get; set; } = ArpRegistryReader.FindPortableLocation;
+
+    /// <summary>Consultas pela API COM; nulo usa só a linha de comando.</summary>
+    public IWinGetComCatalog? ComCatalog { get; set; }
+
+    /// <summary>Operações pela API COM; nulo usa só a linha de comando.</summary>
+    public IWinGetComInstaller? ComInstaller { get; set; }
+
+    /// <summary>Preferência "API COM do WinGet"; nulo conta como ligada (modo Padrão: COM e, se falhar, CLI).</summary>
+    public Func<bool>? PreferCom { get; set; }
+
     public async Task<ManagerExecutableInfo> GetManagerInfoAsync(CancellationToken cancellationToken = default)
     {
         var executable = await ResolveExecutableAsync(cancellationToken).ConfigureAwait(false);
@@ -95,6 +114,7 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
     {
         var result = await _bootstrap.EnsureReadyAsync(progress, cancellationToken).ConfigureAwait(false);
         InvalidateSnapshot();
+        ComCatalog?.ForgetRunningListing();
         return result;
     }
 
@@ -102,14 +122,33 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         string query,
         int limit = 25,
         CancellationToken cancellationToken = default) =>
-        _catalog.SearchAsync(query, limit, cancellationToken);
+        SearchCoreAsync(query, limit, cancellationToken);
+
+    /// <summary>
+    /// A busca é a única consulta que começa pela CLI: a COM lê a versão de cada resultado no manifesto, um por um
+    /// (338 resultados: 31 s, contra 0,8 s na CLI). A COM fica de reserva.
+    /// </summary>
+    private async Task<OperationResult<IReadOnlyList<PackageSearchResult>>> SearchCoreAsync(
+        string query, int limit, CancellationToken cancellationToken)
+    {
+        var term = query?.Trim() ?? string.Empty;
+        var result = await _catalog.SearchAsync(term, limit, cancellationToken).ConfigureAwait(false);
+        if (result.IsSuccess || result.ErrorCode is OperationErrorCode.InvalidArgument or OperationErrorCode.Cancelled)
+            return result;
+
+        return await QueryComAsync((com, token) => com.SearchAsync(term, limit, token), cancellationToken).ConfigureAwait(false) is { } found
+            ? OperationResults.Ok(found)
+            : result;
+    }
 
     public async Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetInstalledAsync(CancellationToken cancellationToken = default)
     {
         if (InstalledSnapshot.TryGet(out var cached) && cached is not null)
             return OperationResults.Ok(cached);
 
-        var listing = await _inventory.ListInstalledAsync(cancellationToken).ConfigureAwait(false);
+        var listing = await QueryComAsync((com, token) => com.ListInstalledAsync(token), cancellationToken).ConfigureAwait(false) is { } fromCom
+            ? OperationResults.Ok(fromCom)
+            : await _inventory.ListInstalledAsync(cancellationToken).ConfigureAwait(false);
         if (listing.Value is { } installed)
             InstalledSnapshot.Store(installed);
 
@@ -124,7 +163,9 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         bool includeUnknown = false,
         CancellationToken cancellationToken = default)
     {
-        var listing = await _inventory.ListUpgradesAsync(includeUnknown, cancellationToken).ConfigureAwait(false);
+        var listing = await QueryComAsync((com, token) => com.ListUpgradesAsync(includeUnknown, token), cancellationToken).ConfigureAwait(false) is { } fromCom
+            ? OperationResults.Ok(await WithoutPinnedAsync(fromCom, cancellationToken).ConfigureAwait(false))
+            : await _inventory.ListUpgradesAsync(includeUnknown, cancellationToken).ConfigureAwait(false);
         if (listing.Value is not { Count: > 0 } upgrades)
             return listing;
 
@@ -232,14 +273,36 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         var scheme = DownloadPolicy is null
             ? InstallerNameScheme.PublisherName
             : await DownloadPolicy.GetSchemeAsync(cancellationToken).ConfigureAwait(false);
-        var before = scheme is InstallerNameScheme.PublisherName ? null : ListFiles(directory);
+        var dropManifest = KeepDownloadedManifest?.Invoke() == false;
+        var before = scheme is InstallerNameScheme.PublisherName && !dropManifest ? null : ListFiles(directory);
 
         var result = await _installer.DownloadAsync(identity, directory, executable.Value, progress, skipHashCheck, cancellationToken).ConfigureAwait(false);
         if (before is null || !result.IsSuccess)
             return result;
 
-        await RenameDownloadedAsync(identity, directory, before, scheme, cancellationToken).ConfigureAwait(false);
+        if (dropManifest)
+            RemoveDownloadedManifest(identity, directory, before);
+        if (scheme is not InstallerNameScheme.PublisherName)
+            await RenameDownloadedAsync(identity, directory, before, scheme, cancellationToken).ConfigureAwait(false);
         return result;
+    }
+
+    /// <summary>Remove só o manifesto que este download criou: arquivo novo que declara o id do pacote.</summary>
+    private static void RemoveDownloadedManifest(PackageIdentity identity, string directory, HashSet<string> before)
+    {
+        var declaration = $"PackageIdentifier: {identity.PackageId}";
+        foreach (var file in ListFiles(directory).Where(f => !before.Contains(f) && f.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase)))
+        {
+            try
+            {
+                if (File.ReadLines(file).Any(line => line.Trim().Equals(declaration, StringComparison.OrdinalIgnoreCase)))
+                    File.Delete(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Sobrar um manifesto não invalida o instalador baixado.
+            }
+        }
     }
 
     private static HashSet<string> ListFiles(string directory) =>
@@ -323,7 +386,7 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         return ManualCommandLine.Format("winget", [.. arguments, .. extra ?? []]);
     }
 
-    /// <summary>Installs a package. Skips the work when the same package (and requested version) is already installed.</summary>
+    /// <summary>Installs a package. Skips the work when the same package (and requested version) is already installed, unless forced.</summary>
     public async Task<OperationResult> InstallAsync(
         InstallRequest request,
         IProgress<OperationProgress>? progress = null,
@@ -339,10 +402,13 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
 
         // A failed listing (for example under SYSTEM, where the MSIX client is unavailable) must not block the install.
         var installed = await GetInstalledAsync(cancellationToken).ConfigureAwait(false);
-        if (installed.Value is { } current && IsAlreadySatisfied(current, request.Identity, request.Version))
+        if (!request.Force && installed.Value is { } current && IsAlreadySatisfied(current, request.Identity, request.Version))
             return OperationResult.Ok($"'{request.Identity.PackageId}' já está instalado.");
 
         var scoped = request with { Scope = ResolveScope(request.Scope) };
+        scoped = await ApplyManifestElevationAsync(scoped, request.RunElevated, cancellationToken).ConfigureAwait(false);
+        if (await TryComAsync(ComAction.Install, scoped, progress, cancellationToken).ConfigureAwait(false) is { } com)
+            return Complete(com);
         return Complete(await _installer.InstallAsync(scoped, executable.Value, progress, cancellationToken).ConfigureAwait(false));
     }
 
@@ -361,8 +427,13 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
 
         // Nunca "--scope" ao atualizar: o filtro esconde a cópia instalada no outro escopo (APPINSTALLER_CLI_ERROR_NO_APPLICATIONS_FOUND).
         var scoped = request with { Scope = PackageScope.Default };
+        if (FindPortableLocation(request.Identity.PackageId) is { } portable)
+            scoped = scoped with { InstallLocation = portable };
         if (await IsMachineWideAsync(request.Identity, cancellationToken).ConfigureAwait(false))
             scoped = scoped with { RunElevated = true };
+        scoped = await ApplyManifestElevationAsync(scoped, request.RunElevated, cancellationToken).ConfigureAwait(false);
+        if (await TryComAsync(ComAction.Upgrade, scoped, progress, cancellationToken).ConfigureAwait(false) is { } com)
+            return Complete(com);
         return Complete(await _installer.UpgradeAsync(scoped, executable.Value, progress, cancellationToken).ConfigureAwait(false));
     }
 
@@ -382,7 +453,81 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         var scoped = request with { Scope = ResolveScope(request.Scope) };
         if (scoped.Scope == PackageScope.Default && await IsMachineWideAsync(request.Identity, cancellationToken).ConfigureAwait(false))
             scoped = scoped with { RunElevated = true };
-        return Complete(await _installer.UninstallAsync(scoped, executable.Value, progress, cancellationToken).ConfigureAwait(false));
+        // Antes de desinstalar: depois de uma falha a lista pode já não trazer o nome.
+        var local = await FindLocalEntryAsync(scoped, cancellationToken).ConfigureAwait(false);
+        var result = await TryComUninstallAsync(scoped, progress, cancellationToken).ConfigureAwait(false)
+            ?? await _installer.UninstallAsync(scoped, executable.Value, progress, cancellationToken).ConfigureAwait(false);
+
+        // Só quando o desinstalador em si falhou. Cancelamento, UAC recusado e política são finais.
+        if (local is not null && result.Status == OperationStatus.Failed && result.ErrorCode == OperationErrorCode.ProcessNonZeroExit)
+            result = await _installer.TryUninstallLocallyAsync(local, scoped, progress, cancellationToken).ConfigureAwait(false)
+                ?? result;
+
+        // NSIS e InstallShield se copiam para %TEMP% e devolvem o controle antes de terminar.
+        if (local is not null && result.Status == OperationStatus.Success)
+            result = await ConfirmRemovedAsync(local, request.Identity.PackageId, result, progress, cancellationToken).ConfigureAwait(false);
+
+        // Mesmo com falha a lista pode ter mudado (ou já estar velha, como num "pacote não encontrado").
+        InvalidateSnapshot();
+        ComCatalog?.ForgetRunningListing();
+        return result;
+    }
+
+    /// <summary>A entrada ainda está no "Adicionar ou remover programas"? Padrão: o registro.</summary>
+    public Func<string, bool> IsArpRegistered { get; set; } = id => ArpRegistryReader.TryReadUninstallInfo(id) is not null;
+
+    /// <summary>Espera entre as consultas de <see cref="IsArpRegistered"/>.</summary>
+    public Func<TimeSpan, CancellationToken, Task> Delay { get; set; } = Task.Delay;
+
+    private async Task<OperationResult> ConfirmRemovedAsync(string arpId, string packageId, OperationResult success,
+        IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
+    {
+        var step = TimeSpan.FromSeconds(1);
+        for (var elapsed = TimeSpan.Zero; IsArpRegistered(arpId); elapsed += step)
+        {
+            if (elapsed >= LocalUninstaller.RemovalTimeout)
+                return OperationResult.Fail(OperationErrorCode.ProcessNonZeroExit,
+                    $"O desinstalador de '{packageId}' terminou, mas o programa continua registrado no Windows.");
+
+            progress?.Report(new OperationProgress("winget.uninstall", Message: "Aguardando o desinstalador terminar..."));
+            try
+            {
+                await Delay(step, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return OperationResult.CancelledResult("Desinstalação cancelada.");
+            }
+        }
+
+        return success;
+    }
+
+    /// <summary>Localiza a entrada do "Adicionar ou remover programas" de um pacote; padrão: o registro.</summary>
+    public Func<string?, string?, string?> FindArpEntry { get; set; } = ArpRegistryReader.FindUniqueId;
+
+    private async Task<string?> FindLocalEntryAsync(UninstallRequest request, CancellationToken cancellationToken)
+    {
+        // Ids ARP\ já têm o próprio fallback no instalador; versão específica fica só com o WinGet.
+        if (request.Version is not null
+            || request.Identity.PackageId.StartsWith(@"ARP\", StringComparison.OrdinalIgnoreCase)
+            || (request.Identity.Source is { Length: > 0 } source && !source.Equals("winget", StringComparison.OrdinalIgnoreCase)))
+            return null;
+
+        var installed = await GetInstalledAsync(cancellationToken).ConfigureAwait(false);
+        var package = installed.Value?.FirstOrDefault(item =>
+            string.Equals(item.Identity.PackageId, request.Identity.PackageId, StringComparison.OrdinalIgnoreCase));
+        if (package is null)
+            return null;
+
+        var id = FindArpEntry(package.Name, package.InstalledVersion);
+        var wanted = request.Scope switch
+        {
+            PackageScope.Machine => @"ARP\Machine\",
+            PackageScope.User => @"ARP\User\",
+            _ => @"ARP\"
+        };
+        return id?.StartsWith(wanted, StringComparison.OrdinalIgnoreCase) == true ? id : null;
     }
 
     /// <summary>
@@ -434,16 +579,142 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
     /// A package installed for all users is changed through the elevator, so its installer or uninstaller never raises
     /// its own UAC prompt. No <c>--scope</c> is added: WinGet keeps choosing the installed copy.
     /// </summary>
-    private async Task<bool> IsMachineWideAsync(PackageIdentity identity, CancellationToken cancellationToken)
+    private async Task<bool> IsMachineWideAsync(PackageIdentity identity, CancellationToken cancellationToken) =>
+        _inventory.IsMachineWide(identity.PackageId, await InstalledNameAsync(identity, cancellationToken).ConfigureAwait(false));
+
+    public async Task<bool> IsInstalledForCurrentUserOnlyAsync(PackageIdentity identity, CancellationToken cancellationToken = default)
     {
-        var installed = await GetInstalledAsync(cancellationToken).ConfigureAwait(false);
-        var name = installed.Value?.FirstOrDefault(package =>
+        ArgumentNullException.ThrowIfNull(identity);
+        return _inventory.IsCurrentUserOnly(identity.PackageId, await InstalledNameAsync(identity, cancellationToken).ConfigureAwait(false));
+    }
+
+    private async Task<string?> InstalledNameAsync(PackageIdentity identity, CancellationToken cancellationToken) =>
+        (await GetInstalledAsync(cancellationToken).ConfigureAwait(false)).Value?.FirstOrDefault(package =>
             string.Equals(package.Identity.PackageId, identity.PackageId, StringComparison.OrdinalIgnoreCase))?.Name;
-        return _inventory.IsMachineWide(identity.PackageId, name);
+
+    // Uma falha de ativação vale por um tempo: não repete o custo da COM a cada consulta.
+    private static readonly TimeSpan ComQueryCooldown = TimeSpan.FromSeconds(60);
+    private long _comBlockedUntil;
+
+    /// <summary>
+    /// Limite de uma consulta COM. Fica bem abaixo do limite por provedor das listagens (60 s), para sobrar tempo à CLI
+    /// quando a COM trava.
+    /// </summary>
+    public TimeSpan ComQueryTimeout { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>COM ligada, sem pinget escolhido e sem executável personalizado (mesma regra do UniGetUI).</summary>
+    private async Task<bool> IsComSelectedAsync(CancellationToken cancellationToken) =>
+        PreferCom?.Invoke() != false
+        && PreferPinget?.Invoke() != true
+        && (CustomExecutable is null || await CustomExecutable(cancellationToken).ConfigureAwait(false) is null);
+
+    /// <summary>Nulo manda o chamador usar a linha de comando.</summary>
+    private async Task<IReadOnlyList<T>?> QueryComAsync<T>(Func<IWinGetComCatalog, CancellationToken, Task<IReadOnlyList<T>>> query,
+        CancellationToken cancellationToken)
+    {
+        if (ComCatalog is not { } com || Environment.TickCount64 < Interlocked.Read(ref _comBlockedUntil)
+            || !await IsComSelectedAsync(cancellationToken).ConfigureAwait(false))
+            return null;
+
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(ComQueryTimeout);
+        try
+        {
+            // WaitAsync: a chamada COM travada pode nem observar o cancelamento.
+            return await query(com, limit.Token).WaitAsync(limit.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            // Qualquer falha da COM cai na CLI: é a segunda tentativa do modo Padrão.
+            Interlocked.Exchange(ref _comBlockedUntil, Environment.TickCount64 + (long)ComQueryCooldown.TotalMilliseconds);
+            AppLog.Warn($"API COM do WinGet indisponível; usando a CLI. {ex.GetType().Name}: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Liga <see cref="InstallRequest.RunElevated"/> conforme o manifesto, nos dois caminhos (COM e CLI). Um instalador
+    /// que proíbe elevação só a mantém quando o próprio usuário a pediu.
+    /// </summary>
+    private async Task<InstallRequest> ApplyManifestElevationAsync(
+        InstallRequest request, bool askedByUser, CancellationToken cancellationToken)
+    {
+        if (askedByUser || _environment.GetCurrent().Privilege != PrivilegeLevel.StandardUser
+            || (request.Identity.Source is { Length: > 0 } source && !source.Equals("winget", StringComparison.OrdinalIgnoreCase)))
+            return request;
+
+        var traits = await QueryComAsync((com, token) => com.GetInstallerTraitsAsync(
+            request.Identity.PackageId, request.Version, request.Scope, token), cancellationToken).ConfigureAwait(false);
+        if (traits is not [var installer, ..])
+            return request;
+
+        if (installer.Elevation == ManifestElevation.Prohibited)
+            return request with { RunElevated = false };
+
+        return installer.NeedsElevation(request.Scope) ? request with { RunElevated = true } : request;
+    }
+
+    // A API COM não conhece os pins do usuário, que o "winget upgrade" respeita.
+    private async Task<IReadOnlyList<InstalledPackage>> WithoutPinnedAsync(
+        IReadOnlyList<InstalledPackage> upgrades, CancellationToken cancellationToken)
+    {
+        if (upgrades.Count == 0)
+            return upgrades;
+
+        var pins = await _inventory.ListPinsAsync(cancellationToken).ConfigureAwait(false);
+        if (pins.Value is not { Count: > 0 } pinned)
+            return upgrades;
+
+        var ids = pinned.Select(pin => pin.PackageId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return upgrades.Where(package => !ids.Contains(package.Identity.PackageId)).ToList();
+    }
+
+    private Task<OperationResult?> TryComAsync(ComAction action, InstallRequest request,
+        IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
+    {
+        // Só a CLI cumpre argumentos próprios, ignorar hash, pré-lançamento e arquitetura escolhida.
+        if (!string.IsNullOrWhiteSpace(request.CustomArguments) || request.ExtraArguments.Count > 0
+            || request.SkipHashCheck || request.PreRelease || request.Architecture is not null)
+            return Task.FromResult<OperationResult?>(null);
+
+        return ExecuteComAsync(request.Identity,
+            new ComOperationRequest(action, request.Identity.PackageId, request.Version, request.Scope, request.Silent,
+                request.Force, string.IsNullOrWhiteSpace(request.InstallLocation) ? null : request.InstallLocation),
+            request.RunElevated || request.Scope == PackageScope.Machine, progress, cancellationToken);
+    }
+
+    private Task<OperationResult?> TryComUninstallAsync(UninstallRequest request,
+        IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
+    {
+        if (request.ExtraArguments.Count > 0 || request.RemoveData || request.Version is not null)
+            return Task.FromResult<OperationResult?>(null);
+
+        return ExecuteComAsync(request.Identity,
+            new ComOperationRequest(ComAction.Uninstall, request.Identity.PackageId, Scope: request.Scope, Silent: request.Silent),
+            request.RunElevated || request.Scope == PackageScope.Machine, progress, cancellationToken);
+    }
+
+    private async Task<OperationResult?> ExecuteComAsync(PackageIdentity identity, ComOperationRequest request,
+        bool needsElevation, IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
+    {
+        // Ids de ARP/MSIX e outras fontes (msstore) continuam na CLI.
+        if (ComInstaller is not { } com || !request.IsValid()
+            || (identity.Source is { Length: > 0 } source && !source.Equals("winget", StringComparison.OrdinalIgnoreCase))
+            || !await IsComSelectedAsync(cancellationToken).ConfigureAwait(false))
+            return null;
+
+        var outcome = await com.ExecuteAsync(request, needsElevation, progress, cancellationToken).ConfigureAwait(false);
+        if (!outcome.CanFallback)
+            return outcome.Result;
+
+        AppLog.Warn($"{outcome.Result.Message} Tentando pela CLI do WinGet.");
+        progress?.Report(new OperationProgress("winget.com", Message: "API COM indisponível; usando a CLI do WinGet..."));
+        return null;
     }
 
     private OperationResult Complete(OperationResult result)
     {
+        ComCatalog?.ForgetRunningListing();
         if (result.IsSuccess)
             InvalidateSnapshot();
         return result;

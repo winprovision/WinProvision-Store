@@ -10,7 +10,7 @@ namespace WinProvision.Platform.Settings;
 /// </summary>
 public static class SettingCatalog
 {
-    private static readonly string[] Sources = ["winget", "msstore", "choco", "winps", "pwsh"];
+    private static readonly string[] Sources = ["winget", "msstore", "choco", "winps", "pwsh", "installer"];
     private static readonly string[] Scopes = ["default", "user", "machine"];
     private static readonly string[] MinimumAges = ["none", "1", "3", "7", "14", "30", "custom"];
     private static readonly string[] NotificationLevels = ["all", "errors"];
@@ -20,7 +20,7 @@ public static class SettingCatalog
 
     private static readonly SettingDefinition[] Definitions =
     [
-        Choice("packages.defaultSource", "Fonte padrão de install/upgrade: winget, msstore, choco, winps ou pwsh.",
+        Choice("packages.defaultSource", "Fonte padrão de install/upgrade: winget, msstore, choco, winps, pwsh ou installer.",
             s => s.Packages.DefaultSource, Sources,
             (s, v) => s with { Packages = s.Packages with { DefaultSource = v } }),
         Choice("packages.defaultScope", "Escopo padrão: default, user ou machine.",
@@ -81,8 +81,8 @@ public static class SettingCatalog
             s => s.Elevation.CacheOnce, ParseBool,
             (s, v) => s with { Elevation = s.Elevation with { CacheOnce = v } }, FormatBool),
         Define("elevation.cachePerBatch", "Pede o UAC uma vez por lote de operações: true ou false.",
-            s => s.Elevation.CachePerBatch, ParseBool,
-            (s, v) => s with { Elevation = s.Elevation with { CachePerBatch = v } }, FormatBool),
+            s => s.Elevation.ReuseForBatch, ParseBool,
+            (s, v) => s with { Elevation = s.Elevation with { ReuseForBatch = v } }, FormatBool),
         Define("update.selfEnabled", "Atualização automática do próprio WinProvision: true ou false.",
             s => s.AutoUpdate.SelfUpdateEnabled, ParseBool,
             (s, v) => s with { AutoUpdate = s.AutoUpdate with { SelfUpdateEnabled = v } }, FormatBool),
@@ -161,6 +161,9 @@ public static class SettingCatalog
         Define("interface.checkIntegrityAtStartup", "Confere as ferramentas de Tools/ ao abrir o aplicativo: true ou false.",
             s => s.Interface.CheckIntegrityAtStartup, ParseBool,
             (s, v) => s with { Interface = s.Interface with { CheckIntegrityAtStartup = v } }, FormatBool),
+        Define("interface.backgroundApi", "Deixa programas do mesmo usuário consultarem o aplicativo aberto: true ou false.",
+            s => s.Interface.BackgroundApi, ParseBool,
+            (s, v) => s with { Interface = s.Interface with { BackgroundApi = v } }, FormatBool),
         Define("interface.waitForInternet", "Espera ter Internet (até 30 s) antes de listar pacotes: true ou false.",
             s => s.Interface.WaitForInternet, ParseBool,
             (s, v) => s with { Interface = s.Interface with { WaitForInternet = v } }, FormatBool),

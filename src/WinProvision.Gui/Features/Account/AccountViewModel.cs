@@ -154,7 +154,7 @@ public sealed partial class AccountViewModel : ObservableObject
             try
             {
                 using var stream = new MemoryStream(bytes);
-                Avatar = new Bitmap(stream);
+                Avatar = Bitmap.DecodeToWidth(stream, 128);
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
             {

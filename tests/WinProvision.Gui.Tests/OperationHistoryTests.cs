@@ -77,4 +77,55 @@ public sealed class OperationHistoryTests
         var now = DateTimeOffset.UtcNow;
         Assert.Equal(expected, HistoryRowViewModel.FormatRelative(now.AddMinutes(-minutesAgo), now));
     }
+
+    [Fact]
+    public void ProvisioningRunsLoadLazilyAndTailLogLines()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"wp-history-lazy-{Guid.NewGuid():N}.json");
+        try
+        {
+            var history = new OperationHistory(filePath: file);
+            using var orchestrator = new MultiProviderOrchestrator(new ProviderRegistry(), history);
+            var readCount = 0;
+            var lines = Enumerable.Range(1, 250).Select(i => $"linha {i}").ToList();
+            var run = new WinProvision.Providers.Provisioning.Profile.ProvisioningRun(
+                DateTimeOffset.UtcNow, "Dev", DryRun: true, Completed: true, Failures: 0, TimeSpan.FromSeconds(12), lines);
+
+            var vm = new HistoryViewModel(history, new OperationActions(orchestrator), readProvisioningRuns: () =>
+            {
+                readCount++;
+                return [run];
+            });
+
+            // Não lê o log de provisionamento até a aba ser aberta.
+            Assert.Equal(0, readCount);
+            Assert.False(vm.IsProvisioningRunsLoaded);
+            Assert.Empty(vm.ProvisioningRuns);
+
+            vm.EnsureProvisioningRunsLoaded();
+            Assert.Equal(1, readCount);
+            Assert.True(vm.IsProvisioningRunsLoaded);
+            Assert.Single(vm.ProvisioningRuns);
+
+            // "Ver histórico" do Provisionamento abre na aba certa e relê o log.
+            vm.ShowProvisioning();
+            Assert.Equal(HistoryViewModel.ProvisioningTab, vm.SelectedTab);
+            Assert.Equal(2, readCount);
+            readCount = 1;
+
+            // Chamadas seguintes reutilizam a carga já feita.
+            vm.EnsureProvisioningRunsLoaded();
+            Assert.Equal(1, readCount);
+
+            // Mantém apenas as últimas 200 linhas para economizar memória.
+            var shown = vm.ProvisioningRunLog.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+            Assert.Equal(200, shown.Length);
+            Assert.Equal("linha 51", shown[0]);
+            Assert.Equal("linha 250", shown[^1]);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
 }

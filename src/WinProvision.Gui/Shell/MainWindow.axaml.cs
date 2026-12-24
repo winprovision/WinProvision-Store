@@ -22,6 +22,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using WinProvision.Gui.Shared.Extensions;
 using WinProvision.Gui.Shared;
 using Avalonia.VisualTree;
@@ -64,25 +65,33 @@ public partial class MainWindow : Window
         AccountView accountPage)
     {
         InitializeComponent();
-        DataContextChanged += (_, _) => RegisterSearch();
-        DiscoverPageHost.Content = discoverPage;
-        UpdatesPageHost.Content = updatesPage;
-        InstalledPageHost.Content = installedPage;
-        BundlesPageHost.Content = bundlesPage;
-        ProvisioningPageHost.Content = provisioningPage;
-        ManagersPageHost.Content = managersPage;
-        LanPageHost.Content = lanPage;
-        LogsPageHost.Content = logsPage;
-        WindowsUpdatePageHost.Content = windowsUpdatePage;
-        DriversPageHost.Content = driversPage;
-        GitRepositoriesPageHost.Content = gitRepositoriesPage;
-        AgentSkillsPageHost.Content = agentSkillsPage;
-        SettingsPageHost.Content = settingsPage;
-        MorePageHost.Content = morePage;
-        OfficePageHost.Content = officePage;
-        AccountPageHost.Content = accountPage;
-
-        HistoryPageHost.Content = historyPage;
+        Taskbar.TaskbarProgressPresenter.Attach(this);
+        DataContextChanged += (_, _) =>
+        {
+            RegisterSearch();
+            WireActivePage();
+            WirePowerAfterQueue();
+        };
+        _pageHosts = new Dictionary<string, (ContentControl Host, Control Page)>(StringComparer.Ordinal)
+        {
+            [NavKeys.Discover] = (DiscoverPageHost, discoverPage),
+            [NavKeys.Updates] = (UpdatesPageHost, updatesPage),
+            [NavKeys.Installed] = (InstalledPageHost, installedPage),
+            [NavKeys.Bundles] = (BundlesPageHost, bundlesPage),
+            [NavKeys.Provisioning] = (ProvisioningPageHost, provisioningPage),
+            [NavKeys.Managers] = (ManagersPageHost, managersPage),
+            [NavKeys.Lan] = (LanPageHost, lanPage),
+            [NavKeys.Logs] = (LogsPageHost, logsPage),
+            [NavKeys.WindowsUpdate] = (WindowsUpdatePageHost, windowsUpdatePage),
+            [NavKeys.Drivers] = (DriversPageHost, driversPage),
+            [NavKeys.GitRepositories] = (GitRepositoriesPageHost, gitRepositoriesPage),
+            [NavKeys.AgentSkills] = (AgentSkillsPageHost, agentSkillsPage),
+            [NavKeys.Settings] = (SettingsPageHost, settingsPage),
+            [NavKeys.More] = (MorePageHost, morePage),
+            [NavKeys.Office] = (OfficePageHost, officePage),
+            [NavKeys.Account] = (AccountPageHost, accountPage),
+            [NavKeys.History] = (HistoryPageHost, historyPage),
+        };
 
         // Busca por página: cada uma entrega a sua; a caixa da barra de título é uma só.
         _searchPages =
@@ -111,7 +120,27 @@ public partial class MainWindow : Window
         {
             if (bounds.Width > 0 && DataContext is MainWindowViewModel viewModel)
                 viewModel.WindowWidth = bounds.Width;
+
+            if (_placementRestored && WindowState == WindowState.Normal && bounds.Width > 0 && bounds.Height > 0)
+            {
+                _lastNormalWidth = bounds.Width;
+                _lastNormalHeight = bounds.Height;
+            }
         });
+        PositionChanged += (_, e) =>
+        {
+            if (_placementRestored && WindowState == WindowState.Normal)
+                _lastNormalPosition = e.Point;
+        };
+        Opened += (_, _) => RestoreWindowPlacement();
+        Closing += (_, e) =>
+        {
+            if (!e.Cancel)
+            {
+                CancelPowerCountdown();
+                SaveWindowPlacement();
+            }
+        };
         TitleBarGrid.GetObservable(BoundsProperty).SubscribeTo(_ => LayoutTitleBarSearch());
         BackButton.GetObservable(IsVisibleProperty).SubscribeTo(_ => LayoutTitleBarSearch());
         AddHandler(KeyDownEvent, Window_KeyDown, RoutingStrategies.Tunnel);
@@ -122,12 +151,174 @@ public partial class MainWindow : Window
             if (args.PropertyName == nameof(discover.IsLoading) && DataContext is MainWindowViewModel viewModel)
                 viewModel.Item(NavKeys.Discover).IsLoading = discover.IsLoading;
         };
+
+        RestoreWindowPlacement();
+    }
+
+    private double _lastNormalWidth;
+    private double _lastNormalHeight;
+    private PixelPoint? _lastNormalPosition;
+    private bool _placementRestored;
+
+    private void RestoreWindowPlacement()
+    {
+        if (_placementRestored)
+            return;
+
+        IReadOnlyList<PixelRect> workAreas = Screens?.All is { Count: > 0 } screens
+            ? screens.Select(s => s.WorkingArea).ToList()
+            : [];
+        var result = WindowPlacementMath.ClampToWorkAreas(
+            UiLayoutStore.Current?.GetWindow(),
+            workAreas,
+            defaultWidth: 1450,
+            defaultHeight: 900,
+            minWidth: 800,
+            minHeight: 560);
+
+        Width = result.Width;
+        Height = result.Height;
+        if (result.Position is { } pos)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Position = pos;
+        }
+
+        if (result.IsMaximized)
+            WindowState = WindowState.Maximized;
+
+        _lastNormalWidth = Width;
+        _lastNormalHeight = Height;
+        _lastNormalPosition = result.Position;
+        _placementRestored = true;
+    }
+
+    private void SaveWindowPlacement()
+    {
+        if (!_placementRestored)
+            return;
+
+        UiLayoutStore.Current?.SaveWindow(new WindowLayoutData
+        {
+            Width = _lastNormalWidth > 0 ? _lastNormalWidth : Width,
+            Height = _lastNormalHeight > 0 ? _lastNormalHeight : Height,
+            X = _lastNormalPosition?.X,
+            Y = _lastNormalPosition?.Y,
+            IsMaximized = WindowState == WindowState.Maximized,
+        });
     }
 
     private static ISearchBoxPage SearchOf(Control page) => ((ExtensionPageViewModelBase)page.DataContext!).Search;
 
     private readonly (string Key, ISearchBoxPage Page)[] _searchPages;
+    private readonly Dictionary<string, (ContentControl Host, Control Page)> _pageHosts;
     private MainWindowViewModel? _searchHost;
+    private MainWindowViewModel? _navHost;
+    private MainWindowViewModel? _powerHost;
+    private CancellationTokenSource? _powerCountdownCts;
+    private string? _activePageKey;
+
+    private void WirePowerAfterQueue()
+    {
+        if (DataContext is not MainWindowViewModel viewModel || ReferenceEquals(viewModel, _powerHost))
+            return;
+
+        _powerHost = viewModel;
+        viewModel.PowerAfterQueue.CountdownCancelled += OnPowerCountdownCancelled;
+        viewModel.PowerAfterQueue.TriggerRequested += OnPowerTriggerRequested;
+    }
+
+    private void OnPowerCountdownCancelled()
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+            CancelPowerCountdown();
+        else
+            Dispatcher.UIThread.Post(CancelPowerCountdown);
+    }
+
+    private void CancelPowerCountdown()
+    {
+        var cts = _powerCountdownCts;
+        if (cts is null)
+            return;
+
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private void OnPowerTriggerRequested(PostQueuePowerAction action)
+    {
+        Dispatcher.UIThread.Post(async () =>
+        {
+            var previous = _powerCountdownCts;
+            var cts = new CancellationTokenSource();
+            _powerCountdownCts = cts;
+            try
+            {
+                previous?.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+
+            try
+            {
+                var confirmed = await PowerActionCountdownDialog.ShowAsync(this, action, cts.Token);
+                if (!confirmed || cts.IsCancellationRequested)
+                    return;
+
+                var args = action == PostQueuePowerAction.Shutdown ? "/s /t 0" : "/r /t 0";
+                using var process = Process.Start(new ProcessStartInfo(
+                    Path.Combine(Environment.SystemDirectory, "shutdown.exe"), args)
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                });
+            }
+            finally
+            {
+                if (ReferenceEquals(_powerCountdownCts, cts))
+                    _powerCountdownCts = null;
+                cts.Dispose();
+            }
+        });
+    }
+
+    private void WireActivePage()
+    {
+        if (DataContext is not MainWindowViewModel viewModel || ReferenceEquals(viewModel, _navHost))
+            return;
+
+        _navHost = viewModel;
+        MountActivePage(viewModel.SelectedNav.Key);
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainWindowViewModel.SelectedNav))
+                MountActivePage(viewModel.SelectedNav.Key);
+        };
+    }
+
+    private void MountActivePage(string key)
+    {
+        if (key == _activePageKey)
+            return;
+
+        if (_activePageKey is { } previous && _pageHosts.TryGetValue(previous, out var oldEntry))
+        {
+            oldEntry.Host.Content = null;
+            if (previous == NavKeys.Provisioning)
+                CanvasAssetCache.Shared.ClearBitmaps();
+        }
+
+        _activePageKey = key;
+        if (_pageHosts.TryGetValue(key, out var nextEntry))
+            nextEntry.Host.Content = nextEntry.Page;
+    }
 
     private void RegisterSearch()
     {
@@ -180,12 +371,97 @@ public partial class MainWindow : Window
 
     private void Window_KeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        var textInputFocused = FocusManager?.GetFocusedElement() is TextBox;
+        var action = GlobalShortcutRouter.Resolve(e.Key, e.KeyModifiers, textInputFocused, _modals.Count > 0);
+        if (action == GlobalShortcutAction.None)
+            return;
+
+        switch (action)
         {
-            GlobalSearchBox.Focus();
-            GlobalSearchBox.SelectAll();
-            e.Handled = true;
+            case GlobalShortcutAction.FocusSearch:
+                GlobalSearchBox.Focus();
+                GlobalSearchBox.SelectAll();
+                e.Handled = true;
+                break;
+
+            case GlobalShortcutAction.ReloadPage:
+                if (_activePageKey is not null
+                    && _pageHosts.TryGetValue(_activePageKey, out var reloadEntry)
+                    && reloadEntry.Page is AbstractPackagesPage reloadPage
+                    && !reloadPage.ViewModel.DisableReload)
+                {
+                    reloadPage.ViewModel.TriggerReload();
+                    e.Handled = true;
+                }
+                break;
+
+            case GlobalShortcutAction.NavigateBack:
+                if (DataContext is MainWindowViewModel { CanGoBack: true } backVm)
+                {
+                    backVm.NavigateBackCommand.Execute(null);
+                    e.Handled = true;
+                }
+                break;
+
+            case GlobalShortcutAction.OpenSettings:
+                if (DataContext is MainWindowViewModel settingsVm)
+                {
+                    settingsVm.Navigate(NavKeys.Settings);
+                    e.Handled = true;
+                }
+                break;
+
+            case GlobalShortcutAction.NavigateDiscover:
+                e.Handled = TryNavigate(NavKeys.Discover);
+                break;
+
+            case GlobalShortcutAction.NavigateUpdates:
+                e.Handled = TryNavigate(NavKeys.Updates);
+                break;
+
+            case GlobalShortcutAction.NavigateInstalled:
+                e.Handled = TryNavigate(NavKeys.Installed);
+                break;
+
+            case GlobalShortcutAction.NavigateBundles:
+                e.Handled = TryNavigate(NavKeys.Bundles);
+                break;
+
+            case GlobalShortcutAction.NavigateProvisioning:
+                e.Handled = TryNavigate(NavKeys.Provisioning);
+                break;
+
+            case GlobalShortcutAction.CloseOverlay:
+                if (DataContext is MainWindowViewModel overlayVm && overlayVm.IsNavExpanded)
+                {
+                    overlayVm.IsNavExpanded = false;
+                    e.Handled = true;
+                }
+                else if (_activePageKey is not null
+                    && _pageHosts.TryGetValue(_activePageKey, out var overlayEntry)
+                    && overlayEntry.Page is AbstractPackagesPage overlayPage
+                    && overlayPage.CanToggleDetailsPane
+                    && overlayPage.DetailsPane.IsVisible)
+                {
+                    overlayPage.ToggleDetailsPane();
+                    e.Handled = true;
+                }
+                break;
         }
+    }
+
+    private bool TryNavigate(string key)
+    {
+        if (DataContext is not MainWindowViewModel vm)
+            return false;
+
+        if (!vm.NavItems.Any(item => item.Key == key)
+            && !vm.FooterNavItems.Any(item => item.Key == key)
+            && !vm.MoreNavItems.Any(item => item.Key == key))
+            return false;
+
+        vm.Navigate(key);
+        return true;
     }
 
     private void FlyoutDismiss_PointerPressed(object? sender, PointerPressedEventArgs e)

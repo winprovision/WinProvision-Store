@@ -3,6 +3,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using WinProvision.Gui.Features.Unattend;
 using WinProvision.Gui.Shared.Dialogs;
+using WinProvision.Gui.Shell;
 using WinProvision.Platform.Localization;
 using WinProvision.Providers.Provisioning.Profile;
 
@@ -25,12 +26,35 @@ public sealed partial class ProvisioningPageView : UserControl
             model.PickSave = PickSaveAsync;
             model.PickFolder = PickFolderAsync;
             model.PickPackage = PickPackageAsync;
+            model.ShowOffice = () => ShowOfficeAsync(model);
+            model.OpenLogs = () => (TopLevel.GetTopLevel(this)?.DataContext as MainWindowViewModel)?.Navigate(NavKeys.Logs);
             UnattendDialogs.Attach(model.Unattend, this);
             model.CopyText = async text =>
             {
                 if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
                     await clipboard.SetTextAsync(text);
             };
+
+            MountStep(model.StepIndex);
+            model.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ProvisioningViewModel.StepIndex))
+                    MountStep(model.StepIndex);
+            };
+        };
+    }
+
+    private void MountStep(int stepIndex)
+    {
+        StepHost.Content = stepIndex switch
+        {
+            ProvisioningViewModel.ProfilesStep => new ProvisioningProfilesView(),
+            ProvisioningViewModel.InstallStep => new ProvisioningInstallView(),
+            ProvisioningViewModel.DiskStep => new ProvisioningDiskView(),
+            ProvisioningViewModel.PersonalizationStep => new ProvisioningAppearanceView(),
+            ProvisioningViewModel.SystemStep => new ProvisioningGeneralView(),
+            ProvisioningViewModel.SoftwareStep => new ProvisioningAppsView(),
+            _ => new ProvisioningApplyView(),
         };
     }
 
@@ -55,7 +79,7 @@ public sealed partial class ProvisioningPageView : UserControl
         {
             var provider = new ComboBox
             {
-                ItemsSource = new[] { "WinGet", "Chocolatey", "Store" },
+                ItemsSource = ProvisioningViewModel.PackageProviders.Select(item => item.Label).ToList(),
                 SelectedIndex = 0,
                 HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
             };
@@ -65,7 +89,7 @@ public sealed partial class ProvisioningPageView : UserControl
             var body = new StackPanel { Spacing = 8, Children = { provider, id, name } };
             void Add() => close(new ProfilePackage
             {
-                Provider = ((string)provider.SelectedItem!).ToLowerInvariant(),
+                Provider = ProvisioningViewModel.PackageProviders[Math.Max(0, provider.SelectedIndex)].Key,
                 Id = id.Text?.Trim() ?? "",
                 DisplayName = string.IsNullOrWhiteSpace(name.Text) ? null : name.Text.Trim(),
             });
@@ -73,6 +97,14 @@ public sealed partial class ProvisioningPageView : UserControl
                 ModalDialog.Button(Localizer.T("Add"), Add, accent: true),
                 ModalDialog.Button(Localizer.T("Cancel"), () => close(null)));
         }, ModalDialog.ConfirmationWidth);
+
+    private async Task<bool> ShowOfficeAsync(ProvisioningViewModel model) =>
+        await ModalDialog.ShowAsync<bool>(this, Localizer.T("Configure Microsoft Office"), close =>
+        {
+            var view = new OfficeDialogView { DataContext = model };
+            view.Closed += saved => close(saved);
+            return view;
+        }, maxWidth: 640, maxHeight: 760);
 
     private async Task<string?> PickOpenAsync(string[] patterns)
     {

@@ -19,6 +19,12 @@ public interface IPackageSourceProvider
     Task<OperationResult> ResetSourcesAsync(CancellationToken cancellationToken = default);
 }
 
+/// <summary>Optional capability: a source can be marked as trusted to publish installers without a valid signature.</summary>
+public interface IPackageSourceTrustProvider
+{
+    Task<OperationResult> SetSourceTrustedAsync(string name, bool trusted, CancellationToken cancellationToken = default);
+}
+
 /// <summary>
 /// Optional capability: detailed metadata for one package, including every version the provider offers.
 /// </summary>
@@ -28,6 +34,12 @@ public interface IPackageDetailsProvider
 
     /// <summary>Versions available from the provider, in the order the provider reports them (newest first for WinGet).</summary>
     Task<OperationResult<IReadOnlyList<string>>> ListVersionsAsync(PackageIdentity identity, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Optional capability: checks one package when the ids of the installed list differ from the catalog ids.</summary>
+public interface IPackageInstalledCheckProvider
+{
+    Task<bool> IsInstalledAsync(PackageIdentity identity, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Optional capability: downloads the installer of a package without installing it.</summary>
@@ -46,6 +58,13 @@ public interface IPackageManualCommandProvider
     OperationResult<string> BuildInstallCommand(InstallRequest request, bool update);
 
     OperationResult<string> BuildUninstallCommand(UninstallRequest request);
+}
+
+/// <summary>Optional capability: tells for whom an installed package was installed, when the installed list does not say it.</summary>
+public interface IPackageInstalledScopeProvider
+{
+    /// <summary>True only when the package is known to be installed just for the current user. Unknown counts as no.</summary>
+    Task<bool> IsInstalledForCurrentUserOnlyAsync(PackageIdentity identity, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Optional capability: resolves the folder where an installed package lives.</summary>

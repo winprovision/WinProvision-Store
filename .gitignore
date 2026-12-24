@@ -21,6 +21,8 @@ out/
 *.p12
 *.key
 *.pem
+# Chave PÚBLICA usada só pelos testes do catálogo v3
+!tests/WinProvision.Providers.Tests/Fixtures/CatalogV3/keys/test-only-public.pem
 
 # Pastas de código-fonte que coincidem com as regras de cache/ e logs/ acima
 !src/**/Cache/
@@ -29,3 +31,13 @@ out/
 # Estado local de ferramentas
 .claude/settings.local.json
 .claude/worktrees/
+
+# Arquivos temporários e de sistema
+*.tmp
+*.bak
+*.cache
+*.pdb
+coverage/
+Thumbs.db
+Desktop.ini
+*.swp

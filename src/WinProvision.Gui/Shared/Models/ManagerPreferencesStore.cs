@@ -17,6 +17,18 @@ public sealed record ManagerPreferences
     /// <summary>Só para o WinGet: usar o <c>pinget.exe</c> nas operações.</summary>
     public bool UsePinget { get; set; }
 
+    /// <summary>Só para o WinGet: "API COM do WinGet" (<c>Enabled</c>, <c>Disabled</c> ou nulo para o padrão).</summary>
+    public string? ComApi { get; set; }
+
+    /// <summary>Só para o WinGet: usar a pasta padrão deste gerenciador também nas atualizações.</summary>
+    public bool ForceLocationOnUpdate { get; set; }
+
+    /// <summary>Só para o WinGet: "Baixar instalador" guarda também o manifesto completo.</summary>
+    public bool DownloadFullManifest { get; set; }
+
+    /// <summary>Só para o WinGet: tentativas sem efeito até a atualização deixar de ser oferecida; nulo usa 3.</summary>
+    public int? StuckUpgradeThreshold { get; set; }
+
     /// <summary>Opções usadas nos pacotes deste gerenciador que não têm opções próprias.</summary>
     public InstallOptions? InstallDefaults { get; set; }
 }

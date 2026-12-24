@@ -1,4 +1,5 @@
 // Serviço da página Atualizações (BLOCO-33): lista, atualiza e ignora pelo MultiProviderOrchestrator.
+using System.Collections.Concurrent;
 using WinProvision.Contracts.Packages;
 using WinProvision.Core.Storage;
 using WinProvision.Gui.Shared.Models;
@@ -19,6 +20,9 @@ public sealed class UpdatesPackagesService(
 
     // Versões já instaladas nesta sessão: o índice do provedor pode demorar a refletir e reofereceria a mesma.
     private readonly Dictionary<string, string?> _justUpdated = new(StringComparer.Ordinal);
+
+    // A data de uma versão não muda: a verificação periódica não precisa perguntar de novo.
+    private readonly ConcurrentDictionary<(string Row, string? Version), DateTimeOffset?> _releaseDates = new();
 
     /// <summary>Quantidade de atualizações visíveis (sem as ignoradas) a cada carregamento.</summary>
     public event Action<int>? CountChanged;
@@ -210,9 +214,19 @@ public sealed class UpdatesPackagesService(
 
             try
             {
+                var key = (row.RowKey, row.NewVersion);
+                if (_releaseDates.TryGetValue(key, out var known))
+                {
+                    row.ReleaseDate = known;
+                    return;
+                }
+
                 var details = await orchestrator.GetDetailsAsync(row.Identity, cancellationToken);
                 if (details.IsSuccess && details.Value is { } value)
+                {
                     row.ReleaseDate = PackageRow.ParseReleaseDate(value.ReleaseDate);
+                    _releaseDates[key] = row.ReleaseDate;
+                }
             }
             catch (OperationCanceledException)
             {
@@ -264,23 +278,24 @@ public sealed class UpdatesPackagesService(
         ArgumentNullException.ThrowIfNull(rows);
 
         var queued = rows.Where(row => _pending.Add(row.RowKey)).ToList();
-        var outcomes = new List<PackageOperationOutcome>(queued.Count);
         foreach (var row in queued)
             row.State = PackageRowState.Queued;
         try
         {
-            foreach (var row in queued)
+            return await PackageBatch.RunAsync(queued, async row =>
             {
-                cancellationToken.ThrowIfCancellationRequested();
                 var options = InstallOptionsStore.Load(row) with { Version = null };
                 if (adjust is not null)
                     options = adjust(row, options);
-                row.State = PackageRowState.Processing;
                 var result = await orchestrator.UpgradeAsync(options.ToInstallRequest(row), null, cancellationToken,
-                    new OperationDescription(row.Name, row.Version, row.NewVersion) { Background = background });
+                    new OperationDescription(row.Name, row.Version, row.NewVersion) 
+                    {
+                        Background = background,
+                        Started = PackageBatch.MarkProcessing(row),
+                    });
                 row.State = PackageRowState.Idle;
-                outcomes.Add(new PackageOperationOutcome(row, result));
-            }
+                return result;
+            });
         }
         finally
         {
@@ -290,23 +305,14 @@ public sealed class UpdatesPackagesService(
                 _pending.Remove(row.RowKey);
             }
         }
-
-        return outcomes;
     }
 
-    public async Task<IReadOnlyList<PackageOperationOutcome>> UninstallAsync(List<PackageRow> rows, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<PackageOperationOutcome>> UninstallAsync(List<PackageRow> rows, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(rows);
-
-        var outcomes = new List<PackageOperationOutcome>(rows.Count);
-        foreach (var row in rows)
-        {
-            var result = await orchestrator.UninstallAsync(InstallOptionsStore.Load(row).ToUninstallRequest(row), null, cancellationToken,
-                new OperationDescription(row.Name, VersionBefore: row.Version));
-            outcomes.Add(new PackageOperationOutcome(row, result));
-        }
-
-        return outcomes;
+        return PackageBatch.RunAsync(rows, row => orchestrator.UninstallAsync(
+            InstallOptionsStore.Load(row).ToUninstallRequest(row), null, cancellationToken,
+            new OperationDescription(row.Name, VersionBefore: row.Version)));
     }
 
     /// <summary>
@@ -315,14 +321,16 @@ public sealed class UpdatesPackagesService(
     /// </summary>
     public async Task<PackageOperationOutcome> UninstallThenUpdateAsync(PackageRow row, CancellationToken cancellationToken)
     {
+        // Antes de remover: depois já não dá para saber em que escopo o pacote estava.
+        var options = InstallOptionsStore.Load(row) with { Version = null };
+        options = options with { Scope = await orchestrator.ReinstallScopeAsync(row.Identity, options.Scope, cancellationToken) };
         var removed = (await UninstallAsync([row], cancellationToken))[0];
         if (!removed.Result.IsSuccess)
             return removed;
 
-        var options = InstallOptionsStore.Load(row) with { Version = null };
         var result = await orchestrator.InstallAsync(options.ToInstallRequest(row), null, cancellationToken,
             new OperationDescription(row.Name, VersionAfter: row.NewVersion));
-        return new PackageOperationOutcome(row, result);
+        return new PackageOperationOutcome(row, result.IsSuccess ? result : OperationDiagnostics.RemovedButNotInstalled(row.Name, result));
     }
 
     private PackageRow WithIcon(PackageRow row)

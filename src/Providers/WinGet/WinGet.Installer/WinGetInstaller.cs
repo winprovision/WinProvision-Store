@@ -1,6 +1,8 @@
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Core.Elevation;
+using WinProvision.Core.Process;
+using WinProvision.Core.Storage;
 using WinProvision.Core.WindowsApi;
 using WinProvision.Providers.WinGet.Interop;
 
@@ -42,21 +44,39 @@ public sealed class WinGetInstaller
     private readonly Func<CancellationToken, Task> _waitForInstaller;
     private readonly int _lockRetries;
     private readonly IElevationService? _elevation;
+    private readonly Func<TimeSpan, CancellationToken, Task> _waitForDownloadRetry;
+    private readonly int _downloadRetries;
+    private readonly Func<string, ArpUninstallInfo?> _readArpUninstall;
+    private readonly LocalUninstaller _localUninstaller;
 
     /// <param name="client">Shared WinGet transport.</param>
     /// <param name="waitForInstaller">Back-off used before retrying a busy installer; defaults to <see cref="WindowsInstallerLock"/>.</param>
     /// <param name="lockRetries">How many times a busy installer (1618) is retried after waiting.</param>
+    /// <param name="elevation">Optional elevation service used when machine scope or retry requires admin rights.</param>
+    /// <param name="waitForDownloadRetry">Back-off used before retrying a transient download failure; defaults to <see cref="Task.Delay(TimeSpan, CancellationToken)"/>.</param>
+    /// <param name="downloadRetries">How many times a transient download failure (<c>0x8A150008</c>) is retried before the installer starts.</param>
+    /// <param name="readArpUninstall">Optional reader for local ARP uninstall registry entries; defaults to <see cref="ArpRegistryReader.TryReadUninstallInfo"/>.</param>
+    /// <param name="localUninstaller">Optional local uninstaller used directly for Steam apps and as fallback for failed local ARP removals.</param>
     public WinGetInstaller(
         WinGetClient client,
         Func<CancellationToken, Task>? waitForInstaller = null,
         int lockRetries = DefaultLockRetries,
-        IElevationService? elevation = null)
+        IElevationService? elevation = null,
+        Func<TimeSpan, CancellationToken, Task>? waitForDownloadRetry = null,
+        int downloadRetries = WinGetDownloadRetryPolicy.DefaultMaxRetries,
+        Func<string, ArpUninstallInfo?>? readArpUninstall = null,
+        LocalUninstaller? localUninstaller = null)
     {
         _elevation = elevation;
         ArgumentOutOfRangeException.ThrowIfNegative(lockRetries);
+        ArgumentOutOfRangeException.ThrowIfNegative(downloadRetries);
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _waitForInstaller = waitForInstaller ?? (ct => WindowsInstallerLock.WaitBeforeRetryAsync(ct));
         _lockRetries = lockRetries;
+        _waitForDownloadRetry = waitForDownloadRetry ?? ((delay, ct) => Task.Delay(delay, ct));
+        _downloadRetries = downloadRetries;
+        _readArpUninstall = readArpUninstall ?? ArpRegistryReader.TryReadUninstallInfo;
+        _localUninstaller = localUninstaller ?? new LocalUninstaller(RunLocalProcessAsync, _elevation, waitForInstaller: _waitForInstaller);
     }
 
     public Task<OperationResult> InstallAsync(
@@ -85,16 +105,80 @@ public sealed class WinGetInstaller
                 : OptionArguments(request));
     }
 
-    public Task<OperationResult> UninstallAsync(
+    public async Task<OperationResult> UninstallAsync(
         UninstallRequest request,
         string executable,
         IProgress<OperationProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return ExecuteAsync(WinGetInstallAction.Uninstall, executable, request.Identity, request.Scope,
+
+        LocalUninstallPlan? plan = null;
+        if (request.Identity.Source is null
+            && request.Identity.PackageId.StartsWith(@"ARP\", StringComparison.OrdinalIgnoreCase))
+        {
+            var arpInfo = _readArpUninstall(request.Identity.PackageId);
+            plan = arpInfo is null ? null : LocalUninstallPlanner.TryPlan(arpInfo, request.Silent, InstallerSignature.IsNsis);
+            if (plan?.Kind == LocalUninstallKind.Steam)
+            {
+                return await _localUninstaller
+                    .UninstallAsync(plan, request.Identity.PackageId, request.RunElevated, progress, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        var outcome = await ExecuteAsync(WinGetInstallAction.Uninstall, executable, request.Identity, request.Scope,
             request.Silent, null, null, force: false, progress, cancellationToken,
-            request.RunElevated, request.RemoveData, request.ExtraArguments);
+            request.RunElevated, request.RemoveData, request.ExtraArguments).ConfigureAwait(false);
+
+        if (!outcome.IsSuccess
+            && outcome.Status is not (OperationStatus.Cancelled or OperationStatus.RequiresElevation or OperationStatus.NeedsReboot)
+            && plan is not null)
+        {
+            progress?.Report(new OperationProgress(Stage, Message: "WinGet não conseguiu remover o pacote local; executando o desinstalador registrado no Windows..."));
+            return await _localUninstaller
+                .UninstallAsync(plan, request.Identity.PackageId, request.RunElevated, progress, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        return outcome;
+    }
+
+    /// <summary>
+    /// Desinstala pela entrada <c>ARP\...</c> indicada, sem o WinGet. Nulo quando não há plano confiável.
+    /// </summary>
+    public async Task<OperationResult?> TryUninstallLocallyAsync(
+        string arpId,
+        UninstallRequest request,
+        IProgress<OperationProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var info = _readArpUninstall(arpId);
+        var plan = info is null ? null : LocalUninstallPlanner.TryPlan(info, request.Silent, InstallerSignature.IsNsis);
+        if (plan is null)
+            return null;
+
+        progress?.Report(new OperationProgress(Stage, Message: "WinGet não conseguiu remover o pacote; executando o desinstalador registrado no Windows..."));
+        return await _localUninstaller
+            .UninstallAsync(plan, arpId, request.RunElevated, progress, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<OperationResult<ProcessRunResult>> RunLocalProcessAsync(
+        string fileName,
+        IReadOnlyList<string> arguments,
+        Action<string>? onOutput,
+        TimeSpan? timeout,
+        CancellationToken cancellationToken)
+    {
+        var run = await _client.RunProcessAsync(fileName, arguments, onOutput, timeout, cancellationToken).ConfigureAwait(false);
+        if (run.Value is null)
+            return run.Status == OperationStatus.Cancelled
+                ? OperationResults.Cancelled<ProcessRunResult>(run.Message)
+                : OperationResults.Fail<ProcessRunResult>(run.ErrorCode, run.Message ?? "Falha ao executar o processo.", run.NativeExitCode);
+
+        return OperationResults.Ok(new ProcessRunResult(run.Value.ExitCode, run.Value.StandardOutput, run.Value.StandardError, TimedOut: false));
     }
 
     public Task<OperationResult> RepairAsync(
@@ -265,12 +349,14 @@ public sealed class WinGetInstaller
             case "APPINSTALLER_CLI_ERROR_MISSING_PACKAGE":
                 return OperationResult.Fail(OperationErrorCode.PackageNotFound, $"Pacote '{packageId}' não encontrado no WinGet ({known}).", exitCode);
             case "APPINSTALLER_CLI_ERROR_COMMAND_REQUIRES_ADMIN":
-            case "APPINSTALLER_CLI_ERROR_INSTALL_INSTALL_LOCATION_REQUIRED":
                 return OperationResult.ElevationRequired($"'{packageId}' exige privilégios de administrador ({known}).");
             case "APPINSTALLER_CLI_ERROR_BLOCKED_BY_POLICY":
             case "APPINSTALLER_CLI_ERROR_INSTALL_BLOCKED_BY_POLICY":
                 return OperationResult.Fail(OperationErrorCode.ProviderUnavailable, $"Bloqueado por política para '{packageId}' ({known}).", exitCode);
         }
+
+        if (WinGetOutcomes.TryMap(exitCode, packageId) is { } mapped)
+            return mapped;
 
         var name = known is null ? string.Empty : $" ({known})";
         return OperationResult.Fail(
@@ -312,6 +398,8 @@ public sealed class WinGetInstaller
         // Machine-scope packages need admin rights: ask through the WinProvision Elevator up front, so the installer
         // never raises its own UAC prompt.
         var wrapped = false;
+        var plain = (executable, arguments);
+        var elevationRefused = false;
         if (elevated || (scope == PackageScope.Machine && _elevation is not null))
         {
             if (_elevation is null)
@@ -319,7 +407,7 @@ public sealed class WinGetInstaller
 
             var prepared = await _elevation.PrepareAsync(executable, arguments, cancellationToken).ConfigureAwait(false);
             if (prepared.Value is null)
-                return OperationResult.Fail(prepared.ErrorCode, prepared.Message ?? "Falha ao elevar.");
+                return ElevationFailed(prepared);
 
             executable = prepared.Value.FileName;
             arguments = prepared.Value.Arguments;
@@ -328,25 +416,54 @@ public sealed class WinGetInstaller
 
         progress?.Report(new OperationProgress(Stage, Message: $"{VerbPresentOf(action)} {identity.PackageId}..."));
 
-        void Forward(string line)
-        {
-            if (!string.IsNullOrWhiteSpace(line))
-                progress?.Report(new OperationProgress(Stage, Message: line));
-        }
-
         var filtersDropped = false;
         var sourcePinned = false;
-        for (var attempt = 0; ; attempt++)
+        var lockAttempts = 0;
+        var downloadAttempts = 0;
+        for (;;)
         {
+            var installerStarted = false;
+            void Forward(string line)
+            {
+                if (!string.IsNullOrWhiteSpace(line))
+                {
+                    if (WinGetDownloadRetryPolicy.IndicatesInstallerStarted(line))
+                        installerStarted = true;
+                    progress?.Report(new OperationProgress(Stage, Message: line));
+                }
+            }
+
             var run = await _client.RunProcessAsync(executable, arguments, Forward, WinGetClient.InstallTimeout, cancellationToken).ConfigureAwait(false);
             if (run.Value is null)
                 return OperationResult.Fail(run.ErrorCode, run.Message ?? "Falha ao executar o WinGet.", run.NativeExitCode);
 
             var exitCode = run.Value.ExitCode;
-            if (exitCode is InstallerBusyWin32 && attempt < _lockRetries)
+            if (exitCode is InstallerBusyWin32 && lockAttempts < _lockRetries)
             {
+                lockAttempts++;
                 progress?.Report(new OperationProgress(Stage, Message: "Windows Installer ocupado; aguardando para tentar novamente..."));
                 await _waitForInstaller(cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            if (WinGetDownloadRetryPolicy.CanRetry(action, exitCode, downloadAttempts, _downloadRetries, installerStarted, cancellationToken.IsCancellationRequested))
+            {
+                downloadAttempts++;
+                var delay = WinGetDownloadRetryPolicy.GetDelay(downloadAttempts);
+                progress?.Report(new OperationProgress(Stage, Message: $"Falha temporária no download; tentando novamente ({downloadAttempts}/{_downloadRetries}) em {(int)delay.TotalSeconds} s..."));
+                await _waitForDownloadRetry(delay, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            // Elevador recusado (UAC negado ou sem resposta): o WinGet nem começou, e pedir de novo não ajuda.
+            if (exitCode == ElevatorCommandLine.ErrorExitCode && ElevatorCommandLine.IsElevator(executable))
+                return OperationResult.ElevationRequired("Permissão de administrador não concedida.");
+
+            // Como no UniGetUI: o instalador que recusa administrador roda de novo sem elevação.
+            if (exitCode == WinGetOutcomes.ElevationProhibited && wrapped)
+            {
+                progress?.Report(new OperationProgress(Stage, Message: "O instalador não aceita administrador; repetindo sem elevação..."));
+                (executable, arguments, wrapped, elevationRefused) = (plain.executable, plain.arguments, false, true);
                 continue;
             }
 
@@ -391,19 +508,25 @@ public sealed class WinGetInstaller
             }
 
             var outcome = MapOutcome(action, exitCode, identity.PackageId);
-            if (outcome.Status != OperationStatus.RequiresElevation || wrapped || _elevation is null)
+            if (outcome.Status != OperationStatus.RequiresElevation || wrapped || elevationRefused || _elevation is null)
                 return outcome;
 
             // WinGet asked for administrator rights: repeat once through the elevator.
             var retry = await _elevation.PrepareAsync(executable, arguments, cancellationToken).ConfigureAwait(false);
             if (retry.Value is null)
-                return OperationResult.Fail(retry.ErrorCode, retry.Message ?? "Falha ao elevar.");
+                return ElevationFailed(retry);
             if (retry.Value.FileName == executable)
                 return outcome;
 
             (executable, arguments, wrapped) = (retry.Value.FileName, retry.Value.Arguments, true);
         }
     }
+
+    /// <summary>Recusa de elevação tem status próprio, para nenhum chamador tentar por outro meio e pedir o UAC de novo.</summary>
+    private static OperationResult ElevationFailed(OperationResult<ElevatedCommand> prepared) =>
+        prepared.ErrorCode == OperationErrorCode.ElevationRequired
+            ? OperationResult.ElevationRequired(prepared.Message ?? "Permissão de administrador não concedida.")
+            : OperationResult.Fail(prepared.ErrorCode, prepared.Message ?? "Falha ao elevar.");
 
     /// <summary>0x8A15003B: erro da API REST de uma fonte.</summary>
     private static readonly int RestSourceFailureCode = unchecked((int)0x8A15003B);

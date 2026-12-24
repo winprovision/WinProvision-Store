@@ -55,11 +55,11 @@ public sealed class ProvisioningPageTests : IDisposable
     }
 
     [Fact]
-    public void StepperWalksTheSixStepsAndHidesTheEdgeButtons()
+    public void StepperWalksTheSevenStepsAndHidesTheEdgeButtons()
     {
         var vm = Create();
 
-        Assert.Equal(6, vm.Steps.Count);
+        Assert.Equal(7, vm.Steps.Count);
         Assert.True(vm.IsStartStep);
         Assert.False(vm.CanGoPrevious);
         Assert.Equal("Próximo: Instalação", vm.NextLabel);
@@ -69,12 +69,12 @@ public sealed class ProvisioningPageTests : IDisposable
 
         Assert.True(vm.IsApplyStep);
         Assert.False(vm.CanGoNext);
-        Assert.All(vm.Steps.Take(5), step => Assert.True(step.IsDone));
-        Assert.True(vm.Steps[5].IsActive);
+        Assert.All(vm.Steps.Take(6), step => Assert.True(step.IsDone));
+        Assert.True(vm.Steps[6].IsActive);
 
         vm.PreviousStepCommand.Execute(null);
         Assert.True(vm.IsSoftwareStep);
-        Assert.False(vm.Steps[5].IsDone);
+        Assert.False(vm.Steps[6].IsDone);
     }
 
     [Fact]
@@ -179,21 +179,27 @@ public sealed class ProvisioningPageTests : IDisposable
     }
 
     [Fact]
-    public void SingleModeSavesOneImageWithoutForgettingTheOthers()
+    public void SingleModeReplacesImageAndKeepsOnlyOne()
     {
         var vm = Create();
-        vm.IsSlideshow = true;
         vm.AddImage(new WallpaperItem { RemoteRef = "o/r/um.png" });
         vm.AddImage(new WallpaperItem { RemoteRef = "o/r/dois.png" });
-
-        vm.IsSingle = true;
+        Assert.Single(vm.Thumbs);
         Assert.Single(vm.SelectedProfile.Profile.Appearance.Wallpaper!.Items);
+        Assert.Equal("o/r/dois.png", vm.SelectedProfile.Profile.Appearance.Wallpaper.Items[0].RemoteRef);
 
         vm.IsSlideshow = true;
+        vm.AddImage(new WallpaperItem { RemoteRef = "o/r/tres.png" });
+        Assert.Equal(2, vm.Thumbs.Count);
         Assert.Equal(2, vm.SelectedProfile.Profile.Appearance.Wallpaper.Items.Count);
 
         vm.AddImage(new WallpaperItem { RemoteRef = "invalida" });
         Assert.Equal(2, vm.Thumbs.Count);
+
+        vm.IsSingle = true;
+        Assert.Single(vm.Thumbs);
+        Assert.Single(vm.SelectedProfile.Profile.Appearance.Wallpaper.Items);
+        Assert.Equal("o/r/tres.png", vm.SelectedProfile.Profile.Appearance.Wallpaper.Items[0].RemoteRef);
     }
 
     [Fact]

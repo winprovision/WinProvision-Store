@@ -3,6 +3,7 @@
     <AssemblyName>WinProvision.Platform.Icons</AssemblyName>
     <RootNamespace>WinProvision.Platform.Icons</RootNamespace>
     <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\WinProvision.Contracts\WinProvision.Contracts.csproj" />

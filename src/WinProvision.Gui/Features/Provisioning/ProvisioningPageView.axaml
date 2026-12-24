@@ -7,6 +7,10 @@
              x:DataType="vm:ProvisioningViewModel">
 
   <UserControl.Styles>
+    <!-- As linhas usam a largura toda, como os expansores (o SettingsCard recua 40 px por padrão). -->
+    <Style Selector="vm|SettingsRow Border.settings-card">
+      <Setter Property="Margin" Value="0"/>
+    </Style>
     <Style Selector="Border.pv-card">
       <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
@@ -55,7 +59,32 @@
       <Setter Property="BorderBrush" Value="#4CC2FF"/>
       <Setter Property="Foreground" Value="#000000"/>
     </Style>
-    <!-- Stepper de seis etapas: sublinhado azul na etapa ativa, check nas concluídas. -->
+    <!-- Selo discreto de origem (autounattend.xml, XML + CLI, CLI · WinGet, CLI · ODT). -->
+    <Style Selector="Border.pv-badge">
+      <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="10,2"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.pv-badge > TextBlock">
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="Opacity" Value="0.75"/>
+    </Style>
+    <Style Selector="Border.pv-warning">
+      <Setter Property="Background" Value="#26E0A030"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="14,12"/>
+    </Style>
+    <Style Selector="TextBlock.pv-section">
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Expander.pv-row">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <!-- Stepper de sete etapas: sublinhado azul na etapa ativa, check nas concluídas. -->
     <Style Selector="Button.pv-step">
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0,0,0,2"/>
@@ -85,6 +114,7 @@
       <Setter Property="Padding" Value="8,2"/>
       <Setter Property="Margin" Value="0,0,6,0"/>
     </Style>
+    <StyleInclude Source="avares://WinProvision.Gui/Features/Unattend/UnattendStyles.axaml"/>
   </UserControl.Styles>
 
   <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="24,16,24,12">
@@ -97,15 +127,16 @@
       <c:StatusBadge Grid.Column="3" Text="{Binding SyncText}" Severity="{Binding SyncTone}" VerticalAlignment="Center"/>
     </Grid>
 
+    <!-- Cada etapa tem a largura do próprio título; sem espaço, as últimas descem para outra linha em vez de se sobrepor. -->
     <ItemsControl Grid.Row="1" ItemsSource="{Binding Steps}" Margin="0,0,0,6">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
-          <UniformGrid Rows="1"/>
+          <WrapPanel/>
         </ItemsPanelTemplate>
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:ProvisioningStep">
-          <Grid ColumnDefinitions="Auto,*">
+          <Grid ColumnDefinitions="Auto,Auto">
             <Button Classes="pv-step" Classes.active="{Binding IsActive}" Classes.done="{Binding IsDone}"
                     Command="{Binding Go}" AutomationProperties.Name="{Binding Title}">
               <StackPanel Orientation="Horizontal" Spacing="6">
@@ -113,7 +144,7 @@
                 <TextBlock Text="{Binding Title}"/>
               </StackPanel>
             </Button>
-            <Border Grid.Column="1" Height="1" Margin="8,0" VerticalAlignment="Center" Opacity="0.4"
+            <Border Grid.Column="1" Width="12" Height="1" Margin="4,0" VerticalAlignment="Center" Opacity="0.4"
                     Background="{DynamicResource SettingsCardBorderBrush}"/>
           </Grid>
         </DataTemplate>
@@ -121,26 +152,33 @@
     </ItemsControl>
 
     <StackPanel Grid.Row="2" Spacing="4" Margin="0,4,0,4">
-      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}"/>
+      <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsBusy}">
+        <ProgressBar IsIndeterminate="True" VerticalAlignment="Center"/>
+        <Button Grid.Column="1" Margin="10,0,0,0" Content="{t:Translate Cancel}" Command="{Binding CancelApplyCommand}"
+                IsVisible="{Binding CanCancelApply}"/>
+      </Grid>
       <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="12" Opacity="0.75"
                  IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
     </StackPanel>
 
     <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Disabled">
-      <Panel Margin="0,0,10,0" IsEnabled="{Binding !IsBusy}">
-        <vm:ProvisioningProfilesView IsVisible="{Binding IsStartStep}"/>
-        <vm:ProvisioningInstallView IsVisible="{Binding IsInstallStep}"/>
-        <vm:ProvisioningAppearanceView IsVisible="{Binding IsPersonalizationStep}"/>
-        <vm:ProvisioningGeneralView IsVisible="{Binding IsSystemStep}"/>
-        <vm:ProvisioningAppsView IsVisible="{Binding IsSoftwareStep}"/>
-        <vm:ProvisioningApplyView IsVisible="{Binding IsApplyStep}"/>
-      </Panel>
+      <ContentControl x:Name="StepHost" Margin="0,0,10,0" IsEnabled="{Binding !IsBusy}"/>
     </ScrollViewer>
 
-    <!-- Rodapé fixo: Voltar à esquerda, Próximo (primário) à direita. -->
+    <!-- Rodapé fixo: Voltar e as ações da etapa à esquerda, Próximo (primário) à direita. -->
     <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto" Margin="0,10,0,0">
-      <Button Content="{t:Translate Back}" Command="{Binding PreviousStepCommand}" IsVisible="{Binding CanGoPrevious}"
-              MinHeight="34" MinWidth="90" HorizontalContentAlignment="Center"/>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="{t:Translate Back}" Command="{Binding PreviousStepCommand}" IsVisible="{Binding CanGoPrevious}"
+                MinHeight="34" MinWidth="90" HorizontalContentAlignment="Center"/>
+        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsInstallStep}">
+          <Button Content="{t:Translate XML preview}" Command="{Binding Unattend.PreviewCommand}" MinHeight="34"/>
+          <Button Content="{t:Translate Import XML}" Command="{Binding Unattend.ImportCommand}" MinHeight="34"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" IsVisible="{Binding IsDiskStep}">
+          <Button Content="{t:Translate pe.cmd preview}" Command="{Binding Unattend.PreviewPeScriptCommand}"
+                  IsVisible="{Binding Unattend.HasPeScript}" MinHeight="34"/>
+        </StackPanel>
+      </StackPanel>
       <Button Grid.Column="2" Classes="accent" Content="{Binding NextLabel}" Command="{Binding NextStepCommand}"
               IsVisible="{Binding CanGoNext}" MinHeight="34" HorizontalContentAlignment="Center"/>
     </Grid>

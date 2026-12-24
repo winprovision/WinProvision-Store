@@ -9,7 +9,9 @@ public sealed record ProcessRunOptions(
     Action<string>? OnStandardOutput = null,
     Action<string>? OnStandardError = null,
     // Redireciona e fecha o stdin logo após iniciar: programas que perguntam "[y/n]" falham na hora em vez de esperar para sempre.
-    bool CloseStandardInput = false);
+    bool CloseStandardInput = false,
+    // Texto enviado ao stdin (UTF-8 sem BOM) e fechado em seguida; evita o limite de 8191 caracteres do cmd.exe.
+    string? StandardInput = null);
 
 public sealed record ProcessRunResult(
     int ExitCode,

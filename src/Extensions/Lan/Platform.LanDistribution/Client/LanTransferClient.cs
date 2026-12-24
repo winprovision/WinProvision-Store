@@ -22,7 +22,10 @@ public sealed class LanTransferClient(HttpClient http)
     /// fingerprint que um peer conhecido anunciou. O LocalSend criptografado exige também o certificado de quem
     /// conecta (<paramref name="clientCertificate"/>).
     /// </summary>
-    public static HttpClient CreateHttpClient(LanPeerRegistry registry, X509Certificate2? clientCertificate = null)
+    public static HttpClient CreateHttpClient(LanPeerRegistry registry, X509Certificate2? clientCertificate = null) =>
+        new(CreateHandler(registry, clientCertificate)) { Timeout = Timeout.InfiniteTimeSpan };
+
+    private static HttpClientHandler CreateHandler(LanPeerRegistry registry, X509Certificate2? clientCertificate)
     {
         var handler = new HttpClientHandler
         {
@@ -31,7 +34,23 @@ public sealed class LanTransferClient(HttpClient http)
         };
         if (clientCertificate is not null)
             handler.ClientCertificates.Add(clientCertificate);
-        return new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        return handler;
+    }
+
+    /// <summary>Igual, com o certificado de <paramref name="identity"/> carregado só na primeira requisição.</summary>
+    public static HttpClient CreateHttpClient(LanPeerRegistry registry, LanNodeIdentity identity) =>
+        new(new OnDemandHandler(() => CreateHandler(registry, identity.Certificate))) { Timeout = Timeout.InfiniteTimeSpan };
+
+    private sealed class OnDemandHandler(Func<HttpMessageHandler> create) : DelegatingHandler
+    {
+        private readonly Lock _gate = new();
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            lock (_gate)
+                InnerHandler ??= create();
+            return base.SendAsync(request, cancellationToken);
+        }
     }
 
     internal static bool IsAnnouncedCertificate(LanPeerRegistry registry, string certificateSha256) =>

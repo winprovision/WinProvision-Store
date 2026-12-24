@@ -4,13 +4,15 @@ namespace WinProvision.Providers.Provisioning.Profile;
 
 /// <summary>Uma execução lida do <c>provisioning.log</c>. <c>Completed</c> indica que o log chegou ao fim dela.</summary>
 public sealed record ProvisioningRun(
-    DateTimeOffset StartedAtUtc, string Profile, bool DryRun, bool Completed, int Failures, TimeSpan Duration, IReadOnlyList<string> Lines);
+    DateTimeOffset StartedAtUtc, string Profile, bool DryRun, bool Completed, int Failures, TimeSpan Duration, IReadOnlyList<string> Lines, int Warnings = 0,
+    bool Cancelled = false);
 
 /// <summary>Reconstrói as execuções (CLI, FirstLogon e GUI gravam no mesmo log), lendo em streaming.</summary>
 public static class ProvisioningHistory
 {
     internal const string Start = "Início";
     internal const string End = "Fim.";
+    internal const string Cancel = "Cancelado pelo usuário.";
     private const string DryRunMark = " (dry-run)";
     private const int MaxLinesPerRun = 500;
 
@@ -49,8 +51,11 @@ public static class ProvisioningHistory
 
                 current.Last = at;
                 current.Completed |= message == End;
+                current.Cancelled |= message == Cancel;
                 if (message.Contains(": Failed - ", StringComparison.Ordinal))
                     current.Failures++;
+                else if (message.Contains(" (aviso) - ", StringComparison.Ordinal))
+                    current.Warnings++;
                 if (current.Lines.Count < MaxLinesPerRun)
                     current.Lines.Add(line);
             }
@@ -68,7 +73,7 @@ public static class ProvisioningHistory
         {
             if (current is null)
                 return;
-            runs.Enqueue(new(current.At, current.Profile, current.DryRun, current.Completed, current.Failures, current.Last - current.At, current.Lines));
+            runs.Enqueue(new(current.At, current.Profile, current.DryRun, current.Completed, current.Failures, current.Last - current.At, current.Lines, current.Warnings, current.Cancelled));
             if (runs.Count > maxRuns)
                 runs.Dequeue();
             current = null;
@@ -82,7 +87,9 @@ public static class ProvisioningHistory
         public bool DryRun { get; } = dryRun;
         public DateTimeOffset Last { get; set; } = at;
         public bool Completed { get; set; }
+        public bool Cancelled { get; set; }
         public int Failures { get; set; }
+        public int Warnings { get; set; }
         public List<string> Lines { get; } = [];
     }
 }

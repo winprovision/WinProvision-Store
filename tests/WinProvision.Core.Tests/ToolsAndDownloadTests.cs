@@ -204,6 +204,18 @@ public sealed class DownloadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DownloadExplainsRateLimit()
+    {
+        using var service = new DownloadService(EmptyTools(), new FakeAria2Runner([]), new StubHttpHandler(HttpStatusCode.TooManyRequests, []));
+
+        var result = await service.DownloadAsync(new DownloadRequest(Source, Dest(), new string('a', 64)));
+
+        Assert.Equal(OperationErrorCode.NetworkUnavailable, result.ErrorCode);
+        Assert.Equal(429, result.NativeExitCode);
+        Assert.Contains("example.invalid", result.Message);
+    }
+
+    [Fact]
     public async Task DownloadRejectsPlainHttpAndMissingHash()
     {
         using var service = new DownloadService(EmptyTools(), new FakeAria2Runner([]), new StubHttpHandler(HttpStatusCode.OK, []));
@@ -249,5 +261,14 @@ public sealed class DownloadServiceTests : IDisposable
         Assert.True(direct.IsSuccess, direct.Message);
         Assert.Single(refused.Invocations);
         Assert.Equal(payload, File.ReadAllBytes(Dest("direto.bin")));
+
+        // Uma única conexão pedida: o aria2c nem é chamado, mesmo num arquivo grande.
+        var unused = new FakeAria2Runner(payload);
+        using var single = new DownloadService(new ToolRegistry(toolsRoot, "win-x64"), unused, new StubHttpHandler(HttpStatusCode.OK, payload));
+
+        var one = await single.DownloadAsync(new DownloadRequest(Source, Dest("unico.bin"), Sha256Hex(payload), payload.Length, SingleConnection: true));
+
+        Assert.True(one.IsSuccess, one.Message);
+        Assert.Empty(unused.Invocations);
     }
 }

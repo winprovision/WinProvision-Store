@@ -34,6 +34,20 @@ public sealed partial class ProvisioningViewModel
 
     public bool HasSelectedRun => SelectedRun is not null;
 
+    public Action? OpenHistory { get; set; }
+
+    public Action? OpenLogs { get; set; }
+
+    public string LatestRunSummary => Runs.Count > 0
+        ? $"{Runs[0].When} · {Runs[0].Title} · {Runs[0].Status}"
+        : Localizer.T("No profile has been applied yet.");
+
+    [RelayCommand]
+    private void OpenHistoryPage() => OpenHistory?.Invoke();
+
+    [RelayCommand]
+    private void OpenLogsPage() => OpenLogs?.Invoke();
+
     public string RunLog => SelectedRun is null ? "" : string.Join(Environment.NewLine, SelectedRun.Lines.Select(Readable));
 
     public bool ShowsAllRuns { get => HistoryFilter == 0; set => Filter(0, value); }
@@ -73,12 +87,13 @@ public sealed partial class ProvisioningViewModel
         Runs.Clear();
         foreach (var run in _runs.Take(10))
         {
-            var clean = run.Completed && run.Failures == 0;
+            var clean = run.Completed && run.Failures + run.Warnings == 0;
             if (HistoryFilter == 1 && !clean || HistoryFilter == 2 && clean)
                 continue;
 
-            var (status, tone) = !run.Completed ? (Localizer.T("Failed"), StatusBadgeSeverity.Error)
-                : run.Failures > 0 ? (Localizer.T("Completed with warnings"), StatusBadgeSeverity.Warning)
+            var (status, tone) = run.Cancelled ? (Localizer.T("Cancelled"), StatusBadgeSeverity.Info)
+                : !run.Completed ? (Localizer.T("Failed"), StatusBadgeSeverity.Error)
+                : run.Failures + run.Warnings > 0 ? (Localizer.T("Completed with warnings"), StatusBadgeSeverity.Warning)
                 : (Localizer.T("Done"), StatusBadgeSeverity.Success);
             var detail = string.Create(CultureInfo.InvariantCulture,
                 $"{run.StartedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm} • {(int)run.Duration.TotalMinutes}m {run.Duration.Seconds:00}s");
@@ -89,6 +104,7 @@ public sealed partial class ProvisioningViewModel
         }
 
         OnPropertyChanged(nameof(IsHistoryEmpty));
+        OnPropertyChanged(nameof(LatestRunSummary));
     }
 
     private static string Readable(string line)

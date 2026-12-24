@@ -1,0 +1,35 @@
+{
+  "schema": 3,
+  "id": "Example.MsixApp",
+  "version": "4.0.1.0",
+  "installers": [
+    {
+      "architecture": "x64",
+      "scope": "user",
+      "locale": "en-US",
+      "type": "msix",
+      "nestedType": null,
+      "nestedFiles": [],
+      "url": "https://example.invalid/example/msixapp/4.0.1.0/msixapp-x64.msix",
+      "sha256": "555566667777888899990000aaaabbbbccccddddeeeeffff1111222233334444",
+      "install": {
+        "installable": true,
+        "reason": null,
+        "silentArgs": null,
+        "customArgs": null,
+        "source": "type-default"
+      },
+      "elevation": "prohibited",
+      "successCodes": [0],
+      "rebootCodes": [],
+      "dependencies": [],
+      "windowsFeatures": [],
+      "minimumOS": "10.0.19041.0",
+      "productCode": null,
+      "upgradeCode": null,
+      "displayName": "Example MSIX App",
+      "displayVersion": "4.0.1.0",
+      "upgradeBehavior": "install"
+    }
+  ]
+}

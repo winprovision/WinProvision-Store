@@ -13,6 +13,7 @@ using WinProvision.Engine.Base.Bundles;
 using WinProvision.Platform.Scheduler;
 using WinProvision.Platform.Settings;
 using WinProvision.Providers.Provisioning.Orchestrator;
+using WinProvision.Providers.WinProvisionCatalog.Catalog;
 using WinProvision.Cli.Runtime;
 using static WinProvision.Cli.Commands.CliContext;
 using WinProvision.Orchestration;
@@ -58,9 +59,104 @@ internal sealed class SystemCommands(CliContext context)
             healthy &= ready;
         }
 
+        var now = (services.Clock ?? TimeProvider.System).GetUtcNow();
+        items.Add(BuildCatalogDoctorItem(services.CatalogStatus?.Invoke(), now));
+
         var code = healthy ? ExitCodes.Success : ExitCodes.Failure;
         return context.Emit(cli, "doctor", code, StatusFor(code), null, items);
     }
+
+    private static CliItem BuildCatalogDoctorItem(CatalogCacheStatus? status, DateTimeOffset now)
+    {
+        if (status is null)
+        {
+            return new CliItem(
+                "catalog",
+                null,
+                "catalog-v3",
+                null,
+                null,
+                null,
+                "unavailable",
+                "estado do catálogo indisponível",
+                new CliCatalogInfo("unavailable", null, null, null, null, null, "n/d", null, 0, 0));
+        }
+
+        string state;
+        string stateLabel;
+        if (!status.HasCachedRoot)
+        {
+            state = "empty";
+            stateLabel = "sem cache";
+        }
+        else if (status.IsSignatureValid)
+        {
+            state = "ready";
+            stateLabel = "válido";
+        }
+        else if (status.CachedRootSequence is null && status.GeneratedUtc is null)
+        {
+            state = "corrupt";
+            stateLabel = "cache corrompido";
+        }
+        else
+        {
+            state = "signature-invalid";
+            stateLabel = "assinatura inválida ou chave ausente";
+        }
+
+        var sequence = status.CachedRootSequence ?? status.AcceptedSequence;
+        var sequenceText = sequence is { } seq
+            ? seq.ToString(CultureInfo.InvariantCulture)
+            : "n/d";
+
+        long? ageSeconds = null;
+        string ageText;
+        if (status.GeneratedUtc is { } generatedUtc)
+        {
+            var elapsed = now - generatedUtc;
+            var seconds = elapsed <= TimeSpan.Zero ? 0L : (long)elapsed.TotalSeconds;
+            ageSeconds = seconds;
+            ageText = FormatCatalogAge(seconds);
+        }
+        else
+        {
+            ageText = "n/d";
+        }
+
+        var detail = status.PackageCount is { } packageCount
+            ? $"{stateLabel} · sequence {sequenceText} · idade {ageText} · {packageCount.ToString(CultureInfo.InvariantCulture)} pacote(s)"
+            : $"{stateLabel} · sequence {sequenceText} · idade {ageText}";
+
+        return new CliItem(
+            "catalog",
+            null,
+            "catalog-v3",
+            null,
+            null,
+            null,
+            state,
+            detail,
+            new CliCatalogInfo(
+                state,
+                sequence,
+                status.AcceptedSequence,
+                status.CachedRootSequence,
+                status.GeneratedUtc,
+                ageSeconds,
+                ageText,
+                status.PackageCount,
+                status.CacheTotalBytes,
+                status.CacheEntryCount));
+    }
+
+    private static string FormatCatalogAge(long totalSeconds) => totalSeconds switch
+    {
+        < 60 => string.Create(CultureInfo.InvariantCulture, $"{totalSeconds} s"),
+        < 3600 => string.Create(CultureInfo.InvariantCulture, $"{totalSeconds / 60} min"),
+        < 86400 => string.Create(CultureInfo.InvariantCulture, $"{totalSeconds / 3600} h"),
+        _ => string.Create(CultureInfo.InvariantCulture, $"{totalSeconds / 86400} d"),
+    };
 
     /// <summary>
     /// Verifies every required tool through <see cref="IToolLocator"/>: binary present, SHA-256 declared and matching.
@@ -187,8 +283,14 @@ internal sealed class SystemCommands(CliContext context)
         using var log = await OpenPhaseLog(phase);
         log?.Log(LogLevel.Info, "apply", $"Início da fase {phase} com o perfil {fullPath}.");
 
+        var consoleProgress = context.ProgressFor(cli);
+        IProgress<OperationProgress>? progress = log is null
+            ? consoleProgress
+            : new PhaseLogProgress(log, consoleProgress);
+
+        using var _ = CliComposition.EnterApplyPhase(phase);
         var result = await services.Provisioning.ApplyAsync(
-            parsed.Value, phase, resumeCommand, implicitPhase || cli.Has("continue-on-error"), context.ProgressFor(cli), ct);
+            parsed.Value, phase, resumeCommand, implicitPhase || cli.Has("continue-on-error"), progress, ct);
         var partial = result.Status == OperationStatus.PartialSuccess;
         log?.Log(!result.IsSuccess ? LogLevel.Error : partial ? LogLevel.Warning : LogLevel.Info, "apply",
             $"Fim da fase {phase}: {StatusName(result.Status)} {result.Message}".TrimEnd());
@@ -496,4 +598,23 @@ internal sealed class SystemCommands(CliContext context)
         "first-logon" => ExecutionPhase.FirstLogon,
         _ => ExecutionPhase.Interactive,
     };
+
+    /// <summary>
+    /// Encaminha progresso de forma síncrona para o console e registra a decisão de roteamento
+    /// (<c>catalog.route</c>) no log da fase antes que o arquivo de log seja fechado.
+    /// </summary>
+    internal sealed class PhaseLogProgress(IStructuredLogger log, IProgress<OperationProgress>? inner)
+        : IProgress<OperationProgress>
+    {
+        public void Report(OperationProgress value)
+        {
+            if (string.Equals(value.Stage, ProfilePackageApplier.CatalogRouteStage, StringComparison.Ordinal)
+                && value.Message is { Length: > 0 } message)
+            {
+                log.Log(LogLevel.Info, ProfilePackageApplier.CatalogRouteStage, message);
+            }
+
+            inner?.Report(value);
+        }
+    }
 }

@@ -2,7 +2,12 @@ using Xunit;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Providers;
+using WinProvision.Core.Storage;
+using WinProvision.Gui.Features.Installed;
+using WinProvision.Gui.Features.Updates;
+using WinProvision.Gui.Shared.Models;
 using WinProvision.Orchestration;
+using WinProvision.Platform.Icons;
 
 namespace WinProvision.Gui.Tests;
 
@@ -39,6 +44,60 @@ public sealed class OperationQueueTests
         var results = await Task.WhenAll(tasks);
         Assert.Equal(OperationStatus.Cancelled, results[1].Status);
         Assert.Equal(3, provider.Started.Count);
+    }
+
+    [Fact]
+    public async Task A_selection_enters_the_queue_at_once_and_marks_only_what_is_running()
+    {
+        var provider = new GatedProvider();
+        var registry = new ProviderRegistry();
+        registry.Register("fake", () => provider);
+        using var orchestrator = new MultiProviderOrchestrator(registry) { MaxParallelOperations = 2 };
+        var runs = new List<OperationRun>();
+        orchestrator.OperationStarted += runs.Add;
+        var service = new UpdatesPackagesService(orchestrator,
+            new IgnoredUpdatesStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))), new BoundedIconCache(Path.GetTempPath()));
+        var rows = new[] { "a", "b", "c" }.Select(id => new PackageRow(new PackageIdentity("fake", id), id, "1.0", "2.0")).ToList();
+
+        var batch = service.UpgradeAsync(rows, CancellationToken.None);
+        Assert.Equal(3, runs.Count);
+        await provider.WaitForAsync(2);
+        Assert.Equal(["a", "b"], provider.Started.Order());
+        Assert.Equal(PackageRowState.Queued, rows[2].State);
+
+        runs[2].Cancel();
+        provider.Finish("b");
+        provider.Finish("a");
+        var outcomes = await batch;
+
+        Assert.Equal(["a", "b", "c"], outcomes.Select(outcome => outcome.Package.Id));
+        Assert.Equal(OperationStatus.Cancelled, outcomes[2].Result.Status);
+        Assert.All(outcomes, outcome => Assert.False(outcome.IsFailure));
+        Assert.All(rows, row => Assert.Equal(PackageRowState.Idle, row.State));
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    public async Task The_installed_list_reloads_once_when_the_last_operation_ends(bool pageReloadsItself, int expected)
+    {
+        var provider = new GatedProvider();
+        var registry = new ProviderRegistry();
+        registry.Register("fake", () => provider);
+        using var orchestrator = new MultiProviderOrchestrator(registry) { MaxParallelOperations = 2 };
+        var reloads = 0;
+        orchestrator.OperationStarted += new InstalledListRefresher(() => reloads++, () => pageReloadsItself).Track;
+
+        var first = orchestrator.UpgradeAsync(new InstallRequest(new PackageIdentity("fake", "a")));
+        var second = orchestrator.InstallAsync(new InstallRequest(new PackageIdentity("fake", "b")));
+        await provider.WaitForAsync(2);
+        provider.Finish("a");
+        await first;
+        Assert.Equal(0, reloads);
+        provider.Finish("b");
+        await second;
+
+        Assert.Equal(expected, reloads);
     }
 
     private sealed class GatedProvider : IPackageProvider
@@ -94,7 +153,7 @@ public sealed class OperationQueueTests
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<OperationResult> UpgradeAsync(InstallRequest request, IProgress<OperationProgress>? progress = null,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            CancellationToken cancellationToken = default) => InstallAsync(request, progress, cancellationToken);
 
         public Task<OperationResult> UninstallAsync(UninstallRequest request, IProgress<OperationProgress>? progress = null,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();

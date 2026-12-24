@@ -83,35 +83,7 @@
             <Setter Property="Background" Value="#A4262C"/>
         </Style>
 
-        <!-- Painel de operações e cartões (cores semânticas do tema). -->
-        <Style Selector="Border.operations-panel-border">
-            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
-        </Style>
-        <Style Selector="Border.operation-card">
-            <Setter Property="Background" Value="{DynamicResource OperationNeutralBackgroundBrush}"/>
-        </Style>
-        <Style Selector="Border.operation-card.failed">
-            <Setter Property="Background" Value="{DynamicResource StatusErrorBackground}"/>
-        </Style>
-        <Style Selector="Border.operation-card.running">
-            <Setter Property="Background" Value="{DynamicResource OperationAttentionBackgroundBrush}"/>
-        </Style>
-        <Style Selector="ProgressBar.operation-progress">
-            <Setter Property="Foreground" Value="{DynamicResource OperationNeutralForegroundBrush}"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="MinHeight" Value="0"/>
-            <Setter Property="MinWidth" Value="0"/>
-        </Style>
-        <Style Selector="ProgressBar.operation-progress.running">
-            <Setter Property="Foreground" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
-        </Style>
-        <Style Selector="ProgressBar.operation-progress.succeeded">
-            <Setter Property="Foreground" Value="#0F7B0F"/>
-        </Style>
-        <Style Selector="ProgressBar.operation-progress.failed">
-            <Setter Property="Foreground" Value="#C42B1C"/>
-        </Style>
+        <StyleInclude Source="avares://WinProvision.Gui/Shared/Styles/Styles.Operations.axaml"/>
     </Window.Styles>
 
     <Panel>
@@ -291,6 +263,15 @@
                                                   Command="{Binding ClearSuccessfulOperationsCommand}"/>
                                         <MenuItem Header="{t:Translate Clear finished}"
                                                   Command="{Binding ClearFinishedOperationsCommand}"/>
+                                        <Separator/>
+                                        <MenuItem Header="{t:Translate Shutdown when finished}"
+                                                  ToggleType="CheckBox"
+                                                  IsChecked="{Binding ShutdownWhenFinishedArmed, Mode=OneWay}"
+                                                  Command="{Binding ToggleShutdownWhenFinishedCommand}"/>
+                                        <MenuItem Header="{t:Translate Restart when finished}"
+                                                  ToggleType="CheckBox"
+                                                  IsChecked="{Binding RestartWhenFinishedArmed, Mode=OneWay}"
+                                                  Command="{Binding ToggleRestartWhenFinishedCommand}"/>
                                     </MenuFlyout>
                                 </Button.Flyout>
                             </Button>

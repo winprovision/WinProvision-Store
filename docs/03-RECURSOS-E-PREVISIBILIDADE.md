@@ -13,6 +13,8 @@ O aplicativo deve ser notavelmente mais leve que o legado e manter comportamento
 | **SSD (Escrita/I/O)** | Mínima (apenas payload + log rotacionado) | **Zero escrita em idle** | Cache com TTL explícito, logs com teto de tamanho, limpeza garantida de temporários. |
 | **Startup Time** | **< 30 ms** (`winprovision --version` / `help`) | N/A | `PublishAot=true`, inicialização lazy somente do provider requisitado. |
 
+Exceção: `winprovision doctor` tem teto de **35 MB**, porque consulta todos os motores e confere o hash das ferramentas.
+
 ---
 
 ## 2. Regras Práticas no Código para Economia de RAM e CPU

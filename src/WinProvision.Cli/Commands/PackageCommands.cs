@@ -1,3 +1,4 @@
+using WinProvision.Platform.Leftovers;
 using System.Globalization;
 using WinProvision.Cli.Output;
 using WinProvision.Cli.Parsing;
@@ -8,6 +9,7 @@ using WinProvision.Cli.Runtime;
 using static WinProvision.Cli.Commands.CliContext;
 using WinProvision.Orchestration;
 using static WinProvision.Cli.Runtime.CliRunner;
+using WinProvision.Providers.MicrosoftStore.Interop;
 
 namespace WinProvision.Cli.Commands;
 
@@ -65,16 +67,33 @@ internal sealed class PackageCommands(CliContext context)
         return context.Emit(cli, "show", code, StatusFor(code), message, items, FailuresOf(result));
     }
 
-    /// <summary>Consulta o ID exato no provedor; nulo quando ele não existe ou o provedor não tem essa consulta.</summary>
+    /// <summary>
+    /// Consulta o ID exato no provedor; nulo quando ele não existe ou o provedor não tem essa consulta. Sem fonte
+    /// informada, procura no WinGet e, se o ID tiver o formato da Microsoft Store, também nela.
+    /// </summary>
     private async Task<CliItem?> FindByIdAsync(CliArguments cli, string id, CancellationToken ct)
     {
-        var providerId = ProviderIdFor(cli.Value("source")) ?? ProviderIds.WinGet;
+        if (ProviderIdFor(cli.Value("source")) is { } chosen)
+            return await FindByIdAsync(chosen, id, ct);
+
+        return await FindByIdAsync(ProviderIds.WinGet, id, ct)
+            ?? (StoreIdentity.IsProductId(id) ? await FindByIdAsync(ProviderIds.MicrosoftStore, id, ct) : null);
+    }
+
+    private async Task<CliItem?> FindByIdAsync(string providerId, string id, CancellationToken ct)
+    {
         if (services.Registry.Resolve(providerId).Value is not IPackageDetailsProvider details)
             return null;
 
         var identity = new PackageIdentity(providerId, id);
         var versions = await details.ListVersionsAsync(identity, ct);
-        return versions.Value is [var latest, ..] ? PackageItem(identity, id, latest, null) : null;
+        if (versions.Value is [var latest, ..])
+            return PackageItem(identity, id, latest, null);
+
+        // A Store não lista versões e a busca dela não aceita o ID do produto: só os detalhes dizem se ele existe.
+        return versions.Value is not null && (await details.GetDetailsAsync(identity, ct)).Value is { } found
+            ? PackageItem(found.Identity, found.Name, found.Version, null)
+            : null;
     }
 
     /// <summary>Lists every version the provider offers for one package (<c>show --versions</c>), in the order the provider reports them.</summary>
@@ -121,17 +140,36 @@ internal sealed class PackageCommands(CliContext context)
 
     public async Task<int> UpdatesAsync(CliArguments cli, CancellationToken ct)
     {
+        var includeSuppressed = cli.Has("include-suppressed");
         var result = await context.QueryAsync<InstalledPackage>(
             cli.Value("source"),
-            orchestrator => orchestrator.GetUpgradesAsync(includeUnknown: cli.Has("include-unknown"), cancellationToken: ct),
+            orchestrator => orchestrator.GetUpgradesAsync(
+                includeUnknown: cli.Has("include-unknown"),
+                cancellationToken: ct,
+                includeSuppressed: true),
             (provider, token) => provider.GetUpgradesAsync(cli.Has("include-unknown"), token),
             ct);
 
-        var items = result.Items
+        var stuck = services.Packages.StuckUpgrades;
+        var suppressedCount = stuck is null
+            ? 0
+            : result.Items.Count(package => stuck.IsSuppressed(package.Identity, package.InstalledVersion, package.AvailableVersion));
+
+        var visible = includeSuppressed || stuck is null
+            ? result.Items
+            : result.Items
+                .Where(package => !stuck.IsSuppressed(package.Identity, package.InstalledVersion, package.AvailableVersion))
+                .ToList();
+
+        var items = visible
             .Select(package => PackageItem(package.Identity, package.Name, package.InstalledVersion, package.AvailableVersion))
             .ToList();
 
-        var message = items.Count == 0 ? "Nenhuma atualização disponível." : null;
+        var message = items.Count == 0
+            ? suppressedCount > 0
+                ? $"Nenhuma atualização disponível ({suppressedCount} suprimida(s) após repetições sem avanço de versão; use --include-suppressed para exibir)."
+                : "Nenhuma atualização disponível."
+            : null;
         return context.Emit(cli, "updates", ExitCodes.Success, StatusFor(ExitCodes.Success), message, items, FailuresOf(result));
     }
 
@@ -194,8 +232,53 @@ internal sealed class PackageCommands(CliContext context)
         var id = cli.Positional(0)!;
         var providerId = ProviderIdFor(cli.Value("source")) ?? ProviderIds.WinGet;
         var request = new UninstallRequest(new PackageIdentity(providerId, id), ParseScope(cli.Value("scope")), Silent: true);
+        var mode = cli.Value("leftovers");
+        var snapshot = mode is null ? null : await CaptureLeftoversAsync(cli, id, providerId, ct);
         var result = await services.Packages.UninstallAsync(request, context.ProgressFor(cli), ct);
-        return context.EmitOperation(cli, "uninstall", $"{id} ({providerId})", result);
+        if (mode is null || !result.IsSuccess)
+            return context.EmitOperation(cli, "uninstall", $"{id} ({providerId})", result);
+
+        var items = new List<CliItem>();
+        var message = $"uninstall concluído: {id} ({providerId}).";
+        if (snapshot is null)
+        {
+            message += " Não foi possível identificar as sobras deste pacote.";
+        }
+        else
+        {
+            var leftovers = await services.Leftovers!.ScanAsync(snapshot, ct);
+            // "remove" só apaga o que é provadamente do pacote; sugestões nunca saem pela CLI.
+            var removals = mode == "remove"
+                ? await services.Leftovers.RemoveAsync(snapshot, leftovers.Where(item => item.Certain).ToList(), ct)
+                : [];
+            foreach (var item in leftovers)
+            {
+                var removal = removals.FirstOrDefault(done => done.Item == item);
+                var status = removal is null ? item.Certain ? "leftover" : "suggestion" : removal.Removed ? "removed" : "failed";
+                items.Add(new CliItem("leftover", providerId, item.Target, item.Kind.ToString(), null, null, status,
+                    removal?.Error ?? item.Reason));
+            }
+
+            message += leftovers.Count == 0 ? " Nenhuma sobra encontrada." : $" Sobras: {leftovers.Count}.";
+        }
+
+        var code = ExitCodes.From(result);
+        return context.Emit(cli, "uninstall", code, StatusFor(code), message, items);
+    }
+
+    // O nome e a versão vêm da lista de instalados, antes de desinstalar.
+    private async Task<LeftoverSnapshot?> CaptureLeftoversAsync(CliArguments cli, string id, string providerId, CancellationToken ct)
+    {
+        if (services.Leftovers is null)
+            return null;
+
+        var installed = await context.QueryAsync<InstalledPackage>(
+            providerId,
+            orchestrator => orchestrator.GetInstalledAsync(cancellationToken: ct),
+            (provider, token) => provider.GetInstalledAsync(token),
+            ct);
+        var package = installed.Items.FirstOrDefault(item => Same(item.Identity.PackageId, id));
+        return package is null ? null : await services.Leftovers.CaptureAsync(package.Name, package.InstalledVersion, ct);
     }
 
     private static int LimitOf(CliArguments cli) =>

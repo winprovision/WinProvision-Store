@@ -1,6 +1,12 @@
+using WinProvision.Platform.Leftovers;
+using WinProvision.Providers.WinGet.ComCatalog;
+using WinProvision.Providers.WinGet.ComInstaller;
+using WinProvision.Providers.WinGet.Interop.Com;
+using WinProvision.Contracts.Execution;
 using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Auth;
 using WinProvision.Contracts.Gist;
+using WinProvision.Contracts.Health;
 using WinProvision.Contracts.Diagnostics;
 using WinProvision.Contracts.Extensions;
 using WinProvision.Extensions.AgentSkills;
@@ -34,6 +40,7 @@ using WinProvision.Contracts.Updates;
 using WinProvision.Platform.Notifications;
 using WinProvision.Platform.Scheduler;
 using WinProvision.Platform.InstallOptions;
+using WinProvision.Platform.ManagerHealth;
 using WinProvision.Platform.Settings;
 using WinProvision.Providers.Chocolatey.Bootstrap;
 using WinProvision.Providers.Chocolatey.Catalog;
@@ -41,6 +48,10 @@ using WinProvision.Providers.Chocolatey.Interop;
 using WinProvision.Providers.Chocolatey.Inventory;
 using WinProvision.Providers.Chocolatey.Installer;
 using WinProvision.Providers.Chocolatey.Orchestrator;
+using WinProvision.Providers.InstallerPackages.Catalog;
+using WinProvision.Providers.InstallerPackages.Installer;
+using WinProvision.Providers.InstallerPackages.Inventory;
+using WinProvision.Providers.InstallerPackages.Orchestrator;
 using WinProvision.Providers.MicrosoftStore.Bootstrap;
 using WinProvision.Providers.MicrosoftStore.Catalog;
 using WinProvision.Providers.MicrosoftStore.Installer;
@@ -108,7 +119,9 @@ public sealed record GuiServices(
     ProvisioningRunner ProfileRunner,
     IProfileGitHubClient ProfileGitHub,
     ICloudSyncService CloudSync,
-    string ProfilesDirectory);
+    string ProfilesDirectory,
+    IManagerHealthService ManagerHealth,
+    ILeftoverService? Leftovers = null);
 
 /// <summary>
 /// Raiz de composição da GUI. Espelha <c>CliComposition</c>: cada motor é criado sob demanda (<see cref="Lazy{T}"/>), e o
@@ -117,7 +130,7 @@ public sealed record GuiServices(
 public static class GuiComposition
 {
     public static GuiServices Create(string appDirectory, Func<bool>? preferPinget = null, Func<bool>? isAppOnScreen = null,
-        Func<PackageBundle, PackageBundle>? decorateBackup = null)
+        Func<PackageBundle, PackageBundle>? decorateBackup = null, Func<bool>? preferCom = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(appDirectory);
 
@@ -144,6 +157,16 @@ public static class GuiComposition
         // WinGet
         var winGetFiles = new SystemWinGetFileProbe();
         var winGetClient = new WinGetClient(logHub.Manager(LogSources.WinGet, processRunner), tools, winGetFiles);
+        // Opções salvas por pacote e por gerenciador, as mesmas na interface e na CLI.
+        var optionsStore = new JsonInstallOptionsStore(
+            () => Path.Combine(userData, "install-options.json"),
+            () => Path.Combine(userData, "managers.json"));
+        // API COM do WinGet (BLOCO-383/385): primeira tentativa; a CLI fica de reserva.
+        bool IsElevated() => environment.GetCurrent().Privilege != PrivilegeLevel.StandardUser;
+        var comFactory = new WinGetComFactory(tools, IsElevated);
+        var comInstaller = new WinGetComInstaller(new WinGetComEngine(comFactory), elevation,
+            logHub.Manager(LogSources.WinGet, processRunner), IsElevated,
+            () => Path.Combine(appDirectory, "winprovision.exe") is var worker && File.Exists(worker) ? worker : null);
         var winGet = new Lazy<WinGetOrchestrator>(() => new WinGetOrchestrator(
             winGetClient,
             new WinGetBootstrap(
@@ -159,7 +182,7 @@ public static class GuiComposition
             new WinGetCatalog(winGetClient),
             new WinGetInventory(winGetClient, new ArpRegistryReader()),
             new WinGetInstaller(winGetClient, elevation: elevation),
-            environment) { PreferPinget = preferPinget, CustomExecutable = ct => managerPaths.GetCustomPathAsync("winget", ct), DownloadPolicy = new SettingsInstallerDownloadPolicy(settings) });
+            environment) { ComCatalog = new WinGetComCatalog(comFactory), ComInstaller = comInstaller, PreferCom = preferCom, KeepDownloadedManifest = () => optionsStore.LoadBehavior(ProviderIds.WinGet).DownloadFullManifest, PreferPinget = preferPinget, CustomExecutable = ct => managerPaths.GetCustomPathAsync("winget", ct), DownloadPolicy = new SettingsInstallerDownloadPolicy(settings) });
 
         // Microsoft Store
         var storeFiles = new SystemStoreFileProbe();
@@ -213,20 +236,29 @@ public static class GuiComposition
             new PowerShell7Inventory(pwshHost, gallery),
             new PowerShell7Installer(pwshHost, elevation)));
 
+        // Installer packages: feeds cadastrados pelo usuário, os mesmos na interface e na CLI.
+        var installerData = Path.Combine(userData, "installer-packages");
+        var installerPackages = new Lazy<InstallerPackagesOrchestrator>(() => new InstallerPackagesOrchestrator(
+            new FeedSourceStore(Path.Combine(installerData, "sources.json")),
+            new FeedReader(new HttpClient { Timeout = Timeout.InfiniteTimeSpan }, Path.Combine(installerData, "cache")),
+            new InstalledFeedPackages(new InstallReceipts(Path.Combine(installerData, "receipts.json"))),
+            new FeedPackageInstaller(logHub.Manager(LogSources.InstallerPackages, processRunner), elevation, downloads)));
+
         var registry = new ProviderRegistry();
         registry.Register(ProviderIds.WinGet, () => winGet.Value);
         registry.Register(ProviderIds.MicrosoftStore, () => store.Value);
         registry.Register(ProviderIds.Chocolatey, () => chocolatey.Value);
         registry.Register(ProviderIds.WindowsPowerShell, () => windowsPowerShell.Value);
         registry.Register(ProviderIds.PowerShell7, () => powerShell7.Value);
+        registry.Register(ProviderIds.InstallerPackages, () => installerPackages.Value);
 
         var packages = new MultiProviderOrchestrator(
             registry, new OperationHistory(filePath: Path.Combine(userData, "operation-history.json")));
+        var managerHealth = new ManagerHealthStore(Path.Combine(userData, "manager-health.json"));
+        packages.Health = managerHealth;
         // Opções de instalação: salvas por pacote, aplicadas a toda operação (interface, CLI e tarefas agendadas).
         packages.InstallOptions = new InstallOptionsPipeline(
-            new JsonInstallOptionsStore(
-                () => Path.Combine(userData, "install-options.json"),
-                () => Path.Combine(userData, "managers.json")),
+            optionsStore,
             processRunner,
             async token => (await settings.LoadAsync(token).ConfigureAwait(false)).Value?.InstallOptions ?? new InstallOptionsSettings());
 
@@ -244,8 +276,13 @@ public static class GuiComposition
             checkNetwork: _ => Task.FromResult(System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable()));
         // Sem escopo: o pacote do ODT não declara um, e "--scope machine" não acha instalador.
         var odt = new OdtProvisioner(
-            (progress, ct) => packageApplier.InstallAsync(
-                new PackageApplyItem("winget", OdtProvisioner.PackageId, null, PackageScope.Default), progress, ct),
+            (progress, ct) =>
+            {
+                // Também é usado fora de um perfil: uma falha de rede anterior não pode valer aqui.
+                packageApplier.BeginRun();
+                return packageApplier.InstallAsync(
+                    new PackageApplyItem("winget", OdtProvisioner.PackageId, null, PackageScope.Default), progress, ct);
+            },
             toolsRoot,
             official: new OdtOfficialDownload(processRunner, elevation));
         var officeInstaller = new OfficeInstaller(downloads, processRunner, elevation: elevation, provisioner: odt);
@@ -263,7 +300,7 @@ public static class GuiComposition
         var lanIdentity = LanNodeIdentity.CreateSecure(Environment.MachineName, "WinProvision",
             Path.Combine(userData, "lan", "identity.bin"), new DpapiDataProtector());
         var lanRegistry = new LanPeerRegistry(TimeSpan.FromMinutes(2));
-        var lanClient = new LanTransferClient(LanTransferClient.CreateHttpClient(lanRegistry, lanIdentity.Certificate));
+        var lanClient = new LanTransferClient(LanTransferClient.CreateHttpClient(lanRegistry, lanIdentity));
         var lan = new LanDistributionService(lanIdentity, lanRegistry, lanClient, Path.Combine(userData, "lan"));
 
         // Configurações (BLOCO-36): mesmas preferências e segredos da CLI, lidos de %LOCALAPPDATA%\WinProvision.
@@ -377,10 +414,15 @@ public static class GuiComposition
                 new TerminalSettingsApplier(),
                 new AdvancedFeaturesApplier(registryService, processRunner, elevation),
                 desktop: desktop,
-                office: new ProfileOfficeApplier(officeInstaller)),
+                office: new ProfileOfficeApplier(officeInstaller),
+                checkpoints: ProvisioningCheckpointStore.Default,
+                machine: new MachineSettingsApplier(registryService, processRunner, elevation),
+                cleanup: new TempCleanupApplier()),
             new GitHubProfileClient(backupHttp, gitHubAuth),
             cloudSync,
-            profilesDirectory);
+            profilesDirectory,
+            Leftovers: new LeftoverService(processRunner, elevation, Path.Combine(userData, "Backup", "Leftovers")),
+            ManagerHealth: managerHealth);
     }
 
     /// <summary>"Executar agora": a tarefa roda no processo da CLI, o mesmo que o agendador dispara.</summary>

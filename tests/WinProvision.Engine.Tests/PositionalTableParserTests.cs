@@ -43,6 +43,26 @@ public sealed class PositionalTableParserTests
     }
 
     [Fact]
+    public void RowThatFillsEveryColumnIsKeptAndProseIsNot()
+    {
+        // Saída real do "winget upgrade": a primeira linha tem a maior célula de cada coluna.
+        const string output = """
+            Nome                                          ID                              Versão            Disponível      Origem
+            ----------------------------------------------------------------------------------------------------------------------
+            Microsoft .NET Framework 4.8.1 Targeting Pack Microsoft.WindowsSDK.10.0.28000 < 10.0.28000.1721 10.0.28000.3231 winget
+            Microsoft .NET SDK 10.0.404 (x64)             Microsoft.DotNet.SDK.10         10.0.404          10.0.405        winget
+            2 atualizações disponíveis.
+            1 pacotes têm números de versão que não podem ser determinados. Use --include-unknown para ver todos os resultados.
+            """;
+
+        var table = PositionalTableParser.Parse(output);
+
+        Assert.Equal(2, table.Rows.Count);
+        Assert.Equal(["Microsoft .NET Framework 4.8.1 Targeting Pack", "Microsoft.WindowsSDK.10.0.28000",
+            "< 10.0.28000.1721", "10.0.28000.3231", "winget"], table.Rows[0]);
+    }
+
+    [Fact]
     public void TextWithoutSeparatorYieldsNoTable()
     {
         var table = PositionalTableParser.Parse("No installed package found matching input criteria.");

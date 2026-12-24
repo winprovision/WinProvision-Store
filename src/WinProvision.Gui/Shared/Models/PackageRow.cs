@@ -43,8 +43,19 @@ public sealed class PackageRow
         Name = string.IsNullOrWhiteSpace(name) ? identity.PackageId : name;
         Version = version ?? "";
         NewVersion = string.IsNullOrWhiteSpace(newVersion) ? null : newVersion;
-        Source = new PackageSourceLabel(identity.ProviderId, identity.Source ?? identity.ProviderId);
+        Source = IsLocalWindowsIdentity(identity)
+            ? new PackageSourceLabel(ProviderIcons.Windows, ProviderIcons.Windows)
+            : new PackageSourceLabel(identity.ProviderId, identity.Source ?? identity.ProviderId);
     }
+
+    /// <summary>
+    /// Identifica programas locais/máquina listados pelo <c>winget list</c> sem ID válido de catálogo
+    /// (ex.: <c>ARP\Machine\X64\...</c> ou <c>MSIX\...</c>), exibidos com a fonte "Windows".
+    /// </summary>
+    public static bool IsLocalWindowsIdentity(PackageIdentity identity) =>
+        identity.ProviderId == WinProvision.Orchestration.ProviderIds.WinGet
+        && (identity.PackageId.StartsWith("ARP\\", StringComparison.OrdinalIgnoreCase)
+            || identity.PackageId.StartsWith("MSIX\\", StringComparison.OrdinalIgnoreCase));
 
     public PackageIdentity Identity { get; }
 
@@ -123,7 +134,7 @@ public sealed class PackageRow
     public event EventHandler? ReleaseDateChanged;
 
     /// <summary>Texto da coluna "Data de lançamento"; vazio quando o provedor não informa.</summary>
-    public string ReleaseDateText => _releaseDate?.ToLocalTime().ToString("d", System.Globalization.CultureInfo.CurrentCulture) ?? "";
+    public string ReleaseDateText => _releaseDate?.ToLocalTime().ToString("d", InterfaceCulture.Current) ?? "";
 
     /// <summary>Chave de ordenação textual (ticks com largura fixa); linhas sem data ficam primeiro.</summary>
     public string ReleaseDateSortKey => _releaseDate is { } date ? date.UtcTicks.ToString("D20", System.Globalization.CultureInfo.InvariantCulture) : "";
@@ -151,6 +162,73 @@ public sealed class PackageRow
 
     /// <summary>A verificação de host já rodou para esta linha (com ou sem mudança).</summary>
     public bool InstallerHostChecked { get; set; }
+
+    private string? _installerHost;
+
+    /// <summary>Host do instalador (ex.: <c>github.com</c>), carregado sob demanda quando a coluna está visível.</summary>
+    public string? InstallerHost
+    {
+        get => _installerHost;
+        set
+        {
+            if (_installerHost == value)
+                return;
+
+            _installerHost = value;
+            InstallerHostChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public event EventHandler? InstallerHostChanged;
+
+    private long? _downloadSizeBytes;
+
+    /// <summary>Tamanho do instalador em bytes (via HEAD <c>Content-Length</c>), carregado sob demanda.</summary>
+    public long? DownloadSizeBytes
+    {
+        get => _downloadSizeBytes;
+        set
+        {
+            if (_downloadSizeBytes == value)
+                return;
+
+            _downloadSizeBytes = value;
+            DownloadSizeChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public event EventHandler? DownloadSizeChanged;
+
+    /// <summary>Indica que a tentativa de enriquecer metadados (host/tamanho) já foi concluída para esta linha.</summary>
+    public bool MetadataLoaded { get; set; }
+
+    /// <summary>Formata um tamanho em bytes na cultura atual (<c>B</c>, <c>KB</c>, <c>MB</c>, <c>GB</c>); vazio quando nulo ou &lt;= 0.</summary>
+    public static string FormatBytes(long? bytes)
+    {
+        if (bytes is not { } value || value <= 0)
+            return "";
+
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        const double Kb = 1024d;
+        const double Mb = 1024d * 1024d;
+        const double Gb = 1024d * 1024d * 1024d;
+
+        if (value < Kb)
+            return $"{value.ToString(culture)} B";
+        if (value < Mb)
+            return $"{(value / Kb).ToString("0.#", culture)} KB";
+        if (value < Gb)
+            return $"{(value / Mb).ToString("0.#", culture)} MB";
+        return $"{(value / Gb).ToString("0.##", culture)} GB";
+    }
+
+    /// <summary>Texto da coluna "Tamanho do download"; vazio quando desconhecido.</summary>
+    public string DownloadSizeText => FormatBytes(_downloadSizeBytes);
+
+    /// <summary>Chave de ordenação textual (bytes com largura fixa); linhas sem tamanho ficam primeiro.</summary>
+    public string DownloadSizeSortKey => _downloadSizeBytes is > 0
+        ? _downloadSizeBytes.Value.ToString("D20", System.Globalization.CultureInfo.InvariantCulture)
+        : "";
 
     public string AutomationName => $"{Name}, {Id}, {VersionDisplay}";
 
@@ -191,8 +269,16 @@ public sealed partial class PackageWrapper : ObservableObject
             OnPropertyChanged(nameof(InstallerHostChanged));
             OnPropertyChanged(nameof(InstallerHostChangeTooltip));
             OnPropertyChanged(nameof(ShowsNewVersionIcon));
+            OnPropertyChanged(nameof(ShowsInstallerHostIcon));
             OnPropertyChanged(nameof(InstallerHostAutomationName));
         };
+        Package.InstallerHostChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(InstallerHostText));
+            OnPropertyChanged(nameof(ShowsInstallerHostIcon));
+            OnPropertyChanged(nameof(InstallerHostTooltip));
+        };
+        Package.DownloadSizeChanged += (_, _) => OnPropertyChanged(nameof(DownloadSizeText));
     }
 
     public PackageRow Package { get; }
@@ -234,15 +320,17 @@ public sealed partial class PackageWrapper : ObservableObject
 
     public bool InstallerHostChanged => Package.InstallerHostChange is not null;
 
-    public string InstallerHostText => "";
+    public bool ShowsInstallerHostIcon => InstallerHostText.Length > 0 && !InstallerHostChanged;
 
-    public string InstallerHostTooltip => "";
+    public string InstallerHostText => Package.InstallerHost ?? "";
+
+    public string InstallerHostTooltip => Package.InstallerHost ?? "";
 
     public string InstallerHostChangeTooltip => Package.InstallerHostChange?.Describe() ?? "";
 
     public string InstallerHostAutomationName => InstallerHostChanged ? Localizer.T("Installer address changed") : "";
 
-    public string DownloadSizeText => "";
+    public string DownloadSizeText => Package.DownloadSizeText;
 
     public string ReleaseDateText => Package.ReleaseDateText;
 

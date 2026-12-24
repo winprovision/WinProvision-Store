@@ -10,7 +10,6 @@ namespace WinProvision.Core.Elevation;
 public sealed class TokenSwitchFallbackProcessRunner(IProcessRunner inner) : IProcessRunner
 {
     private const string DenialMarker = "Setting token failed";
-    private const int ElevatorErrorExitCode = 999;
 
     private readonly IProcessRunner _inner = inner ?? throw new ArgumentNullException(nameof(inner));
     private volatile bool _denied;
@@ -26,7 +25,7 @@ public sealed class TokenSwitchFallbackProcessRunner(IProcessRunner inner) : IPr
             return await _inner.RunAsync(piped, cancellationToken).ConfigureAwait(false);
 
         var result = await _inner.RunAsync(options, cancellationToken).ConfigureAwait(false);
-        if (result.ExitCode != ElevatorErrorExitCode || !IsDenial(result))
+        if (result.ExitCode != ElevatorCommandLine.ErrorExitCode || !IsDenial(result))
             return result;
 
         _denied = true;

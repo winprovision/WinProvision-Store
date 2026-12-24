@@ -1,5 +1,6 @@
 using System.Text;
 using WinProvision.Cli.Runtime;
+using WinProvision.Providers.WinGet.ComInstaller;
 
 try
 {
@@ -9,6 +10,9 @@ catch (IOException)
 {
     // Console sem suporte a troca de codificação (ex.: redirecionado em alguns hosts). Segue com a padrão.
 }
+
+if (args.Length > 0 && args[0] == ElevatedComProtocol.Command)
+    return await CliComposition.RunWinGetComWorkerAsync(AppContext.BaseDirectory, args[1..], Console.Out);
 
 using var cancellation = new CancellationTokenSource();
 var interrupts = new CancelKeyHandler(cancellation, Console.Error, Environment.Exit);

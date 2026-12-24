@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
+using WinProvision.Core.Concurrency;
 using WinProvision.Engine.Base.Parsing;
 using WinProvision.Providers.WinGet.Interop;
 
@@ -16,7 +17,21 @@ public sealed class WinGetCatalog
     public const string ProviderId = "winget";
     public const int MaxSearchLimit = 1000;
 
+    private const int MaxCachedVersions = 256;
+    private static readonly TimeSpan VersionLifetime = TimeSpan.FromHours(6);
+
     private readonly WinGetClient _client;
+
+    // O manifesto de uma versão não muda: as verificações da página Atualizações repetem as mesmas consultas.
+    private readonly Lock _versionsLock = new();
+    private readonly Dictionary<(string Id, string Version), CachedVersion> _versions = [];
+
+    private sealed class CachedVersion
+    {
+        public RunningQuery<OperationResult<PackageDetails>> Query { get; } = new(VersionLifetime);
+        public PackageDetails? Details { get; set; }
+        public long ExpiresAt { get; set; }
+    }
 
     public WinGetCatalog(WinGetClient client)
     {
@@ -56,7 +71,10 @@ public sealed class WinGetCatalog
     public async Task<OperationResult<PackageDetails>> ShowAsync(string packageId, CancellationToken cancellationToken = default) =>
         await ShowAsync(packageId, null, cancellationToken).ConfigureAwait(false);
 
-    /// <summary>Full metadata for one version of a package; a null <paramref name="version"/> shows the latest.</summary>
+    /// <summary>
+    /// Full metadata for one version of a package; a null <paramref name="version"/> shows the latest and always asks
+    /// WinGet. Successful answers for a given version are reused, and equal queries in progress share one process.
+    /// </summary>
     public async Task<OperationResult<PackageDetails>> ShowAsync(string packageId, string? version, CancellationToken cancellationToken = default)
     {
         var id = packageId?.Trim() ?? string.Empty;
@@ -67,6 +85,46 @@ public sealed class WinGetCatalog
         if (wanted is { Length: > 0 } && !IsValidArgument(wanted))
             return Invalid<PackageDetails>("A versão não pode começar com '-'.");
 
+        if (wanted is not { Length: > 0 })
+            return await RunShowAsync(id, null, cancellationToken).ConfigureAwait(false);
+
+        CachedVersion entry;
+        lock (_versionsLock)
+        {
+            var key = (id.ToUpperInvariant(), wanted.ToUpperInvariant());
+            if (!_versions.TryGetValue(key, out entry!))
+            {
+                if (_versions.Count >= MaxCachedVersions)
+                    _versions.Clear();
+                _versions[key] = entry = new CachedVersion();
+            }
+
+            if (entry.Details is { } known && Environment.TickCount64 < entry.ExpiresAt)
+                return OperationResults.Ok(known);
+        }
+
+        var result = await entry.Query.RunAsync(token => RunShowAsync(id, wanted, token), cancellationToken).ConfigureAwait(false);
+        if (result is { IsSuccess: true, Value: { } details })
+        {
+            lock (_versionsLock)
+            {
+                entry.Details = details;
+                entry.ExpiresAt = Environment.TickCount64 + (long)VersionLifetime.TotalMilliseconds;
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Uma fonte adicionada ou removida pode mudar o manifesto que responde por um id.</summary>
+    private void ForgetVersions()
+    {
+        lock (_versionsLock)
+            _versions.Clear();
+    }
+
+    private async Task<OperationResult<PackageDetails>> RunShowAsync(string id, string? wanted, CancellationToken cancellationToken)
+    {
         List<string> arguments = ["show", "--id", id, "--exact"];
         if (wanted is { Length: > 0 })
             arguments.AddRange(["--version", wanted]);
@@ -146,7 +204,9 @@ public sealed class WinGetCatalog
             arguments.AddRange(["--type", type.Trim()]);
         arguments.AddRange(["--accept-source-agreements", "--disable-interactivity"]);
 
-        return ToResult(await _client.RunWinGetAsync(arguments, null, cancellationToken).ConfigureAwait(false), "source add");
+        var added = await _client.RunWinGetAsync(arguments, null, cancellationToken).ConfigureAwait(false);
+        ForgetVersions();
+        return ToResult(added, "source add");
     }
 
     /// <summary>Removes a package source by name.</summary>
@@ -156,14 +216,18 @@ public sealed class WinGetCatalog
         if (!IsValidArgument(sourceName))
             return OperationResult.Fail(OperationErrorCode.InvalidArgument, "O nome da fonte é obrigatório e não pode começar com '-'.");
 
-        return ToResult(
-            await _client.RunWinGetAsync(["source", "remove", "--name", sourceName, "--disable-interactivity"], null, cancellationToken).ConfigureAwait(false),
-            "source remove");
+        var removed = await _client.RunWinGetAsync(["source", "remove", "--name", sourceName, "--disable-interactivity"], null, cancellationToken).ConfigureAwait(false);
+        ForgetVersions();
+        return ToResult(removed, "source remove");
     }
 
     /// <summary>Resets the package sources to WinGet's defaults.</summary>
-    public async Task<OperationResult> ResetSourcesAsync(CancellationToken cancellationToken = default) =>
-        ToResult(await _client.ResetSourcesAsync(cancellationToken).ConfigureAwait(false), "source reset");
+    public async Task<OperationResult> ResetSourcesAsync(CancellationToken cancellationToken = default)
+    {
+        var reset = await _client.ResetSourcesAsync(cancellationToken).ConfigureAwait(false);
+        ForgetVersions();
+        return ToResult(reset, "source reset");
+    }
 
     private static OperationResult ToResult(OperationResult<WinGetCommandResult> run, string operation)
     {
@@ -182,30 +246,10 @@ public sealed class WinGetCatalog
 
 /// <summary>
 /// Pure parsers for WinGet catalog output. No I/O, so every fixture is testable.
-/// Key names are matched in English and Brazilian Portuguese; the table parser is locale-independent.
+/// Key names are matched in every WinGet language (<see cref="WinGetShowLabels"/>); the table parser is locale-independent.
 /// </summary>
 public static partial class WinGetCatalogParser
 {
-    /// <summary>Rótulos do "winget show" (inglês e pt-BR) → nome interno do campo.</summary>
-    private static readonly Dictionary<string, string> ShowKeyAliases = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["Version"] = "version", ["Versão"] = "version",
-        ["Publisher"] = "publisher", ["Editor"] = "publisher", ["Fornecedor"] = "publisher",
-        ["Author"] = "author", ["Autor"] = "author",
-        ["Description"] = "description", ["Descrição"] = "description",
-        ["Homepage"] = "homepage", ["Página inicial"] = "homepage",
-        ["License"] = "license", ["Licença"] = "license",
-        ["License Url"] = "licenseUrl", ["URL da licença"] = "licenseUrl",
-        ["Release Notes"] = "notes", ["Notas de Versão"] = "notes",
-        ["Release Notes Url"] = "notesUrl", ["URL de Notas de Versão"] = "notesUrl",
-        ["Tags"] = "tags", ["Marcas"] = "tags",
-        ["Installer Type"] = "installerType", ["Tipo de instalador"] = "installerType",
-        ["Installer Url"] = "installerUrl", ["URL do instalador"] = "installerUrl",
-        ["Installer SHA256"] = "installerSha256", ["Instalador SHA256"] = "installerSha256",
-        ["Release Date"] = "releaseDate", ["Data do Lançamento"] = "releaseDate",
-        ["Dependencies"] = "dependencies", ["Dependências"] = "dependencies",
-    };
-
     public static IReadOnlyList<PackageSearchResult> ParseSearch(string output)
     {
         var table = PositionalTableParser.Parse(output);
@@ -301,14 +345,14 @@ public static partial class WinGetCatalogParser
                 }
 
                 dependencyIndent = -1;
-                if (line.EndsWith(':') && ShowKeyAliases.TryGetValue(line[..^1], out var section) && section == "dependencies")
+                if (WinGetShowLabels.EndsWithColon(line) && WinGetShowLabels.FieldOf(line) == "dependencies")
                 {
                     dependencyIndent = indent;
                     continue;
                 }
 
                 // "Marcas:" lista uma tag por linha, sem "chave: valor".
-                if (!line.Contains(": ", StringComparison.Ordinal) && !line.EndsWith(':') && fields.ContainsKey("inTags"))
+                if (WinGetShowLabels.SeparatorIndex(line) < 0 && !WinGetShowLabels.EndsWithColon(line) && fields.ContainsKey("inTags"))
                 {
                     tags.Add(line);
                     continue;
@@ -321,9 +365,9 @@ public static partial class WinGetCatalogParser
                 dependencyIndent = -1;
             }
 
-            var separator = line.IndexOf(": ", StringComparison.Ordinal);
-            var key = separator > 0 ? line[..separator] : line.TrimEnd(':');
-            if (!ShowKeyAliases.TryGetValue(key.Trim(), out var field))
+            var separator = WinGetShowLabels.SeparatorIndex(line);
+            var key = separator > 0 ? line[..separator] : line;
+            if (WinGetShowLabels.FieldOf(key) is not { } field)
                 continue;
 
             if (separator > 0)

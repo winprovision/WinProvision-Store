@@ -13,5 +13,7 @@
     <ProjectReference Include="..\WinGet.Catalog\WinGet.Catalog.csproj" />
     <ProjectReference Include="..\WinGet.Inventory\WinGet.Inventory.csproj" />
     <ProjectReference Include="..\WinGet.Installer\WinGet.Installer.csproj" />
+    <ProjectReference Include="..\WinGet.ComCatalog\WinGet.ComCatalog.csproj" />
+    <ProjectReference Include="..\WinGet.ComInstaller\WinGet.ComInstaller.csproj" />
   </ItemGroup>
 </Project>

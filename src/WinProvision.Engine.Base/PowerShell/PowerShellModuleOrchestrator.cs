@@ -51,6 +51,7 @@ public abstract class PowerShellModuleOrchestrator : PackageProviderBase, IPacka
     {
         var result = await _bootstrap.ProvisionAsync(progress, cancellationToken).ConfigureAwait(false);
         InvalidateSnapshot();
+        _inventory.ForgetRunningListing();
         return result;
     }
 
@@ -224,6 +225,7 @@ public abstract class PowerShellModuleOrchestrator : PackageProviderBase, IPacka
 
     private OperationResult Complete(OperationResult result)
     {
+        _inventory.ForgetRunningListing();
         if (result.IsSuccess)
             InvalidateSnapshot();
         return result;

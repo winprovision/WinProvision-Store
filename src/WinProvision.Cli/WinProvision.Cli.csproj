@@ -1,8 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled>
+    <MicrosoftManagementDeployment-FactoryLinkage>none</MicrosoftManagementDeployment-FactoryLinkage>
     <AssemblyName>winprovision</AssemblyName>
     <RootNamespace>WinProvision.Cli</RootNamespace>
     <OutputType>Exe</OutputType>
+    <ApplicationIcon>..\..\installer\assets\winprovision.ico</ApplicationIcon>
     <IsAotCompatible>true</IsAotCompatible>
     <PublishAot>true</PublishAot>
     <IlcTreatWarningsAsErrors>true</IlcTreatWarningsAsErrors>
@@ -10,6 +13,9 @@
   </PropertyGroup>
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>WinProvision.Cli.Tests</_Parameter1>
+    </AssemblyAttribute>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\WinProvision.Contracts\WinProvision.Contracts.csproj" />
@@ -19,7 +25,9 @@
     <ProjectReference Include="..\Platform\Platform.Settings\Platform.Settings.csproj" />
     <ProjectReference Include="..\Platform\Platform.InstallOptions\Platform.InstallOptions.csproj" />
     <ProjectReference Include="..\Platform\Platform.Logs\Platform.Logs.csproj" />
+    <ProjectReference Include="..\Platform\Platform.ManagerHealth\Platform.ManagerHealth.csproj" />
     <ProjectReference Include="..\Platform\Platform.Scheduler\Platform.Scheduler.csproj" />
+    <ProjectReference Include="..\Platform\Platform.Leftovers\Platform.Leftovers.csproj" />
     <ProjectReference Include="..\Platform\Platform.AutoUpdate\Platform.AutoUpdate.csproj" />
     <ProjectReference Include="..\Platform\Platform.CloudBackup\Platform.CloudBackup.csproj" />
     <ProjectReference Include="..\Platform\Platform.GitHubAuth\Platform.GitHubAuth.csproj" />
@@ -55,6 +63,14 @@
     <ProjectReference Include="..\Providers\Chocolatey\Chocolatey.Inventory\Chocolatey.Inventory.csproj" />
     <ProjectReference Include="..\Providers\Chocolatey\Chocolatey.Installer\Chocolatey.Installer.csproj" />
     <ProjectReference Include="..\Providers\Chocolatey\Chocolatey.Orchestrator\Chocolatey.Orchestrator.csproj" />
+    <ProjectReference Include="..\Providers\InstallerPackages\InstallerPackages.Interop\InstallerPackages.Interop.csproj" />
+    <ProjectReference Include="..\Providers\InstallerPackages\InstallerPackages.Catalog\InstallerPackages.Catalog.csproj" />
+    <ProjectReference Include="..\Providers\InstallerPackages\InstallerPackages.Inventory\InstallerPackages.Inventory.csproj" />
+    <ProjectReference Include="..\Providers\InstallerPackages\InstallerPackages.Installer\InstallerPackages.Installer.csproj" />
+    <ProjectReference Include="..\Providers\InstallerPackages\InstallerPackages.Orchestrator\InstallerPackages.Orchestrator.csproj" />
+    <ProjectReference Include="..\Providers\WinProvisionCatalog\WinProvisionCatalog.Catalog\WinProvisionCatalog.Catalog.csproj" />
+    <ProjectReference Include="..\Providers\WinProvisionCatalog\WinProvisionCatalog.Installer\WinProvisionCatalog.Installer.csproj" />
+    <ProjectReference Include="..\Providers\WinProvisionCatalog\WinProvisionCatalog.Orchestrator\WinProvisionCatalog.Orchestrator.csproj" />
     <ProjectReference Include="..\Extensions\Provisioning\Provisioning.SystemTweaks\Provisioning.SystemTweaks.csproj" />
     <ProjectReference Include="..\Extensions\Provisioning\Provisioning.AppxCleanup\Provisioning.AppxCleanup.csproj" />
     <ProjectReference Include="..\Extensions\Provisioning\Provisioning.Office\Provisioning.Office.csproj" />
@@ -68,6 +84,7 @@
     Copia para o PublishDir somente o necessário: tool.json, LICENSE* e NOTICE* de cada ferramenta,
     os binários da arquitetura alvo ($(RuntimeIdentifier)) e os ativos de Platform.Icons/Assets/Icons/.
     Binários de outras arquiteturas (ex.: win-arm64 ao publicar win-x64) nunca entram no publish.
+    Apenas win-x64 traz todas as ferramentas de Tools/; win-arm64 atualmente possui apenas pinget e winget-interop.
   -->
   <PropertyGroup>
     <WinProvisionToolsSourceRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', 'Tools'))</WinProvisionToolsSourceRoot>
@@ -76,7 +93,7 @@
 
   <Target Name="WinProvisionCopyPublishAssets" AfterTargets="Publish" Condition="'$(PublishDir)' != ''">
     <Error Condition="'$(RuntimeIdentifier)' == ''"
-           Text="BLOCO-30: publish sem RuntimeIdentifier; informe -r win-x64 ou -r win-arm64 para selecionar os binários de Tools/." />
+           Text="BLOCO-30: publish sem RuntimeIdentifier; informe -r win-x64 (todas as ferramentas de Tools/) ou -r win-arm64 (atualmente apenas pinget e winget-interop) para selecionar os binários de Tools/." />
 
     <ItemGroup>
       <_WinProvisionToolManifestFiles Include="$(WinProvisionToolsSourceRoot)**\tool.json;$(WinProvisionToolsSourceRoot)**\LICENSE*;$(WinProvisionToolsSourceRoot)**\NOTICE*" />

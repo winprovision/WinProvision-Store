@@ -11,6 +11,9 @@ public static class ElevatorCommandLine
 
     public const string ExecutableName = "WinProvision Elevator.exe";
 
+    /// <summary>Exit code of the elevator itself, including a refused UAC prompt.</summary>
+    public const int ErrorExitCode = 999;
+
     /// <summary>Idle time after which a per-batch consent expires.</summary>
     public static readonly TimeSpan BatchIdleWindow = TimeSpan.FromMinutes(5);
 

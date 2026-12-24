@@ -355,6 +355,21 @@ public sealed class SchedulerTests : IDisposable
     }
 
     [Fact]
+    public async Task InstallAfterEachCheckRegistersAnElevatedTaskWithoutTrigger()
+    {
+        var runner = new FakeTaskRunner();
+        var (service, _) = Build(runner);
+
+        var applied = await service.ApplyAsync(MaintenanceTaskKind.AutoUpdatePackages,
+            new ScheduleSpec(ScheduleFrequency.AfterEveryUpdateCheck), ExePath);
+
+        Assert.True(applied.IsSuccess, applied.Message);
+        var task = System.Xml.Linq.XDocument.Parse(runner.CapturedXml).Root!;
+        Assert.Empty(task.Element(TaskNs + "Triggers")!.Elements());
+        Assert.Equal("HighestAvailable", task.Descendants(TaskNs + "RunLevel").Single().Value);
+    }
+
+    [Fact]
     public void ShortIntervalsUseMinutesInTheDefinition()
     {
         var task = ScheduledTaskDefinition.Build(MaintenanceTaskKind.CheckUpdates, new ScheduleSpec(IntervalMinutes: 30), ExePath, DateTimeOffset.UnixEpoch).Root!;

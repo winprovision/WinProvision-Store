@@ -16,6 +16,9 @@ public static class WindowsPowerShellIdentity
 /// <summary>Windows PowerShell 5.x, always the copy under System32.</summary>
 public sealed class WindowsPowerShellHost(IProcessRunner runner) : PowerShellHost(runner)
 {
+    /// <summary>PowerShell 7 module folders (MSI, user, all users and Store) that 5.1 must not load from.</summary>
+    public const string ForeignModulePath = @"((?<!Windows)PowerShell\\(7[^\\]*\\)?|\\WindowsApps\\Microsoft\.PowerShell[^\\]*\\)Modules\\?$";
+
     public override string? ResolveExecutable()
     {
         if (ResolveCustomExecutable() is { } custom)
@@ -28,7 +31,7 @@ public sealed class WindowsPowerShellHost(IProcessRunner runner) : PowerShellHos
     // Started from PowerShell 7, 5.1 inherits its module path and loads incompatible modules. PowerShellGet's
     // Add-Type also fails with the inherited Windows temp directory.
     protected override string Prologue =>
-        "$env:PSModulePath = (@($env:PSModulePath -split ';' | Where-Object { $_ -and $_ -notmatch '(?<!Windows)PowerShell\\\\(7[^\\\\]*\\\\)?Modules\\\\?$' }) -join ';'); "
+        "$env:PSModulePath = (@($env:PSModulePath -split ';' | Where-Object { $_ -and $_ -notmatch '" + ForeignModulePath + "' }) -join ';'); "
         + "if ($env:TEMP -eq (Join-Path $env:windir 'Temp')) { $env:TEMP = Join-Path $env:LOCALAPPDATA 'Temp'; $env:TMP = $env:TEMP }; "
         + "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12; ";
 }

@@ -91,6 +91,44 @@ public sealed class IdleResourceGovernorTests
     }
 
     [Fact]
+    public async Task LiberaMemoriaUmaVezDepoisQueAInteracaoPara()
+    {
+        var waits = new Queue<TaskCompletionSource>();
+        var governor = Create((_, _) =>
+        {
+            waits.Enqueue(new TaskCompletionSource());
+            return waits.Last().Task;
+        });
+
+        governor.NotifyInteraction();
+        governor.NotifyInteraction();
+        Assert.Single(waits);
+
+        // Houve interação durante a espera: espera de novo.
+        waits.Dequeue().SetResult();
+        Assert.Single(waits);
+        Assert.Equal(0, _trims);
+
+        waits.Dequeue().SetResult();
+        Assert.True(await TrimsReachAsync(1));
+        Assert.Empty(waits);
+    }
+
+    [Fact]
+    public async Task InteracaoDuranteOTrabalhoDeixaALiberacaoParaOFim()
+    {
+        var wait = new TaskCompletionSource();
+        var governor = Create((_, _) => wait.Task);
+        _busy = true;
+
+        governor.NotifyInteraction();
+        wait.SetResult();
+        await Task.Delay(50);
+
+        Assert.Equal(0, _trims);
+    }
+
+    [Fact]
     public void EcoQosSomenteMinimizadoESemTrabalho()
     {
         var governor = Create();

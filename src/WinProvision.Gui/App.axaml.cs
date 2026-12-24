@@ -1,5 +1,6 @@
 // Inicialização inspirada em UniGetUI.Avalonia.App — Copyright (c) 2025 Martí Climent — MIT License.
 // Reescrita mínima (sem serviços do UniGetUI.Core). Ver THIRD-PARTY-NOTICES.md (BLOCO-31).
+using WinProvision.Providers.WinGet.ComInstaller;
 using System.Text;
 using System.Diagnostics;
 using WinProvision.Providers.Provisioning.Profile;
@@ -7,6 +8,8 @@ using WinProvision.Gui.Features.Account;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using WinProvision.Gui.Features.Shortcuts;
@@ -26,6 +29,7 @@ using WinProvision.Gui.Features.More;
 using WinProvision.Gui.Features.Office;
 using WinProvision.Gui.Features.Unattend;
 using WinProvision.Gui.Shared.Controls;
+using WinProvision.Gui.Features.ManagerIntegrity;
 using WinProvision.Gui.Features.Managers;
 using WinProvision.Gui.Features.Provisioning;
 using WinProvision.Gui.Features.Settings;
@@ -37,6 +41,7 @@ using WinProvision.Gui.Shared.Styles;
 using WinProvision.Gui.Shell;
 using WinProvision.Composition;
 using WinProvision.Contracts.Scheduling;
+using WinProvision.Core.Ipc;
 using WinProvision.Core.Diagnostics;
 using WinProvision.Core.Storage;
 using WinProvision.Core.WindowsApi;
@@ -48,6 +53,8 @@ namespace WinProvision.Gui;
 
 public partial class App : Application
 {
+    private static int _crashDialogOpen;
+
     private MultiProviderOrchestrator? _orchestrator;
     private BackgroundHost? _background;
 
@@ -88,6 +95,7 @@ public partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         Styles.Add(new ScrollBarStyles());
+        SmoothWheelScrolling.Enable();
 
         // Mica (Windows 11) substitui as superfícies sólidas do Styles.Common.axaml.
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
@@ -98,23 +106,59 @@ public partial class App : Application
             // Raiz de composição da GUI (GuiComposition): provedores reais, orquestrador, gestão de motores,
             // provisionamento, LAN e logs. Os provedores só são criados no primeiro uso.
             // Notificações só quando a janela está minimizada ou oculta, como no UniGetUI.
+            var startupTimer = Stopwatch.StartNew();
             var appOnScreen = true;
             var services = GuiComposition.Create(
                 AppContext.BaseDirectory, () => ManagerPreferencesStore.Get(ProviderIds.WinGet).UsePinget,
-                isAppOnScreen: () => Volatile.Read(ref appOnScreen), decorateBackup: BundlesService.AttachSavedOptions);
+                isAppOnScreen: () => Volatile.Read(ref appOnScreen), decorateBackup: BundlesService.AttachSavedOptions,
+                preferCom: () => ManagerPreferencesStore.Get(ProviderIds.WinGet).ComApi is { } com
+                    ? com != "Disabled"
+                    : WinGetComPolicy.IsEnabled());
             // Idioma de exibição (AppSettings.DisplayLanguage) antes de montar as telas. Lido fora da thread de UI para não bloquear.
             var displayLanguage = Task.Run(async () => (await services.Settings.LoadAsync()).Value?.DisplayLanguage).GetAwaiter().GetResult();
             Localizer.Initialize(string.IsNullOrWhiteSpace(displayLanguage) ? Localizer.DefaultLocale : displayLanguage);
             var orchestrator = services.Packages;
             _orchestrator = orchestrator;
             AppLog.Info($"WinProvision {typeof(App).Assembly.GetName().Version} iniciado");
-            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            Dispatcher.UIThread.UnhandledException += (_, args) =>
             {
-                if (e.ExceptionObject is Exception ex)
-                    AppLog.Error(ex, "unhandled");
+                var version = typeof(App).Assembly.GetName().Version?.ToString(3);
+                string report;
+                string? savedPath;
+                try
+                {
+                    report = CrashReportWriter.FormatReport(args.Exception, "Dispatcher.UIThread", version);
+                    savedPath = CrashReportWriter.TryWrite(CrashReportWriter.DefaultLogsDirectory, args.Exception, "Dispatcher.UIThread", version);
+                    AppLog.Error(args.Exception, "ui");
+                }
+                catch
+                {
+                    return;
+                }
+
+                if (desktop.MainWindow is not { IsVisible: true } window)
+                    return;
+
+                if (Interlocked.Exchange(ref _crashDialogOpen, 1) != 0)
+                    return;
+
+                args.Handled = true;
+                Dispatcher.UIThread.Post(async () =>
+                {
+                    try
+                    {
+                        await CrashReportDialog.ShowAsync(window, report, savedPath);
+                    }
+                    catch
+                    {
+                        // Evita loop infinito se o próprio diálogo falhar.
+                    }
+                    finally
+                    {
+                        Interlocked.Exchange(ref _crashDialogOpen, 0);
+                    }
+                });
             };
-            TaskScheduler.UnobservedTaskException += (_, e) => AppLog.Error(e.Exception, "unobserved-task");
-            Dispatcher.UIThread.UnhandledException += (_, e) => AppLog.Error(e.Exception, "ui");
             orchestrator.IsProviderEnabled = id => !ManagerPreferencesStore.Get(id).Disabled;
             var internet = new WinProvision.Core.Network.InternetConnectivity();
             orchestrator.WaitForInternet = async token =>
@@ -126,10 +170,17 @@ public partial class App : Application
             orchestrator.ReadParallelLimit = async () => (await services.Settings.LoadAsync()).Value?.ParallelOperations ?? 1;
             var downloadPolicy = new WinProvision.Core.Download.SettingsInstallerDownloadPolicy(services.Settings);
             PackageFileActions.ConfiguredDirectory = () => downloadPolicy.GetDirectoryAsync();
-            var iconCache = new BoundedIconCache(Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "icons"));
-            PackageIcons.Current = new PackageIcons(new PackageIconRepository(iconCache, Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "Cache", "icon-index-v3.json")));
+            var iconRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision");
+            UiLayoutStore.Current = new UiLayoutStore(Path.Combine(iconRoot, "ui-layout.json"));
+            var iconCache = new BoundedIconCache(Path.Combine(iconRoot, "icons"));
+            var localIcons = new LocalIconStore(
+                Path.Combine(iconRoot, "local-icons"),
+                Path.Combine(iconRoot, "Cache", "local-icons-index.json"));
+            var localIconCollector = new LocalIconCollector(localIcons);
+            PackageIcons.Current = new PackageIcons(new PackageIconRepository(
+                iconCache,
+                Path.Combine(iconRoot, "Cache", "icon-index-v3.json"),
+                localIcons: localIcons));
             ManualOperations.Orchestrator = orchestrator;
             var discover = new DiscoverSoftwarePage(new DiscoverPackagesService(orchestrator, iconCache));
 
@@ -144,9 +195,18 @@ public partial class App : Application
                 },
                 async () => (await services.Settings.LoadAsync()).Value?.Packages.DisableInstallerHostChangeWarning == false);
             var updates = new UpdatesSoftwarePage(updatesService);
-            var installed = new InstalledSoftwarePage(new InstalledPackagesService(orchestrator, iconCache), updatesService);
+            var installedService = new InstalledPackagesService(orchestrator, iconCache);
+            var installed = new InstalledSoftwarePage(installedService, updatesService)
+            {
+                Leftovers = services.Leftovers
+            };
             // Ignorar ou atualizar pela página Instalados muda o que a página Atualizações mostra.
             installed.UpdatesChanged += () => updates.ViewModel.TriggerReload();
+            // Lido aqui: a página só entrega o modelo na thread da interface, e o fim da operação vem de outra.
+            var installedModel = installed.ViewModel;
+            orchestrator.OperationStarted += new InstalledListRefresher(
+                () => Dispatcher.UIThread.Post(installedModel.TriggerReload),
+                () => installedService.HasPendingOperations).Track;
 
             AutomaticQuit? automaticQuit = null;
             var autoInstaller = new UpdatesAutoInstaller(
@@ -183,11 +243,13 @@ public partial class App : Application
             viewModel.IgnoredUpdates = ignoredUpdates;
             viewModel.PendingReboots = orchestrator.PendingReboots = new PendingRebootStore(Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "pending-reboots.json"));
+            orchestrator.StuckUpgrades = new StuckUpgradeStore(Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "stuck-upgrades.json"),
+                provider => ManagerPreferencesStore.Get(provider).StuckUpgradeThreshold ?? StuckUpgradeStore.DefaultThreshold);
 
-            // Repetir após reiniciar (UniGetUI): o que ficou agendado antes deste boot roda agora.
+            // Repetir após reiniciar (UniGetUI): adiado para depois da janela abrir.
             viewModel.RetryAfterRestart = new RetryAfterRestartStore(Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "retry-after-restart.json"));
-            viewModel.RunDueRetries();
 
             // Coleções (BLOCO-43): como no UniGetUI, Descobrir e Instalados acrescentam à coleção aberta.
             var bundlesService = new BundlesService(orchestrator, services.Settings)
@@ -207,13 +269,17 @@ public partial class App : Application
                 viewModel.Item(NavKeys.Bundles).ShowDot = bundlesService.HasUnsavedChanges);
 
             // Provisionamento, Gerenciadores, LAN e Logs (BLOCO-35), sempre sobre os serviços compostos.
+            var unattendFile = new UnattendPlanFile(Path.Combine(appData, "unattend-plan.dat"));
+            desktop.ShutdownRequested += (_, _) => unattendFile.Flush();
+            desktop.Exit += (_, _) => unattendFile.Flush();
             var provisioningModel = new ProvisioningViewModel(
                 // Fora da thread da interface: o registro e o aviso de tema não travam a janela.
                 (profile, progress, ct) => Task.Run(() => services.ProfileRunner.RunAsync(profile, dryRun: false, progress, ct), ct),
                 services.ProfileGitHub,
                 services.ProfilesDirectory,
                 sync: services.CloudSync,
-                wallpapers: new OemWallpaperCache(new HttpClient { Timeout = TimeSpan.FromSeconds(60) }, OemWallpaperCache.DefaultDirectory))
+                wallpapers: new OemWallpaperCache(new HttpClient { Timeout = TimeSpan.FromSeconds(60) }, OemWallpaperCache.DefaultDirectory),
+                unattend: new UnattendViewModel(unattendFile))
             {
                 GoBack = () => viewModel.NavigateBackCommand.Execute(null),
             };
@@ -224,7 +290,6 @@ public partial class App : Application
                 Path.Combine(appData, "lan", "received"),
                 services.Settings,
                 services.Secrets);
-            _ = InitializeLanAsync(lanModel, services.Settings);
             lanModel.ImportBundle = async path =>
             {
                 viewModel.Navigate(NavKeys.Bundles);
@@ -303,7 +368,11 @@ public partial class App : Application
                 viewModel.Navigate(NavKeys.Managers);
             settingsView.BackRequested += () => viewModel.NavigateBackCommand.Execute(null);
 
-            var managersView = new ManagersView { DataContext = managersModel };
+            var managersView = new ManagersView
+            {
+                Integrity = new ManagerIntegrityViewModel(services.ManagerHealth, managersModel, orchestrator),
+                DataContext = managersModel,
+            };
             managersView.BackRequested += () => viewModel.NavigateBackCommand.Execute(null);
             managersModel.ManagersChanged += () =>
             {
@@ -388,14 +457,23 @@ public partial class App : Application
             });
             services.CloudSync.StateChanged += () => Dispatcher.UIThread.Post(provisioningModel.RefreshCloudSync);
             services.CloudSync.LocalFilesChanged += () => Dispatcher.UIThread.Post(provisioningModel.ReloadLibrary);
-            // A foto do botão da conta acompanha a página Conta; a sessão salva é lida já na abertura.
+            // A foto do botão da conta acompanha a página Conta; a sessão salva é lida logo após a janela abrir.
             accountModel.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(AccountViewModel.Avatar))
                     viewModel.AccountAvatar = accountModel.Avatar;
             };
-            _ = accountModel.RefreshAsync();
             settingsView.AccountRequested += () => viewModel.Navigate(NavKeys.Account);
+
+            var historyModel = new HistoryViewModel(
+                orchestrator.History,
+                new OperationActions(orchestrator),
+                action => Dispatcher.UIThread.Post(action));
+            provisioningModel.OpenHistory = () =>
+            {
+                historyModel.ShowProvisioning();
+                viewModel.Navigate(NavKeys.History);
+            };
 
             var window = new MainWindow(
                 discover,
@@ -407,13 +485,7 @@ public partial class App : Application
                 new LanView { DataContext = lanModel },
                 new LogsView { DataContext = logsModel },
                 settingsView,
-                new HistoryView
-                {
-                    DataContext = new HistoryViewModel(
-                        orchestrator.History,
-                        new OperationActions(orchestrator),
-                        action => Dispatcher.UIThread.Post(action)),
-                },
+                new HistoryView { DataContext = historyModel },
             new WindowsUpdatesView { DataContext = windowsUpdateModel },
             driversView,
             gitView,
@@ -432,7 +504,10 @@ public partial class App : Application
             // BLOCO-130: ligar ou desligar a opção vale na hora, sem esperar a janela mudar de estado.
             settingsModel.InterfaceChanged += _ => governor.Refresh();
             foreach (var page in new[] { discover.ViewModel, updates.ViewModel, installed.ViewModel, bundles.ViewModel })
+            {
                 governor.Watch(page, () => page.IsLoading);
+                page.ColumnDataLoaded += governor.NotifyInteraction;
+            }
             governor.Watch(windowsUpdateModel, () => windowsUpdateModel.IsBusy);
             governor.Watch(driversModel, () => driversModel.IsBusy);
             governor.Watch(gitModel, () => gitModel.IsBusy);
@@ -449,6 +524,8 @@ public partial class App : Application
                 run.Changed += _ => Dispatcher.UIThread.Post(governor.Refresh);
                 Dispatcher.UIThread.Post(governor.Refresh);
             };
+            foreach (var input in new RoutedEvent[] { InputElement.PointerPressedEvent, InputElement.PointerWheelChangedEvent, InputElement.KeyDownEvent })
+                window.AddHandler(input, new EventHandler<RoutedEventArgs>((_, _) => governor.NotifyInteraction()), RoutingStrategies.Tunnel, handledEventsToo: true);
             window.PropertyChanged += (_, e) =>
             {
                 if (e.Property == Window.WindowStateProperty || e.Property == Visual.IsVisibleProperty)
@@ -463,6 +540,7 @@ public partial class App : Application
             updates.UpdatesCountChanged += viewModel.SetUpdatesCount;
             viewModel.NavigationChanged += item =>
             {
+                governor.NotifyInteraction();
                 switch (item.Key)
                 {
                     case NavKeys.Updates:
@@ -513,12 +591,24 @@ public partial class App : Application
             var idleTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
             idleTimer.Tick += async (_, _) => await idleUpdate.TickAsync();
             idleTimer.Start();
-            window.Opened += async (_, _) =>
+            // Só na primeira abertura: voltar da bandeja não recarrega listas nem repete backup, tarefas e página inicial.
+            var startup = new StartupTasks();
+            window.Opened += (_, _) => startup.RunOnce();
+            startup.Add(async () =>
             {
+                AppLog.Info($"Janela principal aberta em {startupTimer.ElapsedMilliseconds} ms");
+                Dispatcher.UIThread.Post(() =>
+                {
+                    viewModel.RunDueRetries();
+                    _ = InitializeLanAsync(lanModel, services.Settings);
+                    _ = accountModel.RefreshAsync();
+                }, DispatcherPriority.Background);
+
                 // BLOCO-133: sem a pasta Tools (execução de desenvolvimento) não há o que conferir, como no UniGetUI sem IntegrityTree.json.
                 if (InterfacePreferences.Current.CheckIntegrityAtStartup
                     && Directory.Exists(Path.Combine(AppContext.BaseDirectory, "Tools")))
                 {
+                    await Task.Delay(TimeSpan.FromSeconds(2));
                     var registry = new WinProvision.Core.Tools.ToolRegistry(
                         Path.Combine(AppContext.BaseDirectory, "Tools"), pins: WinProvision.Core.Tools.ToolPins.Official);
                     var report = await Task.Run(() => WinProvision.Core.Tools.ToolIntegrityChecker.CheckAsync(
@@ -541,7 +631,7 @@ public partial class App : Application
                     await Shared.Dialogs.MessageDialog.ShowAsync(window, "Novidades desta versão",
                         notes.Length > 1500 ? notes[..1500] + "…" : notes);
                 }
-            };
+            });
 
             // BLOCO-113: bandeja e "manter em execução ao fechar". Registrado antes da confirmação da coleção:
             // esconder a janela não perde nada, então não pergunta.
@@ -573,18 +663,65 @@ public partial class App : Application
                 }
             };
 
+            // Links winprovision:// e API em segundo plano (BLOCO-428).
+            IReadOnlyList<PackageRow> pendingUpdates = [];
+            updates.PackagesLoaded += rows => pendingUpdates = rows;
+            var linkOpener = new PackageLinkOpener(orchestrator);
+            async Task OpenLinkAsync(string text)
+            {
+                background.ShowFromTray();
+                var link = PackageLink.TryParse(text);
+                var (package, problem) = link is null
+                    ? (null, Localizer.T("The link is invalid or is not supported by this version."))
+                    : await linkOpener.FindAsync(link, CancellationToken.None);
+                if (package is not null)
+                    await discover.ShowDetailsAsync(window, package);
+                else
+                    await Shared.Dialogs.MessageDialog.ShowAsync(window, Localizer.T("The package link could not be opened"), problem!);
+            }
+
+            var channelStop = new CancellationTokenSource();
+            desktop.ShutdownRequested += (_, _) => channelStop.Cancel();
+            startup.Add(() => _ = Task.Run(() => AppChannel.ServeAsync(async (command, argument) =>
+            {
+                if (command == AppChannel.Open)
+                {
+                    Dispatcher.UIThread.Post(() => _ = OpenLinkAsync(argument));
+                    return new AppReply(true);
+                }
+
+                if (!InterfacePreferences.Current.BackgroundApi)
+                    return new AppReply(false, "disabled");
+
+                if (command == AppChannel.Show)
+                {
+                    Dispatcher.UIThread.Post(background.ShowFromTray);
+                    return new AppReply(true);
+                }
+
+                return command is AppChannel.Status or AppChannel.Updates
+                    ? await Dispatcher.UIThread.InvokeAsync(() => new AppReply(true,
+                        Version: typeof(App).Assembly.GetName().Version?.ToString(3),
+                        Operations: viewModel.Operations.Count(item => !item.Run.IsFinished),
+                        Updates: [.. pendingUpdates.Select(row => new AppUpdate(row.Identity.ProviderId, row.Id, row.Name, row.Version, row.NewVersionString))]))
+                    : new AppReply(false, "unknown");
+            }, AppChannel.DefaultPipeName, channelStop.Token)));
+
             // Um arquivo .ubundle passado na linha de comando abre direto na coleção.
-            if (desktop.Args?.FirstOrDefault(arg => arg.EndsWith(".ubundle", StringComparison.OrdinalIgnoreCase) && File.Exists(arg))
+            // Com um link, os demais argumentos vieram da mesma página e são ignorados.
+            if (PackageLink.FindIn(desktop.Args) is { } startupLink)
+                startup.Add(() => _ = OpenLinkAsync(startupLink));
+            else if (desktop.Args?.FirstOrDefault(arg => arg.EndsWith(".ubundle", StringComparison.OrdinalIgnoreCase) && File.Exists(arg))
                 is { } bundleFile)
             {
-                window.Opened += (_, _) =>
+                startup.Add(() =>
                 {
                     viewModel.Navigate(NavKeys.Bundles);
                     _ = bundles.OpenFileAsync(bundleFile);
-                };
+                });
             }
             // Extensões ativadas e a disposição do menu voltam na abertura.
-            window.Opened += async (_, _) =>
+            startup.Add(async () =>
             {
                 var stored = await services.Settings.LoadAsync();
                 if (stored.Value is { } preferences)
@@ -597,16 +734,33 @@ public partial class App : Application
                     viewModel.SetExtensions(preferences.Extensions);
                     viewModel.OpenStartPage(preferences.Interface.StartupPage);
                 }
-            };
-            window.Opened += (_, _) => _ = Task.Run(() => services.CloudSync.SyncNowAsync());
+            });
+            startup.Add(() => _ = Task.Run(async () =>
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+                await services.CloudSync.SyncNowAsync().ConfigureAwait(false);
+            }));
             // Como no UniGetUI, a verificação de atualizações começa junto com o app (e alimenta o badge).
-            window.Opened += (_, _) => updates.ViewModel.TriggerReload();
+            startup.Add(() => updates.ViewModel.TriggerReload());
             // A lista de instalados também carrega junto com o app, como no UniGetUI.
-            window.Opened += (_, _) => installed.ViewModel.TriggerReload();
+            startup.Add(() => installed.ViewModel.TriggerReload());
+            // Coleta periódica de ícones locais (a cada 7 dias, sem travar a inicialização nem consumir RAM em excesso).
+            startup.Add(() => _ = Task.Run(async () =>
+            {
+                await Task.Delay(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+                var result = await localIconCollector.CollectIfDueAsync(LocalIconStore.DefaultCollectionInterval).ConfigureAwait(false);
+                if (result.Ran)
+                {
+                    AppLog.Info($"Coleta periódica de ícones locais: {result.Extracted} extraídos, {result.Skipped} ignorados, {result.Failed} falhas ({result.TotalBytes / 1024} KB).");
+                    if (result.Extracted > 0)
+                        Dispatcher.UIThread.Post(() => PackageIcons.Current?.ClearFailures());
+                }
+            }));
             // E se repete de hora em hora (intervalo padrão do UniGetUI), sem interromper uma operação em andamento.
             // Tarefas "ao abrir o app". Sem tarefa de backup configurada, vale o que está ativado em Backup de pacotes.
-            window.Opened += (_, _) => _ = Task.Run(async () =>
+            startup.Add(() => _ = Task.Run(async () =>
             {
+                await Task.Delay(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
                 var tasks = await ScheduledTasksAsync(services);
                 if (!tasks.Any(task => task.Enabled
                     && task.Kind is MaintenanceTaskKind.LocalBackup or MaintenanceTaskKind.CloudBackup))
@@ -620,7 +774,7 @@ public partial class App : Application
                     var run = await services.RunMaintenanceTask(task.Kind);
                     AppLog.Info($"Tarefa {task.Kind} ao abrir: {(run.IsSuccess ? "concluída" : run.Message)}");
                 }
-            });
+            }));
             var updatesTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
             updatesTimer.Tick += (_, _) =>
             {
@@ -630,6 +784,7 @@ public partial class App : Application
             updatesTimer.Start();
             desktop.ShutdownRequested += (_, _) =>
             {
+                localIconCollector.Dispose();
                 lanModel.Dispose();
                 orchestrator.Dispose();
                 AppLog.Info("WinProvision encerrado");

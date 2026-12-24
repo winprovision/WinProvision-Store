@@ -9,6 +9,7 @@
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Platform\Platform.ManagerHealth\Platform.ManagerHealth.csproj" />
     <ProjectReference Include="..\..\src\WinProvision.Contracts\WinProvision.Contracts.csproj" />
     <ProjectReference Include="..\..\src\WinProvision.Core\WinProvision.Core.csproj" />
     <ProjectReference Include="..\..\src\Platform\Platform.Settings\Platform.Settings.csproj" />
@@ -16,6 +17,7 @@
     <ProjectReference Include="..\..\src\Platform\Platform.Logs\Platform.Logs.csproj" />
     <ProjectReference Include="..\..\src\Platform\Platform.Notifications\Platform.Notifications.csproj" />
     <ProjectReference Include="..\..\src\Platform\Platform.Scheduler\Platform.Scheduler.csproj" />
+    <ProjectReference Include="..\..\src\Platform\Platform.Leftovers\Platform.Leftovers.csproj" />
     <ProjectReference Include="..\..\src\Platform\Platform.AutoUpdate\Platform.AutoUpdate.csproj" />
     <ProjectReference Include="..\..\src\Platform\Platform.CloudBackup\Platform.CloudBackup.csproj" />
     <ProjectReference Include="..\..\src\Platform\Platform.CloudSync\Platform.CloudSync.csproj" />

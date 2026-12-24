@@ -3,6 +3,8 @@
 // Como no original: janela com abas "Sobre" e Localizer.T("Third-party licenses"); aviso de isenção, versão e links úteis.
 // Colaboradores e tradutores não se aplicam (sem traduções comunitárias nesta etapa).
 using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -21,15 +23,36 @@ public static class AboutDialog
 
     private static readonly (string Name, string License, string Url)[] Components =
     [
+        // Código portado e adaptado
         ("UniGetUI", "MIT — Martí Climent / Devolutions", "https://github.com/Devolutions/UniGetUI"),
-        ("Windows Package Manager (winget-cli)", "MIT — Microsoft", "https://github.com/microsoft/winget-cli"),
-        ("pinget", "MIT — Devolutions", "https://github.com/Devolutions/pinget"),
-        ("Microsoft Fluent UI System Icons", "MIT — Microsoft", "https://github.com/microsoft/fluentui-system-icons"),
-        ("Avalonia", "MIT — AvaloniaUI", "https://github.com/AvaloniaUI/Avalonia"),
+        ("Windows Package Manager (winget-cli)", "MIT — Microsoft Corporation", "https://github.com/microsoft/winget-cli"),
         ("LocalSend (protocolo v2)", "Apache-2.0 — LocalSend", "https://github.com/localsend/protocol"),
-        ("gsudo", "MIT — Gerardo Grignoli", "https://github.com/gerardog/gsudo"),
-        ("aria2", "GPL-2.0-or-later — aria2", "https://github.com/aria2/aria2"),
-        ("7-Zip Extra (7zr)", "LGPL-2.1+ / BSD — Igor Pavlov", "https://www.7-zip.org/"),
+        ("unattend-generator", "MIT — Christoph Schneegans", "https://github.com/cschneegans/unattend-generator"),
+        ("Devolutions.AgentSkills (UniGetUI.AgentSkills 0.1.0)", "MIT — Vercel, Inc. / Devolutions", "https://github.com/Devolutions/UniGetUI"),
+
+        // Bibliotecas NuGet
+        ("Avalonia (Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent 12.2.1)", "MIT — AvaloniaUI", "https://github.com/AvaloniaUI/Avalonia"),
+        ("Avalonia.Controls.DataGrid (12.1.2)", "MIT — AvaloniaUI", "https://github.com/AvaloniaUI/Avalonia.Controls.DataGrid"),
+        ("CommunityToolkit.Mvvm (8.4.2)", "MIT — .NET Foundation / Microsoft", "https://github.com/CommunityToolkit/dotnet"),
+        ("YamlDotNet (18.1.2)", "MIT — Antoine Aubry e colaboradores", "https://github.com/aaubry/YamlDotNet"),
+        ("Microsoft.WindowsPackageManager.ComInterop (1.29.380)", "MIT — Microsoft Corporation", "https://github.com/microsoft/winget-cli"),
+        ("Microsoft.Windows.CsWinRT (2.3.1)", "MIT — Microsoft Corporation", "https://github.com/microsoft/CsWinRT"),
+        ("Microsoft.Windows.CsWin32 (0.3.183, build-time)", "MIT — Microsoft Corporation", "https://github.com/microsoft/CsWin32"),
+
+        // Ferramentas isoladas em Tools/
+        ("gsudo (WinProvision Elevator 2.6.1.2)", "MIT — Gerardo Grignoli / WinProvision", "https://github.com/winprovision-services/gsudo"),
+        ("winget-interop (Microsoft.WinGet.Client 1.29.380)", "MIT — Microsoft Corporation", "https://www.powershellgallery.com/packages/Microsoft.WinGet.Client/1.29.380"),
+        ("winget-com (Microsoft.WindowsPackageManager.InProcCom 1.29.380)", "MIT — Microsoft Corporation", "https://www.nuget.org/packages/Microsoft.WindowsPackageManager.InProcCom/1.29.380"),
+        ("pinget (0.15.0)", "MIT — Devolutions", "https://github.com/Devolutions/pinget"),
+        ("aria2 (1.37.0)", "GPL-2.0-or-later — aria2", "https://github.com/aria2/aria2/releases/tag/release-1.37.0"),
+        ("7-Zip Extra / 7zr (24.09)", "LGPL-2.1+ / BSD — Igor Pavlov", "https://www.7-zip.org/"),
+
+        // Ícones e assets
+        ("Microsoft Fluent UI System Icons (@fluentui/svg-icons 1.1.341)", "MIT — Microsoft Corporation", "https://github.com/microsoft/fluentui-system-icons"),
+        ("GitHub Octicons (mark-github)", "MIT — GitHub Inc.", "https://github.com/primer/octicons"),
+
+        // Instalador (build-time)
+        ("WiX Toolset (Sdk, UI.wixext, Util.wixext 5.0.2)", "MS-RL — .NET Foundation / WiX Toolset", "https://github.com/wixtoolset/wix"),
     ];
 
     public static Task ShowAsync(Control anchor) =>
@@ -41,6 +64,7 @@ public static class AboutDialog
                 Items =
                 {
                     new TabItem { Header = Localizer.T("About"), Content = AboutTab() },
+                    new TabItem { Header = Localizer.T("Release notes"), Content = ReleaseNotesTab() },
                     new TabItem { Header = Localizer.T("Third-party licenses"), Content = LicensesTab() },
                 },
             };
@@ -75,6 +99,60 @@ public static class AboutDialog
         panel.Children.Add(Link(Localizer.T("Report a problem or suggest a feature"), Repository + "/issues/new/choose"));
         panel.Children.Add(Link(Localizer.T("WinProvision Store repository"), Repository));
         return Scroll(panel);
+    }
+
+    private static Control ReleaseNotesTab()
+    {
+        var panel = new StackPanel { Spacing = 8, Margin = new Thickness(16, 8) };
+        panel.Children.Add(Heading(Localizer.T("Release notes")));
+
+        var cached = ReadCachedReleaseNotes();
+        if (cached is not null)
+        {
+            panel.Children.Add(new SelectableTextBlock
+            {
+                Text = cached.Version,
+                FontSize = 15,
+                FontWeight = FontWeight.SemiBold,
+            });
+            panel.Children.Add(new SelectableTextBlock
+            {
+                Text = cached.Notes,
+                FontSize = 14,
+                TextWrapping = TextWrapping.Wrap,
+            });
+        }
+        else
+        {
+            panel.Children.Add(Body(Localizer.T("No release notes cached locally yet. Check for updates or open the releases page on GitHub.")));
+        }
+
+        panel.Children.Add(Link(Localizer.T("View releases on GitHub"), Repository + "/releases"));
+        return Scroll(panel);
+    }
+
+    private static CachedReleaseNotesDocument? ReadCachedReleaseNotes()
+    {
+        try
+        {
+            var path = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "WinProvision",
+                "update-cache.json");
+            if (!File.Exists(path))
+                return null;
+
+            using var stream = File.OpenRead(path);
+            var doc = JsonSerializer.Deserialize(stream, AboutUpdateCacheJsonContext.Default.CachedReleaseNotesDocument);
+            if (doc is null || string.IsNullOrWhiteSpace(doc.Version) || string.IsNullOrWhiteSpace(doc.Notes))
+                return null;
+
+            return doc;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
     }
 
     private static Control LicensesTab()
@@ -215,3 +293,11 @@ public static class AboutDialog
         }
     }
 }
+
+internal sealed record CachedReleaseNotesDocument(string? Version, string? Notes);
+
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    PropertyNameCaseInsensitive = true)]
+[JsonSerializable(typeof(CachedReleaseNotesDocument))]
+internal sealed partial class AboutUpdateCacheJsonContext : JsonSerializerContext;

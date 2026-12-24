@@ -1,0 +1,35 @@
+{
+  "schema": 3,
+  "id": "0-don.clippy",
+  "version": "1.6.12",
+  "installers": [
+    {
+      "architecture": "x64",
+      "scope": "user",
+      "locale": "en-US",
+      "type": "nullsoft",
+      "nestedType": null,
+      "nestedFiles": [],
+      "url": "https://example.invalid/0-don/clippy/v1.6.12/clippy_1.6.12_x64-setup.exe",
+      "sha256": "1f0f4861e2aec60535bcd621578fbae6eceb625ecd5faf9d41480bfaee5f4b01",
+      "install": {
+        "installable": true,
+        "reason": null,
+        "silentArgs": "/S",
+        "customArgs": null,
+        "source": "type-default"
+      },
+      "elevation": "prohibited",
+      "successCodes": [0],
+      "rebootCodes": [],
+      "dependencies": [],
+      "windowsFeatures": [],
+      "minimumOS": null,
+      "productCode": "clippy",
+      "upgradeCode": null,
+      "displayName": "clippy",
+      "displayVersion": null,
+      "upgradeBehavior": "uninstallPrevious"
+    }
+  ]
+}

@@ -21,10 +21,14 @@ public sealed class ProvisioningRunner(
     AdvancedFeaturesApplier advanced,
     ProvisioningLog? log = null,
     IDesktopShell? desktop = null,
-    IProfileOfficeApplier? office = null)
+    IProfileOfficeApplier? office = null,
+    ProvisioningCheckpointStore? checkpoints = null,
+    MachineSettingsApplier? machine = null,
+    TempCleanupApplier? cleanup = null)
 {
     private readonly ProvisioningLog _log = log ?? ProvisioningLog.Default;
 
+    /// <summary>Cancelar interrompe na etapa atual e lança <see cref="OperationCanceledException"/>; o que já foi aplicado permanece.</summary>
     public async Task<ProvisioningReport> RunAsync(
         LoadedProfile loaded,
         bool dryRun = false,
@@ -32,29 +36,54 @@ public sealed class ProvisioningRunner(
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(loaded);
+        packages.BeginRun();
+        try
+        {
+            return await RunCoreAsync(loaded, dryRun, progress, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // O tema e a barra de tarefas podem já ter mudado.
+            if (!dryRun)
+                RefreshShell();
+            _log.Write(ProvisioningHistory.Cancel);
+            throw;
+        }
+    }
+
+    private void RefreshShell()
+    {
+        if (desktop is null)
+            return;
+
+        try
+        {
+            desktop.RefreshExplorer();
+            _log.Write("shell: notificação suave de atualização enviada ao Explorador.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _log.Write($"shell: falha ao notificar atualização do Explorador - {ex.Message}");
+        }
+    }
+
+    private async Task<ProvisioningReport> RunCoreAsync(
+        LoadedProfile loaded,
+        bool dryRun,
+        IProgress<OperationProgress>? progress,
+        CancellationToken cancellationToken)
+    {
         var profile = loaded.Profile;
         var steps = new List<ProvisioningStep>();
         var shellChanged = false;
+        var checkpoint = dryRun ? null : checkpoints?.Open(profile.Metadata?.Name ?? string.Empty);
         _log.Write($"{ProvisioningHistory.Start}{(dryRun ? " (dry-run)" : string.Empty)}: {profile.Metadata?.Name ?? "perfil sem nome"}.");
 
         var errors = ProvisioningProfileValidator.Validate(profile);
         if (errors.Count > 0)
         {
             Add(steps, "validation", ProvisioningStepStatus.Failed, string.Join(" ", errors), 0);
-            if (shellChanged && !dryRun && desktop is not null)
-        {
-            try
-            {
-                desktop.RefreshExplorer();
-                _log.Write("shell: notificação suave de atualização enviada ao Explorador.");
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _log.Write($"shell: falha ao notificar atualização do Explorador - {ex.Message}");
-            }
-        }
-
-        _log.Write(ProvisioningHistory.End);
+            _log.Write(ProvisioningHistory.End);
             return new ProvisioningReport(dryRun, steps);
         }
 
@@ -117,6 +146,16 @@ public sealed class ProvisioningRunner(
             await StepAsync("powershellPolicy", "permitir scripts do PowerShell do usuário (RemoteSigned)",
                 () => settings.ApplyExecutionPolicyAsync(cancellationToken));
 
+        if (system?.PowerTimeouts is { } timeouts)
+            await MachineStepAsync("powerTimeouts", "ajustar o tempo de tela e suspensão", m => m.ApplyPowerTimeoutsAsync(timeouts, cancellationToken));
+        if (system?.Clock is { } clock && (clock.AutomaticTime == true || clock.AutomaticTimeZone == true))
+            await MachineStepAsync("clock", "ativar a data e hora automáticas", m => m.ApplyClockAsync(clock, cancellationToken));
+        if (system?.Oem is { } oem)
+            await MachineStepAsync("oem", "gravar as informações OEM", m => m.ApplyOemAsync(oem, cancellationToken));
+        if (system?.ComputerName is { } computerName)
+            await MachineStepAsync("computerName", $"renomear o computador para {computerName}",
+                m => m.ApplyComputerNameAsync(computerName, cancellationToken));
+
         foreach (var package in profile.Software?.Packages ?? [])
         {
             var item = new PackageApplyItem(
@@ -124,8 +163,31 @@ public sealed class ProvisioningRunner(
                 package.Id!,
                 Version: null,
                 package.Scope switch { "user" => PackageScope.User, "machine" => PackageScope.Machine, _ => PackageScope.Default });
-            await StepAsync($"package:{package.Provider}:{package.Id}", $"instalar {package.DisplayName ?? package.Id}",
-                () => packages.InstallAsync(item, progress, cancellationToken));
+            var name = $"package:{package.Provider}:{package.Id}";
+            var description = $"instalar {package.DisplayName ?? package.Id}";
+            var key = $"{name}:{item.Scope}";
+            cancellationToken.ThrowIfCancellationRequested();
+            if (AlreadyHandled(name, key, description))
+                continue;
+
+            if (!dryRun && await packages.IsInstalledAsync(item, cancellationToken).ConfigureAwait(false))
+            {
+                Add(steps, name, ProvisioningStepStatus.Skipped, $"{package.DisplayName ?? package.Id} já está instalado.", 0);
+                continue;
+            }
+
+            checkpoint?.Set(key, CheckpointState.Started);
+            try
+            {
+                Remember(key, await StepAsync(name, description,
+                    () => packages.InstallAsync(item, progress, cancellationToken)));
+            }
+            catch (OperationCanceledException)
+            {
+                // Cancelado pela pessoa: tentar de novo é o esperado. Só uma queda deixa o item incerto.
+                checkpoint?.Forget(key);
+                throw;
+            }
         }
 
         if (profile.Software?.Office is { } officeSection)
@@ -148,18 +210,17 @@ public sealed class ProvisioningRunner(
             await StepAsync($"drive:{drive.Letter}", $"mapear {drive.Letter} para {drive.Path}",
                 () => advanced.ApplyDriveAsync(drive, cancellationToken));
 
-        if (shellChanged && !dryRun && desktop is not null)
-        {
-            try
-            {
-                desktop.RefreshExplorer();
-                _log.Write("shell: notificação suave de atualização enviada ao Explorador.");
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _log.Write($"shell: falha ao notificar atualização do Explorador - {ex.Message}");
-            }
-        }
+        // Por último: os instaladores acabaram de usar as pastas temporárias.
+        if (system?.TempCleanup is { } temp && (temp.UserTemp == true || temp.WindowsTemp == true))
+            await StepAsync("tempCleanup", "apagar arquivos temporários antigos", () => cleanup is null
+                ? Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "a limpeza não está disponível neste host."))
+                : cleanup.ApplyAsync(temp, cancellationToken));
+
+        if (shellChanged && !dryRun)
+            RefreshShell();
+
+        if (steps.All(step => step.Status != ProvisioningStepStatus.Failed && !step.Warning))
+            checkpoint?.Clear();
 
         _log.Write(ProvisioningHistory.End);
 
@@ -175,6 +236,12 @@ public sealed class ProvisioningRunner(
                 return;
             }
 
+            var key = $"office:{section.ProductId}:{section.Channel}:{section.Architecture}:{section.ConfigurationFile?.Sha256}:"
+                + $"{string.Join(',', section.Languages ?? [])}:{string.Join(',', section.ExcludedApps ?? [])}";
+            if (AlreadyHandled("office", key, description))
+                return;
+
+            checkpoint?.Set(key, CheckpointState.Started);
             var watch = Stopwatch.StartNew();
             OperationResult result;
             try
@@ -184,12 +251,20 @@ public sealed class ProvisioningRunner(
                     : await PrepareOfficeAsync(section) is { } request
                         ? await office.InstallAsync(request, progress, cancellationToken).ConfigureAwait(false)
                         : OperationResult.Fail(OperationErrorCode.InvalidArgument, "não foi possível obter o configuration.xml do perfil.");
+                if (!result.IsSuccess)
+                    cancellationToken.ThrowIfCancellationRequested();
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                checkpoint?.Forget(key);
+                throw;
+            }
+            catch (Exception ex)
             {
                 result = OperationResult.Fail(OperationErrorCode.Unknown, ex.Message);
             }
 
+            Remember(key, result.IsSuccess);
             if (result.IsSuccess)
                 Add(steps, "office", ProvisioningStepStatus.Applied, $"{description}.", watch.ElapsedMilliseconds);
             else
@@ -219,6 +294,38 @@ public sealed class ProvisioningRunner(
             return new ProfileOfficeRequest(ConfigurationPath: local.Value);
         }
 
+        // Instalado antes: pula. Interrompido no meio: pula uma vez e avisa, sem repetir o instalador às cegas.
+        bool AlreadyHandled(string name, string key, string description)
+        {
+            switch (checkpoint?.StateOf(key))
+            {
+                case CheckpointState.Done:
+                    Add(steps, name, ProvisioningStepStatus.Skipped, $"{description}: já concluído numa execução anterior.", 0);
+                    return true;
+                case CheckpointState.Started:
+                    checkpoint.Forget(key);
+                    Add(steps, name, ProvisioningStepStatus.Skipped,
+                        $"{description}: a execução anterior foi interrompida durante este item; confira se ficou instalado e aplique de novo se preciso.", 0, warning: true);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        // Falha não fica registrada: a próxima execução tenta de novo.
+        void Remember(string key, bool succeeded)
+        {
+            if (succeeded)
+                checkpoint?.Set(key, CheckpointState.Done);
+            else
+                checkpoint?.Forget(key);
+        }
+
+        Task<bool> MachineStepAsync(string name, string description, Func<MachineSettingsApplier, Task<OperationResult>> action) =>
+            StepAsync(name, description, () => machine is null
+                ? Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "este ajuste não está disponível neste host."))
+                : action(machine));
+
         async Task<bool> StepAsync(string name, string description, Func<Task<OperationResult>> action)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -233,10 +340,13 @@ public sealed class ProvisioningRunner(
             try
             {
                 result = await action().ConfigureAwait(false);
+                // Os provedores devolvem o cancelamento como resultado; não é uma falha da etapa.
+                if (!result.IsSuccess)
+                    cancellationToken.ThrowIfCancellationRequested();
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
-                // Um provedor que lança não pode abortar os demais itens.
+                // Um provedor que lança (inclusive por tempo esgotado) não pode abortar os demais itens.
                 result = OperationResult.Fail(OperationErrorCode.Unknown, ex.Message);
             }
 

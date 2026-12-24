@@ -157,6 +157,31 @@ public sealed class CliRunnerTests
         Assert.Contains("1.0.0", harness.Output.ToString());
     }
 
+    [Theory]
+    [InlineData("--source", "msstore")]
+    [InlineData("--source", "all")]
+    public async Task ShowFindsAStoreProductThatTheSearchDoesNotReturn(string option, string source)
+    {
+        var harness = Build(new FakeProvider("msstore", [])
+        {
+            Versions = [],
+            Details = new PackageDetails(new PackageIdentity("msstore", "9NHL4NSC67WM"), "Notepads App", ""),
+        });
+
+        var code = await harness.Runner.RunAsync(["show", "9NHL4NSC67WM", option, source, "--json"]);
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.Contains("Notepads App", harness.Output.ToString());
+    }
+
+    [Fact]
+    public async Task ShowStillFailsForAStoreProductThatDoesNotExist()
+    {
+        var harness = Build(new FakeProvider("msstore", []) { Versions = [] });
+
+        Assert.Equal(ExitCodes.Failure, await harness.Runner.RunAsync(["show", "9NHL4NSC67WZ", "--source", "msstore", "--json"]));
+    }
+
     [Fact]
     public async Task UpgradeAllForwardsIncludeUnknownToTheProvider()
     {
@@ -409,11 +434,17 @@ public sealed class CliRunnerTests
 
         public InstallRequest? LastInstall { get; private set; }
 
+        public IReadOnlyList<string> Versions { get; init; } = ["2.0.0", "1.0.0"];
+
+        public PackageDetails? Details { get; init; }
+
         public Task<OperationResult<IReadOnlyList<string>>> ListVersionsAsync(PackageIdentity identity, CancellationToken cancellationToken = default) =>
-            Task.FromResult(OperationResults.Ok<IReadOnlyList<string>>(["2.0.0", "1.0.0"]));
+            Task.FromResult(OperationResults.Ok(Versions));
 
         public Task<OperationResult<PackageDetails>> GetDetailsAsync(PackageIdentity identity, CancellationToken cancellationToken = default) =>
-            Task.FromResult(OperationResults.Fail<PackageDetails>(OperationErrorCode.NotSupported, "não usado neste teste."));
+            Task.FromResult(Details is null
+                ? OperationResults.Fail<PackageDetails>(OperationErrorCode.PackageNotFound, "não encontrado.")
+                : OperationResults.Ok(Details));
 
         public Task<OperationResult<IReadOnlyList<PackageSource>>> GetSourcesAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(OperationResults.Ok<IReadOnlyList<PackageSource>>([]));

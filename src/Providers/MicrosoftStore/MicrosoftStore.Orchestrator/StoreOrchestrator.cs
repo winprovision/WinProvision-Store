@@ -22,7 +22,8 @@ namespace WinProvision.Providers.MicrosoftStore.Orchestrator;
 /// </list>
 /// Installed-package listings are cached in the shared snapshot and invalidated after every mutation.
 /// </summary>
-public sealed class StoreOrchestrator : PackageProviderBase, IPackageProvider, IPackageDetailsProvider, IPackageLocationProvider, IPackageManagerInfoProvider, IPackageManualCommandProvider
+public sealed class StoreOrchestrator : PackageProviderBase, IPackageProvider, IPackageDetailsProvider, IPackageLocationProvider, IPackageManagerInfoProvider, IPackageManualCommandProvider,
+    IPackageInstalledCheckProvider
 {
     public const string Id = StoreIdentity.ProviderId;
 
@@ -203,6 +204,25 @@ public sealed class StoreOrchestrator : PackageProviderBase, IPackageProvider, I
     private static string NotMsixMessage(string productId) =>
         $"'{productId}' não é um pacote MSIX instalado para este usuário. Apps Win32 da Microsoft Store não podem ser removidos por aqui; use as Configurações do Windows.";
 
+    /// <summary>
+    /// <c>store installed</c> identifica o app pela família do pacote, não pelo Product ID: o catálogo faz a ligação.
+    /// Sem família conhecida (apps Win32), vale a lista.
+    /// </summary>
+    public async Task<bool> IsInstalledAsync(PackageIdentity identity, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        var id = identity.PackageId.Trim();
+        if (_productIds is not null && _identities.FamilyForProductId(id) is null
+            && await _productIds.LookupFamilyAsync(id, cancellationToken).ConfigureAwait(false) is { } family)
+            _identities.RememberFamily(family, id);
+
+        if (FindMsix(id) is not null)
+            return true;
+
+        var installed = await GetInstalledAsync(cancellationToken).ConfigureAwait(false);
+        return installed.Value is { } current && IsAlreadySatisfied(current, identity);
+    }
+
     /// <summary>Installs a Store product. Skips the work when the same product is already installed.</summary>
     public async Task<OperationResult> InstallAsync(
         InstallRequest request,
@@ -216,8 +236,7 @@ public sealed class StoreOrchestrator : PackageProviderBase, IPackageProvider, I
             return unsupported;
 
         // A failed listing must not block the install; the Store CLI may be slow or unavailable for the listing alone.
-        var installed = await GetInstalledAsync(cancellationToken).ConfigureAwait(false);
-        if (installed.Value is { } current && IsAlreadySatisfied(current, request.Identity))
+        if (!request.Force && await IsInstalledAsync(request.Identity, cancellationToken).ConfigureAwait(false))
             return OperationResult.Ok($"'{request.Identity.PackageId}' já está instalado.");
 
         return Complete(await _installer.InstallAsync(request.Identity.PackageId, progress, cancellationToken).ConfigureAwait(false));

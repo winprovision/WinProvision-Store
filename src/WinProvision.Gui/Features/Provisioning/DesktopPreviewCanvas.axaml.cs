@@ -130,7 +130,7 @@ public sealed partial class DesktopPreviewCanvas : UserControl
         try
         {
             using var stream = File.OpenRead(path);
-            return fullSize ? new Bitmap(stream) : Bitmap.DecodeToWidth(stream, 960);
+            return Bitmap.DecodeToWidth(stream, fullSize ? 1280 : 960);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NullReferenceException)
         {

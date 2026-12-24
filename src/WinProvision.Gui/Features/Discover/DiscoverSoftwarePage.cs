@@ -7,6 +7,7 @@ using WinProvision.Platform.Localization;
 using WinProvision.Contracts.Packages;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input.Platform;
 using WinProvision.Gui.Features.Manual;
 using WinProvision.Engine.Base.Bundles;
 using WinProvision.Gui.Features.Bundles;
@@ -19,6 +20,7 @@ namespace WinProvision.Gui.Features.Discover;
 public sealed class DiscoverSoftwarePage : AbstractPackagesPage
 {
     private readonly DiscoverPackagesService _service;
+    private HashSet<string>? _selectedProviders;
 
     public DiscoverSoftwarePage(DiscoverPackagesService service) : base(CreateData(service))
     {
@@ -36,7 +38,7 @@ public sealed class DiscoverSoftwarePage : AbstractPackagesPage
         DisableAutomaticPackageLoadOnStart = true,
         DisableFilterOnQueryChange = true,
         MegaQueryBlockEnabled = true,
-        StreamRows = service.SearchByPriorityAsync,
+        StreamRows = service.SearchStreamAsync,
         NoPackages_BackgroundText = Localizer.T("Search for packages to get started"),
         NoPackages_SubtitleText_Base = Localizer.T("Results from all providers appear here"),
         MainSubtitle_StillLoading = Localizer.T("Searching providers"),
@@ -94,8 +96,7 @@ public sealed class DiscoverSoftwarePage : AbstractPackagesPage
             new(Localizer.T("Download installer"), "icon:action.download", () => DownloadInstallersAsync(Focused())),
             RowMenuItem.Separator,
             new(Localizer.T("Package details"), "icon:status.info", ShowDetailsAsync),
-            new(Localizer.T("Copy link"), "icon:action.share")
-                { UnavailableReason = Localizer.T("Unavailable: the WinProvision engine does not offer this option yet.") },
+            new(Localizer.T("Copy link"), "icon:object.link", CopyLinkAsync) { IsEnabled = package => PackageLink.For(package) is not null },
         ],
         RowAction = package => InstallAsync([package]),
         HasDetailsPane = true,
@@ -105,6 +106,16 @@ public sealed class DiscoverSoftwarePage : AbstractPackagesPage
 
     /// <summary>"Adicionar seleção à coleção".</summary>
     public event Action<IReadOnlyList<PackageRow>>? AddToBundleRequested;
+
+    private async Task CopyLinkAsync()
+    {
+        if (SelectedItem is { } package && PackageLink.For(package) is { } link && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            await clipboard.SetTextAsync(link);
+    }
+
+    /// <summary>Detalhes de um pacote aberto por link, sobre <paramref name="anchor"/>; a instalação segue as regras desta página.</summary>
+    public Task ShowDetailsAsync(Control anchor, PackageRow package) =>
+        PackageDetailsDialog.ShowAsync(anchor, package, DetailsActions(package));
 
     private Task ShowDetailsAsync() => SelectedItem is { } package
         ? PackageDetailsDialog.ShowAsync(this, package, DetailsActions(package))
@@ -141,28 +152,7 @@ public sealed class DiscoverSoftwarePage : AbstractPackagesPage
         }
     }
 
-    /// <summary>Instala as linhas marcadas com as mesmas opções, uma por vez.</summary>
-    private async Task InstallPackagesWithOptionsAsync(List<PackageRow> packages, Func<InstallOptions, InstallOptions> change)
-    {
-        if (packages.Count == 0)
-            return;
-
-        try
-        {
-            foreach (var package in packages)
-                await _service.InstallAsync(package, change(InstallOptionsStore.Load(package)), CancellationToken.None);
-        }
-        finally
-        {
-            OperationFinished?.Invoke();
-        }
-    }
-
-    private Task InstallSelectionAsync(Func<InstallOptions, InstallOptions>? change = null)
-    {
-        var packages = CheckedRows();
-        return change is null ? InstallAsync(packages) : InstallPackagesWithOptionsAsync(packages, change);
-    }
+    private Task InstallSelectionAsync(Func<InstallOptions, InstallOptions>? change = null) => InstallAsync(CheckedRows(), change);
 
     private Task InstallFocusedAsync(Func<InstallOptions, InstallOptions> change) =>
         SelectedItem is { } package ? InstallWithOptionsAsync(package, change(InstallOptionsStore.Load(package))) : Task.CompletedTask;
@@ -170,17 +160,28 @@ public sealed class DiscoverSoftwarePage : AbstractPackagesPage
     private Task DownloadInstallersAsync(List<PackageRow> packages) =>
         PackageFileActions.DownloadInstallersAsync(this, packages, _service.DownloadInstallerAsync);
 
-    /// <summary>Menu de origens ("Todas as origens"): marcar ou desmarcar cada gerenciador, como no UniGetUI.</summary>
+    /// <summary>Menu de origens ("Todas as origens"): marcar ou desmarcar cada gerenciador antes ou depois da busca.</summary>
     private void ShowSourcesMenu(Control anchor)
     {
         var vm = ViewModel;
+        var available = _service.GetAvailableProviders();
         var selectAll = new MenuItem { Header = Localizer.T("Select all") };
-        selectAll.Click += (_, _) => vm.SelectAllSources();
+        selectAll.Click += (_, _) =>
+        {
+            _selectedProviders = null;
+            _service.SelectedProviders = null;
+            vm.SelectAllSources();
+        };
         var clear = new MenuItem { Header = Localizer.T("Clear selection") };
-        clear.Click += (_, _) => vm.ClearSourceSelection();
+        clear.Click += (_, _) =>
+        {
+            _selectedProviders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            _service.SelectedProviders = Array.Empty<string>();
+            vm.ClearSourceSelection();
+        };
 
         var menu = new MenuFlyout { Items = { selectAll, clear } };
-        if (vm.SourceNodes.Count == 0)
+        if (available.Count == 0)
         {
             menu.Items.Add(new Separator());
             menu.Items.Add(new MenuItem { Header = Localizer.T("Search to list the sources"), IsEnabled = false });
@@ -188,16 +189,38 @@ public sealed class DiscoverSoftwarePage : AbstractPackagesPage
         else
         {
             menu.Items.Add(new Separator());
-            foreach (var node in vm.SourceNodes)
+            foreach (var providerId in available)
             {
-                var captured = node;
+                var capturedId = providerId;
                 var item = new MenuItem
                 {
-                    Header = node.PackageName,
+                    Header = ProviderDisplayNames.For(capturedId),
                     ToggleType = MenuItemToggleType.CheckBox,
-                    IsChecked = node.IsSelected,
+                    IsChecked = _selectedProviders is null || _selectedProviders.Contains(capturedId),
                 };
-                item.Click += (_, _) => vm.SetSourceNodeSelected(captured, !captured.IsSelected);
+                item.Click += (_, _) =>
+                {
+                    _selectedProviders ??= new HashSet<string>(available, StringComparer.OrdinalIgnoreCase);
+                    var isNowChecked = !_selectedProviders.Remove(capturedId);
+                    if (isNowChecked)
+                        _selectedProviders.Add(capturedId);
+
+                    if (available.All(_selectedProviders.Contains))
+                    {
+                        _selectedProviders = null;
+                        _service.SelectedProviders = null;
+                    }
+                    else
+                    {
+                        _service.SelectedProviders = _selectedProviders.ToArray();
+                    }
+
+                    foreach (var node in vm.SourceNodes)
+                    {
+                        if (string.Equals(node.ProviderId, capturedId, StringComparison.OrdinalIgnoreCase))
+                            vm.SetSourceNodeSelected(node, isNowChecked);
+                    }
+                };
                 menu.Items.Add(item);
             }
         }
@@ -205,15 +228,15 @@ public sealed class DiscoverSoftwarePage : AbstractPackagesPage
         menu.ShowAt(anchor);
     }
 
-    private async Task InstallAsync(List<PackageRow> packages)
+    private async Task InstallAsync(List<PackageRow> packages, Func<InstallOptions, InstallOptions>? change = null)
     {
         if (packages.Count == 0)
             return;
 
         try
         {
-            // O orquestrador já serializa as operações de mutação; o resultado de cada uma fica no histórico da barra.
-            await _service.InstallAsync(packages, CancellationToken.None);
+            // A fila do orquestrador decide quantas rodam juntas; o resultado de cada uma fica no histórico da barra.
+            await _service.InstallAsync(packages, CancellationToken.None, change);
         }
         finally
         {

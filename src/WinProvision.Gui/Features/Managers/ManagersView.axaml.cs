@@ -1,5 +1,6 @@
 // Porte adaptado de UniGetUI.Avalonia (ManagersHomepage, PackageManagerPage, SourceManagerCard) — Copyright (c) 2025
 // Martí Climent — MIT License. Origem: https://github.com/Devolutions/UniGetUI. Ver THIRD-PARTY-NOTICES.md (BLOCO-45).
+using System.Globalization;
 using WinProvision.Platform.Localization;
 using WinProvision.Gui.Shared;
 using WinProvision.Gui.Shared.Search;
@@ -13,6 +14,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Providers;
+using WinProvision.Gui.Features.ManagerIntegrity;
 using WinProvision.Gui.Features.Settings;
 using WinProvision.Gui.Shared.Controls;
 using WinProvision.Gui.Shared.Controls.Settings;
@@ -30,13 +32,17 @@ public partial class ManagersView : UserControl
 
     private ManagerHealthRow? _open;
     private Action? _refreshOpen;
+    private bool _integrityOpen;
+
+    /// <summary>Integridade dos gerenciadores; nulo esconde a entrada na página.</summary>
+    public ManagerIntegrityViewModel? Integrity { get; set; }
 
     public ManagersView()
     {
         InitializeComponent();
         BackButton.Click += (_, _) =>
         {
-            if (_open is null)
+            if (_open is null && !_integrityOpen)
                 BackRequested?.Invoke();
             else
                 ShowHome();
@@ -57,6 +63,7 @@ public partial class ManagersView : UserControl
 
         _open = null;
         _refreshOpen = null;
+        _integrityOpen = false;
         TitleText.Text = Localizer.T("Package manager preferences (managers)");
         Body.Children.Clear();
 
@@ -96,6 +103,28 @@ public partial class ManagersView : UserControl
             Body.Children.Add(card);
         }
 
+        if (Integrity is not null)
+        {
+            var integrity = Card(Localizer.T("Manager health"),
+                Localizer.T("History of each manager's listings, with failures and repair."), null, 0, 1);
+            integrity.HeaderIcon = Icon("icon:object.code", 24);
+            integrity.IsClickEnabled = true;
+            integrity.Click += (_, _) => OpenIntegrity();
+            Body.Children.Add(integrity);
+        }
+
+        _search?.Refresh();
+    }
+
+    private void OpenIntegrity()
+    {
+        if (Integrity is not { } integrity)
+            return;
+
+        _integrityOpen = true;
+        TitleText.Text = Localizer.T("Manager health");
+        Body.Children.Clear();
+        Body.Children.Add(new ManagerIntegrityPanel(integrity));
         _search?.Refresh();
     }
 
@@ -111,6 +140,7 @@ public partial class ManagersView : UserControl
         if (Model is not { } model)
             return;
 
+        _integrityOpen = false;
         _open = row;
         model.SelectedManager = row;
         var id = row.ProviderId;
@@ -297,7 +327,7 @@ public partial class ManagersView : UserControl
     /// <summary>Caminho personalizado do executável; só aparece quando a permissão dos Direitos de administrador está ligada.</summary>
     private void AddCustomPathCard(ManagersViewModel model, ManagerHealthRow row, string name)
     {
-        if (row.ProviderId == ProviderIds.MicrosoftStore)
+        if (row.ProviderId is ProviderIds.MicrosoftStore or ProviderIds.InstallerPackages)
             return;
 
         var note = new TextBlock { TextWrapping = TextWrapping.Wrap, Opacity = 0.85, IsVisible = false };
@@ -371,16 +401,65 @@ public partial class ManagersView : UserControl
             model.NotifyManagersChanged();
         };
         panel.Children.Add(tool);
-        panel.Children.Add(new ComboCard { Text = Localizer.T("WinGet COM API"), UnavailableValue = Localizer.T("Default") });
+        // Mesmas três opções do UniGetUI. Padrão: API COM primeiro e WinGet CLI em caso de falha.
+        string?[] policies = [null, "Enabled", "Disabled"];
+        string[] labels = [Localizer.T("Default"), Localizer.T("Enabled"), Localizer.T("Disabled")];
+        var comApi = new ComboCard
+        {
+            Text = Localizer.T("WinGet COM API"),
+            ItemsSource = labels,
+            SelectedItem = labels[Math.Max(0, Array.IndexOf(policies, ManagerPreferencesStore.Get(row.ProviderId).ComApi))],
+        };
+        comApi.PropertyChanged += async (_, e) =>
+        {
+            if (e.Property != ComboCard.SelectedItemProperty)
+                return;
+
+            var index = Array.IndexOf(labels, comApi.SelectedItem as string);
+            ManagerPreferencesStore.Update(row.ProviderId, p => p with { ComApi = policies[Math.Max(0, index)] });
+            await model.RefreshAsync();
+            model.NotifyManagersChanged();
+        };
+        panel.Children.Add(comApi);
         panel.Children.Add(new ButtonCard
         {
             Text = Localizer.T("Reset WinGet (may help if no package is listed)"),
             ButtonText = "Redefinir",
             Command = row.RepairCommand,
         });
-        panel.Children.Add(new ToggleCard { Text = Localizer.T("Force the install location when updating packages with a custom location"), Unavailable = true });
-        panel.Children.Add(new ToggleCard { Text = Localizer.T("Download the full package manifest together with the installer"), Unavailable = true });
-        panel.Children.Add(new TextCard { Text = Localizer.T("Stop offering an update that never applies after this number of attempts"), Placeholder = "3", Unavailable = true });
+        var saved = ManagerPreferencesStore.Get(row.ProviderId);
+        panel.Children.Add(Toggle(Localizer.T("Force the install location when updating packages with a custom location"), saved.ForceLocationOnUpdate,
+            value => ManagerPreferencesStore.Update(row.ProviderId, p => p with { ForceLocationOnUpdate = value })));
+        panel.Children.Add(Toggle(Localizer.T("Download the full package manifest together with the installer"), saved.DownloadFullManifest,
+            value => ManagerPreferencesStore.Update(row.ProviderId, p => p with { DownloadFullManifest = value })));
+
+        var attempts = new TextCard
+        {
+            Text = Localizer.T("Stop offering an update that never applies after this number of attempts"),
+            Placeholder = StuckUpgradeStore.DefaultThreshold.ToString(CultureInfo.InvariantCulture),
+            Value = saved.StuckUpgradeThreshold?.ToString(CultureInfo.InvariantCulture) ?? "",
+        };
+        attempts.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != TextCard.ValueProperty)
+                return;
+
+            // Vazio volta ao padrão; o que não for um número de 1 a 99 desfaz a digitação.
+            var current = ManagerPreferencesStore.Get(row.ProviderId).StuckUpgradeThreshold;
+            var text = attempts.Value?.Trim() ?? "";
+            int? chosen = int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number is >= 1 and <= 99 ? number : null;
+            if (chosen is null && text.Length > 0)
+            {
+                attempts.Value = current?.ToString(CultureInfo.InvariantCulture) ?? "";
+                return;
+            }
+
+            if (chosen == current)
+                return;
+            ManagerPreferencesStore.Update(row.ProviderId, p => p with { StuckUpgradeThreshold = chosen });
+            model.NotifyManagersChanged();
+        };
+        panel.Children.Add(attempts);
     }
 
     private static SettingsCard SourcesCard(ManagersViewModel model, string id, string name)
@@ -390,7 +469,7 @@ public partial class ManagersView : UserControl
             ItemsSource = model.Sources,
             ItemTemplate = new FuncDataTemplate<SourceRow>((source, _) =>
             {
-                var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("160,*,Auto"), MinHeight = 32 };
+                var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("160,*,Auto,Auto"), MinHeight = 32 };
                 if (source is null)
                     return grid;
 
@@ -400,7 +479,16 @@ public partial class ManagersView : UserControl
                 var address = new SelectableTextBlock { Text = source.Url, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
                 Grid.SetColumn(address, 1);
                 grid.Children.Add(address);
-                Grid.SetColumn(delete, 2);
+                if (id == ProviderIds.InstallerPackages)
+                {
+                    var unsigned = new CheckBox { Content = Localizer.T("Allow unsigned installers"), IsChecked = source.IsTrusted, Margin = new Thickness(8, 0) };
+                    ToolTip.SetTip(unsigned, Localizer.T("Only for sources you control: Windows cannot tell who made an unsigned installer."));
+                    unsigned.IsCheckedChanged += async (_, _) => await model.SetSourceTrustedAsync(source, unsigned.IsChecked == true);
+                    Grid.SetColumn(unsigned, 2);
+                    grid.Children.Add(unsigned);
+                }
+
+                Grid.SetColumn(delete, 3);
                 grid.Children.Add(delete);
                 return grid;
             }),
@@ -408,15 +496,17 @@ public partial class ManagersView : UserControl
 
         (string Name, string Url)[] known = id == ProviderIds.WinGet
             ? [("winget", "https://cdn.winget.microsoft.com/cache"), ("msstore", "https://storeedgefd.dsp.mp.microsoft.com/v9.0")]
+            : id == ProviderIds.InstallerPackages ? []
             : id == ProviderIds.Chocolatey ? [("chocolatey", "https://community.chocolatey.org/api/v2/")]
             : [("PoshTestGallery", "https://www.poshtestgallery.com/api/v2")];
         var sourceName = new TextBox { PlaceholderText = Localizer.T("Source name") };
-        var sourceUrl = new TextBox { PlaceholderText = Localizer.T("Source URL") };
+        var sourceUrl = new TextBox { PlaceholderText = Localizer.T(id == ProviderIds.InstallerPackages ? "Folder with .exe and .msi files, or the https address of a feed" : "Source URL") };
         var choice = new ComboBox
         {
             ItemsSource = new[] { "Outra" }.Concat(known.Select(k => k.Name)).ToList(),
             SelectedIndex = 0,
             HorizontalAlignment = HorizontalAlignment.Stretch,
+            IsVisible = known.Length > 0,
         };
         choice.SelectionChanged += (_, _) =>
         {
@@ -517,6 +607,7 @@ public partial class ManagersView : UserControl
         ProviderIds.Chocolatey => Localizer.T("The classic package manager for Windows."),
         ProviderIds.WindowsPowerShell => Localizer.T("Modules and scripts from the PowerShell Gallery for Windows PowerShell 5.x."),
         ProviderIds.PowerShell7 => Localizer.T("Modules and scripts from the PowerShell Gallery for PowerShell 7.x."),
+        ProviderIds.InstallerPackages => Localizer.T("Your own .exe and .msi installers, published in a folder or on an https server. Add a source to see its packages."),
         _ => id,
     };
 }

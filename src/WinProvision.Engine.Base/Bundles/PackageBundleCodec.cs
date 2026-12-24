@@ -99,6 +99,7 @@ public static class PackageBundleCodec
             "msstore" or "microsoft store" or "store" => "msstore",
             "winps" or "powershell" => "winps",
             "pwsh" or "powershell7" => "pwsh",
+            "installer" or "installer packages" => "installer",
             _ => null
         };
     }
@@ -306,6 +307,7 @@ public static class PackageBundleCodec
         "msstore" => "Microsoft Store",
         "winps" => "PowerShell",
         "pwsh" => "PowerShell7",
+        "installer" => "Installer",
         _ => providerId
     };
 

@@ -7,7 +7,7 @@ using Xunit;
 
 namespace WinProvision.Gui.Tests;
 
-/// <summary>BLOCO-315: a jornada única de seis etapas (stepper, Office v2, exportação unificada e selo da nuvem).</summary>
+/// <summary>BLOCO-315: a jornada única de sete etapas (stepper, Office v2, exportação unificada e selo da nuvem).</summary>
 public sealed class ProvisioningUnifiedFlowTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("wp-unified-").FullName;
@@ -35,8 +35,8 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
 
         vm.Steps[3].Go.Execute(null);
         Assert.True(vm.IsSystemStep);
-        Assert.Equal("Próximo: Software", vm.NextLabel);
-        Assert.Equal([true, true, true, false, false, false], vm.Steps.Select(s => s.IsDone));
+        Assert.Equal("Próximo: Personalização", vm.NextLabel);
+        Assert.Equal([true, true, true, false, false, false, false], vm.Steps.Select(s => s.IsDone));
         Assert.True(vm.Steps[3].IsActive);
 
         vm.GoToStep(99);
@@ -83,6 +83,43 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task CancellingTheOfficeDialogRestoresTheSectionAndExportWritesTheXml()
+    {
+        var vm = Create();
+        vm.ShowOffice = () =>
+        {
+            vm.OfficeArchitectureIndex = 1;
+            return Task.FromResult(false);
+        };
+        await vm.ConfigureOfficeCommand.ExecuteAsync(null);
+        Assert.False(vm.OfficeEnabled);
+
+        vm.ShowOffice = () => Task.FromResult(true);
+        await vm.ConfigureOfficeCommand.ExecuteAsync(null);
+        Assert.True(vm.OfficeEnabled);
+        Assert.Contains("Word", vm.OfficeSummary);
+
+        var target = Path.Combine(_directory, "office.xml");
+        vm.PickSave = _ => Task.FromResult<string?>(target);
+        await vm.ExportOfficeXmlCommand.ExecuteAsync(null);
+        Assert.Contains("<Configuration>", await File.ReadAllTextAsync(target), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReviewShowsFiveCardsThatLeadBackToTheirSteps()
+    {
+        var vm = Create();
+        vm.GoToStep(ProvisioningViewModel.ApplyStep);
+
+        Assert.Equal(5, vm.ReviewCards.Count);
+        Assert.All(vm.ReviewCards, card => Assert.NotEqual("", card.Summary));
+        Assert.True(vm.HasReviewAlerts);
+
+        vm.ReviewCards[1].Go.Execute(null);
+        Assert.Equal(ProvisioningViewModel.DiskStep, vm.StepIndex);
+    }
+
+    [Fact]
     public async Task ExportingTheAutounattendEmbedsTheFirstLogonForTheSelectedProfile()
     {
         var vm = Create();
@@ -93,7 +130,8 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
 
         var xml = await File.ReadAllTextAsync(target);
         Assert.Contains(UnattendFirstLogonBuilder.Marker, xml, StringComparison.Ordinal);
-        Assert.Contains(Path.GetFileName(vm.SelectedProfile.Path), xml, StringComparison.Ordinal);
+        Assert.Contains("FromBase64String", xml, StringComparison.Ordinal);
+        Assert.DoesNotContain(_directory, xml, StringComparison.OrdinalIgnoreCase);
         Assert.True(File.Exists(vm.SelectedProfile.Path));
     }
 
@@ -126,16 +164,16 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
     }
 
     [Fact]
-    public void ReadinessChecklistReflectsTheRealState()
+    public void ReadinessChecklistCoversTheFiveTechnicalSections()
     {
-        var vm = Create(new FakeSync { State = CloudSyncState.Error });
+        var vm = Create();
 
         Assert.Equal(5, vm.Readiness.Count);
-        Assert.False(vm.Readiness[4].IsOk);
-        Assert.False(vm.IsReady);
+        Assert.True(vm.Readiness[1].IsOk);
 
-        var synced = Create(new FakeSync { State = CloudSyncState.Synced });
-        Assert.True(synced.Readiness[4].IsOk);
+        vm.Unattend.DiskIndex = -1;
+        Assert.False(vm.Readiness[1].IsOk);
+        Assert.False(vm.IsReady);
     }
 
     [Fact]

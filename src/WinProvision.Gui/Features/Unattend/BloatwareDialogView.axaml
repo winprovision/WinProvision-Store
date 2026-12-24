@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:vm="using:WinProvision.Gui.Features.Unattend"
+             x:Class="WinProvision.Gui.Features.Unattend.BloatwareDialogView"
+             x:DataType="vm:BloatwarePicker">
+  <DockPanel Margin="16,4,16,16">
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,12,0,0">
+      <TextBlock Text="{t:Translate Changes apply to the image during installation}" VerticalAlignment="Center" FontSize="12" Opacity="0.7" TextWrapping="Wrap"/>
+      <Button Grid.Column="1" Content="{t:Translate Cancel}" Click="OnCancel" MinHeight="32"/>
+      <Button Grid.Column="2" Classes="accent" Content="{t:Translate Apply selection}" Click="OnApply" MinHeight="32"/>
+    </Grid>
+    <TextBlock DockPanel.Dock="Top" Text="{Binding CountText}" Opacity="0.75" Margin="0,0,0,10"/>
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,10">
+      <TextBox Text="{Binding Filter}" PlaceholderText="{t:Translate Filter applications}" MaxWidth="280" HorizontalAlignment="Left" MinWidth="260"/>
+      <Button Grid.Column="1" Content="{t:Translate Recommended}" Command="{Binding RecommendedCommand}"/>
+      <Button Grid.Column="2" Content="{t:Translate Clear}" Command="{Binding ClearCommand}"/>
+    </Grid>
+    <TextBlock DockPanel.Dock="Bottom" FontSize="12" Opacity="0.75" TextWrapping="Wrap" Margin="0,10,0,0"
+               Text="{t:Translate Office 365 is only the preinstalled stub app of the ISO and does not conflict with the Office installed via ODT in step 6.}"/>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl ItemsSource="{Binding Items}" Margin="0,0,12,0">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:UnattendToggle">
+            <CheckBox IsChecked="{Binding IsChecked}">
+              <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
+            </CheckBox>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

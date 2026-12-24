@@ -1,3 +1,8 @@
+using WinProvision.Platform.Leftovers;
+using WinProvision.Providers.WinGet.ComCatalog;
+using WinProvision.Providers.WinGet.ComInstaller;
+using WinProvision.Providers.WinGet.Interop.Com;
+using WinProvision.Contracts.Execution;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Diagnostics;
@@ -22,6 +27,7 @@ using WinProvision.Orchestration;
 using WinProvision.Platform.LanDistribution;
 using WinProvision.Platform.Logs;
 using WinProvision.Platform.InstallOptions;
+using WinProvision.Platform.ManagerHealth;
 using WinProvision.Platform.Settings;
 using WinProvision.Providers.Chocolatey.Bootstrap;
 using WinProvision.Providers.Chocolatey.Catalog;
@@ -29,6 +35,10 @@ using WinProvision.Providers.Chocolatey.Interop;
 using WinProvision.Providers.Chocolatey.Inventory;
 using WinProvision.Providers.Chocolatey.Installer;
 using WinProvision.Providers.Chocolatey.Orchestrator;
+using WinProvision.Providers.InstallerPackages.Catalog;
+using WinProvision.Providers.InstallerPackages.Installer;
+using WinProvision.Providers.InstallerPackages.Inventory;
+using WinProvision.Providers.InstallerPackages.Orchestrator;
 using WinProvision.Providers.MicrosoftStore.Bootstrap;
 using WinProvision.Providers.MicrosoftStore.Catalog;
 using WinProvision.Providers.MicrosoftStore.Installer;
@@ -59,6 +69,9 @@ using WinProvision.Providers.WinGet.Interop;
 using WinProvision.Providers.WinGet.Interop.WinRt;
 using WinProvision.Providers.WinGet.Inventory;
 using WinProvision.Providers.WinGet.Orchestrator;
+using WinProvision.Providers.WinProvisionCatalog.Catalog;
+using WinProvision.Providers.WinProvisionCatalog.Installer;
+using WinProvision.Providers.WinProvisionCatalog.Orchestrator;
 
 namespace WinProvision.Cli.Runtime;
 
@@ -68,6 +81,40 @@ namespace WinProvision.Cli.Runtime;
 /// </summary>
 public static class CliComposition
 {
+    private static readonly AsyncLocal<ExecutionPhase?> ActiveApplyPhase = new();
+
+    internal static IDisposable EnterApplyPhase(ExecutionPhase phase)
+    {
+        var previous = ActiveApplyPhase.Value;
+        ActiveApplyPhase.Value = phase;
+        return new ApplyPhaseScope(previous);
+    }
+
+    private sealed class ApplyPhaseScope(ExecutionPhase? previous) : IDisposable
+    {
+        public void Dispose() => ActiveApplyPhase.Value = previous;
+    }
+
+    private sealed class LazyCatalogPackageApplier(Lazy<CatalogOrchestrator> orchestrator) : ICatalogPackageApplier
+    {
+        public Task<CatalogApplyResult> TryInstallAsync(
+            CatalogApplyRequest request,
+            IProgress<OperationProgress>? progress = null,
+            CancellationToken cancellationToken = default) =>
+            orchestrator.Value.TryInstallAsync(request, progress, cancellationToken);
+
+        public CatalogCacheStatus GetCacheStatus() => orchestrator.Value.GetCacheStatus();
+    }
+
+    /// <summary>Verbo interno: executa uma operação COM no processo elevado pelo WinProvision Elevator (BLOCO-384).</summary>
+    public static Task<int> RunWinGetComWorkerAsync(string appDirectory, IReadOnlyList<string> arguments, TextWriter output)
+    {
+        var environment = new ExecutionEnvironment();
+        var tools = new ToolRegistry(Path.Combine(appDirectory, "Tools"), pins: ToolPins.Official);
+        bool IsElevated() => environment.GetCurrent().Privilege != PrivilegeLevel.StandardUser;
+        return ElevatedComWorker.RunAsync(arguments, new WinGetComEngine(new WinGetComFactory(tools, IsElevated)), IsElevated(), output);
+    }
+
     public static CliServices Create(string appDirectory, string executablePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(appDirectory);
@@ -93,7 +140,7 @@ public static class CliComposition
         var lanIdentity = LanNodeIdentity.CreateSecure(Environment.MachineName, "WinProvision",
             Path.Combine(userData, "lan", "identity.bin"), new DpapiDataProtector());
         var lanRegistry = new LanPeerRegistry(TimeSpan.FromMinutes(2));
-        var lanClient = new LanTransferClient(LanTransferClient.CreateHttpClient(lanRegistry, lanIdentity.Certificate));
+        var lanClient = new LanTransferClient(LanTransferClient.CreateHttpClient(lanRegistry, lanIdentity));
         var lan = new LanDistributionService(lanIdentity, lanRegistry, lanClient, Path.Combine(userData, "lan"));
         var lanCache = new LanPeerCache(settings, lanRegistry, lanClient, ct => lan.DiscoverAsync(ct));
 
@@ -106,6 +153,16 @@ public static class CliComposition
         var winGetFiles = new SystemWinGetFileProbe();
         var winGetClient = new WinGetClient(logHub.Manager(LogSources.WinGet, processRunner), tools, winGetFiles);
         var elevation = elevationModule.Elevation;
+        // Opções salvas por pacote e por gerenciador, as mesmas na interface e na CLI.
+        var optionsStore = new JsonInstallOptionsStore(
+            () => Path.Combine(userData, "install-options.json"),
+            () => Path.Combine(userData, "managers.json"));
+        // API COM do WinGet (BLOCO-383/385): primeira tentativa; a CLI fica de reserva.
+        bool IsElevated() => environment.GetCurrent().Privilege != PrivilegeLevel.StandardUser;
+        var comFactory = new WinGetComFactory(tools, IsElevated);
+        var comInstaller = new WinGetComInstaller(new WinGetComEngine(comFactory), elevation,
+            logHub.Manager(LogSources.WinGet, processRunner), IsElevated,
+            () => Path.Combine(appDirectory, "winprovision.exe") is var worker && File.Exists(worker) ? worker : null);
         var winGet = new Lazy<WinGetOrchestrator>(() => new WinGetOrchestrator(
             winGetClient,
             new WinGetBootstrap(
@@ -121,7 +178,7 @@ public static class CliComposition
             new WinGetCatalog(winGetClient),
             new WinGetInventory(winGetClient, new ArpRegistryReader()),
             new WinGetInstaller(winGetClient, elevation: elevation),
-            environment) { CustomExecutable = ct => managerPaths.GetCustomPathAsync("winget", ct), DownloadPolicy = new SettingsInstallerDownloadPolicy(settings) });
+            environment) { ComCatalog = new WinGetComCatalog(comFactory), ComInstaller = comInstaller, PreferCom = WinGetComPolicy.IsEnabled, KeepDownloadedManifest = () => optionsStore.LoadBehavior(ProviderIds.WinGet).DownloadFullManifest, CustomExecutable = ct => managerPaths.GetCustomPathAsync("winget", ct), DownloadPolicy = new SettingsInstallerDownloadPolicy(settings) });
 
         // Microsoft Store
         var storeFiles = new SystemStoreFileProbe();
@@ -175,23 +232,49 @@ public static class CliComposition
             new PowerShell7Inventory(pwshHost, gallery),
             new PowerShell7Installer(pwshHost, elevation)));
 
+        // Installer packages: feeds cadastrados pelo usuário, os mesmos na interface e na CLI.
+        var installerData = Path.Combine(userData, "installer-packages");
+        var installerPackages = new Lazy<InstallerPackagesOrchestrator>(() => new InstallerPackagesOrchestrator(
+            new FeedSourceStore(Path.Combine(installerData, "sources.json")),
+            new FeedReader(new HttpClient { Timeout = Timeout.InfiniteTimeSpan }, Path.Combine(installerData, "cache")),
+            new InstalledFeedPackages(new InstallReceipts(Path.Combine(installerData, "receipts.json"))),
+            new FeedPackageInstaller(logHub.Manager(LogSources.InstallerPackages, processRunner), elevation, downloads)));
+
         var registry = new ProviderRegistry();
         registry.Register(ProviderIds.WinGet, () => winGet.Value);
         registry.Register(ProviderIds.MicrosoftStore, () => store.Value);
         registry.Register(ProviderIds.Chocolatey, () => chocolatey.Value);
         registry.Register(ProviderIds.WindowsPowerShell, () => windowsPowerShell.Value);
         registry.Register(ProviderIds.PowerShell7, () => powerShell7.Value);
+        registry.Register(ProviderIds.InstallerPackages, () => installerPackages.Value);
 
         var packages = new MultiProviderOrchestrator(registry);
+        var managerHealth = new ManagerHealthStore(Path.Combine(userData, "manager-health.json"));
+        packages.Health = managerHealth;
+        packages.StuckUpgrades = new StuckUpgradeStore(Path.Combine(userData, "stuck-upgrades.json"),
+            provider => optionsStore.LoadBehavior(provider).StuckUpgradeThreshold);
         // Opções de instalação: salvas por pacote, aplicadas a toda operação (interface, CLI e tarefas agendadas).
         packages.InstallOptions = new InstallOptionsPipeline(
-            new JsonInstallOptionsStore(
-                () => Path.Combine(userData, "install-options.json"),
-                () => Path.Combine(userData, "managers.json")),
+            optionsStore,
             processRunner,
             async token => (await settings.LoadAsync(token).ConfigureAwait(false)).Value?.InstallOptions ?? new InstallOptionsSettings());
 
         var engines = new ProviderEngines(registry, winGet, store, chocolatey, windowsPowerShell, powerShell7);
+
+        // Catálogo v3 (BLOCO-412): usado primeiro em SetupComplete e FirstLogon para pacotes winget; WinGet fica de reserva.
+        var catalogCacheDirectory = Path.Combine(userData, "CatalogV3");
+        var catalogClient = new Lazy<CatalogClient>(() => new CatalogClient(
+            CreateCatalogClientOptions(catalogCacheDirectory)));
+        var catalogOrchestrator = new Lazy<CatalogOrchestrator>(() => new CatalogOrchestrator(
+            catalogClient.Value,
+            new CatalogPackageInstaller(
+                downloads,
+                processRunner,
+                elevation,
+                new RegistryProductVerifier(registryService)),
+            environment));
+        var catalogApplier = new LazyCatalogPackageApplier(catalogOrchestrator);
+
         // ODT: localizado em disco ou instalado pelo mesmo caminho de pacotes dos perfis.
         var packageApplier = new ProfilePackageApplier(
             packages,
@@ -201,11 +284,21 @@ public static class CliComposition
                 [ProviderIds.Chocolatey] = (progress, ct) => chocolatey.Value.ProvisionAsync(progress, ct),
                 [ProviderIds.MicrosoftStore] = (progress, ct) => store.Value.ProvisionAsync(progress, ct),
             },
-            checkNetwork: _ => Task.FromResult(System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable()));
+            checkNetwork: _ => Task.FromResult(System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable()),
+            retryDelay: null,
+            networkAttempts: ProfilePackageApplier.NetworkAttempts,
+            catalogApplier: catalogApplier,
+            executionPhase: ExecutionPhase.Interactive,
+            phaseProvider: () => ActiveApplyPhase.Value ?? environment.GetCurrent().Phase);
         // Sem escopo: o pacote do ODT não declara um, e "--scope machine" não acha instalador.
         var odt = new OdtProvisioner(
-            (progress, ct) => packageApplier.InstallAsync(
-                new PackageApplyItem("winget", OdtProvisioner.PackageId, null, PackageScope.Default), progress, ct),
+            (progress, ct) =>
+            {
+                // Também é usado fora de um perfil: uma falha de rede anterior não pode valer aqui.
+                packageApplier.BeginRun();
+                return packageApplier.InstallAsync(
+                    new PackageApplyItem("winget", OdtProvisioner.PackageId, null, PackageScope.Default), progress, ct);
+            },
             toolsRoot,
             official: new OdtOfficialDownload(processRunner, elevationModule.Elevation));
         var officeInstaller = new OfficeInstaller(downloads, processRunner, elevation: elevationModule.Elevation, provisioner: odt);
@@ -301,7 +394,10 @@ public static class CliComposition
                 new TerminalSettingsApplier(),
                 new AdvancedFeaturesApplier(registryService, processRunner, elevationModule.Elevation),
                 desktop: desktop,
-                office: new ProfileOfficeApplier(officeInstaller)),
+                office: new ProfileOfficeApplier(officeInstaller),
+                checkpoints: ProvisioningCheckpointStore.Default,
+                machine: new MachineSettingsApplier(registryService, processRunner, elevationModule.Elevation),
+                cleanup: new TempCleanupApplier()),
             new GitHubProfileClient(backupHttp, gitHubAuth));
 
         var scheduler = new SchedulerService(
@@ -337,7 +433,67 @@ public static class CliComposition
             lan,
             GitHubAuth: gitHubAuth,
             Gists: gistBackups,
-            Profiles: profiles);
+            Profiles: profiles,
+            Leftovers: new LeftoverService(processRunner, elevationModule.Elevation,
+                Path.Combine(userData, "Backup", "Leftovers")),
+            ManagerHealth: managerHealth,
+            CatalogStatus: () => Directory.Exists(catalogCacheDirectory)
+                ? catalogClient.Value.GetCachedStatus()
+                : new CatalogCacheStatus(
+                    HasCachedRoot: false,
+                    IsSignatureValid: false,
+                    AcceptedSequence: null,
+                    CachedRootSequence: null,
+                    GeneratedUtc: null,
+                    PackageCount: null,
+                    CacheTotalBytes: 0,
+                    CacheEntryCount: 0));
+    }
+
+    internal static CatalogClientOptions CreateCatalogClientOptions(
+        string catalogCacheDirectory,
+        Func<string, string?>? getEnvironmentVariable = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(catalogCacheDirectory);
+        _ = getEnvironmentVariable;
+
+#if DEBUG
+        var readEnv = getEnvironmentVariable ?? Environment.GetEnvironmentVariable;
+        var baseUrl = CatalogClientOptions.DefaultBaseUrl;
+        var allowLoopbackHttp = false;
+
+        var devBaseUrlRaw = readEnv("WPN_CATALOG_DEV_BASEURL");
+        if (!string.IsNullOrWhiteSpace(devBaseUrlRaw)
+            && Uri.TryCreate(devBaseUrlRaw.Trim(), UriKind.Absolute, out var devUri)
+            && string.Equals(devUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+            && CatalogPathValidator.IsAllowedUrl(devUri, allowLoopbackHttp: true))
+        {
+            baseUrl = devUri;
+            allowLoopbackHttp = true;
+        }
+
+        string? devPublicKeyPem = null;
+        var devPubKeyFile = readEnv("WPN_CATALOG_DEV_PUBKEY_FILE");
+        if (!string.IsNullOrWhiteSpace(devPubKeyFile) && File.Exists(devPubKeyFile.Trim()))
+        {
+            var pem = File.ReadAllText(devPubKeyFile.Trim());
+            if (!string.IsNullOrWhiteSpace(pem))
+                devPublicKeyPem = pem;
+        }
+
+        return new CatalogClientOptions
+        {
+            BaseUrl = baseUrl,
+            CacheDirectory = catalogCacheDirectory,
+            AllowDevelopmentLoopbackHttp = allowLoopbackHttp,
+            DevelopmentPublicKeyPem = devPublicKeyPem,
+        };
+#else
+        return new CatalogClientOptions
+        {
+            CacheDirectory = catalogCacheDirectory,
+        };
+#endif
     }
 
     /// <summary>

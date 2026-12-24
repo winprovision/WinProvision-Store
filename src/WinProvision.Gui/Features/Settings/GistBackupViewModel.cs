@@ -15,7 +15,7 @@ public sealed class GistSlotRow(GistBackupSlot slot, Func<GistBackupSlot, Task> 
 
     public string Details { get; } = string.Join(" · ",
         GistBackupViewModel.KindLabel(slot.Kind),
-        slot.UpdatedAt == DateTimeOffset.MinValue ? "?" : slot.UpdatedAt.ToLocalTime().ToString("g"),
+        slot.UpdatedAt == DateTimeOffset.MinValue ? "?" : slot.UpdatedAt.ToLocalTime().ToString("g", Shared.InterfaceCulture.Current),
         $"{Math.Max(1, slot.SizeBytes / 1024)} KB");
 
     public IAsyncRelayCommand UpdateCommand { get; } = new AsyncRelayCommand(() => update(slot));

@@ -20,8 +20,10 @@
   <Folder Name="/src/Platform/">
     <Project Path="src/Platform/Platform.Settings/Platform.Settings.csproj" />
     <Project Path="src/Platform/Platform.Logs/Platform.Logs.csproj" />
+    <Project Path="src/Platform/Platform.ManagerHealth/Platform.ManagerHealth.csproj" />
     <Project Path="src/Platform/Platform.Notifications/Platform.Notifications.csproj" />
     <Project Path="src/Platform/Platform.Scheduler/Platform.Scheduler.csproj" />
+    <Project Path="src/Platform/Platform.Leftovers/Platform.Leftovers.csproj" />
     <Project Path="src/Platform/Platform.AutoUpdate/Platform.AutoUpdate.csproj" />
     <Project Path="src/Platform/Platform.CloudBackup/Platform.CloudBackup.csproj" />
     <Project Path="src/Platform/Platform.CloudSync/Platform.CloudSync.csproj" />
@@ -36,6 +38,8 @@
     <Project Path="src/Providers/WinGet/WinGet.Catalog/WinGet.Catalog.csproj" />
     <Project Path="src/Providers/WinGet/WinGet.Inventory/WinGet.Inventory.csproj" />
     <Project Path="src/Providers/WinGet/WinGet.Installer/WinGet.Installer.csproj" />
+    <Project Path="src/Providers/WinGet/WinGet.ComCatalog/WinGet.ComCatalog.csproj" />
+    <Project Path="src/Providers/WinGet/WinGet.ComInstaller/WinGet.ComInstaller.csproj" />
     <Project Path="src/Providers/WinGet/WinGet.Orchestrator/WinGet.Orchestrator.csproj" />
   </Folder>
   <Folder Name="/src/Providers/MicrosoftStore/">
@@ -45,6 +49,13 @@
     <Project Path="src/Providers/MicrosoftStore/MicrosoftStore.Inventory/MicrosoftStore.Inventory.csproj" />
     <Project Path="src/Providers/MicrosoftStore/MicrosoftStore.Installer/MicrosoftStore.Installer.csproj" />
     <Project Path="src/Providers/MicrosoftStore/MicrosoftStore.Orchestrator/MicrosoftStore.Orchestrator.csproj" />
+  </Folder>
+  <Folder Name="/src/Providers/InstallerPackages/">
+    <Project Path="src/Providers/InstallerPackages/InstallerPackages.Interop/InstallerPackages.Interop.csproj" />
+    <Project Path="src/Providers/InstallerPackages/InstallerPackages.Catalog/InstallerPackages.Catalog.csproj" />
+    <Project Path="src/Providers/InstallerPackages/InstallerPackages.Inventory/InstallerPackages.Inventory.csproj" />
+    <Project Path="src/Providers/InstallerPackages/InstallerPackages.Installer/InstallerPackages.Installer.csproj" />
+    <Project Path="src/Providers/InstallerPackages/InstallerPackages.Orchestrator/InstallerPackages.Orchestrator.csproj" />
   </Folder>
   <Folder Name="/src/Providers/Chocolatey/">
     <Project Path="src/Providers/Chocolatey/Chocolatey.Interop/Chocolatey.Interop.csproj" />
@@ -69,6 +80,11 @@
     <Project Path="src/Providers/PowerShell7/PowerShell7.Inventory/PowerShell7.Inventory.csproj" />
     <Project Path="src/Providers/PowerShell7/PowerShell7.Installer/PowerShell7.Installer.csproj" />
     <Project Path="src/Providers/PowerShell7/PowerShell7.Orchestrator/PowerShell7.Orchestrator.csproj" />
+  </Folder>
+  <Folder Name="/src/Providers/WinProvisionCatalog/">
+    <Project Path="src/Providers/WinProvisionCatalog/WinProvisionCatalog.Catalog/WinProvisionCatalog.Catalog.csproj" />
+    <Project Path="src/Providers/WinProvisionCatalog/WinProvisionCatalog.Installer/WinProvisionCatalog.Installer.csproj" />
+    <Project Path="src/Providers/WinProvisionCatalog/WinProvisionCatalog.Orchestrator/WinProvisionCatalog.Orchestrator.csproj" />
   </Folder>
   <Folder Name="/src/Extensions/Lan/">
     <Project Path="src/Extensions/Lan/Platform.LanDistribution/Platform.LanDistribution.csproj" />

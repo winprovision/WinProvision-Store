@@ -1,5 +1,9 @@
 using System.Collections.ObjectModel;
+using Avalonia.Media.Imaging;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WinProvision.Gui.Features.Office;
+using WinProvision.Gui.Shared.Models;
 using WinProvision.Platform.Localization;
 using WinProvision.Providers.Provisioning.Office;
 using WinProvision.Providers.Provisioning.Profile;
@@ -7,7 +11,18 @@ using WinProvision.Providers.Provisioning.Profile;
 namespace WinProvision.Gui.Features.Provisioning;
 
 /// <summary>Aplicativo do Office na lista de chips; ligado, ele entra na instalação.</summary>
-public sealed record OfficeAppChip(string Name, bool IsOn, IRelayCommand Toggle);
+public sealed partial class OfficeAppChip(string name, bool isOn, IRelayCommand toggle) : ObservableObject
+{
+    public string Name { get; } = name;
+    public bool IsOn { get; } = isOn;
+    public IRelayCommand Toggle { get; } = toggle;
+
+    [ObservableProperty] private Bitmap? _icon;
+
+    public bool HasIcon => Icon is not null;
+
+    partial void OnIconChanged(Bitmap? value) => OnPropertyChanged(nameof(HasIcon));
+}
 
 /// <summary>
 /// BLOCO-314: seção <c>software.office</c> do schema v2. Uma fonte por vez: o <c>configuration.xml</c> guardado
@@ -25,6 +40,83 @@ public sealed partial class ProvisioningViewModel
     private OfficeSection? Office => SelectedProfile.Profile.Software.Office;
 
     public ObservableCollection<OfficeAppChip> OfficeApps { get; } = [];
+
+    /// <summary>Abre o diálogo "Configurar Microsoft Office"; verdadeiro quando o usuário salva.</summary>
+    public Func<Task<bool>>? ShowOffice { get; set; }
+
+    /// <summary>Ex.: <c>Microsoft 365 Apps para empresas · 64 bits · Word, Excel</c>.</summary>
+    public string OfficeSummary
+    {
+        get
+        {
+            if (Office is not { } office)
+                return Localizer.T("Not included in this profile");
+            if (office.ConfigurationFile is not null)
+                return OfficeFileText;
+
+            var product = OfficeCatalog.Products.FirstOrDefault(p => string.Equals(p.ProductId, office.ProductId, StringComparison.OrdinalIgnoreCase));
+            var apps = OfficeChipApps.Where(app => office.ExcludedApps?.Contains(app, StringComparer.OrdinalIgnoreCase) != true);
+            return string.Join(" · ", product?.DisplayName ?? office.ProductId,
+                Localizer.T(office.Architecture == OfficeArchitecture.X86 ? "32 bits" : "64 bits"), string.Join(", ", apps));
+        }
+    }
+
+    /// <summary>O diálogo grava ao vivo; cancelar devolve a seção como estava.</summary>
+    [RelayCommand]
+    private async Task ConfigureOfficeAsync()
+    {
+        if (ShowOffice is null)
+            return;
+
+        var entry = SelectedProfile;
+        var before = Copy(Office);
+        OfficeEnabled = true;
+        if (!await ShowOffice() && SelectedProfile == entry)
+        {
+            entry.Profile.Software.Office = before;
+            OfficeChanged();
+        }
+    }
+
+    private static OfficeSection? Copy(OfficeSection? office) => office is null ? null : new OfficeSection
+    {
+        ConfigurationFile = office.ConfigurationFile,
+        ProductId = office.ProductId,
+        Channel = office.Channel,
+        Languages = office.Languages?.ToList(),
+        Architecture = office.Architecture,
+        ExcludedApps = office.ExcludedApps?.ToList(),
+    };
+
+    /// <summary>Grava o <c>configuration.xml</c> que a CLI entregaria ao ODT.</summary>
+    [RelayCommand]
+    private async Task ExportOfficeXmlAsync()
+    {
+        if (Office is not { } office || PickSave is null || await PickSave("configuration.xml") is not { Length: > 0 } target)
+            return;
+
+        string? xml = null;
+        if (office.ConfigurationFile is { } file)
+        {
+            if (file.RelativePath is { } relative && ProvisioningProfileValidator.IsSafeRelativePath(relative))
+                Try(() => xml = File.ReadAllText(Path.GetFullPath(relative, _library.Directory)));
+        }
+        else if (office.ProductId is { Length: > 0 } product)
+        {
+            var built = OfficeConfigurationBuilder.Build(new OfficeDeploymentPlan(
+                product,
+                office.Languages is { Count: > 0 } languages ? languages : ["MatchOS"],
+                office.ExcludedApps ?? [],
+                office.Channel ?? OfficeCatalog.DefaultChannel(product),
+                office.Architecture == OfficeArchitecture.X86 ? "32" : "64"));
+            xml = built.Value;
+            if (xml is null)
+                StatusMessage = built.Message ?? "";
+        }
+
+        if (xml is not null && Try(() => File.WriteAllText(target, xml)))
+            StatusMessage = $"{Localizer.T("File saved:")} {target}";
+    }
 
     public IReadOnlyList<string> OfficeProducts { get; } = [.. OfficeCatalog.Products.Select(p => p.DisplayName)];
 
@@ -218,16 +310,24 @@ public sealed partial class ProvisioningViewModel
         foreach (var app in OfficeChipApps)
         {
             var name = app;
-            OfficeApps.Add(new(name, !excluded.Contains(name, StringComparer.OrdinalIgnoreCase), new RelayCommand(() => ToggleOfficeApp(name))));
+            var chip = new OfficeAppChip(name, !excluded.Contains(name, StringComparer.OrdinalIgnoreCase), new RelayCommand(() => ToggleOfficeApp(name)));
+            OfficeApps.Add(chip);
+            _ = LoadOfficeAppIconAsync(chip, name);
         }
 
         foreach (var name in (ReadOnlySpan<string>)
             [
                 nameof(OfficeEnabled), nameof(OfficeUsesFile), nameof(OfficeUsesHere), nameof(ShowOfficeFile), nameof(ShowOfficeHere),
                 nameof(OfficeFileText), nameof(OfficeProductIndex), nameof(OfficeChannelIndex), nameof(OfficeLanguageIndex),
-                nameof(OfficeArchitectureIndex),
+                nameof(OfficeArchitectureIndex), nameof(OfficeSummary),
             ])
             OnPropertyChanged(name);
+    }
+
+    private static async Task LoadOfficeAppIconAsync(OfficeAppChip chip, string app)
+    {
+        if (PackageIcons.Current is { } icons && OfficeViewModel.IconFile(app) is { } file)
+            chip.Icon = await icons.LoadFileAsync(file);
     }
 
     /// <summary>Lê um bundle (winget export ou .ubundle) e acrescenta os pacotes ao perfil.</summary>

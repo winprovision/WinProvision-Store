@@ -1,0 +1,18 @@
+{
+  "name": "winget-com",
+  "version": "1.29.380",
+  "license": "MIT",
+  "invocationMode": "pinvoke-mit",
+  "homepage": "https://github.com/microsoft/winget-cli",
+  "sourceUrl": "https://www.nuget.org/packages/Microsoft.WindowsPackageManager.InProcCom/1.29.380",
+  "purpose": "Motor do WinGet carregado no processo elevado para a API COM",
+  "binaries": {
+    "win-x64": "win-x64/Microsoft.Management.Deployment.InProc.dll",
+    "win-arm64": "win-arm64/Microsoft.Management.Deployment.InProc.dll"
+  },
+  "sha256": {
+    "win-x64": "5AB84530DC02019E06C6E482C61CECA3EEA87C90CB0962B8A42A0E4C55B08FA3",
+    "win-arm64": "6491DADF6D4B259DAB328485E9981974067F1B07A8524AFBB770A6FAB168E724"
+  },
+  "status": "provisioned"
+}

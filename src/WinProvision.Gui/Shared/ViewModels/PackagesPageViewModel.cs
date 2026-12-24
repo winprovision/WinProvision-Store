@@ -17,6 +17,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WinProvision.Gui.Shared.Controls;
 using WinProvision.Gui.Shared.Models;
+using WinProvision.Gui.Shell;
 using WinProvision.Platform.Localization;
 
 namespace WinProvision.Gui.Shared.ViewModels;
@@ -43,6 +44,7 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
     private readonly Dictionary<string, bool> _rememberedSourceSelection = new(StringComparer.Ordinal);
     private readonly HashSet<string> _expandedProviders = new(StringComparer.Ordinal);
     private readonly HashSet<string> _hiddenColumns = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _shownColumns = new(StringComparer.Ordinal);
     private readonly string _stillLoadingSubtitle;
     private readonly string _noPackagesSubtitleBase;
     private readonly bool _showsPrices;
@@ -54,6 +56,7 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
     private DateTime _lastLoadTime = DateTime.Now;
     private double _trackedFilterPaneWidth = 220.0;
     private bool _filterPaneOverlaysContent;
+    private bool _layoutReady;
 
     public PackagesPageViewModel(PackagesPageData data)
     {
@@ -85,14 +88,17 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
         _stillLoadingSubtitle = Or(data.MainSubtitle_StillLoading, Localizer.T("Loading packages"));
         SearchBoxPlaceholder = Localizer.T("Search packages");
 
-        AllPackagesChecked = data.PackagesAreCheckedByDefault;
+        _checkedByDefault = data.PackagesAreCheckedByDefault;
+        AllPackagesChecked = _checkedByDefault;
         FilteredPackages.SelectionStateChanged += (_, _) =>
         {
             if (_suppressSelectionRecompute) return;
             AllPackagesChecked = FilteredPackages.GetSelectionState();
+            UpdateSubtitle();
         };
 
         ReloadButtonVisible = !DisableReload;
+        RestorePageLayout();
         LoadColumnLayout();
         UpdateHeaderTexts();
         if (MegaQueryBoxEnabled)
@@ -101,6 +107,61 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
             BackgroundTextVisible = false;
         }
         UpdateFilteredState("");
+        _layoutReady = true;
+    }
+
+    private void RestorePageLayout()
+    {
+        if (string.IsNullOrWhiteSpace(PageName) || UiLayoutStore.Current?.GetPage(PageName) is not { } saved)
+            return;
+
+        _hiddenColumns.Clear();
+        if (saved.HiddenColumns is not null)
+        {
+            foreach (var column in saved.HiddenColumns)
+            {
+                if (!string.IsNullOrWhiteSpace(column))
+                    _hiddenColumns.Add(column);
+            }
+        }
+
+        _shownColumns.Clear();
+        _shownColumns.UnionWith((saved.ShownColumns ?? []).Where(IsOptionalColumn));
+
+        if (saved.SortFieldIndex is { } sf && sf >= 0 && sf <= RelevanceSortIndex
+            && (sf != RelevanceSortIndex || RelevanceSortAvailable))
+        {
+            _sortFieldIndex = sf;
+            FilteredPackages.SortBy(SorterForIndex(sf));
+        }
+
+        if (saved.SortAscending is { } sa)
+        {
+            _sortAscending = sa;
+            FilteredPackages.SetSortDirection(sa);
+        }
+
+        if (saved.ViewMode is { } vm && Enum.IsDefined((PackageViewMode)vm))
+            _viewMode = (PackageViewMode)vm;
+
+        if (saved.FilterPaneWidth is { } fw && double.IsFinite(fw) && fw >= 140 && fw <= 600)
+            _trackedFilterPaneWidth = fw;
+    }
+
+    private void SavePageLayout()
+    {
+        if (!_layoutReady || string.IsNullOrWhiteSpace(PageName) || UiLayoutStore.Current is null)
+            return;
+
+        UiLayoutStore.Current.SavePage(PageName, new PageLayoutData
+        {
+            HiddenColumns = _hiddenColumns.ToList(),
+            ShownColumns = _shownColumns.ToList(),
+            SortFieldIndex = SortFieldIndex,
+            SortAscending = SortAscending,
+            ViewMode = (int)ViewMode,
+            FilterPaneWidth = _trackedFilterPaneWidth,
+        });
     }
 
     // ─── Configuração estática (definida no construtor) ─────────────────────
@@ -179,6 +240,7 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
             if (Math.Abs(_trackedFilterPaneWidth - value) < 0.5) return;
             _trackedFilterPaneWidth = value;
             if (IsFilterPaneOpen) OnPropertyChanged(nameof(FilterPaneColumnWidth));
+            SavePageLayout();
         }
     }
 
@@ -319,9 +381,10 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
         var results = FilteredPackages.ApplyToList(_wrappedPackages.Where(filter));
 
         FilteredPackagesRebuilding?.Invoke();
-        FilteredPackages.Clear();
-        foreach (var wrapper in results) FilteredPackages.Add(wrapper);
+        FilteredPackages.ReplaceAll(results);
         FilteredPackagesRebuilt?.Invoke();
+        // As linhas mudaram: "Selecionar tudo" mostra o que está marcado nas que ficaram.
+        AllPackagesChecked = FilteredPackages.GetSelectionState();
 
         UpdateFilteredState(query);
     }
@@ -460,13 +523,15 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
             {
                 IsLoading = false;
                 _lastLoadTime = DateTime.Now;
-                ReloadButtonTooltip = string.Format(CultureInfo.CurrentCulture, Localizer.T("Last check: {0}"), _lastLoadTime.ToString(CultureInfo.CurrentCulture));
+                ReloadButtonTooltip = string.Format(CultureInfo.CurrentCulture, Localizer.T("Last check: {0}"), _lastLoadTime.ToString("g", InterfaceCulture.Current));
                 FilterPackages();
             }
         }
     }
 
-    /// <summary>Marcação padrão das linhas novas; nulo usa o estado de "marcar todos" da página.</summary>
+    private readonly bool _checkedByDefault;
+
+    /// <summary>Marcação padrão das linhas novas; nulo usa o padrão da página, nunca o que estava marcado antes.</summary>
     public Func<bool>? DefaultChecked { get; set; }
 
     public void TriggerReload() => _ = ReloadAsync();
@@ -502,7 +567,7 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
             .Where(w => w.IsChecked)
             .Select(w => w.Package.RowKey)
             .ToHashSet(StringComparer.Ordinal);
-        bool defaultChecked = DefaultChecked?.Invoke() ?? AllPackagesChecked == true;
+        bool defaultChecked = DefaultChecked?.Invoke() ?? _checkedByDefault;
         // Só as linhas novas recebem a marcação padrão: o que o usuário desmarcou continua desmarcado.
         var known = _wrappedPackages.Select(w => w.Package.RowKey).ToHashSet(StringComparer.Ordinal);
 
@@ -580,12 +645,14 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
         FilteredPackages.SortBy(SorterForIndex(value));
         OnPropertyChanged(nameof(SortFieldName));
         FilterPackages();
+        SavePageLayout();
     }
 
     partial void OnSortAscendingChanged(bool value)
     {
         FilteredPackages.SetSortDirection(value);
         FilterPackages();
+        SavePageLayout();
     }
 
     // ─── Colunas ──────────────────────────────────────────────────────────────
@@ -597,6 +664,9 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
         VersionColumnVisible = !_hiddenColumns.Contains(VersionColumn);
         NewVersionHeaderVisible = RoleIsUpdateLike && !_hiddenColumns.Contains(NewVersionColumn);
         SourceColumnVisible = !_hiddenColumns.Contains(SourceColumn);
+        InstallerHostColumnVisible = _shownColumns.Contains(InstallerHostColumn);
+        DownloadSizeColumnVisible = _shownColumns.Contains(DownloadSizeColumn);
+        ReleaseDateColumnVisible = _shownColumns.Contains(ReleaseDateColumn);
         PriceColumnVisible = PriceColumnAvailable && !_hiddenColumns.Contains(PriceColumn);
         if (!IdColumnVisible && !VersionColumnVisible && !NewVersionHeaderVisible && !SourceColumnVisible && !PriceColumnVisible)
             NameColumnVisible = true;
@@ -604,10 +674,21 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
 
     public void SetColumnVisible(string column, bool visible)
     {
-        if (visible) _hiddenColumns.Remove(column);
-        else _hiddenColumns.Add(column);
+        // As opcionais começam ocultas: guarda-se o que foi ligado; das demais, o que foi desligado.
+        var (stored, add) = IsOptionalColumn(column) ? (_shownColumns, visible) : (_hiddenColumns, !visible);
+        if (add) stored.Add(column);
+        else stored.Remove(column);
         LoadColumnLayout();
+        SavePageLayout();
     }
+
+    /// <summary>A busca dos dados das colunas opcionais terminou; pode ser depois da última interação.</summary>
+    public event Action? ColumnDataLoaded;
+
+    public void NotifyColumnDataLoaded() => ColumnDataLoaded?.Invoke();
+
+    private static bool IsOptionalColumn(string column) =>
+        column is InstallerHostColumn or DownloadSizeColumn or ReleaseDateColumn;
 
     /// <summary>Preço só aparece em páginas que o declaram (<c>ShowsPrices</c>).</summary>
     public bool PriceColumnAvailable => _showsPrices;
@@ -628,6 +709,10 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
         {
             _suppressSelectionRecompute = false;
         }
+
+        // Só depois de carregar: antes disso o subtítulo ainda não tem o que contar.
+        if (value is not null && _wrappedPackages.Count > 0)
+            UpdateSubtitle();
     }
 
     public void ToggleSelectAll() => AllPackagesChecked = AllPackagesChecked != true;
@@ -781,7 +866,7 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
 
         SetSubtitle(text, total, visible, selected);
         SubtitleDetail = _showLastLoadTime && !IsLoading
-            ? " " + string.Format(CultureInfo.CurrentCulture, Localizer.T("(Last check: {0})"), _lastLoadTime.ToString("g", CultureInfo.CurrentCulture))
+            ? " " + string.Format(CultureInfo.CurrentCulture, Localizer.T("(Last check: {0})"), _lastLoadTime.ToString("g", InterfaceCulture.Current))
             : "";
         SubtitleAccessibleText = text + SubtitleDetail;
     }
@@ -850,6 +935,7 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
         OnPropertyChanged(nameof(IsGridViewMode));
         OnPropertyChanged(nameof(IsIconsViewMode));
         OnPropertyChanged(nameof(ViewModeIndex));
+        SavePageLayout();
     }
 
     // ─── Imagens de estado (carregando / sem pacotes) ─────────────────────────

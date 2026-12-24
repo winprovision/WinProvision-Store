@@ -13,6 +13,11 @@
           <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="WinProvision Store"
                     WorkingDirectory="INSTALLFOLDER" Icon="AppIcon.ico" Advertise="yes" />
         </File>
+        <!-- Links winprovision://package?...: só abrem os detalhes do pacote. -->
+        <RegistryValue Root="HKLM" Key="Software\Classes\winprovision" Type="string" Value="URL:WinProvision Store" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\winprovision" Name="URL Protocol" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\winprovision\DefaultIcon" Type="string" Value="[INSTALLFOLDER]WinProvision.Gui.exe,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\winprovision\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]WinProvision.Gui.exe&quot; &quot;%1&quot;" />
       </Component>
     </ComponentGroup>
 

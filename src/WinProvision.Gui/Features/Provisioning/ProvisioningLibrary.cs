@@ -17,6 +17,10 @@ public sealed class ProfileLink
 
     /// <summary>Pacotes desligados na aba Aplicativos: ficam fora do perfil, mas não se perdem.</summary>
     public List<ProfilePackage> DisabledPackages { get; set; } = [];
+
+    /// <summary>Perfil embutido que a pessoa excluiu: não volta a aparecer.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Hidden { get; set; }
 }
 
 [JsonSerializable(typeof(Dictionary<string, ProfileLink>))]
@@ -84,7 +88,7 @@ public sealed class ProvisioningLibrary
         foreach (var (key, profile) in BuiltIns())
         {
             // Um arquivo ilegível de mesmo nome não é substituído: o embutido simplesmente não aparece.
-            if (Find(key) is null && !File.Exists(PathOf(key)))
+            if (Find(key) is null && !File.Exists(PathOf(key)) && _links.GetValueOrDefault(key) is not { Hidden: true })
                 Add(key, profile);
         }
 
@@ -138,6 +142,28 @@ public sealed class ProvisioningLibrary
         System.IO.Directory.CreateDirectory(Directory);
         Write(entry.Path, ProvisioningProfileSerializer.Serialize(entry.Profile));
         SaveLinks();
+    }
+
+    /// <summary>
+    /// Exclui o perfil e a pasta de arquivos dele. O perfil vai primeiro: se falhar, nada se perde. A pasta fica se outro
+    /// arquivo de perfil ainda a citar. Lança <see cref="IOException"/> ou <see cref="UnauthorizedAccessException"/>.
+    /// </summary>
+    public void Delete(ProfileEntry entry, Func<string, bool> recycle)
+    {
+        if (File.Exists(entry.Path) && !recycle(entry.Path))
+            throw new IOException(string.Format(Localizer.T("{0} could not be moved to the Recycle Bin."), System.IO.Path.GetFileName(entry.Path)));
+
+        _entries.Remove(entry);
+        if (BuiltIns().Any(item => item.Key.Equals(entry.Key, StringComparison.OrdinalIgnoreCase)))
+            _links[entry.Key] = new ProfileLink { Hidden = true };
+        else
+            _links.Remove(entry.Key);
+        SaveLinks();
+
+        var assets = System.IO.Path.Combine(Directory, $"{entry.Key}.assets");
+        if (System.IO.Directory.Exists(assets) && !System.IO.Directory.EnumerateFiles(Directory, "*.json")
+                .Any(path => File.ReadAllText(path).Contains($"{entry.Key}.assets/", StringComparison.OrdinalIgnoreCase)))
+            recycle(assets);
     }
 
     public void SaveLinks()

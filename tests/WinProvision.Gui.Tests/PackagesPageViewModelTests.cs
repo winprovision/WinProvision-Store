@@ -36,6 +36,22 @@ public sealed class PackagesPageViewModelTests
         return vm;
     }
 
+    /// <summary>Um aviso por linha refazia o layout das três visualizações a cada pacote.</summary>
+    [Fact]
+    public void FilteringNotifiesOncePerRebuildAndKeepsTrackingTheCheckboxes()
+    {
+        var vm = LoadedVm();
+        var notices = 0;
+        vm.FilteredPackages.CollectionChanged += (_, _) => notices++;
+
+        vm.FilterPackages();
+
+        Assert.Equal(4, vm.FilteredPackages.Count);
+        Assert.Equal(2, notices); // lista esvaziada e lista nova
+        vm.FilteredPackages[0].IsChecked = true;
+        Assert.Null(vm.AllPackagesChecked);
+    }
+
     [Fact]
     public void BothModeMatchesNameOrIdIgnoringCaseAndSpecialCharacters()
     {
@@ -89,12 +105,53 @@ public sealed class PackagesPageViewModelTests
         var vm = LoadedVm();
 
         vm.AllPackagesChecked = true;
+        Assert.Contains($"({vm.FilteredPackages.Count} ", vm.SubtitleAccessibleText, StringComparison.Ordinal);
         Assert.Equal(4, vm.FilteredPackages.GetCheckedPackages().Count);
         Assert.True(vm.AllPackagesChecked);
 
         vm.FilteredPackages.First().IsChecked = false;
 
         Assert.Null(vm.AllPackagesChecked);
+    }
+
+    [Fact]
+    public void SelectAllDoesNotOutliveTheRowsItMarked()
+    {
+        var vm = LoadedVm();
+        var rows = vm.FilteredPackages.Select(w => w.Package).ToList();
+        vm.ReplaceRows(rows.Take(2));
+        vm.AllPackagesChecked = true;
+
+        // Os marcados saíram (desinstalados) e chegaram outros.
+        vm.ReplaceRows(rows.Skip(2));
+
+        Assert.False(vm.AllPackagesChecked);
+        Assert.Empty(vm.FilteredPackages.GetCheckedPackages());
+    }
+
+    [Fact]
+    public void RowsArrivingAfterSelectAllStayUnchecked()
+    {
+        var vm = LoadedVm();
+        var rows = vm.FilteredPackages.Select(w => w.Package).ToList();
+        vm.ReplaceRows(rows.Take(3));
+        vm.AllPackagesChecked = true;
+
+        vm.ReplaceRows(rows);
+
+        Assert.Null(vm.AllPackagesChecked);
+        Assert.Equal(3, vm.FilteredPackages.GetCheckedPackages().Count);
+    }
+
+    [Fact]
+    public void RemovingEveryMarkedRowClearsSelectAll()
+    {
+        var vm = LoadedVm();
+        vm.AllPackagesChecked = true;
+
+        vm.RemoveRows(vm.FilteredPackages.Select(w => w.Package).ToList());
+
+        Assert.False(vm.AllPackagesChecked);
     }
 
     [Fact]

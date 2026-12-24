@@ -55,6 +55,13 @@ public static class UnattendPlanStore
         return JsonSerializer.Serialize(WithoutSecrets(plan), context.UnattendPlan);
     }
 
+    /// <summary>Plano completo, <b>com</b> senhas e chave de produto: só para gravar cifrado.</summary>
+    public static string ToFullJson(UnattendPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return JsonSerializer.Serialize(plan, UnattendJsonContext.Default.UnattendPlan);
+    }
+
     /// <summary>Há algo que <see cref="ToEditableJson"/> deixa de fora.</summary>
     public static bool HasSecrets(UnattendPlan plan)
     {

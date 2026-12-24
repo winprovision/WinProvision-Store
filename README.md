@@ -20,6 +20,7 @@ Para manter a documentação organizada, direta e fácil de navegar, o planejame
 - **[docs/09-BLOCOS-LAN-E-ICONS.md](docs/09-BLOCOS-LAN-E-ICONS.md)** — Distribuição LAN LocalSend v2 e catálogo Microsoft Fluent Icons (`BLOCO-26` a `BLOCO-28`).
 - **[docs/10-BLOCO-FECHAMENTO-MOTOR.md](docs/10-BLOCO-FECHAMENTO-MOTOR.md)** — Fechamento do motor, auditoria NativeAOT, footprint e empacotamento (`BLOCO-29` e `BLOCO-30`).
 - **[docs/11-BLOCOS-GUI-AVALONIA.md](docs/11-BLOCOS-GUI-AVALONIA.md)** — Interface gráfica Avalonia 12 estilo UniGetUI (`BLOCO-31` a `BLOCO-36`).
+- **[docs/README.md](docs/README.md)** — Índice completo de toda a documentação em `docs/` (`01` a `39`).
 - **[Tools/README.md](Tools/README.md)** & **[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)** — Organização de binários de terceiros e conformidade de licenças.
 
 ## Perfis, testes e medições

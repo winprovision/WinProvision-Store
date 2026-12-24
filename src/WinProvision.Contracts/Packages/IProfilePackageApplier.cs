@@ -19,6 +19,14 @@ public sealed record PackageApplyItem(
 /// </summary>
 public interface IProfilePackageApplier
 {
+    /// <summary>Starts a new profile run: network and provider outcomes remembered from the previous one are dropped.</summary>
+    void BeginRun()
+    {
+    }
+
+    /// <summary>True only when the package is known to be installed already. Unknown counts as no.</summary>
+    Task<bool> IsInstalledAsync(PackageApplyItem item, CancellationToken cancellationToken = default) => Task.FromResult(false);
+
     Task<OperationResult> InstallAsync(
         PackageApplyItem item,
         IProgress<OperationProgress>? progress = null,

@@ -19,7 +19,9 @@ public sealed record UnattendAccountRow(UnattendAccount Account, string Title, s
 
 public sealed partial class UnattendViewModel : ObservableObject
 {
+    private readonly UnattendPlanFile? _file;
     private UnattendPlan _plan;
+    private UnattendPlan _saved;
 
     [ObservableProperty]
     private string _statusMessage = "";
@@ -30,14 +32,17 @@ public sealed partial class UnattendViewModel : ObservableObject
     [ObservableProperty]
     private UnattendChoice? _selectedPreset;
 
-    public UnattendViewModel()
+    /// <param name="file">Onde as escolhas ficam entre uma abertura e outra; nulo não guarda nada.</param>
+    public UnattendViewModel(UnattendPlanFile? file = null)
     {
+        _file = file;
+        var stored = file?.Load();
         Tabs = Choices((0, "1. General"), (1, "2. Disk and PE"), (2, "3. Accounts and network"),
             (3, "4. Appearance"), (4, "5. System"), (5, "6. Apps and scripts"));
         _selectedTab = Tabs[0];
         Presets = [.. UnattendPresets.All.Select(p => new UnattendChoice(p.Id, Localizer.T(p.Name)))];
-        _selectedPreset = Presets[0];
-        _plan = UnattendPresets.All[0].Create();
+        _selectedPreset = stored is null ? Presets[0] : null;
+        _saved = _plan = stored ?? UnattendPresets.All[0].Create();
         RebuildLists();
         Refresh();
     }
@@ -61,6 +66,49 @@ public sealed partial class UnattendViewModel : ObservableObject
     public Func<Task>? ShowPreview { get; set; }
     public Func<Task>? ShowPeScript { get; set; }
     public Func<UnattendAccountEditor, Task<bool>>? EditAccountDialog { get; set; }
+    public Func<Task>? ShowAccounts { get; set; }
+    public Func<string, Task>? CopyText { get; set; }
+
+    /// <summary>A tela hospedeira leva à etapa que corrige o problema clicado.</summary>
+    public Action<int>? ProblemOpened { get; set; }
+
+    [RelayCommand]
+    private Task ManageAccountsAsync() => ShowAccounts?.Invoke() ?? Task.CompletedTask;
+
+    [RelayCommand]
+    private async Task CopyScriptAsync()
+    {
+        if (CopyText is null || ScriptText.Length == 0)
+            return;
+
+        await CopyText(ScriptText);
+        StatusMessage = Localizer.T("Script copied.");
+    }
+
+    /// <summary>A conta que a instalação cria, em uma linha.</summary>
+    public string AccountSummary
+    {
+        get
+        {
+            var section = _plan.AccountsAndNetwork;
+            if (section.Mode != UnattendAccountMode.LocalAccounts || section.Accounts.Count == 0)
+                return AccountMode?.Label ?? "";
+
+            var first = section.Accounts[0];
+            var parts = new List<string>
+            {
+                first.Name.Length > 0 ? first.Name : Localizer.T("(no name)"),
+                Localizer.T(first.Administrator ? "Administrators" : "Users"),
+            };
+            if (section.AutoLogon != UnattendAutoLogonMode.None)
+                parts.Add(Localizer.T("Automatic sign-in at first boot"));
+            if (section.Accounts.Count > 1)
+                parts.Add(string.Format(System.Globalization.CultureInfo.CurrentCulture, Localizer.T("+{0} account(s)"), section.Accounts.Count - 1));
+            return string.Join(" · ", parts);
+        }
+    }
+
+    public bool HasWifiDetails => IsWifiConfigure || IsWifiXml;
 
     partial void OnSelectedTabChanging(UnattendChoice value) => ArgumentNullException.ThrowIfNull(value);
 
@@ -84,6 +132,23 @@ public sealed partial class UnattendViewModel : ObservableObject
     {
         _plan = plan;
         RebuildLists();
+        OnPropertyChanged(string.Empty);
+        Refresh();
+        PlanLoaded?.Invoke(_plan);
+    }
+
+    /// <summary>Uma predefinição ou um XML trocou o plano inteiro.</summary>
+    public Action<UnattendPlan>? PlanLoaded { get; set; }
+
+    /// <summary>A tela hospedeira projeta no plano os valores que são dela (fonte única), sem disparar <see cref="PlanLoaded"/>.</summary>
+    public void Mirror(Func<UnattendPlan, UnattendPlan> change)
+    {
+        var next = change(_plan);
+        if (next.Equals(_plan))
+            return;
+
+        _plan = next;
+        RebuildTweaks();
         OnPropertyChanged(string.Empty);
         Refresh();
     }
@@ -362,6 +427,7 @@ public sealed partial class UnattendViewModel : ObservableObject
             Wifi(w => w with { Mode = (UnattendWifiMode)value.Value });
             OnPropertyChanged(nameof(IsWifiConfigure));
             OnPropertyChanged(nameof(IsWifiXml));
+            OnPropertyChanged(nameof(HasWifiDetails));
         }
     }
 
@@ -452,6 +518,7 @@ public sealed partial class UnattendViewModel : ObservableObject
 
         SelectedTab = Tabs[tab];
         IsAdvancedOpen = true;
+        ProblemOpened?.Invoke(tab);
     }
 
     public bool IsXmlValid => Problems.Count == 0;
@@ -476,6 +543,9 @@ public sealed partial class UnattendViewModel : ObservableObject
 
     private void Refresh()
     {
+        if (_file is not null && !_plan.Equals(_saved))
+            _file.Save(_saved = _plan);
+
         var validation = UnattendValidator.Validate(_plan);
         Fill(Problems, validation.Errors.Select(i => ToProblem(i, isError: true)));
         Fill(Warnings, validation.Warnings.Select(i => ToProblem(i, isError: false)));
@@ -484,6 +554,13 @@ public sealed partial class UnattendViewModel : ObservableObject
         OnPropertyChanged(nameof(IsXmlValid));
         OnPropertyChanged(nameof(HasProblems));
         OnPropertyChanged(nameof(ValidationText));
+        OnPropertyChanged(nameof(AccountSummary));
+        OnPropertyChanged(nameof(BloatwareSummary));
+        OnPropertyChanged(nameof(TweaksSummary));
+        OnPropertyChanged(nameof(PeSummary));
+        OnPropertyChanged(nameof(DiskFilterSummary));
+        OnPropertyChanged(nameof(DriversPagingSummary));
+        OnPropertyChanged(nameof(ShowsEmptyDiskGuard));
     }
 
     private static void Fill<T>(ObservableCollection<T> target, IEnumerable<T> lines)
@@ -553,30 +630,38 @@ public sealed partial class UnattendViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task DownloadAsync() => SaveAsync(_plan.OutputOptions.FileName, "xml", () => UnattendXmlBuilder.BuildBytes(_plan));
+    private Task DownloadAsync() => SaveAnswerFileAsync(_plan);
+
+    /// <summary>Grava o XML de um plano derivado do da tela; falso quando nada foi gravado.</summary>
+    public Task<bool> SaveAnswerFileAsync(UnattendPlan plan) =>
+        SaveAsync(plan.OutputOptions.FileName, "xml", () => UnattendXmlBuilder.BuildBytes(plan));
+
+    public Task<bool> SaveIsoAsync(UnattendPlan plan) => SaveAsync("unattend.iso", "iso", () => UnattendIsoWriter.Build(plan));
 
     [RelayCommand]
-    private Task CreateIsoAsync() => SaveAsync("unattend.iso", "iso", () => UnattendIsoWriter.Build(_plan));
+    private Task CreateIsoAsync() => SaveIsoAsync(_plan);
 
-    private async Task SaveAsync(string name, string extension, Func<byte[]> content)
+    private async Task<bool> SaveAsync(string name, string extension, Func<byte[]> content)
     {
         if (!IsXmlValid)
         {
             StatusMessage = Localizer.T("Fix the errors before saving.");
-            return;
+            return false;
         }
 
         if (PickSave is null || await PickSave(name, extension) is not { } path)
-            return;
+            return false;
 
         try
         {
             await File.WriteAllBytesAsync(path, content());
             StatusMessage = $"{Localizer.T("File saved:")} {path}";
+            return true;
         }
-        catch (Exception ex) when (ex is UnattendException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is UnattendException or ArgumentException or IOException or UnauthorizedAccessException)
         {
             StatusMessage = $"{Localizer.T("Could not save the file.")} {ex.Message}";
+            return false;
         }
     }
 

@@ -54,6 +54,22 @@ public static class ProvisioningProfileValidator
     }
 
     /// <summary>Uma fonte por vez; o conteúdo do XML (PIDKEY, SourcePath, DTD) é verificado ao aplicar, pelo módulo do Office.</summary>
+    private static void ValidateDevice(SystemSection system, List<string> errors)
+    {
+        if (system.ComputerName is { } name && !MachineSettingsApplier.IsComputerName(name))
+            errors.Add("system.computerName aceita até 15 letras, números ou hífens, e não pode ser só números.");
+        if (system.PowerTimeouts is { } times
+            && new[] { times.DisplayOnAc, times.DisplayOnBattery, times.SleepOnAc, times.SleepOnBattery }
+                .Any(minutes => minutes is < 0 or > PowerTimeoutsSection.MaxMinutes))
+            errors.Add($"system.powerTimeouts deve ficar entre 0 e {PowerTimeoutsSection.MaxMinutes} minutos.");
+        if (system.Oem is { } oem
+            && new[] { oem.Manufacturer, oem.Model, oem.SupportUrl, oem.SupportPhone }
+                .Any(value => value is not null && (value.Length > OemSection.MaxLength || value.Any(char.IsControl))))
+            errors.Add($"system.oem aceita textos de até {OemSection.MaxLength} caracteres, em uma linha.");
+        if (system.TempCleanup?.MinimumAgeDays is < 1 or > TempCleanupSection.MaxAgeDays)
+            errors.Add($"system.tempCleanup.minimumAgeDays deve ficar entre 1 e {TempCleanupSection.MaxAgeDays}.");
+    }
+
     private static void ValidateOffice(OfficeSection office, List<string> errors)
     {
         if (office.ConfigurationFile is { } file)
@@ -216,6 +232,7 @@ public static class ProvisioningProfileValidator
         ValidateEnvironment(system.EnvironmentVariables ?? [], errors);
         ValidateAssociations(system.FileAssociations ?? [], errors);
         ValidateDrives(system.NetworkDrives ?? [], errors);
+        ValidateDevice(system, errors);
     }
 
     private static void ValidateDns(DnsSection dns, List<string> errors)

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>WinProvision.Providers.InstallerPackages.Interop</AssemblyName>
+    <RootNamespace>WinProvision.Providers.InstallerPackages.Interop</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\WinProvision.Contracts\WinProvision.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\WinProvision.Core\WinProvision.Core.csproj" />
+  </ItemGroup>
+</Project>

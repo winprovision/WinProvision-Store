@@ -19,8 +19,10 @@ winprovision uninstall <id> [--source <src>] [--scope user|machine] [--silent] [
 
 ### Fontes, Exportação e Bundles (Compatível com `winget` e `UniGetUI`)
 ```text
-winprovision source list [--provider winget|choco] [--json]
+winprovision source list [--provider winget|choco|winps|pwsh|installer] [--json]
 winprovision source add --name <nome> --url <url> [--provider winget|choco]
+winprovision source add --provider installer --name <nome> --url <pasta|https://...> [--allow-unsigned]
+winprovision pkg-index <pasta> [--json]   # index.json para publicar a pasta por https; ver 45-INSTALLER-PACKAGES.md
 winprovision source remove --name <nome> [--provider winget|choco]
 winprovision source reset [--provider winget] [--force]
 winprovision export <caminho.json|.ubundle> [--source <src>] [--include-versions]
@@ -30,6 +32,7 @@ winprovision import <caminho.json|.ubundle> [--ignore-unavailable] [--ignore-ver
 ### Diagnóstico, Auto-Provisionamento de Motores e Setup do Windows
 ```text
 winprovision doctor [--json]                                          # Verifica saúde de WinGet, Store, Choco, Tools e Permissões
+winprovision app status|updates|show [--json]                         # Consulta o aplicativo aberto (exige interface.backgroundApi)
 winprovision bootstrap [all|winget|msstore|choco|tools] [--force]     # Provisiona/repara motores ausentes
 winprovision error <codigo-hex-ou-decimal>                            # Traduz HRESULT 0x8A1500XX / MSI / Win32 (estilo 'winget error')
 winprovision apply <perfil.json> --phase setup-complete|first-logon|interactive [--continue-on-error] [--json]

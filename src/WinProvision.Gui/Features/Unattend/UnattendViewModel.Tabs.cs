@@ -94,6 +94,13 @@ public sealed partial class UnattendViewModel
         set { if (value is not null) Look(a => a with { HiddenFiles = (UnattendHiddenFiles)value.Value }); }
     }
 
+    /// <summary>Além dos ocultos, mostra os arquivos protegidos do sistema.</summary>
+    public bool ShowProtectedFiles
+    {
+        get => _plan.Appearance.HiddenFiles == UnattendHiddenFiles.ShowAll;
+        set => Look(a => a with { HiddenFiles = value ? UnattendHiddenFiles.ShowAll : UnattendHiddenFiles.ShowHidden });
+    }
+
     public bool ShowExtensions { get => _plan.Appearance.ShowFileExtensions; set => Look(a => a with { ShowFileExtensions = value }); }
     public bool LaunchToThisPc { get => _plan.Appearance.LaunchToThisPc; set => Look(a => a with { LaunchToThisPc = value }); }
     public bool EndTask { get => _plan.Appearance.ShowEndTask; set => Look(a => a with { ShowEndTask = value }); }
@@ -159,13 +166,21 @@ public sealed partial class UnattendViewModel
 
     public IReadOnlyList<UnattendChoice> TweakFilters => _tweakFilters ??=
     [
-        new("", $"{Localizer.T("All")} ({UnattendCatalogs.Tweaks.Count})"),
+        new("", $"{Localizer.T("All")} ({ListedTweaks.Count})"),
         new(UnattendTweakCategory.Security, Localizer.T("Security")),
         new(UnattendTweakCategory.UpdateAndEdge, Localizer.T("Update and Edge")),
         new(UnattendTweakCategory.Performance, Localizer.T("Performance")),
     ];
 
     private IReadOnlyList<UnattendChoice>? _tweakFilters;
+
+    public string TweaksSummary => string.Format(System.Globalization.CultureInfo.CurrentCulture,
+        Localizer.T("{0} tweaks available · {1} selected"), ListedTweaks.Count,
+        ListedTweaks.Count(t => _plan.System.Tweaks.Contains(t.Id)));
+
+    /// <summary>BitLocker, caminhos longos e scripts do PowerShell têm chave própria na etapa: não se repetem na lista.</summary>
+    private static IReadOnlyList<UnattendTweak> ListedTweaks { get; } =
+        [.. UnattendCatalogs.Tweaks.Where(t => t.Id is not ("PreventDeviceEncryption" or "EnableLongPaths" or "AllowPowerShellScripts"))];
 
     public UnattendChoice? TweakFilter
     {
@@ -181,7 +196,7 @@ public sealed partial class UnattendViewModel
     }
 
     private void RebuildTweaks() => Rebuild(Tweaks,
-        UnattendCatalogs.Tweaks.Where(t => _tweakFilter?.Value is not UnattendTweakCategory category || t.Category == category).Select(t => (t.Id, t.Name)),
+        ListedTweaks.Where(t => _tweakFilter?.Value is not UnattendTweakCategory category || t.Category == category).Select(t => (t.Id, t.Name)),
         _plan.System.Tweaks,
         (id, on) => Windows(s => s with { Tweaks = With(s.Tweaks, id, on) }, nameof(Tweaks)));
 
@@ -256,6 +271,20 @@ public sealed partial class UnattendViewModel
                 OnPropertyChanged(nameof(SelectedAppsText));
             });
         OnPropertyChanged(nameof(SelectedAppsText));
+    }
+
+    /// <summary>Ex.: <c>14 aplicativos selecionados de 60 disponíveis</c>.</summary>
+    public string BloatwareSummary => string.Format(System.Globalization.CultureInfo.CurrentCulture,
+        Localizer.T("{0} apps selected out of {1} available"), _plan.AppsAndScripts.RemovedApps.Count, UnattendAppCatalog.Bloatware.Count);
+
+    public Func<BloatwarePicker, Task<bool>>? ShowBloatware { get; set; }
+
+    [RelayCommand]
+    private async Task ManageBloatwareAsync()
+    {
+        var picker = new BloatwarePicker(_plan.AppsAndScripts.RemovedApps);
+        if (ShowBloatware is not null && await ShowBloatware(picker))
+            SelectApps(picker.Selected);
     }
 
     [RelayCommand]
