@@ -213,6 +213,61 @@ public sealed class WinGetInstallerOrchestratorTests
     }
 
     [Fact]
+    public async Task PortableUpgradeKeepsItsCurrentFolder()
+    {
+        var runner = new FakeProcessRunner(_ => Exit(0));
+        var files = new FakeWinGetFiles();
+        files.ExistingFiles.Add(files.WinGetAlias);
+        var orchestrator = NewOrchestrator(runner, files, PrivilegeLevel.Administrator, pinget: null);
+        orchestrator.InstalledSnapshot.Store([]);
+        orchestrator.FindPortableLocation = id => id == Git.PackageId ? @"D:\Portable" : null;
+
+        await orchestrator.UpgradeAsync(new InstallRequest(Git) { InstallLocation = @"C:\Outra" });
+
+        var arguments = Assert.Single(runner.Calls, c => c.Arguments.Contains("upgrade")).Arguments.ToList();
+        Assert.Equal(@"D:\Portable", arguments[arguments.IndexOf("--location") + 1]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DownloadKeepsTheManifestOnlyWhenAsked(bool keep)
+    {
+        var folder = Directory.CreateTempSubdirectory("wp-manifest-").FullName;
+        try
+        {
+            var other = Path.Combine(folder, "outro.yaml");
+            File.WriteAllText(other, "PackageIdentifier: Git.Git");
+            var runner = new FakeProcessRunner(call =>
+            {
+                if (call.Arguments.Contains("download"))
+                {
+                    File.WriteAllText(Path.Combine(folder, "Git.exe"), "x");
+                    File.WriteAllText(Path.Combine(folder, "Git.yaml"), "PackageIdentifier: Git.Git\nPackageVersion: 1");
+                    File.WriteAllText(Path.Combine(folder, "Alheio.yaml"), "PackageIdentifier: Outro.Pacote");
+                }
+
+                return Exit(0);
+            });
+            var files = new FakeWinGetFiles();
+            files.ExistingFiles.Add(files.WinGetAlias);
+            var orchestrator = NewOrchestrator(runner, files, PrivilegeLevel.Administrator, pinget: null);
+            orchestrator.KeepDownloadedManifest = () => keep;
+
+            Assert.True((await orchestrator.DownloadInstallerAsync(Git, folder)).IsSuccess);
+
+            Assert.Equal(keep, File.Exists(Path.Combine(folder, "Git.yaml")));
+            Assert.True(File.Exists(Path.Combine(folder, "Git.exe")));
+            Assert.True(File.Exists(Path.Combine(folder, "Alheio.yaml")));
+            Assert.True(File.Exists(other));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task InstallIsSkippedWhenPackageAlreadySatisfiesRequest()
     {
         var runner = new FakeProcessRunner(_ => Exit(0));

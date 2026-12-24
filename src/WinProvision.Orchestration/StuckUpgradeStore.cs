@@ -37,7 +37,7 @@ public sealed class StuckUpgradeStore
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
     private readonly string _path;
-    private readonly int _threshold;
+    private readonly Func<string, int> _threshold;
     private readonly Func<DateTimeOffset> _clock;
     private readonly Lock _gate = new();
     private readonly List<StuckUpgradeEntry> _entries;
@@ -48,9 +48,19 @@ public sealed class StuckUpgradeStore
         ArgumentOutOfRangeException.ThrowIfLessThan(threshold, 1);
 
         _path = path;
-        _threshold = threshold;
+        _threshold = _ => threshold;
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
         _entries = Load();
+    }
+
+    /// <param name="path">Arquivo das tentativas.</param>
+    /// <param name="threshold">Limite de tentativas do provedor, lido a cada consulta; valores abaixo de 1 usam o padrão.</param>
+    /// <param name="clock">Relógio dos testes.</param>
+    public StuckUpgradeStore(string path, Func<string, int> threshold, Func<DateTimeOffset>? clock = null)
+        : this(path, DefaultThreshold, clock)
+    {
+        ArgumentNullException.ThrowIfNull(threshold);
+        _threshold = provider => threshold(provider) is >= 1 and var limit ? limit : DefaultThreshold;
     }
 
     public event Action? Changed;
@@ -62,7 +72,7 @@ public sealed class StuckUpgradeStore
             lock (_gate)
             {
                 return _entries
-                    .Where(entry => entry.Attempts >= _threshold)
+                    .Where(entry => entry.Attempts >= _threshold(entry.ProviderId))
                     .Select(Clone)
                     .ToList();
             }
@@ -81,7 +91,7 @@ public sealed class StuckUpgradeStore
             var existing = _entries.FirstOrDefault(entry => MatchesEntry(entry, identity, installed, target));
             if (existing is not null)
             {
-                if (existing.Attempts < _threshold)
+                if (existing.Attempts < _threshold(existing.ProviderId))
                     existing.Attempts++;
                 existing.RecordedAt = _clock();
             }
@@ -113,10 +123,11 @@ public sealed class StuckUpgradeStore
         if (!TryNormalizePair(installedVersion, targetVersion, out var installed, out var target))
             return false;
 
+        var limit = _threshold(identity.ProviderId);
         lock (_gate)
         {
             return _entries.Any(entry =>
-                entry.Attempts >= _threshold
+                entry.Attempts >= limit
                 && MatchesEntry(entry, identity, installed, target));
         }
     }

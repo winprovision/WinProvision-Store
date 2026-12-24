@@ -149,6 +149,10 @@ public static class CliComposition
         var winGetFiles = new SystemWinGetFileProbe();
         var winGetClient = new WinGetClient(logHub.Manager(LogSources.WinGet, processRunner), tools, winGetFiles);
         var elevation = elevationModule.Elevation;
+        // Opções salvas por pacote e por gerenciador, as mesmas na interface e na CLI.
+        var optionsStore = new JsonInstallOptionsStore(
+            () => Path.Combine(userData, "install-options.json"),
+            () => Path.Combine(userData, "managers.json"));
         // API COM do WinGet (BLOCO-383/385): primeira tentativa; a CLI fica de reserva.
         bool IsElevated() => environment.GetCurrent().Privilege != PrivilegeLevel.StandardUser;
         var comFactory = new WinGetComFactory(tools, IsElevated);
@@ -170,7 +174,7 @@ public static class CliComposition
             new WinGetCatalog(winGetClient),
             new WinGetInventory(winGetClient, new ArpRegistryReader()),
             new WinGetInstaller(winGetClient, elevation: elevation),
-            environment) { ComCatalog = new WinGetComCatalog(comFactory), ComInstaller = comInstaller, PreferCom = WinGetComPolicy.IsEnabled, CustomExecutable = ct => managerPaths.GetCustomPathAsync("winget", ct), DownloadPolicy = new SettingsInstallerDownloadPolicy(settings) });
+            environment) { ComCatalog = new WinGetComCatalog(comFactory), ComInstaller = comInstaller, PreferCom = WinGetComPolicy.IsEnabled, KeepDownloadedManifest = () => optionsStore.LoadBehavior(ProviderIds.WinGet).DownloadFullManifest, CustomExecutable = ct => managerPaths.GetCustomPathAsync("winget", ct), DownloadPolicy = new SettingsInstallerDownloadPolicy(settings) });
 
         // Microsoft Store
         var storeFiles = new SystemStoreFileProbe();
@@ -234,12 +238,11 @@ public static class CliComposition
         var packages = new MultiProviderOrchestrator(registry);
         var managerHealth = new ManagerHealthStore(Path.Combine(userData, "manager-health.json"));
         packages.Health = managerHealth;
-        packages.StuckUpgrades = new StuckUpgradeStore(Path.Combine(userData, "stuck-upgrades.json"));
+        packages.StuckUpgrades = new StuckUpgradeStore(Path.Combine(userData, "stuck-upgrades.json"),
+            provider => optionsStore.LoadBehavior(provider).StuckUpgradeThreshold);
         // Opções de instalação: salvas por pacote, aplicadas a toda operação (interface, CLI e tarefas agendadas).
         packages.InstallOptions = new InstallOptionsPipeline(
-            new JsonInstallOptionsStore(
-                () => Path.Combine(userData, "install-options.json"),
-                () => Path.Combine(userData, "managers.json")),
+            optionsStore,
             processRunner,
             async token => (await settings.LoadAsync(token).ConfigureAwait(false)).Value?.InstallOptions ?? new InstallOptionsSettings());
 

@@ -82,6 +82,12 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
     /// <summary>Esquema de nome dos instaladores baixados (Operações de pacotes); nulo mantém o nome do WinGet.</summary>
     public IInstallerDownloadPolicy? DownloadPolicy { get; set; }
 
+    /// <summary>Se "Baixar instalador" guarda o manifesto que o WinGet salva junto; nulo guarda.</summary>
+    public Func<bool>? KeepDownloadedManifest { get; set; }
+
+    /// <summary>Pasta atual de um pacote portátil; padrão: o registro.</summary>
+    public Func<string, string?> FindPortableLocation { get; set; } = ArpRegistryReader.FindPortableLocation;
+
     /// <summary>Consultas pela API COM; nulo usa só a linha de comando.</summary>
     public IWinGetComCatalog? ComCatalog { get; set; }
 
@@ -262,14 +268,36 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         var scheme = DownloadPolicy is null
             ? InstallerNameScheme.PublisherName
             : await DownloadPolicy.GetSchemeAsync(cancellationToken).ConfigureAwait(false);
-        var before = scheme is InstallerNameScheme.PublisherName ? null : ListFiles(directory);
+        var dropManifest = KeepDownloadedManifest?.Invoke() == false;
+        var before = scheme is InstallerNameScheme.PublisherName && !dropManifest ? null : ListFiles(directory);
 
         var result = await _installer.DownloadAsync(identity, directory, executable.Value, progress, skipHashCheck, cancellationToken).ConfigureAwait(false);
         if (before is null || !result.IsSuccess)
             return result;
 
-        await RenameDownloadedAsync(identity, directory, before, scheme, cancellationToken).ConfigureAwait(false);
+        if (dropManifest)
+            RemoveDownloadedManifest(identity, directory, before);
+        if (scheme is not InstallerNameScheme.PublisherName)
+            await RenameDownloadedAsync(identity, directory, before, scheme, cancellationToken).ConfigureAwait(false);
         return result;
+    }
+
+    /// <summary>Remove só o manifesto que este download criou: arquivo novo que declara o id do pacote.</summary>
+    private static void RemoveDownloadedManifest(PackageIdentity identity, string directory, HashSet<string> before)
+    {
+        var declaration = $"PackageIdentifier: {identity.PackageId}";
+        foreach (var file in ListFiles(directory).Where(f => !before.Contains(f) && f.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase)))
+        {
+            try
+            {
+                if (File.ReadLines(file).Any(line => line.Trim().Equals(declaration, StringComparison.OrdinalIgnoreCase)))
+                    File.Delete(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Sobrar um manifesto não invalida o instalador baixado.
+            }
+        }
     }
 
     private static HashSet<string> ListFiles(string directory) =>
@@ -394,6 +422,8 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
 
         // Nunca "--scope" ao atualizar: o filtro esconde a cópia instalada no outro escopo (APPINSTALLER_CLI_ERROR_NO_APPLICATIONS_FOUND).
         var scoped = request with { Scope = PackageScope.Default };
+        if (FindPortableLocation(request.Identity.PackageId) is { } portable)
+            scoped = scoped with { InstallLocation = portable };
         if (await IsMachineWideAsync(request.Identity, cancellationToken).ConfigureAwait(false))
             scoped = scoped with { RunElevated = true };
         scoped = await ApplyManifestElevationAsync(scoped, request.RunElevated, cancellationToken).ConfigureAwait(false);

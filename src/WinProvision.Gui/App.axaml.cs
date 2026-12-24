@@ -235,7 +235,8 @@ public partial class App : Application
             viewModel.PendingReboots = orchestrator.PendingReboots = new PendingRebootStore(Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "pending-reboots.json"));
             orchestrator.StuckUpgrades = new StuckUpgradeStore(Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "stuck-upgrades.json"));
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "stuck-upgrades.json"),
+                provider => ManagerPreferencesStore.Get(provider).StuckUpgradeThreshold ?? StuckUpgradeStore.DefaultThreshold);
 
             // Repetir após reiniciar (UniGetUI): adiado para depois da janela abrir.
             viewModel.RetryAfterRestart = new RetryAfterRestartStore(Path.Combine(

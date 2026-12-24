@@ -8,7 +8,17 @@ namespace WinProvision.Platform.InstallOptions;
 
 using Options = WinProvision.Contracts.Packages.InstallOptions;
 
-internal sealed record ManagerEntry(Options? InstallDefaults);
+internal sealed record ManagerEntry(
+    Options? InstallDefaults = null,
+    bool ForceLocationOnUpdate = false,
+    bool DownloadFullManifest = false,
+    int? StuckUpgradeThreshold = null);
+
+/// <summary>Escolhas da tela Gerenciadores que valem para a interface e para a CLI.</summary>
+/// <param name="ForceLocationOnUpdate">Aplica também nas atualizações a pasta herdada do padrão do gerenciador.</param>
+/// <param name="DownloadFullManifest">"Baixar instalador" guarda também o manifesto completo.</param>
+/// <param name="StuckUpgradeThreshold">Tentativas sem efeito até a atualização deixar de ser oferecida; 0 usa o padrão.</param>
+public sealed record ManagerBehavior(bool ForceLocationOnUpdate, bool DownloadFullManifest, int StuckUpgradeThreshold);
 
 [JsonSerializable(typeof(Dictionary<string, Options>))]
 [JsonSerializable(typeof(Dictionary<string, ManagerEntry>))]
@@ -57,6 +67,32 @@ public sealed class JsonInstallOptionsStore(Func<string> filePath, Func<string> 
             return DefaultsFor(providerId);
     }
 
+    /// <summary>As demais escolhas do gerenciador.</summary>
+    public ManagerBehavior LoadBehavior(string providerId)
+    {
+        lock (Gate)
+        {
+            var entry = EntryFor(providerId);
+            return new ManagerBehavior(entry?.ForceLocationOnUpdate == true, entry?.DownloadFullManifest == true, entry?.StuckUpgradeThreshold ?? 0);
+        }
+    }
+
+    /// <summary>Só o WinGet: os outros gerenciadores não movem um pacote já instalado.</summary>
+    public bool SkipsLocationOnUpdate(string providerId, string packageId, string location)
+    {
+        if (!string.Equals(providerId, "winget", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        lock (Gate)
+        {
+            var own = ReadAll().GetValueOrDefault(Key(providerId, packageId));
+            var chosenForPackage = own is { InstallLocation: not null } && own.FollowDefaults != true;
+            return !chosenForPackage
+                && EntryFor(providerId) is { ForceLocationOnUpdate: false, InstallDefaults.InstallLocation: { } inherited }
+                && string.Equals(inherited, location, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     /// <summary>Pacotes marcados para atualização automática.</summary>
     public IReadOnlyList<(string ProviderId, string PackageId)> ListAutoUpdate()
     {
@@ -103,12 +139,11 @@ public sealed class JsonInstallOptionsStore(Func<string> filePath, Func<string> 
 
     private static string Key(string providerId, string packageId) => providerId + "|" + packageId;
 
-    private Options DefaultsFor(string providerId)
-    {
-        var managers = Read(managerDefaultsPath(), InstallOptionsJsonContext.Default.DictionaryStringManagerEntry);
-        var entry = managers?.FirstOrDefault(pair => string.Equals(pair.Key, providerId, StringComparison.OrdinalIgnoreCase)).Value;
-        return entry?.InstallDefaults ?? Options.Default;
-    }
+    private Options DefaultsFor(string providerId) => EntryFor(providerId)?.InstallDefaults ?? Options.Default;
+
+    private ManagerEntry? EntryFor(string providerId) =>
+        Read(managerDefaultsPath(), InstallOptionsJsonContext.Default.DictionaryStringManagerEntry)?
+            .FirstOrDefault(pair => string.Equals(pair.Key, providerId, StringComparison.OrdinalIgnoreCase)).Value;
 
     private Dictionary<string, Options> ReadAll() =>
         Read(filePath(), InstallOptionsJsonContext.Default.DictionaryStringInstallOptions) ?? [];

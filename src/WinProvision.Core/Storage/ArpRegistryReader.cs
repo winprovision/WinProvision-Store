@@ -274,6 +274,40 @@ public sealed partial class ArpRegistryReader : IInstallScopeProbe, IInstallTech
     }
 
     /// <summary>
+    /// Pasta atual de um pacote portátil do WinGet, gravada por ele no registro; nulo para os demais. Sem ela na
+    /// atualização, o WinGet reinstala o portátil na pasta padrão e apaga a original.
+    /// </summary>
+    // Portado de UniGetUI WinGetPkgOperationHelper.FindPortableArpEntry — Copyright (c) 2025 Martí Climent — MIT License.
+    public static string? FindPortableLocation(string packageId)
+    {
+        try
+        {
+            foreach (var hive in (RegistryHive[])[RegistryHive.CurrentUser, RegistryHive.LocalMachine])
+            {
+                using var root = RegistryKey.OpenBaseKey(hive, RegistryView.Default);
+                using var uninstall = root.OpenSubKey(UninstallSubKey);
+                foreach (var name in uninstall?.GetSubKeyNames() ?? [])
+                {
+                    using var entry = uninstall!.OpenSubKey(name);
+                    if (entry?.GetValue("WinGetPackageIdentifier") is not string id
+                        || !id.Equals(packageId, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    if (entry.GetValue("WinGetInstallerType") is not string type
+                        || !type.Equals("portable", StringComparison.OrdinalIgnoreCase))
+                        return null;
+                    if (entry.GetValue("InstallLocation") is string { Length: > 0 } location)
+                        return location;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Reads the registered uninstall commands for a WinGet LocalPC-style id (<c>ARP\Machine|User\X64|X86\{key}</c>).
     /// Returns null when the id is invalid, the key does not exist, both uninstall strings are empty, or access fails.
     /// </summary>

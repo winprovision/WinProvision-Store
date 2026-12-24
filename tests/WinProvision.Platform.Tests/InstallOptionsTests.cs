@@ -71,6 +71,48 @@ public sealed class InstallOptionsTests : IDisposable
         Assert.Equal("calc", allowed.Options!.PreInstallCommand);
     }
 
+    [Theory]
+    [InlineData("winget", false, PackageOperationKind.Update, false)]
+    [InlineData("winget", true, PackageOperationKind.Update, true)]
+    [InlineData("winget", false, PackageOperationKind.Install, true)]
+    [InlineData("choco", false, PackageOperationKind.Update, true)]
+    public async Task InheritedLocationOnlyMovesWinGetUpdatesWhenForced(string provider, bool force, PackageOperationKind kind, bool applied)
+    {
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Path.Combine(_root, "managers.json"),
+            """{"ID":{"ForceLocationOnUpdate":FORCE,"InstallDefaults":{"InstallLocation":"D:\\Apps"}}}"""
+                .Replace("ID", provider, StringComparison.Ordinal).Replace("FORCE", force ? "true" : "false", StringComparison.Ordinal));
+
+        var resolved = await Pipeline(new InstallOptionsSettings())
+            .ResolveAsync(new InstallRequest(new PackageIdentity(provider, "a")), kind, "A", default);
+
+        Assert.Equal(applied ? @"D:\Apps" : null, resolved.InstallLocation);
+    }
+
+    [Fact]
+    public async Task LocationChosenForThePackageAlwaysAppliesToItsUpdates()
+    {
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Path.Combine(_root, "managers.json"), """{"winget":{"InstallDefaults":{"InstallLocation":"D:\\Apps"}}}""");
+        Store().Save("winget", "a", new InstallOptions { InstallLocation = @"D:\Apps", FollowDefaults = false });
+
+        var resolved = await Pipeline(new InstallOptionsSettings())
+            .ResolveAsync(new InstallRequest(new PackageIdentity("winget", "a")), PackageOperationKind.Update, "A", default);
+
+        Assert.Equal(@"D:\Apps", resolved.InstallLocation);
+    }
+
+    [Fact]
+    public void ManagerBehaviorIsReadFromTheManagersFile()
+    {
+        Assert.Equal(new ManagerBehavior(false, false, 0), Store().LoadBehavior("winget"));
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Path.Combine(_root, "managers.json"),
+            """{"winget":{"ForceLocationOnUpdate":true,"DownloadFullManifest":true,"StuckUpgradeThreshold":5}}""");
+
+        Assert.Equal(new ManagerBehavior(true, true, 5), Store().LoadBehavior("WinGet"));
+    }
+
     [Fact]
     public async Task SavedVersionDoesNotPinUpdates()
     {

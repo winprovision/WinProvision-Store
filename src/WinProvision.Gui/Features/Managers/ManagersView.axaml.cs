@@ -1,5 +1,6 @@
 // Porte adaptado de UniGetUI.Avalonia (ManagersHomepage, PackageManagerPage, SourceManagerCard) — Copyright (c) 2025
 // Martí Climent — MIT License. Origem: https://github.com/Devolutions/UniGetUI. Ver THIRD-PARTY-NOTICES.md (BLOCO-45).
+using System.Globalization;
 using WinProvision.Platform.Localization;
 using WinProvision.Gui.Shared;
 using WinProvision.Gui.Shared.Search;
@@ -426,9 +427,39 @@ public partial class ManagersView : UserControl
             ButtonText = "Redefinir",
             Command = row.RepairCommand,
         });
-        panel.Children.Add(new ToggleCard { Text = Localizer.T("Force the install location when updating packages with a custom location"), Unavailable = true });
-        panel.Children.Add(new ToggleCard { Text = Localizer.T("Download the full package manifest together with the installer"), Unavailable = true });
-        panel.Children.Add(new TextCard { Text = Localizer.T("Stop offering an update that never applies after this number of attempts"), Placeholder = "3", Unavailable = true });
+        var saved = ManagerPreferencesStore.Get(row.ProviderId);
+        panel.Children.Add(Toggle(Localizer.T("Force the install location when updating packages with a custom location"), saved.ForceLocationOnUpdate,
+            value => ManagerPreferencesStore.Update(row.ProviderId, p => p with { ForceLocationOnUpdate = value })));
+        panel.Children.Add(Toggle(Localizer.T("Download the full package manifest together with the installer"), saved.DownloadFullManifest,
+            value => ManagerPreferencesStore.Update(row.ProviderId, p => p with { DownloadFullManifest = value })));
+
+        var attempts = new TextCard
+        {
+            Text = Localizer.T("Stop offering an update that never applies after this number of attempts"),
+            Placeholder = StuckUpgradeStore.DefaultThreshold.ToString(CultureInfo.InvariantCulture),
+            Value = saved.StuckUpgradeThreshold?.ToString(CultureInfo.InvariantCulture) ?? "",
+        };
+        attempts.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != TextCard.ValueProperty)
+                return;
+
+            // Vazio volta ao padrão; o que não for um número de 1 a 99 desfaz a digitação.
+            var current = ManagerPreferencesStore.Get(row.ProviderId).StuckUpgradeThreshold;
+            var text = attempts.Value?.Trim() ?? "";
+            int? chosen = int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number is >= 1 and <= 99 ? number : null;
+            if (chosen is null && text.Length > 0)
+            {
+                attempts.Value = current?.ToString(CultureInfo.InvariantCulture) ?? "";
+                return;
+            }
+
+            if (chosen == current)
+                return;
+            ManagerPreferencesStore.Update(row.ProviderId, p => p with { StuckUpgradeThreshold = chosen });
+            model.NotifyManagersChanged();
+        };
+        panel.Children.Add(attempts);
     }
 
     private static SettingsCard SourcesCard(ManagersViewModel model, string id, string name)

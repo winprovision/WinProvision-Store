@@ -46,6 +46,25 @@ public sealed class StuckUpgradeStoreTests : IDisposable
     }
 
     [Fact]
+    public void ThresholdIsReadPerProviderAndAppliesAtOnce()
+    {
+        var limit = 2;
+        var store = new StuckUpgradeStore(StorePath, provider => provider == "winget" ? limit : 0);
+        var winget = new PackageIdentity("winget", "Acme.App");
+        var choco = new PackageIdentity("choco", "acme");
+        for (var i = 0; i < 2; i++)
+        {
+            store.RecordUpgradeSuccess(winget, "1.0.0", "2.0.0");
+            store.RecordUpgradeSuccess(choco, "1.0.0", "2.0.0");
+        }
+
+        Assert.True(store.IsSuppressed(winget, "1.0.0", "2.0.0"));
+        Assert.False(store.IsSuppressed(choco, "1.0.0", "2.0.0"));
+        limit = 4;
+        Assert.False(store.IsSuppressed(winget, "1.0.0", "2.0.0"));
+    }
+
+    [Fact]
     public void MatchingIsCaseInsensitive()
     {
         var id = new PackageIdentity("WinGet", "Acme.App");

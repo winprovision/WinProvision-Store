@@ -153,6 +153,12 @@ public interface IInstallOptionsStore
 
     /// <summary>Opções iguais às do gerenciador removem a entrada do pacote.</summary>
     void Save(string providerId, string packageId, InstallOptions options);
+
+    /// <summary>
+    /// Se a pasta de instalação deve ficar de fora de uma atualização: ela veio do padrão do gerenciador, e o usuário
+    /// não mandou forçá-la.
+    /// </summary>
+    bool SkipsLocationOnUpdate(string providerId, string packageId, string location) => false;
 }
 
 /// <summary>Aplica as opções a um pedido e executa o que roda em volta dele (processos a encerrar, comandos).</summary>
