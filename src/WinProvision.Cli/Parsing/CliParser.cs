@@ -70,6 +70,7 @@ public static class CliParser
         ["uninstall"] = ["source", "scope", "silent", "leftovers", "json"],
         ["source"] = ["provider", "name", "url", "allow-unsigned", "force", "json"],
         ["pkg-index"] = ["json"],
+        ["offline"] = ["json"],
         ["export"] = ["source", "include-versions"],
         ["import"] = ["ignore-unavailable", "ignore-versions"],
         ["doctor"] = ["json"],
@@ -112,6 +113,7 @@ public static class CliParser
     internal static IReadOnlyDictionary<string, string[]> CompletionWords() => new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["source"] = SourceActions,
+        ["offline"] = ["export"],
         ["app"] = AppActions,
         ["logs"] = LogActions,
         ["config"] = ["list", "get", "set", "reset", "export", "import"],
@@ -274,6 +276,16 @@ public static class CliParser
             subcommand = rest[0];
             rest.RemoveAt(0);
             Exactly($"app {subcommand}", rest, 0, string.Empty);
+        }
+
+        if (verb == "offline")
+        {
+            if (rest.Count == 0 || rest[0] != "export")
+                throw new CliUsageException("informe a ação do pacote offline: export.");
+
+            subcommand = rest[0];
+            rest.RemoveAt(0);
+            Exactly("offline export", rest, 2, "<colecao.ubundle> <saida.zip>");
         }
 
         if (verb == "logs")
@@ -746,6 +758,7 @@ public static class CliParser
             case "pkg-index":
                 Exactly(verb, rest, 1, "<pasta>");
                 break;
+            case "offline":
             case "config":
             case "logs":
                 // Aridade já validada por ação em Parse().

@@ -65,6 +65,7 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
                 "uninstall" => await packages.UninstallAsync(cli, cancellationToken),
                 "source" => await sources.SourceVerbAsync(cli, cancellationToken),
                 "pkg-index" => await sources.PackageIndexAsync(cli, cancellationToken),
+                "offline" => await sources.OfflineExportAsync(cli, cancellationToken),
                 "export" => await sources.ExportAsync(cli, cancellationToken),
                 "import" => await sources.ImportAsync(cli, cancellationToken),
                 "health" => await health.HealthAsync(cli, cancellationToken),

@@ -25,6 +25,16 @@ public interface IPackageSourceTrustProvider
     Task<OperationResult> SetSourceTrustedAsync(string name, bool trusted, CancellationToken cancellationToken = default);
 }
 
+/// <summary>
+/// Optional capability: downloads the installer together with its manifest (<c>.yaml</c> or <c>.json</c>), whatever the user
+/// chose for ordinary downloads, so it can be installed later without a network.
+/// </summary>
+public interface IPackageOfflineDownloader
+{
+    Task<OperationResult> DownloadForOfflineAsync(PackageIdentity identity, string directory,
+        IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default);
+}
+
 /// <summary>Optional capability: some packages can only be installed with the installer's own window.</summary>
 public interface IPackageInteractiveOnly
 {

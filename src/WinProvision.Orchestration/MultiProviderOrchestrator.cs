@@ -315,6 +315,22 @@ public sealed class MultiProviderOrchestrator : IDisposable
             null, cancellationToken);
     }
 
+    /// <summary>Baixa instalador e manifesto para uso sem rede, como uma operação da fila.</summary>
+    public Task<OperationResult> DownloadForOfflineAsync(PackageIdentity identity, string directory, CancellationToken cancellationToken = default,
+        OperationDescription? description = null)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        var run = new OperationRun("download", identity, description, null, null, cancellationToken)
+        {
+            DownloadDirectory = directory,
+        };
+        return MutateAsync(run,
+            (provider, sink, token) => provider is IPackageOfflineDownloader downloader
+                ? downloader.DownloadForOfflineAsync(identity, directory, sink, token)
+                : Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "Este gerenciador não entra no pacote offline.")),
+            null, cancellationToken);
+    }
+
     /// <summary>Adiciona uma fonte como operação da fila (cartão e histórico).</summary>
     public Task<OperationResult> AddSourceAsync(string providerId, string name, string url, CancellationToken cancellationToken = default) =>
         SourceAsync("source-add", providerId, name, (sources, token) => sources.AddSourceAsync(name, url, token), cancellationToken);

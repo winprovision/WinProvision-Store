@@ -18,7 +18,7 @@ namespace WinProvision.Providers.InstallerPackages.Orchestrator;
 /// </summary>
 public sealed class InstallerPackagesOrchestrator : PackageProviderBase, IPackageProvider, IPackageSourceProvider, IPackageSourceTrustProvider,
     IPackageDetailsProvider, IPackageInstallerDownloader, IPackageLocationProvider, IPackageManagerInfoProvider,
-    IPackageInteractiveOnly, IPackageSourceProblemProvider
+    IPackageInteractiveOnly, IPackageSourceProblemProvider, IPackageOfflineDownloader
 {
     public const string Id = InstallerPackagesIdentity.ProviderId;
 
@@ -136,6 +136,22 @@ public sealed class InstallerPackagesOrchestrator : PackageProviderBase, IPackag
         return offer is null
             ? OperationResult.Fail(OperationErrorCode.PackageNotFound, failure!)
             : await _installer.DownloadAsync(offer, directory, progress, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<OperationResult> DownloadForOfflineAsync(PackageIdentity identity, string directory,
+        IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        var (offer, failure) = await FindCurrentAsync(identity, null, cancellationToken).ConfigureAwait(false);
+        if (offer is null)
+            return OperationResult.Fail(OperationErrorCode.PackageNotFound, failure!);
+        if (NeedsWindow(offer.Item))
+            return OperationResult.Fail(OperationErrorCode.NotSupported, $"'{offer.Item.Name}' não tem instalação silenciosa conhecida.");
+
+        var result = await _installer.DownloadAsync(offer, directory, progress, cancellationToken).ConfigureAwait(false);
+        if (result.IsSuccess)
+            await InstallerFile.WriteManifestAsync(Path.Combine(directory, "manifesto.json"), offer.Item.Id, offer.Item.Name, offer.Item.Version,
+                offer.Item.Architectures, offer.Item.Details, cancellationToken).ConfigureAwait(false);
+        return result;
     }
 
     public async Task<OperationResult<PackageDetails>> GetDetailsAsync(PackageIdentity identity, CancellationToken cancellationToken = default)

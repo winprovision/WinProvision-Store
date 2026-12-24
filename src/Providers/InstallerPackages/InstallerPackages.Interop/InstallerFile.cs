@@ -120,6 +120,32 @@ public static partial class InstallerFile
         }
     }
 
+    /// <summary>Grava o manifesto que reproduz, ao lado de uma cópia do instalador, o que o feed informa sobre ele.</summary>
+    public static Task WriteManifestAsync(string path, string id, string name, string version, IReadOnlyList<string> architectures,
+        InstallerDetails details, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(details);
+        var manifest = new InstallerManifest
+        {
+            Id = id,
+            Name = name,
+            Version = version,
+            Architectures = architectures.Count > 0 ? [.. architectures] : null,
+            Installer = InstallerKinds.Name(details.Kind),
+            Publisher = details.Publisher,
+            UpgradeCode = details.UpgradeCode,
+            UninstallKey = details.UninstallKey,
+            DisplayName = details.DisplayName,
+            InstallArguments = details.InstallArguments,
+            UninstallArguments = details.UninstallArguments,
+            Scope = details.Scope,
+            CustomArguments = details.CustomArguments,
+            SuccessCodes = details.SuccessCodes is null ? null : [.. details.SuccessCodes],
+            RebootCodes = details.RebootCodes is null ? null : [.. details.RebootCodes],
+        };
+        return File.WriteAllBytesAsync(path, JsonSerializer.SerializeToUtf8Bytes(manifest, InstallerManifestJsonContext.Default.InstallerManifest), cancellationToken);
+    }
+
     public static InstallerMetadata FromExe(PeInfo pe, InstallerManifest? manifest, string stem)
     {
         var kind = InstallerKinds.Parse(manifest?.Installer) ?? InstallerKinds.Detect(pe);
@@ -325,6 +351,7 @@ public sealed class InstallerManifest
     public int[]? RebootCodes { get; init; }
 }
 
-[JsonSourceGenerationOptions(ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true)]
+[JsonSourceGenerationOptions(ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(InstallerManifest))]
 public partial class InstallerManifestJsonContext : JsonSerializerContext;

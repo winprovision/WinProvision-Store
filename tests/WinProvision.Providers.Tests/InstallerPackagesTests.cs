@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO.Compression;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -474,6 +475,74 @@ public sealed class InstallerPackagesTests : IDisposable
         var yaml = WinGetYaml(new string('a', 64), "inno");
         Assert.Equal(OperationErrorCode.HashMismatch, WinGetSidecar.Convert(yaml, "app.exe", new string('b', 64)).ErrorCode);
         Assert.Equal(OperationErrorCode.CatalogError, WinGetSidecar.Convert("[", "app.exe", new string('a', 64)).ErrorCode);
+    }
+
+    [Fact]
+    public async Task TheOfflineZipCarriesInstallersThatInstallFromTheExtractedFolder()
+    {
+        Exe("proprio", """{ "id": "Proprio", "name": "Proprio", "version": "1.0", "installer": "nsis", "uninstallKey": "ProprioKey" }""");
+        _sources.Add("Empresa", _feed);
+        var provider = Create();
+        var builder = new OfflinePackageBuilder(async (request, directory, token) =>
+        {
+            if (request.ProviderId == InstallerPackagesOrchestrator.Id)
+                return await provider.DownloadForOfflineAsync(Package(request.PackageId), directory, cancellationToken: token);
+            if (request.ProviderId != "winget")
+                return OperationResult.Fail(OperationErrorCode.NotSupported, "não entra");
+
+            // Como o winget download: instalador e .yaml, com as dependências numa subpasta.
+            async Task Put(string folder, string name, string type)
+            {
+                Directory.CreateDirectory(folder);
+                var exe = Path.Combine(folder, name + ".exe");
+                File.Copy(SystemExe, exe);
+                var yaml = WinGetYaml(await FileHashing.Sha256FileAsync(exe, token), type);
+                File.WriteAllText(Path.Combine(folder, name + ".yaml"), yaml);
+            }
+
+            await Put(directory, "App_2.0", request.PackageId == "Portatil" ? "portable" : "inno");
+            await Put(Path.Combine(directory, "Dependencies"), "Runtime_1.0", "burn");
+            return OperationResult.Ok();
+        });
+        var zip = Path.Combine(_root, "saida", "pacote.zip");
+
+        var report = await builder.BuildAsync(
+        [
+            new OfflineRequest(InstallerPackagesOrchestrator.Id, "Proprio", "Proprio"),
+            new OfflineRequest("winget", "Empresa.App", "App", "1.5"),
+            new OfflineRequest("winget", "Portatil", "Portátil"),
+            new OfflineRequest("msstore", "9ABC", "Da loja"),
+        ], zip);
+
+        Assert.Equal(zip, report.ZipPath);
+        Assert.Equal(["Proprio", "Empresa.App"], report.Items.Select(i => i.PackageId));
+        Assert.Equal(["Portatil", "9ABC"], report.Skipped.Select(i => i.PackageId));
+        Assert.Contains("1.5", report.Items[1].Note, StringComparison.Ordinal);
+
+        var extracted = Path.Combine(_root, "extraido");
+        ZipFile.ExtractToDirectory(zip, extracted);
+        var index = JsonSerializer.Deserialize(File.ReadAllBytes(Path.Combine(extracted, "offline.json")), OfflineIndexJsonContext.Default.OfflineIndex)!;
+        foreach (var file in index.Files)
+            Assert.Equal(file.Sha256, await FileHashing.Sha256FileAsync(Path.Combine(extracted, file.Path)), ignoreCase: true);
+        var dependency = Assert.Single(index.Items[1].Dependencies);
+        Assert.Equal("burn", InstallerFile.Read(Path.Combine(extracted, dependency)).Details.Kind.ToString(), ignoreCase: true);
+
+        var own = InstallerFile.Read(Path.Combine(extracted, index.Items[0].File));
+        Assert.Equal(("Proprio", "1.0", "ProprioKey"), (own.Id, own.Version, own.Details.UninstallKey));
+        Assert.Equal("Empresa.App", InstallerFile.Read(Path.Combine(extracted, index.Items[1].File)).Id);
+    }
+
+    [Fact]
+    public async Task NoZipIsWrittenWhenNothingCanBeIncluded()
+    {
+        var builder = new OfflinePackageBuilder((_, _, _) => Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "não entra")));
+        var zip = Path.Combine(_root, "vazio.zip");
+
+        var report = await builder.BuildAsync([new OfflineRequest("choco", "git", "Git")], zip);
+
+        Assert.Null(report.ZipPath);
+        Assert.False(File.Exists(zip));
+        Assert.Equal("não entra", Assert.Single(report.Skipped).Reason);
     }
 
     [Theory]
