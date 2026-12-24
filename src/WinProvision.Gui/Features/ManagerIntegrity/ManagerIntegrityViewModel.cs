@@ -109,11 +109,14 @@ public sealed class ManagerIntegrityViewModel
             ? string.Format(Localizer.T("Last success: {0}"), Date(success))
             : Localizer.T("Last success: never"));
         if (listing.RecentDurationsMs.Count > 0)
-            line += " · " + string.Format(Localizer.T("Average duration: {0} s"), (listing.RecentDurationsMs.Average() / 1000d).ToString("0.0", CultureInfo.CurrentCulture));
+            line += " · " + string.Format(Localizer.T("Average duration: {0} s"), (listing.RecentDurationsMs.Average() / 1000d).ToString("0.0", Culture));
         if (listing.LastFailure is { } failure)
             line += Environment.NewLine + string.Format(Localizer.T("Last failure: {0}"), Date(failure)) + $" ({listing.LastFailureReason})";
         return line;
     }
 
-    private static string Date(DateTimeOffset value) => value.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+    /// <summary>Datas e números seguem o idioma da interface, não o formato regional do Windows.</summary>
+    private static CultureInfo Culture => CultureInfo.GetCultureInfo(Localizer.Current.Locale);
+
+    private static string Date(DateTimeOffset value) => value.ToLocalTime().ToString("g", Culture);
 }
