@@ -19,13 +19,13 @@ public sealed class WinGetComTests
 {
     private static readonly PackageIdentity Vlc = new("winget", "VideoLAN.VLC", "winget");
 
-    private static (WinGetOrchestrator Orchestrator, List<string> Commands) Build()
+    private static (WinGetOrchestrator Orchestrator, List<string> Commands) Build(int exitCode = 0)
     {
         var commands = new List<string>();
         var runner = new FakeProcessRunner(options =>
         {
             commands.Add(options.Arguments[0]);
-            return new ProcessRunResult(0, string.Empty, string.Empty, TimedOut: false);
+            return new ProcessRunResult(exitCode, string.Empty, string.Empty, TimedOut: false);
         });
         var files = new FakeWinGetFiles();
         files.ExistingFiles.Add(files.WinGetAlias);
@@ -75,10 +75,38 @@ public sealed class WinGetComTests
         var (orchestrator, commands) = Build();
         orchestrator.ComCatalog = new BrokenCatalog();
 
-        var result = await orchestrator.SearchAsync("vlc");
+        var result = await orchestrator.GetUpgradesAsync();
 
         Assert.True(result.IsSuccess, result.Message);
-        Assert.Contains("search", commands);
+        Assert.Contains("upgrade", commands);
+    }
+
+    [Theory]
+    [InlineData("vlc", 1)]
+    [InlineData("--foo", 0)] // entrada inválida: a COM não é consultada
+    public async Task SearchFallsBackToComWhenTheCliFails(string query, int expectedComCalls)
+    {
+        var (orchestrator, _) = Build(exitCode: 1);
+        var com = new HungCatalog(ignoresCancellation: false);
+        orchestrator.ComCatalog = com;
+        orchestrator.ComQueryTimeout = TimeSpan.FromMilliseconds(50);
+
+        Assert.False((await orchestrator.SearchAsync(query)).IsSuccess);
+
+        Assert.Equal(expectedComCalls, com.Calls);
+    }
+
+    [Fact]
+    public async Task SearchUsesTheCliAndDoesNotTouchCom()
+    {
+        var (orchestrator, commands) = Build();
+        var com = new HungCatalog(ignoresCancellation: true);
+        orchestrator.ComCatalog = com;
+
+        Assert.True((await orchestrator.SearchAsync("vlc", 1000)).IsSuccess);
+
+        Assert.Equal(["search"], commands);
+        Assert.Equal(0, com.Calls);
     }
 
     [Theory]
@@ -107,11 +135,11 @@ public sealed class WinGetComTests
         Assert.True(orchestrator.ComQueryTimeout <= WinProvision.Orchestration.MultiProviderOrchestrator.DefaultProviderTimeout / 2);
         orchestrator.ComQueryTimeout = TimeSpan.FromMilliseconds(50);
 
-        Assert.True((await orchestrator.SearchAsync("vlc")).IsSuccess);
-        Assert.True((await orchestrator.SearchAsync("vlc")).IsSuccess);
+        Assert.True((await orchestrator.GetUpgradesAsync()).IsSuccess);
+        Assert.True((await orchestrator.GetUpgradesAsync()).IsSuccess);
 
         Assert.Equal(1, hung.Calls);
-        Assert.Equal(2, commands.Count(command => command == "search"));
+        Assert.Equal(2, commands.Count(command => command == "upgrade"));
     }
 
     [Fact]
@@ -121,7 +149,7 @@ public sealed class WinGetComTests
         orchestrator.ComCatalog = new HungCatalog(ignoresCancellation: true);
         using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => orchestrator.SearchAsync("vlc", 25, stop.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => orchestrator.GetUpgradesAsync(false, stop.Token));
 
         Assert.Empty(commands);
     }

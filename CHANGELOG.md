@@ -24,11 +24,13 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 - **Menos pedidos do UAC**: por padrão, um único pedido vale para as operações seguidas (expira após 5 minutos parado); e instaladores que exigem administrador, segundo o manifesto do WinGet, já começam pelo WinProvision Elevator.
 
-- **API COM do WinGet**: no modo Padrão, consultas e operações usam a API COM e recorrem ao WinGet CLI em caso de falha; pacotes que exigem administrador são instalados por um processo elevado pelo WinProvision Elevator. Pode ser desativada em Gerenciadores → WinGet.
+- **API COM do WinGet**: no modo Padrão, a listagem de instalados e atualizações e as operações usam a API COM e recorrem ao WinGet CLI em caso de falha; pacotes que exigem administrador são instalados por um processo elevado pelo WinProvision Elevator. Pode ser desativada em Gerenciadores → WinGet.
 
 - **Governança e templates do repositório**: `CHANGELOG.md`, `SECURITY.md`, `PRIVACY.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `.github/CODEOWNERS`, `.github/dependabot.yml`, `.github/PULL_REQUEST_TEMPLATE.md` e formulários de issues em `.github/ISSUE_TEMPLATE/`.
 
 ### Corrigido
+
+- **Busca no WinGet**: pesquisas com muitos resultados voltam em cerca de 1 segundo, e não mais 30. A busca usa o WinGet CLI, com a API COM de reserva.
 
 - **Ícones de pacotes**: um ícone usado por vários pacotes não falha mais ao ser gravado enquanto está aberto, e aparece também nos detalhes abertos por link.
 

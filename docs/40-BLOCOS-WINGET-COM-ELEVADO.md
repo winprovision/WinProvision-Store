@@ -9,6 +9,8 @@ Mudanças em relação ao plano abaixo:
 - Modo **Padrão** (Gerenciadores → WinGet → API COM do WinGet): API COM primeiro, WinGet CLI em caso de falha.
   `Desativado` usa só a CLI. A CLI também obedece a `WINPROVISION_WINGET_COM=disabled`; ela não lê a escolha da tela.
 - Com `pinget` ou executável personalizado, a COM não é usada (regra do UniGetUI).
+- BLOCO-434: a busca passou a usar a CLI primeiro, com a COM de reserva. A COM lê a versão de cada resultado no
+  manifesto (338 resultados: 31 s, contra 0,8 s na CLI).
 - Detalhes, versões, fontes e download continuam pela CLI do WinGet.
 - Verificado em NativeAOT (win-x64, CLI publicada): consultas; instalar, atualizar e desinstalar sem elevação;
   instalar e desinstalar em escopo de máquina pelo Elevator. **Não verificado:** cancelamento, atualização elevada,

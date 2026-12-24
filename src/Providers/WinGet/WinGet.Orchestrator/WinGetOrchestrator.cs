@@ -124,16 +124,21 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         CancellationToken cancellationToken = default) =>
         SearchCoreAsync(query, limit, cancellationToken);
 
+    /// <summary>
+    /// A busca é a única consulta que começa pela CLI: a COM lê a versão de cada resultado no manifesto, um por um
+    /// (338 resultados: 31 s, contra 0,8 s na CLI). A COM fica de reserva.
+    /// </summary>
     private async Task<OperationResult<IReadOnlyList<PackageSearchResult>>> SearchCoreAsync(
         string query, int limit, CancellationToken cancellationToken)
     {
         var term = query?.Trim() ?? string.Empty;
-        // Entradas inválidas seguem para o especialista da CLI, que devolve o erro padronizado.
-        if (term.Length > 0 && !term.StartsWith('-') && limit is >= 1 and <= WinGetCatalog.MaxSearchLimit
-            && await QueryComAsync((com, token) => com.SearchAsync(term, limit, token), cancellationToken).ConfigureAwait(false) is { } found)
-            return OperationResults.Ok(found);
+        var result = await _catalog.SearchAsync(term, limit, cancellationToken).ConfigureAwait(false);
+        if (result.IsSuccess || result.ErrorCode is OperationErrorCode.InvalidArgument or OperationErrorCode.Cancelled)
+            return result;
 
-        return await _catalog.SearchAsync(term, limit, cancellationToken).ConfigureAwait(false);
+        return await QueryComAsync((com, token) => com.SearchAsync(term, limit, token), cancellationToken).ConfigureAwait(false) is { } found
+            ? OperationResults.Ok(found)
+            : result;
     }
 
     public async Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetInstalledAsync(CancellationToken cancellationToken = default)
