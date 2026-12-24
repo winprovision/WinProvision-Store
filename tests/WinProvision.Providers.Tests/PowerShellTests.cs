@@ -67,6 +67,48 @@ public sealed class PowerShellTests
         Assert.Equal("Desc de Pester", found.Value![0].Field("Description"));
     }
 
+    private sealed class SlowRunner(Task<ProcessRunResult> result) : IProcessRunner
+    {
+        public int Runs;
+
+        public Task<ProcessRunResult> RunAsync(ProcessRunOptions options, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref Runs);
+            return result;
+        }
+    }
+
+    [Fact]
+    public async Task InstalledAndUpdatesShareOneProcess()
+    {
+        var output = new TaskCompletionSource<ProcessRunResult>();
+        var runner = new SlowRunner(output.Task);
+        var inventory = new WinProvision.Providers.PowerShell.Inventory.WindowsPowerShellInventory(
+            new WindowsPowerShellHost(runner), new NuGetLiteClient(new HttpClient(new Pages(Feed("Pester", "5.7.1")))));
+
+        var installed = inventory.ListInstalledAsync();
+        var upgrades = inventory.ListUpgradesAsync();
+        output.SetResult(new ProcessRunResult(0, "Pester\t5.0.0\tPSGallery\tC:\\m\\Pester\r\n", string.Empty, false));
+
+        Assert.Equal("5.0.0", Assert.Single((await installed).Value!).InstalledVersion);
+        Assert.Equal("5.7.1", Assert.Single((await upgrades).Value!).AvailableVersion);
+        Assert.Equal(1, runner.Runs);
+    }
+
+    [Fact]
+    public void WinGetUpdatesAreTheInstalledOnesWithANewVersion()
+    {
+        InstalledPackage Package(string id, string version, string? available) =>
+            new(new PackageIdentity("winget", id), id, version, available);
+        InstalledPackage[] all = [Package("a", "1", null), Package("b", "1", "2"), Package("c", "Unknown", "2")];
+
+        string[] Ids(bool includeUnknown) => [.. WinProvision.Providers.WinGet.ComCatalog.WinGetComCatalog
+            .UpgradesOf(all, includeUnknown).Select(package => package.Identity.PackageId)];
+
+        Assert.Equal(["b"], Ids(false));
+        Assert.Equal(["b", "c"], Ids(true));
+    }
+
     [Fact]
     public void ListingKeepsTheHighestVersionAndDerivesTheScope()
     {

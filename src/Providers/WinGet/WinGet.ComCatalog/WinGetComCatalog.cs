@@ -1,6 +1,7 @@
 // Consultas pela API COM, no modelo do NativeWinGetHelper do UniGetUI (MIT, Copyright (c) Martí Climent).
 using Microsoft.Management.Deployment;
 using WinProvision.Contracts.Packages;
+using WinProvision.Core.Concurrency;
 using WinProvision.Providers.WinGet.Interop.Com;
 
 namespace WinProvision.Providers.WinGet.ComCatalog;
@@ -15,6 +16,9 @@ public interface IWinGetComCatalog
     Task<IReadOnlyList<PackageSearchResult>> SearchAsync(string query, int limit, CancellationToken cancellationToken);
     Task<IReadOnlyList<InstalledPackage>> ListInstalledAsync(CancellationToken cancellationToken);
     Task<IReadOnlyList<InstalledPackage>> ListUpgradesAsync(bool includeUnknown, CancellationToken cancellationToken);
+
+    /// <summary>Depois de instalar, atualizar ou remover: a listagem em andamento pode já não valer.</summary>
+    void ForgetRunningListing() { }
 }
 
 /// <summary>Busca, instalados e atualizações. Somente leitura.</summary>
@@ -23,6 +27,7 @@ public sealed class WinGetComCatalog : IWinGetComCatalog
     private const string ProviderId = "winget";
 
     private readonly IWinGetComFactory _factory;
+    private readonly RunningQuery<IReadOnlyList<InstalledPackage>> _local = new();
 
     public WinGetComCatalog(IWinGetComFactory factory) =>
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
@@ -100,12 +105,19 @@ public sealed class WinGetComCatalog : IWinGetComCatalog
         }, cancellationToken);
 
     public Task<IReadOnlyList<InstalledPackage>> ListInstalledAsync(CancellationToken cancellationToken) =>
-        Task.Run(() => LocalAsync(upgradesOnly: false, includeUnknown: true, cancellationToken), cancellationToken);
+        _local.RunAsync(LocalAsync, cancellationToken);
 
-    public Task<IReadOnlyList<InstalledPackage>> ListUpgradesAsync(bool includeUnknown, CancellationToken cancellationToken) =>
-        Task.Run(() => LocalAsync(upgradesOnly: true, includeUnknown, cancellationToken), cancellationToken);
+    public async Task<IReadOnlyList<InstalledPackage>> ListUpgradesAsync(bool includeUnknown, CancellationToken cancellationToken) =>
+        UpgradesOf(await _local.RunAsync(LocalAsync, cancellationToken).ConfigureAwait(false), includeUnknown);
 
-    private async Task<IReadOnlyList<InstalledPackage>> LocalAsync(bool upgradesOnly, bool includeUnknown, CancellationToken cancellationToken)
+    public void ForgetRunningListing() => _local.Forget();
+
+    /// <summary>As atualizações são a própria lista de instalados, só com o que tem versão nova.</summary>
+    public static IReadOnlyList<InstalledPackage> UpgradesOf(IReadOnlyList<InstalledPackage> installed, bool includeUnknown) =>
+        [.. installed.Where(package => package.AvailableVersion is not null
+            && (includeUnknown || !package.InstalledVersion.Equals("Unknown", StringComparison.OrdinalIgnoreCase)))];
+
+    private async Task<IReadOnlyList<InstalledPackage>> LocalAsync(CancellationToken cancellationToken)
     {
         var (_, catalog) = await WinGetComSession.ConnectAsync(_factory, null,
             CompositeSearchBehavior.LocalCatalogs, cancellationToken).ConfigureAwait(false);
@@ -114,9 +126,6 @@ public sealed class WinGetComCatalog : IWinGetComCatalog
         {
             var installed = package.InstalledVersion?.Version ?? string.Empty;
             var available = package.IsUpdateAvailable ? package.DefaultInstallVersion?.Version : null;
-            if (upgradesOnly && (available is null || (!includeUnknown && installed.Equals("Unknown", StringComparison.OrdinalIgnoreCase))))
-                continue;
-
             results.Add(new InstalledPackage(
                 new PackageIdentity(ProviderId, package.Id, NullIfEmpty(package.DefaultInstallVersion?.PackageCatalog.Info.Name)),
                 package.Name, installed, available));

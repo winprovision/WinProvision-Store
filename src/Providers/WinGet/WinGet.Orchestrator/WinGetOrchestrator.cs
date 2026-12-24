@@ -108,6 +108,7 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
     {
         var result = await _bootstrap.EnsureReadyAsync(progress, cancellationToken).ConfigureAwait(false);
         InvalidateSnapshot();
+        ComCatalog?.ForgetRunningListing();
         return result;
     }
 
@@ -433,6 +434,7 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
 
         // Mesmo com falha a lista pode ter mudado (ou já estar velha, como num "pacote não encontrado").
         InvalidateSnapshot();
+        ComCatalog?.ForgetRunningListing();
         return result;
     }
 
@@ -664,6 +666,7 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
 
     private OperationResult Complete(OperationResult result)
     {
+        ComCatalog?.ForgetRunningListing();
         if (result.IsSuccess)
             InvalidateSnapshot();
         return result;

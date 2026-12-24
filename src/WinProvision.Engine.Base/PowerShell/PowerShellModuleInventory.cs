@@ -1,5 +1,6 @@
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
+using WinProvision.Core.Concurrency;
 using WinProvision.Engine.Base.NuGet;
 using WinProvision.Engine.Base.Versioning;
 
@@ -11,6 +12,7 @@ public abstract class PowerShellModuleInventory
     private readonly PowerShellHost _host;
     private readonly NuGetLiteClient _nuget;
     private readonly string _providerId;
+    private readonly RunningQuery<OperationResult<IReadOnlyList<InstalledPackage>>> _listing = new();
 
     protected PowerShellModuleInventory(string providerId, PowerShellHost host, NuGetLiteClient nuget)
     {
@@ -22,7 +24,14 @@ public abstract class PowerShellModuleInventory
     /// <summary>Script that prints <c>name TAB version TAB repository TAB location</c> per installed resource.</summary>
     protected abstract string ListScript { get; }
 
-    public async Task<OperationResult<IReadOnlyList<InstalledPackage>>> ListInstalledAsync(CancellationToken cancellationToken = default)
+    /// <summary>Instalados e Atualizações abrem juntos e precisam da mesma lista: um só processo atende aos dois.</summary>
+    public Task<OperationResult<IReadOnlyList<InstalledPackage>>> ListInstalledAsync(CancellationToken cancellationToken = default) =>
+        _listing.RunAsync(RunListingAsync, cancellationToken);
+
+    /// <summary>Depois de instalar, atualizar ou remover: a listagem em andamento pode já não valer.</summary>
+    public void ForgetRunningListing() => _listing.Forget();
+
+    private async Task<OperationResult<IReadOnlyList<InstalledPackage>>> RunListingAsync(CancellationToken cancellationToken)
     {
         var run = await _host.RunAsync(ListScript, cancellationToken).ConfigureAwait(false);
         if (run.Value is null)
