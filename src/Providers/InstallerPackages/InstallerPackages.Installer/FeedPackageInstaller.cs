@@ -253,7 +253,8 @@ public sealed class FeedPackageInstaller(
             // O que o manifesto declara vale antes da tabela padrão.
             if (details.RebootCodes?.Contains(run.ExitCode) == true)
                 return OperationResult.RebootRequired($"Instalação concluída: {name}. Reinicialização necessária.");
-            if (details.SuccessCodes?.Contains(run.ExitCode) == true)
+            // Há manifestos que listam 3010 como sucesso; o pedido de reinicialização não pode se perder por isso.
+            if (details.SuccessCodes?.Contains(run.ExitCode) == true && run.ExitCode is not (3010 or 1641))
                 return OperationResult.Ok($"Instalação concluída: {name}.");
 
             return run.ExitCode switch

@@ -429,6 +429,7 @@ public sealed class InstallerPackagesTests : IDisposable
           ProductCode: AppKey
           InstallerSuccessCodes:
           - 7
+          - 3010
           ExpectedReturnCodes:
           - InstallerReturnCode: 8
             ReturnResponse: rebootRequiredToFinish
@@ -438,6 +439,7 @@ public sealed class InstallerPackagesTests : IDisposable
     [Theory]
     [InlineData(7, OperationStatus.Success)]
     [InlineData(8, OperationStatus.NeedsReboot)]
+    [InlineData(3010, OperationStatus.NeedsReboot)]
     public async Task AWinGetManifestBecomesAWorkingSidecar(int exitCode, OperationStatus expected)
     {
         var path = Exe("app", "{}");
