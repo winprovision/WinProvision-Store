@@ -5,6 +5,7 @@ using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Sync;
 using WinProvision.Gui.Features.Unattend;
 using WinProvision.Gui.Shared.Controls;
+using WinProvision.Platform.Leftovers;
 using WinProvision.Platform.Localization;
 using WinProvision.Providers.Provisioning.Profile;
 using WinProvision.Providers.Provisioning.Unattend;
@@ -18,7 +19,7 @@ public delegate Task<ProvisioningReport> ProfileApply(
 /// <summary>Cartão da lista de perfis.</summary>
 public sealed record ProfileCard(
     ProfileEntry Entry, string Name, string Summary, bool IsDefault,
-    bool IsSelected, string ActionLabel, IRelayCommand Command, IRelayCommand Rename)
+    bool IsSelected, string ActionLabel, IRelayCommand Command, IRelayCommand Rename, IRelayCommand Delete)
 {
     public bool NotSelected => !IsSelected;
 }
@@ -216,7 +217,8 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
                 {
                     SelectedProfile = target;
                     await RenameAsync();
-                })));
+                }),
+                new AsyncRelayCommand(() => DeleteAsync(target))));
         }
     }
 
@@ -403,6 +405,31 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         SelectedProfile = entry;
         _showing = false;
         RefreshSummary();
+    }
+
+    /// <summary>Envia para a Lixeira; substituível nos testes.</summary>
+    public Func<string, bool> Recycle { get; set; } = WindowsLeftoverSystem.SendToRecycleBin;
+
+    private async Task DeleteAsync(ProfileEntry entry)
+    {
+        if (IsBusy || Confirm is null)
+            return;
+
+        var message = string.Format(Localizer.T("The profile {0} will be deleted and its files will go to the Recycle Bin."), "\"" + entry.Name + "\"");
+        if (HasCloudSync)
+            message += " " + Localizer.T("It will also be removed from your private cloud and from your other PCs.");
+        // A sincronização pode ter relido a pasta enquanto a pergunta estava aberta.
+        if (!await Confirm(Localizer.T("Delete profile"), message, Localizer.T("Delete"))
+            || IsBusy || _library.Find(entry.Key) is not { } current)
+            return;
+
+        var deleted = Try(() => _library.Delete(current, Recycle));
+        ReloadLibrary();
+        if (!deleted)
+            return;
+
+        _sync?.NotifyChanged();
+        StatusMessage = string.Format(Localizer.T("Profile {0} deleted."), "\"" + current.Name + "\"");
     }
 
     [RelayCommand]

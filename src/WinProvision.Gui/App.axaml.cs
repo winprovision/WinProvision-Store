@@ -459,6 +459,16 @@ public partial class App : Application
             };
             settingsView.AccountRequested += () => viewModel.Navigate(NavKeys.Account);
 
+            var historyModel = new HistoryViewModel(
+                orchestrator.History,
+                new OperationActions(orchestrator),
+                action => Dispatcher.UIThread.Post(action));
+            provisioningModel.OpenHistory = () =>
+            {
+                historyModel.ShowProvisioning();
+                viewModel.Navigate(NavKeys.History);
+            };
+
             var window = new MainWindow(
                 discover,
                 updates,
@@ -469,13 +479,7 @@ public partial class App : Application
                 new LanView { DataContext = lanModel },
                 new LogsView { DataContext = logsModel },
                 settingsView,
-                new HistoryView
-                {
-                    DataContext = new HistoryViewModel(
-                        orchestrator.History,
-                        new OperationActions(orchestrator),
-                        action => Dispatcher.UIThread.Post(action)),
-                },
+                new HistoryView { DataContext = historyModel },
             new WindowsUpdatesView { DataContext = windowsUpdateModel },
             driversView,
             gitView,

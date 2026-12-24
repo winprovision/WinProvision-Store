@@ -34,6 +34,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 - **Provisionamento, ao aplicar**: um perfil em andamento pode ser cancelado; programas já instalados são pulados, sem rodar o instalador de novo; e uma falha de rede não fica valendo até reabrir o app.
 
+- **Provisionamento, perfis**: cada perfil tem um botão para excluir, que manda os arquivos para a Lixeira; "Ver histórico" abre direto na aba Provisionamento, com as execuções mais recentes.
+
 - **Provisionamento, na tela**: pacotes do Chocolatey são aceitos; um Office que falhou aparece como aviso, não como sucesso; o nome do computador não passa de um perfil para outro; o `configuration.xml` do Office acompanha o perfil exportado e importado; e dados inválidos são apontados antes de preparar o pendrive.
 
 - **`winprovision show` com apps da Microsoft Store**: com `--source msstore`, encontra o app pelo ID do produto em vez de responder que ele não existe.

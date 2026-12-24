@@ -190,4 +190,80 @@ public sealed class ProvisioningExportTests : IDisposable
         Assert.Contains("Office não instalado", vm.StatusMessage, StringComparison.Ordinal);
         Assert.Equal("Concluído com avisos", Assert.Single(vm.Runs).Status);
     }
+
+    private static bool Erase(string path)
+    {
+        if (Directory.Exists(path))
+            Directory.Delete(path, recursive: true);
+        else
+            File.Delete(path);
+        return true;
+    }
+
+    [Fact]
+    public async Task DeletingAProfileAsksFirstAndRemovesItsFiles()
+    {
+        var vm = Create();
+        vm.Recycle = Erase;
+        await UseOfficeFileAsync(vm);
+        var kept = vm.SelectedProfile;
+        await File.WriteAllTextAsync(At("novo.json"), ProvisioningProfileSerializer.Serialize(ProvisioningLibrary.NewProfile("Novo")));
+        await vm.ImportFileAsync(At("novo.json"));
+        await UseOfficeFileAsync(vm);
+        var entry = vm.SelectedProfile;
+        Assert.True(Directory.Exists(At("profiles", entry.Key + ".assets")));
+
+        vm.Confirm = (_, _, _) => Task.FromResult(false);
+        await ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)vm.Cards.Single(card => card.Entry == entry).Delete).ExecuteAsync(null);
+        Assert.True(File.Exists(entry.Path));
+
+        vm.Confirm = (_, message, _) => Task.FromResult(message.Contains("\"Novo\"", StringComparison.Ordinal));
+        await ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)vm.Cards.Single(card => card.Entry == entry).Delete).ExecuteAsync(null);
+
+        Assert.False(File.Exists(entry.Path));
+        Assert.False(Directory.Exists(At("profiles", entry.Key + ".assets")));
+        Assert.DoesNotContain(vm.Profiles, item => item.Key == entry.Key);
+        Assert.Contains("excluído", vm.StatusMessage, StringComparison.Ordinal);
+        Assert.True(File.Exists(kept.Path));
+        Assert.True(Directory.Exists(At("profiles", kept.Key + ".assets")));
+    }
+
+    [Fact]
+    public void ADeletedBuiltInDoesNotComeBackAndTheListIsNeverEmpty()
+    {
+        var library = new ProvisioningLibrary(At("profiles"));
+        foreach (var entry in library.Entries.ToList())
+            library.Delete(entry, Erase);
+
+        var reopened = new ProvisioningLibrary(At("profiles"));
+
+        Assert.Equal("Novo perfil", Assert.Single(reopened.Entries).Name);
+    }
+
+    [Fact]
+    public void AFailedDeletionLosesNothing()
+    {
+        var library = new ProvisioningLibrary(At("profiles"));
+        var entry = library.Entries[0];
+        library.Save(entry);
+
+        Assert.Throws<IOException>(() => library.Delete(entry, _ => false));
+
+        Assert.True(File.Exists(entry.Path));
+        Assert.Contains(new ProvisioningLibrary(At("profiles")).Entries, item => item.Key == entry.Key);
+    }
+
+    [Fact]
+    public void FilesStillUsedByAnotherProfileAreKept()
+    {
+        var library = new ProvisioningLibrary(At("profiles"));
+        var entry = library.Entries[0];
+        library.Save(entry);
+        Directory.CreateDirectory(At("profiles", entry.Key + ".assets"));
+        File.WriteAllText(At("profiles", "outro.json"), $"{{\"a\":\"{entry.Key}.assets/a.jpg\"}}");
+
+        library.Delete(entry, Erase);
+
+        Assert.True(Directory.Exists(At("profiles", entry.Key + ".assets")));
+    }
 }

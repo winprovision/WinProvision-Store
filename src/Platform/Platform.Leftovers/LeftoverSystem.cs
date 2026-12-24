@@ -142,7 +142,10 @@ public sealed partial class WindowsLeftoverSystem(IProcessRunner runner) : ILeft
         return tasks;
     }
 
-    public bool Recycle(string path)
+    public bool Recycle(string path) => SendToRecycleBin(path);
+
+    /// <summary>Envia arquivo ou pasta para a Lixeira, sem perguntar.</summary>
+    public static bool SendToRecycleBin(string path)
     {
         // A lista de origem termina com dois nulos.
         var from = Marshal.StringToHGlobalUni(path + "\0");

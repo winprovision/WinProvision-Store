@@ -107,6 +107,12 @@ public sealed class OperationHistoryTests
             Assert.True(vm.IsProvisioningRunsLoaded);
             Assert.Single(vm.ProvisioningRuns);
 
+            // "Ver histórico" do Provisionamento abre na aba certa e relê o log.
+            vm.ShowProvisioning();
+            Assert.Equal(HistoryViewModel.ProvisioningTab, vm.SelectedTab);
+            Assert.Equal(2, readCount);
+            readCount = 1;
+
             // Chamadas seguintes reutilizam a carga já feita.
             vm.EnsureProvisioningRunsLoaded();
             Assert.Equal(1, readCount);

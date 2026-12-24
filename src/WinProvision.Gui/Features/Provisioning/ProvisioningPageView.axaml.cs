@@ -27,7 +27,6 @@ public sealed partial class ProvisioningPageView : UserControl
             model.PickFolder = PickFolderAsync;
             model.PickPackage = PickPackageAsync;
             model.ShowOffice = () => ShowOfficeAsync(model);
-            model.OpenHistory = () => (TopLevel.GetTopLevel(this)?.DataContext as MainWindowViewModel)?.Navigate(NavKeys.History);
             model.OpenLogs = () => (TopLevel.GetTopLevel(this)?.DataContext as MainWindowViewModel)?.Navigate(NavKeys.Logs);
             UnattendDialogs.Attach(model.Unattend, this);
             model.CopyText = async text =>

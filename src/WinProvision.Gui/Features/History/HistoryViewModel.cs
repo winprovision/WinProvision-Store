@@ -144,6 +144,18 @@ public sealed partial class HistoryViewModel : ObservableObject
         LoadProvisioningRuns();
     }
 
+    public const int ProvisioningTab = 1;
+
+    [ObservableProperty]
+    private int _selectedTab;
+
+    /// <summary>Abre na aba Provisionamento, relendo o log: pode haver execuções desde a última visita.</summary>
+    public void ShowProvisioning()
+    {
+        LoadProvisioningRuns();
+        SelectedTab = ProvisioningTab;
+    }
+
     public void LoadProvisioningRuns()
     {
         _provisioningRunsLoaded = true;

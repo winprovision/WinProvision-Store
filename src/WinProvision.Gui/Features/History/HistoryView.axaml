@@ -30,7 +30,7 @@
         </Style>
     </UserControl.Styles>
 
-    <TabControl x:Name="HistoryTabs" Background="Transparent" Margin="8" Padding="0" SelectionChanged="HistoryTabs_SelectionChanged">
+    <TabControl x:Name="HistoryTabs" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}" Background="Transparent" Margin="8" Padding="0" SelectionChanged="HistoryTabs_SelectionChanged">
 
         <TabItem automation:AutomationProperties.Name="{t:Translate History}">
             <TabItem.Header>

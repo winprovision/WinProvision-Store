@@ -4631,5 +4631,10 @@
   "The wallpaper images are not included in this file; use the zero-touch USB drive to include them.": "As imagens do papel de parede não vão neste arquivo; use o pendrive zero-touch para incluí-las.",
   "Files saved in {0}, but the WinProvision installer is missing: copy WinProvision.Store-*.msi to {1}. Without it, the profile is not applied.": "Arquivos gravados em {0}, mas falta o instalador do WinProvision: copie o WinProvision.Store-*.msi para {1}. Sem ele, o perfil não é aplicado.",
   "Cancelling the profile...": "Cancelando o perfil...",
-  "Profile cancelled. What had already been applied stays on this PC.": "Perfil cancelado. O que já tinha sido aplicado permanece neste PC."
+  "Profile cancelled. What had already been applied stays on this PC.": "Perfil cancelado. O que já tinha sido aplicado permanece neste PC.",
+  "Delete profile": "Excluir perfil",
+  "The profile {0} will be deleted and its files will go to the Recycle Bin.": "O perfil {0} será excluído e os arquivos dele irão para a Lixeira.",
+  "It will also be removed from your private cloud and from your other PCs.": "Ele também será removido da sua nuvem privada e dos seus outros PCs.",
+  "Profile {0} deleted.": "Perfil {0} excluído.",
+  "{0} could not be moved to the Recycle Bin.": "Não foi possível mover {0} para a Lixeira."
 }

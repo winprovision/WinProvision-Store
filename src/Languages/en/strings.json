@@ -4631,5 +4631,10 @@
   "The wallpaper images are not included in this file; use the zero-touch USB drive to include them.": "The wallpaper images are not included in this file; use the zero-touch USB drive to include them.",
   "Files saved in {0}, but the WinProvision installer is missing: copy WinProvision.Store-*.msi to {1}. Without it, the profile is not applied.": "Files saved in {0}, but the WinProvision installer is missing: copy WinProvision.Store-*.msi to {1}. Without it, the profile is not applied.",
   "Cancelling the profile...": "Cancelling the profile...",
-  "Profile cancelled. What had already been applied stays on this PC.": "Profile cancelled. What had already been applied stays on this PC."
+  "Profile cancelled. What had already been applied stays on this PC.": "Profile cancelled. What had already been applied stays on this PC.",
+  "Delete profile": "Delete profile",
+  "The profile {0} will be deleted and its files will go to the Recycle Bin.": "The profile {0} will be deleted and its files will go to the Recycle Bin.",
+  "It will also be removed from your private cloud and from your other PCs.": "It will also be removed from your private cloud and from your other PCs.",
+  "Profile {0} deleted.": "Profile {0} deleted.",
+  "{0} could not be moved to the Recycle Bin.": "{0} could not be moved to the Recycle Bin."
 }
