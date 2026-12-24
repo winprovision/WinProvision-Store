@@ -265,7 +265,7 @@ public sealed class UpdatesSoftwarePage : AbstractPackagesPage
         ViewModel.RemoveRows(succeeded);
         ViewModel.TriggerReload();
 
-        var failed = outcomes.Where(outcome => !outcome.Result.IsSuccess).ToList();
+        var failed = outcomes.Where(outcome => outcome.IsFailure).ToList();
         if (failed.Count == 0)
             return;
 

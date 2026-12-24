@@ -61,55 +61,56 @@ public sealed class InstalledPackagesService(MultiProviderOrchestrator orchestra
         {
             var options = InstallOptionsStore.Load(row);
             return UninstallOneAsync(row, adjust is null ? options : adjust(options), cancellationToken);
-        }, cancellationToken);
+        });
 
     /// <summary>Desinstala uma linha com as opções escolhidas em um diálogo.</summary>
     public Task<IReadOnlyList<PackageOperationOutcome>> UninstallAsync(
         PackageRow row, InstallOptions options, CancellationToken cancellationToken) =>
-        RunAsync([row], item => UninstallOneAsync(item, options, cancellationToken), cancellationToken);
+        RunAsync([row], item => UninstallOneAsync(item, options, cancellationToken));
 
     /// <summary>Instala de novo por cima, forçando o instalador.</summary>
     public Task<IReadOnlyList<PackageOperationOutcome>> ReinstallAsync(PackageRow row, CancellationToken cancellationToken) =>
-        RunAsync([row], item => InstallOneAsync(item, cancellationToken), cancellationToken);
+        RunAsync([row], item => InstallOneAsync(item, cancellationToken));
 
     /// <summary>Desinstala e instala do zero. Se a desinstalação falhar, nada é instalado.</summary>
     public Task<IReadOnlyList<PackageOperationOutcome>> UninstallThenReinstallAsync(PackageRow row, CancellationToken cancellationToken) =>
         RunAsync([row], async item =>
         {
             var removed = await UninstallOneAsync(item, InstallOptionsStore.Load(item), cancellationToken);
-            return removed.IsSuccess ? await InstallOneAsync(item, cancellationToken) : removed;
-        }, cancellationToken);
+            if (!removed.IsSuccess)
+                return removed;
+
+            var installed = await InstallOneAsync(item, cancellationToken);
+            return installed.IsSuccess ? installed : OperationDiagnostics.RemovedButNotInstalled(item.Name, installed);
+        });
 
     private Task<OperationResult> UninstallOneAsync(PackageRow row, InstallOptions options, CancellationToken cancellationToken) =>
         orchestrator.UninstallAsync(options.ToUninstallRequest(row), null, cancellationToken,
-            new OperationDescription(row.Name, VersionBefore: row.Version));
+            new OperationDescription(row.Name, VersionBefore: row.Version) { Started = PackageBatch.MarkProcessing(row) });
 
     private Task<OperationResult> InstallOneAsync(PackageRow row, CancellationToken cancellationToken)
     {
         var options = InstallOptionsStore.Load(row) with { Version = null, Force = true };
         return orchestrator.InstallAsync(options.ToInstallRequest(row), null, cancellationToken,
-            new OperationDescription(row.Name, VersionAfter: row.Version));
+            new OperationDescription(row.Name, VersionAfter: row.Version) { Started = PackageBatch.MarkProcessing(row) });
     }
 
     private async Task<IReadOnlyList<PackageOperationOutcome>> RunAsync(
-        List<PackageRow> rows, Func<PackageRow, Task<OperationResult>> operation, CancellationToken cancellationToken)
+        List<PackageRow> rows, Func<PackageRow, Task<OperationResult>> operation)
     {
         ArgumentNullException.ThrowIfNull(rows);
 
         var queued = rows.Where(row => _pending.Add(row.RowKey)).ToList();
-        var outcomes = new List<PackageOperationOutcome>(queued.Count);
         foreach (var row in queued)
             row.State = PackageRowState.Queued;
         try
         {
-            foreach (var row in queued)
+            return await PackageBatch.RunAsync(queued, async row =>
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                row.State = PackageRowState.Processing;
                 var result = await operation(row);
                 row.State = PackageRowState.Idle;
-                outcomes.Add(new PackageOperationOutcome(row, result));
-            }
+                return result;
+            });
         }
         finally
         {
@@ -119,7 +120,5 @@ public sealed class InstalledPackagesService(MultiProviderOrchestrator orchestra
                 _pending.Remove(row.RowKey);
             }
         }
-
-        return outcomes;
     }
 }

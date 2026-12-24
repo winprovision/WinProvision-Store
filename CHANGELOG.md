@@ -30,6 +30,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Corrigido
 
+- **Desinstalação sem UAC desnecessário**: o escopo padrão do gerenciador ("todos os usuários") vale só para instalar; programas instalados apenas para você saem sem pedir administrador. E recusar o UAC não faz mais o pedido aparecer de novo.
+
+- **Várias operações ao mesmo tempo**: instalar, atualizar, desinstalar ou baixar uma seleção põe todos os pacotes na fila de uma vez, respeitando o número de operações paralelas escolhido; cada um pode ser cancelado ou reordenado antes de começar.
+
+- **Cancelamentos**: cancelar uma operação não mostra mais o aviso de falha; se o programa já tinha sido removido para ser reinstalado, o app avisa que ele não está mais instalado.
+
 - **Busca no WinGet**: pesquisas com muitos resultados voltam em cerca de 1 segundo, e não mais 30. A busca usa o WinGet CLI, com a API COM de reserva.
 
 - **Ícones de pacotes**: um ícone usado por vários pacotes não falha mais ao ser gravado enquanto está aberto, e aparece também nos detalhes abertos por link.

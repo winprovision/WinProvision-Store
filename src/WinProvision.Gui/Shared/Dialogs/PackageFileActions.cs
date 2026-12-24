@@ -37,13 +37,9 @@ public static class PackageFileActions
         if (directory is null)
             return;
 
-        var failures = new List<string>();
-        foreach (var package in packages)
-        {
-            var result = await download(package.Identity, directory, CancellationToken.None);
-            if (!result.IsSuccess)
-                failures.Add($"{package.Name}: {result.Message ?? result.ErrorCode.ToString()}");
-        }
+        var outcomes = await PackageBatch.RunAsync(packages, package => download(package.Identity, directory, CancellationToken.None));
+        var failures = outcomes.Where(outcome => outcome.IsFailure)
+            .Select(outcome => $"{outcome.Package.Name}: {outcome.Result.Message ?? outcome.Result.ErrorCode.ToString()}").ToList();
 
         if (failures.Count > 0)
             await MessageDialog.ShowAsync(anchor, Localizer.T("Download installer"), string.Join("\n", failures));

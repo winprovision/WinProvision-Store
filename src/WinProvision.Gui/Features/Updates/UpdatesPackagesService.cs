@@ -278,23 +278,24 @@ public sealed class UpdatesPackagesService(
         ArgumentNullException.ThrowIfNull(rows);
 
         var queued = rows.Where(row => _pending.Add(row.RowKey)).ToList();
-        var outcomes = new List<PackageOperationOutcome>(queued.Count);
         foreach (var row in queued)
             row.State = PackageRowState.Queued;
         try
         {
-            foreach (var row in queued)
+            return await PackageBatch.RunAsync(queued, async row =>
             {
-                cancellationToken.ThrowIfCancellationRequested();
                 var options = InstallOptionsStore.Load(row) with { Version = null };
                 if (adjust is not null)
                     options = adjust(row, options);
-                row.State = PackageRowState.Processing;
                 var result = await orchestrator.UpgradeAsync(options.ToInstallRequest(row), null, cancellationToken,
-                    new OperationDescription(row.Name, row.Version, row.NewVersion) { Background = background });
+                    new OperationDescription(row.Name, row.Version, row.NewVersion) 
+                    {
+                        Background = background,
+                        Started = PackageBatch.MarkProcessing(row),
+                    });
                 row.State = PackageRowState.Idle;
-                outcomes.Add(new PackageOperationOutcome(row, result));
-            }
+                return result;
+            });
         }
         finally
         {
@@ -304,23 +305,14 @@ public sealed class UpdatesPackagesService(
                 _pending.Remove(row.RowKey);
             }
         }
-
-        return outcomes;
     }
 
-    public async Task<IReadOnlyList<PackageOperationOutcome>> UninstallAsync(List<PackageRow> rows, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<PackageOperationOutcome>> UninstallAsync(List<PackageRow> rows, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(rows);
-
-        var outcomes = new List<PackageOperationOutcome>(rows.Count);
-        foreach (var row in rows)
-        {
-            var result = await orchestrator.UninstallAsync(InstallOptionsStore.Load(row).ToUninstallRequest(row), null, cancellationToken,
-                new OperationDescription(row.Name, VersionBefore: row.Version));
-            outcomes.Add(new PackageOperationOutcome(row, result));
-        }
-
-        return outcomes;
+        return PackageBatch.RunAsync(rows, row => orchestrator.UninstallAsync(
+            InstallOptionsStore.Load(row).ToUninstallRequest(row), null, cancellationToken,
+            new OperationDescription(row.Name, VersionBefore: row.Version)));
     }
 
     /// <summary>
@@ -336,7 +328,7 @@ public sealed class UpdatesPackagesService(
         var options = InstallOptionsStore.Load(row) with { Version = null };
         var result = await orchestrator.InstallAsync(options.ToInstallRequest(row), null, cancellationToken,
             new OperationDescription(row.Name, VersionAfter: row.NewVersion));
-        return new PackageOperationOutcome(row, result);
+        return new PackageOperationOutcome(row, result.IsSuccess ? result : OperationDiagnostics.RemovedButNotInstalled(row.Name, result));
     }
 
     private PackageRow WithIcon(PackageRow row)

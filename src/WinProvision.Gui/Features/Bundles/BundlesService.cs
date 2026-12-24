@@ -242,7 +242,7 @@ public sealed class BundlesService(MultiProviderOrchestrator orchestrator, ISett
     }
 
     /// <summary>
-    /// Instala as linhas na ordem. Como no UniGetUI, pula as incompatíveis e as já instaladas; os parâmetros
+    /// Põe as linhas na fila, na ordem. Como no UniGetUI, pula as incompatíveis e as já instaladas; os parâmetros
     /// não nulos substituem a opção do item.
     /// </summary>
     public async Task<IReadOnlyList<PackageOperationOutcome>> InstallAsync(
@@ -264,12 +264,12 @@ public sealed class BundlesService(MultiProviderOrchestrator orchestrator, ISett
         foreach (var item in pending)
             item.Row.State = PackageRowState.Queued;
 
-        var outcomes = new List<PackageOperationOutcome>(pending.Count);
+        var items = pending.ToDictionary(item => item.Row);
         try
         {
-            foreach (var item in pending)
+            return await PackageBatch.RunAsync(items.Keys, async row =>
             {
-                item.Row.State = PackageRowState.Processing;
+                var item = items[row];
                 var options = FromJson(item.Options);
                 options = options with
                 {
@@ -279,18 +279,19 @@ public sealed class BundlesService(MultiProviderOrchestrator orchestrator, ISett
                 options = options with { SkipHashCheck = skipHash ?? options.SkipHashCheck };
 
                 var result = await orchestrator.InstallAsync(options.ToInstallRequest(item.Row), null, cancellationToken,
-                    new OperationDescription(item.Row.Name, VersionAfter: options.Version ?? item.Row.Version));
+                    new OperationDescription(item.Row.Name, VersionAfter: options.Version ?? item.Row.Version)
+                    {
+                        Started = PackageBatch.MarkProcessing(item.Row),
+                    });
                 item.Row.State = result.IsSuccess ? PackageRowState.AlreadyInstalled : restore[item];
-                outcomes.Add(new PackageOperationOutcome(item.Row, result));
-            }
+                return result;
+            });
         }
         finally
         {
             foreach (var item in pending.Where(item => item.Row.State is PackageRowState.Queued or PackageRowState.Processing))
                 item.Row.State = restore[item];
         }
-
-        return outcomes;
     }
 
     private bool Append(Item item)

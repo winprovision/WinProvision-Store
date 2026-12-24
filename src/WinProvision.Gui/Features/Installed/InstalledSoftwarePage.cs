@@ -320,7 +320,7 @@ public sealed class InstalledSoftwarePage : AbstractPackagesPage
         UpdatesChanged?.Invoke();
         ViewModel.TriggerReload();
 
-        var failed = outcomes.Where(outcome => !outcome.Result.IsSuccess).ToList();
+        var failed = outcomes.Where(outcome => outcome.IsFailure).ToList();
         if (failed.Count == 0)
             return;
 

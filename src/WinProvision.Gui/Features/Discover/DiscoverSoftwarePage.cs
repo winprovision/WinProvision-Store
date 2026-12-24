@@ -152,28 +152,7 @@ public sealed class DiscoverSoftwarePage : AbstractPackagesPage
         }
     }
 
-    /// <summary>Instala as linhas marcadas com as mesmas opções, uma por vez.</summary>
-    private async Task InstallPackagesWithOptionsAsync(List<PackageRow> packages, Func<InstallOptions, InstallOptions> change)
-    {
-        if (packages.Count == 0)
-            return;
-
-        try
-        {
-            foreach (var package in packages)
-                await _service.InstallAsync(package, change(InstallOptionsStore.Load(package)), CancellationToken.None);
-        }
-        finally
-        {
-            OperationFinished?.Invoke();
-        }
-    }
-
-    private Task InstallSelectionAsync(Func<InstallOptions, InstallOptions>? change = null)
-    {
-        var packages = CheckedRows();
-        return change is null ? InstallAsync(packages) : InstallPackagesWithOptionsAsync(packages, change);
-    }
+    private Task InstallSelectionAsync(Func<InstallOptions, InstallOptions>? change = null) => InstallAsync(CheckedRows(), change);
 
     private Task InstallFocusedAsync(Func<InstallOptions, InstallOptions> change) =>
         SelectedItem is { } package ? InstallWithOptionsAsync(package, change(InstallOptionsStore.Load(package))) : Task.CompletedTask;
@@ -249,15 +228,15 @@ public sealed class DiscoverSoftwarePage : AbstractPackagesPage
         menu.ShowAt(anchor);
     }
 
-    private async Task InstallAsync(List<PackageRow> packages)
+    private async Task InstallAsync(List<PackageRow> packages, Func<InstallOptions, InstallOptions>? change = null)
     {
         if (packages.Count == 0)
             return;
 
         try
         {
-            // O orquestrador já serializa as operações de mutação; o resultado de cada uma fica no histórico da barra.
-            await _service.InstallAsync(packages, CancellationToken.None);
+            // A fila do orquestrador decide quantas rodam juntas; o resultado de cada uma fica no histórico da barra.
+            await _service.InstallAsync(packages, CancellationToken.None, change);
         }
         finally
         {

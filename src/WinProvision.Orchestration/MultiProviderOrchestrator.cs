@@ -413,20 +413,23 @@ public sealed class MultiProviderOrchestrator : IDisposable
                     $"{name} não foi desinstalado: não foi possível confirmar que ele pode ser instalado de novo. {missing.Message}");
             }
 
-            result = await provider.UninstallAsync(new UninstallRequest(resolved.Identity, resolved.Scope, resolved.Silent)
+            result = await provider.UninstallAsync(new UninstallRequest(resolved.Identity, Silent: resolved.Silent)
             {
                 RunElevated = resolved.RunElevated,
             }, progress, cancellationToken).ConfigureAwait(false);
             if (result.IsSuccess)
             {
-                result = await provider.InstallAsync(resolved, progress, cancellationToken).ConfigureAwait(false);
-                if (result.Status == OperationStatus.Failed)
+                try
                 {
-                    result = result with
-                    {
-                        Message = $"{name} foi desinstalado, mas a nova instalação falhou: ele não está mais instalado. {result.Message}",
-                    };
+                    result = await provider.InstallAsync(resolved, progress, cancellationToken).ConfigureAwait(false);
                 }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    result = OperationResult.CancelledResult();
+                }
+
+                if (!result.IsSuccess)
+                    result = OperationDiagnostics.RemovedButNotInstalled(name, result);
             }
         }
         else
@@ -664,6 +667,7 @@ public sealed class MultiProviderOrchestrator : IDisposable
             try
             {
                 run.Start();
+                run.Description.Started?.Invoke();
                 var sink = new RunProgress(run, progress);
                 if (run.Description.CloseFirst is { Count: > 0 } blockers)
                     await CloseBlockersAsync(blockers, sink, run.Token).ConfigureAwait(false);

@@ -1,7 +1,10 @@
 // Testes das opções de instalação: herança, política de segurança, resolução do pedido e comandos pré-operação.
+using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
+using WinProvision.Contracts.Providers;
 using WinProvision.Contracts.Settings;
 using WinProvision.Core.Process;
+using WinProvision.Orchestration;
 using WinProvision.Platform.InstallOptions;
 using Xunit;
 
@@ -174,6 +177,53 @@ public sealed class InstallOptionsTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(null, PackageScope.Default, PackageScope.Default)]
+    [InlineData(PackageScope.User, PackageScope.Default, PackageScope.User)]
+    [InlineData(null, PackageScope.Machine, PackageScope.Machine)]
+    public async Task UninstallIgnoresTheScopeInheritedFromTheManager(PackageScope? own, PackageScope asked, PackageScope expected)
+    {
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Path.Combine(_root, "managers.json"), """{"winget":{"InstallDefaults":{"Scope":2}}}""");
+        var identity = new PackageIdentity("winget", "a");
+        if (own is { } scope)
+            Store().Save("winget", "a", new InstallOptions(Scope: scope) { FollowDefaults = false });
+        var pipeline = Pipeline(new InstallOptionsSettings());
+
+        var direct = await pipeline.ResolveAsync(new UninstallRequest(identity, asked), "A", default);
+        // A interface manda as opções já carregadas junto com o pedido.
+        var fromPage = await pipeline.ResolveAsync(
+            new UninstallRequest(identity, asked) { Options = Store().Load("winget", "a") }, "A", default);
+        var install = await pipeline.ResolveAsync(new InstallRequest(identity), PackageOperationKind.Install, "A", default);
+
+        Assert.Equal(expected, direct.Scope);
+        Assert.Equal(expected, fromPage.Scope);
+        Assert.Equal(own ?? PackageScope.Machine, install.Scope);
+    }
+
+    [Theory]
+    [InlineData(OperationStatus.Failed)]
+    [InlineData(OperationStatus.Cancelled)]
+    [InlineData(OperationStatus.RequiresElevation)]
+    public async Task UninstallBeforeUpdateAlwaysTellsThatThePackageIsGone(OperationStatus install)
+    {
+        var provider = new RemovesThenStops(new OperationResult(install));
+        var registry = new ProviderRegistry();
+        registry.Register("fake", () => provider);
+        using var orchestrator = new MultiProviderOrchestrator(registry) { InstallOptions = Pipeline(new InstallOptionsSettings()) };
+
+        orchestrator.OperationStarted += run => provider.Cancel = run.Cancel;
+
+        var result = await orchestrator.UpgradeAsync(new InstallRequest(new PackageIdentity("fake", "a"), Scope: PackageScope.Machine)
+        {
+            Options = new InstallOptions { UninstallBeforeUpdate = true },
+        }, description: new OperationDescription("App"));
+
+        Assert.Equal(OperationStatus.Failed, result.Status);
+        Assert.Contains("App foi desinstalado", result.Message, StringComparison.Ordinal);
+        Assert.Equal(PackageScope.Default, provider.Uninstalled!.Scope);
+    }
+
     [Fact]
     public async Task MissingProcessIsNotAFailure() =>
         Assert.True((await Pipeline(new InstallOptionsSettings())
@@ -211,6 +261,45 @@ public sealed class InstallOptionsTests : IDisposable
     [Fact]
     public void LocationExpandsPlaceholdersWithoutEscapingTheFolder() =>
         Assert.Equal(@"C:\Apps\a.b\My App", InstallOptionsPipeline.ExpandLocation("C:/Apps/%PACKAGE%/%NAME%", @"a\.b", @"My\ App"));
+
+    private sealed class RemovesThenStops(OperationResult install) : IPackageProvider
+    {
+        public string ProviderId => "fake";
+
+        public Action? Cancel { get; set; }
+
+        public UninstallRequest? Uninstalled { get; private set; }
+
+        public Task<OperationResult> InstallAsync(InstallRequest request, IProgress<OperationProgress>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (install.Status == OperationStatus.Cancelled)
+                Cancel!();
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(install);
+        }
+
+        public Task<OperationResult> UninstallAsync(UninstallRequest request, IProgress<OperationProgress>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            Uninstalled = request;
+            return Task.FromResult(OperationResult.Ok());
+        }
+
+        public Task<OperationResult> UpgradeAsync(InstallRequest request, IProgress<OperationProgress>? progress = null,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<OperationResult<bool>> CheckHealthAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<OperationResult<IReadOnlyList<PackageSearchResult>>> SearchAsync(string query, int limit = 25,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetInstalledAsync(CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetUpgradesAsync(bool includeUnknown = false,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
 
     private sealed class FakeRunner(int exitCode) : IProcessRunner
     {

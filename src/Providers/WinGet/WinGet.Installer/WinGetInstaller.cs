@@ -407,7 +407,7 @@ public sealed class WinGetInstaller
 
             var prepared = await _elevation.PrepareAsync(executable, arguments, cancellationToken).ConfigureAwait(false);
             if (prepared.Value is null)
-                return OperationResult.Fail(prepared.ErrorCode, prepared.Message ?? "Falha ao elevar.");
+                return ElevationFailed(prepared);
 
             executable = prepared.Value.FileName;
             arguments = prepared.Value.Arguments;
@@ -454,6 +454,10 @@ public sealed class WinGetInstaller
                 await _waitForDownloadRetry(delay, cancellationToken).ConfigureAwait(false);
                 continue;
             }
+
+            // Elevador recusado (UAC negado ou sem resposta): o WinGet nem começou, e pedir de novo não ajuda.
+            if (exitCode == ElevatorCommandLine.ErrorExitCode && ElevatorCommandLine.IsElevator(executable))
+                return OperationResult.ElevationRequired("Permissão de administrador não concedida.");
 
             // Como no UniGetUI: o instalador que recusa administrador roda de novo sem elevação.
             if (exitCode == WinGetOutcomes.ElevationProhibited && wrapped)
@@ -510,13 +514,19 @@ public sealed class WinGetInstaller
             // WinGet asked for administrator rights: repeat once through the elevator.
             var retry = await _elevation.PrepareAsync(executable, arguments, cancellationToken).ConfigureAwait(false);
             if (retry.Value is null)
-                return OperationResult.Fail(retry.ErrorCode, retry.Message ?? "Falha ao elevar.");
+                return ElevationFailed(retry);
             if (retry.Value.FileName == executable)
                 return outcome;
 
             (executable, arguments, wrapped) = (retry.Value.FileName, retry.Value.Arguments, true);
         }
     }
+
+    /// <summary>Recusa de elevação tem status próprio, para nenhum chamador tentar por outro meio e pedir o UAC de novo.</summary>
+    private static OperationResult ElevationFailed(OperationResult<ElevatedCommand> prepared) =>
+        prepared.ErrorCode == OperationErrorCode.ElevationRequired
+            ? OperationResult.ElevationRequired(prepared.Message ?? "Permissão de administrador não concedida.")
+            : OperationResult.Fail(prepared.ErrorCode, prepared.Message ?? "Falha ao elevar.");
 
     /// <summary>0x8A15003B: erro da API REST de uma fonte.</summary>
     private static readonly int RestSourceFailureCode = unchecked((int)0x8A15003B);

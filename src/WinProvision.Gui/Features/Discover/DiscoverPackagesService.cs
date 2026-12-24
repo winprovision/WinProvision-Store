@@ -81,23 +81,24 @@ public sealed class DiscoverPackagesService(MultiProviderOrchestrator orchestrat
         return new PackageOperationOutcome(package, result);
     }
 
-    /// <summary>Instala as linhas em ordem. Uma falha não interrompe as demais; cada resultado é devolvido.</summary>
-    public async Task<IReadOnlyList<PackageOperationOutcome>> InstallAsync(
+    /// <summary>
+    /// Põe as linhas na fila, com as opções salvas de cada uma ajustadas por <paramref name="change"/>. Uma falha não
+    /// interrompe as demais; cada resultado é devolvido.
+    /// </summary>
+    public Task<IReadOnlyList<PackageOperationOutcome>> InstallAsync(
         List<PackageRow> packages,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<InstallOptions, InstallOptions>? change = null)
     {
         ArgumentNullException.ThrowIfNull(packages);
-
-        var outcomes = new List<PackageOperationOutcome>(packages.Count);
-        foreach (var package in packages)
+        return PackageBatch.RunAsync(packages, package =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var result = await orchestrator.InstallAsync(InstallOptionsStore.Load(package).ToInstallRequest(package), null, cancellationToken,
-                new OperationDescription(package.Name, VersionAfter: package.Version));
-            outcomes.Add(new PackageOperationOutcome(package, result));
-        }
-
-        return outcomes;
+            var options = InstallOptionsStore.Load(package);
+            if (change is not null)
+                options = change(options);
+            return orchestrator.InstallAsync(options.ToInstallRequest(package), null, cancellationToken,
+                new OperationDescription(package.Name, VersionAfter: options.Version ?? package.Version));
+        });
     }
 
     /// <summary>Baixa o instalador do pacote para a pasta escolhida.</summary>

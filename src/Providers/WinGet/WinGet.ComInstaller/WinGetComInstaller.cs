@@ -82,6 +82,10 @@ public sealed class WinGetComInstaller : IWinGetComInstaller
             if (ready && results == 1 && final?.Result is { } result)
                 return new ComOperationOutcome(result, final.InstallerStarted);
 
+            // UAC negado ou sem resposta: a CLI só faria o mesmo pedido outra vez.
+            if (!ready && run.ExitCode == ElevatorCommandLine.ErrorExitCode && ElevatorCommandLine.IsElevator(prepared.Value.FileName))
+                return new ComOperationOutcome(OperationResult.ElevationRequired("Permissão de administrador não concedida."), false);
+
             if (!ready)
                 return NotStarted($"O worker COM não iniciou (código {run.ExitCode}).");
 

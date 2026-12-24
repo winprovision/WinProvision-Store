@@ -1,5 +1,6 @@
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
+using WinProvision.Core.Elevation;
 using WinProvision.Core.Process;
 using WinProvision.Core.Storage;
 using WinProvision.Providers.WinGet.Installer;
@@ -110,6 +111,40 @@ public sealed class WinGetLocalUninstallTests
 
         Assert.Equal(expectedStatus, result.Status);
         Assert.False(fallbackCalled);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RefusedElevationIsFinalAndNeverAsksAgain(bool refusedByTheElevatorItself)
+    {
+        var runner = new FakeProcessRunner(_ => new ProcessRunResult(ElevatorCommandLine.ErrorExitCode, string.Empty, string.Empty, TimedOut: false));
+        var elevation = new CountingElevation(refusedByTheElevatorItself);
+        var installer = new WinGetInstaller(
+            NewClient(runner),
+            elevation: elevation,
+            readArpUninstall: _ => new ArpUninstallInfo(@"C:\Program Files\MeuApp\unins000.exe", null, IsMachineWide: true, IsWindowsInstaller: false));
+
+        var result = await installer.UninstallAsync(
+            new UninstallRequest(new PackageIdentity("winget", @"ARP\Machine\X64\MeuApp", Source: null)) { RunElevated = true }, "winget.exe");
+
+        Assert.Equal(OperationStatus.RequiresElevation, result.Status);
+        Assert.Equal(1, elevation.Requests);
+        Assert.Equal(refusedByTheElevatorItself ? 1 : 0, runner.Calls.Count);
+    }
+
+    private sealed class CountingElevation(bool wraps) : IElevationService
+    {
+        public int Requests { get; private set; }
+
+        public Task<OperationResult<ElevatedCommand>> PrepareAsync(
+            string fileName, IReadOnlyList<string> arguments, CancellationToken cancellationToken = default)
+        {
+            Requests++;
+            return Task.FromResult(wraps
+                ? OperationResults.Ok(new ElevatedCommand(ElevatorCommandLine.ExecutableName, [fileName, .. arguments]))
+                : OperationResults.Fail<ElevatedCommand>(OperationErrorCode.ElevationRequired, "recusado"));
+        }
     }
 
     [Fact]

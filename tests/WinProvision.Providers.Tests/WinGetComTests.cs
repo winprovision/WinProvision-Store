@@ -220,6 +220,19 @@ public sealed class WinGetComTests
         Assert.Equal(answered, outcome.Result.IsSuccess);
     }
 
+    [Fact]
+    public async Task RefusedElevationOfTheWorkerDoesNotFallBackToTheCli()
+    {
+        var runner = new FakeProcessRunner(_ => new ProcessRunResult(ElevatorCommandLine.ErrorExitCode, "", "", TimedOut: false));
+        var installer = new WinGetComInstaller(new FakeEngine(), new PassThroughElevation(), runner,
+            () => false, () => @"C:\" + ElevatorCommandLine.ExecutableName);
+
+        var outcome = await installer.ExecuteAsync(new ComOperationRequest(ComAction.Install, "Contoso.App"), true, null, CancellationToken.None);
+
+        Assert.Equal(OperationStatus.RequiresElevation, outcome.Result.Status);
+        Assert.False(outcome.CanFallback);
+    }
+
     private sealed class FakeComInstaller(ComOperationOutcome outcome) : IWinGetComInstaller
     {
         public int Calls { get; private set; }

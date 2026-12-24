@@ -62,7 +62,10 @@ public sealed class InstallOptionsPipeline(
         var options = Secure(request.Options ?? store.Load(request.Identity.ProviderId, request.Identity.PackageId), allowed);
         return request with
         {
-            Scope = request.Scope != PackageScope.Default ? request.Scope : options.Scope,
+            // O escopo herdado do gerenciador vale para instalar; ao remover, quem decide é a cópia instalada.
+            Scope = request.Scope != PackageScope.Default ? request.Scope
+                : options.FollowDefaults == false ? options.Scope
+                : PackageScope.Default,
             Silent = request.Silent && options.Silent,
             RunElevated = request.RunElevated || options.RunElevated,
             RemoveData = request.RemoveData || options.RemoveData,
