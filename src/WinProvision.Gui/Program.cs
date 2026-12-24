@@ -1,12 +1,15 @@
 // Entrada inspirada em UniGetUI.Avalonia.Program — Copyright (c) 2025 Martí Climent — MIT License.
 // Reescrita mínima (sem CLI/TUI/IPC do UniGetUI). Ver THIRD-PARTY-NOTICES.md (BLOCO-31).
+using System.Runtime.InteropServices;
 using Avalonia;
+using WinProvision.Core.Ipc;
 using WinProvision.Core.Diagnostics;
+using WinProvision.Gui.Shared.Models;
 using WinProvision.Gui.Shell;
 
 namespace WinProvision.Gui;
 
-internal static class Program
+internal static partial class Program
 {
     /// <summary>Instância única, ativa só no modo segundo plano; vive até o processo terminar.</summary>
     internal static SingleInstance? Instance { get; private set; }
@@ -14,6 +17,10 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // Link winprovision:// (BLOCO-428): com o aplicativo já aberto, ele mostra o pacote e esta execução termina.
+        if (PackageLink.FindIn(args) is { } link && HandOver(link))
+            return 0;
+
         // BLOCO-113: com o modo ligado, uma segunda abertura só traz a janela da instância que está na bandeja.
         if (BackgroundMode.ReadBool(RenderingPolicy.DefaultSettingsPath(), "interface", "keepRunningInBackground", false))
         {
@@ -31,6 +38,20 @@ internal static class Program
 
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
+
+    private static bool HandOver(string link)
+    {
+        // Só o processo que o usuário acabou de abrir pode passar o primeiro plano à janela já existente.
+        _ = AllowSetForegroundWindow(AnyProcess);
+        return AppChannel.SendAsync(AppChannel.Open, link, AppChannel.DefaultPipeName, CancellationToken.None)
+            .GetAwaiter().GetResult() is { Ok: true };
+    }
+
+    private const uint AnyProcess = uint.MaxValue;
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool AllowSetForegroundWindow(uint processId);
 
     private static void RegisterGlobalExceptionHandlers()
     {

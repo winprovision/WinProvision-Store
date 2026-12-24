@@ -7,6 +7,7 @@ using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Scheduling;
 using WinProvision.Contracts.Settings;
 using WinProvision.Contracts.Updates;
+using WinProvision.Core.Ipc;
 using WinProvision.Core.Elevation;
 using WinProvision.Core.Tools;
 using WinProvision.Orchestration;
@@ -64,4 +65,8 @@ public sealed record CliServices(
     ILeftoverService? Leftovers = null,
     Func<CatalogCacheStatus>? CatalogStatus = null,
     TimeProvider? Clock = null,
-    IManagerHealthService? ManagerHealth = null);
+    IManagerHealthService? ManagerHealth = null)
+{
+    /// <summary>Pedido ao aplicativo aberto; nulo usa o canal real.</summary>
+    public Func<string, CancellationToken, Task<AppReply?>>? AppChannel { get; init; }
+}

@@ -4617,5 +4617,8 @@
   "Deletes files older than 7 days that you have access to": "Apaga arquivos com mais de 7 dias aos quais você tem acesso",
   "History of each manager's listings, with failures and repair.": "Histórico das listagens de cada gerenciador, com falhas e reparo.",
   "{0} listed no installed packages, which usually means it is not working properly.": "{0} não listou nenhum pacote instalado, o que costuma indicar que não está funcionando direito.",
-  "{0} is enabled but could not be found on this computer.": "{0} está ativado, mas não foi encontrado neste computador."
+  "{0} is enabled but could not be found on this computer.": "{0} está ativado, mas não foi encontrado neste computador.",
+  "Lets other programs of your user; such as winprovision app status; read the app state and updates while it is open.": "Deixa outros programas do seu usuário, como winprovision app status, lerem o estado e as atualizações deste aplicativo enquanto ele está aberto.",
+  "The link is invalid or is not supported by this version.": "O link é inválido ou não é aceito por esta versão.",
+  "{0} is disabled or unavailable. Enable it in Managers to open this package.": "{0} está desativado ou indisponível. Ative-o em Gerenciadores para abrir este pacote."
 }

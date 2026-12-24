@@ -4617,5 +4617,8 @@
   "Deletes files older than 7 days that you have access to": "Deletes files older than 7 days that you have access to",
   "History of each manager's listings, with failures and repair.": "History of each manager's listings, with failures and repair.",
   "{0} listed no installed packages, which usually means it is not working properly.": "{0} listed no installed packages, which usually means it is not working properly.",
-  "{0} is enabled but could not be found on this computer.": "{0} is enabled but could not be found on this computer."
+  "{0} is enabled but could not be found on this computer.": "{0} is enabled but could not be found on this computer.",
+  "Lets other programs of your user; such as winprovision app status; read the app state and updates while it is open.": "Lets other programs of your user; such as winprovision app status; read the app state and updates while it is open.",
+  "The link is invalid or is not supported by this version.": "The link is invalid or is not supported by this version.",
+  "{0} is disabled or unavailable. Enable it in Managers to open this package.": "{0} is disabled or unavailable. Enable it in Managers to open this package."
 }

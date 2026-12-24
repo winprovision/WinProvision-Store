@@ -67,6 +67,7 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
                 "export" => await sources.ExportAsync(cli, cancellationToken),
                 "import" => await sources.ImportAsync(cli, cancellationToken),
                 "health" => await health.HealthAsync(cli, cancellationToken),
+                "app" => await new AppCommands(context).AppAsync(cli, cancellationToken),
                 "doctor" => await system.DoctorAsync(cli, cancellationToken),
                 "bootstrap" => await system.BootstrapAsync(cli, cancellationToken),
                 "error" => system.ErrorVerb(cli),

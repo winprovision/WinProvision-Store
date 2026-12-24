@@ -30,6 +30,7 @@ winprovision import <caminho.json|.ubundle> [--ignore-unavailable] [--ignore-ver
 ### Diagnóstico, Auto-Provisionamento de Motores e Setup do Windows
 ```text
 winprovision doctor [--json]                                          # Verifica saúde de WinGet, Store, Choco, Tools e Permissões
+winprovision app status|updates|show [--json]                         # Consulta o aplicativo aberto (exige interface.backgroundApi)
 winprovision bootstrap [all|winget|msstore|choco|tools] [--force]     # Provisiona/repara motores ausentes
 winprovision error <codigo-hex-ou-decimal>                            # Traduz HRESULT 0x8A1500XX / MSI / Win32 (estilo 'winget error')
 winprovision apply <perfil.json> --phase setup-complete|first-logon|interactive [--continue-on-error] [--json]

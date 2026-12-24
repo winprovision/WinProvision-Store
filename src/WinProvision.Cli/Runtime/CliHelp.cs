@@ -128,6 +128,7 @@ public static class CliHelp
         Diagnóstico e motores:
           winprovision doctor [--json]
           winprovision health [--check] [--json]
+          winprovision app status|updates|show [--json]        (aplicativo aberto; exige a API em segundo plano ligada)
           winprovision logs list [--json]
           winprovision logs tail [--source app|interactive|setup-complete|first-logon|scheduler|winget|msstore|chocolatey|winps|pwsh|download] [--level debug|info|warning|error] [--lines <n>] [--json]
           winprovision logs clear [--source <log>]

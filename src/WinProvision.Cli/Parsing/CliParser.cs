@@ -73,6 +73,7 @@ public static class CliParser
         ["import"] = ["ignore-unavailable", "ignore-versions"],
         ["doctor"] = ["json"],
         ["health"] = ["check", "json"],
+        ["app"] = ["json"],
         ["bootstrap"] = ["force", "json"],
         ["error"] = [],
         ["apply"] = ["phase", "continue-on-error", "dry-run", "json"],
@@ -98,6 +99,7 @@ public static class CliParser
     private static readonly string[] ScopeValues = ["user", "machine"];
     private static readonly string[] PhaseValues = ["setup-complete", "first-logon", "interactive"];
     private static readonly string[] BootstrapTargets = ["all", "winget", "msstore", "choco", "winps", "pwsh", "tools"];
+    private static readonly string[] AppActions = ["status", "updates", "show"];
     private static readonly string[] SourceActions = ["list", "add", "remove", "reset"];
     private static readonly string[] LocalBackupActions = ["push", "list", "status"];
     private static readonly string[] GistBackupActions = ["login", "logout", "push", "pull", "delete", "list", "status"];
@@ -109,6 +111,7 @@ public static class CliParser
     internal static IReadOnlyDictionary<string, string[]> CompletionWords() => new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["source"] = SourceActions,
+        ["app"] = AppActions,
         ["logs"] = LogActions,
         ["config"] = ["list", "get", "set", "reset", "export", "import"],
         ["schedule"] = ["list", "enable", "disable", "status", "run"],
@@ -257,6 +260,16 @@ public static class CliParser
 
             if (subcommand == "add" && !options.ContainsKey("url"))
                 throw new CliUsageException("'source add' exige --url.");
+        }
+
+        if (verb == "app")
+        {
+            if (rest.Count == 0 || Array.IndexOf(AppActions, rest[0]) < 0)
+                throw new CliUsageException("informe a ação do aplicativo: status, updates ou show.");
+
+            subcommand = rest[0];
+            rest.RemoveAt(0);
+            Exactly($"app {subcommand}", rest, 0, string.Empty);
         }
 
         if (verb == "logs")

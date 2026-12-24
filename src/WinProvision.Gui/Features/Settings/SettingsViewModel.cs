@@ -197,7 +197,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         nameof(WindowsUpdateEnabled), nameof(DriversEnabled), nameof(AgentSkillsEnabled), nameof(GitRepositoriesEnabled), nameof(ProvisioningEnabled), nameof(LanExtensionEnabled), nameof(OfficeExtensionEnabled), nameof(UnattendExtensionEnabled),
         nameof(SelectedTheme), nameof(UseSystemFont), nameof(SelectedNavMode), nameof(SelectedLanguage),
         nameof(ShowIcons), nameof(ShowIllustrations), nameof(SelectUpdatesByDefault), nameof(SelectedStartup), nameof(AutoSoftwareRendering),
-        nameof(KeepRunningInBackground), nameof(ShowTrayIcon), nameof(ShowVersionInTitleBar), nameof(DisableListingTimeout), nameof(OptimizeBackgroundCpu), nameof(InstallInstalledInBundles), nameof(IconDatabaseUrlText), nameof(CheckIntegrityAtStartup), nameof(WaitForInternet),
+        nameof(KeepRunningInBackground), nameof(ShowTrayIcon), nameof(ShowVersionInTitleBar), nameof(DisableListingTimeout), nameof(OptimizeBackgroundCpu), nameof(InstallInstalledInBundles), nameof(IconDatabaseUrlText), nameof(CheckIntegrityAtStartup), nameof(WaitForInternet), nameof(BackgroundApi),
         nameof(ProxyEnabled), nameof(ProxyUrlText), nameof(ProxyAuthEnabled), nameof(ProxyUsernameText),
     ];
 
@@ -362,6 +362,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _checkIntegrityAtStartup = true;
 
+    /// <summary>API em segundo plano (BLOCO-428).</summary>
+    [ObservableProperty]
+    private bool _backgroundApi;
+
     [ObservableProperty]
     private bool _waitForInternet = true;
 
@@ -478,6 +482,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         IconDatabaseUrl = HttpsUrlOrNull(IconDatabaseUrlText),
         CheckIntegrityAtStartup = CheckIntegrityAtStartup,
         WaitForInternet = WaitForInternet,
+        BackgroundApi = BackgroundApi,
     };
 
     private ProxySettings CurrentProxy => new()
@@ -584,7 +589,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (_autoSave && e.PropertyName is nameof(SelectedTheme) or nameof(UseSystemFont) or nameof(SelectedNavMode)
             or nameof(KeepRunningInBackground) or nameof(ShowTrayIcon)
             or nameof(ShowIcons) or nameof(ShowIllustrations) or nameof(SelectUpdatesByDefault) or nameof(ShowVersionInTitleBar)
-            or nameof(DisableListingTimeout) or nameof(OptimizeBackgroundCpu) or nameof(InstallInstalledInBundles) or nameof(IconDatabaseUrlText) or nameof(CheckIntegrityAtStartup) or nameof(WaitForInternet))
+            or nameof(DisableListingTimeout) or nameof(OptimizeBackgroundCpu) or nameof(InstallInstalledInBundles) or nameof(IconDatabaseUrlText) or nameof(CheckIntegrityAtStartup) or nameof(WaitForInternet) or nameof(BackgroundApi))
             InterfaceChanged?.Invoke(CurrentInterface);
         if (_autoSave && e.PropertyName is { } name && PersistedProperties.Contains(name))
         {
@@ -966,6 +971,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         IconDatabaseUrlText = settings.Interface.IconDatabaseUrl ?? string.Empty;
         CheckIntegrityAtStartup = settings.Interface.CheckIntegrityAtStartup;
         WaitForInternet = settings.Interface.WaitForInternet;
+        BackgroundApi = settings.Interface.BackgroundApi;
         ProxyEnabled = settings.Proxy.Enabled;
         ProxyUrlText = settings.Proxy.Url ?? string.Empty;
         ProxyAuthEnabled = settings.Proxy.AuthEnabled;
@@ -1142,6 +1148,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                     IconDatabaseUrl = HttpsUrlOrNull(IconDatabaseUrlText),
                     CheckIntegrityAtStartup = CheckIntegrityAtStartup,
                     WaitForInternet = WaitForInternet,
+                    BackgroundApi = BackgroundApi,
                 },
                 Proxy = CurrentProxy,
                 KeepSuccessfulOperations = !ClearSuccessfulOperations,

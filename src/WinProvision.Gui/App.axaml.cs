@@ -39,6 +39,7 @@ using WinProvision.Gui.Shared.Styles;
 using WinProvision.Gui.Shell;
 using WinProvision.Composition;
 using WinProvision.Contracts.Scheduling;
+using WinProvision.Core.Ipc;
 using WinProvision.Core.Diagnostics;
 using WinProvision.Core.Storage;
 using WinProvision.Core.WindowsApi;
@@ -640,8 +641,55 @@ public partial class App : Application
                 }
             };
 
+            // Links winprovision:// e API em segundo plano (BLOCO-428).
+            IReadOnlyList<PackageRow> pendingUpdates = [];
+            updates.PackagesLoaded += rows => pendingUpdates = rows;
+            var linkOpener = new PackageLinkOpener(orchestrator);
+            async Task OpenLinkAsync(string text)
+            {
+                background.ShowFromTray();
+                var link = PackageLink.TryParse(text);
+                var (package, problem) = link is null
+                    ? (null, Localizer.T("The link is invalid or is not supported by this version."))
+                    : await linkOpener.FindAsync(link, CancellationToken.None);
+                if (package is not null)
+                    await discover.ShowDetailsAsync(window, package);
+                else
+                    await Shared.Dialogs.MessageDialog.ShowAsync(window, Localizer.T("The package link could not be opened"), problem!);
+            }
+
+            var channelStop = new CancellationTokenSource();
+            desktop.ShutdownRequested += (_, _) => channelStop.Cancel();
+            startup.Add(() => _ = Task.Run(() => AppChannel.ServeAsync(async (command, argument) =>
+            {
+                if (command == AppChannel.Open)
+                {
+                    Dispatcher.UIThread.Post(() => _ = OpenLinkAsync(argument));
+                    return new AppReply(true);
+                }
+
+                if (!InterfacePreferences.Current.BackgroundApi)
+                    return new AppReply(false, "disabled");
+
+                if (command == AppChannel.Show)
+                {
+                    Dispatcher.UIThread.Post(background.ShowFromTray);
+                    return new AppReply(true);
+                }
+
+                return command is AppChannel.Status or AppChannel.Updates
+                    ? await Dispatcher.UIThread.InvokeAsync(() => new AppReply(true,
+                        Version: typeof(App).Assembly.GetName().Version?.ToString(3),
+                        Operations: viewModel.Operations.Count(item => !item.Run.IsFinished),
+                        Updates: [.. pendingUpdates.Select(row => new AppUpdate(row.Identity.ProviderId, row.Id, row.Name, row.Version, row.NewVersionString))]))
+                    : new AppReply(false, "unknown");
+            }, AppChannel.DefaultPipeName, channelStop.Token)));
+
             // Um arquivo .ubundle passado na linha de comando abre direto na coleção.
-            if (desktop.Args?.FirstOrDefault(arg => arg.EndsWith(".ubundle", StringComparison.OrdinalIgnoreCase) && File.Exists(arg))
+            // Com um link, os demais argumentos vieram da mesma página e são ignorados.
+            if (PackageLink.FindIn(desktop.Args) is { } startupLink)
+                startup.Add(() => _ = OpenLinkAsync(startupLink));
+            else if (desktop.Args?.FirstOrDefault(arg => arg.EndsWith(".ubundle", StringComparison.OrdinalIgnoreCase) && File.Exists(arg))
                 is { } bundleFile)
             {
                 startup.Add(() =>

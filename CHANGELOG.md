@@ -8,6 +8,10 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Adicionado
 
+- **Links de pacotes**: "Copiar link" gera `winprovision://package?...`; abrir o link mostra os detalhes do pacote no app, sem instalar nada. O protocolo é registrado pelo instalador MSI.
+
+- **API em segundo plano** (Configurações → Experimentais, desligada por padrão): `winprovision app status|updates|show` consulta o app aberto por um canal local restrito ao mesmo usuário, sem abrir porta de rede.
+
 - **Opções do WinGet**: em Gerenciadores → WinGet, passam a funcionar "forçar a pasta de instalação nas atualizações", "baixar o manifesto completo junto com o instalador" e o número de tentativas até parar de oferecer uma atualização que nunca se aplica. Sem a primeira opção, a pasta padrão do gerenciador só vale em instalações novas; pacotes portáteis sempre são atualizados na pasta em que estão.
 
 - **Códigos de saída**: cancelamento, versão já instalada, instalador que recusa administrador e falhas conhecidas passam a ter resultado e mensagem próprios, na CLI do WinGet, na API COM e no desinstalador local.

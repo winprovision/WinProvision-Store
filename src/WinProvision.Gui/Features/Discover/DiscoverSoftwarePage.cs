@@ -21,7 +21,6 @@ public sealed class DiscoverSoftwarePage : AbstractPackagesPage
 {
     private readonly DiscoverPackagesService _service;
     private HashSet<string>? _selectedProviders;
-    private string? _copyLink;
 
     public DiscoverSoftwarePage(DiscoverPackagesService service) : base(CreateData(service))
     {
@@ -97,7 +96,7 @@ public sealed class DiscoverSoftwarePage : AbstractPackagesPage
             new(Localizer.T("Download installer"), "icon:action.download", () => DownloadInstallersAsync(Focused())),
             RowMenuItem.Separator,
             new(Localizer.T("Package details"), "icon:status.info", ShowDetailsAsync),
-            new(Localizer.T("Copy link"), "icon:object.link", CopyLinkAsync) { IsEnabledAsync = LoadCopyLinkAsync },
+            new(Localizer.T("Copy link"), "icon:object.link", CopyLinkAsync) { IsEnabled = package => PackageLink.For(package) is not null },
         ],
         RowAction = package => InstallAsync([package]),
         HasDetailsPane = true,
@@ -108,26 +107,15 @@ public sealed class DiscoverSoftwarePage : AbstractPackagesPage
     /// <summary>"Adicionar seleção à coleção".</summary>
     public event Action<IReadOnlyList<PackageRow>>? AddToBundleRequested;
 
-    // O link copiado é a página oficial do pacote informada pelo gerenciador.
-    private async Task<bool> LoadCopyLinkAsync(PackageRow package)
-    {
-        _copyLink = null;
-        var details = await _service.GetDetailsAsync(package.Identity, CancellationToken.None);
-        var link = Uri.TryCreate(details.Value?.Homepage, UriKind.Absolute, out var url)
-            && (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp)
-                ? url.AbsoluteUri
-                : null;
-        // Uma resposta atrasada de outro pacote não pode trocar o link do menu aberto.
-        if (SelectedItem is { } selected && ReferenceEquals(selected, package))
-            _copyLink = link;
-        return link is not null;
-    }
-
     private async Task CopyLinkAsync()
     {
-        if (_copyLink is { } link && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+        if (SelectedItem is { } package && PackageLink.For(package) is { } link && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
             await clipboard.SetTextAsync(link);
     }
+
+    /// <summary>Detalhes de um pacote aberto por link, sobre <paramref name="anchor"/>; a instalação segue as regras desta página.</summary>
+    public Task ShowDetailsAsync(Control anchor, PackageRow package) =>
+        PackageDetailsDialog.ShowAsync(anchor, package, DetailsActions(package));
 
     private Task ShowDetailsAsync() => SelectedItem is { } package
         ? PackageDetailsDialog.ShowAsync(this, package, DetailsActions(package))
