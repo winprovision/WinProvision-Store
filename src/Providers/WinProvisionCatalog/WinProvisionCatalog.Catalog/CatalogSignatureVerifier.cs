@@ -14,8 +14,8 @@ public static class CatalogSignatureVerifier
     /// </summary>
     internal static readonly string ProductionPublicKeyPem = """
         -----BEGIN PUBLIC KEY-----
-        MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDk9OGaZSFgv2znIs/ggHqQM2atFI
-        N5eedKw3Mp2kXyuixRlKPF0jpXJQrXv97fK/MTOheuxYvG+z7ko/Q0Zyag==
+        MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5O4RqfTPpkBqZmPnAbFlzMtLhQSE
+        ZvypzPd7z6OsqK0afEMDESgKHlNUxvglCN1/rI50BDnesw3T1rFVnnmQzA==
         -----END PUBLIC KEY-----
         """;
 
