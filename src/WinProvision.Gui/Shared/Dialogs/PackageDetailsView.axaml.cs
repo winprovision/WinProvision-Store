@@ -215,6 +215,9 @@ public partial class PackageDetailsView : UserControl
     {
         try
         {
+            if (InterfacePreferences.Current.ShowIcons)
+                await _vm.LoadIconAsync();
+
             var identity = _vm.Package.Identity;
             var media = await Task.Run(() => PackageMediaDatabase.FindAsync(identity.ProviderId, identity.PackageId, identity.Source, token), token);
 

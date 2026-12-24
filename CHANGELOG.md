@@ -30,6 +30,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Corrigido
 
+- **Ícones de pacotes**: um ícone usado por vários pacotes não falha mais ao ser gravado enquanto está aberto, e aparece também nos detalhes abertos por link.
+
+- **Datas** das listas de pacotes, dos repositórios do Git e dos backups no Gist seguem o idioma do app (24/12/2026, e não 12/24/2026).
+
+- **Leitor de tela**: os itens do menu lateral são anunciados pelo nome da página.
+
 - **Reinstalar** volta a instalar o pacote que já está presente (WinGet, Chocolatey e Microsoft Store); antes informava sucesso sem fazer nada.
 
 - **API COM do WinGet travada**: a consulta passa para o WinGet CLI em 30 segundos, em vez de terminar por tempo esgotado.

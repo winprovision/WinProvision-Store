@@ -21,7 +21,7 @@ public sealed class GitHubRepositoryItem(GitHubRepository repository)
     {
         Repository.Language,
         Repository.UpdatedAt is { } updated
-            ? string.Format(Localizer.T("Updated {0}"), updated.ToLocalTime().ToString("d", CultureInfo.CurrentCulture))
+            ? string.Format(Localizer.T("Updated {0}"), updated.ToLocalTime().ToString("d", Shared.InterfaceCulture.Current))
             : null,
     }.Where(part => !string.IsNullOrEmpty(part)));
 }

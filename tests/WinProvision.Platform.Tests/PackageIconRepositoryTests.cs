@@ -69,6 +69,36 @@ public sealed class PackageIconRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task GetPathAsync_usa_o_icone_gravado_por_outro_pedido_enquanto_esta_aberto()
+    {
+        var root = Path.Combine(_root, "icons");
+        var cache = new BoundedIconCache(root);
+        FileStream? open = null;
+        var handler = new FakeCdn();
+        handler.BeforeImage = async () =>
+        {
+            // Outro pacote grava o mesmo ícone durante este download, e a interface o está lendo.
+            using var other = new MemoryStream("png"u8.ToArray());
+            var stored = await cache.StoreAsync("winget/g/google/chrome/icon-1.png", other);
+            open = File.OpenRead(stored.Value!);
+        };
+        using var repository = new PackageIconRepository(cache, Path.Combine(_root, "index.json"), handler);
+
+        try
+        {
+            var path = await repository.GetPathAsync("winget", "Google.Chrome", "winget");
+
+            Assert.NotNull(open);
+            Assert.Equal(open.Name, path);
+            Assert.Single(Directory.GetFiles(root)); // nenhum arquivo parcial esquecido
+        }
+        finally
+        {
+            open?.Dispose();
+        }
+    }
+
+    [Fact]
     public async Task GetPathAsync_sem_rede_devolve_nulo()
     {
         using var repository = new PackageIconRepository(
@@ -124,19 +154,23 @@ public sealed class PackageIconRepositoryTests : IDisposable
         public int FullResponses { get; private set; }
         public List<string> Requests { get; } = [];
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        public Func<Task>? BeforeImage { get; set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (Offline)
                 throw new HttpRequestException("sem rede");
 
             Requests.Add(request.RequestUri!.AbsolutePath);
+            if (BeforeImage is not null && !request.RequestUri.AbsolutePath.EndsWith(".json", StringComparison.Ordinal))
+                await BeforeImage();
             var body = request.RequestUri.AbsolutePath.EndsWith(".json", StringComparison.Ordinal) ? Index : Image;
             var tag = $"\"{Convert.ToHexStringLower(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(body)))}\"";
             if (SupportsETag && request.Headers.IfNoneMatch.Any(sent => sent.Tag == tag))
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotModified));
+                return new HttpResponseMessage(HttpStatusCode.NotModified);
 
             FullResponses++;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) };
         }
     }
 }

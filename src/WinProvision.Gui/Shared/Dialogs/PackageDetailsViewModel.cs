@@ -58,6 +58,19 @@ public sealed partial class PackageDetailsViewModel : ObservableObject
 
     public bool HasPackageIcon => PackageIcon is not null;
 
+    /// <summary>
+    /// Busca o ícone quando a linha não veio de uma lista que já o carregou (ex.: pacote aberto por link).
+    /// Decodifica uma cópia própria: o bitmap das listas pertence ao cache delas.
+    /// </summary>
+    public async Task LoadIconAsync()
+    {
+        if (HasPackageIcon || PackageIcons.Current is not { } icons)
+            return;
+
+        await icons.LoadAsync(Package);
+        PackageIcon ??= LoadIcon(Package.IconPath);
+    }
+
     [ObservableProperty]
     private bool _isLoading = true;
 

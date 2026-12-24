@@ -134,7 +134,7 @@ public sealed class PackageRow
     public event EventHandler? ReleaseDateChanged;
 
     /// <summary>Texto da coluna "Data de lançamento"; vazio quando o provedor não informa.</summary>
-    public string ReleaseDateText => _releaseDate?.ToLocalTime().ToString("d", System.Globalization.CultureInfo.CurrentCulture) ?? "";
+    public string ReleaseDateText => _releaseDate?.ToLocalTime().ToString("d", InterfaceCulture.Current) ?? "";
 
     /// <summary>Chave de ordenação textual (ticks com largura fixa); linhas sem data ficam primeiro.</summary>
     public string ReleaseDateSortKey => _releaseDate is { } date ? date.UtcTicks.ToString("D20", System.Globalization.CultureInfo.InvariantCulture) : "";

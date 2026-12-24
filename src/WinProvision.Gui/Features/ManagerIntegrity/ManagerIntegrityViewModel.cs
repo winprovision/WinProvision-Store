@@ -117,7 +117,7 @@ public sealed class ManagerIntegrityViewModel
     }
 
     /// <summary>Datas e números seguem o idioma da interface, não o formato regional do Windows.</summary>
-    private static CultureInfo Culture => InterfaceCulture.For(Localizer.Current.Locale);
+    private static CultureInfo Culture => InterfaceCulture.Current;
 
     private static string Date(DateTimeOffset value) => value.ToLocalTime().ToString("g", Culture);
 }

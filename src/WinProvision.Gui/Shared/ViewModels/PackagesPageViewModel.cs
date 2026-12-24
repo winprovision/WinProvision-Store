@@ -514,7 +514,7 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
             {
                 IsLoading = false;
                 _lastLoadTime = DateTime.Now;
-                ReloadButtonTooltip = string.Format(CultureInfo.CurrentCulture, Localizer.T("Last check: {0}"), _lastLoadTime.ToString(CultureInfo.CurrentCulture));
+                ReloadButtonTooltip = string.Format(CultureInfo.CurrentCulture, Localizer.T("Last check: {0}"), _lastLoadTime.ToString("g", InterfaceCulture.Current));
                 FilterPackages();
             }
         }
@@ -838,7 +838,7 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
 
         SetSubtitle(text, total, visible, selected);
         SubtitleDetail = _showLastLoadTime && !IsLoading
-            ? " " + string.Format(CultureInfo.CurrentCulture, Localizer.T("(Last check: {0})"), _lastLoadTime.ToString("g", CultureInfo.CurrentCulture))
+            ? " " + string.Format(CultureInfo.CurrentCulture, Localizer.T("(Last check: {0})"), _lastLoadTime.ToString("g", InterfaceCulture.Current))
             : "";
         SubtitleAccessibleText = text + SubtitleDetail;
     }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using WinProvision.Platform.Localization;
 
 namespace WinProvision.Gui.Shared;
 
@@ -11,6 +12,9 @@ public static class InterfaceCulture
 {
     private static readonly CultureInfo Portuguese = Create("dd/MM/yyyy", "HH:mm", ",", ".");
     private static readonly CultureInfo English = Create("M/d/yyyy", "h:mm tt", ".", ",");
+
+    /// <summary>Formatos do idioma em uso na interface.</summary>
+    public static CultureInfo Current => For(Localizer.Current.Locale);
 
     public static CultureInfo For(string locale) =>
         locale.StartsWith("pt", StringComparison.OrdinalIgnoreCase) ? Portuguese : English;

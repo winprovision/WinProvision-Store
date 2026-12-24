@@ -80,7 +80,10 @@ public sealed class PackageIconRepository : IDisposable
             return null;
 
         // O nome do arquivo leva o hash do conteúdo: o que já está em cache nunca fica desatualizado.
-        return _cache.TryGetPath(relative) ?? await DownloadFileAsync(relative, cancellationToken).ConfigureAwait(false);
+        // Pacotes diferentes podem ter o mesmo ícone: se outro pedido o gravou durante este download, vale o dele.
+        return _cache.TryGetPath(relative)
+            ?? await DownloadFileAsync(relative, cancellationToken).ConfigureAwait(false)
+            ?? _cache.TryGetPath(relative);
     }
 
     /// <summary>

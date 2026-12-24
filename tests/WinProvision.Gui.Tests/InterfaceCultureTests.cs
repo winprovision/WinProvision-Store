@@ -23,6 +23,16 @@ public sealed class InterfaceCultureTests
     }
 
     [Fact]
+    public void ReleaseDateText_SegueOIdiomaDaInterface()
+    {
+        var date = new DateTimeOffset(new DateTime(2026, 1, 2, 12, 0, 0, DateTimeKind.Local));
+        var row = new WinProvision.Gui.Shared.Models.PackageRow(
+            new WinProvision.Contracts.Packages.PackageIdentity("winget", "a"), "a", "1.0") { ReleaseDate = date };
+
+        Assert.Equal(date.ToString("d", InterfaceCulture.Current), row.ReleaseDateText);
+    }
+
+    [Fact]
     public void ListingLine_ComHistorico_NaoLancaExcecao()
     {
         var listing = new ManagerListingHealth

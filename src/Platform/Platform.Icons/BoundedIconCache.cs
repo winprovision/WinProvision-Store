@@ -151,7 +151,7 @@ public sealed class BoundedIconCache
             TryDeleteFile(partPath);
             return OperationResults.Cancelled<string>("Gravação do cache de ícones cancelada.");
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             TryDeleteFile(partPath);
             return OperationResults.Fail<string>(OperationErrorCode.Unknown, $"Falha ao gravar o cache de ícones: {ex.Message}");
@@ -184,8 +184,9 @@ public sealed class BoundedIconCache
                 _totalBytes += written;
                 return OperationResults.Ok(finalPath);
             }
-            catch (IOException ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
+                // O Windows nega o acesso quando o arquivo de destino está aberto (ex.: a interface decodificando o ícone).
                 TryDeleteFile(partPath);
                 return OperationResults.Fail<string>(OperationErrorCode.Unknown, $"Falha ao efetivar o ícone em cache: {ex.Message}");
             }
