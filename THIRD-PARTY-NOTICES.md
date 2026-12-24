@@ -142,6 +142,9 @@ Todo código adaptado de projetos da comunidade sob licença permissiva e todos 
   - **Arquivos portados (BLOCO-04)**:
     - `src/Providers/WinGet/WinGet.Interop/WinGetReturnCodes.cs` ← tabela `returnCodes.md` do winget-cli (commit `000f6b55151cb0f1afd2933bb54c62a4724b9ca8`), 202 códigos `APPINSTALLER_CLI_ERROR_*`, com cabeçalho de atribuição.
   - **Formato `winget export` 2.0 (BLOCO-10)**: `src/WinProvision.Engine.Base/Bundles/PackageBundleCodec.cs` reproduz o esquema JSON público (`https://aka.ms/winget-packages.schema.2.0.json`) para leitura e escrita. Sem código copiado.
+  - **Catálogo próprio v3 — regras de seleção e instalação (BLOCO-410 e BLOCO-411)**, referência `microsoft/winget-cli` (MIT, commit `3cd30920bb9b603bf350f92ec8578a9be9d68543`), com cabeçalho de atribuição no topo dos arquivos:
+    - `src/Providers/WinProvisionCatalog/WinProvisionCatalog.Installer/CatalogInstallerSelector.cs` ← compatibilidade de arquitetura e idioma de `src/AppInstallerCommonCore/Manifest/ManifestComparator.cpp` e `src/AppInstallerCommonCore/Architecture.cpp` (BLOCO-410).
+    - `src/Providers/WinProvisionCatalog/WinProvisionCatalog.Installer/CatalogPackageInstaller.cs` ← códigos de retorno padrão (`GetDefaultKnownReturnCodes`) de `src/AppInstallerCommonCore/Manifest/ManifestCommon.cpp` e semântica de `AlreadyInstalled`/reinício de `src/AppInstallerCLICore/Workflows/InstallFlow.cpp` (BLOCO-411).
 
 - **LocalSend — protocolo v2 (`localsend/protocol` / `localsend/localsend`)**
   - Copyright dos autores do projeto LocalSend — **Apache License 2.0** (ver o arquivo LICENSE do repositório de origem).
