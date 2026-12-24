@@ -128,3 +128,5 @@ cargo run --release --locked -- sync --repo "$HOME\winget-pkgs" --overrides over
 ```
 
 Ao terminar, fechar a janela para descartar as variáveis.
+
+- **Repositório criado (23/12/2026):** `founders-sync/manifest-sync`, privado, com a branch `main` enviada pela conta já conectada.
