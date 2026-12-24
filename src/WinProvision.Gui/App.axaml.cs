@@ -567,7 +567,10 @@ public partial class App : Application
             var idleTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
             idleTimer.Tick += async (_, _) => await idleUpdate.TickAsync();
             idleTimer.Start();
-            window.Opened += async (_, _) =>
+            // Só na primeira abertura: voltar da bandeja não recarrega listas nem repete backup, tarefas e página inicial.
+            var startup = new StartupTasks();
+            window.Opened += (_, _) => startup.RunOnce();
+            startup.Add(async () =>
             {
                 AppLog.Info($"Janela principal aberta em {startupTimer.ElapsedMilliseconds} ms");
                 Dispatcher.UIThread.Post(() =>
@@ -604,7 +607,7 @@ public partial class App : Application
                     await Shared.Dialogs.MessageDialog.ShowAsync(window, "Novidades desta versão",
                         notes.Length > 1500 ? notes[..1500] + "…" : notes);
                 }
-            };
+            });
 
             // BLOCO-113: bandeja e "manter em execução ao fechar". Registrado antes da confirmação da coleção:
             // esconder a janela não perde nada, então não pergunta.
@@ -640,14 +643,14 @@ public partial class App : Application
             if (desktop.Args?.FirstOrDefault(arg => arg.EndsWith(".ubundle", StringComparison.OrdinalIgnoreCase) && File.Exists(arg))
                 is { } bundleFile)
             {
-                window.Opened += (_, _) =>
+                startup.Add(() =>
                 {
                     viewModel.Navigate(NavKeys.Bundles);
                     _ = bundles.OpenFileAsync(bundleFile);
-                };
+                });
             }
             // Extensões ativadas e a disposição do menu voltam na abertura.
-            window.Opened += async (_, _) =>
+            startup.Add(async () =>
             {
                 var stored = await services.Settings.LoadAsync();
                 if (stored.Value is { } preferences)
@@ -660,18 +663,18 @@ public partial class App : Application
                     viewModel.SetExtensions(preferences.Extensions);
                     viewModel.OpenStartPage(preferences.Interface.StartupPage);
                 }
-            };
-            window.Opened += (_, _) => _ = Task.Run(async () =>
+            });
+            startup.Add(() => _ = Task.Run(async () =>
             {
                 await Task.Delay(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
                 await services.CloudSync.SyncNowAsync().ConfigureAwait(false);
-            });
+            }));
             // Como no UniGetUI, a verificação de atualizações começa junto com o app (e alimenta o badge).
-            window.Opened += (_, _) => updates.ViewModel.TriggerReload();
+            startup.Add(() => updates.ViewModel.TriggerReload());
             // A lista de instalados também carrega junto com o app, como no UniGetUI.
-            window.Opened += (_, _) => installed.ViewModel.TriggerReload();
+            startup.Add(() => installed.ViewModel.TriggerReload());
             // Coleta periódica de ícones locais (a cada 7 dias, sem travar a inicialização nem consumir RAM em excesso).
-            window.Opened += (_, _) => _ = Task.Run(async () =>
+            startup.Add(() => _ = Task.Run(async () =>
             {
                 await Task.Delay(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
                 var result = await localIconCollector.CollectIfDueAsync(LocalIconStore.DefaultCollectionInterval).ConfigureAwait(false);
@@ -681,10 +684,10 @@ public partial class App : Application
                     if (result.Extracted > 0)
                         Dispatcher.UIThread.Post(() => PackageIcons.Current?.ClearFailures());
                 }
-            });
+            }));
             // E se repete de hora em hora (intervalo padrão do UniGetUI), sem interromper uma operação em andamento.
             // Tarefas "ao abrir o app". Sem tarefa de backup configurada, vale o que está ativado em Backup de pacotes.
-            window.Opened += (_, _) => _ = Task.Run(async () =>
+            startup.Add(() => _ = Task.Run(async () =>
             {
                 await Task.Delay(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
                 var tasks = await ScheduledTasksAsync(services);
@@ -700,7 +703,7 @@ public partial class App : Application
                     var run = await services.RunMaintenanceTask(task.Kind);
                     AppLog.Info($"Tarefa {task.Kind} ao abrir: {(run.IsSuccess ? "concluída" : run.Message)}");
                 }
-            });
+            }));
             var updatesTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
             updatesTimer.Tick += (_, _) =>
             {
