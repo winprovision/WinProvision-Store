@@ -4639,5 +4639,9 @@
   "{0} could not be moved to the Recycle Bin.": "Não foi possível mover {0} para a Lixeira.",
   "WinProvision installer": "Instalador do WinProvision",
   "The media needs the WinProvision installer (.msi, version 2.0 or later) to apply the profile after Windows is installed. Choose the file now?": "A mídia precisa do instalador do WinProvision (.msi, versão 2.0 ou mais nova) para aplicar o perfil depois de instalar o Windows. Escolher o arquivo agora?",
-  "Choose file": "Escolher arquivo"
+  "Choose file": "Escolher arquivo",
+  "Operations are in progress": "Há operações em andamento",
+  "Exiting now drops the operations still in the queue. An installer that already started may keep running on its own, without tracking.": "Sair agora descarta as operações que ainda estão na fila. Um instalador que já começou pode continuar sozinho, sem acompanhamento.",
+  "Finish, then exit": "Terminar e depois sair",
+  "Exit now": "Sair agora"
 }

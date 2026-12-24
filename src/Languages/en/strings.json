@@ -4639,5 +4639,9 @@
   "{0} could not be moved to the Recycle Bin.": "{0} could not be moved to the Recycle Bin.",
   "WinProvision installer": "WinProvision installer",
   "The media needs the WinProvision installer (.msi, version 2.0 or later) to apply the profile after Windows is installed. Choose the file now?": "The media needs the WinProvision installer (.msi, version 2.0 or later) to apply the profile after Windows is installed. Choose the file now?",
-  "Choose file": "Choose file"
+  "Choose file": "Choose file",
+  "Operations are in progress": "Operations are in progress",
+  "Exiting now drops the operations still in the queue. An installer that already started may keep running on its own, without tracking.": "Exiting now drops the operations still in the queue. An installer that already started may keep running on its own, without tracking.",
+  "Finish, then exit": "Finish, then exit",
+  "Exit now": "Exit now"
 }
