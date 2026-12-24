@@ -28,6 +28,7 @@ public sealed class ProvisioningRunner(
 {
     private readonly ProvisioningLog _log = log ?? ProvisioningLog.Default;
 
+    /// <summary>Cancelar interrompe na etapa atual e lança <see cref="OperationCanceledException"/>; o que já foi aplicado permanece.</summary>
     public async Task<ProvisioningReport> RunAsync(
         LoadedProfile loaded,
         bool dryRun = false,
@@ -35,6 +36,43 @@ public sealed class ProvisioningRunner(
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(loaded);
+        packages.BeginRun();
+        try
+        {
+            return await RunCoreAsync(loaded, dryRun, progress, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // O tema e a barra de tarefas podem já ter mudado.
+            if (!dryRun)
+                RefreshShell();
+            _log.Write(ProvisioningHistory.Cancel);
+            throw;
+        }
+    }
+
+    private void RefreshShell()
+    {
+        if (desktop is null)
+            return;
+
+        try
+        {
+            desktop.RefreshExplorer();
+            _log.Write("shell: notificação suave de atualização enviada ao Explorador.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _log.Write($"shell: falha ao notificar atualização do Explorador - {ex.Message}");
+        }
+    }
+
+    private async Task<ProvisioningReport> RunCoreAsync(
+        LoadedProfile loaded,
+        bool dryRun,
+        IProgress<OperationProgress>? progress,
+        CancellationToken cancellationToken)
+    {
         var profile = loaded.Profile;
         var steps = new List<ProvisioningStep>();
         var shellChanged = false;
@@ -45,20 +83,7 @@ public sealed class ProvisioningRunner(
         if (errors.Count > 0)
         {
             Add(steps, "validation", ProvisioningStepStatus.Failed, string.Join(" ", errors), 0);
-            if (shellChanged && !dryRun && desktop is not null)
-        {
-            try
-            {
-                desktop.RefreshExplorer();
-                _log.Write("shell: notificação suave de atualização enviada ao Explorador.");
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _log.Write($"shell: falha ao notificar atualização do Explorador - {ex.Message}");
-            }
-        }
-
-        _log.Write(ProvisioningHistory.End);
+            _log.Write(ProvisioningHistory.End);
             return new ProvisioningReport(dryRun, steps);
         }
 
@@ -141,8 +166,15 @@ public sealed class ProvisioningRunner(
             var name = $"package:{package.Provider}:{package.Id}";
             var description = $"instalar {package.DisplayName ?? package.Id}";
             var key = $"{name}:{item.Scope}";
+            cancellationToken.ThrowIfCancellationRequested();
             if (AlreadyHandled(name, key, description))
                 continue;
+
+            if (!dryRun && await packages.IsInstalledAsync(item, cancellationToken).ConfigureAwait(false))
+            {
+                Add(steps, name, ProvisioningStepStatus.Skipped, $"{package.DisplayName ?? package.Id} já está instalado.", 0);
+                continue;
+            }
 
             checkpoint?.Set(key, CheckpointState.Started);
             try
@@ -184,18 +216,8 @@ public sealed class ProvisioningRunner(
                 ? Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "a limpeza não está disponível neste host."))
                 : cleanup.ApplyAsync(temp, cancellationToken));
 
-        if (shellChanged && !dryRun && desktop is not null)
-        {
-            try
-            {
-                desktop.RefreshExplorer();
-                _log.Write("shell: notificação suave de atualização enviada ao Explorador.");
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _log.Write($"shell: falha ao notificar atualização do Explorador - {ex.Message}");
-            }
-        }
+        if (shellChanged && !dryRun)
+            RefreshShell();
 
         if (steps.All(step => step.Status != ProvisioningStepStatus.Failed && !step.Warning))
             checkpoint?.Clear();
@@ -229,8 +251,10 @@ public sealed class ProvisioningRunner(
                     : await PrepareOfficeAsync(section) is { } request
                         ? await office.InstallAsync(request, progress, cancellationToken).ConfigureAwait(false)
                         : OperationResult.Fail(OperationErrorCode.InvalidArgument, "não foi possível obter o configuration.xml do perfil.");
+                if (!result.IsSuccess)
+                    cancellationToken.ThrowIfCancellationRequested();
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 checkpoint?.Forget(key);
                 throw;
@@ -316,10 +340,13 @@ public sealed class ProvisioningRunner(
             try
             {
                 result = await action().ConfigureAwait(false);
+                // Os provedores devolvem o cancelamento como resultado; não é uma falha da etapa.
+                if (!result.IsSuccess)
+                    cancellationToken.ThrowIfCancellationRequested();
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
-                // Um provedor que lança não pode abortar os demais itens.
+                // Um provedor que lança (inclusive por tempo esgotado) não pode abortar os demais itens.
                 result = OperationResult.Fail(OperationErrorCode.Unknown, ex.Message);
             }
 

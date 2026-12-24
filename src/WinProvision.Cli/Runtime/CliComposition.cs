@@ -292,8 +292,13 @@ public static class CliComposition
             phaseProvider: () => ActiveApplyPhase.Value ?? environment.GetCurrent().Phase);
         // Sem escopo: o pacote do ODT não declara um, e "--scope machine" não acha instalador.
         var odt = new OdtProvisioner(
-            (progress, ct) => packageApplier.InstallAsync(
-                new PackageApplyItem("winget", OdtProvisioner.PackageId, null, PackageScope.Default), progress, ct),
+            (progress, ct) =>
+            {
+                // Também é usado fora de um perfil: uma falha de rede anterior não pode valer aqui.
+                packageApplier.BeginRun();
+                return packageApplier.InstallAsync(
+                    new PackageApplyItem("winget", OdtProvisioner.PackageId, null, PackageScope.Default), progress, ct);
+            },
             toolsRoot,
             official: new OdtOfficialDownload(processRunner, elevationModule.Elevation));
         var officeInstaller = new OfficeInstaller(downloads, processRunner, elevation: elevationModule.Elevation, provisioner: odt);

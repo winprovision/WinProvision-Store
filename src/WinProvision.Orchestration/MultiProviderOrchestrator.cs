@@ -186,6 +186,30 @@ public sealed class MultiProviderOrchestrator : IDisposable
         return new AggregatedResult<InstalledPackage>(PackageDeduplication.DeduplicateInstalled(result.Items), result.Failures);
     }
 
+    /// <summary>Indica se o pacote já está instalado. Provedor desativado, indisponível ou que não responde conta como não.</summary>
+    public async Task<bool> IsInstalledAsync(PackageIdentity identity, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        if (IsProviderEnabled?.Invoke(identity.ProviderId) == false || _registry.Resolve(identity.ProviderId).Value is not { } provider)
+            return false;
+
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(DefaultProviderTimeout);
+        try
+        {
+            if (provider is IPackageInstalledCheckProvider check)
+                return await check.IsInstalledAsync(identity, limit.Token).ConfigureAwait(false);
+
+            var installed = await provider.GetInstalledAsync(limit.Token).ConfigureAwait(false);
+            return installed.Value?.Any(package =>
+                string.Equals(package.Identity.PackageId, identity.PackageId, StringComparison.OrdinalIgnoreCase)) == true;
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Lista as atualizações disponíveis de todos os provedores, com deduplicação por prioridade (WinGet &gt; Microsoft Store).</summary>
     public async Task<AggregatedResult<InstalledPackage>> GetUpgradesAsync(
         TimeSpan? providerTimeout = null,

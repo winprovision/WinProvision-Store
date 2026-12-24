@@ -602,6 +602,23 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
 
     // ---- Aplicação ----
 
+    private CancellationTokenSource? _applying;
+
+    /// <summary>Há um perfil em andamento que ainda não recebeu o pedido de cancelamento.</summary>
+    [ObservableProperty]
+    private bool _canCancelApply;
+
+    [RelayCommand]
+    private void CancelApply()
+    {
+        if (!CanCancelApply)
+            return;
+
+        CanCancelApply = false;
+        StatusMessage = Localizer.T("Cancelling the profile...");
+        _applying?.Cancel();
+    }
+
     [RelayCommand]
     private async Task ApplyAsync()
     {
@@ -624,10 +641,27 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
             StatusMessage = Localizer.T("Running the profile...");
             var progress = new Progress<OperationProgress>(p =>
             {
-                if (IsBusy && p.Message is { Length: > 0 } message)
+                if (CanCancelApply && p.Message is { Length: > 0 } message)
                     StatusMessage = message;
             });
-            var report = await _apply(loaded.Value, progress, CancellationToken.None);
+            using var applying = _applying = new CancellationTokenSource();
+            CanCancelApply = true;
+            ProvisioningReport report;
+            try
+            {
+                report = await _apply(loaded.Value, progress, applying.Token);
+            }
+            catch (OperationCanceledException) when (applying.IsCancellationRequested)
+            {
+                StatusMessage = Localizer.T("Profile cancelled. What had already been applied stays on this PC.");
+                return;
+            }
+            finally
+            {
+                CanCancelApply = false;
+                _applying = null;
+            }
+
             var failed = report.Steps.Where(step => step.Status == ProvisioningStepStatus.Failed).ToList();
             var warnings = report.Steps.Where(step => step.Warning).ToList();
             StatusMessage = failed.Count == 0 && warnings.Count > 0

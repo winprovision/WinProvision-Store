@@ -111,7 +111,7 @@ public sealed class RunnerTests
         public void Write(string name, string content) => _folder.Write(name, content);
         public string LogFile => Path.Combine(_folder.Path, "provisioning.log");
 
-        public async Task<ProvisioningReport> RunAsync(string json, bool dryRun = false)
+        public async Task<ProvisioningReport> RunAsync(string json, bool dryRun = false, CancellationToken cancellationToken = default)
         {
             _folder.Write("a.jpg", "a");
             var loaded = (await new LocalProfileSource(_folder.Write("profile.json", json)).LoadAsync()).Value!;
@@ -128,7 +128,7 @@ public sealed class RunnerTests
                 Desktop,
                 Office,
                 new ProvisioningCheckpointStore(Path.Combine(_folder.Path, "checkpoints")));
-            return await runner.RunAsync(loaded, dryRun);
+            return await runner.RunAsync(loaded, dryRun, cancellationToken: cancellationToken);
         }
 
     }
@@ -247,6 +247,67 @@ public sealed class RunnerTests
         Assert.Null(reopened.StateOf("a"));
     }
 
+    [Fact]
+    public async Task InstalledPackagesAreSkipped()
+    {
+        using var harness = new Harness();
+        harness.Packages.Present.Add("7zip.7zip");
+
+        var report = await harness.RunAsync(TwoPackages);
+
+        Assert.Equal(["winget:Bad.App"], harness.Packages.Installed);
+        var step = report.Steps.Single(s => s.Name == "package:winget:7zip.7zip");
+        Assert.Equal(ProvisioningStepStatus.Skipped, step.Status);
+        Assert.False(step.Warning);
+        Assert.Contains("já está instalado", step.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EachRunStartsWithoutTheOutcomesOfThePreviousOne()
+    {
+        using var harness = new Harness();
+        await harness.RunAsync(TwoPackages);
+        await harness.RunAsync(TwoPackages);
+        Assert.Equal(2, harness.Packages.Runs);
+    }
+
+    /// <summary>Os provedores devolvem o cancelamento como resultado: a execução para ali e o log diz que foi cancelada.</summary>
+    [Fact]
+    public async Task CancellingStopsTheRunAndIsNotRecordedAsFailure()
+    {
+        using var harness = new Harness();
+        using var cancel = new CancellationTokenSource();
+        harness.Packages.OnInstall = () =>
+        {
+            cancel.Cancel();
+            return OperationResult.CancelledResult();
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => harness.RunAsync(TwoPackages, cancellationToken: cancel.Token));
+
+        Assert.Single(harness.Packages.Installed);
+        var run = Assert.Single(ProvisioningHistory.Read([harness.LogFile]));
+        Assert.True(run.Cancelled);
+        Assert.False(run.Completed);
+        Assert.Equal(0, run.Failures);
+
+        // O item cancelado é tentado de novo, sem aviso de interrupção.
+        harness.Packages.OnInstall = null;
+        await harness.RunAsync(TwoPackages);
+        Assert.Equal(["winget:7zip.7zip", "winget:7zip.7zip", "winget:Bad.App"], harness.Packages.Installed);
+    }
+
+    [Fact]
+    public async Task ATimeoutInsideAStepIsAFailureNotACancellation()
+    {
+        using var harness = new Harness();
+        harness.Packages.OnInstall = () => throw new TaskCanceledException("tempo esgotado");
+
+        var report = await harness.RunAsync(TwoPackages);
+
+        Assert.Equal(2, report.Steps.Count(s => s.Status == ProvisioningStepStatus.Failed));
+    }
+
     private sealed class ShiftedClock : TimeProvider
     {
         public TimeSpan Offset { get; set; }
@@ -257,10 +318,20 @@ public sealed class RunnerTests
     private sealed class FakePackages : IProfilePackageApplier
     {
         public List<string> Installed { get; } = [];
+        public HashSet<string> Present { get; } = [];
+        public Func<OperationResult>? OnInstall { get; set; }
+        public int Runs { get; private set; }
+
+        public void BeginRun() => Runs++;
+
+        public Task<bool> IsInstalledAsync(PackageApplyItem item, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Present.Contains(item.PackageId));
 
         public Task<OperationResult> InstallAsync(PackageApplyItem item, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
         {
             Installed.Add($"{item.Provider}:{item.PackageId}");
+            if (OnInstall is { } custom)
+                return Task.FromResult(custom());
             return item.PackageId == "Bad.App"
                 ? throw new InvalidOperationException("falhou")
                 : Task.FromResult(OperationResult.Ok());

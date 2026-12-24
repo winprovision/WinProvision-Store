@@ -91,7 +91,8 @@ public sealed partial class ProvisioningViewModel
             if (HistoryFilter == 1 && !clean || HistoryFilter == 2 && clean)
                 continue;
 
-            var (status, tone) = !run.Completed ? (Localizer.T("Failed"), StatusBadgeSeverity.Error)
+            var (status, tone) = run.Cancelled ? (Localizer.T("Cancelled"), StatusBadgeSeverity.Info)
+                : !run.Completed ? (Localizer.T("Failed"), StatusBadgeSeverity.Error)
                 : run.Failures + run.Warnings > 0 ? (Localizer.T("Completed with warnings"), StatusBadgeSeverity.Warning)
                 : (Localizer.T("Done"), StatusBadgeSeverity.Success);
             var detail = string.Create(CultureInfo.InvariantCulture,

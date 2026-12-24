@@ -32,6 +32,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 - **Provisionamento, depois de formatar**: o `autounattend.xml` e a ISO levam o perfil dentro deles, em vez de apontar para uma pasta do computador que os gerou; exportar o XML não estraga mais o pendrive preparado em seguida; e o app avisa quando falta o instalador do WinProvision na mídia.
 
+- **Provisionamento, ao aplicar**: um perfil em andamento pode ser cancelado; programas já instalados são pulados, sem rodar o instalador de novo; e uma falha de rede não fica valendo até reabrir o app.
+
 - **Provisionamento, na tela**: pacotes do Chocolatey são aceitos; um Office que falhou aparece como aviso, não como sucesso; o nome do computador não passa de um perfil para outro; o `configuration.xml` do Office acompanha o perfil exportado e importado; e dados inválidos são apontados antes de preparar o pendrive.
 
 - **`winprovision show` com apps da Microsoft Store**: com `--source msstore`, encontra o app pelo ID do produto em vez de responder que ele não existe.

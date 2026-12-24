@@ -137,6 +137,41 @@ public sealed class ProvisioningExportTests : IDisposable
     }
 
     [Fact]
+    public async Task ARunningProfileCanBeCancelled()
+    {
+        var log = new ProvisioningLog(At("provisioning.log"));
+        var started = new TaskCompletionSource();
+        var vm = Create(async (profile, _, token) =>
+        {
+            log.Write($"Início: {profile.Profile.Metadata!.Name}.");
+            started.SetResult();
+            try
+            {
+                await Task.Delay(Timeout.Infinite, token);
+            }
+            finally
+            {
+                log.Write("Cancelado pelo usuário.");
+            }
+
+            throw new InvalidOperationException();
+        });
+        vm.Confirm = (_, _, _) => Task.FromResult(true);
+        Assert.False(vm.CanCancelApply);
+
+        var run = vm.ApplyCommand.ExecuteAsync(null);
+        await started.Task;
+        Assert.True(vm.CanCancelApply);
+        vm.CancelApplyCommand.Execute(null);
+        await run;
+
+        Assert.False(vm.IsBusy);
+        Assert.False(vm.CanCancelApply);
+        Assert.Contains("Perfil cancelado", vm.StatusMessage, StringComparison.Ordinal);
+        Assert.Equal("Cancelado", Assert.Single(vm.Runs).Status);
+    }
+
+    [Fact]
     public async Task WarningsAreNotReportedAsSuccess()
     {
         var log = new ProvisioningLog(At("provisioning.log"));

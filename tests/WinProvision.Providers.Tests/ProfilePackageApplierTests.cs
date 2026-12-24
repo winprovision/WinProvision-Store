@@ -153,6 +153,69 @@ public sealed class ProfilePackageApplierTests
         Assert.Equal(2, provider.Installs);
     }
 
+    [Fact]
+    public async Task ANewRunForgetsTheFailuresOfThePreviousOne()
+    {
+        var online = false;
+        var ready = false;
+        var provider = new CountingProvider();
+        var registry = new ProviderRegistry();
+        registry.Register(provider.ProviderId, () => provider);
+        var applier = new ProfilePackageApplier(
+            new MultiProviderOrchestrator(registry),
+            new Dictionary<string, Func<IProgress<OperationProgress>?, CancellationToken, Task<OperationResult>>>
+            {
+                [provider.ProviderId] = (_, _) => Task.FromResult(ready ? OperationResult.Ok() : Unavailable()),
+            },
+            checkNetwork: _ => Task.FromResult(online),
+            retryDelay: TimeSpan.Zero);
+
+        Assert.Equal(OperationErrorCode.NetworkUnavailable, (await applier.InstallAsync(WinGetItem)).ErrorCode);
+
+        online = true;
+        applier.BeginRun();
+        Assert.Equal(OperationErrorCode.ProviderUnavailable, (await applier.InstallAsync(WinGetItem)).ErrorCode);
+
+        ready = true;
+        applier.BeginRun();
+        Assert.True((await applier.InstallAsync(WinGetItem)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task InstalledPackagesAreRecognizedAndAFailedListingCountsAsNo()
+    {
+        var (applier, provider) = Build(_ => OperationResult.Ok());
+        Assert.False(await applier.IsInstalledAsync(WinGetItem));
+
+        provider.Installed = [new(new(provider.ProviderId, "JQlang.jq"), "jq", "1.8")];
+        Assert.True(await applier.IsInstalledAsync(WinGetItem));
+        Assert.False(await applier.IsInstalledAsync(WinGetItem with { PackageId = "jqlang" }));
+
+        provider.Installed = null;
+        Assert.False(await applier.IsInstalledAsync(WinGetItem));
+    }
+
+    [Fact]
+    public async Task AtFirstLogonTheProviderIsOnlyAskedAfterItIsReady()
+    {
+        var provider = new CountingProvider();
+        provider.Installed = [new(new(provider.ProviderId, WinGetItem.PackageId), "jq", "1.8")];
+        var registry = new ProviderRegistry();
+        registry.Register(provider.ProviderId, () => provider);
+        var applier = new ProfilePackageApplier(
+            new MultiProviderOrchestrator(registry),
+            new Dictionary<string, Func<IProgress<OperationProgress>?, CancellationToken, Task<OperationResult>>>
+            {
+                [provider.ProviderId] = (_, _) => Task.FromResult(OperationResult.Ok()),
+            },
+            checkNetwork: null, retryDelay: TimeSpan.Zero, networkAttempts: 1, catalogApplier: null,
+            executionPhase: WinProvision.Contracts.Execution.ExecutionPhase.FirstLogon);
+
+        Assert.False(await applier.IsInstalledAsync(WinGetItem));
+        await applier.InstallAsync(WinGetItem with { PackageId = "Outro.App" });
+        Assert.True(await applier.IsInstalledAsync(WinGetItem));
+    }
+
     private static OperationResult Unavailable() =>
         OperationResult.Fail(OperationErrorCode.ProviderUnavailable, "sem winget.");
 
@@ -172,6 +235,8 @@ public sealed class ProfilePackageApplierTests
 
         public int Installs { get; private set; }
 
+        public IReadOnlyList<InstalledPackage>? Installed { get; set; } = [];
+
         public OperationErrorCode? FailFirstWith { get; init; }
 
         public Task<OperationResult> InstallAsync(InstallRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
@@ -189,7 +254,7 @@ public sealed class ProfilePackageApplierTests
             throw new NotSupportedException();
 
         public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetInstalledAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(OperationResults.Ok<IReadOnlyList<InstalledPackage>>([]));
+            Installed is null ? throw new InvalidOperationException("sem lista") : Task.FromResult(OperationResults.Ok(Installed));
 
         public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetUpgradesAsync(bool includeUnknown = false, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();

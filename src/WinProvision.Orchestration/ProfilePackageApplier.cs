@@ -28,8 +28,7 @@ public sealed class ProfilePackageApplier : IProfilePackageApplier
     private readonly int _networkAttempts;
     private readonly ICatalogPackageApplier? _catalogApplier;
     private readonly Func<ExecutionPhase> _getPhase;
-    private readonly Dictionary<string, OperationResult> _providerReady = new(StringComparer.OrdinalIgnoreCase);
-    private OperationResult? _networkReady;
+    private RunState _run = new();
 
     public ProfilePackageApplier(
         MultiProviderOrchestrator packages,
@@ -98,6 +97,25 @@ public sealed class ProfilePackageApplier : IProfilePackageApplier
         _ => null,
     };
 
+    /// <summary>O app fica aberto entre uma execução e outra: rede e provedores são verificados de novo a cada perfil.</summary>
+    public void BeginRun() => _run = new RunState();
+
+    /// <summary>
+    /// No primeiro logon o provedor ainda pode não existir: ali só consulta depois que ele ficou pronto nesta execução.
+    /// </summary>
+    public async Task<bool> IsInstalledAsync(PackageApplyItem item, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (ProviderIdFor(item.Provider) is not { } providerId)
+            return false;
+
+        var known = _run.Providers.TryGetValue(providerId, out var ready);
+        if (known ? !ready!.IsSuccess : _getPhase() is not ExecutionPhase.Interactive)
+            return false;
+
+        return await _packages.IsInstalledAsync(new PackageIdentity(providerId, item.PackageId), cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<OperationResult> InstallAsync(
         PackageApplyItem item,
         IProgress<OperationProgress>? progress = null,
@@ -110,9 +128,11 @@ public sealed class ProfilePackageApplier : IProfilePackageApplier
             return OperationResult.Fail(OperationErrorCode.InvalidArgument,
                 $"Provedor '{item.Provider}' desconhecido no perfil.");
 
+        var run = _run;
+
         if (_checkNetwork is not null)
         {
-            var network = await EnsureNetworkAsync(progress, cancellationToken).ConfigureAwait(false);
+            var network = await EnsureNetworkAsync(run, progress, cancellationToken).ConfigureAwait(false);
             if (!network.IsSuccess)
                 return network;
         }
@@ -162,7 +182,7 @@ public sealed class ProfilePackageApplier : IProfilePackageApplier
 
         if (_bootstrappers.TryGetValue(providerId, out var bootstrapper))
         {
-            var ready = await EnsureProviderAsync(providerId, bootstrapper, progress, cancellationToken).ConfigureAwait(false);
+            var ready = await EnsureProviderAsync(run, providerId, bootstrapper, progress, cancellationToken).ConfigureAwait(false);
             if (!ready.IsSuccess)
                 return ready;
         }
@@ -187,9 +207,9 @@ public sealed class ProfilePackageApplier : IProfilePackageApplier
         return result;
     }
 
-    private async Task<OperationResult> EnsureNetworkAsync(IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
+    private async Task<OperationResult> EnsureNetworkAsync(RunState run, IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
     {
-        if (_networkReady is { } known)
+        if (run.Network is { } known)
             return known;
 
         for (var attempt = 1; ; attempt++)
@@ -205,11 +225,11 @@ public sealed class ProfilePackageApplier : IProfilePackageApplier
             }
 
             if (online)
-                return _networkReady = OperationResult.Ok();
+                return run.Network = OperationResult.Ok();
 
             if (attempt == _networkAttempts)
             {
-                return _networkReady = OperationResult.Fail(
+                return run.Network = OperationResult.Fail(
                     OperationErrorCode.NetworkUnavailable,
                     "Sem conexão com a internet; a instalação de pacotes foi ignorada (os ajustes locais do perfil continuam normalmente).");
             }
@@ -222,12 +242,13 @@ public sealed class ProfilePackageApplier : IProfilePackageApplier
     }
 
     private async Task<OperationResult> EnsureProviderAsync(
+        RunState run,
         string providerId,
         Func<IProgress<OperationProgress>?, CancellationToken, Task<OperationResult>> bootstrapper,
         IProgress<OperationProgress>? progress,
         CancellationToken cancellationToken)
     {
-        if (_providerReady.TryGetValue(providerId, out var known))
+        if (run.Providers.TryGetValue(providerId, out var known))
             return known;
 
         var label = providerId == ProviderIds.WinGet ? "WinGet" : providerId;
@@ -235,11 +256,11 @@ public sealed class ProfilePackageApplier : IProfilePackageApplier
         {
             var result = await bootstrapper(progress, cancellationToken).ConfigureAwait(false);
             if (result.IsSuccess)
-                return _providerReady[providerId] = result;
+                return run.Providers[providerId] = result;
 
             if (attempt == WinGetAttempts)
             {
-                return _providerReady[providerId] = OperationResult.Fail(
+                return run.Providers[providerId] = OperationResult.Fail(
                     OperationErrorCode.ProviderUnavailable,
                     $"{label} continua indisponível após {WinGetAttempts} tentativas de bootstrap (verifique a rede): {result.Message}",
                     result.NativeExitCode);
@@ -250,5 +271,13 @@ public sealed class ProfilePackageApplier : IProfilePackageApplier
             if (_retryDelay > TimeSpan.Zero)
                 await Task.Delay(_retryDelay, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>O que já se sabe da rede e dos provedores na execução atual.</summary>
+    private sealed class RunState
+    {
+        public Dictionary<string, OperationResult> Providers { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public OperationResult? Network { get; set; }
     }
 }

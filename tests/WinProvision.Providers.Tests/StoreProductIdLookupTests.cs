@@ -76,4 +76,28 @@ public sealed class InstalledAppxIndexLocalizedNameTests
         Assert.Equal("@{App_1.0_x64__abc?ms-resource://App/Res/AppName}", path[0]);
         Assert.Empty(InstalledAppxIndex.BuildIndirectStringCandidates("App_1.0_x64__abc", "Nome literal"));
     }
+
+    [Fact]
+    public async Task FamilyIsFoundByProductIdAndCached()
+    {
+        var urls = new List<Uri>();
+        var lookup = new StoreProductIdLookup((url, _) =>
+        {
+            urls.Add(url);
+            return Task.FromResult<string?>("""{"Product":{"Properties":{"PackageFamilyName":"Microsoft.WindowsNotepad_8wekyb3d8bbwe"}}}""");
+        });
+
+        Assert.Equal("Microsoft.WindowsNotepad_8wekyb3d8bbwe", await lookup.LookupFamilyAsync("9msmlrh6lzf3"));
+        Assert.Equal("Microsoft.WindowsNotepad_8wekyb3d8bbwe", await lookup.LookupFamilyAsync("9MSMLRH6LZF3"));
+        Assert.Contains("/products/9MSMLRH6LZF3?market=", Assert.Single(urls).AbsoluteUri, StringComparison.Ordinal);
+        Assert.Null(await lookup.LookupFamilyAsync("não é um ID"));
+    }
+
+    [Theory]
+    [InlineData("isto não é json")]
+    [InlineData("[]")]
+    [InlineData("""{"Product":{"Properties":null}}""")]
+    [InlineData("""{"Product":{"Properties":{"PackageFamilyName":"inválida"}}}""")]
+    public async Task UnreadableFamilyIsIgnored(string json) =>
+        Assert.Null(await new StoreProductIdLookup((_, _) => Task.FromResult<string?>(json)).LookupFamilyAsync("9MSMLRH6LZF3"));
 }

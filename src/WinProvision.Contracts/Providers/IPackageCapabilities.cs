@@ -36,6 +36,12 @@ public interface IPackageDetailsProvider
     Task<OperationResult<IReadOnlyList<string>>> ListVersionsAsync(PackageIdentity identity, CancellationToken cancellationToken = default);
 }
 
+/// <summary>Optional capability: checks one package when the ids of the installed list differ from the catalog ids.</summary>
+public interface IPackageInstalledCheckProvider
+{
+    Task<bool> IsInstalledAsync(PackageIdentity identity, CancellationToken cancellationToken = default);
+}
+
 /// <summary>Optional capability: downloads the installer of a package without installing it.</summary>
 public interface IPackageInstallerDownloader
 {

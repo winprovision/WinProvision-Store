@@ -4629,5 +4629,7 @@
   "Profile applied with {0} warning(s): {1}": "Perfil aplicado com {0} aviso(s): {1}",
   "The profile goes inside the file. For it to be applied, put WinProvision.Store-*.msi in a WinProvision folder on the installation USB drive.": "O perfil vai dentro do arquivo. Para que ele seja aplicado, coloque o WinProvision.Store-*.msi numa pasta WinProvision do pendrive de instalação.",
   "The wallpaper images are not included in this file; use the zero-touch USB drive to include them.": "As imagens do papel de parede não vão neste arquivo; use o pendrive zero-touch para incluí-las.",
-  "Files saved in {0}, but the WinProvision installer is missing: copy WinProvision.Store-*.msi to {1}. Without it, the profile is not applied.": "Arquivos gravados em {0}, mas falta o instalador do WinProvision: copie o WinProvision.Store-*.msi para {1}. Sem ele, o perfil não é aplicado."
+  "Files saved in {0}, but the WinProvision installer is missing: copy WinProvision.Store-*.msi to {1}. Without it, the profile is not applied.": "Arquivos gravados em {0}, mas falta o instalador do WinProvision: copie o WinProvision.Store-*.msi para {1}. Sem ele, o perfil não é aplicado.",
+  "Cancelling the profile...": "Cancelando o perfil...",
+  "Profile cancelled. What had already been applied stays on this PC.": "Perfil cancelado. O que já tinha sido aplicado permanece neste PC."
 }

@@ -151,7 +151,11 @@
     </ItemsControl>
 
     <StackPanel Grid.Row="2" Spacing="4" Margin="0,4,0,4">
-      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}"/>
+      <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsBusy}">
+        <ProgressBar IsIndeterminate="True" VerticalAlignment="Center"/>
+        <Button Grid.Column="1" Margin="10,0,0,0" Content="{t:Translate Cancel}" Command="{Binding CancelApplyCommand}"
+                IsVisible="{Binding CanCancelApply}"/>
+      </Grid>
       <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="12" Opacity="0.75"
                  IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
     </StackPanel>
