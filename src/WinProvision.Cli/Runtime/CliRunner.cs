@@ -64,6 +64,7 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
                 "upgrade" => await packages.UpgradeAsync(cli, cancellationToken),
                 "uninstall" => await packages.UninstallAsync(cli, cancellationToken),
                 "source" => await sources.SourceVerbAsync(cli, cancellationToken),
+                "pkg-index" => await sources.PackageIndexAsync(cli, cancellationToken),
                 "export" => await sources.ExportAsync(cli, cancellationToken),
                 "import" => await sources.ImportAsync(cli, cancellationToken),
                 "health" => await health.HealthAsync(cli, cancellationToken),
@@ -124,6 +125,7 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
         "choco" or "chocolatey" => ProviderIds.Chocolatey,
         "winps" => ProviderIds.WindowsPowerShell,
         "pwsh" => ProviderIds.PowerShell7,
+        "installer" => ProviderIds.InstallerPackages,
         _ => null,
     };
 

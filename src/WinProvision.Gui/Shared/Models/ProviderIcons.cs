@@ -25,6 +25,7 @@ public static class ProviderIcons
         ProviderIds.MicrosoftStore => "icon:brand.msstore",
         ProviderIds.Chocolatey => "icon:brand.chocolatey",
         ProviderIds.WindowsPowerShell or ProviderIds.PowerShell7 => "icon:brand.powershell",
+        ProviderIds.InstallerPackages => "icon:object.package",
         Office => "icon:brand.office",
         Git => "icon:brand.git",
         Windows => "icon:brand.windows",

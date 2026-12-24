@@ -43,6 +43,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         new("choco", "Chocolatey"),
         new("winps", "PowerShell 5.x"),
         new("pwsh", "PowerShell 7.x"),
+        new("installer", "Installer packages"),
     ];
 
     private static readonly SettingsChoice[] ScopeChoices =

@@ -28,6 +28,7 @@ public sealed record InstallOptionsCapabilities(
         ProviderIds.WinGet => new(true, true, true, true, false, ["x86", "x64", "arm64"], true, true, true, true),
         ProviderIds.Chocolatey => new(true, true, true, true, true, ["x86"], false, false, false, false),
         ProviderIds.WindowsPowerShell or ProviderIds.PowerShell7 => new(true, false, false, true, false, [], true, false, false, false),
+        ProviderIds.InstallerPackages => new(true, true, false, true, false, [], false, false, false, false),
         _ => new(false, true, false, false, false, [], false, false, false, false),
     };
 }

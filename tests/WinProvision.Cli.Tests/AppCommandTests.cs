@@ -38,6 +38,37 @@ public sealed class AppCommandTests
     public async Task InvalidActionsAreUsageErrors(params string[] args) =>
         Assert.Equal(ExitCodes.Usage, (await RunAsync(null, args)).Code);
 
+    [Fact]
+    public async Task PkgIndexWritesTheIndexAndReportsWhatItSkips()
+    {
+        var folder = Directory.CreateTempSubdirectory("wp-pkg-index-").FullName;
+        try
+        {
+            File.Copy(Path.Combine(Environment.SystemDirectory, "where.exe"), Path.Combine(folder, "app.exe"));
+            File.WriteAllText(Path.Combine(folder, "app.json"), """{ "id": "Empresa.App", "version": "1.0", "installer": "nsis" }""");
+            Assert.Equal(ExitCodes.Success, (await RunAsync(null, "pkg-index", folder, "--json")).Code);
+            Assert.Contains("Empresa.App", File.ReadAllText(Path.Combine(folder, "index.json")), StringComparison.Ordinal);
+
+            File.WriteAllText(Path.Combine(folder, "ruim.exe"), "x");
+            var (code, output) = await RunAsync(null, "pkg-index", folder);
+            Assert.Equal(ExitCodes.Partial, code);
+            Assert.Contains("ruim.exe", output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        Assert.Equal(ExitCodes.Failure, (await RunAsync(null, "pkg-index", folder)).Code);
+        Assert.Equal(ExitCodes.Usage, (await RunAsync(null, "pkg-index")).Code);
+    }
+
+    [Theory]
+    [InlineData("add", "winget")]
+    [InlineData("remove", "installer")]
+    public async Task AllowUnsignedIsOnlyForNewInstallerSources(string action, string provider) =>
+        Assert.Equal(ExitCodes.Usage, (await RunAsync(null, "source", action, "--provider", provider, "--name", "a", "--url", "https://a.test", "--allow-unsigned")).Code);
+
     private static async Task<(int Code, string Output)> RunAsync(AppReply? reply, params string[] args)
     {
         var registry = new ProviderRegistry();

@@ -56,7 +56,7 @@ public sealed record PackageLink(string Id, string? Manager, string? Source, str
         }
 
         var parsed = Get("id") is { } id ? new PackageLink(id, Get("manager"), Get("source"), Get("name")) : null;
-        return parsed is not null && IsSafe(parsed.Id) && (parsed.Source is null || IsSafe(parsed.Source)) ? parsed : null;
+        return parsed is not null && (IsSafe(parsed.Id) || IsProductCode(parsed.Id)) && (parsed.Source is null || IsSafe(parsed.Source)) ? parsed : null;
 
         string? Get(string key) => values.TryGetValue(key, out var value) && value.Trim() is { Length: > 0 } trimmed ? trimmed : null;
     }
@@ -82,6 +82,9 @@ public sealed record PackageLink(string Id, string? Manager, string? Source, str
     public string DisplayName => Name is null || Name.Equals(Id, StringComparison.OrdinalIgnoreCase) ? Id : $"{Name} ({Id})";
 
     private static bool IsSafe(string value) => value[0] is not ('-' or '/' or '@') && !value.AsSpan().ContainsAny(Forbidden);
+
+    // Um .msi sem id próprio é identificado pelo código {GUID} do Windows Installer: só hexadecimais entre as chaves.
+    private static bool IsProductCode(string value) => Guid.TryParseExact(value, "B", out _);
 
     private static bool TryDecode(string raw, out string decoded)
     {

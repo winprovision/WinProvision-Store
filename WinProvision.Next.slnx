@@ -50,6 +50,13 @@
     <Project Path="src/Providers/MicrosoftStore/MicrosoftStore.Installer/MicrosoftStore.Installer.csproj" />
     <Project Path="src/Providers/MicrosoftStore/MicrosoftStore.Orchestrator/MicrosoftStore.Orchestrator.csproj" />
   </Folder>
+  <Folder Name="/src/Providers/InstallerPackages/">
+    <Project Path="src/Providers/InstallerPackages/InstallerPackages.Interop/InstallerPackages.Interop.csproj" />
+    <Project Path="src/Providers/InstallerPackages/InstallerPackages.Catalog/InstallerPackages.Catalog.csproj" />
+    <Project Path="src/Providers/InstallerPackages/InstallerPackages.Inventory/InstallerPackages.Inventory.csproj" />
+    <Project Path="src/Providers/InstallerPackages/InstallerPackages.Installer/InstallerPackages.Installer.csproj" />
+    <Project Path="src/Providers/InstallerPackages/InstallerPackages.Orchestrator/InstallerPackages.Orchestrator.csproj" />
+  </Folder>
   <Folder Name="/src/Providers/Chocolatey/">
     <Project Path="src/Providers/Chocolatey/Chocolatey.Interop/Chocolatey.Interop.csproj" />
     <Project Path="src/Providers/Chocolatey/Chocolatey.Bootstrap/Chocolatey.Bootstrap.csproj" />

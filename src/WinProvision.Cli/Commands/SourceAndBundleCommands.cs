@@ -6,6 +6,7 @@ using WinProvision.Engine.Base.Bundles;
 using WinProvision.Cli.Runtime;
 using static WinProvision.Cli.Commands.CliContext;
 using WinProvision.Orchestration;
+using WinProvision.Providers.InstallerPackages.Catalog;
 using static WinProvision.Cli.Runtime.CliRunner;
 
 namespace WinProvision.Cli.Commands;
@@ -32,6 +33,16 @@ internal sealed class SourceAndBundleCommands(CliContext context)
                 items.Add(new CliItem("source", null, providerId, null, null, null,
                     resolved.IsSuccess ? "disponível" : "indisponível",
                     resolved.IsSuccess ? null : resolved.Message));
+
+                // No Installer packages as fontes são tudo o que ele oferece: pedidas pelo nome, aparecem uma a uma.
+                if (filter == ProviderIds.InstallerPackages && resolved.Value is IPackageSourceProvider feeds)
+                {
+                    var listed = await feeds.GetSourcesAsync(ct);
+                    if (listed.Value is null)
+                        return context.EmitOperation(cli, "source list", providerId, OperationResult.Fail(listed.ErrorCode, listed.Message ?? "falha ao ler as fontes."));
+                    items.AddRange(listed.Value.Select(feed => new CliItem("source", providerId, feed.Name, null, null, null,
+                        feed.IsTrusted ? "aceita sem assinatura" : "exige assinatura", feed.Url)));
+                }
             }
 
             return context.Emit(cli, "source list", ExitCodes.Success, "success", null, items);
@@ -58,7 +69,27 @@ internal sealed class SourceAndBundleCommands(CliContext context)
             "remove" => await targetSources.RemoveSourceAsync(cli.Value("name")!, ct),
             _ => await targetSources.ResetSourcesAsync(ct),
         };
+        if (result.IsSuccess && cli.Has("allow-unsigned") && targetResolved.Value is IPackageSourceTrustProvider trust)
+            result = await trust.SetSourceTrustedAsync(cli.Value("name")!, true, ct);
         return context.EmitOperation(cli, $"source {cli.Subcommand}", targetId, result);
+    }
+
+    /// <summary><c>pkg-index</c>: publica uma pasta de instaladores como fonte https do Installer packages.</summary>
+    public async Task<int> PackageIndexAsync(CliArguments cli, CancellationToken ct)
+    {
+        try
+        {
+            var report = await FeedIndexWriter.WriteAsync(cli.Positional(0)!, ct);
+            var items = report.Packages.Select(p => new CliItem("package", ProviderIds.InstallerPackages, p.Id, p.Name, p.Version, null, "indexado", p.File)).ToList();
+            var skipped = report.Skipped.Select(p => new CliFailure(ProviderIds.InstallerPackages, nameof(OperationErrorCode.CatalogError), $"{p.File}: {p.Reason}")).ToList();
+            var (code, status) = skipped.Count == 0 ? (ExitCodes.Success, "success") : (ExitCodes.Partial, "partial");
+            return context.Emit(cli, "pkg-index", code, status, $"{report.IndexPath}: {items.Count} pacote(s).", items, skipped);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return context.Emit(cli, "pkg-index", ExitCodes.Failure, "failed", null, null,
+                [new CliFailure(ProviderIds.InstallerPackages, nameof(OperationErrorCode.CatalogError), ex.Message)]);
+        }
     }
 
     public async Task<int> ExportAsync(CliArguments cli, CancellationToken ct)

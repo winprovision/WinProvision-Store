@@ -59,7 +59,7 @@ public sealed partial class ManagerHealthRow : ObservableObject
 }
 
 /// <summary>Fonte de pacotes exibida na lista de fontes do gerenciador selecionado.</summary>
-public sealed record SourceRow(string Name, string Url);
+public sealed record SourceRow(string Name, string Url, bool IsTrusted = false);
 
 /// <summary>
 /// Tela Gerenciadores (BLOCO-35): saúde de cada motor (<see cref="IEngineManagement.CheckHealthAsync"/>), reparo
@@ -290,7 +290,7 @@ public sealed partial class ManagersViewModel : ObservableObject
             }
 
             foreach (var source in result.Value)
-                Sources.Add(new SourceRow(source.Name, source.Url ?? string.Empty));
+                Sources.Add(new SourceRow(source.Name, source.Url ?? string.Empty, source.IsTrusted));
 
             StatusMessage = Sources.Count == 0
                 ? Localizer.T("No sources configured.")
@@ -344,6 +344,18 @@ public sealed partial class ManagersViewModel : ObservableObject
         await LoadSourcesAsync();
         if (!result.IsSuccess)
             StatusMessage = result.Message ?? Localizer.T("Could not remove the source.");
+    }
+
+    public async Task SetSourceTrustedAsync(SourceRow source, bool trusted)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (SelectedManager is not { } row)
+            return;
+
+        var result = await _engines.SetSourceTrustedAsync(row.ProviderId, source.Name, trusted);
+        await LoadSourcesAsync();
+        if (!result.IsSuccess)
+            StatusMessage = result.Message ?? Localizer.T("Could not change the source.");
     }
 
     private Task RepairRowAsync(ManagerHealthRow row) => RepairAsync(row, CancellationToken.None);

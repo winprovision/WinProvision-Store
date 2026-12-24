@@ -62,6 +62,11 @@
     <ProjectReference Include="..\Providers\Chocolatey\Chocolatey.Inventory\Chocolatey.Inventory.csproj" />
     <ProjectReference Include="..\Providers\Chocolatey\Chocolatey.Installer\Chocolatey.Installer.csproj" />
     <ProjectReference Include="..\Providers\Chocolatey\Chocolatey.Orchestrator\Chocolatey.Orchestrator.csproj" />
+    <ProjectReference Include="..\Providers\InstallerPackages\InstallerPackages.Interop\InstallerPackages.Interop.csproj" />
+    <ProjectReference Include="..\Providers\InstallerPackages\InstallerPackages.Catalog\InstallerPackages.Catalog.csproj" />
+    <ProjectReference Include="..\Providers\InstallerPackages\InstallerPackages.Inventory\InstallerPackages.Inventory.csproj" />
+    <ProjectReference Include="..\Providers\InstallerPackages\InstallerPackages.Installer\InstallerPackages.Installer.csproj" />
+    <ProjectReference Include="..\Providers\InstallerPackages\InstallerPackages.Orchestrator\InstallerPackages.Orchestrator.csproj" />
     <ProjectReference Include="..\Providers\WinProvisionCatalog\WinProvisionCatalog.Catalog\WinProvisionCatalog.Catalog.csproj" />
     <ProjectReference Include="..\Providers\WinProvisionCatalog\WinProvisionCatalog.Installer\WinProvisionCatalog.Installer.csproj" />
     <ProjectReference Include="..\Providers\WinProvisionCatalog\WinProvisionCatalog.Orchestrator\WinProvisionCatalog.Orchestrator.csproj" />

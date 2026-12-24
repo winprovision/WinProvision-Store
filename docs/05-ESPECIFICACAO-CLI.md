@@ -19,8 +19,10 @@ winprovision uninstall <id> [--source <src>] [--scope user|machine] [--silent] [
 
 ### Fontes, Exportação e Bundles (Compatível com `winget` e `UniGetUI`)
 ```text
-winprovision source list [--provider winget|choco] [--json]
+winprovision source list [--provider winget|choco|winps|pwsh|installer] [--json]
 winprovision source add --name <nome> --url <url> [--provider winget|choco]
+winprovision source add --provider installer --name <nome> --url <pasta|https://...> [--allow-unsigned]
+winprovision pkg-index <pasta> [--json]   # index.json para publicar a pasta por https; ver 45-INSTALLER-PACKAGES.md
 winprovision source remove --name <nome> [--provider winget|choco]
 winprovision source reset [--provider winget] [--force]
 winprovision export <caminho.json|.ubundle> [--source <src>] [--include-versions]

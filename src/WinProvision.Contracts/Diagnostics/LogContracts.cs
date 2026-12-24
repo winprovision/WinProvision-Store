@@ -29,10 +29,11 @@ public static class LogSources
     public const string Chocolatey = "chocolatey";
     public const string WindowsPowerShell = "winps";
     public const string PowerShell7 = "pwsh";
+    public const string InstallerPackages = "installer";
     public const string Download = "download";
 
     public static IReadOnlyList<string> Known { get; } =
-        [App, Interactive, SetupComplete, FirstLogon, Scheduler, WinGet, MicrosoftStore, Chocolatey, WindowsPowerShell, PowerShell7, Download];
+        [App, Interactive, SetupComplete, FirstLogon, Scheduler, WinGet, MicrosoftStore, Chocolatey, WindowsPowerShell, PowerShell7, InstallerPackages, Download];
 }
 
 /// <summary>

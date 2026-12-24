@@ -19,6 +19,7 @@ public static class PackageDeduplication
         ProviderIds.Chocolatey,
         ProviderIds.PowerShell7,
         ProviderIds.WindowsPowerShell,
+        ProviderIds.InstallerPackages,
     ];
 
     public static int GetProviderRank(string providerId)

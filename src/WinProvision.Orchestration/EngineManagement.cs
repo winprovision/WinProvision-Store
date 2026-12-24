@@ -31,6 +31,10 @@ public interface IEngineManagement
     Task<OperationResult> AddSourceAsync(string providerId, string name, string url, CancellationToken cancellationToken = default);
 
     Task<OperationResult> RemoveSourceAsync(string providerId, string name, CancellationToken cancellationToken = default);
+
+    /// <summary>Se a fonte pode publicar instaladores sem assinatura válida; só provedores com a capacidade aceitam.</summary>
+    Task<OperationResult> SetSourceTrustedAsync(string providerId, string name, bool trusted, CancellationToken cancellationToken = default) =>
+        Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, $"Provedor '{providerId}' não tem essa opção."));
 }
 
 public sealed class EngineManagement(
@@ -63,6 +67,7 @@ public sealed class EngineManagement(
             ProviderIds.Chocolatey => chocolatey.Value.ProvisionAsync(progress, cancellationToken),
             ProviderIds.WindowsPowerShell => windowsPowerShell.Value.ProvisionAsync(progress, cancellationToken),
             ProviderIds.PowerShell7 => powerShell7.Value.ProvisionAsync(progress, cancellationToken),
+            ProviderIds.InstallerPackages => CheckOnlyAsync(providerId, cancellationToken),
             _ => Task.FromResult(OperationResult.Fail(
                 OperationErrorCode.ProviderUnavailable,
                 $"Provedor '{providerId}' não possui reparo.")),
@@ -101,6 +106,20 @@ public sealed class EngineManagement(
         _registry.Resolve(providerId).Value is IPackageSourceProvider sources
             ? sources.RemoveSourceAsync(name, cancellationToken)
             : NoSources(providerId);
+
+    public Task<OperationResult> SetSourceTrustedAsync(string providerId, string name, bool trusted, CancellationToken cancellationToken = default) =>
+        _registry.Resolve(providerId).Value is IPackageSourceTrustProvider sources
+            ? sources.SetSourceTrustedAsync(name, trusted, cancellationToken)
+            : Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, $"Provedor '{providerId}' não tem essa opção."));
+
+    // Usa o Windows Installer do sistema: não há o que baixar, só conferir.
+    private async Task<OperationResult> CheckOnlyAsync(string providerId, CancellationToken cancellationToken)
+    {
+        var health = await CheckHealthAsync(providerId, cancellationToken).ConfigureAwait(false);
+        return health.Value
+            ? OperationResult.Ok()
+            : OperationResult.Fail(OperationErrorCode.ProviderUnavailable, health.Message ?? "O Windows Installer (msiexec.exe) não foi encontrado.");
+    }
 
     private static Task<OperationResult> NoSources(string providerId) =>
         Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, $"Provedor '{providerId}' não gerencia fontes."));

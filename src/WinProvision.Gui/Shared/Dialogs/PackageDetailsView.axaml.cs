@@ -477,7 +477,7 @@ public partial class PackageDetailsView : UserControl
         AddRow(text, provider == "chocolatey" ? Localizer.T("Installer SHA512") : Localizer.T("Installer SHA256"), Pending(details?.InstallerSha256));
 
         text.StartLine();
-        if (_actions.DownloadInstaller is not null && provider == "winget" && details?.InstallerUrl is not null)
+        if (_actions.DownloadInstaller is not null && provider is "winget" or "installer" && details?.InstallerUrl is not null)
         {
             text.AddLink(Localizer.T("Download installer"), null, () => _ = DownloadInstallerAsync(), LinkBrush, FontWeight.SemiBold);
             if (_vm.InstallerSize is { } size)

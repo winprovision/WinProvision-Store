@@ -10,7 +10,7 @@ namespace WinProvision.Platform.Settings;
 /// </summary>
 public static class SettingCatalog
 {
-    private static readonly string[] Sources = ["winget", "msstore", "choco", "winps", "pwsh"];
+    private static readonly string[] Sources = ["winget", "msstore", "choco", "winps", "pwsh", "installer"];
     private static readonly string[] Scopes = ["default", "user", "machine"];
     private static readonly string[] MinimumAges = ["none", "1", "3", "7", "14", "30", "custom"];
     private static readonly string[] NotificationLevels = ["all", "errors"];
@@ -20,7 +20,7 @@ public static class SettingCatalog
 
     private static readonly SettingDefinition[] Definitions =
     [
-        Choice("packages.defaultSource", "Fonte padrão de install/upgrade: winget, msstore, choco, winps ou pwsh.",
+        Choice("packages.defaultSource", "Fonte padrão de install/upgrade: winget, msstore, choco, winps, pwsh ou installer.",
             s => s.Packages.DefaultSource, Sources,
             (s, v) => s with { Packages = s.Packages with { DefaultSource = v } }),
         Choice("packages.defaultScope", "Escopo padrão: default, user ou machine.",

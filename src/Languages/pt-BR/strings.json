@@ -4620,5 +4620,10 @@
   "{0} is enabled but could not be found on this computer.": "{0} está ativado, mas não foi encontrado neste computador.",
   "Lets other programs of your user; such as winprovision app status; read the app state and updates while it is open.": "Deixa outros programas do seu usuário, como winprovision app status, lerem o estado e as atualizações deste aplicativo enquanto ele está aberto.",
   "The link is invalid or is not supported by this version.": "O link é inválido ou não é aceito por esta versão.",
-  "{0} is disabled or unavailable. Enable it in Managers to open this package.": "{0} está desativado ou indisponível. Ative-o em Gerenciadores para abrir este pacote."
+  "{0} is disabled or unavailable. Enable it in Managers to open this package.": "{0} está desativado ou indisponível. Ative-o em Gerenciadores para abrir este pacote.",
+  "Allow unsigned installers": "Permitir instaladores sem assinatura",
+  "Only for sources you control: Windows cannot tell who made an unsigned installer.": "Só para fontes que você controla: o Windows não sabe quem fez um instalador sem assinatura.",
+  "Folder with .exe and .msi files, or the https address of a feed": "Pasta com arquivos .exe e .msi, ou o endereço https de um feed",
+  "Your own .exe and .msi installers, published in a folder or on an https server. Add a source to see its packages.": "Seus próprios instaladores .exe e .msi, publicados numa pasta ou num servidor https. Adicione uma fonte para ver os pacotes.",
+  "Could not change the source.": "Não foi possível alterar a fonte."
 }

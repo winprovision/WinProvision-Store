@@ -3,7 +3,7 @@ using WinProvision.Orchestration;
 
 namespace WinProvision.Gui.Shared.Models;
 
-/// <summary>Ordem única de exibição: WinGet, Microsoft Store, PowerShell 5.x, PowerShell 7.x e Chocolatey; os demais vêm depois, em ordem alfabética.</summary>
+/// <summary>Ordem única de exibição: WinGet, Microsoft Store, PowerShell 5.x, PowerShell 7.x, Chocolatey e Installer packages; os demais vêm depois, em ordem alfabética.</summary>
 public sealed class ProviderOrder : IComparer<string>
 {
     public static readonly ProviderOrder Instance = new();
@@ -15,7 +15,8 @@ public sealed class ProviderOrder : IComparer<string>
         ProviderIds.WindowsPowerShell => 2,
         ProviderIds.PowerShell7 => 3,
         ProviderIds.Chocolatey => 4,
-        _ => 5,
+        ProviderIds.InstallerPackages => 5,
+        _ => 6,
     };
 
     public int Compare(string? x, string? y)

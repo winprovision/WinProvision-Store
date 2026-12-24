@@ -48,6 +48,10 @@ using WinProvision.Providers.Chocolatey.Interop;
 using WinProvision.Providers.Chocolatey.Inventory;
 using WinProvision.Providers.Chocolatey.Installer;
 using WinProvision.Providers.Chocolatey.Orchestrator;
+using WinProvision.Providers.InstallerPackages.Catalog;
+using WinProvision.Providers.InstallerPackages.Installer;
+using WinProvision.Providers.InstallerPackages.Inventory;
+using WinProvision.Providers.InstallerPackages.Orchestrator;
 using WinProvision.Providers.MicrosoftStore.Bootstrap;
 using WinProvision.Providers.MicrosoftStore.Catalog;
 using WinProvision.Providers.MicrosoftStore.Installer;
@@ -232,12 +236,21 @@ public static class GuiComposition
             new PowerShell7Inventory(pwshHost, gallery),
             new PowerShell7Installer(pwshHost, elevation)));
 
+        // Installer packages: feeds cadastrados pelo usuário, os mesmos na interface e na CLI.
+        var installerData = Path.Combine(userData, "installer-packages");
+        var installerPackages = new Lazy<InstallerPackagesOrchestrator>(() => new InstallerPackagesOrchestrator(
+            new FeedSourceStore(Path.Combine(installerData, "sources.json")),
+            new FeedReader(new HttpClient { Timeout = Timeout.InfiniteTimeSpan }, Path.Combine(installerData, "cache")),
+            new InstalledFeedPackages(new InstallReceipts(Path.Combine(installerData, "receipts.json"))),
+            new FeedPackageInstaller(logHub.Manager(LogSources.InstallerPackages, processRunner), elevation, downloads)));
+
         var registry = new ProviderRegistry();
         registry.Register(ProviderIds.WinGet, () => winGet.Value);
         registry.Register(ProviderIds.MicrosoftStore, () => store.Value);
         registry.Register(ProviderIds.Chocolatey, () => chocolatey.Value);
         registry.Register(ProviderIds.WindowsPowerShell, () => windowsPowerShell.Value);
         registry.Register(ProviderIds.PowerShell7, () => powerShell7.Value);
+        registry.Register(ProviderIds.InstallerPackages, () => installerPackages.Value);
 
         var packages = new MultiProviderOrchestrator(
             registry, new OperationHistory(filePath: Path.Combine(userData, "operation-history.json")));

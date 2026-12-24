@@ -4,7 +4,7 @@ Este diretório reúne as especificações de arquitetura, CLI, plataforma, inte
 
 > **Nota sobre prefixos repetidos:** os prefixos numéricos `12`, `13` e `35` se repetem em mais de um arquivo por razões históricas (frentes paralelas de especificação). Todos os arquivos foram mantidos com seus nomes originais para preservar o histórico do repositório e referências existentes; em caso de prefixo repetido, a listagem abaixo segue a ordem alfabética do nome do arquivo.
 
-Total de documentos indexados: **44** (excluindo este `README.md`).
+Total de documentos indexados: **45** (excluindo este `README.md`).
 
 | Arquivo | Título |
 | --- | --- |
@@ -56,3 +56,4 @@ Total de documentos indexados: **44** (excluindo este `README.md`).
 | [42-PLANO-CATALOGO-R2-V3.md](42-PLANO-CATALOGO-R2-V3.md) | Catálogo próprio no R2 (v3): decisões, formato e segurança |
 | [43-BLOCOS-CATALOGO-R2-V3.md](43-BLOCOS-CATALOGO-R2-V3.md) | BLOCOS 404–414 — Pipeline Rust, leitura e instalação pelo catálogo (planejado) |
 | [44-PENDENCIAS-CATALOGO-V3.md](44-PENDENCIAS-CATALOGO-V3.md) | Pendências, decisões técnicas e roteiro de VM do catálogo v3 |
+| [45-INSTALLER-PACKAGES.md](45-INSTALLER-PACKAGES.md) | Installer packages: fontes próprias de `.exe` e `.msi`, manifesto, índice e segurança (BLOCO-429) |

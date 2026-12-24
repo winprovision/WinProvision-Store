@@ -55,7 +55,7 @@ public static class CliParser
     {
         "exact", "versions", "json", "all", "include-unknown", "include-suppressed", "silent", "interactive", "force",
         "include-versions", "ignore-unavailable", "ignore-versions", "continue-on-error", "background",
-        "check", "apply", "remove-msi", "no-updates",
+        "check", "apply", "remove-msi", "no-updates", "allow-unsigned",
         "dry-run", "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend", "bypass-win11", "ask-disk",
     };
 
@@ -68,7 +68,8 @@ public static class CliParser
         ["install"] = ["source", "version", "scope", "silent", "interactive", "override", "force", "json"],
         ["upgrade"] = ["source", "all", "include-unknown", "silent", "json"],
         ["uninstall"] = ["source", "scope", "silent", "leftovers", "json"],
-        ["source"] = ["provider", "name", "url", "force", "json"],
+        ["source"] = ["provider", "name", "url", "allow-unsigned", "force", "json"],
+        ["pkg-index"] = ["json"],
         ["export"] = ["source", "include-versions"],
         ["import"] = ["ignore-unavailable", "ignore-versions"],
         ["doctor"] = ["json"],
@@ -94,8 +95,8 @@ public static class CliParser
 
     private static readonly string[] LogLevelValues = ["debug", "info", "warning", "error"];
     private static readonly string[] LogActions = ["list", "tail", "clear", "export"];
-    private static readonly string[] SourceValues = ["winget", "msstore", "choco", "winps", "pwsh", "all"];
-    private static readonly string[] SourceManagementValues = ["winget", "choco", "winps", "pwsh"];
+    private static readonly string[] SourceValues = ["winget", "msstore", "choco", "winps", "pwsh", "installer", "all"];
+    private static readonly string[] SourceManagementValues = ["winget", "choco", "winps", "pwsh", "installer"];
     private static readonly string[] ScopeValues = ["user", "machine"];
     private static readonly string[] PhaseValues = ["setup-complete", "first-logon", "interactive"];
     private static readonly string[] BootstrapTargets = ["all", "winget", "msstore", "choco", "winps", "pwsh", "tools"];
@@ -260,6 +261,9 @@ public static class CliParser
 
             if (subcommand == "add" && !options.ContainsKey("url"))
                 throw new CliUsageException("'source add' exige --url.");
+
+            if (options.ContainsKey("allow-unsigned") && (subcommand != "add" || options.GetValueOrDefault("provider") != "installer"))
+                throw new CliUsageException("--allow-unsigned só vale em 'source add --provider installer'.");
         }
 
         if (verb == "app")
@@ -737,7 +741,10 @@ public static class CliParser
                     throw new CliUsageException("'upgrade' exige <id> ou --all.");
 
                 if (rest.Count == 1 && options.TryGetValue("source", out var source) && source == "all")
-                    throw new CliUsageException("'upgrade <id>' exige uma fonte específica: winget, msstore, choco, winps ou pwsh.");
+                    throw new CliUsageException("'upgrade <id>' exige uma fonte específica: winget, msstore, choco, winps, pwsh ou installer.");
+                break;
+            case "pkg-index":
+                Exactly(verb, rest, 1, "<pasta>");
                 break;
             case "config":
             case "logs":

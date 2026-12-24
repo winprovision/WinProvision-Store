@@ -327,7 +327,7 @@ public partial class ManagersView : UserControl
     /// <summary>Caminho personalizado do executável; só aparece quando a permissão dos Direitos de administrador está ligada.</summary>
     private void AddCustomPathCard(ManagersViewModel model, ManagerHealthRow row, string name)
     {
-        if (row.ProviderId == ProviderIds.MicrosoftStore)
+        if (row.ProviderId is ProviderIds.MicrosoftStore or ProviderIds.InstallerPackages)
             return;
 
         var note = new TextBlock { TextWrapping = TextWrapping.Wrap, Opacity = 0.85, IsVisible = false };
@@ -469,7 +469,7 @@ public partial class ManagersView : UserControl
             ItemsSource = model.Sources,
             ItemTemplate = new FuncDataTemplate<SourceRow>((source, _) =>
             {
-                var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("160,*,Auto"), MinHeight = 32 };
+                var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("160,*,Auto,Auto"), MinHeight = 32 };
                 if (source is null)
                     return grid;
 
@@ -479,7 +479,16 @@ public partial class ManagersView : UserControl
                 var address = new SelectableTextBlock { Text = source.Url, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
                 Grid.SetColumn(address, 1);
                 grid.Children.Add(address);
-                Grid.SetColumn(delete, 2);
+                if (id == ProviderIds.InstallerPackages)
+                {
+                    var unsigned = new CheckBox { Content = Localizer.T("Allow unsigned installers"), IsChecked = source.IsTrusted, Margin = new Thickness(8, 0) };
+                    ToolTip.SetTip(unsigned, Localizer.T("Only for sources you control: Windows cannot tell who made an unsigned installer."));
+                    unsigned.IsCheckedChanged += async (_, _) => await model.SetSourceTrustedAsync(source, unsigned.IsChecked == true);
+                    Grid.SetColumn(unsigned, 2);
+                    grid.Children.Add(unsigned);
+                }
+
+                Grid.SetColumn(delete, 3);
                 grid.Children.Add(delete);
                 return grid;
             }),
@@ -487,15 +496,17 @@ public partial class ManagersView : UserControl
 
         (string Name, string Url)[] known = id == ProviderIds.WinGet
             ? [("winget", "https://cdn.winget.microsoft.com/cache"), ("msstore", "https://storeedgefd.dsp.mp.microsoft.com/v9.0")]
+            : id == ProviderIds.InstallerPackages ? []
             : id == ProviderIds.Chocolatey ? [("chocolatey", "https://community.chocolatey.org/api/v2/")]
             : [("PoshTestGallery", "https://www.poshtestgallery.com/api/v2")];
         var sourceName = new TextBox { PlaceholderText = Localizer.T("Source name") };
-        var sourceUrl = new TextBox { PlaceholderText = Localizer.T("Source URL") };
+        var sourceUrl = new TextBox { PlaceholderText = Localizer.T(id == ProviderIds.InstallerPackages ? "Folder with .exe and .msi files, or the https address of a feed" : "Source URL") };
         var choice = new ComboBox
         {
             ItemsSource = new[] { "Outra" }.Concat(known.Select(k => k.Name)).ToList(),
             SelectedIndex = 0,
             HorizontalAlignment = HorizontalAlignment.Stretch,
+            IsVisible = known.Length > 0,
         };
         choice.SelectionChanged += (_, _) =>
         {
@@ -596,6 +607,7 @@ public partial class ManagersView : UserControl
         ProviderIds.Chocolatey => Localizer.T("The classic package manager for Windows."),
         ProviderIds.WindowsPowerShell => Localizer.T("Modules and scripts from the PowerShell Gallery for Windows PowerShell 5.x."),
         ProviderIds.PowerShell7 => Localizer.T("Modules and scripts from the PowerShell Gallery for PowerShell 7.x."),
+        ProviderIds.InstallerPackages => Localizer.T("Your own .exe and .msi installers, published in a folder or on an https server. Add a source to see its packages."),
         _ => id,
     };
 }

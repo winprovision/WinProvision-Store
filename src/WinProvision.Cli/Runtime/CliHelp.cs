@@ -49,7 +49,7 @@ public static class CliHelp
         winprovision — gerenciador de pacotes e provisionamento (winget / store.exe / Chocolatey)
 
         Pacotes:
-          winprovision search <consulta> [--source winget|msstore|choco|winps|pwsh|all] [--exact] [--limit <n>] [--json]
+          winprovision search <consulta> [--source winget|msstore|choco|winps|pwsh|installer|all] [--exact] [--limit <n>] [--json]
           winprovision show <id> [--source <src>] [--versions] [--json]
           winprovision list [--source <src>] [--query <filtro>] [--json]          (alias: installed)
           winprovision updates [--source <src>] [--include-suppressed] [--json]
@@ -60,10 +60,12 @@ public static class CliHelp
                                   [--leftovers list|remove] [--json]
 
         Fontes e bundles:
-          winprovision source list [--provider winget|choco|winps|pwsh] [--json]
-          winprovision source add --name <nome> --url <url> [--provider winget|choco|winps|pwsh]
-          winprovision source remove --name <nome> [--provider winget|choco|winps|pwsh]
-          winprovision source reset [--provider winget|choco|winps|pwsh] [--force]
+          winprovision source list [--provider winget|choco|winps|pwsh|installer] [--json]
+          winprovision source add --name <nome> --url <url> [--provider winget|choco|winps|pwsh|installer]
+          winprovision source remove --name <nome> [--provider winget|choco|winps|pwsh|installer]
+          winprovision source reset [--provider winget|choco|winps|pwsh|installer] [--force]
+          winprovision source add --provider installer --name <nome> --url <pasta|https://...> [--allow-unsigned]
+          winprovision pkg-index <pasta> [--json]   (gera o index.json para publicar a pasta por https)
           winprovision export <caminho.json|.ubundle> [--source <src>] [--include-versions]
           winprovision import <caminho.json|.ubundle> [--ignore-unavailable] [--ignore-versions]
 
@@ -130,7 +132,7 @@ public static class CliHelp
           winprovision health [--check] [--json]
           winprovision app status|updates|show [--json]        (aplicativo aberto; exige a API em segundo plano ligada)
           winprovision logs list [--json]
-          winprovision logs tail [--source app|interactive|setup-complete|first-logon|scheduler|winget|msstore|chocolatey|winps|pwsh|download] [--level debug|info|warning|error] [--lines <n>] [--json]
+          winprovision logs tail [--source app|interactive|setup-complete|first-logon|scheduler|winget|msstore|chocolatey|winps|pwsh|installer|download] [--level debug|info|warning|error] [--lines <n>] [--json]
           winprovision logs clear [--source <log>]
           winprovision logs export <caminho.zip> [--json]
           winprovision bootstrap [all|winget|msstore|choco|winps|pwsh|tools] [--force]

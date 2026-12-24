@@ -1,0 +1,439 @@
+using System.ComponentModel;
+using System.Net;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
+using WinProvision.Contracts.Download;
+using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Packages;
+using WinProvision.Core.Elevation;
+using WinProvision.Core.Process;
+using WinProvision.Core.Tools;
+using WinProvision.Providers.InstallerPackages.Catalog;
+using WinProvision.Providers.InstallerPackages.Installer;
+using WinProvision.Providers.InstallerPackages.Interop;
+using WinProvision.Providers.InstallerPackages.Inventory;
+using WinProvision.Providers.InstallerPackages.Orchestrator;
+using Xunit;
+
+namespace WinProvision.Providers.Tests;
+
+public sealed class InstallerPackagesTests : IDisposable
+{
+    private const string UpgradeCode = "{11111111-2222-3333-4444-555555555555}";
+    private const string ProductCode = "{AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE}";
+    private static readonly string SystemExe = Path.Combine(Environment.SystemDirectory, "where.exe");
+
+    private readonly string _root = Directory.CreateTempSubdirectory("wp-installer-tests-").FullName;
+    private readonly string _feed;
+    private readonly List<ArpEntry> _entries = [];
+    private readonly FakeProcessRunner _runner;
+    private readonly Elevation _elevation = new();
+    private readonly StubHttp _http = new();
+    private readonly FeedSourceStore _sources;
+    private Func<ProcessRunOptions, int> _onRun = _ => 0;
+    private bool _signed = true;
+
+    public InstallerPackagesTests()
+    {
+        _feed = Directory.CreateDirectory(Path.Combine(_root, "feed")).FullName;
+        _runner = new FakeProcessRunner(options => new ProcessRunResult(_onRun(options), "", "", false));
+        _sources = new FeedSourceStore(Path.Combine(_root, "data", "sources.json"));
+    }
+
+    public void Dispose()
+    {
+        _http.Dispose();
+        Directory.Delete(_root, recursive: true);
+    }
+
+    private InstallerPackagesOrchestrator Create() => new(
+        _sources,
+        new FeedReader(new HttpClient(_http, disposeHandler: false), Path.Combine(_root, "data", "cache")),
+        new InstalledFeedPackages(new InstallReceipts(Path.Combine(_root, "data", "receipts.json")), () => _entries),
+        new FeedPackageInstaller(_runner, _elevation, _http, _ => _signed, _ => Task.CompletedTask, (_, _) => Task.CompletedTask),
+        Architecture.X64);
+
+    private static ArpEntry Entry(string key, string name, string version, bool perMachine = true, bool msi = false, string? uninstall = null, string? quiet = null) =>
+        new(key, perMachine, name, version, null, uninstall, quiet, msi, false, []);
+
+    private static PackageIdentity Package(string id) => new(InstallerPackagesOrchestrator.Id, id);
+
+    /// <summary>Um .exe de verdade com o manifesto dado.</summary>
+    private string Exe(string name, string manifest)
+    {
+        var path = Path.Combine(_feed, name + ".exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.Copy(SystemExe, path, overwrite: true);
+        File.WriteAllText(Path.ChangeExtension(path, ".json"), manifest);
+        return path;
+    }
+
+    [Fact]
+    public void SourcesAreValidatedAndKept()
+    {
+        Assert.True(_sources.Add("Empresa", _feed).IsSuccess);
+        Assert.False(_sources.Add("empresa", "https://exemplo.test/feed").IsSuccess);
+        Assert.False(_sources.Add("Outra", "http://exemplo.test/feed").IsSuccess);
+        Assert.False(_sources.Add("Outra", @"pasta\relativa").IsSuccess);
+        Assert.False(_sources.Add("-x", _feed).IsSuccess);
+        Assert.True(_sources.Add("Web", "https://exemplo.test/feed").IsSuccess);
+        Assert.True(_sources.SetAllowUnsigned("web", true).IsSuccess);
+
+        var reloaded = new FeedSourceStore(Path.Combine(_root, "data", "sources.json")).Load();
+        Assert.Equal([("Empresa", false), ("Web", true)], reloaded.Select(f => (f.Name, f.AllowUnsigned)));
+        Assert.True(_sources.Remove("Empresa").IsSuccess);
+        Assert.False(_sources.Remove("Empresa").IsSuccess);
+    }
+
+    [Fact]
+    public void ACorruptSourceFileIsNeverOverwritten()
+    {
+        var path = Path.Combine(_root, "data", "sources.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "{quebrado");
+
+        Assert.False(_sources.Add("Empresa", _feed).IsSuccess);
+        Assert.Equal("{quebrado", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public async Task WithoutSourcesNothingIsListed()
+    {
+        var provider = Create();
+        Assert.Empty((await provider.SearchAsync("")).Value!);
+        Assert.Empty((await provider.GetInstalledAsync()).Value!);
+        Assert.True((await provider.CheckHealthAsync()).Value);
+    }
+
+    [Fact]
+    public async Task AFolderIsReadWithoutAnIndex()
+    {
+        Exe("ferramenta-1.0", """{ "id": "Empresa.Ferramenta", "name": "Ferramenta", "version": "1.0", "installer": "nsis" }""");
+        Exe("sub/ferramenta-2.0", """{ "id": "Empresa.Ferramenta", "name": "Ferramenta", "version": "2.0", "installer": "nsis" }""");
+        Exe("arm", """{ "id": "Empresa.Arm", "version": "1.0", "installer": "nsis", "architectures": ["arm64"] }""");
+        Exe("uninstall", """{ "id": "Empresa.Uninst", "version": "1.0", "installer": "nsis" }""");
+        File.WriteAllText(Path.Combine(_feed, "quebrado.exe"), "não é um executável");
+        _sources.Add("Empresa", _feed);
+        var provider = Create();
+
+        var found = Assert.Single((await provider.SearchAsync("ferra")).Value!);
+        Assert.Equal(("Empresa.Ferramenta", "2.0", "Empresa"), (found.Identity.PackageId, found.Version, found.Identity.Source));
+        Assert.Single((await provider.SearchAsync("")).Value!);
+        Assert.Equal(["2.0", "1.0"], (await provider.ListVersionsAsync(Package("empresa.ferramenta"))).Value!);
+    }
+
+    [Fact]
+    public async Task ASilentInstallRunsTheCopyAndRemembersTheFeedVersion()
+    {
+        Exe("app", """{ "id": "App", "name": "App", "version": "2.0", "installer": "nsis", "uninstallKey": "AppKey" }""");
+        _sources.Add("Empresa", _feed);
+        var provider = Create();
+        string? ran = null;
+        _onRun = options =>
+        {
+            ran = options.FileName;
+            Assert.Equal(["/S", "/D=C:\\Meu App"], options.Arguments);
+            // O arquivo executado não pode ser trocado depois da conferência.
+            Assert.Throws<IOException>(() => File.WriteAllText(options.FileName, "outro"));
+            _entries.Add(Entry("AppKey", "App", "2.0.0.777", perMachine: false));
+            return 0;
+        };
+
+        var result = await provider.InstallAsync(new InstallRequest(Package("App"), CustomArguments: "\"/D=C:\\Meu App\""));
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.False(File.Exists(ran));
+        Assert.Empty(_elevation.Calls);
+        Assert.Equal("2.0", Assert.Single((await provider.GetInstalledAsync()).Value!).InstalledVersion);
+        Assert.Empty((await provider.GetUpgradesAsync()).Value!);
+
+        // Repetir não reinstala; uma versão nova no feed vira atualização.
+        Assert.True((await provider.InstallAsync(new InstallRequest(Package("App")))).IsSuccess);
+        Assert.Single(_runner.Calls);
+        Exe("app-novo", """{ "id": "App", "name": "App", "version": "3.0", "installer": "nsis", "uninstallKey": "AppKey" }""");
+        Assert.Equal("3.0", Assert.Single((await Create().GetUpgradesAsync()).Value!).AvailableVersion);
+    }
+
+    [Fact]
+    public async Task AnUnsignedInstallerNeedsTheSourceToAllowIt()
+    {
+        Exe("app", """{ "id": "App", "version": "1.0", "installer": "inno" }""");
+        _sources.Add("Empresa", _feed);
+        _signed = false;
+        var provider = Create();
+
+        Assert.False((await provider.InstallAsync(new InstallRequest(Package("App")))).IsSuccess);
+        Assert.Empty(_runner.Calls);
+
+        Assert.True((await provider.SetSourceTrustedAsync("Empresa", true)).IsSuccess);
+        Assert.True((await provider.InstallAsync(new InstallRequest(Package("App")))).IsSuccess);
+        Assert.Contains("/VERYSILENT", Assert.Single(_runner.Calls).Arguments);
+    }
+
+    [Fact]
+    public async Task AnInstallerThatAsksForAdministratorIsRetriedElevated()
+    {
+        Exe("app", """{ "id": "App", "version": "1.0", "installer": "nsis" }""");
+        _sources.Add("Empresa", _feed);
+        _onRun = options => options.FileName == Elevation.Tool ? 3010 : throw new Win32Exception(740);
+
+        var result = await Create().InstallAsync(new InstallRequest(Package("App")));
+
+        Assert.Equal(OperationStatus.NeedsReboot, result.Status);
+        Assert.Single(_elevation.Calls);
+    }
+
+    [Theory]
+    [InlineData(1602, OperationStatus.Cancelled)]
+    [InlineData(5, OperationStatus.Failed)]
+    public async Task ExitCodesAreInterpreted(int code, OperationStatus expected)
+    {
+        Exe("app", """{ "id": "App", "version": "1.0", "installer": "nsis" }""");
+        _sources.Add("Empresa", _feed);
+        _onRun = _ => code;
+        Assert.Equal(expected, (await Create().InstallAsync(new InstallRequest(Package("App")))).Status);
+    }
+
+    [Fact]
+    public async Task AnMsiDescribesItselfAndInstallsElevatedForTheMachine()
+    {
+        Msi.Write(Path.Combine(_feed, "app.msi"), new()
+        {
+            ["ProductCode"] = ProductCode, ["UpgradeCode"] = UpgradeCode, ["ProductName"] = "Exemplo 3.1 (x64)",
+            ["ProductVersion"] = "3.1.0", ["Manufacturer"] = "Empresa", ["ALLUSERS"] = "1",
+        });
+        _sources.Add("Empresa", _feed);
+        var provider = Create();
+
+        var details = (await provider.GetDetailsAsync(Package(UpgradeCode))).Value!;
+        Assert.Equal(("Exemplo", "3.1.0", "Empresa"), (details.Name, details.Version, details.Publisher));
+
+        // Ocupado uma vez, o Windows Installer é tentado de novo.
+        var attempts = 0;
+        _onRun = _ => attempts++ == 0 ? 1618 : 0;
+        Assert.True((await provider.InstallAsync(new InstallRequest(Package(UpgradeCode)))).IsSuccess);
+        Assert.Equal(2, attempts);
+        var (file, arguments) = _elevation.Calls[0];
+        Assert.Equal(FeedPackageInstaller.MsiExecPath, file);
+        Assert.Equal("/i", arguments[0]);
+        Assert.Equal(["/qn", "/norestart", "/l*v"], arguments.Skip(2).Take(3));
+    }
+
+    [Fact]
+    public void AnMsiWithFilesOutsideItIsRefused()
+    {
+        var path = Path.Combine(_feed, "externo.msi");
+        Msi.Write(path, new() { ["ProductCode"] = ProductCode, ["ProductVersion"] = "1.0" },
+            "CREATE TABLE `Media` (`DiskId` SHORT NOT NULL, `LastSequence` LONG NOT NULL, `Cabinet` CHAR(255) PRIMARY KEY `DiskId`)",
+            "INSERT INTO `Media` (`DiskId`, `LastSequence`, `Cabinet`) VALUES (1, 1, 'dados.cab')");
+        Assert.Contains("dados.cab", Assert.Throws<InvalidDataException>(() => InstallerFile.Read(path)).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UninstallSucceedsOnlyWhenTheEntryIsGone()
+    {
+        Exe("app", """{ "id": "App", "version": "1.0", "installer": "nsis", "uninstallKey": "AppKey" }""");
+        _sources.Add("Empresa", _feed);
+        _entries.Add(Entry("AppKey", "App", "1.0", perMachine: false, uninstall: $"\"{SystemExe}\" /keep"));
+        var provider = Create();
+
+        Assert.False((await provider.UninstallAsync(new UninstallRequest(Package("App")))).IsSuccess);
+        Assert.Equal(["/keep", "/S"], Assert.Single(_runner.Calls).Arguments);
+
+        _onRun = _ => { _entries.Clear(); return 0; };
+        Assert.True((await provider.UninstallAsync(new UninstallRequest(Package("App")))).IsSuccess);
+        Assert.Equal(OperationErrorCode.PackageNotFound, (await provider.UninstallAsync(new UninstallRequest(Package("App")))).ErrorCode);
+    }
+
+    [Fact]
+    public void UninstallPlansFollowTheTechnology()
+    {
+        var request = new UninstallRequest(Package("x"));
+        var msi = FeedPackageInstaller.PlanUninstall(new InstallerDetails(InstallerKind.Msi), Entry(ProductCode, "X", "1", msi: true), request)!;
+        Assert.Equal(["/x", ProductCode, "/qn", "/norestart"], msi.Arguments);
+        Assert.True(msi.RequiresElevation);
+
+        var quiet = Entry("k", "X", "1", uninstall: $"\"{SystemExe}\"", quiet: $"\"{SystemExe}\" /quieto");
+        Assert.Equal(["/quieto"], FeedPackageInstaller.PlanUninstall(new InstallerDetails(InstallerKind.Exe), quiet, request)!.Arguments);
+        Assert.Equal(["/feed"], FeedPackageInstaller.PlanUninstall(new InstallerDetails(InstallerKind.Exe, UninstallArguments: "/feed"), quiet, request)!.Arguments);
+        // Sem parâmetro silencioso conhecido, não abre um desinstalador escondido esperando resposta.
+        Assert.Null(FeedPackageInstaller.PlanUninstall(new InstallerDetails(InstallerKind.Exe), quiet with { QuietUninstallString = null }, request));
+        Assert.NotNull(FeedPackageInstaller.PlanUninstall(new InstallerDetails(InstallerKind.Exe), quiet with { QuietUninstallString = null }, request with { Silent = false }));
+    }
+
+    [Fact]
+    public void AnExeIsMatchedByNameAndPublisherAndAnMsiNeverByName()
+    {
+        FeedItem Item(InstallerKind kind, string? publisher) =>
+            new("x", "Exemplo", "2.0", new Uri("https://exemplo.test/x"), null, 0, [], new InstallerDetails(kind, publisher));
+        var entry = Entry("k", "Exemplo 2.0 (x64)", "2.0") with { Publisher = "Empresa SA" };
+
+        Assert.Same(entry, InstalledMatcher.Find(Item(InstallerKind.Nsis, "Empresa Ltda"), [entry]));
+        Assert.Null(InstalledMatcher.Find(Item(InstallerKind.Nsis, "Outra"), [entry]));
+        Assert.Null(InstalledMatcher.Find(Item(InstallerKind.Nsis, "Empresa"), [entry with { DisplayName = "Exemplo 1.4" }]));
+        Assert.Null(InstalledMatcher.Find(Item(InstallerKind.Msi, "Empresa"), [entry]));
+    }
+
+    [Fact]
+    public async Task AnIndexedFolderWorksAsAWebFeed()
+    {
+        var exe = Exe("sub/meu app", """{ "id": "App", "name": "App", "version": "1.0", "installer": "nsis", "uninstallKey": "AppKey" }""");
+        File.WriteAllText(Path.Combine(_feed, "ruim.exe"), "x");
+        File.WriteAllText(Path.Combine(_feed, "index.json"), """{ "version": 1, "packages": [{ "id": "mac" }] }""");
+        var report = await FeedIndexWriter.WriteAsync(_feed);
+        Assert.Equal("sub/meu app.exe", Assert.Single(report.Packages).File);
+        Assert.Equal("ruim.exe", Assert.Single(report.Skipped).File);
+        using (var index = JsonDocument.Parse(File.ReadAllBytes(report.IndexPath)))
+            Assert.Equal("mac", index.RootElement.GetProperty("packages")[0].GetProperty("id").GetString());
+
+        _http.Files["https://exemplo.test/feed/index.json"] = File.ReadAllBytes(report.IndexPath);
+        _http.Files["https://exemplo.test/feed/sub/meu%20app.exe"] = File.ReadAllBytes(exe);
+        _sources.Add("Web", "https://exemplo.test/feed/");
+        var provider = Create();
+        Assert.Single((await provider.SearchAsync("app")).Value!);
+        Assert.True((await provider.InstallAsync(new InstallRequest(Package("App")))).IsSuccess);
+
+        var target = Path.Combine(_root, "baixados");
+        Assert.True((await provider.DownloadInstallerAsync(Package("App"), target)).IsSuccess);
+        Assert.Equal(File.ReadAllBytes(exe), File.ReadAllBytes(Path.Combine(target, "meu app.exe")));
+
+        // O conteúdo mudou no servidor sem o índice: recusado antes de executar.
+        _http.Files["https://exemplo.test/feed/sub/meu%20app.exe"] = [1, 2, 3];
+        Assert.Equal(OperationErrorCode.HashMismatch, (await provider.InstallAsync(new InstallRequest(Package("App"), Force: true))).ErrorCode);
+        Assert.Single(_runner.Calls);
+    }
+
+    [Fact]
+    public async Task AnUnreachableWebFeedKeepsItsListingButNeverInstallsFromIt()
+    {
+        Exe("app", """{ "id": "App", "version": "1.0", "installer": "nsis", "uninstallKey": "AppKey" }""");
+        _http.Files["https://exemplo.test/feed/index.json"] = File.ReadAllBytes((await FeedIndexWriter.WriteAsync(_feed)).IndexPath);
+        _sources.Add("Web", "https://exemplo.test/feed");
+        Assert.Single((await Create().SearchAsync("")).Value!);
+
+        _http.Files.Clear();
+        _entries.Add(Entry("AppKey", "App", "0.9"));
+        var restarted = Create();
+        Assert.Single((await restarted.GetInstalledAsync()).Value!);
+        Assert.False((await restarted.UpgradeAsync(new InstallRequest(Package("App")))).IsSuccess);
+        Assert.Empty(_runner.Calls);
+    }
+
+    [Fact]
+    public async Task ABrokenSourceFailsTheInstalledListInsteadOfHidingPackages()
+    {
+        _sources.Add("Sumiu", Path.Combine(_root, "nao-existe"));
+        var result = await Create().GetInstalledAsync();
+        Assert.False(result.IsSuccess);
+        Assert.Contains("Sumiu", result.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("../fora.exe")]
+    [InlineData("https://outro.test/a.exe")]
+    [InlineData("/a.exe")]
+    [InlineData("a\\b.exe")]
+    public void IndexEntriesCannotLeaveTheFeed(string file)
+    {
+        var json = $$"""{ "version": 1, "windowsPackages": [{ "id": "a", "name": "a", "version": "1", "file": {{JsonSerializer.Serialize(file)}}, "sha256": "{{new string('a', 64)}}", "windows": { "installer": "nsis" } }] }""";
+        Assert.Empty(FeedReader.ParseIndex(Encoding.UTF8.GetBytes(json), new Uri("https://exemplo.test/feed/index.json")));
+    }
+
+    private sealed class Elevation : IElevationService
+    {
+        public const string Tool = "elevator.exe";
+
+        public List<(string File, IReadOnlyList<string> Arguments)> Calls { get; } = [];
+
+        public Task<OperationResult<ElevatedCommand>> PrepareAsync(string fileName, IReadOnlyList<string> arguments, CancellationToken cancellationToken = default)
+        {
+            Calls.Add((fileName, arguments));
+            return Task.FromResult(OperationResults.Ok(new ElevatedCommand(Tool, [fileName, .. arguments])));
+        }
+    }
+
+    /// <summary>Servidor em memória; como serviço de download confere o hash igual ao real.</summary>
+    private sealed class StubHttp : HttpMessageHandler, IDownloadService
+    {
+        public Dictionary<string, byte[]> Files { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(Files.TryGetValue(request.RequestUri!.AbsoluteUri, out var body)
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(body) }
+                : new HttpResponseMessage(HttpStatusCode.NotFound));
+
+        public async Task<OperationResult> DownloadAsync(DownloadRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
+        {
+            await File.WriteAllBytesAsync(request.DestinationPath, Files[request.Source.AbsoluteUri], cancellationToken);
+            return await FileHashing.Sha256FileAsync(request.DestinationPath, cancellationToken) == request.ExpectedSha256
+                ? OperationResult.Ok()
+                : OperationResult.Fail(OperationErrorCode.HashMismatch, "hash");
+        }
+    }
+
+    /// <summary>Grava um .msi mínimo com a API do Windows Installer; nunca é instalado.</summary>
+    private static class Msi
+    {
+        public static void Write(string path, Dictionary<string, string> properties, params string[] queries)
+        {
+            Check(MsiOpenDatabase(path, 3, out var database));
+            try
+            {
+                Execute(database, "CREATE TABLE `Property` (`Property` CHAR(72) NOT NULL, `Value` LONGCHAR NOT NULL LOCALIZABLE PRIMARY KEY `Property`)");
+                foreach (var (key, value) in properties)
+                    Execute(database, $"INSERT INTO `Property` (`Property`, `Value`) VALUES ('{key}', '{value}')");
+                foreach (var query in queries)
+                    Execute(database, query);
+                Check(MsiGetSummaryInformation(database, null, 2, out var summary));
+                Check(MsiSummaryInfoSetProperty(summary, 7, 30, 0, 0, "x64;1033"));
+                Check(MsiSummaryInfoPersist(summary));
+                Check(MsiCloseHandle(summary));
+                Check(MsiDatabaseCommit(database));
+            }
+            finally
+            {
+                Check(MsiCloseHandle(database));
+            }
+        }
+
+        private static void Execute(nint database, string query)
+        {
+            Check(MsiDatabaseOpenView(database, query, out var view));
+            try
+            {
+                Check(MsiViewExecute(view, 0));
+            }
+            finally
+            {
+                Check(MsiCloseHandle(view));
+            }
+        }
+
+        private static void Check(uint result) => Assert.Equal(0u, result);
+
+        [DllImport("msi.dll", CharSet = CharSet.Unicode, EntryPoint = "MsiOpenDatabaseW")]
+        private static extern uint MsiOpenDatabase(string path, nint persist, out nint database);
+
+        [DllImport("msi.dll", CharSet = CharSet.Unicode, EntryPoint = "MsiDatabaseOpenViewW")]
+        private static extern uint MsiDatabaseOpenView(nint database, string query, out nint view);
+
+        [DllImport("msi.dll")]
+        private static extern uint MsiViewExecute(nint view, nint record);
+
+        [DllImport("msi.dll")]
+        private static extern uint MsiDatabaseCommit(nint database);
+
+        [DllImport("msi.dll", CharSet = CharSet.Unicode, EntryPoint = "MsiGetSummaryInformationW")]
+        private static extern uint MsiGetSummaryInformation(nint database, string? path, uint updateCount, out nint summary);
+
+        [DllImport("msi.dll", CharSet = CharSet.Unicode, EntryPoint = "MsiSummaryInfoSetPropertyW")]
+        private static extern uint MsiSummaryInfoSetProperty(nint summary, uint property, uint dataType, int integer, nint fileTime, string? value);
+
+        [DllImport("msi.dll")]
+        private static extern uint MsiSummaryInfoPersist(nint summary);
+
+        [DllImport("msi.dll")]
+        private static extern uint MsiCloseHandle(nint handle);
+    }
+}

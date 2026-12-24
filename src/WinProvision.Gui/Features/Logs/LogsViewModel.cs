@@ -75,6 +75,7 @@ public sealed partial class LogsViewModel : ObservableObject
         LogSources.Chocolatey => "Gerenciador: Chocolatey",
         LogSources.WindowsPowerShell => "Gerenciador: PowerShell 5.x",
         LogSources.PowerShell7 => "Gerenciador: PowerShell 7.x",
+        LogSources.InstallerPackages => "Gerenciador: Installer packages",
         LogSources.Download => "Downloads",
         _ => source,
     };

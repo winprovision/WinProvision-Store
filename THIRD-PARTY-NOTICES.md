@@ -366,3 +366,9 @@ SOFTWARE.
 Porte adaptado de `ManagerHealth`, `ManagerHealthEvaluator`, `ManagerHealthStore`, `ManagerHealthViewModel` e
 `ManagerHealthPage` do UniGetUI (https://github.com/Devolutions/UniGetUI), Copyright (c) 2025 Martí Climent — MIT License.
 Destinos: `WinProvision.Contracts/Health`, `Platform.ManagerHealth` e `WinProvision.Gui/Features/ManagerIntegrity`.
+
+### BLOCO-429 — Installer packages
+
+Porte adaptado de `UniGetUI.PackageEngine.Managers.WinInstaller` e `UniGetUI.PackageEngine.Managers.Generic.InstallerFeeds` do
+UniGetUI (https://github.com/Devolutions/UniGetUI), Copyright (c) 2025 Martí Climent — MIT License.
+Destino: `src/Providers/InstallerPackages`. O formato do `index.json` e do manifesto é o mesmo do UniGetUI.

@@ -4620,5 +4620,10 @@
   "{0} is enabled but could not be found on this computer.": "{0} is enabled but could not be found on this computer.",
   "Lets other programs of your user; such as winprovision app status; read the app state and updates while it is open.": "Lets other programs of your user; such as winprovision app status; read the app state and updates while it is open.",
   "The link is invalid or is not supported by this version.": "The link is invalid or is not supported by this version.",
-  "{0} is disabled or unavailable. Enable it in Managers to open this package.": "{0} is disabled or unavailable. Enable it in Managers to open this package."
+  "{0} is disabled or unavailable. Enable it in Managers to open this package.": "{0} is disabled or unavailable. Enable it in Managers to open this package.",
+  "Allow unsigned installers": "Allow unsigned installers",
+  "Only for sources you control: Windows cannot tell who made an unsigned installer.": "Only for sources you control: Windows cannot tell who made an unsigned installer.",
+  "Folder with .exe and .msi files, or the https address of a feed": "Folder with .exe and .msi files, or the https address of a feed",
+  "Your own .exe and .msi installers, published in a folder or on an https server. Add a source to see its packages.": "Your own .exe and .msi installers, published in a folder or on an https server. Add a source to see its packages.",
+  "Could not change the source.": "Could not change the source."
 }

@@ -42,9 +42,9 @@ public sealed class ProviderOrderTests
     [Fact]
     public void ManagersAreSortedWinGetStorePowerShell5PowerShell7Chocolatey()
     {
-        string[] ids = [ProviderIds.Chocolatey, "office", ProviderIds.PowerShell7, ProviderIds.WinGet, ProviderIds.WindowsPowerShell, ProviderIds.MicrosoftStore];
+        string[] ids = [ProviderIds.InstallerPackages, ProviderIds.Chocolatey, "office", ProviderIds.PowerShell7, ProviderIds.WinGet, ProviderIds.WindowsPowerShell, ProviderIds.MicrosoftStore];
         Assert.Equal(
-            [ProviderIds.WinGet, ProviderIds.MicrosoftStore, ProviderIds.WindowsPowerShell, ProviderIds.PowerShell7, ProviderIds.Chocolatey, "office"],
+            [ProviderIds.WinGet, ProviderIds.MicrosoftStore, ProviderIds.WindowsPowerShell, ProviderIds.PowerShell7, ProviderIds.Chocolatey, ProviderIds.InstallerPackages, "office"],
             ids.OrderBy(id => id, ProviderOrder.Instance));
     }
 }

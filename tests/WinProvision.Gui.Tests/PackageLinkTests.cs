@@ -46,6 +46,16 @@ public sealed class PackageLinkTests
     }
 
     [Fact]
+    public void AProductCodeIsAValidId()
+    {
+        const string id = "{11111111-2222-3333-4444-555555555555}";
+        var link = PackageLink.For(new PackageRow(new PackageIdentity("installer", id, "Empresa"), "App", "1"));
+
+        Assert.Equal(id, PackageLink.TryParse(link)!.Id);
+        Assert.Null(PackageLink.TryParse("winprovision://package?id=%7Bcalc%7D"));
+    }
+
+    [Fact]
     public void LocalProgramsHaveNoLink() =>
         Assert.Null(PackageLink.For(new PackageRow(new PackageIdentity("winget", @"ARP\Machine\X64\App"), "App", "1")));
 

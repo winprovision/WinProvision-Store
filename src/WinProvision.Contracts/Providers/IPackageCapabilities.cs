@@ -19,6 +19,12 @@ public interface IPackageSourceProvider
     Task<OperationResult> ResetSourcesAsync(CancellationToken cancellationToken = default);
 }
 
+/// <summary>Optional capability: a source can be marked as trusted to publish installers without a valid signature.</summary>
+public interface IPackageSourceTrustProvider
+{
+    Task<OperationResult> SetSourceTrustedAsync(string name, bool trusted, CancellationToken cancellationToken = default);
+}
+
 /// <summary>
 /// Optional capability: detailed metadata for one package, including every version the provider offers.
 /// </summary>

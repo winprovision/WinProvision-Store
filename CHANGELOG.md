@@ -8,6 +8,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Adicionado
 
+- **Installer packages**: novo gerenciador para instaladores `.exe` e `.msi` próprios, publicados numa pasta (local ou de rede) ou num servidor https. Pesquisa, instala, atualiza e desinstala como os demais; exige assinatura digital válida, salvo na fonte em que você permitir o contrário. `winprovision pkg-index <pasta>` gera o índice para publicar por https. Detalhes em `docs/45-INSTALLER-PACKAGES.md`.
+
 - **Links de pacotes**: "Copiar link" gera `winprovision://package?...`; abrir o link mostra os detalhes do pacote no app, sem instalar nada. O protocolo é registrado pelo instalador MSI.
 
 - **API em segundo plano** (Configurações → Experimentais, desligada por padrão): `winprovision app status|updates|show` consulta o app aberto por um canal local restrito ao mesmo usuário, sem abrir porta de rede.
