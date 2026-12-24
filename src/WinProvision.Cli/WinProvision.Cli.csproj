@@ -5,6 +5,7 @@
     <AssemblyName>winprovision</AssemblyName>
     <RootNamespace>WinProvision.Cli</RootNamespace>
     <OutputType>Exe</OutputType>
+    <ApplicationIcon>..\..\installer\assets\winprovision.ico</ApplicationIcon>
     <IsAotCompatible>true</IsAotCompatible>
     <PublishAot>true</PublishAot>
     <IlcTreatWarningsAsErrors>true</IlcTreatWarningsAsErrors>
