@@ -1,6 +1,6 @@
 # 49 — Pacote offline em ZIP (BLOCO-463 a 468)
 
-**Situação: BLOCO-463 a 468 implementados; instalação sem rede testada em 2026-12-24. As fases do 468 não foram testadas em VM.**
+**Situação: BLOCO-463 a 468 implementados; instalação sem rede testada em 2026-12-24. As fases do 468 foram testadas em VM em 2026-12-24.**
 
 ## Objetivo
 
@@ -79,6 +79,10 @@ Os pacotes do Installer packages já têm o próprio `.json`.
 - **Como ficou:** `offline install <pacote> --phase setup-complete --yes` instala o que não é por usuário e agenda o
   resto em `HKLM\...\RunOnce`; o pacote precisa continuar no mesmo caminho até o primeiro logon. Log em `setup-complete.log`
   e `first-logon.log`.
+- **Testado:** instalação nova do Windows 11 em VM sem rede, com o `SetupComplete.cmd` de verdade: os dois itens de
+  máquina instalaram como SYSTEM e o por usuário só no primeiro logon, na conta do usuário.
+- **Pendência:** o item por usuário rodou **elevado** (conta administradora, provável efeito do `RunOnce` em `HKLM`).
+  Instalador que recusa elevação pode falhar no primeiro logon.
 
 ---
 
