@@ -73,6 +73,9 @@
     <Project Path="src/Providers/PowerShell7/PowerShell7.Installer/PowerShell7.Installer.csproj" />
     <Project Path="src/Providers/PowerShell7/PowerShell7.Orchestrator/PowerShell7.Orchestrator.csproj" />
   </Folder>
+  <Folder Name="/src/Providers/WinProvisionCatalog/">
+    <Project Path="src/Providers/WinProvisionCatalog/WinProvisionCatalog.Catalog/WinProvisionCatalog.Catalog.csproj" />
+  </Folder>
   <Folder Name="/src/Extensions/Lan/">
     <Project Path="src/Extensions/Lan/Platform.LanDistribution/Platform.LanDistribution.csproj" />
   </Folder>
