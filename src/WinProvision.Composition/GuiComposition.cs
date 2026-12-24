@@ -116,8 +116,8 @@ public sealed record GuiServices(
     IProfileGitHubClient ProfileGitHub,
     ICloudSyncService CloudSync,
     string ProfilesDirectory,
-    ILeftoverService? Leftovers = null,
-    IManagerHealthService? ManagerHealth = null);
+    IManagerHealthService ManagerHealth,
+    ILeftoverService? Leftovers = null);
 
 /// <summary>
 /// Raiz de composição da GUI. Espelha <c>CliComposition</c>: cada motor é criado sob demanda (<see cref="Lazy{T}"/>), e o
@@ -401,7 +401,8 @@ public static class GuiComposition
             new GitHubProfileClient(backupHttp, gitHubAuth),
             cloudSync,
             profilesDirectory,
-            Leftovers: new LeftoverService(processRunner, elevation, Path.Combine(userData, "Backup", "Leftovers")));
+            Leftovers: new LeftoverService(processRunner, elevation, Path.Combine(userData, "Backup", "Leftovers")),
+            ManagerHealth: managerHealth);
     }
 
     /// <summary>"Executar agora": a tarefa roda no processo da CLI, o mesmo que o agendador dispara.</summary>

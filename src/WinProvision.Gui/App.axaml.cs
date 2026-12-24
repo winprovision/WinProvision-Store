@@ -356,9 +356,7 @@ public partial class App : Application
 
             var managersView = new ManagersView
             {
-                Integrity = services.ManagerHealth is { } managerHealth
-                    ? new ManagerIntegrityViewModel(managerHealth, managersModel, orchestrator)
-                    : null,
+                Integrity = new ManagerIntegrityViewModel(services.ManagerHealth, managersModel, orchestrator),
                 DataContext = managersModel,
             };
             managersView.BackRequested += () => viewModel.NavigateBackCommand.Execute(null);
