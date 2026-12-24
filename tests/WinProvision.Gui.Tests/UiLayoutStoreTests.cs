@@ -7,7 +7,12 @@ using Xunit;
 
 namespace WinProvision.Gui.Tests;
 
+/// <summary>Troca o <c>UiLayoutStore.Current</c> global: não pode rodar junto de testes que criam páginas de pacotes.</summary>
+[CollectionDefinition("UiLayoutStore", DisableParallelization = true)]
+public sealed class UiLayoutStoreCollectionDefinition;
+
 /// <summary>BLOCO-377: persistência atômica de layout (NativeAOT), contenção de janela e integração com PackagesPageViewModel.</summary>
+[Collection("UiLayoutStore")]
 public sealed class UiLayoutStoreTests : IDisposable
 {
     private readonly string _tempDir;
