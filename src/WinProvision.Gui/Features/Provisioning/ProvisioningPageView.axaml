@@ -127,15 +127,16 @@
       <c:StatusBadge Grid.Column="3" Text="{Binding SyncText}" Severity="{Binding SyncTone}" VerticalAlignment="Center"/>
     </Grid>
 
+    <!-- Cada etapa tem a largura do próprio título; sem espaço, as últimas descem para outra linha em vez de se sobrepor. -->
     <ItemsControl Grid.Row="1" ItemsSource="{Binding Steps}" Margin="0,0,0,6">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
-          <UniformGrid Rows="1"/>
+          <WrapPanel/>
         </ItemsPanelTemplate>
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:ProvisioningStep">
-          <Grid ColumnDefinitions="Auto,*">
+          <Grid ColumnDefinitions="Auto,Auto">
             <Button Classes="pv-step" Classes.active="{Binding IsActive}" Classes.done="{Binding IsDone}"
                     Command="{Binding Go}" AutomationProperties.Name="{Binding Title}">
               <StackPanel Orientation="Horizontal" Spacing="6">
@@ -143,7 +144,7 @@
                 <TextBlock Text="{Binding Title}"/>
               </StackPanel>
             </Button>
-            <Border Grid.Column="1" Height="1" Margin="8,0" VerticalAlignment="Center" Opacity="0.4"
+            <Border Grid.Column="1" Width="12" Height="1" Margin="4,0" VerticalAlignment="Center" Opacity="0.4"
                     Background="{DynamicResource SettingsCardBorderBrush}"/>
           </Grid>
         </DataTemplate>

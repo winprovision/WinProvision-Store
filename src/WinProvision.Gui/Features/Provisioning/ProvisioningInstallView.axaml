@@ -13,6 +13,7 @@
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
         <TextBlock Text="{t:Translate Preset}" VerticalAlignment="Center" FontSize="12" Opacity="0.75"/>
         <ComboBox ItemsSource="{Binding Unattend.Presets}" SelectedItem="{Binding Unattend.SelectedPreset}" MinWidth="170"
+                  PlaceholderText="{t:Translate Custom}"
                   AutomationProperties.Name="{t:Translate Preset}"/>
       </StackPanel>
       <Border Grid.Column="2" Classes="pv-badge"><TextBlock Text="autounattend.xml"/></Border>
