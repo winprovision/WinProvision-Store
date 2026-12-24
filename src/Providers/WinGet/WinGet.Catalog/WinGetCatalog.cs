@@ -246,30 +246,10 @@ public sealed class WinGetCatalog
 
 /// <summary>
 /// Pure parsers for WinGet catalog output. No I/O, so every fixture is testable.
-/// Key names are matched in English and Brazilian Portuguese; the table parser is locale-independent.
+/// Key names are matched in every WinGet language (<see cref="WinGetShowLabels"/>); the table parser is locale-independent.
 /// </summary>
 public static partial class WinGetCatalogParser
 {
-    /// <summary>Rótulos do "winget show" (inglês e pt-BR) → nome interno do campo.</summary>
-    private static readonly Dictionary<string, string> ShowKeyAliases = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["Version"] = "version", ["Versão"] = "version",
-        ["Publisher"] = "publisher", ["Editor"] = "publisher", ["Fornecedor"] = "publisher",
-        ["Author"] = "author", ["Autor"] = "author",
-        ["Description"] = "description", ["Descrição"] = "description",
-        ["Homepage"] = "homepage", ["Página inicial"] = "homepage",
-        ["License"] = "license", ["Licença"] = "license",
-        ["License Url"] = "licenseUrl", ["URL da licença"] = "licenseUrl",
-        ["Release Notes"] = "notes", ["Notas de Versão"] = "notes",
-        ["Release Notes Url"] = "notesUrl", ["URL de Notas de Versão"] = "notesUrl",
-        ["Tags"] = "tags", ["Marcas"] = "tags",
-        ["Installer Type"] = "installerType", ["Tipo de instalador"] = "installerType",
-        ["Installer Url"] = "installerUrl", ["URL do instalador"] = "installerUrl",
-        ["Installer SHA256"] = "installerSha256", ["Instalador SHA256"] = "installerSha256",
-        ["Release Date"] = "releaseDate", ["Data do Lançamento"] = "releaseDate",
-        ["Dependencies"] = "dependencies", ["Dependências"] = "dependencies",
-    };
-
     public static IReadOnlyList<PackageSearchResult> ParseSearch(string output)
     {
         var table = PositionalTableParser.Parse(output);
@@ -365,14 +345,14 @@ public static partial class WinGetCatalogParser
                 }
 
                 dependencyIndent = -1;
-                if (line.EndsWith(':') && ShowKeyAliases.TryGetValue(line[..^1], out var section) && section == "dependencies")
+                if (WinGetShowLabels.EndsWithColon(line) && WinGetShowLabels.FieldOf(line) == "dependencies")
                 {
                     dependencyIndent = indent;
                     continue;
                 }
 
                 // "Marcas:" lista uma tag por linha, sem "chave: valor".
-                if (!line.Contains(": ", StringComparison.Ordinal) && !line.EndsWith(':') && fields.ContainsKey("inTags"))
+                if (WinGetShowLabels.SeparatorIndex(line) < 0 && !WinGetShowLabels.EndsWithColon(line) && fields.ContainsKey("inTags"))
                 {
                     tags.Add(line);
                     continue;
@@ -385,9 +365,9 @@ public static partial class WinGetCatalogParser
                 dependencyIndent = -1;
             }
 
-            var separator = line.IndexOf(": ", StringComparison.Ordinal);
-            var key = separator > 0 ? line[..separator] : line.TrimEnd(':');
-            if (!ShowKeyAliases.TryGetValue(key.Trim(), out var field))
+            var separator = WinGetShowLabels.SeparatorIndex(line);
+            var key = separator > 0 ? line[..separator] : line;
+            if (WinGetShowLabels.FieldOf(key) is not { } field)
                 continue;
 
             if (separator > 0)

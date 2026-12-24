@@ -116,14 +116,22 @@ public sealed class MultiProviderOrchestrator : IDisposable
     public IReadOnlyList<string> EnabledProviderIds() =>
         _registry.ProviderIds
             .Where(id => IsProviderEnabled?.Invoke(id) != false)
-            .OrderBy(id => Array.IndexOf(SearchPriority, id.ToLowerInvariant()) is var rank and >= 0 ? rank : SearchPriority.Length)
+            .OrderBy(SearchRank)
             .ToList();
 
+    /// <summary>Posição do provedor na ordem de relevância da busca; menor vem primeiro.</summary>
+    public static int SearchRank(string providerId)
+    {
+        ArgumentNullException.ThrowIfNull(providerId);
+        return Array.IndexOf(SearchPriority, providerId.ToLowerInvariant()) is var rank and >= 0 ? rank : SearchPriority.Length;
+    }
+
     /// <summary>
-    /// Busca um provedor por vez, na ordem de relevância, cada um com o próprio timeout. Entrega o resultado de cada
-    /// provedor assim que ele termina, para a tela não esperar pelo mais lento.
+    /// Busca em todos os provedores ao mesmo tempo, cada um com o próprio timeout. Entrega o resultado de cada provedor
+    /// assim que ele termina, em qualquer ordem: quem chama ordena por <see cref="SearchRank"/>. Parar de enumerar
+    /// cancela as consultas que faltam.
     /// </summary>
-    public async IAsyncEnumerable<AggregatedResult<PackageSearchResult>> SearchByPriorityAsync(
+    public async IAsyncEnumerable<AggregatedResult<PackageSearchResult>> SearchStreamAsync(
         string query,
         int limit = 25,
         TimeSpan? providerTimeout = null,
@@ -140,19 +148,27 @@ public sealed class MultiProviderOrchestrator : IDisposable
         if (providerIds.Count == 0)
             yield break;
 
-        foreach (var id in providerIds)
+        cancellationToken.ThrowIfCancellationRequested();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var queries = providerIds.Select(id => QueryProviderAsync<PackageSearchResult>(
+            id,
+            ManagerListingKind.Search,
+            (provider, token) => provider.SearchAsync(query, limit, token),
+            providerTimeout ?? DefaultProviderTimeout,
+            stop.Token)).ToList();
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var outcome = await QueryProviderAsync<PackageSearchResult>(
-                id,
-                ManagerListingKind.Search,
-                (provider, token) => provider.SearchAsync(query, limit, token),
-                providerTimeout ?? DefaultProviderTimeout,
-                cancellationToken).ConfigureAwait(false);
-
-            var items = outcome.Items.DistinctBy(result => result.Identity.PackageId, StringComparer.OrdinalIgnoreCase).ToList();
-            List<ProviderFailure> failures = outcome.Result.IsSuccess ? [] : [new(id, outcome.Result)];
-            yield return new AggregatedResult<PackageSearchResult>(items, failures);
+            await foreach (var finished in Task.WhenEach(queries).WithCancellation(cancellationToken).ConfigureAwait(false))
+            {
+                var outcome = await finished.ConfigureAwait(false);
+                var items = outcome.Items.DistinctBy(result => result.Identity.PackageId, StringComparer.OrdinalIgnoreCase).ToList();
+                List<ProviderFailure> failures = outcome.Result.IsSuccess ? [] : [new(outcome.ProviderId, outcome.Result)];
+                yield return new AggregatedResult<PackageSearchResult>(items, failures);
+            }
+        }
+        finally
+        {
+            await stop.CancelAsync().ConfigureAwait(false);
         }
     }
 

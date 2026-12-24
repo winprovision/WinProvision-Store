@@ -36,6 +36,10 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 - **Atualizações**: o app reaproveita os detalhes de cada versão do WinGet e as datas de lançamento, abrindo bem menos processos `winget`.
 
+- **Descobrir**: a busca consulta todos os gerenciadores ao mesmo tempo; um gerenciador lento não atrasa mais os outros.
+
+- **Detalhes do WinGet**: passam a funcionar com o Windows em qualquer idioma do WinGet (antes, só inglês e português).
+
 - **WinGet CLI**: a listagem não perde mais o pacote cujos textos ocupam toda a largura das colunas.
 
 ## [2.0.0] — Em preparação

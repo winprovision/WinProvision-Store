@@ -26,11 +26,12 @@ public sealed class DiscoverPackagesService(MultiProviderOrchestrator orchestrat
     public IReadOnlyCollection<string>? SelectedProviders { get; set; }
 
     /// <summary>
-    /// Busca um provedor por vez (WinGet, Microsoft Store, Chocolatey) e entrega a lista acumulada a cada resposta.
+    /// Busca em todos os provedores ao mesmo tempo e entrega a lista acumulada a cada resposta, sempre na ordem de
+    /// relevância (WinGet, Microsoft Store, Chocolatey...), seja qual for o primeiro a responder.
     /// Consulta vazia não chama provedor nenhum.
     /// Só lança quando nenhum provedor devolveu resultados e algum falhou.
     /// </summary>
-    public async IAsyncEnumerable<IReadOnlyList<PackageRow>> SearchByPriorityAsync(
+    public async IAsyncEnumerable<IReadOnlyList<PackageRow>> SearchStreamAsync(
         string query,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
@@ -40,7 +41,7 @@ public sealed class DiscoverPackagesService(MultiProviderOrchestrator orchestrat
 
         var rows = new List<PackageRow>();
         ProviderFailure? failure = null;
-        await foreach (var batch in orchestrator.SearchByPriorityAsync(
+        await foreach (var batch in orchestrator.SearchStreamAsync(
             text, SearchLimit, providerTimeout: null, cancellationToken: cancellationToken, providerFilter: SelectedProviders))
         {
             failure ??= batch.Failures.Count > 0 ? batch.Failures[0] : null;
@@ -48,7 +49,7 @@ public sealed class DiscoverPackagesService(MultiProviderOrchestrator orchestrat
                 continue;
 
             rows.AddRange(batch.Items.Select(ToRow));
-            yield return rows.ToList();
+            yield return rows.OrderBy(row => MultiProviderOrchestrator.SearchRank(row.Identity.ProviderId)).ToList();
         }
 
         if (rows.Count == 0 && failure is not null)
@@ -60,7 +61,7 @@ public sealed class DiscoverPackagesService(MultiProviderOrchestrator orchestrat
     public async Task<IReadOnlyList<PackageRow>> SearchAsync(string query, CancellationToken cancellationToken)
     {
         IReadOnlyList<PackageRow> rows = [];
-        await foreach (var batch in SearchByPriorityAsync(query, cancellationToken))
+        await foreach (var batch in SearchStreamAsync(query, cancellationToken))
             rows = batch;
 
         return rows;

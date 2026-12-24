@@ -38,7 +38,7 @@ public sealed class DiscoverSoftwarePage : AbstractPackagesPage
         DisableAutomaticPackageLoadOnStart = true,
         DisableFilterOnQueryChange = true,
         MegaQueryBlockEnabled = true,
-        StreamRows = service.SearchByPriorityAsync,
+        StreamRows = service.SearchStreamAsync,
         NoPackages_BackgroundText = Localizer.T("Search for packages to get started"),
         NoPackages_SubtitleText_Base = Localizer.T("Results from all providers appear here"),
         MainSubtitle_StillLoading = Localizer.T("Searching providers"),

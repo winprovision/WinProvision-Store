@@ -37,6 +37,27 @@ public sealed class WinGetShowDetailsTests
                 Microsoft.VCRedist.2015+.x64
         """;
 
+    [Theory]
+    [InlineData("Gefunden", "Version:", "Herausgeber:", "Beschreibung:", "Markierungen:", "Installertyp:", "Installer-URL:", "Freigabedatum:", "Abhängigkeiten:")]
+    [InlineData("Encontrado", "Versión:", "Editor:", "Descripción:", "Etiquetas:", "Tipo de instalador:", "Dirección URL del instalador:", "Fecha de lanzamiento:", "Dependencias:")]
+    [InlineData("Trouvé", "Version\u00A0:", "Publisher\u00A0:", "Description\u00A0:", "Mots-clés\u00A0:", "Type du programme d’installation\u00A0:", "URL du programme d’installation\u00A0:", "Date de version :", "Dépendances :")]
+    [InlineData("Найдено", "Версия:", "Издатель:", "Описание:", "Теги:", "Тип установщика:", "URL-адрес установщика:", "Дата выпуска:", "Зависимости:")]
+    [InlineData("見つかりました", "バージョン:", "公開元:", "説明:", "タグ:", "インストーラーの種類:", "インストーラーの URL:", "リリース日:", "依存関係:")]
+    [InlineData("已找到", "版本:", "发布者:", "描述:", "标记:", "安装程序类型\uFF1A", "安装程序 URL\uFF1A", "发布日期:", "依赖项:")]
+    public void ParseShow_ReadsEveryWinGetLanguage(string found, string version, string publisher, string description,
+        string tags, string type, string url, string date, string dependencies)
+    {
+        var output = $"{found} Git [Git.Git]\n{version} 2.0\n{publisher} Equipe\n{description}\n  Texto: um\n{tags}\n  vcs\n"
+            + $"x:\n  {type} inno\n  {url} https://a.b/c.exe\n  {date} 2026-01-02\n  {dependencies}\n    - x:\n        C.D";
+
+        var details = WinGetCatalogParser.ParseShow(output, "Git.Git")!;
+
+        Assert.Equal(("Git", "2.0", "Equipe", "Texto: um"), (details.Name, details.Version, details.Publisher, details.Description));
+        Assert.Equal(("inno", "https://a.b/c.exe", "2026-01-02"), (details.InstallerType, details.InstallerUrl, details.ReleaseDate));
+        Assert.Equal(["vcs"], details.Tags);
+        Assert.Equal(["C.D"], details.Dependencies);
+    }
+
     [Fact]
     public void ParseShow_ReadsBlocksInstallerTagsAndDependencies()
     {

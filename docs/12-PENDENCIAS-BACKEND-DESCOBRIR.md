@@ -11,7 +11,7 @@ Referências do `UniGetUI` são relativas a `C:\Users\Gabriel\Documents\UniGetUI
 | 1 | Ícone do pacote na lista | Concluído (`PackageIcons` + `BoundedIconCache` com LRU e carga sob demanda) | — | `UniGetUI.Avalonia/Views/Controls/PackageIconLoader.cs` |
 | 2 | Selo no ícone (instalado, atualizável, em fila, falhou) | Concluído (`PackageRow.State` e `TagIconVisible` ligados ao estado das linhas) | — | `UniGetUI.PackageEngine.PackageClasses/PackageWrapper` |
 | 3 | "Todas as origens": escolher onde pesquisar antes da busca | Concluído (`DiscoverPackagesService.SelectedProviders` e menu antes da busca — BLOCO-375) | — | `UniGetUI.Avalonia/Views/Controls/SearchSourceSelector.cs` |
-| 4 | Resultados chegando por gerenciador, com progresso | Concluído (`SearchByPriorityAsync` incremental via `IAsyncEnumerable`) | — | `UniGetUI.PackageEngine.PackageLoader/DiscoverablePackagesLoader` |
+| 4 | Resultados chegando por gerenciador, com progresso | Concluído (`SearchStreamAsync` incremental via `IAsyncEnumerable`) | — | `UniGetUI.PackageEngine.PackageLoader/DiscoverablePackagesLoader` |
 | 5 | "Copiar link" (menu de contexto) | Concluído: deep link `winprovision://package?...`, com o protocolo registrado no MSI (BLOCO-428) | — | `PackageLink` |
 | 6 | "Instalação manual" | Concluído (`ManualOperations` com comando real e diálogo) | — | `ManualInstallHelper` |
 | 7 | "Adicionar seleção à coleção" | Concluído (coleção aberta em memória compartilhada com a página Coleções) | — | `PackageBundlesLoader.AddPackagesAsync` |

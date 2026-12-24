@@ -33,7 +33,7 @@ public sealed class SearchProviderFilterTests
     }
 
     [Fact]
-    public async Task SearchByPriorityWithProviderFilterQueriesOnlySelectedProviders()
+    public async Task SearchStreamWithProviderFilterQueriesOnlySelectedProviders()
     {
         var registry = new ProviderRegistry();
         var winget = new FakeSearchProvider(ProviderIds.WinGet);
@@ -47,7 +47,7 @@ public sealed class SearchProviderFilterTests
         using var orchestrator = new MultiProviderOrchestrator(registry);
 
         var batches = new List<AggregatedResult<PackageSearchResult>>();
-        await foreach (var batch in orchestrator.SearchByPriorityAsync(
+        await foreach (var batch in orchestrator.SearchStreamAsync(
             "git",
             providerFilter: ["CHOCOLATEY", ProviderIds.WinGet]))
         {
@@ -59,11 +59,11 @@ public sealed class SearchProviderFilterTests
         Assert.Equal(0, msstore.SearchCalls);
         Assert.Equal(1, choco.SearchCalls);
         Assert.Equal([ProviderIds.WinGet, ProviderIds.Chocolatey],
-            batches.Select(b => Assert.Single(b.Items).Identity.ProviderId));
+            batches.Select(b => Assert.Single(b.Items).Identity.ProviderId).OrderBy(MultiProviderOrchestrator.SearchRank));
     }
 
     [Fact]
-    public async Task SearchByPriorityWithEmptyFilterQueriesNoProviders()
+    public async Task SearchStreamWithEmptyFilterQueriesNoProviders()
     {
         var registry = new ProviderRegistry();
         var winget = new FakeSearchProvider(ProviderIds.WinGet);
@@ -75,7 +75,7 @@ public sealed class SearchProviderFilterTests
         using var orchestrator = new MultiProviderOrchestrator(registry);
 
         var batches = new List<AggregatedResult<PackageSearchResult>>();
-        await foreach (var batch in orchestrator.SearchByPriorityAsync("git", providerFilter: []))
+        await foreach (var batch in orchestrator.SearchStreamAsync("git", providerFilter: []))
             batches.Add(batch);
 
         Assert.Empty(batches);
@@ -84,7 +84,7 @@ public sealed class SearchProviderFilterTests
     }
 
     [Fact]
-    public async Task SearchByPriorityWithNullFilterQueriesAllEnabledProviders()
+    public async Task SearchStreamWithNullFilterQueriesAllEnabledProviders()
     {
         var registry = new ProviderRegistry();
         var winget = new FakeSearchProvider(ProviderIds.WinGet);
@@ -101,7 +101,7 @@ public sealed class SearchProviderFilterTests
         };
 
         var batches = new List<AggregatedResult<PackageSearchResult>>();
-        await foreach (var batch in orchestrator.SearchByPriorityAsync("git", providerFilter: null))
+        await foreach (var batch in orchestrator.SearchStreamAsync("git", providerFilter: null))
             batches.Add(batch);
 
         Assert.Equal(2, batches.Count);
