@@ -50,12 +50,16 @@ jobs:
       - name: Restore C#
         if: matrix.language == 'csharp'
         shell: pwsh
-        run: dotnet restore WinProvision.Next.slnx
+        run: |
+          dotnet restore src\WinProvision.Cli\WinProvision.Cli.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet restore src\WinProvision.Gui\WinProvision.Gui.csproj
 
+      # Só o código do app: a GUI compila também a CLI e todos os módulos. Testes e avisos de estilo ficam com o CI.
       - name: Build C#
         if: matrix.language == 'csharp'
         shell: pwsh
-        run: dotnet build WinProvision.Next.slnx --configuration Release --no-restore
+        run: dotnet build src\WinProvision.Gui\WinProvision.Gui.csproj --configuration Release --no-restore -p:RunAnalyzers=false
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@1fc58d04a4d4374f921bdac573c3811c240f9c26 # v4
