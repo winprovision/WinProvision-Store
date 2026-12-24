@@ -4,6 +4,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
 using WinProvision.Contracts.Health;
 using WinProvision.Gui.Features.Managers;
+using WinProvision.Gui.Shared;
 using WinProvision.Gui.Shared.Controls;
 using WinProvision.Orchestration;
 using WinProvision.Platform.Localization;
@@ -103,7 +104,7 @@ public sealed class ManagerIntegrityViewModel
         _ => Localizer.T("Updates"),
     };
 
-    private static string ListingLine(ManagerListingKind kind, ManagerListingHealth listing)
+    public static string ListingLine(ManagerListingKind kind, ManagerListingHealth listing)
     {
         var line = $"{ListingName(kind)} — " + (listing.LastSuccess is { } success
             ? string.Format(Localizer.T("Last success: {0}"), Date(success))
@@ -116,7 +117,7 @@ public sealed class ManagerIntegrityViewModel
     }
 
     /// <summary>Datas e números seguem o idioma da interface, não o formato regional do Windows.</summary>
-    private static CultureInfo Culture => CultureInfo.GetCultureInfo(Localizer.Current.Locale);
+    private static CultureInfo Culture => InterfaceCulture.For(Localizer.Current.Locale);
 
     private static string Date(DateTimeOffset value) => value.ToLocalTime().ToString("g", Culture);
 }
