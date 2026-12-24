@@ -19,6 +19,8 @@ public sealed class WindowLayoutData
 public sealed class PageLayoutData
 {
     public List<string> HiddenColumns { get; set; } = [];
+    /// <summary>Colunas opcionais ligadas; elas começam ocultas.</summary>
+    public List<string> ShownColumns { get; set; } = [];
     public int? SortFieldIndex { get; set; }
     public bool? SortAscending { get; set; }
     public int? ViewMode { get; set; }
@@ -173,6 +175,7 @@ public sealed class UiLayoutStore
     private static PageLayoutData ClonePage(PageLayoutData source) => new()
     {
         HiddenColumns = source.HiddenColumns is null ? [] : [.. source.HiddenColumns],
+        ShownColumns = source.ShownColumns is null ? [] : [.. source.ShownColumns],
         SortFieldIndex = source.SortFieldIndex,
         SortAscending = source.SortAscending,
         ViewMode = source.ViewMode,

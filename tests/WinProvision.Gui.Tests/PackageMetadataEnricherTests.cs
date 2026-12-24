@@ -243,6 +243,35 @@ public sealed class PackageMetadataEnricherTests
         Assert.Null(cancelledRow.InstallerHost);
     }
 
+    [Fact]
+    public async Task EnrichAsync_PreencheADataENaoRepeteOQueOProvedorNaoInforma()
+    {
+        var enricher = new PackageMetadataEnricher();
+        var calls = 0;
+        Task<OperationResult<PackageDetails>> GetDetails(PackageIdentity id, CancellationToken _)
+        {
+            calls++;
+            return Task.FromResult(id.PackageId switch
+            {
+                "App.Dated" => OperationResults.Ok(new PackageDetails(id, id.PackageId, "1.0") { ReleaseDate = "2026-01-02" }),
+                "App.Silent" => OperationResults.Ok(DetailsWithUrl(id, null)),
+                _ => OperationResults.Fail<PackageDetails>(OperationErrorCode.NetworkUnavailable, "falha simulada"),
+            });
+        }
+
+        var rows = new[] { Row("App.Dated"), Row("App.Silent"), Row("App.Fails") };
+        for (var i = 0; i < 2; i++)
+            await enricher.EnrichAsync(rows, false, false, GetDetails, null, CancellationToken.None, needDate: true);
+
+        Assert.Equal(PackageRow.ParseReleaseDate("2026-01-02"), rows[0].ReleaseDate);
+        Assert.Null(rows[1].ReleaseDate);
+        Assert.Equal(3, calls);
+
+        // Lista recarregada: só a que falhou é consultada de novo.
+        await enricher.EnrichAsync([Row("App.Silent"), Row("App.Fails")], false, false, GetDetails, null, CancellationToken.None, needDate: true);
+        Assert.Equal(4, calls);
+    }
+
     private static HttpResponseMessage HeadResponse(long contentLength)
     {
         var response = new HttpResponseMessage(HttpStatusCode.OK)

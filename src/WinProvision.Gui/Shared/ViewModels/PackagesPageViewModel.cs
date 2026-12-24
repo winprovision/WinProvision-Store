@@ -44,6 +44,7 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
     private readonly Dictionary<string, bool> _rememberedSourceSelection = new(StringComparer.Ordinal);
     private readonly HashSet<string> _expandedProviders = new(StringComparer.Ordinal);
     private readonly HashSet<string> _hiddenColumns = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _shownColumns = new(StringComparer.Ordinal);
     private readonly string _stillLoadingSubtitle;
     private readonly string _noPackagesSubtitleBase;
     private readonly bool _showsPrices;
@@ -124,6 +125,9 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
             }
         }
 
+        _shownColumns.Clear();
+        _shownColumns.UnionWith((saved.ShownColumns ?? []).Where(IsOptionalColumn));
+
         if (saved.SortFieldIndex is { } sf && sf >= 0 && sf <= RelevanceSortIndex
             && (sf != RelevanceSortIndex || RelevanceSortAvailable))
         {
@@ -152,6 +156,7 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
         UiLayoutStore.Current.SavePage(PageName, new PageLayoutData
         {
             HiddenColumns = _hiddenColumns.ToList(),
+            ShownColumns = _shownColumns.ToList(),
             SortFieldIndex = SortFieldIndex,
             SortAscending = SortAscending,
             ViewMode = (int)ViewMode,
@@ -659,6 +664,9 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
         VersionColumnVisible = !_hiddenColumns.Contains(VersionColumn);
         NewVersionHeaderVisible = RoleIsUpdateLike && !_hiddenColumns.Contains(NewVersionColumn);
         SourceColumnVisible = !_hiddenColumns.Contains(SourceColumn);
+        InstallerHostColumnVisible = _shownColumns.Contains(InstallerHostColumn);
+        DownloadSizeColumnVisible = _shownColumns.Contains(DownloadSizeColumn);
+        ReleaseDateColumnVisible = _shownColumns.Contains(ReleaseDateColumn);
         PriceColumnVisible = PriceColumnAvailable && !_hiddenColumns.Contains(PriceColumn);
         if (!IdColumnVisible && !VersionColumnVisible && !NewVersionHeaderVisible && !SourceColumnVisible && !PriceColumnVisible)
             NameColumnVisible = true;
@@ -666,11 +674,21 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
 
     public void SetColumnVisible(string column, bool visible)
     {
-        if (visible) _hiddenColumns.Remove(column);
-        else _hiddenColumns.Add(column);
+        // As opcionais começam ocultas: guarda-se o que foi ligado; das demais, o que foi desligado.
+        var (stored, add) = IsOptionalColumn(column) ? (_shownColumns, visible) : (_hiddenColumns, !visible);
+        if (add) stored.Add(column);
+        else stored.Remove(column);
         LoadColumnLayout();
         SavePageLayout();
     }
+
+    /// <summary>A busca dos dados das colunas opcionais terminou; pode ser depois da última interação.</summary>
+    public event Action? ColumnDataLoaded;
+
+    public void NotifyColumnDataLoaded() => ColumnDataLoaded?.Invoke();
+
+    private static bool IsOptionalColumn(string column) =>
+        column is InstallerHostColumn or DownloadSizeColumn or ReleaseDateColumn;
 
     /// <summary>Preço só aparece em páginas que o declaram (<c>ShowsPrices</c>).</summary>
     public bool PriceColumnAvailable => _showsPrices;

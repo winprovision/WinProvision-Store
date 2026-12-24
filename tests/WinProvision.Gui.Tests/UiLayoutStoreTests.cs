@@ -200,6 +200,12 @@ public sealed class UiLayoutStoreTests : IDisposable
                 vm.SetColumnVisible(PackagesPageViewModel.VersionColumn, false);
                 vm.SetColumnVisible(PackagesPageViewModel.SourceColumn, false);
                 vm.SetColumnVisible(PackagesPageViewModel.IdColumn, false);
+                Assert.False(vm.InstallerHostColumnVisible);
+                vm.SetColumnVisible(PackagesPageViewModel.InstallerHostColumn, true);
+                vm.SetColumnVisible(PackagesPageViewModel.DownloadSizeColumn, true);
+                vm.SetColumnVisible(PackagesPageViewModel.ReleaseDateColumn, true);
+                Assert.True(vm.DownloadSizeColumnVisible);
+                vm.SetColumnVisible(PackagesPageViewModel.DownloadSizeColumn, false);
                 vm.SortFieldIndex = 2;
                 vm.SortAscending = false;
                 vm.ViewMode = PackageViewMode.Grid;
@@ -215,6 +221,9 @@ public sealed class UiLayoutStoreTests : IDisposable
                 Assert.False(restored.VersionColumnVisible);
                 Assert.False(restored.SourceColumnVisible);
                 Assert.False(restored.IdColumnVisible);
+                Assert.True(restored.InstallerHostColumnVisible);
+                Assert.True(restored.ReleaseDateColumnVisible);
+                Assert.False(restored.DownloadSizeColumnVisible);
                 Assert.Equal(2, restored.SortFieldIndex);
                 Assert.False(restored.SortAscending);
                 Assert.Equal(PackageViewMode.Grid, restored.ViewMode);

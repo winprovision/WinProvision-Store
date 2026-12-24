@@ -93,6 +93,7 @@ public abstract partial class AbstractPackagesPage : UserControl,
         // Linhas já chegam marcadas (seleção preservada) sem disparar SelectionStateChanged.
         ViewModel.FilteredPackagesRebuilt += ScheduleSelectionGatesRefresh;
         ViewModel.FilteredPackagesRebuilt += ScheduleMetadataEnrichment;
+        PackageList.LoadingRow += (_, _) => ScheduleMetadataEnrichment();
         ScheduleSelectionGatesRefresh();
 
         // Duplo clique em uma linha abre os detalhes; cabeçalhos e checkboxes são ignorados
@@ -227,6 +228,7 @@ public abstract partial class AbstractPackagesPage : UserControl,
                 OrderByReleaseDate_Menu.IsVisible = ViewModel.ReleaseDateColumnVisible;
                 SyncColumns();
                 ApplyColumnSizing();
+                ScheduleMetadataEnrichment();
                 break;
             case nameof(PackagesPageViewModel.InstallerHostColumnVisible):
                 OrderByInstallerHost_Menu.IsVisible = ViewModel.InstallerHostColumnVisible;
@@ -488,7 +490,11 @@ public abstract partial class AbstractPackagesPage : UserControl,
             };
             var present = PackageList.Columns.Contains(column);
             if (wanted && !present)
+            {
                 PackageList.Columns.Insert(index, column);
+                // A coluna guarda a posição de quando saiu; sem isto, voltaria fora de ordem.
+                column.DisplayIndex = index;
+            }
             else if (!wanted && present)
                 PackageList.Columns.Remove(column);
             if (wanted)
@@ -663,25 +669,44 @@ public abstract partial class AbstractPackagesPage : UserControl,
 
     public virtual void OnLeave() => CancelMetadataEnrichment();
 
+    private static readonly TimeSpan MetadataDelay = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>Busca os dados das colunas opcionais só para as linhas na tela, quando a rolagem para.</summary>
     private void ScheduleMetadataEnrichment()
     {
         CancelMetadataEnrichment();
-
-        bool needHost = ViewModel.InstallerHostColumnVisible;
-        bool needSize = ViewModel.DownloadSizeColumnVisible;
-        if ((!needHost && !needSize) || ViewModel.FilteredPackages.Count == 0)
-            return;
-
-        var rows = ViewModel.FilteredPackages.Select(w => w.Package).Take(60).ToList();
-        var loadDetails = rows
-            .Select(row => _recipe.Details(row)?.LoadDetails)
-            .FirstOrDefault(loader => loader is not null);
-        if (loadDetails is null)
+        if (!ViewModel.InstallerHostColumnVisible && !ViewModel.DownloadSizeColumnVisible && !ViewModel.ReleaseDateColumnVisible)
             return;
 
         var cts = new CancellationTokenSource();
         _metadataCts = cts;
-        _ = _metadataEnricher.EnrichAsync(rows, needHost, needSize, loadDetails, SharedHeadClient, cts.Token);
+        _ = EnrichVisibleRowsAsync(cts.Token);
+    }
+
+    private async Task EnrichVisibleRowsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(MetadataDelay, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        // Programas só do registro do Windows não têm fonte para consultar.
+        var rows = PackageList.GetVisualDescendants().OfType<DataGridRow>()
+            .Where(row => row.IsVisible)
+            .Select(row => (row.DataContext as PackageWrapper)?.Package)
+            .OfType<PackageRow>()
+            .Where(row => !PackageRow.IsLocalWindowsIdentity(row.Identity))
+            .ToList();
+        if (rows.Select(row => _recipe.Details(row)?.LoadDetails).FirstOrDefault(loader => loader is not null) is not { } loadDetails)
+            return;
+
+        await _metadataEnricher.EnrichAsync(rows, ViewModel.InstallerHostColumnVisible, ViewModel.DownloadSizeColumnVisible,
+            loadDetails, SharedHeadClient, cancellationToken, needDate: ViewModel.ReleaseDateColumnVisible);
+        ViewModel.NotifyColumnDataLoaded();
     }
 
     private void CancelMetadataEnrichment()

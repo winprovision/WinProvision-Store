@@ -504,7 +504,10 @@ public partial class App : Application
             // BLOCO-130: ligar ou desligar a opção vale na hora, sem esperar a janela mudar de estado.
             settingsModel.InterfaceChanged += _ => governor.Refresh();
             foreach (var page in new[] { discover.ViewModel, updates.ViewModel, installed.ViewModel, bundles.ViewModel })
+            {
                 governor.Watch(page, () => page.IsLoading);
+                page.ColumnDataLoaded += governor.NotifyInteraction;
+            }
             governor.Watch(windowsUpdateModel, () => windowsUpdateModel.IsBusy);
             governor.Watch(driversModel, () => driversModel.IsBusy);
             governor.Watch(gitModel, () => gitModel.IsBusy);

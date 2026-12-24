@@ -1,4 +1,4 @@
-// Enriquecimento sob demanda de metadados das colunas opcionais (origem do instalador e tamanho do download).
+// Enriquecimento sob demanda de metadados das colunas opcionais (origem do instalador, tamanho do download e data de lançamento).
 using System.Net.Http;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
@@ -6,7 +6,8 @@ using WinProvision.Contracts.Packages;
 namespace WinProvision.Gui.Shared.Models;
 
 /// <summary>
-/// Preenche <see cref="PackageRow.InstallerHost"/> e <see cref="PackageRow.DownloadSizeBytes"/> sob demanda,
+/// Preenche <see cref="PackageRow.InstallerHost"/>, <see cref="PackageRow.DownloadSizeBytes"/> e
+/// <see cref="PackageRow.ReleaseDate"/> sob demanda,
 /// com cache LRU limitado, concorrência controlada e timeout curto por requisição HEAD.
 /// </summary>
 public sealed class PackageMetadataEnricher
@@ -17,9 +18,11 @@ public sealed class PackageMetadataEnricher
 
     private readonly int _capacity;
     private readonly Lock _cacheLock = new();
-    private readonly Dictionary<string, LinkedListNode<(string Key, string? Host, long? SizeBytes)>> _cache =
-        new(StringComparer.Ordinal);
-    private readonly LinkedList<(string Key, string? Host, long? SizeBytes)> _lru = new();
+    /// <summary>Resposta do provedor. Valor nulo com a consulta feita quer dizer "não informa": não se pergunta de novo.</summary>
+    private sealed record Metadata(string Key, string? Host, DateTimeOffset? ReleaseDate, bool SizeChecked, long? SizeBytes);
+
+    private readonly Dictionary<string, LinkedListNode<Metadata>> _cache = new(StringComparer.Ordinal);
+    private readonly LinkedList<Metadata> _lru = new();
     private readonly SemaphoreSlim _gate = new(2, 2);
 
     public PackageMetadataEnricher(int capacity = DefaultCacheCapacity)
@@ -47,8 +50,8 @@ public sealed class PackageMetadataEnricher
             : null;
 
     /// <summary>
-    /// Carrega host e/ou tamanho de até <paramref name="maxBatch"/> linhas visíveis que ainda precisem dos dados pedidos.
-    /// Sem nenhuma das duas colunas visíveis, retorna imediatamente sem tocar rede nem cache.
+    /// Carrega os dados pedidos de até <paramref name="maxBatch"/> linhas que ainda precisem deles.
+    /// Sem nenhuma das colunas visíveis, retorna imediatamente sem tocar rede nem cache.
     /// </summary>
     public async Task EnrichAsync(
         IReadOnlyList<PackageRow> rows,
@@ -57,9 +60,10 @@ public sealed class PackageMetadataEnricher
         Func<PackageIdentity, CancellationToken, Task<OperationResult<PackageDetails>>> getDetails,
         HttpClient? http,
         CancellationToken cancellationToken,
-        int maxBatch = 60)
+        int maxBatch = 60,
+        bool needDate = false)
     {
-        if ((!needHost && !needSize) || rows.Count == 0 || maxBatch <= 0)
+        if ((!needHost && !needSize && !needDate) || rows.Count == 0 || maxBatch <= 0)
             return;
 
         ArgumentNullException.ThrowIfNull(getDetails);
@@ -72,25 +76,23 @@ public sealed class PackageMetadataEnricher
             if (cancellationToken.IsCancellationRequested || processed >= maxBatch)
                 break;
 
-            bool needRowHost = needHost && row.InstallerHost is null;
-            bool needRowSize = needSize && row.DownloadSizeBytes is null;
-            if (!needRowHost && !needRowSize)
-                continue;
-
-            if (TryGetCache(row.RowKey, out var cachedHost, out var cachedSize))
+            var cached = TryGetCache(row.RowKey);
+            if (cached is not null)
             {
-                if (needRowHost && cachedHost is not null)
-                    row.InstallerHost = cachedHost;
-                if (needRowSize && cachedSize is > 0)
-                    row.DownloadSizeBytes = cachedSize;
-
-                bool hasHost = !needHost || cachedHost is not null;
-                bool hasSize = !needSize || cachedSize is not null;
-                if (hasHost && hasSize)
+                Apply(row, cached, needHost, needSize, needDate);
+                if (!needSize || cached.SizeChecked)
                 {
                     row.MetadataLoaded = true;
                     continue;
                 }
+            }
+            else if (row.MetadataLoaded
+                || !((needHost && row.InstallerHost is null)
+                    || (needSize && row.DownloadSizeBytes is null)
+                    || (needDate && row.ReleaseDate is null)))
+            {
+                // Já falhou nesta lista (recarregar tenta de novo) ou já tem tudo o que foi pedido.
+                continue;
             }
 
             processed++;
@@ -103,7 +105,7 @@ public sealed class PackageMetadataEnricher
                 break;
             }
 
-            pending.Add(FetchRowAsync(row, needHost, needSize, getDetails, http, cancellationToken));
+            pending.Add(FetchRowAsync(row, needHost, needSize, needDate, getDetails, http, cancellationToken));
         }
 
         if (pending.Count > 0)
@@ -114,6 +116,7 @@ public sealed class PackageMetadataEnricher
         PackageRow row,
         bool needHost,
         bool needSize,
+        bool needDate,
         Func<PackageIdentity, CancellationToken, Task<OperationResult<PackageDetails>>> getDetails,
         HttpClient? http,
         CancellationToken cancellationToken)
@@ -126,10 +129,10 @@ public sealed class PackageMetadataEnricher
             var details = await getDetails(row.Identity, cancellationToken);
             var installerUrl = details.Value?.InstallerUrl;
             var host = ExtractHost(installerUrl);
-            if (needHost && host is not null && !cancellationToken.IsCancellationRequested)
-                row.InstallerHost = host;
+            var metadata = new Metadata(row.RowKey, host, PackageRow.ParseReleaseDate(details.Value?.ReleaseDate), needSize, null);
+            if (!cancellationToken.IsCancellationRequested)
+                Apply(row, metadata, needHost, needSize: false, needDate);
 
-            long? sizeBytes = null;
             if (needSize
                 && !cancellationToken.IsCancellationRequested
                 && http is not null
@@ -143,11 +146,7 @@ public sealed class PackageMetadataEnricher
                     using var request = new HttpRequestMessage(HttpMethod.Head, uri);
                     using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, headCts.Token);
                     if (response.IsSuccessStatusCode && response.Content.Headers.ContentLength is { } size and > 0)
-                    {
-                        sizeBytes = size;
-                        if (!cancellationToken.IsCancellationRequested)
-                            row.DownloadSizeBytes = size;
-                    }
+                        metadata = metadata with { SizeBytes = size };
                 }
                 catch
                 {
@@ -157,7 +156,9 @@ public sealed class PackageMetadataEnricher
 
             if (!cancellationToken.IsCancellationRequested)
             {
-                SetCache(row.RowKey, host, sizeBytes);
+                Apply(row, metadata, needHost, needSize, needDate);
+                if (details.Value is not null)
+                    SetCache(metadata);
                 row.MetadataLoaded = true;
             }
         }
@@ -171,41 +172,44 @@ public sealed class PackageMetadataEnricher
         }
     }
 
-    private bool TryGetCache(string key, out string? host, out long? sizeBytes)
+    private static void Apply(PackageRow row, Metadata metadata, bool needHost, bool needSize, bool needDate)
+    {
+        if (needHost)
+            row.InstallerHost ??= metadata.Host;
+        if (needSize)
+            row.DownloadSizeBytes ??= metadata.SizeBytes;
+        if (needDate)
+            row.ReleaseDate ??= metadata.ReleaseDate;
+    }
+
+    private Metadata? TryGetCache(string key)
     {
         lock (_cacheLock)
         {
             if (!_cache.TryGetValue(key, out var node))
-            {
-                host = null;
-                sizeBytes = null;
-                return false;
-            }
+                return null;
 
             _lru.Remove(node);
             _lru.AddFirst(node);
-            host = node.Value.Host;
-            sizeBytes = node.Value.SizeBytes;
-            return true;
+            return node.Value;
         }
     }
 
-    private void SetCache(string key, string? host, long? sizeBytes)
+    private void SetCache(Metadata metadata)
     {
         lock (_cacheLock)
         {
-            if (_cache.TryGetValue(key, out var existing))
+            if (_cache.TryGetValue(metadata.Key, out var existing))
             {
-                var mergedHost = host ?? existing.Value.Host;
-                var mergedSize = sizeBytes ?? existing.Value.SizeBytes;
-                existing.Value = (key, mergedHost, mergedSize);
+                existing.Value = metadata.SizeChecked || !existing.Value.SizeChecked
+                    ? metadata
+                    : metadata with { SizeChecked = true, SizeBytes = existing.Value.SizeBytes };
                 _lru.Remove(existing);
                 _lru.AddFirst(existing);
                 return;
             }
 
-            var node = _lru.AddFirst((key, host, sizeBytes));
-            _cache[key] = node;
+            _cache[metadata.Key] = _lru.AddFirst(metadata);
 
             while (_lru.Count > _capacity && _lru.Last is { } oldest)
             {

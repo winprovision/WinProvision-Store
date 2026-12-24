@@ -269,11 +269,13 @@ public sealed partial class PackageWrapper : ObservableObject
             OnPropertyChanged(nameof(InstallerHostChanged));
             OnPropertyChanged(nameof(InstallerHostChangeTooltip));
             OnPropertyChanged(nameof(ShowsNewVersionIcon));
+            OnPropertyChanged(nameof(ShowsInstallerHostIcon));
             OnPropertyChanged(nameof(InstallerHostAutomationName));
         };
         Package.InstallerHostChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(InstallerHostText));
+            OnPropertyChanged(nameof(ShowsInstallerHostIcon));
             OnPropertyChanged(nameof(InstallerHostTooltip));
         };
         Package.DownloadSizeChanged += (_, _) => OnPropertyChanged(nameof(DownloadSizeText));
@@ -317,6 +319,8 @@ public sealed partial class PackageWrapper : ObservableObject
     public bool InstalledVersionIsUnverified => false;
 
     public bool InstallerHostChanged => Package.InstallerHostChange is not null;
+
+    public bool ShowsInstallerHostIcon => InstallerHostText.Length > 0 && !InstallerHostChanged;
 
     public string InstallerHostText => Package.InstallerHost ?? "";
 
