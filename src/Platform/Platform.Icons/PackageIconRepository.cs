@@ -1,6 +1,8 @@
 // Repositório de ícones do WinProvision (índice v3 no CDN). Baixa o índice no máximo uma vez por dia e cada ícone
 // só quando pedido, guardando-o no BoundedIconCache. Nenhum identificador de pacote é enviado ao servidor além do
 // nome do próprio arquivo de ícone.
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace WinProvision.Platform.Icons;
@@ -83,16 +85,38 @@ public sealed class PackageIconRepository : IDisposable
 
     /// <summary>
     /// Caminho local de um arquivo do CDN fora do índice de pacotes (ex.: ícones do Office). O nome não leva hash,
-    /// então baixa de novo para pegar uma troca no CDN; o cache só serve quando o download falha.
+    /// então pergunta ao CDN se ele mudou e só baixa e grava de novo nesse caso; o cache também serve quando o download falha.
     /// </summary>
-    public async Task<string?> GetFileAsync(string relative, CancellationToken cancellationToken = default) =>
-        await DownloadFileAsync(relative, cancellationToken).ConfigureAwait(false) ?? _cache.TryGetPath(relative);
+    public async Task<string?> GetFileAsync(string relative, CancellationToken cancellationToken = default)
+    {
+        var cached = _cache.TryGetPath(relative);
+        var tag = cached is null ? null : await ContentTagAsync(cached, cancellationToken).ConfigureAwait(false);
+        return await DownloadFileAsync(relative, cancellationToken, tag).ConfigureAwait(false) ?? _cache.TryGetPath(relative);
+    }
 
-    private async Task<string?> DownloadFileAsync(string relative, CancellationToken cancellationToken)
+    /// <summary>O CDN (R2) usa o MD5 do conteúdo como ETag. Se um dia deixar de usar, a resposta volta a ser o arquivo inteiro.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA5351", Justification = "Validador de cache HTTP, sem função de segurança.")]
+    private static async Task<EntityTagHeaderValue?> ContentTagAsync(string path, CancellationToken cancellationToken)
     {
         try
         {
-            using var response = await _http.GetAsync(new Uri(_baseUrl, relative), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            await using var file = File.OpenRead(path);
+            return new EntityTagHeaderValue($"\"{Convert.ToHexStringLower(await MD5.HashDataAsync(file, cancellationToken).ConfigureAwait(false))}\"");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private async Task<string?> DownloadFileAsync(string relative, CancellationToken cancellationToken, EntityTagHeaderValue? cachedTag = null)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(_baseUrl, relative));
+            if (cachedTag is not null)
+                request.Headers.IfNoneMatch.Add(cachedTag);
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > _cache.MaxEntryBytes)
                 return null;
 

@@ -93,6 +93,23 @@ public sealed class PackageIconRepositoryTests : IDisposable
         Assert.Equal(first, await repository.GetFileAsync("office/media/word.png"));
     }
 
+    [Fact]
+    public async Task GetFileAsync_so_grava_de_novo_quando_o_CDN_muda()
+    {
+        var handler = new FakeCdn { SupportsETag = true };
+        using var repository = new PackageIconRepository(
+            new BoundedIconCache(Path.Combine(_root, "icons")), Path.Combine(_root, "index.json"), handler);
+
+        var path = await repository.GetFileAsync("office/media/word.png");
+        Assert.Equal(path, await repository.GetFileAsync("office/media/word.png"));
+        Assert.Equal(1, handler.FullResponses);
+
+        handler.Image = "png novo";
+        Assert.Equal(path, await repository.GetFileAsync("office/media/word.png"));
+        Assert.Equal(2, handler.FullResponses);
+        Assert.Equal("png novo", await File.ReadAllTextAsync(path!));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root))
@@ -102,6 +119,9 @@ public sealed class PackageIconRepositoryTests : IDisposable
     private sealed class FakeCdn : HttpMessageHandler
     {
         public bool Offline { get; set; }
+        public bool SupportsETag { get; init; }
+        public string Image { get; set; } = "png";
+        public int FullResponses { get; private set; }
         public List<string> Requests { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -110,7 +130,12 @@ public sealed class PackageIconRepositoryTests : IDisposable
                 throw new HttpRequestException("sem rede");
 
             Requests.Add(request.RequestUri!.AbsolutePath);
-            var body = request.RequestUri.AbsolutePath.EndsWith(".json", StringComparison.Ordinal) ? Index : "png";
+            var body = request.RequestUri.AbsolutePath.EndsWith(".json", StringComparison.Ordinal) ? Index : Image;
+            var tag = $"\"{Convert.ToHexStringLower(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(body)))}\"";
+            if (SupportsETag && request.Headers.IfNoneMatch.Any(sent => sent.Tag == tag))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotModified));
+
+            FullResponses++;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
         }
     }
