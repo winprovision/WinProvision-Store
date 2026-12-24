@@ -2,7 +2,7 @@
   "schema": 3,
   "id": "0x4D696E61.Kiwi",
   "source": "winget",
-  "slug": "0/0x4d696e61/kiwi",
+  "slug": "0x4d696e61/kiwi",
   "latestVersion": "0.2.00",
   "architectures": ["x64"],
   "package": {

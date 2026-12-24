@@ -2,7 +2,7 @@
   "schema": 3,
   "id": "Example.CuratedTool",
   "source": "curated",
-  "slug": "e/example/curatedtool",
+  "slug": "example/curatedtool",
   "latestVersion": "2.1.0",
   "package": {
     "name": "Curated Tool",

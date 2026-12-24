@@ -25,9 +25,21 @@ Confirmar ou ajustar:
 ### P4 — Licença do `manifest-sync`
 - Nenhum arquivo `LICENSE` foi criado no repositório `manifest-sync`. O dono escolhe a licença antes de torná-lo público.
 
+### P5 — Identidade Git neutra no `manifest-sync`
+- Os commits locais em `manifest-sync` usam `manifest-sync <noreply@example.invalid>` para não expor o e-mail pessoal/universitário no histórico de um repositório destinado a ser público.
+- O dono decide se mantém assim ou reescreve a autoria antes de publicar.
+
+### P6 — Códigos `AlreadyInstalled` (`1638` MSI / `0x80073CFB` MSIX)
+- Mantidos em `default_known_return_codes` no `manifest-sync`, mas **fora** de `successCodes` por padrão, fiel ao `microsoft/winget-cli` (`InstallFlow.cpp`).
+- No BLOCO-411, esses códigos são tratados como falha **sem reserva** (o instalador já começou/rodou).
+- O dono decide se deseja promovê-los a sucesso no app no futuro.
+
 ## Pendências técnicas e itens não executados
 
-*(Será atualizado ao longo dos blocos 404–414.)*
+- **Tipos sem switch padrão no `winget-cli` (`GetDefaultKnownSwitches` vazio):**
+  - `exe` sem switch no manifesto → `installable: false` (com `reason`).
+  - `font` e `pwa` sem switch no manifesto → `installable: false` (com `reason`, delegados ao WinGet).
+  - `msix`, `appx` e `portable` → `installable: true, silentArgs: null` no contrato v3 (alinhado às fixtures do BLOCO-404); no app (BLOCO-411), são encaminhados à reserva do WinGet caso o suporte direto não seja trivial.
 
 ## Roteiro de teste em VM (BLOCO-414)
 
