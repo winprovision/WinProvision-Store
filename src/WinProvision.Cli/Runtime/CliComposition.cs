@@ -244,10 +244,8 @@ public static class CliComposition
 
         // Catálogo v3 (BLOCO-412): usado primeiro em SetupComplete e FirstLogon para pacotes winget; WinGet fica de reserva.
         var catalogCacheDirectory = Path.Combine(userData, "CatalogV3");
-        var catalogClient = new Lazy<CatalogClient>(() => new CatalogClient(new CatalogClientOptions
-        {
-            CacheDirectory = catalogCacheDirectory,
-        }));
+        var catalogClient = new Lazy<CatalogClient>(() => new CatalogClient(
+            CreateCatalogClientOptions(catalogCacheDirectory)));
         var catalogOrchestrator = new Lazy<CatalogOrchestrator>(() => new CatalogOrchestrator(
             catalogClient.Value,
             new CatalogPackageInstaller(
@@ -425,6 +423,52 @@ public static class CliComposition
                     PackageCount: null,
                     CacheTotalBytes: 0,
                     CacheEntryCount: 0));
+    }
+
+    internal static CatalogClientOptions CreateCatalogClientOptions(
+        string catalogCacheDirectory,
+        Func<string, string?>? getEnvironmentVariable = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(catalogCacheDirectory);
+        _ = getEnvironmentVariable;
+
+#if DEBUG
+        var readEnv = getEnvironmentVariable ?? Environment.GetEnvironmentVariable;
+        var baseUrl = CatalogClientOptions.DefaultBaseUrl;
+        var allowLoopbackHttp = false;
+
+        var devBaseUrlRaw = readEnv("WPN_CATALOG_DEV_BASEURL");
+        if (!string.IsNullOrWhiteSpace(devBaseUrlRaw)
+            && Uri.TryCreate(devBaseUrlRaw.Trim(), UriKind.Absolute, out var devUri)
+            && string.Equals(devUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+            && CatalogPathValidator.IsAllowedUrl(devUri, allowLoopbackHttp: true))
+        {
+            baseUrl = devUri;
+            allowLoopbackHttp = true;
+        }
+
+        string? devPublicKeyPem = null;
+        var devPubKeyFile = readEnv("WPN_CATALOG_DEV_PUBKEY_FILE");
+        if (!string.IsNullOrWhiteSpace(devPubKeyFile) && File.Exists(devPubKeyFile.Trim()))
+        {
+            var pem = File.ReadAllText(devPubKeyFile.Trim());
+            if (!string.IsNullOrWhiteSpace(pem))
+                devPublicKeyPem = pem;
+        }
+
+        return new CatalogClientOptions
+        {
+            BaseUrl = baseUrl,
+            CacheDirectory = catalogCacheDirectory,
+            AllowDevelopmentLoopbackHttp = allowLoopbackHttp,
+            DevelopmentPublicKeyPem = devPublicKeyPem,
+        };
+#else
+        return new CatalogClientOptions
+        {
+            CacheDirectory = catalogCacheDirectory,
+        };
+#endif
     }
 
     /// <summary>
