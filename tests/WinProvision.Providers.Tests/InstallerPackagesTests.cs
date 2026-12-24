@@ -547,6 +547,93 @@ public sealed class InstallerPackagesTests : IDisposable
         Assert.Equal("não entra", Assert.Single(report.Skipped).Reason);
     }
 
+    private async Task<string> OfflineZip()
+    {
+        var builder = new OfflinePackageBuilder(async (request, directory, token) =>
+        {
+            async Task Put(string folder, string id)
+            {
+                Directory.CreateDirectory(folder);
+                File.Copy(SystemExe, Path.Combine(folder, id + ".exe"));
+                File.WriteAllText(Path.Combine(folder, id + ".json"), $$"""{ "id": "{{id}}", "name": "{{id}}", "version": "1.0", "installer": "nsis" }""");
+                await Task.CompletedTask;
+            }
+
+            // Uma dependência igual nos dois pacotes; o .yaml dá nome à pasta de dependências.
+            await Put(directory, request.PackageId);
+            var dependencies = Path.Combine(directory, "Dependencies");
+            Directory.CreateDirectory(dependencies);
+            var exe = Path.Combine(dependencies, "Comum.exe");
+            File.Copy(SystemExe, exe);
+            File.WriteAllText(Path.ChangeExtension(exe, ".yaml"), WinGetYaml(await FileHashing.Sha256FileAsync(exe, token), "burn"));
+            return OperationResult.Ok();
+        });
+        var zip = Path.Combine(_root, "instalar.zip");
+        await builder.BuildAsync([new OfflineRequest("winget", "Um", "Um"), new OfflineRequest("winget", "Dois", "Dois")], zip);
+        return zip;
+    }
+
+    [Fact]
+    public async Task TheOfflineZipInstallsDependenciesFirstAndOnlyOnce()
+    {
+        var provider = Create();
+        using var package = (await OfflinePackageReader.OpenAsync(await OfflineZip())).Value!;
+
+        var steps = (await OfflinePackageInstallation.PlanAsync(package, provider.InspectFileAsync)).Value!;
+        var outcomes = await OfflinePackageInstallation.RunAsync(steps, (step, token) => provider.InstallFileAsync(step.Path, false, cancellationToken: token));
+
+        Assert.Equal(["Empresa.App", "Um", "Dois"], steps.Select(s => s.File.Id));
+        Assert.All(outcomes, o => Assert.True(o.Result.IsSuccess, o.Result.Message));
+        // Nenhuma fonte fica cadastrada.
+        Assert.Empty(_sources.Load());
+    }
+
+    [Fact]
+    public async Task APackageWhoseDependencyFailsIsNotRun()
+    {
+        var provider = Create();
+        using var package = (await OfflinePackageReader.OpenAsync(await OfflineZip())).Value!;
+        var steps = (await OfflinePackageInstallation.PlanAsync(package, provider.InspectFileAsync)).Value!;
+        var ran = new List<string>();
+
+        var outcomes = await OfflinePackageInstallation.RunAsync(steps, (step, _) =>
+        {
+            ran.Add(step.File.Id);
+            return Task.FromResult(OperationResult.Fail(OperationErrorCode.ProcessNonZeroExit, "falhou"));
+        });
+
+        Assert.Equal(["Empresa.App"], ran);
+        Assert.All(outcomes, o => Assert.False(o.Result.IsSuccess));
+    }
+
+    [Theory]
+    [InlineData("../fora.txt", OperationErrorCode.CatalogError)]
+    [InlineData("instaladores/0001/extra.json", OperationErrorCode.HashMismatch)]
+    public async Task ATamperedZipIsRefusedBeforeAnythingRuns(string added, OperationErrorCode expected)
+    {
+        var zip = await OfflineZip();
+        using (var archive = ZipFile.Open(zip, ZipArchiveMode.Update))
+            archive.CreateEntry(added);
+
+        var opened = await OfflinePackageReader.OpenAsync(zip);
+
+        Assert.Null(opened.Value);
+        Assert.Equal(expected, opened.ErrorCode);
+    }
+
+    [Fact]
+    public async Task AChangedInstallerIsRefused()
+    {
+        var zip = await OfflineZip();
+        using (var archive = ZipFile.Open(zip, ZipArchiveMode.Update))
+        {
+            archive.GetEntry("instaladores/0001/Um.exe")!.Delete();
+            archive.CreateEntry("instaladores/0001/Um.exe");
+        }
+
+        Assert.Equal(OperationErrorCode.HashMismatch, (await OfflinePackageReader.OpenAsync(zip)).ErrorCode);
+    }
+
     [Theory]
     [InlineData("../fora.exe")]
     [InlineData("https://outro.test/a.exe")]

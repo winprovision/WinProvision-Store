@@ -35,6 +35,18 @@ public interface IPackageOfflineDownloader
         IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default);
 }
 
+/// <summary>What an installer file on disk says about itself. <paramref name="Signer"/> is null when Windows does not accept a signature.</summary>
+public sealed record PackageFileInfo(string Id, string Name, string Version, string? Publisher, string? Signer, bool Installed);
+
+/// <summary>Optional capability: installs an installer file with its <c>.json</c> manifest beside it, without registering a source.</summary>
+public interface IPackageFileInstaller
+{
+    Task<OperationResult<PackageFileInfo>> InspectFileAsync(string path, CancellationToken cancellationToken = default);
+
+    Task<OperationResult> InstallFileAsync(string path, bool allowUnsigned, IProgress<OperationProgress>? progress = null,
+        CancellationToken cancellationToken = default);
+}
+
 /// <summary>Optional capability: some packages can only be installed with the installer's own window.</summary>
 public interface IPackageInteractiveOnly
 {

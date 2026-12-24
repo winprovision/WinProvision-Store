@@ -55,7 +55,7 @@ public static class CliParser
     {
         "exact", "versions", "json", "all", "include-unknown", "include-suppressed", "silent", "interactive", "force",
         "include-versions", "ignore-unavailable", "ignore-versions", "continue-on-error", "background",
-        "check", "apply", "remove-msi", "no-updates", "allow-unsigned",
+        "check", "apply", "remove-msi", "no-updates", "allow-unsigned", "yes",
         "dry-run", "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend", "bypass-win11", "ask-disk",
     };
 
@@ -70,7 +70,7 @@ public static class CliParser
         ["uninstall"] = ["source", "scope", "silent", "leftovers", "json"],
         ["source"] = ["provider", "name", "url", "allow-unsigned", "force", "json"],
         ["pkg-index"] = ["json"],
-        ["offline"] = ["json"],
+        ["offline"] = ["yes", "allow-unsigned", "json"],
         ["export"] = ["source", "include-versions"],
         ["import"] = ["ignore-unavailable", "ignore-versions"],
         ["doctor"] = ["json"],
@@ -102,6 +102,7 @@ public static class CliParser
     private static readonly string[] PhaseValues = ["setup-complete", "first-logon", "interactive"];
     private static readonly string[] BootstrapTargets = ["all", "winget", "msstore", "choco", "winps", "pwsh", "tools"];
     private static readonly string[] AppActions = ["status", "updates", "show"];
+    private static readonly string[] OfflineActions = ["export", "install"];
     private static readonly string[] SourceActions = ["list", "add", "remove", "reset"];
     private static readonly string[] LocalBackupActions = ["push", "list", "status"];
     private static readonly string[] GistBackupActions = ["login", "logout", "push", "pull", "delete", "list", "status"];
@@ -113,7 +114,7 @@ public static class CliParser
     internal static IReadOnlyDictionary<string, string[]> CompletionWords() => new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["source"] = SourceActions,
-        ["offline"] = ["export"],
+        ["offline"] = OfflineActions,
         ["app"] = AppActions,
         ["logs"] = LogActions,
         ["config"] = ["list", "get", "set", "reset", "export", "import"],
@@ -280,12 +281,18 @@ public static class CliParser
 
         if (verb == "offline")
         {
-            if (rest.Count == 0 || rest[0] != "export")
-                throw new CliUsageException("informe a ação do pacote offline: export.");
+            if (rest.Count == 0 || Array.IndexOf(OfflineActions, rest[0]) < 0)
+                throw new CliUsageException("informe a ação do pacote offline: export ou install.");
 
             subcommand = rest[0];
             rest.RemoveAt(0);
-            Exactly("offline export", rest, 2, "<colecao.ubundle> <saida.zip>");
+            if (subcommand == "install")
+                Exactly("offline install", rest, 1, "<arquivo.zip>");
+            else
+                Exactly("offline export", rest, 2, "<colecao.ubundle> <saida.zip>");
+
+            if (subcommand == "export" && (options.ContainsKey("yes") || options.ContainsKey("allow-unsigned")))
+                throw new CliUsageException("--yes e --allow-unsigned só valem em 'offline install'.");
         }
 
         if (verb == "logs")

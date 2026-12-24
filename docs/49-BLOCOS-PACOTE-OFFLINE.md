@@ -1,6 +1,6 @@
 # 49 — Pacote offline em ZIP (BLOCO-463 a 468)
 
-**Situação: BLOCO-463 e 464 implementados; 465 a 468 pendentes.**
+**Situação: BLOCO-463 a 465 implementados (465 ainda não testado em VM sem rede); 466 a 468 pendentes.**
 
 ## Objetivo
 

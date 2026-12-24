@@ -331,6 +331,19 @@ public sealed class MultiProviderOrchestrator : IDisposable
             null, cancellationToken);
     }
 
+    /// <summary>Instala um instalador em disco (pacote offline) como uma operação da fila.</summary>
+    public Task<OperationResult> InstallFileAsync(PackageIdentity identity, string path, bool allowUnsigned,
+        CancellationToken cancellationToken = default, OperationDescription? description = null)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        var run = new OperationRun("install", identity, description, null, null, cancellationToken);
+        return MutateAsync(run,
+            (provider, sink, token) => provider is IPackageFileInstaller files
+                ? files.InstallFileAsync(path, allowUnsigned, sink, token)
+                : Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "Este gerenciador não instala arquivos.")),
+            null, cancellationToken);
+    }
+
     /// <summary>Adiciona uma fonte como operação da fila (cartão e histórico).</summary>
     public Task<OperationResult> AddSourceAsync(string providerId, string name, string url, CancellationToken cancellationToken = default) =>
         SourceAsync("source-add", providerId, name, (sources, token) => sources.AddSourceAsync(name, url, token), cancellationToken);

@@ -35,6 +35,9 @@ public sealed class FeedPackageInstaller(
     private readonly Func<string, bool> _isSigned = isSigned ?? AuthenticodeVerifier.HasValidSignature;
     private readonly Func<CancellationToken, Task> _waitForInstaller = waitForInstaller ?? WindowsInstallerLock.WaitBeforeRetryAsync;
 
+    /// <summary>Quem assinou o arquivo, quando o Windows aceita a assinatura.</summary>
+    public string? Signer(string path) => _isSigned(path) ? AuthenticodeVerifier.SignerName(path) ?? "assinatura válida" : null;
+
     public static string MsiExecPath => Path.Combine(Environment.SystemDirectory, "msiexec.exe");
 
     public async Task<OperationResult> InstallAsync(FeedOffer offer, InstallRequest request,

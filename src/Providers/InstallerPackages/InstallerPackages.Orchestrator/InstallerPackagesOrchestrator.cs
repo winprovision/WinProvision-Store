@@ -18,7 +18,7 @@ namespace WinProvision.Providers.InstallerPackages.Orchestrator;
 /// </summary>
 public sealed class InstallerPackagesOrchestrator : PackageProviderBase, IPackageProvider, IPackageSourceProvider, IPackageSourceTrustProvider,
     IPackageDetailsProvider, IPackageInstallerDownloader, IPackageLocationProvider, IPackageManagerInfoProvider,
-    IPackageInteractiveOnly, IPackageSourceProblemProvider, IPackageOfflineDownloader
+    IPackageInteractiveOnly, IPackageSourceProblemProvider, IPackageOfflineDownloader, IPackageFileInstaller
 {
     public const string Id = InstallerPackagesIdentity.ProviderId;
 
@@ -249,6 +249,12 @@ public sealed class InstallerPackagesOrchestrator : PackageProviderBase, IPackag
         if (offer is null)
             return OperationResult.Fail(OperationErrorCode.PackageNotFound, failure!);
 
+        return await InstallOfferAsync(offer, request, progress, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<OperationResult> InstallOfferAsync(FeedOffer offer, InstallRequest request, IProgress<OperationProgress>? progress,
+        CancellationToken cancellationToken)
+    {
         var before = _inventory.ReadEntries().ToArray();
         var result = await _installer.InstallAsync(offer, request, progress, cancellationToken).ConfigureAwait(false);
         if (result.IsSuccess && !_inventory.RecordInstalled(offer.Item, before))
@@ -256,6 +262,54 @@ public sealed class InstallerPackagesOrchestrator : PackageProviderBase, IPackag
         InvalidateSnapshot();
         return result;
     }
+
+    public Task<OperationResult<PackageFileInfo>> InspectFileAsync(string path, CancellationToken cancellationToken = default) =>
+        Task.Run(() =>
+        {
+            try
+            {
+                var offer = OfferFromFile(path, allowUnsigned: false);
+                return OperationResults.Ok(new PackageFileInfo(offer.Item.Id, offer.Item.Name, offer.Item.Version, offer.Item.Details.Publisher,
+                    _installer.Signer(path), IsInstalled(offer)));
+            }
+            catch (Exception ex) when (FeedReader.IsFeedFailure(ex))
+            {
+                return OperationResults.Fail<PackageFileInfo>(OperationErrorCode.CatalogError, ex.Message);
+            }
+        }, cancellationToken);
+
+    public async Task<OperationResult> InstallFileAsync(string path, bool allowUnsigned, IProgress<OperationProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        FeedOffer offer;
+        try
+        {
+            offer = OfferFromFile(path, allowUnsigned);
+        }
+        catch (Exception ex) when (FeedReader.IsFeedFailure(ex))
+        {
+            return OperationResult.Fail(OperationErrorCode.CatalogError, ex.Message);
+        }
+
+        if (IsInstalled(offer))
+            return OperationResult.Ok($"'{offer.Item.Name}' já está instalado.");
+        if (!allowUnsigned && _installer.Signer(path) is null)
+            return OperationResult.Fail(OperationErrorCode.InvalidArgument,
+                $"O instalador de '{offer.Item.Name}' não tem uma assinatura digital válida. Para executá-lo assim mesmo, aceite instaladores sem assinatura (--allow-unsigned).");
+        return await InstallOfferAsync(offer, new InstallRequest(IdentityOf(offer)), progress, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Um arquivo solto vira uma oferta de pasta que não é cadastrada em lugar nenhum.
+    private static FeedOffer OfferFromFile(string path, bool allowUnsigned)
+    {
+        var full = Path.GetFullPath(path);
+        var metadata = InstallerFile.Read(full);
+        var source = new FeedSource("offline", new Uri(Path.GetDirectoryName(full)!), allowUnsigned);
+        return new FeedOffer(source, new FeedItem(metadata.Id, metadata.Name, metadata.Version, new Uri(full), null,
+            new FileInfo(full).Length, metadata.Architectures, metadata.Details));
+    }
+
+    private bool IsInstalled(FeedOffer offer) => _inventory.Match([offer]).Any(installed => !installed.HasUpdate);
 
     /// <summary>O pacote como o feed o publica agora: nunca a partir de uma listagem guardada.</summary>
     private async Task<(FeedOffer? Offer, string? Failure)> FindCurrentAsync(PackageIdentity identity, string? version, CancellationToken cancellationToken)
