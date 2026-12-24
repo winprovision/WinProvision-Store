@@ -149,6 +149,8 @@ public sealed class UpdatesInstalledTests : IDisposable
     [Fact]
     public async Task UninstallThenReinstallRemovesFirstAndClearsTheRowMark()
     {
+        // Sem contexto, a marcação da linha é imediata: o do xUnit não garante a ordem dos Post, ao contrário do Dispatcher.
+        SynchronizationContext.SetSynchronizationContext(null);
         var provider = new FakeProvider("fake");
         using var orchestrator = new MultiProviderOrchestrator(RegistryWith(provider));
         var service = new InstalledPackagesService(orchestrator, new BoundedIconCache(_root));
@@ -245,6 +247,8 @@ public sealed class UpdatesInstalledTests : IDisposable
     [Fact]
     public async Task UpgradeMarksQueuedRowsAndClearsTheMarkAfterwards()
     {
+        // Sem contexto, a marcação da linha é imediata: o do xUnit não garante a ordem dos Post, ao contrário do Dispatcher.
+        SynchronizationContext.SetSynchronizationContext(null);
         using var orchestrator = new MultiProviderOrchestrator(RegistryWith(new FakeProvider("fake")));
         var service = new UpdatesPackagesService(orchestrator, new IgnoredUpdatesStore(Path.Combine(_root, "i.json")), new BoundedIconCache(_root));
         var row = Update("1.1");

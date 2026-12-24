@@ -85,6 +85,9 @@ public sealed class BundlesAndOptionsTests : IDisposable
 
     private static BundlesService OpenedService(MultiProviderOrchestrator orchestrator, string json)
     {
+        // O contexto do xUnit não garante a ordem dos Post: o "em andamento" podia chegar depois do estado final.
+        // Sem contexto, a marcação é imediata, na ordem que o Dispatcher garante no app.
+        SynchronizationContext.SetSynchronizationContext(null);
         var read = BundlesService.Read(System.Text.Encoding.UTF8.GetBytes(json));
         Assert.True(read.IsSuccess, read.Message);
         var service = new BundlesService(orchestrator);
