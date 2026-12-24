@@ -313,6 +313,8 @@ public sealed class WinGetInstallerOrchestratorTests
     private sealed class MachineWide(bool value) : IInstallScopeProbe
     {
         public bool IsMachineWide(string packageId, string? displayName) => value;
+
+        public bool IsCurrentUserOnly(string packageId, string? displayName) => !value;
     }
 
     internal sealed class WrappingElevation : IElevationService

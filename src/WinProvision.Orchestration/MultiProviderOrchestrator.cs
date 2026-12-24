@@ -342,6 +342,30 @@ public sealed class MultiProviderOrchestrator : IDisposable
             ? locator.FindInstallLocation(identity, name, version)
             : null);
 
+    /// <summary>
+    /// Escopo para instalar de novo um pacote que já está no computador. Pedir "todos os usuários" para o que é só do
+    /// usuário atual trocaria a instalação de lugar e exigiria administrador; aí o gerenciador escolhe. Deve ser
+    /// consultado antes de desinstalar.
+    /// </summary>
+    public async Task<PackageScope> ReinstallScopeAsync(PackageIdentity identity, PackageScope wanted, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        if (wanted != PackageScope.Machine || _registry.Resolve(identity.ProviderId).Value is not { } provider)
+            return wanted;
+
+        return await IsForCurrentUserOnlyAsync(provider, identity, cancellationToken).ConfigureAwait(false) ? PackageScope.Default : wanted;
+    }
+
+    private static async Task<bool> IsForCurrentUserOnlyAsync(IPackageProvider provider, PackageIdentity identity, CancellationToken cancellationToken)
+    {
+        if (provider is IPackageInstalledScopeProvider scopes)
+            return await scopes.IsInstalledForCurrentUserOnlyAsync(identity, cancellationToken).ConfigureAwait(false);
+
+        var copies = (await provider.GetInstalledAsync(cancellationToken).ConfigureAwait(false)).Value?
+            .Where(item => string.Equals(item.Identity.PackageId, identity.PackageId, StringComparison.OrdinalIgnoreCase)).ToList();
+        return copies is { Count: > 0 } && copies.TrueForAll(item => item.Scope == PackageScope.User);
+    }
+
     public Task<OperationResult> InstallAsync(
         InstallRequest request,
         IProgress<OperationProgress>? progress = null,
@@ -413,6 +437,10 @@ public sealed class MultiProviderOrchestrator : IDisposable
                     $"{name} não foi desinstalado: não foi possível confirmar que ele pode ser instalado de novo. {missing.Message}");
             }
 
+            if (resolved.Scope == PackageScope.Machine
+                && await IsForCurrentUserOnlyAsync(provider, resolved.Identity, cancellationToken).ConfigureAwait(false))
+                resolved = resolved with { Scope = PackageScope.Default };
+
             result = await provider.UninstallAsync(new UninstallRequest(resolved.Identity, Silent: resolved.Silent)
             {
                 RunElevated = resolved.RunElevated,
@@ -469,6 +497,10 @@ public sealed class MultiProviderOrchestrator : IDisposable
             return await provider.UninstallAsync(request, progress, cancellationToken).ConfigureAwait(false);
 
         var resolved = await pipeline.ResolveAsync(request, name, cancellationToken).ConfigureAwait(false);
+        // O escopo salvo descreve a instalação desejada; se a cópia que existe é só do usuário, ele pediria administrador à toa.
+        if (request.Scope == PackageScope.Default && resolved.Scope == PackageScope.Machine
+            && await IsForCurrentUserOnlyAsync(provider, request.Identity, cancellationToken).ConfigureAwait(false))
+            resolved = resolved with { Scope = PackageScope.Default };
         var options = resolved.Options ?? Contracts.Packages.InstallOptions.Default;
         var before = await pipeline.RunBeforeAsync(options, PackageOperationKind.Uninstall, progress, cancellationToken).ConfigureAwait(false);
         if (!before.IsSuccess)

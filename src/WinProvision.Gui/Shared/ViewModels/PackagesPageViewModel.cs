@@ -92,6 +92,7 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
         {
             if (_suppressSelectionRecompute) return;
             AllPackagesChecked = FilteredPackages.GetSelectionState();
+            UpdateSubtitle();
         };
 
         ReloadButtonVisible = !DisableReload;
@@ -685,6 +686,10 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
         {
             _suppressSelectionRecompute = false;
         }
+
+        // Só depois de carregar: antes disso o subtítulo ainda não tem o que contar.
+        if (value is not null && _wrappedPackages.Count > 0)
+            UpdateSubtitle();
     }
 
     public void ToggleSelectAll() => AllPackagesChecked = AllPackagesChecked != true;

@@ -92,22 +92,35 @@ public sealed partial class ArpRegistryReader : IInstallScopeProbe, IInstallTech
         return IsOnlyIn(displayName, DisplayNames(RegistryHive.LocalMachine), DisplayNames(RegistryHive.CurrentUser));
     }
 
+    public bool IsCurrentUserOnly(string packageId, string? displayName)
+    {
+        if (packageId.StartsWith(@"ARP\", StringComparison.OrdinalIgnoreCase))
+            return packageId.StartsWith(@"ARP\User\", StringComparison.OrdinalIgnoreCase);
+
+        return IsOnlyIn(displayName, DisplayNames(RegistryHive.CurrentUser), DisplayNames(RegistryHive.LocalMachine));
+    }
+
     /// <summary>
-    /// True when the name is registered for all users and not for the current one. <c>winget list</c> may cut long names
+    /// True when the name is registered in the first list and not in the second. <c>winget list</c> may cut long names
     /// with "…", which is then matched as a prefix.
     /// </summary>
-    internal static bool IsOnlyIn(string? displayName, IEnumerable<string> machine, IEnumerable<string> user)
+    internal static bool IsOnlyIn(string? displayName, IEnumerable<string> expected, IEnumerable<string> other)
     {
         var truncated = displayName?.EndsWith('…') == true;
         var target = Normalize(displayName);
-        if (target.Length < 3)
+
+        // Sem os símbolos, um nome curto ("fd", "C++") vira quase nada: só vale o texto exato.
+        var isShort = target.Length < 3;
+        if (isShort && (truncated || string.IsNullOrWhiteSpace(displayName)))
             return false;
 
-        bool Matches(string name) => truncated
+        bool Matches(string name) => isShort
+            ? string.Equals(name.Trim(), displayName!.Trim(), StringComparison.OrdinalIgnoreCase)
+            : truncated
             ? Normalize(name).StartsWith(target, StringComparison.Ordinal)
             : Normalize(name) == target;
 
-        return !user.Any(Matches) && machine.Any(Matches);
+        return !other.Any(Matches) && expected.Any(Matches);
     }
 
     public bool IsNonMsiInstall(string? displayName, string? version) =>

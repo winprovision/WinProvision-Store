@@ -321,11 +321,13 @@ public sealed class UpdatesPackagesService(
     /// </summary>
     public async Task<PackageOperationOutcome> UninstallThenUpdateAsync(PackageRow row, CancellationToken cancellationToken)
     {
+        // Antes de remover: depois já não dá para saber em que escopo o pacote estava.
+        var options = InstallOptionsStore.Load(row) with { Version = null };
+        options = options with { Scope = await orchestrator.ReinstallScopeAsync(row.Identity, options.Scope, cancellationToken) };
         var removed = (await UninstallAsync([row], cancellationToken))[0];
         if (!removed.Result.IsSuccess)
             return removed;
 
-        var options = InstallOptionsStore.Load(row) with { Version = null };
         var result = await orchestrator.InstallAsync(options.ToInstallRequest(row), null, cancellationToken,
             new OperationDescription(row.Name, VersionAfter: row.NewVersion));
         return new PackageOperationOutcome(row, result.IsSuccess ? result : OperationDiagnostics.RemovedButNotInstalled(row.Name, result));

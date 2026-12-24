@@ -4,4 +4,7 @@ namespace WinProvision.Core.Storage;
 public interface IInstallScopeProbe
 {
     bool IsMachineWide(string packageId, string? displayName);
+
+    /// <summary>True only when the program is known to be registered for the current user and not for all users.</summary>
+    bool IsCurrentUserOnly(string packageId, string? displayName);
 }

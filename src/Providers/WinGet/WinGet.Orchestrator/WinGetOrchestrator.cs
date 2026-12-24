@@ -27,7 +27,7 @@ namespace WinProvision.Providers.WinGet.Orchestrator;
 /// </list>
 /// Installed-package listings are cached in the shared snapshot and invalidated after every mutation.
 /// </summary>
-public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, IPackageSourceProvider, IPackageDetailsProvider, IPackageInstallerDownloader, IPackageLocationProvider, IPackageManagerInfoProvider, IPackageManualCommandProvider, IPackageReleaseDateSupport, IPackageInstallerHostProvider
+public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, IPackageSourceProvider, IPackageDetailsProvider, IPackageInstallerDownloader, IPackageLocationProvider, IPackageInstalledScopeProvider, IPackageManagerInfoProvider, IPackageManualCommandProvider, IPackageReleaseDateSupport, IPackageInstallerHostProvider
 {
     public const string Id = WinGetCatalog.ProviderId;
 
@@ -579,13 +579,18 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
     /// A package installed for all users is changed through the elevator, so its installer or uninstaller never raises
     /// its own UAC prompt. No <c>--scope</c> is added: WinGet keeps choosing the installed copy.
     /// </summary>
-    private async Task<bool> IsMachineWideAsync(PackageIdentity identity, CancellationToken cancellationToken)
+    private async Task<bool> IsMachineWideAsync(PackageIdentity identity, CancellationToken cancellationToken) =>
+        _inventory.IsMachineWide(identity.PackageId, await InstalledNameAsync(identity, cancellationToken).ConfigureAwait(false));
+
+    public async Task<bool> IsInstalledForCurrentUserOnlyAsync(PackageIdentity identity, CancellationToken cancellationToken = default)
     {
-        var installed = await GetInstalledAsync(cancellationToken).ConfigureAwait(false);
-        var name = installed.Value?.FirstOrDefault(package =>
-            string.Equals(package.Identity.PackageId, identity.PackageId, StringComparison.OrdinalIgnoreCase))?.Name;
-        return _inventory.IsMachineWide(identity.PackageId, name);
+        ArgumentNullException.ThrowIfNull(identity);
+        return _inventory.IsCurrentUserOnly(identity.PackageId, await InstalledNameAsync(identity, cancellationToken).ConfigureAwait(false));
     }
+
+    private async Task<string?> InstalledNameAsync(PackageIdentity identity, CancellationToken cancellationToken) =>
+        (await GetInstalledAsync(cancellationToken).ConfigureAwait(false)).Value?.FirstOrDefault(package =>
+            string.Equals(package.Identity.PackageId, identity.PackageId, StringComparison.OrdinalIgnoreCase))?.Name;
 
     // Uma falha de ativação vale por um tempo: não repete o custo da COM a cada consulta.
     private static readonly TimeSpan ComQueryCooldown = TimeSpan.FromSeconds(60);

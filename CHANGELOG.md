@@ -30,6 +30,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Corrigido
 
+- **Reinstalar sem trocar o escopo**: desinstalar e instalar de novo um programa que é só seu não o transforma mais em instalação para todos os usuários, que pedia administrador.
+
+- **Pacotes instalados sempre em dia**: a página recarrega quando termina uma instalação, atualização ou remoção feita em outra página.
+
+- **Contador de selecionados**: o número muda na hora ao marcar ou desmarcar pacotes, inclusive com "Selecionar tudo".
+
 - **Desinstalação sem UAC desnecessário**: o escopo padrão do gerenciador ("todos os usuários") vale só para instalar; programas instalados apenas para você saem sem pedir administrador. E recusar o UAC não faz mais o pedido aparecer de novo.
 
 - **Várias operações ao mesmo tempo**: instalar, atualizar, desinstalar ou baixar uma seleção põe todos os pacotes na fila de uma vez, respeitando o número de operações paralelas escolhido; cada um pode ser cancelado ou reordenado antes de começar.

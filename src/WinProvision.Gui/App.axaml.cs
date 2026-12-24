@@ -193,12 +193,18 @@ public partial class App : Application
                 },
                 async () => (await services.Settings.LoadAsync()).Value?.Packages.DisableInstallerHostChangeWarning == false);
             var updates = new UpdatesSoftwarePage(updatesService);
-            var installed = new InstalledSoftwarePage(new InstalledPackagesService(orchestrator, iconCache), updatesService)
+            var installedService = new InstalledPackagesService(orchestrator, iconCache);
+            var installed = new InstalledSoftwarePage(installedService, updatesService)
             {
                 Leftovers = services.Leftovers
             };
             // Ignorar ou atualizar pela página Instalados muda o que a página Atualizações mostra.
             installed.UpdatesChanged += () => updates.ViewModel.TriggerReload();
+            // Lido aqui: a página só entrega o modelo na thread da interface, e o fim da operação vem de outra.
+            var installedModel = installed.ViewModel;
+            orchestrator.OperationStarted += new InstalledListRefresher(
+                () => Dispatcher.UIThread.Post(installedModel.TriggerReload),
+                () => installedService.HasPendingOperations).Track;
 
             AutomaticQuit? automaticQuit = null;
             var autoInstaller = new UpdatesAutoInstaller(

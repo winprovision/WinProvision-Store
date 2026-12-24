@@ -11,6 +11,9 @@ public sealed class InstalledPackagesService(MultiProviderOrchestrator orchestra
 {
     private readonly HashSet<string> _pending = new(StringComparer.Ordinal);
 
+    /// <summary>Há operações pedidas por esta página ainda sem terminar; ao fim delas a própria página recarrega.</summary>
+    public bool HasPendingOperations => _pending.Count > 0;
+
     public Task<string?> GetInstallLocationAsync(PackageRow row) =>
         orchestrator.GetInstallLocationAsync(row.Identity, row.Name, row.Version);
 
@@ -70,17 +73,18 @@ public sealed class InstalledPackagesService(MultiProviderOrchestrator orchestra
 
     /// <summary>Instala de novo por cima, forçando o instalador.</summary>
     public Task<IReadOnlyList<PackageOperationOutcome>> ReinstallAsync(PackageRow row, CancellationToken cancellationToken) =>
-        RunAsync([row], item => InstallOneAsync(item, cancellationToken));
+        RunAsync([row], async item => await InstallOneAsync(item, await ReinstallOptionsAsync(item, cancellationToken), cancellationToken));
 
     /// <summary>Desinstala e instala do zero. Se a desinstalação falhar, nada é instalado.</summary>
     public Task<IReadOnlyList<PackageOperationOutcome>> UninstallThenReinstallAsync(PackageRow row, CancellationToken cancellationToken) =>
         RunAsync([row], async item =>
         {
+            var reinstall = await ReinstallOptionsAsync(item, cancellationToken);
             var removed = await UninstallOneAsync(item, InstallOptionsStore.Load(item), cancellationToken);
             if (!removed.IsSuccess)
                 return removed;
 
-            var installed = await InstallOneAsync(item, cancellationToken);
+            var installed = await InstallOneAsync(item, reinstall, cancellationToken);
             return installed.IsSuccess ? installed : OperationDiagnostics.RemovedButNotInstalled(item.Name, installed);
         });
 
@@ -88,12 +92,17 @@ public sealed class InstalledPackagesService(MultiProviderOrchestrator orchestra
         orchestrator.UninstallAsync(options.ToUninstallRequest(row), null, cancellationToken,
             new OperationDescription(row.Name, VersionBefore: row.Version) { Started = PackageBatch.MarkProcessing(row) });
 
-    private Task<OperationResult> InstallOneAsync(PackageRow row, CancellationToken cancellationToken)
+    /// <summary>As opções do pacote para instalá-lo de novo, no escopo em que ele está.</summary>
+    private async Task<InstallOptions> ReinstallOptionsAsync(PackageRow row, CancellationToken cancellationToken)
     {
-        var options = InstallOptionsStore.Load(row) with { Version = null, Force = true };
-        return orchestrator.InstallAsync(options.ToInstallRequest(row), null, cancellationToken,
-            new OperationDescription(row.Name, VersionAfter: row.Version) { Started = PackageBatch.MarkProcessing(row) });
+        var options = InstallOptionsStore.Load(row);
+        var scope = await orchestrator.ReinstallScopeAsync(row.Identity, options.Scope, cancellationToken);
+        return options with { Version = null, Force = true, Scope = scope };
     }
+
+    private Task<OperationResult> InstallOneAsync(PackageRow row, InstallOptions options, CancellationToken cancellationToken) =>
+        orchestrator.InstallAsync(options.ToInstallRequest(row), null, cancellationToken,
+            new OperationDescription(row.Name, VersionAfter: row.Version) { Started = PackageBatch.MarkProcessing(row) });
 
     private async Task<IReadOnlyList<PackageOperationOutcome>> RunAsync(
         List<PackageRow> rows, Func<PackageRow, Task<OperationResult>> operation)

@@ -54,6 +54,13 @@ public interface IPackageManualCommandProvider
     OperationResult<string> BuildUninstallCommand(UninstallRequest request);
 }
 
+/// <summary>Optional capability: tells for whom an installed package was installed, when the installed list does not say it.</summary>
+public interface IPackageInstalledScopeProvider
+{
+    /// <summary>True only when the package is known to be installed just for the current user. Unknown counts as no.</summary>
+    Task<bool> IsInstalledForCurrentUserOnlyAsync(PackageIdentity identity, CancellationToken cancellationToken = default);
+}
+
 /// <summary>Optional capability: resolves the folder where an installed package lives.</summary>
 public interface IPackageLocationProvider
 {

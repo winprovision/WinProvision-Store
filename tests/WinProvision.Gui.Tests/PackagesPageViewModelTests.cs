@@ -105,6 +105,7 @@ public sealed class PackagesPageViewModelTests
         var vm = LoadedVm();
 
         vm.AllPackagesChecked = true;
+        Assert.Contains($"({vm.FilteredPackages.Count} ", vm.SubtitleAccessibleText, StringComparison.Ordinal);
         Assert.Equal(4, vm.FilteredPackages.GetCheckedPackages().Count);
         Assert.True(vm.AllPackagesChecked);
 

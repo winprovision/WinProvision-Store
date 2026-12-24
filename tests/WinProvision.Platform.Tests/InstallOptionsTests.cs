@@ -224,6 +224,44 @@ public sealed class InstallOptionsTests : IDisposable
         Assert.Equal(PackageScope.Default, provider.Uninstalled!.Scope);
     }
 
+    [Theory]
+    [InlineData(PackageScope.User, PackageScope.Default)]
+    [InlineData(PackageScope.Machine, PackageScope.Machine)]
+    [InlineData(PackageScope.Default, PackageScope.Machine)]
+    public async Task UninstallBeforeUpdateKeepsAnInstallThatIsOnlyForTheUser(PackageScope installed, PackageScope expected)
+    {
+        var provider = new RemovesThenStops(OperationResult.Ok(), installed);
+        var registry = new ProviderRegistry();
+        registry.Register("fake", () => provider);
+        using var orchestrator = new MultiProviderOrchestrator(registry) { InstallOptions = Pipeline(new InstallOptionsSettings()) };
+
+        await orchestrator.UpgradeAsync(new InstallRequest(new PackageIdentity("fake", "a"), Scope: PackageScope.Machine)
+        {
+            Options = new InstallOptions { UninstallBeforeUpdate = true, Scope = PackageScope.Machine },
+        });
+
+        Assert.Equal(expected, provider.Requested!.Scope);
+    }
+
+    [Theory]
+    [InlineData(PackageScope.User, PackageScope.Default, PackageScope.Default)]
+    [InlineData(PackageScope.Machine, PackageScope.Default, PackageScope.Machine)]
+    [InlineData(PackageScope.User, PackageScope.Machine, PackageScope.Machine)] // pedido explícito
+    public async Task UninstallDoesNotUseASavedScopeThatIsNotTheInstalledOne(PackageScope installed, PackageScope asked, PackageScope expected)
+    {
+        var provider = new RemovesThenStops(OperationResult.Ok(), installed);
+        var registry = new ProviderRegistry();
+        registry.Register("fake", () => provider);
+        using var orchestrator = new MultiProviderOrchestrator(registry) { InstallOptions = Pipeline(new InstallOptionsSettings()) };
+
+        await orchestrator.UninstallAsync(new UninstallRequest(new PackageIdentity("fake", "a"), asked)
+        {
+            Options = new InstallOptions(Scope: PackageScope.Machine) { FollowDefaults = false },
+        });
+
+        Assert.Equal(expected, provider.Uninstalled!.Scope);
+    }
+
     [Fact]
     public async Task MissingProcessIsNotAFailure() =>
         Assert.True((await Pipeline(new InstallOptionsSettings())
@@ -262,7 +300,7 @@ public sealed class InstallOptionsTests : IDisposable
     public void LocationExpandsPlaceholdersWithoutEscapingTheFolder() =>
         Assert.Equal(@"C:\Apps\a.b\My App", InstallOptionsPipeline.ExpandLocation("C:/Apps/%PACKAGE%/%NAME%", @"a\.b", @"My\ App"));
 
-    private sealed class RemovesThenStops(OperationResult install) : IPackageProvider
+    private sealed class RemovesThenStops(OperationResult install, PackageScope installed = PackageScope.Default) : IPackageProvider
     {
         public string ProviderId => "fake";
 
@@ -270,9 +308,12 @@ public sealed class InstallOptionsTests : IDisposable
 
         public UninstallRequest? Uninstalled { get; private set; }
 
+        public InstallRequest? Requested { get; private set; }
+
         public Task<OperationResult> InstallAsync(InstallRequest request, IProgress<OperationProgress>? progress = null,
             CancellationToken cancellationToken = default)
         {
+            Requested = request;
             if (install.Status == OperationStatus.Cancelled)
                 Cancel!();
             cancellationToken.ThrowIfCancellationRequested();
@@ -295,7 +336,10 @@ public sealed class InstallOptionsTests : IDisposable
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetInstalledAsync(CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+            // Depois de desinstalar o escopo já não aparece: precisa ser lido antes.
+            Task.FromResult(OperationResults.Ok<IReadOnlyList<InstalledPackage>>(Uninstalled is null
+                ? [new InstalledPackage(new PackageIdentity("fake", "a"), "App", "1.0", Scope: installed)]
+                : []));
 
         public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetUpgradesAsync(bool includeUnknown = false,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();

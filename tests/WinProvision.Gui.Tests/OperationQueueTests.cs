@@ -3,6 +3,7 @@ using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Providers;
 using WinProvision.Core.Storage;
+using WinProvision.Gui.Features.Installed;
 using WinProvision.Gui.Features.Updates;
 using WinProvision.Gui.Shared.Models;
 using WinProvision.Orchestration;
@@ -73,6 +74,30 @@ public sealed class OperationQueueTests
         Assert.Equal(OperationStatus.Cancelled, outcomes[2].Result.Status);
         Assert.All(outcomes, outcome => Assert.False(outcome.IsFailure));
         Assert.All(rows, row => Assert.Equal(PackageRowState.Idle, row.State));
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    public async Task The_installed_list_reloads_once_when_the_last_operation_ends(bool pageReloadsItself, int expected)
+    {
+        var provider = new GatedProvider();
+        var registry = new ProviderRegistry();
+        registry.Register("fake", () => provider);
+        using var orchestrator = new MultiProviderOrchestrator(registry) { MaxParallelOperations = 2 };
+        var reloads = 0;
+        orchestrator.OperationStarted += new InstalledListRefresher(() => reloads++, () => pageReloadsItself).Track;
+
+        var first = orchestrator.UpgradeAsync(new InstallRequest(new PackageIdentity("fake", "a")));
+        var second = orchestrator.InstallAsync(new InstallRequest(new PackageIdentity("fake", "b")));
+        await provider.WaitForAsync(2);
+        provider.Finish("a");
+        await first;
+        Assert.Equal(0, reloads);
+        provider.Finish("b");
+        await second;
+
+        Assert.Equal(expected, reloads);
     }
 
     private sealed class GatedProvider : IPackageProvider

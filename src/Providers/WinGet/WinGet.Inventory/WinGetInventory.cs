@@ -109,6 +109,10 @@ public sealed class WinGetInventory
     public bool IsMachineWide(string packageId, string? displayName) =>
         _scopes?.IsMachineWide(packageId, displayName) ?? false;
 
+    /// <summary>Whether the installed package is known to belong only to the current user. Unknown counts as no.</summary>
+    public bool IsCurrentUserOnly(string packageId, string? displayName) =>
+        _scopes?.IsCurrentUserOnly(packageId, displayName) ?? false;
+
     /// <summary>Se o pacote instalado não veio de um MSI. Sem como saber conta como não.</summary>
     public bool IsNonMsiInstall(InstalledPackage package) =>
         _technology?.IsNonMsiInstall(package.Name, package.InstalledVersion) ?? false;
