@@ -115,9 +115,8 @@ public static partial class InstallerFile
             ?? CleanVersion(pe.Text("ProductVersion")) ?? CleanVersion(pe.FixedProductVersion)
             ?? CleanVersion(pe.Text("FileVersion")) ?? CleanVersion(pe.FixedFileVersion)
             ?? throw new InvalidDataException($"O arquivo não informa a versão. Escreva-a como \"version\" em {stem}.json.");
-        string arguments = InstallerDetails.Clean(manifest?.InstallArguments) ?? InstallerKinds.InstallArguments(kind)
-            ?? throw new InvalidDataException($"Não há parâmetros silenciosos conhecidos para este {InstallerKinds.Describe(kind)}. "
-                + $"Escreva-os como \"installArguments\" em {stem}.json.");
+        // Nulo: o pacote é listado, mas só instala com a janela do próprio instalador (BLOCO-458).
+        string? arguments = InstallerDetails.Clean(manifest?.InstallArguments) ?? InstallerKinds.InstallArguments(kind);
         IReadOnlyList<string> architectures = manifest?.Architectures is { } listed ? Architectures(listed)
             : pe.Machine switch
             {

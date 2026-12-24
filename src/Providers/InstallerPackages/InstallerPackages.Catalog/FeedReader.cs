@@ -33,6 +33,11 @@ public sealed class FeedReader(HttpClient http, string cacheDirectory, TimeProvi
     private readonly ConcurrentDictionary<Uri, Cached> _listings = new();
     private readonly ConcurrentDictionary<Uri, IReadOnlyList<FeedItem>> _lastKnown = new();
 
+    private readonly ConcurrentDictionary<Uri, IReadOnlyList<string>> _problems = new();
+
+    /// <summary>Arquivos de uma pasta que ficaram fora da última listagem, cada um com o motivo.</summary>
+    public IReadOnlyList<string> Problems(Uri location) => _problems.GetValueOrDefault(location) ?? [];
+
     /// <summary>A próxima listagem volta a ler os feeds.</summary>
     public void Forget() => _listings.Clear();
 
@@ -48,7 +53,7 @@ public sealed class FeedReader(HttpClient http, string cacheDirectory, TimeProvi
         try
         {
             var items = location.IsFile
-                ? await Task.Run(() => ScanFolder(location.LocalPath, cancellationToken), cancellationToken).ConfigureAwait(false)
+                ? await Task.Run(() => ScanFolder(location, cancellationToken), cancellationToken).ConfigureAwait(false)
                 : await ReadIndexAsync(location, cancellationToken).ConfigureAwait(false);
             _listings[location] = new Cached(_clock.GetUtcNow(), items);
             _lastKnown[location] = items;
@@ -86,8 +91,10 @@ public sealed class FeedReader(HttpClient http, string cacheDirectory, TimeProvi
     internal static bool IsUnreadable(Exception ex) =>
         ex is IOException or UnauthorizedAccessException or InvalidDataException;
 
-    private FeedItem[] ScanFolder(string folder, CancellationToken cancellationToken)
+    private FeedItem[] ScanFolder(Uri location, CancellationToken cancellationToken)
     {
+        var folder = location.LocalPath;
+        var problems = new ConcurrentBag<string>();
         var files = EnumeratePackages(folder).ToArray();
         var items = new FeedItem?[files.Length];
         Parallel.For(0, files.Length, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken }, i =>
@@ -101,8 +108,10 @@ public sealed class FeedReader(HttpClient http, string cacheDirectory, TimeProvi
             catch (Exception ex) when (IsUnreadable(ex))
             {
                 AppLog.Warn($"Instalador ignorado, {files[i]}: {ex.Message}");
+                problems.Add($"{Path.GetRelativePath(folder, files[i])}: {ex.Message}");
             }
         });
+        _problems[location] = problems.Order(StringComparer.OrdinalIgnoreCase).ToArray();
         return items.OfType<FeedItem>().ToArray();
     }
 

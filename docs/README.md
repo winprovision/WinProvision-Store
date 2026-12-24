@@ -56,6 +56,7 @@ Total de documentos indexados: **45** (excluindo este `README.md`).
 | [42-PLANO-CATALOGO-R2-V3.md](42-PLANO-CATALOGO-R2-V3.md) | Catálogo próprio no R2 (v3): decisões, formato e segurança |
 | [43-BLOCOS-CATALOGO-R2-V3.md](43-BLOCOS-CATALOGO-R2-V3.md) | BLOCOS 404–414 — Pipeline Rust, leitura e instalação pelo catálogo (planejado) |
 | [44-PENDENCIAS-CATALOGO-V3.md](44-PENDENCIAS-CATALOGO-V3.md) | Pendências, decisões técnicas e roteiro de VM do catálogo v3 |
+| [48-BLOCOS-INSTALADORES-NAO-RECONHECIDOS.md](48-BLOCOS-INSTALADORES-NAO-RECONHECIDOS.md) | Instaladores não reconhecidos: aviso, detectores e índice por hash (BLOCO-458 a 461) |
 | [45-INSTALLER-PACKAGES.md](45-INSTALLER-PACKAGES.md) | Installer packages: fontes próprias de `.exe` e `.msi`, manifesto, índice e segurança (BLOCO-429) |
 | [46-ROTEIRO-VM-PROVISIONAMENTO-442.md](46-ROTEIRO-VM-PROVISIONAMENTO-442.md) | Roteiro de teste em VM do BLOCO-442, com prompt para o Antigravity: primeiro logon sem internet, retomada e tela |
 | [47-ROTEIRO-VM-RETESTE-444.md](47-ROTEIRO-VM-RETESTE-444.md) | Reteste em VM do BLOCO-444, com prompt para o Antigravity: Chocolatey no primeiro logon e itens da tela que faltaram |

@@ -234,6 +234,14 @@ public sealed class MultiProviderOrchestrator : IDisposable
         return new AggregatedResult<InstalledPackage>(deduped, result.Failures);
     }
 
+    /// <summary>Se o pacote só instala com a janela do próprio instalador.</summary>
+    public async Task<bool> RequiresInteractiveAsync(PackageIdentity identity, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        return _registry.Resolve(identity.ProviderId).Value is IPackageInteractiveOnly provider
+            && await provider.RequiresInteractiveAsync(identity, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>
     /// Metadados completos de um pacote (<see cref="PackageDetails"/>), roteados ao provedor que o identifica.
     /// Falha com <see cref="OperationErrorCode.NotSupported"/> quando o provedor não expõe detalhes.

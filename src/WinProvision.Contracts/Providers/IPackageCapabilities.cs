@@ -25,6 +25,18 @@ public interface IPackageSourceTrustProvider
     Task<OperationResult> SetSourceTrustedAsync(string name, bool trusted, CancellationToken cancellationToken = default);
 }
 
+/// <summary>Optional capability: some packages can only be installed with the installer's own window.</summary>
+public interface IPackageInteractiveOnly
+{
+    Task<bool> RequiresInteractiveAsync(PackageIdentity identity, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Optional capability: files found in the sources that could not be listed, each with its reason.</summary>
+public interface IPackageSourceProblemProvider
+{
+    Task<IReadOnlyList<string>> GetSourceProblemsAsync(CancellationToken cancellationToken = default);
+}
+
 /// <summary>
 /// Optional capability: detailed metadata for one package, including every version the provider offers.
 /// </summary>

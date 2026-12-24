@@ -4642,5 +4642,8 @@
   "Operations are in progress": "Operations are in progress",
   "Exiting now drops the operations still in the queue. An installer that already started may keep running on its own, without tracking.": "Exiting now drops the operations still in the queue. An installer that already started may keep running on its own, without tracking.",
   "Finish, then exit": "Finish, then exit",
-  "Exit now": "Exit now"
+  "Exit now": "Exit now",
+  "Files left out of the list:": "Files left out of the list:",
+  "No silent installation": "No silent installation",
+  "{0} has no known silent installation. Its installer window will open.": "{0} has no known silent installation. Its installer window will open."
 }

@@ -4642,5 +4642,8 @@
   "Operations are in progress": "Há operações em andamento",
   "Exiting now drops the operations still in the queue. An installer that already started may keep running on its own, without tracking.": "Sair agora descarta as operações que ainda estão na fila. Um instalador que já começou pode continuar sozinho, sem acompanhamento.",
   "Finish, then exit": "Terminar e depois sair",
-  "Exit now": "Sair agora"
+  "Exit now": "Sair agora",
+  "Files left out of the list:": "Arquivos fora da lista:",
+  "No silent installation": "Sem instalação silenciosa",
+  "{0} has no known silent installation. Its installer window will open.": "{0} não tem instalação silenciosa conhecida. A janela do instalador será aberta."
 }

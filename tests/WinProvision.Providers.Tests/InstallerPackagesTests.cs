@@ -329,6 +329,53 @@ public sealed class InstallerPackagesTests : IDisposable
         Assert.Contains("Sumiu", result.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task AnInstallerWithoutKnownSwitchesIsListedAndOnlyInstallsWithItsWindow()
+    {
+        Exe("app", """{ "id": "App", "version": "1.0" }""");
+        _sources.Add("Empresa", _feed);
+        var provider = Create();
+
+        Assert.Single((await provider.SearchAsync("")).Value!);
+        Assert.True(await provider.RequiresInteractiveAsync(Package("App")));
+        Assert.Contains("sem instalação silenciosa", (await provider.GetDetailsAsync(Package("App"))).Value!.InstallerType, StringComparison.Ordinal);
+
+        var silent = await provider.InstallAsync(new InstallRequest(Package("App")));
+        Assert.Equal(OperationErrorCode.NotSupported, silent.ErrorCode);
+        Assert.Empty(_runner.Calls);
+
+        _onRun = options =>
+        {
+            Assert.Empty(options.Arguments);
+            return 0;
+        };
+        var shown = await provider.InstallAsync(new InstallRequest(Package("App"), Silent: false));
+        Assert.True(shown.IsSuccess, shown.Message);
+        Assert.Single(_runner.Calls);
+    }
+
+    [Fact]
+    public async Task AKnownKindDoesNotNeedTheWindow()
+    {
+        Exe("app", """{ "id": "App", "version": "1.0", "installer": "nsis" }""");
+        _sources.Add("Empresa", _feed);
+        Assert.False(await Create().RequiresInteractiveAsync(Package("App")));
+    }
+
+    [Fact]
+    public async Task UnreadableFilesAreReportedAndUnknownSwitchesStayOutOfTheWebIndex()
+    {
+        Exe("app", """{ "id": "App", "version": "1.0" }""");
+        File.WriteAllText(Path.Combine(_feed, "quebrado.exe"), "não é um executável");
+        _sources.Add("Empresa", _feed);
+
+        Assert.StartsWith("quebrado.exe: ", Assert.Single(await Create().GetSourceProblemsAsync()), StringComparison.Ordinal);
+
+        var report = await FeedIndexWriter.WriteAsync(_feed);
+        Assert.Empty(report.Packages);
+        Assert.Equal(2, report.Skipped.Count);
+    }
+
     [Theory]
     [InlineData("../fora.exe")]
     [InlineData("https://outro.test/a.exe")]

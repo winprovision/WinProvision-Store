@@ -43,6 +43,10 @@ public sealed class FeedPackageInstaller(
         ArgumentNullException.ThrowIfNull(offer);
         ArgumentNullException.ThrowIfNull(request);
         var item = offer.Item;
+        if (request.Silent && item.Details.InstallArguments is null && InstallerKinds.InstallArguments(item.Details.Kind) is null)
+            return OperationResult.Fail(OperationErrorCode.NotSupported,
+                $"'{item.Name}' não tem instalação silenciosa conhecida. Use a instalação interativa (na linha de comando, --interactive) ou informe \"installArguments\" no .json ao lado do instalador.");
+
         return await WithStagedAsync(offer, progress, async (staged, folder) =>
         {
             if (!_isSigned(staged))

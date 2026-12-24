@@ -101,6 +101,10 @@ public sealed class DiscoverPackagesService(MultiProviderOrchestrator orchestrat
         });
     }
 
+    /// <summary>Se o pacote só instala com a janela do próprio instalador.</summary>
+    public Task<bool> RequiresInteractiveAsync(PackageIdentity identity, CancellationToken cancellationToken) =>
+        orchestrator.RequiresInteractiveAsync(identity, cancellationToken);
+
     /// <summary>Baixa o instalador do pacote para a pasta escolhida.</summary>
     public Task<WinProvision.Contracts.Operations.OperationResult> DownloadInstallerAsync(
         WinProvision.Contracts.Packages.PackageIdentity identity, string directory, CancellationToken cancellationToken) =>

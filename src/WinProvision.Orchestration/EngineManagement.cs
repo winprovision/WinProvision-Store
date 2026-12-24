@@ -23,6 +23,10 @@ public interface IEngineManagement
 
     Task<OperationResult<IReadOnlyList<PackageSource>>> GetSourcesAsync(string providerId, CancellationToken cancellationToken = default);
 
+    /// <summary>Arquivos das fontes que não puderam ser listados, com o motivo.</summary>
+    Task<IReadOnlyList<string>> GetSourceProblemsAsync(string providerId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<string>>([]);
+
     Task<ManagerExecutableInfo> GetInfoAsync(string providerId, CancellationToken cancellationToken = default);
 
     /// <summary>Se o provedor informa a data de lançamento dos pacotes; sem a capacidade, <see cref="ReleaseDateSupport.No"/>.</summary>
@@ -93,6 +97,11 @@ public sealed class EngineManagement(
         _registry.Resolve(providerId).Value is IPackageManagerInfoProvider info
             ? info.GetManagerInfoAsync(cancellationToken)
             : Task.FromResult(new ManagerExecutableInfo(null, string.Empty));
+
+    public Task<IReadOnlyList<string>> GetSourceProblemsAsync(string providerId, CancellationToken cancellationToken = default) =>
+        _registry.Resolve(providerId).Value is IPackageSourceProblemProvider problems
+            ? problems.GetSourceProblemsAsync(cancellationToken)
+            : Task.FromResult<IReadOnlyList<string>>([]);
 
     public ReleaseDateSupport GetReleaseDateSupport(string providerId) =>
         _registry.Resolve(providerId).Value is IPackageReleaseDateSupport support ? support.ReleaseDateSupport : ReleaseDateSupport.No;

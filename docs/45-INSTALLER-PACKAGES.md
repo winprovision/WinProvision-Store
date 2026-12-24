@@ -40,7 +40,8 @@ Um `.json` com o mesmo nome do instalador (`app.exe` → `app.json`) completa o 
 ```
 
 `installer` aceita `msi`, `inno`, `nsis`, `burn`, `installshield` e `exe`. MSI, Inno Setup, NSIS e WiX Burn têm parâmetros silenciosos
-conhecidos; os demais só aparecem com `installArguments`. Um `.msi` precisa ter os gabinetes embutidos.
+conhecidos. Os demais, numa pasta, aparecem sem instalação silenciosa: só instalam com a janela do próprio instalador (interface ou
+`--interactive`), a menos que o manifesto traga `installArguments` (BLOCO-458). No índice web eles ficam de fora. Um `.msi` precisa ter os gabinetes embutidos.
 
 ## Segurança
 

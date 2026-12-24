@@ -17,7 +17,8 @@ namespace WinProvision.Providers.InstallerPackages.Orchestrator;
 /// ou num servidor https. Sem fontes cadastradas o provedor não lista nada.
 /// </summary>
 public sealed class InstallerPackagesOrchestrator : PackageProviderBase, IPackageProvider, IPackageSourceProvider, IPackageSourceTrustProvider,
-    IPackageDetailsProvider, IPackageInstallerDownloader, IPackageLocationProvider, IPackageManagerInfoProvider
+    IPackageDetailsProvider, IPackageInstallerDownloader, IPackageLocationProvider, IPackageManagerInfoProvider,
+    IPackageInteractiveOnly, IPackageSourceProblemProvider
 {
     public const string Id = InstallerPackagesIdentity.ProviderId;
 
@@ -147,11 +148,35 @@ public sealed class InstallerPackagesOrchestrator : PackageProviderBase, IPackag
         var item = offer.Item;
         return OperationResults.Ok(new PackageDetails(IdentityOf(offer), item.Name, item.Version, item.Details.Publisher)
         {
-            InstallerType = InstallerKinds.Describe(item.Details.Kind),
+            InstallerType = InstallerKinds.Describe(item.Details.Kind) + (NeedsWindow(item) ? " — sem instalação silenciosa" : ""),
             InstallerUrl = item.Location.IsFile ? item.Location.LocalPath : item.Location.AbsoluteUri,
             InstallerSha256 = item.Sha256,
         });
     }
+
+    public async Task<bool> RequiresInteractiveAsync(PackageIdentity identity, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        var (offers, _) = await LatestAsync(cancellationToken).ConfigureAwait(false);
+        return Newest(offers.Where(o => Matches(o, identity))) is { } offer && NeedsWindow(offer.Item);
+    }
+
+    public async Task<IReadOnlyList<string>> GetSourceProblemsAsync(CancellationToken cancellationToken = default)
+    {
+        _feeds.Forget();
+        _ = await ListAsync(currentOnly: false, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return _sources.Load().SelectMany(source => _feeds.Problems(source.Location)).ToArray();
+        }
+        catch (Exception ex) when (FeedReader.IsFeedFailure(ex))
+        {
+            return [ex.Message];
+        }
+    }
+
+    private static bool NeedsWindow(FeedItem item) =>
+        item.Details.InstallArguments is null && InstallerKinds.InstallArguments(item.Details.Kind) is null;
 
     public async Task<OperationResult<IReadOnlyList<string>>> ListVersionsAsync(PackageIdentity identity, CancellationToken cancellationToken = default)
     {
