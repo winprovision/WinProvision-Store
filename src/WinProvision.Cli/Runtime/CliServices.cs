@@ -13,6 +13,7 @@ using WinProvision.Platform.CloudBackup;
 using WinProvision.Platform.LanDistribution;
 using WinProvision.Providers.Provisioning.Orchestrator;
 using WinProvision.Providers.Provisioning.Profile;
+using WinProvision.Providers.WinProvisionCatalog.Catalog;
 
 namespace WinProvision.Cli.Runtime;
 
@@ -37,6 +38,8 @@ public sealed record ProfileServices(ProvisioningRunner Runner, IProfileGitHubCl
 /// <param name="SelfUpdate">Verificação e aplicação de <c>self-update</c>. Nulo quando indisponível.</param>
 /// <param name="Backup">Backup local e em Gist de <c>backup</c> (BLOCO-25). Nulo quando indisponível.</param>
 /// <param name="Lan">Distribuição LAN de <c>lan</c> (BLOCO-27). Nulo quando indisponível.</param>
+/// <param name="CatalogStatus">Leitura somente-local do estado do cache do catálogo v3 para o <c>doctor</c> (BLOCO-413).</param>
+/// <param name="Clock">Relógio usado pelo <c>doctor</c> para calcular a idade do catálogo (opcional; padrão <see cref="TimeProvider.System"/>).</param>
 public sealed record CliServices(
     ProviderRegistry Registry,
     MultiProviderOrchestrator Packages,
@@ -57,4 +60,6 @@ public sealed record CliServices(
     IGitHubAuthService? GitHubAuth = null,
     IGistBackupService? Gists = null,
     ProfileServices? Profiles = null,
-    ILeftoverService? Leftovers = null);
+    ILeftoverService? Leftovers = null,
+    Func<CatalogCacheStatus>? CatalogStatus = null,
+    TimeProvider? Clock = null);

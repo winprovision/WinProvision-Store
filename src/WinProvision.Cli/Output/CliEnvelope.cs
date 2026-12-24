@@ -2,8 +2,21 @@ using System.Text.Json.Serialization;
 
 namespace WinProvision.Cli.Output;
 
+/// <summary>Diagnóstico estruturado do catálogo estático v3 para <c>doctor --json</c>.</summary>
+public sealed record CliCatalogInfo(
+    string State,
+    long? Sequence,
+    long? AcceptedSequence,
+    long? CachedRootSequence,
+    DateTimeOffset? GeneratedUtc,
+    long? AgeSeconds,
+    string Age,
+    long? PackageCount,
+    long CacheBytes,
+    int CacheEntries);
+
 /// <summary>
-/// Item de saída. <c>Kind</c> diz como exibir: <c>package</c> (tabela), <c>operation</c>, <c>check</c>, <c>engine</c>, <c>source</c>, <c>tools</c>.
+/// Item de saída. <c>Kind</c> diz como exibir: <c>package</c> (tabela), <c>operation</c>, <c>check</c>, <c>engine</c>, <c>source</c>, <c>tools</c>, <c>catalog</c>.
 /// Campos nulos não são gravados no JSON.
 /// </summary>
 public sealed record CliItem(
@@ -14,7 +27,8 @@ public sealed record CliItem(
     string? Version,
     string? Available,
     string? Status,
-    string? Detail);
+    string? Detail,
+    CliCatalogInfo? Catalog = null);
 
 /// <summary>Falha de um provedor ou de uma operação, com código estável para automação.</summary>
 public sealed record CliFailure(string Provider, string ErrorCode, string Message);
@@ -34,6 +48,7 @@ public sealed record CliEnvelope(
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     WriteIndented = false)]
 [JsonSerializable(typeof(CliEnvelope))]
+[JsonSerializable(typeof(CliCatalogInfo))]
 public sealed partial class CliJsonContext : JsonSerializerContext
 {
 }

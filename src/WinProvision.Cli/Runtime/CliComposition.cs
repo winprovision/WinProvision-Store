@@ -243,9 +243,10 @@ public static class CliComposition
         var engines = new ProviderEngines(registry, winGet, store, chocolatey, windowsPowerShell, powerShell7);
 
         // Catálogo v3 (BLOCO-412): usado primeiro em SetupComplete e FirstLogon para pacotes winget; WinGet fica de reserva.
+        var catalogCacheDirectory = Path.Combine(userData, "CatalogV3");
         var catalogClient = new Lazy<CatalogClient>(() => new CatalogClient(new CatalogClientOptions
         {
-            CacheDirectory = Path.Combine(userData, "CatalogV3"),
+            CacheDirectory = catalogCacheDirectory,
         }));
         var catalogOrchestrator = new Lazy<CatalogOrchestrator>(() => new CatalogOrchestrator(
             catalogClient.Value,
@@ -412,7 +413,18 @@ public static class CliComposition
             Gists: gistBackups,
             Profiles: profiles,
             Leftovers: new LeftoverService(processRunner, elevationModule.Elevation,
-                Path.Combine(userData, "Backup", "Leftovers")));
+                Path.Combine(userData, "Backup", "Leftovers")),
+            CatalogStatus: () => Directory.Exists(catalogCacheDirectory)
+                ? catalogClient.Value.GetCachedStatus()
+                : new CatalogCacheStatus(
+                    HasCachedRoot: false,
+                    IsSignatureValid: false,
+                    AcceptedSequence: null,
+                    CachedRootSequence: null,
+                    GeneratedUtc: null,
+                    PackageCount: null,
+                    CacheTotalBytes: 0,
+                    CacheEntryCount: 0));
     }
 
     /// <summary>
