@@ -7,6 +7,7 @@ using WinProvision.Gui.Features.Unattend;
 using WinProvision.Gui.Shared.Controls;
 using WinProvision.Platform.Localization;
 using WinProvision.Providers.Provisioning.Profile;
+using WinProvision.Providers.Provisioning.Unattend;
 
 namespace WinProvision.Gui.Features.Provisioning;
 
@@ -119,8 +120,11 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     partial void OnSelectedProfileChanged(ProfileEntry value)
     {
         // O ComboBox passa por null quando a coleção muda.
-        if (value is not null && !_showing)
-            Show();
+        if (value is null || _showing)
+            return;
+
+        ResetComputerName();
+        Show();
     }
 
     // ---- Resumo ----
@@ -331,6 +335,8 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
             Profiles.Add(entry);
         SelectedProfile = _library.Find(key) ?? Profiles[0];
         _showing = false;
+        if (!SelectedProfile.Key.Equals(key, StringComparison.OrdinalIgnoreCase))
+            ResetComputerName();
         OnPropertyChanged(nameof(UnreadableWarning));
         OnPropertyChanged(nameof(HasUnreadableProfiles));
         Show();
@@ -350,7 +356,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
             action();
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UnattendException)
         {
             _log.Write($"gravação falhou em '{ex.Data[ProvisioningLibrary.PathDataKey] ?? _library.Directory}': {ex.GetType().Name}: {ex.Message}");
             StatusMessage = string.Format(Localizer.T("Could not save: {0}"), ex.Message);
@@ -422,7 +428,8 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         (profile.Metadata ??= new()).Name = name;
         var entry = _library.Add(_library.UniqueKey(name), profile);
 
-        // As imagens vêm junto, para o perfil continuar funcionando sem a origem.
+        // As imagens e o configuration.xml vêm junto, para o perfil continuar funcionando sem a origem.
+        var problem = "";
         var items = profile.Appearance.Wallpaper?.Items ?? [];
         for (var i = 0; i < items.Count; i++)
         {
@@ -430,11 +437,19 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
                 continue;
             var file = await loaded.Value.Assets.GetFileAsync(items[i]);
             if (!file.IsSuccess || !Try(() => items[i] = Keep(items[i], _library.ImportImage(entry, file.Value!))))
-                StatusMessage = file.Message ?? StatusMessage;
+                problem = file.Message ?? StatusMessage;
+        }
+
+        if (profile.Software.Office?.ConfigurationFile is { RelativePath: not null } office)
+        {
+            var file = await loaded.Value.Assets.GetFileAsync(office);
+            // O SHA-256 do perfil é mantido: um arquivo trocado no caminho continua sendo recusado.
+            if (!file.IsSuccess || !Try(() => office.RelativePath = _library.ImportOfficeConfiguration(entry, file.Value!).RelativePath))
+                problem = file.Message ?? StatusMessage;
         }
 
         AddAndSelect(entry);
-        StatusMessage = string.Format(Localizer.T("Profile {0} imported."), name);
+        StatusMessage = $"{string.Format(Localizer.T("Profile {0} imported."), name)} {problem}".TrimEnd();
 
         static WallpaperItem Keep(WallpaperItem old, WallpaperItem copy)
         {
@@ -459,8 +474,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     }
 
     /// <summary>
-    /// Exporta o autounattend.xml já com o FirstLogon do WinProvision apontando para este perfil: o usuário não precisa
-    /// "enviar" nada de outra tela.
+    /// Exporta o autounattend.xml com este perfil dentro dele. O plano da tela não muda: o que vai para o arquivo é uma cópia.
     /// </summary>
     [RelayCommand]
     private async Task ExportAutounattendAsync()
@@ -468,9 +482,33 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         if (IsBusy || !Persist())
             return;
 
-        Unattend.UseWinProvisionProfile(ProfileSourceArgument);
-        await Unattend.DownloadCommand.ExecuteAsync(null);
-        StatusMessage = Unattend.StatusMessage;
+        await ExportWithProfileAsync(Unattend.SaveAnswerFileAsync);
+    }
+
+    private async Task ExportWithProfileAsync(Func<UnattendPlan, Task<bool>> save)
+    {
+        var profile = SelectedProfile.Profile;
+        var files = new List<UnattendEmbeddedFile>
+        {
+            new(UnattendMediaBundleBuilder.ProfileFileName, System.Text.Encoding.UTF8.GetBytes(ProvisioningProfileSerializer.Serialize(profile))),
+        };
+        if (!Try(() =>
+            {
+                if (profile.Software.Office?.ConfigurationFile?.RelativePath is { } office)
+                    files.Add(new(office, File.ReadAllBytes(Path.GetFullPath(office, _library.Directory))));
+            }))
+            return;
+
+        var saved = await save(UnattendFirstLogonBuilder.WithProfile(Unattend.Plan, files));
+        var notes = new List<string> { Unattend.StatusMessage };
+        if (saved)
+        {
+            notes.Add(Localizer.T("The profile goes inside the file. For it to be applied, put WinProvision.Store-*.msi in a WinProvision folder on the installation USB drive."));
+            if (profile.Appearance.Wallpaper?.Items.Any(item => item.RelativePath is not null) == true)
+                notes.Add(Localizer.T("The wallpaper images are not included in this file; use the zero-touch USB drive to include them."));
+        }
+
+        StatusMessage = string.Join(" ", notes);
     }
 
     /// <summary>Gera o <c>unattend.iso</c> com o mesmo arquivo de resposta.</summary>
@@ -480,9 +518,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         if (IsBusy || !Persist())
             return;
 
-        Unattend.UseWinProvisionProfile(ProfileSourceArgument);
-        await Unattend.CreateIsoCommand.ExecuteAsync(null);
-        StatusMessage = Unattend.StatusMessage;
+        await ExportWithProfileAsync(Unattend.SaveIsoAsync);
     }
 
     [RelayCommand]
@@ -494,10 +530,8 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         var folder = Path.GetDirectoryName(target)!;
         if (Try(() =>
             {
-                foreach (var item in SelectedProfile.Profile.Appearance.Wallpaper?.Items ?? [])
+                foreach (var relative in RelativeFiles(SelectedProfile.Profile))
                 {
-                    if (item.RelativePath is not { } relative || !ProvisioningProfileValidator.IsSafeRelativePath(relative))
-                        continue;
                     var copy = Path.GetFullPath(relative, folder);
                     Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
                     var source = Path.GetFullPath(relative, _library.Directory);
@@ -510,43 +544,47 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
             StatusMessage = string.Format(Localizer.T("Profile saved to {0}."), target);
     }
 
+    /// <summary>Arquivos ao lado do perfil: imagens e o <c>configuration.xml</c> do Office.</summary>
+    private static IEnumerable<string> RelativeFiles(ProvisioningProfile profile) =>
+        (profile.Appearance.Wallpaper?.Items ?? []).Append<ProfileFileRef?>(profile.Software.Office?.ConfigurationFile)
+            .Select(item => item?.RelativePath)
+            .OfType<string>()
+            .Where(ProvisioningProfileValidator.IsSafeRelativePath);
+
     /// <summary>Prepara uma pasta/pendrive zero-touch completo com XML, perfil, assets, manifesto SHA-256 e MSI (se disponível).</summary>
     [RelayCommand]
     private async Task ExportBundleAsync()
     {
-        if (IsBusy || PickFolder is null || !Persist() || await PickFolder() is not { Length: > 0 } target)
+        if (IsBusy || PickFolder is null || !Persist())
+            return;
+        if (!Unattend.IsXmlValid)
+        {
+            StatusMessage = Localizer.T("Fix the errors before saving.") + " " + string.Join(" ", Unattend.Problems.Select(problem => problem.Text));
+            return;
+        }
+
+        if (await PickFolder() is not { Length: > 0 } target)
             return;
 
         Try(() =>
         {
             var profile = SelectedProfile.Profile;
             var profileBytes = System.Text.Encoding.UTF8.GetBytes(ProvisioningProfileSerializer.Serialize(profile));
-            var assets = new List<WinProvision.Providers.Provisioning.Unattend.UnattendBundleAsset>();
+            var assets = new List<UnattendBundleAsset>();
 
-            foreach (var item in profile.Appearance.Wallpaper?.Items ?? [])
+            foreach (var relative in RelativeFiles(profile))
             {
-                if (item.RelativePath is { } rel && ProvisioningProfileValidator.IsSafeRelativePath(rel))
-                {
-                    var source = Path.GetFullPath(rel, _library.Directory);
-                    if (File.Exists(source))
-                        assets.Add(new(source, rel));
-                }
-            }
-
-            if (profile.Software.Office?.ConfigurationFile?.RelativePath is { } officeRel
-                && ProvisioningProfileValidator.IsSafeRelativePath(officeRel))
-            {
-                var source = Path.GetFullPath(officeRel, _library.Directory);
+                var source = Path.GetFullPath(relative, _library.Directory);
                 if (File.Exists(source))
-                    assets.Add(new(source, officeRel));
+                    assets.Add(new(source, relative));
             }
 
             string? msiPath = null;
             if (Directory.Exists(AppContext.BaseDirectory))
                 msiPath = Directory.EnumerateFiles(AppContext.BaseDirectory, "WinProvision.Store-*.msi").FirstOrDefault();
 
-            var result = WinProvision.Providers.Provisioning.Unattend.UnattendMediaBundleBuilder.Export(
-                new WinProvision.Providers.Provisioning.Unattend.UnattendMediaBundleOptions
+            var result = UnattendMediaBundleBuilder.Export(
+                new UnattendMediaBundleOptions
                 {
                     Plan = Unattend.Plan,
                     TargetDirectory = target,
@@ -555,7 +593,10 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
                     MsiPath = msiPath,
                 });
 
-            StatusMessage = string.Format(Localizer.T("Zero-touch media ready in {0} ({1} files)."), result.TargetDirectory, result.Files.Count);
+            StatusMessage = result.Warnings.Any(warning => warning.Code == UnattendMediaBundleBuilder.MissingInstallerCode)
+                ? string.Format(Localizer.T("Files saved in {0}, but the WinProvision installer is missing: copy WinProvision.Store-*.msi to {1}. Without it, the profile is not applied."),
+                    result.TargetDirectory, Path.Combine(result.TargetDirectory, UnattendMediaBundleBuilder.WinProvisionFolder))
+                : string.Format(Localizer.T("Zero-touch media ready in {0} ({1} files)."), result.TargetDirectory, result.Files.Count);
         });
     }
 
@@ -588,7 +629,10 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
             });
             var report = await _apply(loaded.Value, progress, CancellationToken.None);
             var failed = report.Steps.Where(step => step.Status == ProvisioningStepStatus.Failed).ToList();
-            StatusMessage = failed.Count == 0
+            var warnings = report.Steps.Where(step => step.Warning).ToList();
+            StatusMessage = failed.Count == 0 && warnings.Count > 0
+                ? string.Format(Localizer.T("Profile applied with {0} warning(s): {1}"), warnings.Count, warnings[0].Message)
+                : failed.Count == 0
                 ? Localizer.T("Profile ran successfully.")
                 : string.Format(Localizer.T("Profile applied with {0} failure(s): {1}"), failed.Count, failed[0].Message);
         });

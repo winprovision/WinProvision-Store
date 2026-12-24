@@ -80,7 +80,7 @@ public sealed partial class ProvisioningPageView : UserControl
         {
             var provider = new ComboBox
             {
-                ItemsSource = new[] { "WinGet", "Chocolatey", "Store" },
+                ItemsSource = ProvisioningViewModel.PackageProviders.Select(item => item.Label).ToList(),
                 SelectedIndex = 0,
                 HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
             };
@@ -90,7 +90,7 @@ public sealed partial class ProvisioningPageView : UserControl
             var body = new StackPanel { Spacing = 8, Children = { provider, id, name } };
             void Add() => close(new ProfilePackage
             {
-                Provider = ((string)provider.SelectedItem!).ToLowerInvariant(),
+                Provider = ProvisioningViewModel.PackageProviders[Math.Max(0, provider.SelectedIndex)].Key,
                 Id = id.Text?.Trim() ?? "",
                 DisplayName = string.IsNullOrWhiteSpace(name.Text) ? null : name.Text.Trim(),
             });

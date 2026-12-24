@@ -106,6 +106,9 @@ public sealed partial class ProvisioningViewModel
         set { if (value != CleanWindowsTemp) EditCleanup(c => c.WindowsTemp = value ? true : null); }
     }
 
+    /// <summary>O nome é de cada perfil: ao trocar, o do anterior não pode seguir para o autounattend.xml.</summary>
+    private void ResetComputerName() => Unattend.ComputerName = SystemSettings.ComputerName ?? "";
+
     private void ShowDevice()
     {
         if (SystemSettings.ComputerName is { } name)

@@ -56,6 +56,9 @@ public static class UnattendMediaBundleBuilder
     public const string DriversFolder = "$WinPEDriver$";
     public const string ProfileFileName = "winprovision-profile.json";
     public const string ManifestFileName = "bundle-manifest.json";
+    /// <summary>A mídia não leva o WinProvision: sem ele, o primeiro logon não aplica o perfil.</summary>
+    public const string MissingInstallerCode = "bundle.missingMsi";
+
     private const string FallbackMsiFileName = "WinProvision.Store-installer.msi";
 
     public static UnattendMediaBundleResult Export(UnattendMediaBundleOptions options)
@@ -69,7 +72,7 @@ public static class UnattendMediaBundleBuilder
         var targetRoot = Path.GetFullPath(options.TargetDirectory);
         var hasProfile = options.ProfileJsonBytes is { Length: > 0 };
         var plan = hasProfile
-            ? UnattendFirstLogonBuilder.InsertWinProvision(options.Plan, profileSource: null)
+            ? UnattendFirstLogonBuilder.WithProfile(options.Plan)
             : options.Plan;
 
         var validation = UnattendValidator.Validate(plan);
@@ -127,8 +130,9 @@ public static class UnattendMediaBundleBuilder
 
         if (msiDestination is not null)
             CopyFile(options.MsiPath!, msiDestination);
-        else if (hasProfile)
-            warnings.Add(new UnattendIssue("bundle.missingMsi", "Copy WinProvision.Store-*.msi into the WinProvision folder to enable offline auto-install at FirstLogon."));
+        else if (hasProfile && !Directory.EnumerateFiles(winProvRoot, "WinProvision.Store-*.msi").Any()
+            && !File.Exists(Path.Combine(winProvRoot, "winprovision.exe")))
+            warnings.Add(new UnattendIssue(MissingInstallerCode, "Copy WinProvision.Store-*.msi into the WinProvision folder to enable offline auto-install at FirstLogon."));
 
         var driversRoot = Path.GetFullPath(Path.Combine(targetRoot, DriversFolder));
         foreach (var driverFolder in validatedDrivers)

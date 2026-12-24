@@ -34,6 +34,10 @@ public sealed partial class AppCard(
 /// <summary>Aba 4: pacotes do perfil e atalhos dos módulos vinculados.</summary>
 public sealed partial class ProvisioningViewModel
 {
+    /// <summary>Nome na tela e valor de <c>provider</c> no perfil.</summary>
+    public static IReadOnlyList<(string Label, string Key)> PackageProviders { get; } =
+        [("WinGet", "winget"), ("Chocolatey", "choco"), ("Store", "store")];
+
     public ObservableCollection<AppCard> Apps { get; } = [];
 
     [ObservableProperty] private string _packageFilter = "";

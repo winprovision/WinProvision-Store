@@ -152,7 +152,7 @@ public sealed partial class HistoryViewModel : ObservableObject
         foreach (var run in runs)
         {
             var (status, tone) = !run.Completed ? (Localizer.T("Failed"), StatusBadgeSeverity.Error)
-                : run.Failures > 0 ? (Localizer.T("Completed with warnings"), StatusBadgeSeverity.Warning)
+                : run.Failures + run.Warnings > 0 ? (Localizer.T("Completed with warnings"), StatusBadgeSeverity.Warning)
                 : (Localizer.T("Done"), StatusBadgeSeverity.Success);
             var target = run;
             ProvisioningRuns.Add(new(

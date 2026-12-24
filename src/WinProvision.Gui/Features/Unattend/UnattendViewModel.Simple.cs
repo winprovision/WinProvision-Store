@@ -206,32 +206,6 @@ public sealed partial class UnattendViewModel
     private static HashSet<string> RecommendedAppIds { get; } =
         [.. UnattendAppCatalog.Bloatware.Where(a => a.Recommended).Select(a => a.Id)];
 
-    private string? _winProvisionSource;
-
-    /// <summary>
-    /// Faz o FirstLogon do WinProvision apontar para o perfil indicado. O snippet que o preset ou uma exportação anterior
-    /// deixou (sem perfil ou com outro) é trocado no lugar; o que o usuário escreveu em volta fica como está.
-    /// </summary>
-    public void UseWinProvisionProfile(string source)
-    {
-        var current = UnattendFirstLogonBuilder.BuildWinProvisionSnippet(source);
-        var previous = new[] { UnattendFirstLogonBuilder.BuildWinProvisionSnippet(), _winProvisionSource is null ? null : UnattendFirstLogonBuilder.BuildWinProvisionSnippet(_winProvisionSource) }
-            .OfType<string>()
-            .Where(snippet => snippet != current)
-            .ToList();
-
-        var scripts = _plan.AppsAndScripts.Scripts
-            .Select(script => script.Stage == UnattendScriptStage.FirstLogon && script.Type == UnattendScriptType.Ps1
-                ? script with { Content = previous.Aggregate(script.Content, (text, old) => text.Replace(old, current, StringComparison.Ordinal)) }
-                : script)
-            .ToList();
-        if (!scripts.SequenceEqual(_plan.AppsAndScripts.Scripts))
-            Software(a => a with { Scripts = scripts }, nameof(Plan));
-
-        _winProvisionSource = source;
-        InsertWinProvision(source);
-    }
-
     // ---- BLOCO-358: pré-definições de tamanho de partições EFI e WinRE ----
 
     private static readonly int[] EfiSizes = [100, 260, 300, 512, 1024];

@@ -4625,5 +4625,9 @@
   "Only for sources you control: Windows cannot tell who made an unsigned installer.": "Only for sources you control: Windows cannot tell who made an unsigned installer.",
   "Folder with .exe and .msi files, or the https address of a feed": "Folder with .exe and .msi files, or the https address of a feed",
   "Your own .exe and .msi installers, published in a folder or on an https server. Add a source to see its packages.": "Your own .exe and .msi installers, published in a folder or on an https server. Add a source to see its packages.",
-  "Could not change the source.": "Could not change the source."
+  "Could not change the source.": "Could not change the source.",
+  "Profile applied with {0} warning(s): {1}": "Profile applied with {0} warning(s): {1}",
+  "The profile goes inside the file. For it to be applied, put WinProvision.Store-*.msi in a WinProvision folder on the installation USB drive.": "The profile goes inside the file. For it to be applied, put WinProvision.Store-*.msi in a WinProvision folder on the installation USB drive.",
+  "The wallpaper images are not included in this file; use the zero-touch USB drive to include them.": "The wallpaper images are not included in this file; use the zero-touch USB drive to include them.",
+  "Files saved in {0}, but the WinProvision installer is missing: copy WinProvision.Store-*.msi to {1}. Without it, the profile is not applied.": "Files saved in {0}, but the WinProvision installer is missing: copy WinProvision.Store-*.msi to {1}. Without it, the profile is not applied."
 }

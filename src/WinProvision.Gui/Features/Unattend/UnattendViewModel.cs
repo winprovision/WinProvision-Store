@@ -622,30 +622,38 @@ public sealed partial class UnattendViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task DownloadAsync() => SaveAsync(_plan.OutputOptions.FileName, "xml", () => UnattendXmlBuilder.BuildBytes(_plan));
+    private Task DownloadAsync() => SaveAnswerFileAsync(_plan);
+
+    /// <summary>Grava o XML de um plano derivado do da tela; falso quando nada foi gravado.</summary>
+    public Task<bool> SaveAnswerFileAsync(UnattendPlan plan) =>
+        SaveAsync(plan.OutputOptions.FileName, "xml", () => UnattendXmlBuilder.BuildBytes(plan));
+
+    public Task<bool> SaveIsoAsync(UnattendPlan plan) => SaveAsync("unattend.iso", "iso", () => UnattendIsoWriter.Build(plan));
 
     [RelayCommand]
-    private Task CreateIsoAsync() => SaveAsync("unattend.iso", "iso", () => UnattendIsoWriter.Build(_plan));
+    private Task CreateIsoAsync() => SaveIsoAsync(_plan);
 
-    private async Task SaveAsync(string name, string extension, Func<byte[]> content)
+    private async Task<bool> SaveAsync(string name, string extension, Func<byte[]> content)
     {
         if (!IsXmlValid)
         {
             StatusMessage = Localizer.T("Fix the errors before saving.");
-            return;
+            return false;
         }
 
         if (PickSave is null || await PickSave(name, extension) is not { } path)
-            return;
+            return false;
 
         try
         {
             await File.WriteAllBytesAsync(path, content());
             StatusMessage = $"{Localizer.T("File saved:")} {path}";
+            return true;
         }
-        catch (Exception ex) when (ex is UnattendException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is UnattendException or ArgumentException or IOException or UnauthorizedAccessException)
         {
             StatusMessage = $"{Localizer.T("Could not save the file.")} {ex.Message}";
+            return false;
         }
     }
 

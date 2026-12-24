@@ -130,7 +130,8 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
 
         var xml = await File.ReadAllTextAsync(target);
         Assert.Contains(UnattendFirstLogonBuilder.Marker, xml, StringComparison.Ordinal);
-        Assert.Contains(Path.GetFileName(vm.SelectedProfile.Path), xml, StringComparison.Ordinal);
+        Assert.Contains("FromBase64String", xml, StringComparison.Ordinal);
+        Assert.DoesNotContain(_directory, xml, StringComparison.OrdinalIgnoreCase);
         Assert.True(File.Exists(vm.SelectedProfile.Path));
     }
 

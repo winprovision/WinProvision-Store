@@ -87,12 +87,12 @@ public sealed partial class ProvisioningViewModel
         Runs.Clear();
         foreach (var run in _runs.Take(10))
         {
-            var clean = run.Completed && run.Failures == 0;
+            var clean = run.Completed && run.Failures + run.Warnings == 0;
             if (HistoryFilter == 1 && !clean || HistoryFilter == 2 && clean)
                 continue;
 
             var (status, tone) = !run.Completed ? (Localizer.T("Failed"), StatusBadgeSeverity.Error)
-                : run.Failures > 0 ? (Localizer.T("Completed with warnings"), StatusBadgeSeverity.Warning)
+                : run.Failures + run.Warnings > 0 ? (Localizer.T("Completed with warnings"), StatusBadgeSeverity.Warning)
                 : (Localizer.T("Done"), StatusBadgeSeverity.Success);
             var detail = string.Create(CultureInfo.InvariantCulture,
                 $"{run.StartedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm} • {(int)run.Duration.TotalMinutes}m {run.Duration.Seconds:00}s");

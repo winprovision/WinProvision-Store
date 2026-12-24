@@ -102,6 +102,8 @@ public sealed partial class ProvisioningViewModel
                 explorer.ShowHiddenFiles = true;
         }
 
+        if (MachineSettingsApplier.IsComputerName(plan.General.ComputerName))
+            profile.System.ComputerName = plan.General.ComputerName;
         if (plan.System.Tweaks.Contains(LongPathsTweak))
             profile.System.LongPaths = true;
         if (plan.System.Tweaks.Contains(PowerShellTweak))
