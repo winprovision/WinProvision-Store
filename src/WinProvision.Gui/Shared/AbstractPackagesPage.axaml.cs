@@ -114,6 +114,8 @@ public abstract partial class AbstractPackagesPage : UserControl,
             if (PackagesPageViewModel.SortIndexForColumn(col.Tag as string) is not null)
                 col.CanUserSort = true;
         }
+        _columns = PackageList.Columns.ToList();
+        SyncColumns();
         PackageList.Sorting += (_, e) =>
         {
             e.Handled = true;
@@ -217,19 +219,35 @@ public abstract partial class AbstractPackagesPage : UserControl,
                 break;
             case nameof(PackagesPageViewModel.DownloadSizeColumnVisible):
                 OrderByDownloadSize_Menu.IsVisible = ViewModel.DownloadSizeColumnVisible;
+                SyncColumns();
+                ApplyColumnSizing();
                 ScheduleMetadataEnrichment();
                 break;
             case nameof(PackagesPageViewModel.ReleaseDateColumnVisible):
                 OrderByReleaseDate_Menu.IsVisible = ViewModel.ReleaseDateColumnVisible;
+                SyncColumns();
+                ApplyColumnSizing();
                 break;
             case nameof(PackagesPageViewModel.InstallerHostColumnVisible):
                 OrderByInstallerHost_Menu.IsVisible = ViewModel.InstallerHostColumnVisible;
+                SyncColumns();
+                ApplyColumnSizing();
                 ScheduleMetadataEnrichment();
                 break;
             case nameof(PackagesPageViewModel.PriceColumnVisible):
                 OrderByPrice_Menu.IsVisible = ViewModel.PriceColumnVisible;
+                SyncColumns();
+                ApplyColumnSizing();
                 break;
             case nameof(PackagesPageViewModel.ColumnsFitToWindow):
+                ApplyColumnSizing();
+                break;
+            case nameof(PackagesPageViewModel.NameColumnVisible):
+            case nameof(PackagesPageViewModel.IdColumnVisible):
+            case nameof(PackagesPageViewModel.VersionColumnVisible):
+            case nameof(PackagesPageViewModel.NewVersionHeaderVisible):
+            case nameof(PackagesPageViewModel.SourceColumnVisible):
+                SyncColumns();
                 ApplyColumnSizing();
                 break;
             case nameof(PackagesPageViewModel.IsFilterPaneOpen):
@@ -445,6 +463,37 @@ public abstract partial class AbstractPackagesPage : UserControl,
         items.Add(new Separator());
         items.Add(fitItem);
         return items;
+    }
+
+    private readonly List<DataGridColumn> _columns;
+
+    /// <summary>O DataGrid cria as células das colunas ocultas em cada linha; por isso elas ficam fora dele.</summary>
+    private void SyncColumns()
+    {
+        var index = 0;
+        foreach (var column in _columns)
+        {
+            var wanted = (column.Tag as string) switch
+            {
+                PackagesPageViewModel.NameColumn => ViewModel.NameColumnVisible,
+                PackagesPageViewModel.IdColumn => ViewModel.IdColumnVisible,
+                PackagesPageViewModel.VersionColumn => ViewModel.VersionColumnVisible,
+                PackagesPageViewModel.NewVersionColumn => ViewModel.NewVersionHeaderVisible,
+                PackagesPageViewModel.SourceColumn => ViewModel.SourceColumnVisible,
+                PackagesPageViewModel.InstallerHostColumn => ViewModel.InstallerHostColumnVisible,
+                PackagesPageViewModel.DownloadSizeColumn => ViewModel.DownloadSizeColumnVisible,
+                PackagesPageViewModel.ReleaseDateColumn => ViewModel.ReleaseDateColumnVisible,
+                PackagesPageViewModel.PriceColumn => ViewModel.PriceColumnVisible,
+                _ => true,
+            };
+            var present = PackageList.Columns.Contains(column);
+            if (wanted && !present)
+                PackageList.Columns.Insert(index, column);
+            else if (!wanted && present)
+                PackageList.Columns.Remove(column);
+            if (wanted)
+                index++;
+        }
     }
 
     private void ApplyColumnSizing()

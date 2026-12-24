@@ -8,6 +8,8 @@ using WinProvision.Gui.Features.Account;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using WinProvision.Gui.Features.Shortcuts;
@@ -519,6 +521,8 @@ public partial class App : Application
                 run.Changed += _ => Dispatcher.UIThread.Post(governor.Refresh);
                 Dispatcher.UIThread.Post(governor.Refresh);
             };
+            foreach (var input in new RoutedEvent[] { InputElement.PointerPressedEvent, InputElement.PointerWheelChangedEvent, InputElement.KeyDownEvent })
+                window.AddHandler(input, new EventHandler<RoutedEventArgs>((_, _) => governor.NotifyInteraction()), RoutingStrategies.Tunnel, handledEventsToo: true);
             window.PropertyChanged += (_, e) =>
             {
                 if (e.Property == Window.WindowStateProperty || e.Property == Visual.IsVisibleProperty)
@@ -533,6 +537,7 @@ public partial class App : Application
             updates.UpdatesCountChanged += viewModel.SetUpdatesCount;
             viewModel.NavigationChanged += item =>
             {
+                governor.NotifyInteraction();
                 switch (item.Key)
                 {
                     case NavKeys.Updates:
