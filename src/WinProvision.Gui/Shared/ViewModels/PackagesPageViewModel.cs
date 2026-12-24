@@ -87,7 +87,8 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
         _stillLoadingSubtitle = Or(data.MainSubtitle_StillLoading, Localizer.T("Loading packages"));
         SearchBoxPlaceholder = Localizer.T("Search packages");
 
-        AllPackagesChecked = data.PackagesAreCheckedByDefault;
+        _checkedByDefault = data.PackagesAreCheckedByDefault;
+        AllPackagesChecked = _checkedByDefault;
         FilteredPackages.SelectionStateChanged += (_, _) =>
         {
             if (_suppressSelectionRecompute) return;
@@ -377,6 +378,8 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
         FilteredPackagesRebuilding?.Invoke();
         FilteredPackages.ReplaceAll(results);
         FilteredPackagesRebuilt?.Invoke();
+        // As linhas mudaram: "Selecionar tudo" mostra o que está marcado nas que ficaram.
+        AllPackagesChecked = FilteredPackages.GetSelectionState();
 
         UpdateFilteredState(query);
     }
@@ -521,7 +524,9 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
         }
     }
 
-    /// <summary>Marcação padrão das linhas novas; nulo usa o estado de "marcar todos" da página.</summary>
+    private readonly bool _checkedByDefault;
+
+    /// <summary>Marcação padrão das linhas novas; nulo usa o padrão da página, nunca o que estava marcado antes.</summary>
     public Func<bool>? DefaultChecked { get; set; }
 
     public void TriggerReload() => _ = ReloadAsync();
@@ -557,7 +562,7 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
             .Where(w => w.IsChecked)
             .Select(w => w.Package.RowKey)
             .ToHashSet(StringComparer.Ordinal);
-        bool defaultChecked = DefaultChecked?.Invoke() ?? AllPackagesChecked == true;
+        bool defaultChecked = DefaultChecked?.Invoke() ?? _checkedByDefault;
         // Só as linhas novas recebem a marcação padrão: o que o usuário desmarcou continua desmarcado.
         var known = _wrappedPackages.Select(w => w.Package.RowKey).ToHashSet(StringComparer.Ordinal);
 

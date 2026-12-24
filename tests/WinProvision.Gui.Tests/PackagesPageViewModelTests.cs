@@ -115,6 +115,46 @@ public sealed class PackagesPageViewModelTests
     }
 
     [Fact]
+    public void SelectAllDoesNotOutliveTheRowsItMarked()
+    {
+        var vm = LoadedVm();
+        var rows = vm.FilteredPackages.Select(w => w.Package).ToList();
+        vm.ReplaceRows(rows.Take(2));
+        vm.AllPackagesChecked = true;
+
+        // Os marcados saíram (desinstalados) e chegaram outros.
+        vm.ReplaceRows(rows.Skip(2));
+
+        Assert.False(vm.AllPackagesChecked);
+        Assert.Empty(vm.FilteredPackages.GetCheckedPackages());
+    }
+
+    [Fact]
+    public void RowsArrivingAfterSelectAllStayUnchecked()
+    {
+        var vm = LoadedVm();
+        var rows = vm.FilteredPackages.Select(w => w.Package).ToList();
+        vm.ReplaceRows(rows.Take(3));
+        vm.AllPackagesChecked = true;
+
+        vm.ReplaceRows(rows);
+
+        Assert.Null(vm.AllPackagesChecked);
+        Assert.Equal(3, vm.FilteredPackages.GetCheckedPackages().Count);
+    }
+
+    [Fact]
+    public void RemovingEveryMarkedRowClearsSelectAll()
+    {
+        var vm = LoadedVm();
+        vm.AllPackagesChecked = true;
+
+        vm.RemoveRows(vm.FilteredPackages.Select(w => w.Package).ToList());
+
+        Assert.False(vm.AllPackagesChecked);
+    }
+
+    [Fact]
     public void UnselectingASourceHidesItsRows()
     {
         var vm = LoadedVm();

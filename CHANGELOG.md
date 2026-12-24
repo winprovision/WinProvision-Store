@@ -30,6 +30,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Corrigido
 
+- **"Selecionar tudo"**: a marca sai quando os itens marcados deixam a lista, e programas que aparecem depois não chegam mais marcados.
+
 - **Reinstalar sem trocar o escopo**: desinstalar e instalar de novo um programa que é só seu não o transforma mais em instalação para todos os usuários, que pedia administrador.
 
 - **Pacotes instalados sempre em dia**: a página recarrega quando termina uma instalação, atualização ou remoção feita em outra página.
