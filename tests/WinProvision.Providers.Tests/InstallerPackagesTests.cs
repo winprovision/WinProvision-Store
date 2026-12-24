@@ -376,6 +376,42 @@ public sealed class InstallerPackagesTests : IDisposable
         Assert.Equal(2, report.Skipped.Count);
     }
 
+    [Fact]
+    public async Task AProgramRegisteredUnderAnotherNameIsLearnedFromTheInstall()
+    {
+        Exe("app", """{ "id": "App", "name": "App Installer", "version": "2.0", "publisher": "Empresa" }""");
+        _sources.Add("Empresa", _feed);
+        _entries.Add(Entry("Antigo", "Outro programa", "1.0"));
+        _onRun = _ =>
+        {
+            _entries.Add(new ArpEntry("AppNeo", false, "App Neo", null, "Empresa", null, null, false, false, []));
+            return 0;
+        };
+
+        var result = await Create().InstallAsync(new InstallRequest(Package("App"), Silent: false));
+
+        Assert.True(result.IsSuccess, result.Message);
+        var installed = Assert.Single((await Create().GetInstalledAsync()).Value!);
+        Assert.Equal(("App", "2.0"), (installed.Identity.PackageId, installed.InstalledVersion));
+        Assert.Empty((await Create().GetUpgradesAsync()).Value!);
+    }
+
+    [Fact]
+    public async Task TwoNewProgramsAreNotGuessed()
+    {
+        Exe("app", """{ "id": "App", "version": "2.0", "publisher": "Empresa" }""");
+        _sources.Add("Empresa", _feed);
+        _onRun = _ =>
+        {
+            _entries.Add(new ArpEntry("Um", false, "Um", null, "Empresa", null, null, false, false, []));
+            _entries.Add(new ArpEntry("Dois", false, "Dois", null, "Empresa", null, null, false, false, []));
+            return 0;
+        };
+
+        Assert.True((await Create().InstallAsync(new InstallRequest(Package("App"), Silent: false))).IsSuccess);
+        Assert.Empty((await Create().GetInstalledAsync()).Value!);
+    }
+
     [Theory]
     [InlineData("../fora.exe")]
     [InlineData("https://outro.test/a.exe")]

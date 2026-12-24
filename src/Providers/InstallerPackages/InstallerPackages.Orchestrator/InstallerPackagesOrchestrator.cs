@@ -233,8 +233,9 @@ public sealed class InstallerPackagesOrchestrator : PackageProviderBase, IPackag
         if (offer is null)
             return OperationResult.Fail(OperationErrorCode.PackageNotFound, failure!);
 
+        var before = _inventory.ReadEntries().ToArray();
         var result = await _installer.InstallAsync(offer, request, progress, cancellationToken).ConfigureAwait(false);
-        if (result.IsSuccess && !_inventory.RecordInstalled(offer.Item))
+        if (result.IsSuccess && !_inventory.RecordInstalled(offer.Item, before))
             AppLog.Warn($"{offer.Item.Id} foi instalado, mas não aparece nos programas do Windows. Informe \"uninstallKey\" ou \"displayName\" no manifesto.");
         InvalidateSnapshot();
         return result;

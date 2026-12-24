@@ -43,6 +43,12 @@ Um `.json` com o mesmo nome do instalador (`app.exe` → `app.json`) completa o 
 conhecidos. Os demais, numa pasta, aparecem sem instalação silenciosa: só instalam com a janela do próprio instalador (interface ou
 `--interactive`), a menos que o manifesto traga `installArguments` (BLOCO-458). No índice web eles ficam de fora. Um `.msi` precisa ter os gabinetes embutidos.
 
+## Reconhecer o instalado
+
+Vale, nesta ordem: `uninstallKey`, códigos do MSI e o nome. Quando nada disso bate, o app guarda a entrada que a instalação feita
+por ele criou no Windows, se for uma só (BLOCO-462). Programas instalados fora do app, ou antes disso, precisam de `uninstallKey`
+ou `displayName` no manifesto.
+
 ## Segurança
 
 1. O instalador é copiado ou baixado para uma pasta própria e fica preso contra gravação da conferência até o fim da execução.
