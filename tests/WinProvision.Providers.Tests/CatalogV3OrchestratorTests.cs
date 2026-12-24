@@ -557,7 +557,7 @@ public sealed class CatalogV3OrchestratorTests : IDisposable
     }
 
     [Fact]
-    public async Task NoFallbackWhenFirstLogonRequiresElevation()
+    public async Task FirstLogonFallsBackToWinGetWhenInstallerRequiresElevation()
     {
         using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var payload = "installer"u8.ToArray();
@@ -572,9 +572,8 @@ public sealed class CatalogV3OrchestratorTests : IDisposable
             new PackageApplyItem("winget", "Example.App", null, PackageScope.Default),
             harness.Progress);
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(OperationErrorCode.ElevationRequired, result.ErrorCode);
-        Assert.Equal(0, harness.WinGet.Installs);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, harness.WinGet.Installs);
         Assert.Empty(harness.ProcessRunner.Calls);
     }
 

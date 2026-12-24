@@ -100,14 +100,9 @@ public sealed class CatalogPackageInstaller
         var elevationPolicy = NormalizeToken(installer.Elevation);
         if (elevationPolicy == "required" && !request.IsElevationAllowed)
         {
-            return new CatalogInstallResult
-            {
-                Status = CatalogInstallStatus.Failed,
-                StartedInstaller = false,
-                FallbackAllowed = false,
-                ErrorCode = OperationErrorCode.ElevationRequired,
-                Reason = $"O instalador de '{request.PackageId}' exige elevação, mas o contexto atual ({request.Phase}) não permite elevação."
-            };
+            return Fallback(
+                OperationErrorCode.ElevationRequired,
+                $"O instalador de '{request.PackageId}' exige elevação e o contexto atual ({request.Phase}) não é elevado; delegando ao WinGet.");
         }
 
         if (!TryValidateDownloadUri(installer.Url, request.AllowLoopbackHttp, out var downloadUri))

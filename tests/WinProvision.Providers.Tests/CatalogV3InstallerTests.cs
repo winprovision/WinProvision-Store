@@ -264,9 +264,9 @@ public sealed class CatalogV3InstallerTests : IDisposable
 
         var result = await installer.InstallAsync(request);
 
-        Assert.Equal(CatalogInstallStatus.Failed, result.Status);
+        Assert.Equal(CatalogInstallStatus.FallbackToWinGet, result.Status);
         Assert.False(result.StartedInstaller);
-        Assert.False(result.FallbackAllowed);
+        Assert.True(result.FallbackAllowed);
         Assert.Equal(OperationErrorCode.ElevationRequired, result.ErrorCode);
         Assert.False(downloadCalled);
         Assert.Empty(runner.Calls);

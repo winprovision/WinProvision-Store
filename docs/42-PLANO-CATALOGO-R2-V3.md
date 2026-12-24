@@ -166,6 +166,8 @@ No máximo 3 versões, da mais nova para a mais antiga. `source` é `winget` ou 
 Geração completa quando não há estado, o commit anterior não existe mais, ou o esquema ou o gerador mudam.
 Mudança em `overrides/` ou `curated/` regera os pacotes afetados. Falhou no meio: o `root.json` antigo continua
 válido e a próxima execução parte do mesmo commit.
+A geração completa envia só o que falta no R2 (o nome tem o hash), então uma publicação interrompida continua de
+onde parou. `--full` reenvia tudo, como reparo. `R2_PREFIX` ausente ou vazio vale `v3`.
 
 ## 4. Comportamento no app
 
@@ -174,7 +176,9 @@ válido e a próxima execução parte do mesmo commit.
 - **Nunca há reserva depois que o instalador começou**, nem após cancelamento ou UAC recusado.
 - Escolha do instalador: arquitetura → escopo pedido → idioma → prioridade do manifesto. Não relaxar escopo.
 - Argumentos personalizados e versão fixada do perfil são respeitados.
-- `FirstLogon` não é elevado: instalador que exige elevação não é executado ali (falha clara).
+- `FirstLogon` não é elevado: o catálogo só executa o que comprovadamente dispensa elevação (`prohibited`, `self`
+  ou por usuário). O resto vai direto para o WinGet, que pode pedir o UAC.
+- `SetupComplete` roda como SYSTEM: instalador por usuário ou que recusa elevação não é executado pelo catálogo.
 - Download por `DownloadService` (aria2c, cache LAN, SHA-256). Dependências em ordem, sem ciclos.
 - Sucesso = código de saída aceito **e**, quando houver `productCode`/ARP, a entrada presente.
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using WinProvision.Contracts.Execution;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Core.Elevation;
@@ -68,7 +69,8 @@ public sealed class CatalogOrchestrator : ICatalogPackageApplier
                 request.Scope,
                 preferredLocales,
                 AllowElevation: request.IsElevationAllowed,
-                AllowX64OnArm64: request.AllowX64OnArm64);
+                AllowX64OnArm64: request.AllowX64OnArm64,
+                MachineContext: request.Phase == ExecutionPhase.SetupComplete);
 
             var rootResolved = await ResolveNodeAsync(
                 request.PackageId.Trim(),
@@ -427,16 +429,14 @@ public sealed class CatalogOrchestrator : ICatalogPackageApplier
 
     private static CatalogApplyResult MapSelectionFailure(InstallerSelectionResult selection)
     {
-        if (selection.Failure == InstallerSelectionFailure.ElevationRequired)
-        {
-            return CatalogApplyResult.FailNoFallback(
-                selection.Reason,
-                OperationResult.Fail(OperationErrorCode.ElevationRequired, selection.Reason));
-        }
+        // Nenhum instalador começou: o WinGet pode pedir o UAC ou resolver o contexto.
+        var errorCode = selection.Failure == InstallerSelectionFailure.ElevationRequired
+            ? OperationErrorCode.ElevationRequired
+            : OperationErrorCode.NotSupported;
 
         return CatalogApplyResult.Fallback(
             selection.Reason,
-            OperationResult.Fail(OperationErrorCode.NotSupported, selection.Reason));
+            OperationResult.Fail(errorCode, selection.Reason));
     }
 
     private static CatalogApplyResult MapInstallFailure(CatalogInstallResult result, string packageId)

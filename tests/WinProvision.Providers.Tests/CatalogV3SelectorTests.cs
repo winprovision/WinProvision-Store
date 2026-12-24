@@ -308,6 +308,42 @@ public sealed class CatalogV3SelectorTests
         Assert.Contains("elevação", result.Reason, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData("machine", "unknown", false)]
+    [InlineData(null, "unknown", false)]
+    [InlineData("user", "unknown", true)]
+    [InlineData(null, "self", true)]
+    [InlineData("machine", "prohibited", true)]
+    public void WithoutElevationOnlyRunsWhatDoesNotNeedIt(string? scope, string elevation, bool expected)
+    {
+        var result = CatalogInstallerSelector.Select(
+            new[] { Candidate(0, arch: "x64", scope: scope, elevation: elevation) },
+            new InstallerSelectionRequest("x64", AllowElevation: false));
+
+        Assert.Equal(expected, result.IsSuccess);
+    }
+
+    [Fact]
+    public void MachineContextSkipsUserScopeAndElevationProhibited()
+    {
+        var installers = new[]
+        {
+            Candidate(0, arch: "x64", scope: "user"),
+            Candidate(1, arch: "x64", elevation: "prohibited"),
+            Candidate(2, arch: "x64", scope: "machine")
+        };
+
+        var result = CatalogInstallerSelector.Select(
+            installers,
+            new InstallerSelectionRequest("x64", MachineContext: true));
+        var userOnly = CatalogInstallerSelector.Select(
+            installers[..2],
+            new InstallerSelectionRequest("x64", MachineContext: true));
+
+        Assert.Equal(2, result.Index);
+        Assert.Equal(InstallerSelectionFailure.UnsuitableContext, userOnly.Failure);
+    }
+
     [Fact]
     public void AllowElevationTrueAllowsRequiredWithoutBiasAgainstManifestOrder()
     {

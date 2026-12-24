@@ -10,7 +10,10 @@ namespace WinProvision.Providers.WinProvisionCatalog.Installer;
 /// 2) Arquitetura compatível -> <see cref="InstallerSelectionFailure.NoCompatibleArchitecture"/>;
 /// 3) Escopo pedido (sem relaxar escopo) -> <see cref="InstallerSelectionFailure.NoMatchingScope"/>;
 /// 4) Instalável (<c>Installable == true</c>) -> <see cref="InstallerSelectionFailure.NotInstallable"/> preservando o motivo;
-/// 5) Elevação (quando <c>AllowElevation == false</c>, ex.: <c>FirstLogon</c>, rejeita <c>"required"</c> e prefere <c>"prohibited"</c> sobre <c>"unknown"</c>/<c>"self"</c>) -> <see cref="InstallerSelectionFailure.ElevationRequired"/>;
+/// 5) Contexto: em <c>MachineContext</c> (SYSTEM) descarta <c>scope "user"</c> e <c>"prohibited"</c> ->
+///    <see cref="InstallerSelectionFailure.UnsuitableContext"/>; sem elevação (ex.: <c>FirstLogon</c>) só aceita
+///    <c>"prohibited"</c>, <c>"self"</c> ou <c>scope "user"</c> não <c>"required"</c>, preferindo <c>"prohibited"</c> ->
+///    <see cref="InstallerSelectionFailure.ElevationRequired"/>;
 /// 6) Melhor idioma conforme <c>PreferredLocales</c>;
 /// 7) Prioridade original do manifesto (<c>Index</c> menor vence).
 /// </para>
@@ -166,12 +169,19 @@ public static class CatalogInstallerSelector
             return InstallerSelectionResult.Fail(InstallerSelectionFailure.NotInstallable, reason);
         }
 
-        // 5. Elevação (quando AllowElevation == false, ex.: FirstLogon)
+        // 5. Contexto de execução: SYSTEM (MachineContext) e sem elevação (FirstLogon)
         var elevationEligible = new List<EligibleCandidate>(installable.Count);
         foreach (var item in installable)
         {
             var elevationToken = NormalizeToken(item.Candidate.Elevation);
-            if (!request.AllowElevation && elevationToken == "required")
+            var scopeToken = NormalizeToken(item.Candidate.Scope);
+
+            // Como SYSTEM, um instalador por usuário iria para o perfil do SYSTEM e pareceria sucesso.
+            if (request.MachineContext && (scopeToken == "user" || elevationToken == "prohibited"))
+                continue;
+
+            // Sem elevação, só roda o que comprovadamente dispensa: o resto falharia em silêncio.
+            if (!request.AllowElevation && !CanRunWithoutElevation(scopeToken, elevationToken))
                 continue;
 
             var elevationRank = request.AllowElevation
@@ -189,9 +199,16 @@ public static class CatalogInstallerSelector
 
         if (elevationEligible.Count == 0)
         {
+            if (request.MachineContext)
+            {
+                return InstallerSelectionResult.Fail(
+                    InstallerSelectionFailure.UnsuitableContext,
+                    "Os instaladores compatíveis são por usuário ou recusam elevação, e a instalação roda como SYSTEM.");
+            }
+
             return InstallerSelectionResult.Fail(
                 InstallerSelectionFailure.ElevationRequired,
-                "Todos os instaladores compatíveis exigem elevação, mas o contexto atual não permite elevação.");
+                "Os instaladores compatíveis exigem ou podem exigir elevação, e o contexto atual não é elevado.");
         }
 
         // 6 e 7. Melhor idioma + prioridade original do manifesto (menor Index vence)
@@ -212,6 +229,9 @@ public static class CatalogInstallerSelector
 
         return InstallerSelectionResult.Success(selected, selected.Index, summary);
     }
+
+    private static bool CanRunWithoutElevation(string scope, string elevation) =>
+        elevation is "prohibited" or "self" || (scope == "user" && elevation != "required");
 
     private static NormalizedArchitecture NormalizeSystemArchitecture(string? value) =>
         NormalizeToken(value) switch

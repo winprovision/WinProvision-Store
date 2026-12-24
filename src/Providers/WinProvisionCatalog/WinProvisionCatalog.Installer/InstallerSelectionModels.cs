@@ -52,7 +52,8 @@ public sealed record InstallerSelectionRequest(
     PackageScope RequestedScope = PackageScope.Default,
     IReadOnlyList<string>? PreferredLocales = null,
     bool AllowElevation = true,
-    bool AllowX64OnArm64 = true)
+    bool AllowX64OnArm64 = true,
+    bool MachineContext = false)
 {
     /// <summary>Converte <see cref="Architecture"/> do runtime para o identificador usado no catálogo v3.</summary>
     public static string FromRuntimeArchitecture(Architecture architecture) =>
@@ -74,7 +75,10 @@ public enum InstallerSelectionFailure
     NoCompatibleArchitecture = 2,
     NoMatchingScope = 3,
     NotInstallable = 4,
-    ElevationRequired = 5
+    ElevationRequired = 5,
+
+    /// <summary>Só há instaladores por usuário (ou que recusam elevação) e o contexto é o SYSTEM.</summary>
+    UnsuitableContext = 6
 }
 
 /// <summary>Resultado determinístico da seleção de instalador do catálogo v3.</summary>
