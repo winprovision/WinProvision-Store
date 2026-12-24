@@ -658,6 +658,31 @@ public sealed class InstallerPackagesTests : IDisposable
     }
 
     [Fact]
+    public void PerUserItemsWaitForTheFirstLogon()
+    {
+        OfflineStep Step(string id, bool perUser) => new(id, new WinProvision.Contracts.Providers.PackageFileInfo(id, id, "1.0", null, null, false, perUser), false, []);
+        OfflineStep[] steps = [Step("maquina", false), Step("usuario", true)];
+
+        Assert.Equal(["maquina"], OfflinePackageInstallation.ForPhase(steps, firstLogon: false).Select(s => s.File.Id));
+        Assert.Equal(["usuario"], OfflinePackageInstallation.ForPhase(steps, firstLogon: true).Select(s => s.File.Id));
+        Assert.Equal("\"C:\\a\\winprovision.exe\" offline install \"C:\\Pacote\" --phase first-logon --yes --allow-unsigned",
+            OfflinePackageInstallation.FirstLogonCommand(@"C:\a\winprovision.exe", @"C:\Pacote\", allowUnsigned: true));
+    }
+
+    [Theory]
+    [InlineData("user", true)]
+    [InlineData("machine", false)]
+    public async Task TheInstallerFileSaysWhetherItIsPerUser(string scope, bool perUser)
+    {
+        var path = Path.Combine(_root, scope + ".exe");
+        File.Copy(SystemExe, path);
+        File.WriteAllText(Path.ChangeExtension(path, ".json"),
+            $$"""{ "id": "Um", "name": "Um", "version": "1.0", "installer": "nsis", "scope": "{{scope}}" }""");
+
+        Assert.Equal(perUser, (await Create().InspectFileAsync(path)).Value!.PerUser);
+    }
+
+    [Fact]
     public async Task AChangedInstallerIsRefused()
     {
         var zip = await OfflineZip();

@@ -270,7 +270,7 @@ public sealed class InstallerPackagesOrchestrator : PackageProviderBase, IPackag
             {
                 var offer = OfferFromFile(path, allowUnsigned: false);
                 return OperationResults.Ok(new PackageFileInfo(offer.Item.Id, offer.Item.Name, offer.Item.Version, offer.Item.Details.Publisher,
-                    _installer.Signer(path), IsInstalled(offer)));
+                    _installer.Signer(path), IsInstalled(offer), offer.Item.Details.PerUser));
             }
             catch (Exception ex) when (FeedReader.IsFeedFailure(ex))
             {

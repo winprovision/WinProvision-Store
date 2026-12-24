@@ -447,7 +447,10 @@ public static class CliComposition
                     GeneratedUtc: null,
                     PackageCount: null,
                     CacheTotalBytes: 0,
-                    CacheEntryCount: 0));
+                    CacheEntryCount: 0))
+        {
+            SystemRegistry = registryService,
+        };
     }
 
     internal static CatalogClientOptions CreateCatalogClientOptions(

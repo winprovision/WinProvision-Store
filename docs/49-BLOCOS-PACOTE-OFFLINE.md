@@ -1,6 +1,6 @@
 # 49 — Pacote offline em ZIP (BLOCO-463 a 468)
 
-**Situação: BLOCO-463 a 467 implementados; instalação sem rede testada em 2026-12-24. 468 pendente.**
+**Situação: BLOCO-463 a 468 implementados; instalação sem rede testada em 2026-12-24. As fases do 468 não foram testadas em VM.**
 
 ## Objetivo
 
@@ -76,6 +76,9 @@ Os pacotes do Installer packages já têm o próprio `.json`.
 - `SetupComplete` e `FirstLogon` chamam o `offline install` sobre um ZIP ou pasta já extraída.
 - Itens por usuário ficam para o `FirstLogon`.
 - Atualizar `docs/45` (perfis hoje não aceitam o Installer packages).
+- **Como ficou:** `offline install <pacote> --phase setup-complete --yes` instala o que não é por usuário e agenda o
+  resto em `HKLM\...\RunOnce`; o pacote precisa continuar no mesmo caminho até o primeiro logon. Log em `setup-complete.log`
+  e `first-logon.log`.
 
 ---
 

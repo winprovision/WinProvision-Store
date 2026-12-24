@@ -66,5 +66,6 @@ ou `displayName` no manifesto.
 ## Limites atuais
 
 - O ícone declarado no índice ainda não é exibido, e `pkg-index` não extrai ícones.
-- Perfis de provisionamento não aceitam pacotes deste gerenciador.
+- Perfis de provisionamento não aceitam pacotes deste gerenciador. Para instalar no provisionamento, use um
+  [pacote offline](49-BLOCOS-PACOTE-OFFLINE.md) com `offline install --phase`.
 - O mesmo programa pode aparecer também na lista do WinGet.

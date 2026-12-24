@@ -203,7 +203,7 @@ public sealed class OfflinePackageBuilder(OfflineDownload download, string? appl
 
         // Os argumentos do .cmd passam adiante (--yes, --allow-unsigned).
         File.WriteAllText(Path.Combine(work, ScriptFileName),
-            "@echo off\r\nchcp 65001 >nul\r\n\"%~dp0app\\winprovision.exe\" offline install \"%~dp0.\" %*\r\necho.\r\npause\r\n", new UTF8Encoding(false));
+            "@echo off\r\nchcp 65001 >nul\r\n\"%~dp0app\\winprovision.exe\" offline install \"%~dp0.\" %*\r\necho.\r\nif \"%~1\"==\"\" pause\r\n", new UTF8Encoding(false));
         return true;
     }
 

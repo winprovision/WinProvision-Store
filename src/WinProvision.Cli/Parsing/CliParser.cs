@@ -70,7 +70,7 @@ public static class CliParser
         ["uninstall"] = ["source", "scope", "silent", "leftovers", "json"],
         ["source"] = ["provider", "name", "url", "allow-unsigned", "force", "json"],
         ["pkg-index"] = ["json"],
-        ["offline"] = ["yes", "allow-unsigned", "json"],
+        ["offline"] = ["yes", "allow-unsigned", "phase", "json"],
         ["export"] = ["source", "include-versions"],
         ["import"] = ["ignore-unavailable", "ignore-versions"],
         ["doctor"] = ["json"],
@@ -291,8 +291,8 @@ public static class CliParser
             else
                 Exactly("offline export", rest, 2, "<colecao.ubundle> <saida.zip>");
 
-            if (subcommand == "export" && (options.ContainsKey("yes") || options.ContainsKey("allow-unsigned")))
-                throw new CliUsageException("--yes e --allow-unsigned só valem em 'offline install'.");
+            if (subcommand == "export" && (options.ContainsKey("yes") || options.ContainsKey("allow-unsigned") || options.ContainsKey("phase")))
+                throw new CliUsageException("--yes, --allow-unsigned e --phase só valem em 'offline install'.");
         }
 
         if (verb == "logs")

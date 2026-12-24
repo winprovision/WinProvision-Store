@@ -1,11 +1,17 @@
+using System.Security;
+using Microsoft.Win32;
 using WinProvision.Cli.Output;
 using WinProvision.Cli.Parsing;
 using WinProvision.Cli.Runtime;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Providers;
+using WinProvision.Contracts.Settings;
+using WinProvision.Core.Diagnostics;
+using WinProvision.Core.Storage;
 using WinProvision.Extensions.OfflinePackage;
 using WinProvision.Orchestration;
+using WinProvision.Providers.Provisioning.Orchestrator;
 using static WinProvision.Cli.Commands.CliContext;
 using static WinProvision.Cli.Runtime.CliRunner;
 
@@ -15,6 +21,9 @@ namespace WinProvision.Cli.Commands;
 internal sealed class OfflineCommands(CliContext context)
 {
     private const string Command = "offline install";
+    private const string RunOnceValueName = "WinProvisionOfflineFirstLogon";
+    // O Windows ignora entradas de RunOnce maiores que isto.
+    private const int RunOnceLimit = 260;
 
     public async Task<int> InstallAsync(CliArguments cli, CancellationToken ct)
     {
@@ -66,6 +75,21 @@ internal sealed class OfflineCommands(CliContext context)
                 return Refuse(cli, ExitCodes.Failure, zipPath, OperationErrorCode.Cancelled, "instalação não confirmada; nada foi instalado.");
         }
 
+        var phase = cli.Value("phase");
+        var deferred = 0;
+        if (phase == "setup-complete")
+        {
+            deferred = OfflinePackageInstallation.ForPhase(steps, firstLogon: true).Count;
+            steps = OfflinePackageInstallation.ForPhase(steps, firstLogon: false);
+            // Agendado antes de instalar: uma reinicialização no meio não pode perder os itens do usuário.
+            if (deferred > 0 && Schedule(zipPath, allowUnsigned) is { } problem)
+                return Refuse(cli, ExitCodes.Failure, zipPath, OperationErrorCode.RegistryError, problem);
+        }
+        else if (phase == "first-logon")
+        {
+            steps = OfflinePackageInstallation.ForPhase(steps, firstLogon: true);
+        }
+
         var outcomes = await OfflinePackageInstallation.RunAsync(steps, (step, token) => context.Services.Packages.InstallFileAsync(
             new PackageIdentity(ProviderIds.InstallerPackages, step.File.Id, "offline"), step.Path, allowUnsigned, token), ct);
 
@@ -80,7 +104,53 @@ internal sealed class OfflineCommands(CliContext context)
                 failures.Add(FailureOf(outcome.File.Id, outcome.Result));
         }
 
-        return context.Emit(cli, Command, code, StatusFor(code), $"{outcomes.Count(o => o.Result.IsSuccess)} de {outcomes.Count} concluído(s).", items, failures);
+        var message = $"{outcomes.Count(o => o.Result.IsSuccess)} de {outcomes.Count} concluído(s)."
+            + (deferred > 0 ? $" {deferred} por usuário ficaram para o primeiro logon." : "");
+        if (phase is "setup-complete" or "first-logon")
+            Log(phase, message, items);
+        return context.Emit(cli, Command, code, StatusFor(code), message, items, failures);
+    }
+
+    // Nulo quando agendou; o texto é o motivo de não ter agendado.
+    private string? Schedule(string packagePath, bool allowUnsigned)
+    {
+        if (context.Services.SystemRegistry is not { } registry)
+            return "registro do Windows indisponível para agendar o primeiro logon.";
+
+        var command = OfflinePackageInstallation.FirstLogonCommand(context.Services.ExecutablePath, packagePath, allowUnsigned);
+        if (command.Length > RunOnceLimit)
+            return "o caminho do pacote é longo demais para agendar o primeiro logon; extraia-o numa pasta mais curta.";
+
+        try
+        {
+            registry.SetString(RegistryHive.LocalMachine, ProvisioningPaths.RunOnceSubKey, RunOnceValueName, command);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            return $"não foi possível agendar o primeiro logon: {ex.Message}";
+        }
+    }
+
+    // Sem console no SetupComplete e no primeiro logon: o resultado fica no log da fase.
+    private void Log(string phase, string message, IReadOnlyList<CliItem> items)
+    {
+        if (context.Services.LogDirectory is not { } directory)
+            return;
+
+        try
+        {
+            Directory.CreateDirectory(directory);
+            var limits = new LogSettings();
+            using var log = new BoundedFileLogger(Path.Combine(directory, $"{phase}.log"), limits.MaxMegabytes * 1024L * 1024, limits.BackupCount);
+            foreach (var item in items)
+                log.Log(LogLevel.Info, Command, $"{item.Name}: {item.Status} {item.Detail}".TrimEnd());
+            log.Log(LogLevel.Info, Command, message);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            context.Stderr.WriteLine($"aviso: log em arquivo indisponível: {ex.Message}");
+        }
     }
 
     private static bool Confirmed() => Console.ReadLine()?.Trim().ToLowerInvariant() is "s" or "sim";

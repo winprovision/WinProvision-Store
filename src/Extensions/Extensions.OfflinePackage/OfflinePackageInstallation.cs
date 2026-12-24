@@ -49,6 +49,21 @@ public static class OfflinePackageInstallation
             OperationResults.Fail<IReadOnlyList<OfflineStep>>(result.ErrorCode, $"{file}: {result.Message}");
     }
 
+    /// <summary>
+    /// A parte de uma fase (BLOCO-468): o que é por usuário só instala na sessão do usuário (FirstLogon); o resto,
+    /// inclusive o que não declara escopo, instala como SYSTEM (SetupComplete).
+    /// </summary>
+    public static IReadOnlyList<OfflineStep> ForPhase(IReadOnlyList<OfflineStep> steps, bool firstLogon)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+        return steps.Where(s => s.File.PerUser == firstLogon).ToArray();
+    }
+
+    /// <summary>Comando do RunOnce que instala, no primeiro logon, o que o SetupComplete deixou.</summary>
+    public static string FirstLogonCommand(string executablePath, string packagePath, bool allowUnsigned) =>
+        $"\"{executablePath}\" offline install \"{Path.TrimEndingDirectorySeparator(packagePath)}\" --phase first-logon --yes"
+        + (allowUnsigned ? " --allow-unsigned" : "");
+
     /// <summary>Uma falha não derruba o resto; o pacote cuja dependência falhou não é instalado.</summary>
     public static async Task<IReadOnlyList<OfflineOutcome>> RunAsync(IReadOnlyList<OfflineStep> steps,
         Func<OfflineStep, CancellationToken, Task<OperationResult>> install, CancellationToken cancellationToken = default)
