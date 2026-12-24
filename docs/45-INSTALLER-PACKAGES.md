@@ -35,9 +35,14 @@ Um `.json` com o mesmo nome do instalador (`app.exe` → `app.json`) completa o 
   "uninstallKey": "ChaveNoRegistro",
   "displayName": "Nome em Aplicativos do Windows",
   "architectures": ["x64"],
-  "scope": "machine"
+  "scope": "machine",
+  "customArguments": "/ALLUSERS",
+  "successCodes": [7],
+  "rebootCodes": [8]
 }
 ```
+
+`customArguments` vai sempre, com ou sem janela. `successCodes` e `rebootCodes` somam-se aos códigos padrão (BLOCO-463).
 
 `installer` aceita `msi`, `inno`, `nsis`, `burn`, `installshield` e `exe`. MSI, Inno Setup, NSIS e WiX Burn têm parâmetros silenciosos
 conhecidos. Os demais, numa pasta, aparecem sem instalação silenciosa: só instalam com a janela do próprio instalador (interface ou

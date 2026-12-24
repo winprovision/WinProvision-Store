@@ -18,6 +18,15 @@ public sealed record InstallerDetails(
     string? UninstallArguments = null,
     string? Scope = null)
 {
+    /// <summary>Argumentos que o instalador exige sempre, com ou sem janela.</summary>
+    public string? CustomArguments { get; init; }
+
+    /// <summary>Códigos de saída, além do zero, que também significam sucesso.</summary>
+    public IReadOnlyList<int>? SuccessCodes { get; init; }
+
+    /// <summary>Códigos de saída que significam sucesso com reinicialização pendente.</summary>
+    public IReadOnlyList<int>? RebootCodes { get; init; }
+
     public bool PerUser => Scope == UserScope;
 
     public bool PerMachine => Scope == MachineScope;
@@ -36,6 +45,9 @@ public sealed record InstallerDetails(
         InstallArguments = InstallArguments,
         UninstallArguments = UninstallArguments,
         Scope = Scope,
+        CustomArguments = CustomArguments,
+        SuccessCodes = SuccessCodes is null ? null : [.. SuccessCodes],
+        RebootCodes = RebootCodes is null ? null : [.. RebootCodes],
     };
 
     public static InstallerDetails? FromIndex(FeedIndexWindows? index) =>
@@ -43,7 +55,12 @@ public sealed record InstallerDetails(
             ? null
             : new InstallerDetails(kind, Clean(index.Publisher), ParseGuid(index.ProductCode), ParseGuid(index.UpgradeCode),
                 Clean(index.UninstallKey), Clean(index.DisplayName), Clean(index.InstallArguments), Clean(index.UninstallArguments),
-                ParseScope(index.Scope));
+                ParseScope(index.Scope))
+            {
+                CustomArguments = Clean(index.CustomArguments),
+                SuccessCodes = index.SuccessCodes,
+                RebootCodes = index.RebootCodes,
+            };
 
     public static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
@@ -131,7 +148,12 @@ public static partial class InstallerFile
             DisplayName: InstallerDetails.Clean(manifest?.DisplayName),
             InstallArguments: arguments,
             UninstallArguments: InstallerDetails.Clean(manifest?.UninstallArguments),
-            Scope: InstallerDetails.ParseScope(manifest?.Scope));
+            Scope: InstallerDetails.ParseScope(manifest?.Scope))
+        {
+            CustomArguments = InstallerDetails.Clean(manifest?.CustomArguments),
+            SuccessCodes = manifest?.SuccessCodes,
+            RebootCodes = manifest?.RebootCodes,
+        };
         return new InstallerMetadata(InstallerDetails.Clean(manifest?.Id) ?? MakeId(name), name, version, architectures, details);
     }
 
@@ -158,7 +180,12 @@ public static partial class InstallerFile
             InstallerDetails.Clean(manifest?.DisplayName) ?? productName,
             InstallerDetails.Clean(manifest?.InstallArguments) ?? InstallerKinds.InstallArguments(InstallerKind.Msi),
             InstallerDetails.Clean(manifest?.UninstallArguments),
-            scope);
+            scope)
+        {
+            CustomArguments = InstallerDetails.Clean(manifest?.CustomArguments),
+            SuccessCodes = manifest?.SuccessCodes,
+            RebootCodes = manifest?.RebootCodes,
+        };
         string id = InstallerDetails.Clean(manifest?.Id) ?? upgradeCode ?? productCode;
         IReadOnlyList<string> architectures = manifest?.Architectures is { } listed ? Architectures(listed)
             : TemplateArchitectures(msi.Template);
@@ -287,6 +314,15 @@ public sealed class InstallerManifest
 
     [JsonPropertyName("scope")]
     public string? Scope { get; init; }
+
+    [JsonPropertyName("customArguments")]
+    public string? CustomArguments { get; init; }
+
+    [JsonPropertyName("successCodes")]
+    public int[]? SuccessCodes { get; init; }
+
+    [JsonPropertyName("rebootCodes")]
+    public int[]? RebootCodes { get; init; }
 }
 
 [JsonSourceGenerationOptions(ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true)]

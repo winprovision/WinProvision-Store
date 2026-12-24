@@ -9,6 +9,7 @@ using WinProvision.Contracts.Packages;
 using WinProvision.Core.Elevation;
 using WinProvision.Core.Process;
 using WinProvision.Core.Tools;
+using WinProvision.Extensions.OfflinePackage;
 using WinProvision.Providers.InstallerPackages.Catalog;
 using WinProvision.Providers.InstallerPackages.Installer;
 using WinProvision.Providers.InstallerPackages.Interop;
@@ -410,6 +411,69 @@ public sealed class InstallerPackagesTests : IDisposable
 
         Assert.True((await Create().InstallAsync(new InstallRequest(Package("App"), Silent: false))).IsSuccess);
         Assert.Empty((await Create().GetInstalledAsync()).Value!);
+    }
+
+    private static string WinGetYaml(string sha, string type, string extra = "") => $"""
+        PackageIdentifier: Empresa.App
+        PackageVersion: '2.0'
+        PackageName: App
+        Publisher: Empresa
+        InstallerSwitches:
+          Custom: /ALLUSERS
+        Installers:
+        - Architecture: x64
+          InstallerType: {type}
+          InstallerSha256: {sha}
+          ElevationRequirement: elevationRequired
+          ProductCode: AppKey
+          InstallerSuccessCodes:
+          - 7
+          ExpectedReturnCodes:
+          - InstallerReturnCode: 8
+            ReturnResponse: rebootRequiredToFinish
+        {extra}
+        """;
+
+    [Theory]
+    [InlineData(7, OperationStatus.Success)]
+    [InlineData(8, OperationStatus.NeedsReboot)]
+    public async Task AWinGetManifestBecomesAWorkingSidecar(int exitCode, OperationStatus expected)
+    {
+        var path = Exe("app", "{}");
+        var sha = await FileHashing.Sha256FileAsync(path);
+        var converted = WinGetSidecar.Convert(WinGetYaml(sha, "nullsoft"), "app.exe", sha);
+        Assert.True(converted.IsSuccess, converted.Message);
+        File.WriteAllText(Path.ChangeExtension(path, ".json"), converted.Value);
+        _sources.Add("Empresa", _feed);
+        var provider = Create();
+        _onRun = _ => exitCode;
+
+        var result = await provider.InstallAsync(new InstallRequest(Package("Empresa.App")));
+
+        Assert.Equal(expected, result.Status);
+        // Escopo de máquina: passa pelo elevador, com o silencioso do NSIS e o argumento fixo do manifesto.
+        Assert.Equal(["/S", "/ALLUSERS"], Assert.Single(_elevation.Calls).Arguments);
+    }
+
+    [Theory]
+    [InlineData("portable", "app.exe", OperationErrorCode.NotSupported)]
+    [InlineData("zip", "app.zip", OperationErrorCode.NotSupported)]
+    [InlineData("exe", "app.exe", OperationErrorCode.NotSupported)]
+    [InlineData("inno", "app.msix", OperationErrorCode.NotSupported)]
+    public void WhatCannotBeInstalledOfflineIsRefusedWithAReason(string type, string file, OperationErrorCode expected)
+    {
+        var sha = new string('a', 64);
+        var converted = WinGetSidecar.Convert(WinGetYaml(sha, type), file, sha);
+        Assert.Equal(expected, converted.ErrorCode);
+        Assert.Contains("Empresa.App", converted.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AFileThatDoesNotMatchTheManifestIsRefused()
+    {
+        var yaml = WinGetYaml(new string('a', 64), "inno");
+        Assert.Equal(OperationErrorCode.HashMismatch, WinGetSidecar.Convert(yaml, "app.exe", new string('b', 64)).ErrorCode);
+        Assert.Equal(OperationErrorCode.CatalogError, WinGetSidecar.Convert("[", "app.exe", new string('a', 64)).ErrorCode);
     }
 
     [Theory]

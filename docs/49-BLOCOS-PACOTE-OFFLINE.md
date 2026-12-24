@@ -1,0 +1,102 @@
+# 49 — Pacote offline em ZIP (BLOCO-463 a 468)
+
+**Situação: BLOCO-463 implementado; 464 a 468 pendentes.**
+
+## Objetivo
+
+Levar uma coleção de programas para um computador sem internet: um ZIP com os instaladores, um `.json` por instalador e um
+índice do pacote. A 1.0.18 faz isso (`OfflineCollectionExportService`); a 2.0.0, que a substitui, ainda não.
+
+A instalação reaproveita o Installer packages. Não há segundo motor.
+
+## Formato
+
+```text
+colecao.zip
+  offline.json                       índice: itens, ordem, dependências, SHA-256 de cada arquivo, itens que ficaram de fora
+  instaladores/0001/app.exe
+  instaladores/0001/app.json         manifesto do Installer packages
+  LEIA-ME.txt
+```
+
+## Origem de cada dado
+
+`winget download` já entrega o instalador, as dependências e o manifesto `.yaml` mesclado. Desse manifesto saem tipo,
+parâmetros silenciosos, escopo, elevação, `ProductCode`, nome em "Aplicativos instalados", códigos de sucesso e SHA-256.
+Os pacotes do Installer packages já têm o próprio `.json`.
+
+---
+
+## BLOCO-463 — Manifesto WinGet para `.json`
+
+- Conversão do `.yaml` para o manifesto do Installer packages, sem reflexão (NativeAOT).
+- `uninstallKey` recebe o `ProductCode`; `displayName`, o de `AppsAndFeaturesEntries`.
+- Campos novos no manifesto: `successCodes` e `rebootCodes`.
+- Tipos aceitos: `msi`, `wix`, `burn`, `inno`, `nullsoft`, `exe` com parâmetro declarado. `portable`, `zip`, `msix` e
+  `appx` ficam de fora, com o motivo.
+
+**Pronto quando:** manifestos reais de cada tipo aceito geram o `.json` certo nos testes.
+
+## BLOCO-464 — Montar o ZIP
+
+- Entrada: uma coleção (`.ubundle`). Saída: o ZIP.
+- Baixa em pasta temporária, confere o SHA-256 e só inclui o que passou. Uma falha não derruba os demais.
+- Relatório do que ficou de fora, em `offline.json` e na tela.
+- CLI: `winprovision offline export <colecao.ubundle> <saida.zip>`.
+- Compactação sem compressão (instalador já vem comprimido).
+
+**Pronto quando:** o ZIP é gerado com um item de cada tipo aceito e um item recusado aparece no relatório.
+
+## BLOCO-465 — Instalar o ZIP
+
+- `winprovision offline install <arquivo.zip>`; extrai em pasta própria e recusa caminhos que saiam dela.
+- Confere o SHA-256 de todos os arquivos antes de executar o primeiro.
+- Mostra a lista e pede confirmação (`--yes` para execução desassistida).
+- Dependências primeiro; pula o que já está instalado; relatório ao final.
+- Não cadastra a pasta como fonte permanente.
+
+**Pronto quando:** instala em uma VM sem rede.
+
+## BLOCO-466 — Interface
+
+- Coleção de pacotes: **Exportar para uso offline (ZIP)**, com progresso, cancelamento e relatório.
+- Abrir um ZIP offline: lista, confirmação e instalação na fila normal.
+- Textos em en e pt-BR.
+
+## BLOCO-467 — Instalar sem o aplicativo
+
+- O ZIP leva a CLI (`winprovision.exe` e o que ela exige em `Tools/`) e um `Instalar.cmd` que chama o `offline install`.
+- Substitui o script PowerShell do app antigo: uma só lógica de instalação.
+- **Medir antes:** quanto isso acrescenta ao ZIP e se a CLI roda num Windows recém-instalado.
+
+## BLOCO-468 — Provisionamento
+
+- `SetupComplete` e `FirstLogon` chamam o `offline install` sobre um ZIP ou pasta já extraída.
+- Itens por usuário ficam para o `FirstLogon`.
+- Atualizar `docs/45` (perfis hoje não aceitam o Installer packages).
+
+---
+
+## Segurança
+
+- O SHA-256 dentro do ZIP detecta arquivo corrompido, **não adulteração**: quem altera o instalador altera o índice.
+- Um ZIP traz programas e argumentos que serão executados. Ele é tratado como não confiável: confirmação obrigatória,
+  publicador e assinatura Authenticode visíveis, e instalador sem assinatura só com aceite explícito.
+
+## Fora do escopo
+
+| Item | Motivo |
+| --- | --- |
+| Microsoft Store | Não fornece instalador exportável |
+| Chocolatey | Os scripts do pacote podem baixar arquivos na instalação |
+| Office | Módulo próprio; a 1.0.18 o incluía |
+| Portable e `zip` | O Installer packages ainda não os instala |
+
+## Decisões para revisar
+
+| Pergunta | Proposta |
+| --- | --- |
+| O que entra antes da 2.0.0 | 463 a 466 |
+| 467 e 468 | Depois, salvo se você instalar em máquinas sem o app |
+| Chocolatey e Office, que a 1.0.18 exportava | Ficam para depois; avisar nas notas da 2.0.0 |
+| Instalador sem assinatura | Entra no ZIP e exige aceite ao instalar |
