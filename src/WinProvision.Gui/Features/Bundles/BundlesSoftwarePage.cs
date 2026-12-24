@@ -2,6 +2,7 @@
 // Origem: https://github.com/Devolutions/UniGetUI. Ver THIRD-PARTY-NOTICES.md (BLOCO-43).
 // Mesma barra de ferramentas, menu de botão e menu de contexto, ligados ao motor do WinProvision Store.
 using WinProvision.Platform.Localization;
+using WinProvision.Extensions.OfflinePackage;
 using System.Diagnostics;
 using System.Text;
 using Avalonia.Controls;
@@ -63,6 +64,10 @@ public sealed class BundlesSoftwarePage : AbstractPackagesPage
                 { Run = () => _ = SaveAsync(), CanExecute = () => _service.Rows.Count > 0 },
             new("icon:object.code", Localizer.T("Create .ps1 script"))
                 { Run = () => _ = CreateScriptAsync(), CanExecute = () => _service.Rows.Count > 0 },
+            ToolbarItem.Separator,
+            new("icon:action.download", Localizer.T("Export for offline use"))
+                { Run = () => _ = ExportOfflineAsync(), CanExecute = () => _service.Rows.Count > 0 },
+            new("icon:action.open-folder", Localizer.T("Install offline package")) { Run = () => _ = InstallOfflineAsync() },
             ToolbarItem.Separator,
             new("icon:action.dismiss", Localizer.T("Remove selection from the collection"))
                 { Run = () => Remove(CheckedRows()), CanExecute = () => HasCheckedPackages },
@@ -228,6 +233,95 @@ public sealed class BundlesSoftwarePage : AbstractPackagesPage
         });
         if (picked.Count > 0 && picked[0].TryGetLocalPath() is { } path)
             await OpenFileAsync(path);
+    }
+
+    // Um pacote offline de cada vez: exportar e instalar usam a mesma fila.
+    private bool _offlineBusy;
+
+    private async Task ExportOfflineAsync()
+    {
+        var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (storage is null || _offlineBusy)
+            return;
+
+        var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            SuggestedFileName = Localizer.T("Offline package") + ".zip",
+            DefaultExtension = "zip",
+            FileTypeChoices = [new FilePickerFileType("ZIP") { Patterns = ["*.zip"] }],
+        });
+        if (file?.TryGetLocalPath() is not { } path)
+            return;
+
+        _offlineBusy = true;
+        try
+        {
+            var report = await OfflinePackageDialogs.RunAsync(this, Localizer.T("Export for offline use"), Localizer.T("Downloading the installers..."),
+                (progress, token) => _service.ExportOfflineAsync(path, progress, token));
+            await OfflinePackageDialogs.ShowReportAsync(this, report);
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancelado pelo usuário: nada a informar.
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            await MessageDialog.ShowAsync(this, Localizer.T("Export for offline use"), e.Message);
+        }
+        finally
+        {
+            _offlineBusy = false;
+        }
+    }
+
+    private async Task InstallOfflineAsync()
+    {
+        var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (storage is null || _offlineBusy)
+            return;
+
+        var picked = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType("ZIP") { Patterns = ["*.zip"] }],
+        });
+        if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } path)
+            return;
+
+        var title = Localizer.T("Install offline package");
+        _offlineBusy = true;
+        try
+        {
+            var opened = await OfflinePackageDialogs.RunAsync(this, title, Localizer.T("Checking the package..."),
+                (_, token) => Task.Run(() => OfflinePackageReader.OpenAsync(path, token), token));
+            if (opened.Value is null)
+            {
+                await MessageDialog.ShowAsync(this, title, opened.Message ?? "");
+                return;
+            }
+
+            using var package = opened.Value;
+            var planned = await _service.PlanOfflineAsync(package, CancellationToken.None);
+            if (planned.Value is not { } steps)
+            {
+                await MessageDialog.ShowAsync(this, title, planned.Message ?? "");
+                return;
+            }
+
+            if (await OfflinePackageDialogs.ConfirmInstallAsync(this, steps) is not { } allowUnsigned)
+                return;
+
+            // O andamento de cada instalador aparece na fila de operações.
+            await OfflinePackageDialogs.ShowOutcomesAsync(this, await _service.InstallOfflineAsync(steps, allowUnsigned));
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancelado enquanto o pacote era conferido.
+        }
+        finally
+        {
+            _offlineBusy = false;
+        }
     }
 
     private Task SaveAsync() => SaveTextAsync(

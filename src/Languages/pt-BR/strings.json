@@ -4645,5 +4645,22 @@
   "Exit now": "Sair agora",
   "Files left out of the list:": "Arquivos fora da lista:",
   "No silent installation": "Sem instalação silenciosa",
-  "{0} has no known silent installation. Its installer window will open.": "{0} não tem instalação silenciosa conhecida. A janela do instalador será aberta."
+  "{0} has no known silent installation. Its installer window will open.": "{0} não tem instalação silenciosa conhecida. A janela do instalador será aberta.",
+  "Export for offline use": "Exportar para uso offline",
+  "Install offline package": "Instalar pacote offline",
+  "Offline package": "Pacote offline",
+  "Downloading the installers...": "Baixando os instaladores...",
+  "Checking the package...": "Conferindo o pacote...",
+  "Canceling...": "Cancelando...",
+  "No package could be included, so the ZIP file was not created.": "Nenhum pacote pôde ser incluído; o arquivo ZIP não foi criado.",
+  "Packages in the ZIP file: {0}": "Pacotes no arquivo ZIP: {0}",
+  "Left out:": "Ficaram de fora:",
+  "These programs will run on this computer. Only continue if you trust where the ZIP file came from.": "Estes programas serão executados neste computador. Continue somente se confiar na origem do arquivo ZIP.",
+  "No digital signature": "Sem assinatura digital",
+  "Unknown publisher": "Publicador não informado",
+  "Dependency": "Dependência",
+  "Already installed": "Já instalado",
+  "Run installers that have no digital signature": "Executar instaladores sem assinatura digital",
+  "Completed: {0} of {1}": "Concluídos: {0} de {1}",
+  "Restart the computer to finish the installation.": "Reinicie o computador para concluir a instalação."
 }

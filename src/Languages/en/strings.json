@@ -4645,5 +4645,22 @@
   "Exit now": "Exit now",
   "Files left out of the list:": "Files left out of the list:",
   "No silent installation": "No silent installation",
-  "{0} has no known silent installation. Its installer window will open.": "{0} has no known silent installation. Its installer window will open."
+  "{0} has no known silent installation. Its installer window will open.": "{0} has no known silent installation. Its installer window will open.",
+  "Export for offline use": "Export for offline use",
+  "Install offline package": "Install offline package",
+  "Offline package": "Offline package",
+  "Downloading the installers...": "Downloading the installers...",
+  "Checking the package...": "Checking the package...",
+  "Canceling...": "Canceling...",
+  "No package could be included, so the ZIP file was not created.": "No package could be included, so the ZIP file was not created.",
+  "Packages in the ZIP file: {0}": "Packages in the ZIP file: {0}",
+  "Left out:": "Left out:",
+  "These programs will run on this computer. Only continue if you trust where the ZIP file came from.": "These programs will run on this computer. Only continue if you trust where the ZIP file came from.",
+  "No digital signature": "No digital signature",
+  "Unknown publisher": "Unknown publisher",
+  "Dependency": "Dependency",
+  "Already installed": "Already installed",
+  "Run installers that have no digital signature": "Run installers that have no digital signature",
+  "Completed: {0} of {1}": "Completed: {0} of {1}",
+  "Restart the computer to finish the installation.": "Restart the computer to finish the installation."
 }

@@ -242,6 +242,12 @@ public sealed class MultiProviderOrchestrator : IDisposable
             && await provider.RequiresInteractiveAsync(identity, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>O que um instalador em disco diz de si, pelo provedor que o instalaria.</summary>
+    public Task<OperationResult<PackageFileInfo>> InspectFileAsync(string providerId, string path, CancellationToken cancellationToken = default) =>
+        _registry.Resolve(providerId).Value is IPackageFileInstaller files
+            ? files.InspectFileAsync(path, cancellationToken)
+            : Task.FromResult(OperationResults.Fail<PackageFileInfo>(OperationErrorCode.NotSupported, "Este gerenciador não instala arquivos."));
+
     /// <summary>
     /// Metadados completos de um pacote (<see cref="PackageDetails"/>), roteados ao provedor que o identifica.
     /// Falha com <see cref="OperationErrorCode.NotSupported"/> quando o provedor não expõe detalhes.

@@ -61,6 +61,8 @@ public sealed class OfflinePackageBuilder(OfflineDownload download)
                 skipped.Add(new OfflineSkipped(request.ProviderId, request.PackageId, request.Name, reason!));
             }
 
+            // O último download cancelado não pode terminar num ZIP.
+            cancellationToken.ThrowIfCancellationRequested();
             if (items.Count == 0)
                 return new OfflineBuildReport(null, items, skipped);
 

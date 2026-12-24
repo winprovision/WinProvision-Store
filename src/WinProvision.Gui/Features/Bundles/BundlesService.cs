@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Engine.Base.Bundles;
+using WinProvision.Extensions.OfflinePackage;
 using WinProvision.Gui.Shared.Models;
 using WinProvision.Orchestration;
 using WinProvision.Orchestration.Bundles;
@@ -59,6 +60,28 @@ public sealed class BundlesService(MultiProviderOrchestrator orchestrator, ISett
 
     public Task<OperationResult> DownloadInstallerAsync(PackageIdentity identity, string directory, CancellationToken cancellationToken) =>
         orchestrator.DownloadInstallerAsync(identity, directory, cancellationToken);
+
+    private const string FileProvider = "installer";
+
+    /// <summary>Monta o ZIP offline com a coleção inteira; os downloads aparecem na fila.</summary>
+    public Task<OfflineBuildReport> ExportOfflineAsync(string zipPath, IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
+    {
+        var requests = _items
+            .Select(item => new OfflineRequest(item.Row.Identity.ProviderId, item.Row.Id, item.Row.Name, item.Row.Version))
+            .ToList();
+        var builder = new OfflinePackageBuilder((request, directory, token) => orchestrator.DownloadForOfflineAsync(
+            new PackageIdentity(request.ProviderId, request.PackageId), directory, token, new OperationDescription(request.Name)));
+        // Cópia e cálculo de hash de arquivos grandes fora da thread da janela.
+        return Task.Run(() => builder.BuildAsync(requests, zipPath, progress, cancellationToken), cancellationToken);
+    }
+
+    public Task<OperationResult<IReadOnlyList<OfflineStep>>> PlanOfflineAsync(OfflinePackageReader package, CancellationToken cancellationToken) =>
+        OfflinePackageInstallation.PlanAsync(package, (path, token) => orchestrator.InspectFileAsync(FileProvider, path, token), cancellationToken);
+
+    public Task<IReadOnlyList<OfflineOutcome>> InstallOfflineAsync(IReadOnlyList<OfflineStep> steps, bool allowUnsigned) =>
+        OfflinePackageInstallation.RunAsync(steps, (step, token) => orchestrator.InstallFileAsync(
+            new PackageIdentity(FileProvider, step.File.Id, "offline"), step.Path, allowUnsigned, token,
+            new OperationDescription(step.File.Name, VersionAfter: step.File.Version)));
 
     /// <summary>Inclui no backup as opções de instalação salvas de cada pacote, como no UniGetUI.</summary>
     public static PackageBundle AttachSavedOptions(PackageBundle bundle)
