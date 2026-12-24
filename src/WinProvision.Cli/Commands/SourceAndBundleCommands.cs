@@ -112,7 +112,7 @@ internal sealed class SourceAndBundleCommands(CliContext context)
 
         var requests = parsed.Value.Entries.Select(e => new OfflineRequest(e.ProviderId, e.PackageId, e.Name ?? e.PackageId, e.Version)).ToList();
         var builder = new OfflinePackageBuilder((request, directory, token) => services.Packages.DownloadForOfflineAsync(
-            new PackageIdentity(request.ProviderId, request.PackageId, null), directory, token));
+            new PackageIdentity(request.ProviderId, request.PackageId, null), directory, token), AppContext.BaseDirectory);
         OfflineBuildReport report;
         try
         {
@@ -127,7 +127,7 @@ internal sealed class SourceAndBundleCommands(CliContext context)
         var items = report.Items.Select(i => new CliItem("package", i.ProviderId, i.PackageId, i.Name, i.Version, null, "incluído", i.Note)).ToList();
         var failures = report.Skipped.Select(i => new CliFailure($"{i.ProviderId}/{i.PackageId}", nameof(OperationErrorCode.NotSupported), i.Reason)).ToList();
         var code = report.ZipPath is null ? ExitCodes.Failure : failures.Count > 0 ? ExitCodes.Partial : ExitCodes.Success;
-        var message = report.ZipPath is null ? "nenhum pacote pôde ser incluído; o ZIP não foi criado." : $"{items.Count} pacote(s) em {report.ZipPath}.";
+        var message = report.ZipPath is null ? "nenhum pacote pôde ser incluído; o ZIP não foi criado." : $"{items.Count} pacote(s) em {report.ZipPath}." + (report.Standalone ? "" : " Sem o Instalar.cmd: esta compilação não permite levá-lo.");
         return context.Emit(cli, command, code, StatusFor(code), message, items, failures);
     }
 

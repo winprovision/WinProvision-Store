@@ -621,6 +621,42 @@ public sealed class InstallerPackagesTests : IDisposable
         Assert.Equal(expected, opened.ErrorCode);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OnlyANativeCliGoesIntoTheZipWithTheScript(bool ordinaryBuild)
+    {
+        var app = Directory.CreateDirectory(Path.Combine(_root, "app-" + ordinaryBuild)).FullName;
+        File.WriteAllText(Path.Combine(app, "winprovision.exe"), "cli");
+        Directory.CreateDirectory(Path.Combine(app, "Tools", "gsudo", "win-x64"));
+        File.WriteAllText(Path.Combine(app, "Tools", "gsudo", "tool.json"), "{}");
+        Directory.CreateDirectory(Path.Combine(app, "Tools", "pinget"));
+        File.WriteAllText(Path.Combine(app, "Tools", "pinget", "pinget.exe"), "outro");
+        if (ordinaryBuild)
+            File.WriteAllText(Path.Combine(app, "winprovision.runtimeconfig.json"), "{}");
+        var builder = new OfflinePackageBuilder((_, directory, _) =>
+        {
+            File.Copy(SystemExe, Path.Combine(directory, "um.exe"));
+            File.WriteAllText(Path.Combine(directory, "um.json"), """{ "id": "Um", "name": "Um", "version": "1.0", "installer": "nsis" }""");
+            return Task.FromResult(OperationResult.Ok());
+        }, app);
+        var zip = Path.Combine(_root, $"autonomo-{ordinaryBuild}.zip");
+
+        var report = await builder.BuildAsync([new OfflineRequest("winget", "Um", "Um")], zip);
+
+        Assert.Equal(!ordinaryBuild, report.Standalone);
+        var folder = Path.Combine(_root, "solto-" + ordinaryBuild);
+        ZipFile.ExtractToDirectory(zip, folder);
+        Assert.Equal(!ordinaryBuild, File.Exists(Path.Combine(folder, "Instalar.cmd")));
+        Assert.Equal(!ordinaryBuild, File.Exists(Path.Combine(folder, "app", "Tools", "gsudo", "tool.json")));
+        Assert.False(Directory.Exists(Path.Combine(folder, "app", "Tools", "pinget")));
+
+        // A pasta extraída abre como o ZIP e continua lá depois.
+        using (var opened = (await OfflinePackageReader.OpenAsync(folder)).Value)
+            Assert.NotNull(opened);
+        Assert.True(File.Exists(Path.Combine(folder, "offline.json")));
+    }
+
     [Fact]
     public async Task AChangedInstallerIsRefused()
     {

@@ -19,7 +19,7 @@ internal sealed class OfflineCommands(CliContext context)
     public async Task<int> InstallAsync(CliArguments cli, CancellationToken ct)
     {
         var zipPath = Path.GetFullPath(cli.Positional(0)!);
-        if (!File.Exists(zipPath))
+        if (!File.Exists(zipPath) && !Directory.Exists(zipPath))
             return Refuse(cli, ExitCodes.Usage, zipPath, OperationErrorCode.InvalidArgument, "arquivo não encontrado.");
 
         var resolved = context.Services.Registry.Resolve(ProviderIds.InstallerPackages);
@@ -44,17 +44,25 @@ internal sealed class OfflineCommands(CliContext context)
         }
 
         var unsigned = steps.Count(s => !s.File.Installed && s.File.Signer is null);
+        var interactive = !cli.Has("yes") && !cli.Has("json") && !Console.IsInputRedirected;
+        // Quem abriu pelo Instalar.cmd não tem como acrescentar a opção: o aceite é perguntado.
+        if (unsigned > 0 && !allowUnsigned && interactive)
+        {
+            context.Stderr.Write($"{unsigned} instalador(es) sem assinatura digital. Executá-los mesmo assim? [s/N] ");
+            allowUnsigned = Confirmed();
+        }
+
         if (unsigned > 0 && !allowUnsigned)
             context.Stderr.WriteLine($"{unsigned} instalador(es) sem assinatura não serão executados. Para aceitá-los, use --allow-unsigned.");
 
         if (!cli.Has("yes"))
         {
             // Sem terminal para responder, só o --yes confirma.
-            if (cli.Has("json") || Console.IsInputRedirected)
+            if (!interactive)
                 return Refuse(cli, ExitCodes.Usage, zipPath, OperationErrorCode.InvalidArgument, "confirme com --yes.");
 
             context.Stderr.Write("Estes programas serão executados neste computador. Instalar? [s/N] ");
-            if (Console.ReadLine()?.Trim().ToLowerInvariant() is not ("s" or "sim"))
+            if (!Confirmed())
                 return Refuse(cli, ExitCodes.Failure, zipPath, OperationErrorCode.Cancelled, "instalação não confirmada; nada foi instalado.");
         }
 
@@ -74,6 +82,8 @@ internal sealed class OfflineCommands(CliContext context)
 
         return context.Emit(cli, Command, code, StatusFor(code), $"{outcomes.Count(o => o.Result.IsSuccess)} de {outcomes.Count} concluído(s).", items, failures);
     }
+
+    private static bool Confirmed() => Console.ReadLine()?.Trim().ToLowerInvariant() is "s" or "sim";
 
     private int Refuse(CliArguments cli, int code, string subject, OperationErrorCode error, string message) =>
         context.Emit(cli, Command, code, "failed", null, null, [new CliFailure(subject, error.ToString(), message)]);

@@ -16,17 +16,25 @@ public sealed record OfflineItem(string ProviderId, string PackageId, string Nam
 
 public sealed record OfflineSkipped(string ProviderId, string PackageId, string Name, string Reason);
 
-/// <summary>O que entrou e o que ficou de fora. Sem itens, nenhum ZIP é gravado.</summary>
-public sealed record OfflineBuildReport(string? ZipPath, IReadOnlyList<OfflineItem> Items, IReadOnlyList<OfflineSkipped> Skipped);
+/// <summary>
+/// O que entrou e o que ficou de fora. Sem itens, nenhum ZIP é gravado. <paramref name="Standalone"/>: o ZIP leva o
+/// <c>Instalar.cmd</c> e instala num computador sem o aplicativo.
+/// </summary>
+public sealed record OfflineBuildReport(string? ZipPath, IReadOnlyList<OfflineItem> Items, IReadOnlyList<OfflineSkipped> Skipped, bool Standalone = false);
 
 /// <summary>Baixa o instalador e o seu manifesto (<c>.yaml</c> do WinGet ou <c>.json</c>) na pasta dada.</summary>
 public delegate Task<OperationResult> OfflineDownload(OfflineRequest request, string directory, CancellationToken cancellationToken);
 
 /// <summary>Monta o ZIP offline: instaladores, um <c>.json</c> por instalador e o índice <c>offline.json</c> (BLOCO-464).</summary>
-public sealed class OfflinePackageBuilder(OfflineDownload download)
+/// <param name="applicationDirectory">Pasta do aplicativo, de onde saem a CLI e o elevador (BLOCO-467).</param>
+public sealed class OfflinePackageBuilder(OfflineDownload download, string? applicationDirectory = null)
 {
     public const string IndexFileName = "offline.json";
+    public const string InstallersFolder = "instaladores";
+    public const string ScriptFileName = "Instalar.cmd";
     private const string DependenciesFolder = "Dependencies";
+    private const string ApplicationFolder = "app";
+    private const string CliFileName = "winprovision.exe";
 
     private readonly record struct Staged(string File, string Version);
 
@@ -46,8 +54,8 @@ public sealed class OfflinePackageBuilder(OfflineDownload download)
                 cancellationToken.ThrowIfCancellationRequested();
                 var request = requests[i];
                 progress?.Report(new OperationProgress("offline", Message: $"Baixando {request.Name} ({i + 1} de {requests.Count})..."));
-                var relative = $"instaladores/{items.Count + 1:D4}";
-                var folder = Path.Combine(work, "instaladores", $"{items.Count + 1:D4}");
+                var relative = $"{InstallersFolder}/{items.Count + 1:D4}";
+                var folder = Path.Combine(work, InstallersFolder, $"{items.Count + 1:D4}");
                 Directory.CreateDirectory(folder);
                 var (item, reason) = await StageAsync(request, folder, relative, cancellationToken).ConfigureAwait(false);
                 if (item is not null)
@@ -66,10 +74,10 @@ public sealed class OfflinePackageBuilder(OfflineDownload download)
             if (items.Count == 0)
                 return new OfflineBuildReport(null, items, skipped);
 
-            await WriteIndexAsync(work, items, skipped, cancellationToken).ConfigureAwait(false);
+            var standalone = await WriteIndexAsync(work, items, skipped, cancellationToken).ConfigureAwait(false);
             progress?.Report(new OperationProgress("offline", Message: "Criando o ZIP..."));
             await WriteZipAsync(work, zipPath, cancellationToken).ConfigureAwait(false);
-            return new OfflineBuildReport(zipPath, items, skipped);
+            return new OfflineBuildReport(zipPath, items, skipped, standalone);
         }
         finally
         {
@@ -173,7 +181,33 @@ public sealed class OfflinePackageBuilder(OfflineDownload download)
         return (new Staged(Path.GetFileName(installer), version ?? ""), null);
     }
 
-    private static async Task WriteIndexAsync(string work, List<OfflineItem> items, List<OfflineSkipped> skipped, CancellationToken cancellationToken)
+    // Só a CLI compilada em código nativo roda num Windows sem o .NET; a de compilação comum tem um runtimeconfig ao lado.
+    private bool CopyApplication(string work)
+    {
+        if (applicationDirectory is null)
+            return false;
+        var cli = Path.Combine(applicationDirectory, CliFileName);
+        var elevator = Path.Combine(applicationDirectory, "Tools", "gsudo");
+        if (!File.Exists(cli) || !Directory.Exists(elevator) || File.Exists(Path.ChangeExtension(cli, ".runtimeconfig.json")))
+            return false;
+
+        var target = Path.Combine(work, ApplicationFolder);
+        Directory.CreateDirectory(target);
+        File.Copy(cli, Path.Combine(target, CliFileName));
+        foreach (var file in Directory.GetFiles(elevator, "*", SearchOption.AllDirectories))
+        {
+            var copy = Path.Combine(target, "Tools", "gsudo", Path.GetRelativePath(elevator, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy);
+        }
+
+        // Os argumentos do .cmd passam adiante (--yes, --allow-unsigned).
+        File.WriteAllText(Path.Combine(work, ScriptFileName),
+            "@echo off\r\nchcp 65001 >nul\r\n\"%~dp0app\\winprovision.exe\" offline install \"%~dp0.\" %*\r\necho.\r\npause\r\n", new UTF8Encoding(false));
+        return true;
+    }
+
+    private async Task<bool> WriteIndexAsync(string work, List<OfflineItem> items, List<OfflineSkipped> skipped, CancellationToken cancellationToken)
     {
         var files = new List<OfflineFile>();
         foreach (var path in Directory.GetFiles(work, "*", SearchOption.AllDirectories))
@@ -187,15 +221,21 @@ public sealed class OfflinePackageBuilder(OfflineDownload download)
         await File.WriteAllBytesAsync(Path.Combine(work, IndexFileName),
             JsonSerializer.SerializeToUtf8Bytes(index, OfflineIndexJsonContext.Default.OfflineIndex), cancellationToken).ConfigureAwait(false);
 
+        // Depois do índice: o aplicativo não é um instalador e não entra na lista do que será conferido.
+        var standalone = CopyApplication(work);
         var readme = new StringBuilder("Pacote offline do WinProvision Store\r\n\r\n");
+        readme.Append(standalone
+            ? $"Para instalar: extraia o ZIP inteiro numa pasta e execute {ScriptFileName}.\r\n\r\n"
+            : "Para instalar: no WinProvision Store, Coleção de pacotes > Instalar pacote offline.\r\n\r\n");
         foreach (var item in items)
             readme.Append($"- {item.Name} {item.Version}{(item.Note is null ? "" : $" ({item.Note})")}\r\n");
         foreach (var item in skipped)
             readme.Append($"- FICOU DE FORA: {item.Name}: {item.Reason}\r\n");
         await File.WriteAllTextAsync(Path.Combine(work, "LEIA-ME.txt"), readme.ToString(), new UTF8Encoding(true), cancellationToken).ConfigureAwait(false);
+        return standalone;
     }
 
-    // Sem compressão: instalador já vem comprimido. O destino só é trocado quando o ZIP está completo.
+    // Instalador já vem comprimido e vai como está; a CLI e o elevador encolhem bastante. O destino só é trocado quando o ZIP está completo.
     private static async Task WriteZipAsync(string work, string zipPath, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(zipPath)!);
@@ -207,7 +247,9 @@ public sealed class OfflinePackageBuilder(OfflineDownload download)
             {
                 foreach (var path in Directory.GetFiles(work, "*", SearchOption.AllDirectories))
                 {
-                    var entry = archive.CreateEntry(Path.GetRelativePath(work, path).Replace('\\', '/'), CompressionLevel.NoCompression);
+                    var name = Path.GetRelativePath(work, path).Replace('\\', '/');
+                    var entry = archive.CreateEntry(name,
+                        name.StartsWith(ApplicationFolder + "/", StringComparison.Ordinal) ? CompressionLevel.Optimal : CompressionLevel.NoCompression);
                     await using var target = entry.Open();
                     await using var source = File.OpenRead(path);
                     await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);

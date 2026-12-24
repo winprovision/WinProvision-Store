@@ -47,6 +47,10 @@ public static class OfflinePackageDialogs
         var lines = report.ZipPath is null
             ? [Localizer.T("No package could be included, so the ZIP file was not created.")]
             : new List<string> { string.Format(Localizer.T("Packages in the ZIP file: {0}"), report.Items.Count) };
+        if (report.ZipPath is not null)
+            lines.Add(report.Standalone
+                ? Localizer.T("To install on a computer without the app, extract the ZIP file and run Instalar.cmd.")
+                : Localizer.T("Instalar.cmd was not included: this build of the app cannot carry it."));
         lines.AddRange(report.Items.Where(item => item.Note is not null).Select(item => $"{item.Name}: {item.Note}"));
         if (report.Skipped.Count > 0)
         {

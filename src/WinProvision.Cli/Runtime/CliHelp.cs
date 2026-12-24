@@ -67,7 +67,7 @@ public static class CliHelp
           winprovision source add --provider installer --name <nome> --url <pasta|https://...> [--allow-unsigned]
           winprovision pkg-index <pasta> [--json]   (gera o index.json para publicar a pasta por https)
           winprovision offline export <colecao.ubundle> <saida.zip> [--json]   (instaladores para uso sem internet)
-          winprovision offline install <arquivo.zip> [--yes] [--allow-unsigned] [--json]   (instala sem internet)
+          winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--json]   (instala sem internet)
           winprovision export <caminho.json|.ubundle> [--source <src>] [--include-versions]
           winprovision import <caminho.json|.ubundle> [--ignore-unavailable] [--ignore-versions]
 

@@ -1,6 +1,6 @@
 # 49 — Pacote offline em ZIP (BLOCO-463 a 468)
 
-**Situação: BLOCO-463 a 466 implementados (instalação ainda não testada em VM sem rede); 467 e 468 pendentes.**
+**Situação: BLOCO-463 a 467 implementados (instalação ainda não testada em VM sem rede); 468 pendente.**
 
 ## Objetivo
 
@@ -67,7 +67,9 @@ Os pacotes do Installer packages já têm o próprio `.json`.
 
 - O ZIP leva a CLI (`winprovision.exe` e o que ela exige em `Tools/`) e um `Instalar.cmd` que chama o `offline install`.
 - Substitui o script PowerShell do app antigo: uma só lógica de instalação.
-- **Medir antes:** quanto isso acrescenta ao ZIP e se a CLI roda num Windows recém-instalado.
+- **Medido:** vão só `winprovision.exe` (26 MB, nativo) e `Tools/gsudo` (4 MB), compactados em `app/`; o resto de `Tools/`
+  fica de fora. Falta confirmar num Windows recém-instalado.
+- O `offline install` também aceita a pasta extraída. Compilação comum (não nativa) gera o ZIP sem o `Instalar.cmd`.
 
 ## BLOCO-468 — Provisionamento
 

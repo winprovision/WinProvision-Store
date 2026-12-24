@@ -6,15 +6,15 @@ using WinProvision.Core.Tools;
 namespace WinProvision.Extensions.OfflinePackage;
 
 /// <summary>
-/// Um ZIP offline extraído numa pasta própria e conferido (BLOCO-465). O SHA-256 detecta arquivo corrompido, não
-/// adulteração: quem altera o instalador altera o índice. Descartar apaga a pasta.
+/// Um pacote offline conferido: o ZIP, extraído numa pasta própria (BLOCO-465), ou a pasta que o usuário já extraiu
+/// (BLOCO-467). O SHA-256 detecta arquivo corrompido, não adulteração: quem altera o instalador altera o índice.
 /// </summary>
 public sealed class OfflinePackageReader : IDisposable
 {
     private const int MaxEntries = 4000;
-    private const string ReadmeFileName = "LEIA-ME.txt";
+    private readonly bool _temporary;
 
-    private OfflinePackageReader(string folder, OfflineIndex index) => (Folder, Index) = (folder, index);
+    private OfflinePackageReader(string folder, OfflineIndex index, bool temporary) => (Folder, Index, _temporary) = (folder, index, temporary);
 
     public string Folder { get; }
     public OfflineIndex Index { get; }
@@ -22,18 +22,20 @@ public sealed class OfflinePackageReader : IDisposable
     /// <summary>Caminho local de um arquivo do índice.</summary>
     public string PathOf(string relative) => Path.Combine(Folder, relative.Replace('/', Path.DirectorySeparatorChar));
 
-    /// <summary>Extrai e confere todos os arquivos antes de entregar o pacote.</summary>
-    public static async Task<OperationResult<OfflinePackageReader>> OpenAsync(string zipPath, CancellationToken cancellationToken = default)
+    /// <summary>Confere todos os arquivos antes de entregar o pacote; um ZIP é extraído antes.</summary>
+    public static async Task<OperationResult<OfflinePackageReader>> OpenAsync(string path, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(zipPath);
-        var folder = Directory.CreateTempSubdirectory("WinProvision-offline-").FullName;
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var temporary = !Directory.Exists(path);
+        var folder = temporary ? Directory.CreateTempSubdirectory("WinProvision-offline-").FullName : Path.GetFullPath(path);
         OfflinePackageReader? reader = null;
         try
         {
-            await ExtractAsync(zipPath, folder, cancellationToken).ConfigureAwait(false);
+            if (temporary)
+                await ExtractAsync(path, folder, cancellationToken).ConfigureAwait(false);
             var indexPath = Path.Combine(folder, OfflinePackageBuilder.IndexFileName);
             if (!File.Exists(indexPath))
-                return Fail("Este ZIP não é um pacote offline: falta o offline.json.");
+                return Fail("Isto não é um pacote offline: falta o offline.json.");
 
             var index = JsonSerializer.Deserialize(await File.ReadAllBytesAsync(indexPath, cancellationToken).ConfigureAwait(false),
                 OfflineIndexJsonContext.Default.OfflineIndex);
@@ -43,21 +45,25 @@ public sealed class OfflinePackageReader : IDisposable
             if (await VerifyAsync(folder, index, cancellationToken).ConfigureAwait(false) is { } problem)
                 return Fail(problem, OperationErrorCode.HashMismatch);
 
-            reader = new OfflinePackageReader(folder, index);
+            reader = new OfflinePackageReader(folder, index, temporary);
             return OperationResults.Ok(reader);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or ArgumentException)
         {
-            return Fail($"Não foi possível abrir o ZIP: {ex.Message}");
+            return Fail($"Não foi possível abrir o pacote: {ex.Message}");
         }
         finally
         {
-            if (reader is null)
+            if (reader is null && temporary)
                 Delete(folder);
         }
     }
 
-    public void Dispose() => Delete(Folder);
+    public void Dispose()
+    {
+        if (_temporary)
+            Delete(Folder);
+    }
 
     private static OperationResult<OfflinePackageReader> Fail(string message, OperationErrorCode code = OperationErrorCode.CatalogError) =>
         OperationResults.Fail<OfflinePackageReader>(code, message);
@@ -91,13 +97,13 @@ public sealed class OfflinePackageReader : IDisposable
         }
     }
 
-    // Nada fora do índice e nada do índice faltando ou diferente.
+    // Nada a mais entre os instaladores e nada do índice faltando ou diferente. O resto do pacote nunca é executado daqui.
     private static async Task<string?> VerifyAsync(string folder, OfflineIndex index, CancellationToken cancellationToken)
     {
         var listed = index.Files.ToDictionary(f => f.Path, StringComparer.OrdinalIgnoreCase);
-        var found = Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
+        var installers = Path.Combine(folder, OfflinePackageBuilder.InstallersFolder);
+        var found = (Directory.Exists(installers) ? Directory.GetFiles(installers, "*", SearchOption.AllDirectories) : [])
             .Select(path => Path.GetRelativePath(folder, path).Replace('\\', '/'))
-            .Where(path => path is not (OfflinePackageBuilder.IndexFileName or ReadmeFileName))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (found.FirstOrDefault(path => !listed.ContainsKey(path)) is { } extra)
             return $"O arquivo '{extra}' não está no índice do pacote.";

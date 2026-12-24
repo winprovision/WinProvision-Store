@@ -287,7 +287,7 @@ public static class CliParser
             subcommand = rest[0];
             rest.RemoveAt(0);
             if (subcommand == "install")
-                Exactly("offline install", rest, 1, "<arquivo.zip>");
+                Exactly("offline install", rest, 1, "<arquivo.zip|pasta>");
             else
                 Exactly("offline export", rest, 2, "<colecao.ubundle> <saida.zip>");
 

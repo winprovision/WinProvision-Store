@@ -70,7 +70,7 @@ public sealed class BundlesService(MultiProviderOrchestrator orchestrator, ISett
             .Select(item => new OfflineRequest(item.Row.Identity.ProviderId, item.Row.Id, item.Row.Name, item.Row.Version))
             .ToList();
         var builder = new OfflinePackageBuilder((request, directory, token) => orchestrator.DownloadForOfflineAsync(
-            new PackageIdentity(request.ProviderId, request.PackageId), directory, token, new OperationDescription(request.Name)));
+            new PackageIdentity(request.ProviderId, request.PackageId), directory, token, new OperationDescription(request.Name)), AppContext.BaseDirectory);
         // Cópia e cálculo de hash de arquivos grandes fora da thread da janela.
         return Task.Run(() => builder.BuildAsync(requests, zipPath, progress, cancellationToken), cancellationToken);
     }

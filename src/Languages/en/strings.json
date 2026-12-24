@@ -4662,5 +4662,7 @@
   "Already installed": "Already installed",
   "Run installers that have no digital signature": "Run installers that have no digital signature",
   "Completed: {0} of {1}": "Completed: {0} of {1}",
-  "Restart the computer to finish the installation.": "Restart the computer to finish the installation."
+  "Restart the computer to finish the installation.": "Restart the computer to finish the installation.",
+  "To install on a computer without the app, extract the ZIP file and run Instalar.cmd.": "To install on a computer without the app, extract the ZIP file and run Instalar.cmd.",
+  "Instalar.cmd was not included: this build of the app cannot carry it.": "Instalar.cmd was not included: this build of the app cannot carry it."
 }
