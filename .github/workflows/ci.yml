@@ -21,7 +21,7 @@ defaults:
 jobs:
   validate:
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,8 +39,9 @@ jobs:
       - name: Restore
         run: dotnet restore WinProvision.Next.slnx
 
+      # Um teste parado por 2 minutos derruba a etapa e aparece pelo nome no log, em vez de prender o CI.
       - name: Test
-        run: dotnet test WinProvision.Next.slnx --configuration Release --no-restore --verbosity minimal
+        run: dotnet test WinProvision.Next.slnx --configuration Release --no-restore --verbosity minimal --blame-hang-timeout 2m --blame-hang-dump-type none
 
       - name: Publish NativeAOT (GUI + CLI)
         run: |

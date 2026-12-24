@@ -211,6 +211,8 @@ public sealed class LanDistributionTests : IDisposable
         var presented = Task.Run(async () =>
         {
             using var socket = await listener.AcceptTcpClientAsync();
+            // O HttpClient refaz o pedido quando a conexão fecha sem resposta; com a escuta aberta e ninguém aceitando, ele esperaria para sempre.
+            listener.Stop();
             string? hash = null;
             await using var tls = new System.Net.Security.SslStream(socket.GetStream(), false, (_, certificate, _, _) =>
             {
@@ -228,10 +230,10 @@ public sealed class LanDistributionTests : IDisposable
         registry.Upsert(phone.ToInfo(port, false), IPAddress.Loopback, DateTimeOffset.UtcNow);
         using var http = LanTransferClient.CreateHttpClient(registry, pc);
 
-        await new LanTransferClient(http).GetInfoAsync(registry.Snapshot(DateTimeOffset.UtcNow)[0].BaseUri, CancellationToken.None);
+        await new LanTransferClient(http).GetInfoAsync(registry.Snapshot(DateTimeOffset.UtcNow)[0].BaseUri, CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(30));
 
-        Assert.Equal(pc.Fingerprint, await presented);
-        listener.Stop();
+        Assert.Equal(pc.Fingerprint, await presented.WaitAsync(TimeSpan.FromSeconds(30)));
     }
 
     [Theory]
