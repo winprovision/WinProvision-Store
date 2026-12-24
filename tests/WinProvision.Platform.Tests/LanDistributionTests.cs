@@ -186,6 +186,20 @@ public sealed class LanDistributionTests : IDisposable
         Assert.NotEqual(first.Fingerprint, renewed.Fingerprint);
     }
 
+    /// <summary>Criar a identidade e o cliente não pode carregar o certificado: cada carga grava uma chave no perfil do usuário.</summary>
+    [Fact]
+    public void CertificateIsOnlyLoadedWhenLanIsUsed()
+    {
+        var identity = LanNodeIdentity.CreateSecure("PC", "PC");
+        using var http = LanTransferClient.CreateHttpClient(new LanPeerRegistry(TimeSpan.FromMinutes(2)), identity);
+
+        Assert.True(identity.IsSecure);
+        Assert.Equal("https", identity.ToInfo(1, false).Protocol);
+        Assert.False(identity.IsCertificateLoaded);
+        Assert.Equal(identity.Fingerprint, identity.Certificate!.GetCertHashString(HashAlgorithmName.SHA256));
+        Assert.True(identity.IsCertificateLoaded);
+    }
+
     [Fact]
     public async Task HttpsClientPresentsItsCertificate()
     {
@@ -212,7 +226,7 @@ public sealed class LanDistributionTests : IDisposable
         });
         var registry = new LanPeerRegistry(TimeSpan.FromMinutes(2));
         registry.Upsert(phone.ToInfo(port, false), IPAddress.Loopback, DateTimeOffset.UtcNow);
-        using var http = LanTransferClient.CreateHttpClient(registry, pc.Certificate);
+        using var http = LanTransferClient.CreateHttpClient(registry, pc);
 
         await new LanTransferClient(http).GetInfoAsync(registry.Snapshot(DateTimeOffset.UtcNow)[0].BaseUri, CancellationToken.None);
 

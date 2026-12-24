@@ -19,22 +19,33 @@ public sealed record LanNodeIdentity(string Alias, string DeviceModel, string De
     public static LanNodeIdentity CreateSecure(string alias, string deviceModel, string? path = null, IDataProtector? protector = null)
     {
         // Fora da thread STA da interface: o CryptoAPI ali trava a inicialização antes da janela.
-        var certificate = Task.Run(() => LoadOrCreateCertificate(path, protector)).GetAwaiter().GetResult();
-        return new(alias, deviceModel, "desktop", certificate.GetCertHashString(HashAlgorithmName.SHA256)) { Certificate = certificate };
+        var (pfx, fingerprint) = Task.Run(() => LoadOrCreatePfx(path, protector)).GetAwaiter().GetResult();
+        return new(alias, deviceModel, "desktop", fingerprint) { _certificate = new Lazy<X509Certificate2>(() => LoadForTls(pfx)) };
     }
 
-    /// <summary>Quando presente, o servidor atende TLS (além de HTTP) e os anúncios dizem <c>https</c>.</summary>
-    public X509Certificate2? Certificate { get; init; }
+    private Lazy<X509Certificate2>? _certificate;
 
-    private static X509Certificate2 LoadOrCreateCertificate(string? path, IDataProtector? protector)
+    /// <summary>Quando presente, o servidor atende TLS (além de HTTP) e os anúncios dizem <c>https</c>.</summary>
+    /// <remarks>
+    /// Carregado só no primeiro uso: o Windows grava um arquivo de chave no perfil do usuário a cada carga, e a maioria
+    /// das execuções nunca usa a LAN. Para saber se existe sem carregar, use <see cref="IsSecure"/>.
+    /// </remarks>
+    public X509Certificate2? Certificate => _certificate?.Value;
+
+    /// <summary>Tem certificado próprio (atende HTTPS), sem carregá-lo.</summary>
+    public bool IsSecure => _certificate is not null;
+
+    internal bool IsCertificateLoaded => _certificate?.IsValueCreated == true;
+
+    private static (byte[] Pfx, string Fingerprint) LoadOrCreatePfx(string? path, IDataProtector? protector)
     {
         if (path is null || protector is null)
-            return Load(CreatePfx());
+            return Describe(CreatePfx());
 
         try
         {
             if (File.Exists(path) && protector.Unprotect(File.ReadAllBytes(path)) is { IsSuccess: true, Value: { } saved })
-                return Load(saved);
+                return Describe(saved);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
         {
@@ -53,7 +64,22 @@ public sealed record LanNodeIdentity(string Alias, string DeviceModel, string De
         {
         }
 
-        return Load(pfx);
+        return Describe(pfx);
+    }
+
+    // Chave efêmera: basta para ler o fingerprint e não deixa arquivo no perfil do usuário.
+    private static (byte[] Pfx, string Fingerprint) Describe(byte[] pfx)
+    {
+        using var certificate = X509CertificateLoader.LoadPkcs12(pfx, null, X509KeyStorageFlags.EphemeralKeySet);
+        return (pfx, certificate.GetCertHashString(HashAlgorithmName.SHA256));
+    }
+
+    private static X509Certificate2 LoadForTls(byte[] pfx)
+    {
+        var certificate = Load(pfx);
+        // Descartar é o que apaga o arquivo de chave que o Windows criou; o coletor não roda no fim do processo.
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => certificate.Dispose();
+        return certificate;
     }
 
     // O TLS do Windows não aceita chave efêmera: tenta o armazenamento padrão primeiro e só usa efêmera quando não há perfil CNG carregado (ex.: sessão não interativa).
@@ -79,7 +105,7 @@ public sealed record LanNodeIdentity(string Alias, string DeviceModel, string De
 
     public LanDeviceInfo ToInfo(int port, bool download, bool? announce = null) =>
         new(Alias, LanProtocol.ProtocolVersion, DeviceModel, DeviceType, Fingerprint, port,
-            Certificate is null ? LanProtocol.Scheme : LanProtocol.SecureScheme, download, announce);
+            IsSecure ? LanProtocol.SecureScheme : LanProtocol.Scheme, download, announce);
 }
 
 /// <summary>Objeto <c>info</c> do protocolo (anúncio UDP, <c>register</c> e <c>info</c>).</summary>
