@@ -63,7 +63,10 @@ public static class UnattendFirstLogonBuilder
         return $"'{Escape(path)}'";
     }
 
-    private static string Compose(string embedded, string apply)
+    private static string Compose(string embedded, string apply) =>
+        Compose(embedded, apply, UnattendFirstLogonResume.Before, UnattendFirstLogonResume.After);
+
+    private static string Compose(string embedded, string apply, string before, string after)
     {
         return $$"""
         {{Marker}}
@@ -84,9 +87,9 @@ public static class UnattendFirstLogonBuilder
             }
             $exe = $roots | ForEach-Object { Join-Path $_ 'winprovision.exe' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1;
             if (-not $exe) { 'WinProvision was not found on this computer or on any drive.'; return }
-            {{apply}}
+        {{before}}    {{apply}}
             "winprovision exit code: $LASTEXITCODE";
-        } 2>&1 | ForEach-Object { "$_" } | Out-File -FilePath $log -Append -Encoding utf8;
+        {{after}}} 2>&1 | ForEach-Object { "$_" } | Out-File -FilePath $log -Append -Encoding utf8;
         """.ReplaceLineEndings("\n");
     }
 
@@ -147,8 +150,11 @@ public static class UnattendFirstLogonBuilder
         start = full.LastIndexOf("$recipe = ", start, StringComparison.Ordinal);
         var end = full.IndexOf("    \"winprovision exit code", start, StringComparison.Ordinal);
         var automatic = full[start..end].TrimEnd('\n');
-        var pattern = Regex.Escape(Compose("\u0001", "\u0002"))
+        var pattern = Regex.Escape(Compose("\u0001", "\u0002", "\u0003", "\u0004"))
             .Replace("\u0001", "(?:" + Regex.Escape(EmbeddedFolderLine) + "(?:[^\\n]*FromBase64String[^\\n]*\\n)+)?", StringComparison.Ordinal)
+            // Opcionais: arquivos gerados antes da retomada não têm estes trechos.
+            .Replace("\u0003", "(?:" + Regex.Escape(UnattendFirstLogonResume.Before) + ")?", StringComparison.Ordinal)
+            .Replace("\u0004", "(?:" + Regex.Escape(UnattendFirstLogonResume.After) + ")?", StringComparison.Ordinal)
             .Replace("\u0002", "(?:" + Regex.Escape(automatic)
                 + @"|& \$exe apply \(Join-Path \$embedded [^\n]*\)|& \$exe apply '[^\n]*\\ProvisioningProfiles\\[^\n]*')", StringComparison.Ordinal);
         return new Regex(pattern, RegexOptions.CultureInvariant);

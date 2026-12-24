@@ -29,7 +29,7 @@
       <StackPanel Orientation="Horizontal" Spacing="8">
         <ComboBox ItemsSource="{Binding Unattend.Editions}" SelectedItem="{Binding Unattend.Edition}" Width="180" AutomationProperties.Name="{t:Translate Edition}"/>
         <ComboBox ItemsSource="{Binding Unattend.Architectures}" SelectedItem="{Binding Unattend.Architecture}" Width="130" AutomationProperties.Name="{t:Translate Architecture}"/>
-        <TextBox Text="{Binding Unattend.ComputerName}" MaxLength="15" Width="180" PlaceholderText="{t:Translate PC name (optional)}"
+        <TextBox Text="{Binding ComputerName}" MaxLength="15" Width="180" PlaceholderText="{t:Translate PC name (optional)}"
                  AutomationProperties.Name="{t:Translate PC name (optional)}"/>
       </StackPanel>
     </vm:SettingsRow>

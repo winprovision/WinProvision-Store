@@ -346,9 +346,55 @@ try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } c
     }
     $exe = $roots | ForEach-Object { Join-Path $_ 'winprovision.exe' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1;
     if (-not $exe) { 'WinProvision was not found on this computer or on any drive.'; return }
+    function Test-WinProvisionOnline { [bool](Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object { $_.IPv4Connectivity -eq 'Internet' -or $_.IPv6Connectivity -eq 'Internet' }) }
+    $online = Test-WinProvisionOnline;
     $recipe = $roots | ForEach-Object { Join-Path $_ 'winprovision-profile.json' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1;
     if ($recipe) { &amp; $exe apply $recipe } else { &amp; $exe bootstrap }
     "winprovision exit code: $LASTEXITCODE";
+    $source = if ($embedded) { Join-Path $embedded 'winprovision-profile.json' } else { $recipe };
+    if ($LASTEXITCODE -notin 0, 3010 -and -not ($online -and (Test-WinProvisionOnline)) -and (Test-Path -LiteralPath $installed) -and $source -and (Test-Path -LiteralPath $source)) {
+        $pending = Get-Content -LiteralPath $source -Raw -Encoding UTF8 | ConvertFrom-Json;
+        if ($pending.schemaVersion -eq 2 -and ($pending.software.packages -or $pending.software.office)) {
+            $folder = "$env:windir\Setup\Scripts\WinProvisionResume";
+            $null = New-Item -ItemType Directory -Force -Path $folder;
+            $pending.PSObject.Properties.Remove('appearance');
+            $pending.PSObject.Properties.Remove('system');
+            [IO.File]::WriteAllText("$folder\winprovision-profile.json", (ConvertTo-Json $pending -Depth 20));
+            $office = $pending.software.office.configurationFile.relativePath;
+            if ($office) {
+                $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent (Join-Path $folder $office));
+                Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $source) $office) -Destination (Join-Path $folder $office) -Force;
+            }
+            [IO.File]::WriteAllText("$folder\resume.ps1", @'
+$ProgressPreference = 'SilentlyContinue';
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}
+function Test-WinProvisionOnline { [bool](Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object { $_.IPv4Connectivity -eq 'Internet' -or $_.IPv6Connectivity -eq 'Internet' }) }
+for ($i = 0; $i -lt 20 -and -not (Test-WinProvisionOnline); $i++) { Start-Sleep -Seconds 15 }
+if (-not (Test-WinProvisionOnline)) { exit }
+$folder = Split-Path -Parent $PSCommandPath;
+$attempts = "$folder\attempts.txt";
+$count = 1 + [int](Get-Content -LiteralPath $attempts -ErrorAction SilentlyContinue);
+Set-Content -LiteralPath $attempts -Value $count;
+&amp; {
+    "Resuming the programs (attempt $count).";
+    &amp; "$env:ProgramFiles\WinProvision Store\winprovision.exe" apply "$folder\winprovision-profile.json";
+    "winprovision exit code: $LASTEXITCODE";
+} 2&gt;&amp;1 | ForEach-Object { "$_" } | Out-File -FilePath 'C:\ProgramData\WinProvision\Logs\unattend-first-logon.log' -Append -Encoding utf8;
+if ($LASTEXITCODE -in 0, 3010 -or $count -ge 3) {
+    Remove-Item -LiteralPath $folder -Recurse -Force;
+    Unregister-ScheduledTask -TaskName 'WinProvision Resume' -Confirm:$false;
+}
+'@);
+            $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name;
+            $connected = Get-CimClass -Namespace 'Root/Microsoft/Windows/TaskScheduler' -ClassName 'MSFT_TaskEventTrigger' | New-CimInstance -ClientOnly -Property @{ Enabled = $true; Subscription = '&lt;QueryList&gt;&lt;Query Id="0"&gt;&lt;Select Path="Microsoft-Windows-NetworkProfile/Operational"&gt;*[System[EventID=10000]]&lt;/Select&gt;&lt;/Query&gt;&lt;/QueryList&gt;' };
+            $null = Register-ScheduledTask -Force -TaskName 'WinProvision Resume' `
+                -Action (New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$folder\resume.ps1`"") `
+                -Trigger @((New-ScheduledTaskTrigger -AtLogOn -User $user), $connected) `
+                -Principal (New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest) `
+                -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 6));
+            'No internet connection: the programs will be installed when the network is available.';
+        }
+    }
 } 2&gt;&amp;1 | ForEach-Object { "$_" } | Out-File -FilePath $log -Append -Encoding utf8;</File>
     <File path="C:\Windows\Setup\Scripts\UserOnce.ps1">$scripts = @(
 	{

@@ -267,13 +267,17 @@ public partial class App : Application
                 viewModel.Item(NavKeys.Bundles).ShowDot = bundlesService.HasUnsavedChanges);
 
             // Provisionamento, Gerenciadores, LAN e Logs (BLOCO-35), sempre sobre os serviços compostos.
+            var unattendFile = new UnattendPlanFile(Path.Combine(appData, "unattend-plan.dat"));
+            desktop.ShutdownRequested += (_, _) => unattendFile.Flush();
+            desktop.Exit += (_, _) => unattendFile.Flush();
             var provisioningModel = new ProvisioningViewModel(
                 // Fora da thread da interface: o registro e o aviso de tema não travam a janela.
                 (profile, progress, ct) => Task.Run(() => services.ProfileRunner.RunAsync(profile, dryRun: false, progress, ct), ct),
                 services.ProfileGitHub,
                 services.ProfilesDirectory,
                 sync: services.CloudSync,
-                wallpapers: new OemWallpaperCache(new HttpClient { Timeout = TimeSpan.FromSeconds(60) }, OemWallpaperCache.DefaultDirectory))
+                wallpapers: new OemWallpaperCache(new HttpClient { Timeout = TimeSpan.FromSeconds(60) }, OemWallpaperCache.DefaultDirectory),
+                unattend: new UnattendViewModel(unattendFile))
             {
                 GoBack = () => viewModel.NavigateBackCommand.Execute(null),
             };

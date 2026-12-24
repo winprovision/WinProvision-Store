@@ -76,6 +76,8 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
 
         Profiles = new(_library.Entries);
         _selectedProfile = Profiles[0];
+        // O nome salvo com as escolhas da instalação pode ser de outro perfil.
+        ResetComputerName();
         Show();
         ShowHistory();
         BuildSteps();
@@ -593,6 +595,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         if (await PickFolder() is not { Length: > 0 } target)
             return;
 
+        var msiPath = await FindInstallerAsync(target);
         Try(() =>
         {
             var profile = SelectedProfile.Profile;
@@ -605,10 +608,6 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
                 if (File.Exists(source))
                     assets.Add(new(source, relative));
             }
-
-            string? msiPath = null;
-            if (Directory.Exists(AppContext.BaseDirectory))
-                msiPath = Directory.EnumerateFiles(AppContext.BaseDirectory, "WinProvision.Store-*.msi").FirstOrDefault();
 
             var result = UnattendMediaBundleBuilder.Export(
                 new UnattendMediaBundleOptions
@@ -625,6 +624,27 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
                     result.TargetDirectory, Path.Combine(result.TargetDirectory, UnattendMediaBundleBuilder.WinProvisionFolder))
                 : string.Format(Localizer.T("Zero-touch media ready in {0} ({1} files)."), result.TargetDirectory, result.Files.Count);
         });
+    }
+
+    /// <summary>O instalador que vai na mídia: ao lado do app ou, se a mídia ainda não tem um, o que a pessoa escolher.</summary>
+    private async Task<string?> FindInstallerAsync(string target)
+    {
+        const string pattern = "WinProvision.Store-*.msi";
+        if (Directory.EnumerateFiles(AppContext.BaseDirectory, pattern).FirstOrDefault() is { } bundled)
+            return bundled;
+
+        var folder = Path.Combine(target, UnattendMediaBundleBuilder.WinProvisionFolder);
+        if (Directory.Exists(folder)
+            && (Directory.EnumerateFiles(folder, pattern).Any() || File.Exists(Path.Combine(folder, "winprovision.exe"))))
+            return null;
+
+        if (Confirm is null || PickOpen is null
+            || !await Confirm(Localizer.T("WinProvision installer"),
+                Localizer.T("The media needs the WinProvision installer (.msi, version 2.0 or later) to apply the profile after Windows is installed. Choose the file now?"),
+                Localizer.T("Choose file")))
+            return null;
+
+        return await PickOpen(["*.msi"]) is { Length: > 0 } path ? path : null;
     }
 
     // ---- Aplicação ----

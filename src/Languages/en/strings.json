@@ -4636,5 +4636,8 @@
   "The profile {0} will be deleted and its files will go to the Recycle Bin.": "The profile {0} will be deleted and its files will go to the Recycle Bin.",
   "It will also be removed from your private cloud and from your other PCs.": "It will also be removed from your private cloud and from your other PCs.",
   "Profile {0} deleted.": "Profile {0} deleted.",
-  "{0} could not be moved to the Recycle Bin.": "{0} could not be moved to the Recycle Bin."
+  "{0} could not be moved to the Recycle Bin.": "{0} could not be moved to the Recycle Bin.",
+  "WinProvision installer": "WinProvision installer",
+  "The media needs the WinProvision installer (.msi, version 2.0 or later) to apply the profile after Windows is installed. Choose the file now?": "The media needs the WinProvision installer (.msi, version 2.0 or later) to apply the profile after Windows is installed. Choose the file now?",
+  "Choose file": "Choose file"
 }

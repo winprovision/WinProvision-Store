@@ -1,5 +1,6 @@
 using System.Text;
 using WinProvision.Gui.Features.Provisioning;
+using WinProvision.Gui.Features.Unattend;
 using WinProvision.Providers.Provisioning.Profile;
 using WinProvision.Providers.Provisioning.Unattend;
 using Xunit;
@@ -265,5 +266,60 @@ public sealed class ProvisioningExportTests : IDisposable
         library.Delete(entry, Erase);
 
         Assert.True(Directory.Exists(At("profiles", entry.Key + ".assets")));
+    }
+
+    [Fact]
+    public async Task UsbTakesTheInstallerThePersonChooses()
+    {
+        var vm = Create();
+        await File.WriteAllTextAsync(At("WinProvision.Store-2.0.0-x64.msi"), "msi");
+        var asked = 0;
+        vm.Confirm = (_, _, _) => Task.FromResult(++asked == 1);
+        vm.PickOpen = _ => Task.FromResult<string?>(At("WinProvision.Store-2.0.0-x64.msi"));
+
+        await vm.ExportBundleCommand.ExecuteAsync(null);
+        Assert.True(File.Exists(At("usb", "WinProvision", "WinProvision.Store-2.0.0-x64.msi")));
+        Assert.Contains("pronta", vm.StatusMessage, StringComparison.Ordinal);
+
+        // A mídia já tem o instalador: não pergunta de novo.
+        await vm.ExportBundleCommand.ExecuteAsync(null);
+        Assert.Equal(1, asked);
+
+        vm.PickFolder = () => Task.FromResult<string?>(At("usb2"));
+        await vm.ExportBundleCommand.ExecuteAsync(null);
+        Assert.Contains("falta o instalador", vm.StatusMessage, StringComparison.Ordinal);
+    }
+
+    private ProvisioningViewModel Open(UnattendPlanFile file) => new((_, _, _) => throw new NotSupportedException(),
+        new GitHubProfileClient(new HttpClient(), null!), At("profiles"), new ProvisioningLog(At("provisioning.log")),
+        unattend: new UnattendViewModel(file));
+
+    [Fact]
+    public void InstallationChoicesSurviveClosingTheAppAndAreEncrypted()
+    {
+        var file = new UnattendPlanFile(At("plano.dat"));
+        var vm = Open(file);
+        vm.ComputerName = "PC-SALA";
+        vm.Unattend.CompactOs = true;
+        vm.Unattend.WifiSsid = "Rede secreta";
+        vm.Unattend.WifiPassword = "senha-do-wifi";
+        file.Flush();
+
+        var again = Open(new UnattendPlanFile(At("plano.dat")));
+
+        Assert.True(again.Unattend.CompactOs);
+        Assert.Equal("senha-do-wifi", again.Unattend.WifiPassword);
+        Assert.Equal("PC-SALA", again.SelectedProfile.Profile.System.ComputerName);
+        Assert.Null(again.Unattend.SelectedPreset);
+        var raw = Encoding.UTF8.GetString(File.ReadAllBytes(At("plano.dat")));
+        Assert.DoesNotContain("senha-do-wifi", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("Rede", raw, StringComparison.Ordinal);
+
+        // O nome é do perfil: o plano salvo não o leva para outro.
+        again.ComputerName = "";
+        Assert.Equal("", Open(new UnattendPlanFile(At("plano.dat"))).Unattend.ComputerName);
+
+        File.WriteAllText(At("plano.dat"), "estragado");
+        Assert.False(Open(new UnattendPlanFile(At("plano.dat"))).Unattend.CompactOs);
     }
 }

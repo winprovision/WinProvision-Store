@@ -19,7 +19,9 @@ public sealed record UnattendAccountRow(UnattendAccount Account, string Title, s
 
 public sealed partial class UnattendViewModel : ObservableObject
 {
+    private readonly UnattendPlanFile? _file;
     private UnattendPlan _plan;
+    private UnattendPlan _saved;
 
     [ObservableProperty]
     private string _statusMessage = "";
@@ -30,14 +32,17 @@ public sealed partial class UnattendViewModel : ObservableObject
     [ObservableProperty]
     private UnattendChoice? _selectedPreset;
 
-    public UnattendViewModel()
+    /// <param name="file">Onde as escolhas ficam entre uma abertura e outra; nulo não guarda nada.</param>
+    public UnattendViewModel(UnattendPlanFile? file = null)
     {
+        _file = file;
+        var stored = file?.Load();
         Tabs = Choices((0, "1. General"), (1, "2. Disk and PE"), (2, "3. Accounts and network"),
             (3, "4. Appearance"), (4, "5. System"), (5, "6. Apps and scripts"));
         _selectedTab = Tabs[0];
         Presets = [.. UnattendPresets.All.Select(p => new UnattendChoice(p.Id, Localizer.T(p.Name)))];
-        _selectedPreset = Presets[0];
-        _plan = UnattendPresets.All[0].Create();
+        _selectedPreset = stored is null ? Presets[0] : null;
+        _saved = _plan = stored ?? UnattendPresets.All[0].Create();
         RebuildLists();
         Refresh();
     }
@@ -538,6 +543,9 @@ public sealed partial class UnattendViewModel : ObservableObject
 
     private void Refresh()
     {
+        if (_file is not null && !_plan.Equals(_saved))
+            _file.Save(_saved = _plan);
+
         var validation = UnattendValidator.Validate(_plan);
         Fill(Problems, validation.Errors.Select(i => ToProblem(i, isError: true)));
         Fill(Warnings, validation.Warnings.Select(i => ToProblem(i, isError: false)));
