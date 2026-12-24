@@ -19,6 +19,7 @@ public sealed class ProfilePackageApplier : IProfilePackageApplier
 {
     public const int WinGetAttempts = 3;
     public const int NetworkAttempts = 3;
+    private const int TooManyRequests = 429;
     public const string CatalogRouteStage = "catalog.route";
 
     private readonly MultiProviderOrchestrator _packages;
@@ -257,6 +258,15 @@ public sealed class ProfilePackageApplier : IProfilePackageApplier
             var result = await bootstrapper(progress, cancellationToken).ConfigureAwait(false);
             if (result.IsSuccess)
                 return run.Providers[providerId] = result;
+
+            // Bloqueio por excesso de pedidos dura bem mais que a espera entre tentativas, e insistir pode renová-lo.
+            if (result.NativeExitCode == TooManyRequests)
+            {
+                return run.Providers[providerId] = OperationResult.Fail(
+                    OperationErrorCode.ProviderUnavailable,
+                    $"{label} indisponível: {result.Message}",
+                    result.NativeExitCode);
+            }
 
             if (attempt == WinGetAttempts)
             {

@@ -51,6 +51,20 @@ public sealed class ProfilePackageApplierTests
     }
 
     [Fact]
+    public async Task RateLimitedBootstrapIsNotRetried()
+    {
+        var ensured = 0;
+        var (applier, provider) = Build(_ => { ensured++; return OperationResult.Fail(OperationErrorCode.NetworkUnavailable, "bloqueado", 429); });
+
+        var result = await applier.InstallAsync(WinGetItem);
+
+        Assert.Equal(OperationErrorCode.ProviderUnavailable, result.ErrorCode);
+        Assert.Contains("bloqueado", result.Message);
+        Assert.Equal(1, ensured);
+        Assert.Equal(0, provider.Installs);
+    }
+
+    [Fact]
     public async Task ChocolateyAndStoreAreBootstrappedOncePerProvider()
     {
         var chocoEnsured = 0;

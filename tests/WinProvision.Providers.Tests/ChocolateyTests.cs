@@ -344,6 +344,7 @@ public sealed class ChocolateyTests
 
         Assert.True(result.IsSuccess);
         var request = Assert.Single(downloads.Requests);
+        Assert.True(request.SingleConnection);
         Assert.Equal(package.ExpectedSha256, request.ExpectedSha256);
         Assert.Equal(package.Source, request.Source);
         var call = Assert.Single(runner.Calls);

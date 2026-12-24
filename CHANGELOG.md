@@ -36,6 +36,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 - **Provisionamento, instalação do Windows**: idioma, contas, disco e as demais escolhas ficam salvas ao fechar o app, cifradas para o seu usuário; o nome do computador digitado em Instalação vale também para o perfil; ao preparar o pendrive, o app pede o instalador que faltar; e, sem internet no primeiro logon, os programas são instalados quando a rede conectar.
 
+- **Chocolatey**: preparar o gerenciador faz um só pedido ao repositório dele, em vez de seis, que já bastavam para bloquear a rede por uma hora (HTTP 429). Se o bloqueio acontecer, o app explica o motivo e não insiste.
+
 - **Provisionamento, perfis**: cada perfil tem um botão para excluir, que manda os arquivos para a Lixeira; "Ver histórico" abre direto na aba Provisionamento, com as execuções mais recentes.
 
 - **Provisionamento, na tela**: pacotes do Chocolatey são aceitos; um Office que falhou aparece como aviso, não como sucesso; o nome do computador não passa de um perfil para outro; o `configuration.xml` do Office acompanha o perfil exportado e importado; e dados inválidos são apontados antes de preparar o pendrive.

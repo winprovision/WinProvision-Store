@@ -180,8 +180,9 @@ public sealed class ChocolateyBootstrap : IEngineBootstrap
         _files.CreateDirectory(work);
 
         progress?.Report(new OperationProgress(ProgressStage, Message: $"Baixando chocolatey.nupkg {_package.Version}..."));
+        // O repositório aceita cerca de 5 pedidos por minuto deste arquivo e bloqueia o IP por 1 hora; o aria2c faz 6 num só download.
         var download = await _downloads.DownloadAsync(
-            new DownloadRequest(_package.Source, nupkg, _package.ExpectedSha256),
+            new DownloadRequest(_package.Source, nupkg, _package.ExpectedSha256, SingleConnection: true),
             progress,
             cancellationToken).ConfigureAwait(false);
         if (!download.IsSuccess)
