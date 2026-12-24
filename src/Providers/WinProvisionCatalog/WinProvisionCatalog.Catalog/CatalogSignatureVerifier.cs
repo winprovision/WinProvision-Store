@@ -5,14 +5,19 @@ namespace WinProvision.Providers.WinProvisionCatalog.Catalog;
 
 /// <summary>
 /// Verifica a assinatura ECDSA P-256 (SHA-256, DER codificado em Base64) de <c>root.json</c>.
-/// Enquanto a chave pública de produção não for definida, o placeholder vazio falha fechado (<see cref="CatalogFailureReason.MissingPublicKey"/>).
+/// Sem chave pública válida, falha fechado (<see cref="CatalogFailureReason.MissingPublicKey"/>).
 /// </summary>
 public static class CatalogSignatureVerifier
 {
     /// <summary>
-    /// Placeholder de produção (portão do dono). Mantido vazio até a geração da chave de produção.
+    /// Chave pública de produção. A privada correspondente assina o catálogo e não entra em repositório.
     /// </summary>
-    internal static readonly string ProductionPublicKeyPem = string.Empty;
+    internal static readonly string ProductionPublicKeyPem = """
+        -----BEGIN PUBLIC KEY-----
+        MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDk9OGaZSFgv2znIs/ggHqQM2atFI
+        N5eedKw3Mp2kXyuixRlKPF0jpXJQrXv97fK/MTOheuxYvG+z7ko/Q0Zyag==
+        -----END PUBLIC KEY-----
+        """;
 
     public static bool HasValidPublicKey(string? publicKeyPem)
     {

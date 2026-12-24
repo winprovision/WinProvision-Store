@@ -111,7 +111,7 @@ public sealed class CatalogV3ClientTests : IDisposable
     }
 
     [Fact]
-    public async Task ProductionPlaceholderWithoutPublicKeyFailsClosed()
+    public async Task ProductionKeyRejectsCatalogSignedByAnotherKey()
     {
         using var signer = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var catalog = BuildSyntheticCatalog(signer, sequence: 1);
@@ -119,14 +119,15 @@ public sealed class CatalogV3ClientTests : IDisposable
 
         var options = new CatalogClientOptions
         {
-            CacheDirectory = Path.Combine(_tempRoot, "no-key-cache")
+            CacheDirectory = Path.Combine(_tempRoot, "production-key-cache")
         };
 
         using var client = new CatalogClient(options, handler);
         var result = await client.GetRootAsync();
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(CatalogFailureReason.MissingPublicKey, result.FailureReason);
+        Assert.True(CatalogSignatureVerifier.HasValidPublicKey(CatalogSignatureVerifier.ProductionPublicKeyPem));
+        Assert.Equal(CatalogFailureReason.InvalidSignature, result.FailureReason);
     }
 
     [Fact]

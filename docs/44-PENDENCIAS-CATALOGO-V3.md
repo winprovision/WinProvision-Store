@@ -130,3 +130,4 @@ cargo run --release --locked -- sync --repo "$HOME\winget-pkgs" --overrides over
 Ao terminar, fechar a janela para descartar as variáveis.
 
 - **Repositório criado (23/12/2026):** `founders-sync/manifest-sync`, privado, com a branch `main` enviada pela conta já conectada.
+- **Chave de produção (23/12/2026):** gerada no PC do dono, fora dos repositórios; a pública já está no app. Substitui a nota "chave pública de produção ainda vazia".
