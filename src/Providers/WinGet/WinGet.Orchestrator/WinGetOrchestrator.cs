@@ -130,7 +130,7 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         var term = query?.Trim() ?? string.Empty;
         // Entradas inválidas seguem para o especialista da CLI, que devolve o erro padronizado.
         if (term.Length > 0 && !term.StartsWith('-') && limit is >= 1 and <= WinGetCatalog.MaxSearchLimit
-            && await QueryComAsync(com => com.SearchAsync(term, limit, cancellationToken), cancellationToken).ConfigureAwait(false) is { } found)
+            && await QueryComAsync((com, token) => com.SearchAsync(term, limit, token), cancellationToken).ConfigureAwait(false) is { } found)
             return OperationResults.Ok(found);
 
         return await _catalog.SearchAsync(term, limit, cancellationToken).ConfigureAwait(false);
@@ -141,7 +141,7 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         if (InstalledSnapshot.TryGet(out var cached) && cached is not null)
             return OperationResults.Ok(cached);
 
-        var listing = await QueryComAsync(com => com.ListInstalledAsync(cancellationToken), cancellationToken).ConfigureAwait(false) is { } fromCom
+        var listing = await QueryComAsync((com, token) => com.ListInstalledAsync(token), cancellationToken).ConfigureAwait(false) is { } fromCom
             ? OperationResults.Ok(fromCom)
             : await _inventory.ListInstalledAsync(cancellationToken).ConfigureAwait(false);
         if (listing.Value is { } installed)
@@ -158,7 +158,7 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         bool includeUnknown = false,
         CancellationToken cancellationToken = default)
     {
-        var listing = await QueryComAsync(com => com.ListUpgradesAsync(includeUnknown, cancellationToken), cancellationToken).ConfigureAwait(false) is { } fromCom
+        var listing = await QueryComAsync((com, token) => com.ListUpgradesAsync(includeUnknown, token), cancellationToken).ConfigureAwait(false) is { } fromCom
             ? OperationResults.Ok(await WithoutPinnedAsync(fromCom, cancellationToken).ConfigureAwait(false))
             : await _inventory.ListUpgradesAsync(includeUnknown, cancellationToken).ConfigureAwait(false);
         if (listing.Value is not { Count: > 0 } upgrades)
@@ -381,7 +381,7 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         return ManualCommandLine.Format("winget", [.. arguments, .. extra ?? []]);
     }
 
-    /// <summary>Installs a package. Skips the work when the same package (and requested version) is already installed.</summary>
+    /// <summary>Installs a package. Skips the work when the same package (and requested version) is already installed, unless forced.</summary>
     public async Task<OperationResult> InstallAsync(
         InstallRequest request,
         IProgress<OperationProgress>? progress = null,
@@ -397,7 +397,7 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
 
         // A failed listing (for example under SYSTEM, where the MSIX client is unavailable) must not block the install.
         var installed = await GetInstalledAsync(cancellationToken).ConfigureAwait(false);
-        if (installed.Value is { } current && IsAlreadySatisfied(current, request.Identity, request.Version))
+        if (!request.Force && installed.Value is { } current && IsAlreadySatisfied(current, request.Identity, request.Version))
             return OperationResult.Ok($"'{request.Identity.PackageId}' já está instalado.");
 
         var scoped = request with { Scope = ResolveScope(request.Scope) };
@@ -584,8 +584,13 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
 
     // Uma falha de ativação vale por um tempo: não repete o custo da COM a cada consulta.
     private static readonly TimeSpan ComQueryCooldown = TimeSpan.FromSeconds(60);
-    private static readonly TimeSpan ComQueryTimeout = TimeSpan.FromSeconds(90);
     private long _comBlockedUntil;
+
+    /// <summary>
+    /// Limite de uma consulta COM. Fica bem abaixo do limite por provedor das listagens (60 s), para sobrar tempo à CLI
+    /// quando a COM trava.
+    /// </summary>
+    public TimeSpan ComQueryTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
     /// <summary>COM ligada, sem pinget escolhido e sem executável personalizado (mesma regra do UniGetUI).</summary>
     private async Task<bool> IsComSelectedAsync(CancellationToken cancellationToken) =>
@@ -594,18 +599,21 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         && (CustomExecutable is null || await CustomExecutable(cancellationToken).ConfigureAwait(false) is null);
 
     /// <summary>Nulo manda o chamador usar a linha de comando.</summary>
-    private async Task<IReadOnlyList<T>?> QueryComAsync<T>(Func<IWinGetComCatalog, Task<IReadOnlyList<T>>> query,
+    private async Task<IReadOnlyList<T>?> QueryComAsync<T>(Func<IWinGetComCatalog, CancellationToken, Task<IReadOnlyList<T>>> query,
         CancellationToken cancellationToken)
     {
         if (ComCatalog is not { } com || Environment.TickCount64 < Interlocked.Read(ref _comBlockedUntil)
             || !await IsComSelectedAsync(cancellationToken).ConfigureAwait(false))
             return null;
 
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(ComQueryTimeout);
         try
         {
-            return await query(com).WaitAsync(ComQueryTimeout, cancellationToken).ConfigureAwait(false);
+            // WaitAsync: a chamada COM travada pode nem observar o cancelamento.
+            return await query(com, limit.Token).WaitAsync(limit.Token).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             // Qualquer falha da COM cai na CLI: é a segunda tentativa do modo Padrão.
             Interlocked.Exchange(ref _comBlockedUntil, Environment.TickCount64 + (long)ComQueryCooldown.TotalMilliseconds);
@@ -625,8 +633,8 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
             || (request.Identity.Source is { Length: > 0 } source && !source.Equals("winget", StringComparison.OrdinalIgnoreCase)))
             return request;
 
-        var traits = await QueryComAsync(com => com.GetInstallerTraitsAsync(
-            request.Identity.PackageId, request.Version, request.Scope, cancellationToken), cancellationToken).ConfigureAwait(false);
+        var traits = await QueryComAsync((com, token) => com.GetInstallerTraitsAsync(
+            request.Identity.PackageId, request.Version, request.Scope, token), cancellationToken).ConfigureAwait(false);
         if (traits is not [var installer, ..])
             return request;
 

@@ -81,6 +81,75 @@ public sealed class WinGetComTests
         Assert.Contains("search", commands);
     }
 
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)] // "Reinstalar" força mesmo com o pacote presente
+    public async Task InstalledPackageIsOnlyInstalledAgainWhenForced(bool force, int expected)
+    {
+        var (orchestrator, _) = Build();
+        var com = new FakeComInstaller(new ComOperationOutcome(OperationResult.Ok(), true));
+        orchestrator.ComInstaller = com;
+        orchestrator.InstalledSnapshot.Store([new InstalledPackage(Vlc, "VLC", "3.0")]);
+
+        await orchestrator.InstallAsync(new InstallRequest(Vlc, Force: force));
+
+        Assert.Equal(expected, com.Calls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // chamada nativa que ignora o cancelamento
+    public async Task HungComFallsBackToCliAndIsNotRepeatedRightAway(bool ignoresCancellation)
+    {
+        var (orchestrator, commands) = Build();
+        var hung = new HungCatalog(ignoresCancellation);
+        orchestrator.ComCatalog = hung;
+        Assert.True(orchestrator.ComQueryTimeout <= WinProvision.Orchestration.MultiProviderOrchestrator.DefaultProviderTimeout / 2);
+        orchestrator.ComQueryTimeout = TimeSpan.FromMilliseconds(50);
+
+        Assert.True((await orchestrator.SearchAsync("vlc")).IsSuccess);
+        Assert.True((await orchestrator.SearchAsync("vlc")).IsSuccess);
+
+        Assert.Equal(1, hung.Calls);
+        Assert.Equal(2, commands.Count(command => command == "search"));
+    }
+
+    [Fact]
+    public async Task CancelledQueryDoesNotFallBackToCli()
+    {
+        var (orchestrator, commands) = Build();
+        orchestrator.ComCatalog = new HungCatalog(ignoresCancellation: true);
+        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => orchestrator.SearchAsync("vlc", 25, stop.Token));
+
+        Assert.Empty(commands);
+    }
+
+    private sealed class HungCatalog(bool ignoresCancellation) : IWinGetComCatalog
+    {
+        public int Calls { get; private set; }
+
+        private async Task<IReadOnlyList<T>> HangAsync<T>(CancellationToken cancellationToken)
+        {
+            Calls++;
+            await Task.Delay(Timeout.Infinite, ignoresCancellation ? CancellationToken.None : cancellationToken);
+            return [];
+        }
+
+        public Task<IReadOnlyList<InstallerTraits>> GetInstallerTraitsAsync(string packageId, string? version,
+            PackageScope scope, CancellationToken cancellationToken) => HangAsync<InstallerTraits>(cancellationToken);
+
+        public Task<IReadOnlyList<PackageSearchResult>> SearchAsync(string query, int limit, CancellationToken cancellationToken) =>
+            HangAsync<PackageSearchResult>(cancellationToken);
+
+        public Task<IReadOnlyList<InstalledPackage>> ListInstalledAsync(CancellationToken cancellationToken) =>
+            HangAsync<InstalledPackage>(cancellationToken);
+
+        public Task<IReadOnlyList<InstalledPackage>> ListUpgradesAsync(bool includeUnknown, CancellationToken cancellationToken) =>
+            HangAsync<InstalledPackage>(cancellationToken);
+    }
+
     [Fact]
     public void RequestSurvivesTheElevationBoundaryAndRejectsBadInput()
     {

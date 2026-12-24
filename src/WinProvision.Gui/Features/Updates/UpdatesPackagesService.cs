@@ -1,4 +1,5 @@
 // Serviço da página Atualizações (BLOCO-33): lista, atualiza e ignora pelo MultiProviderOrchestrator.
+using System.Collections.Concurrent;
 using WinProvision.Contracts.Packages;
 using WinProvision.Core.Storage;
 using WinProvision.Gui.Shared.Models;
@@ -19,6 +20,9 @@ public sealed class UpdatesPackagesService(
 
     // Versões já instaladas nesta sessão: o índice do provedor pode demorar a refletir e reofereceria a mesma.
     private readonly Dictionary<string, string?> _justUpdated = new(StringComparer.Ordinal);
+
+    // A data de uma versão não muda: a verificação periódica não precisa perguntar de novo.
+    private readonly ConcurrentDictionary<(string Row, string? Version), DateTimeOffset?> _releaseDates = new();
 
     /// <summary>Quantidade de atualizações visíveis (sem as ignoradas) a cada carregamento.</summary>
     public event Action<int>? CountChanged;
@@ -210,9 +214,19 @@ public sealed class UpdatesPackagesService(
 
             try
             {
+                var key = (row.RowKey, row.NewVersion);
+                if (_releaseDates.TryGetValue(key, out var known))
+                {
+                    row.ReleaseDate = known;
+                    return;
+                }
+
                 var details = await orchestrator.GetDetailsAsync(row.Identity, cancellationToken);
                 if (details.IsSuccess && details.Value is { } value)
+                {
                     row.ReleaseDate = PackageRow.ParseReleaseDate(value.ReleaseDate);
+                    _releaseDates[key] = row.ReleaseDate;
+                }
             }
             catch (OperationCanceledException)
             {

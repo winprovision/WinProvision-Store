@@ -48,8 +48,9 @@ public static partial class PositionalTableParser
                 continue;
             }
 
-            // Footers such as "2 upgrades available." are prose with single spaces: a data row always shows cell gaps.
-            if (IsBlank(line) || !MultiCellPattern().IsMatch(line))
+            // Footers such as "2 upgrades available." are prose with single spaces. A data row shows cell gaps or,
+            // when every cell fills its column, has a cell starting exactly under each header.
+            if (IsBlank(line) || (!MultiCellPattern().IsMatch(line) && !FillsEveryColumn(line, starts)))
                 continue;
 
             rows.Add(SliceRow(line, starts));
@@ -84,6 +85,21 @@ public static partial class PositionalTableParser
         }
 
         return cells;
+    }
+
+    /// <summary>The row with the widest cells has single spaces only. The last cell may be missing, never two of them.</summary>
+    private static bool FillsEveryColumn(string line, int[] starts)
+    {
+        if (starts.Length < 3 || line.Length <= starts[^2])
+            return false;
+
+        foreach (var start in starts.AsSpan(1))
+        {
+            if (start < line.Length && (line[start - 1] != ' ' || line[start] == ' '))
+                return false;
+        }
+
+        return true;
     }
 
     private static bool IsBlank(string line) => string.IsNullOrWhiteSpace(line);

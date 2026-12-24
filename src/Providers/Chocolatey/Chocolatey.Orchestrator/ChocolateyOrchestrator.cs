@@ -176,7 +176,7 @@ public sealed class ChocolateyOrchestrator : PackageProviderBase, IPackageProvid
 
         // A failed listing must not block the install: choco's listing is only an optimisation here.
         var installed = await GetInstalledAsync(cancellationToken).ConfigureAwait(false);
-        if (installed.Value is { } current && IsAlreadySatisfied(current, request.Identity, request.Version))
+        if (!request.Force && installed.Value is { } current && IsAlreadySatisfied(current, request.Identity, request.Version))
             return OperationResult.Ok($"'{request.Identity.PackageId}' já está instalado.");
 
         return Complete(await _installer.InstallAsync(request, progress, cancellationToken).ConfigureAwait(false));

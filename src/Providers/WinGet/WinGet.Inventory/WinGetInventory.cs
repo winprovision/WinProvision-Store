@@ -152,7 +152,7 @@ public static class WinGetInventoryParser
             packages.Add(new InstalledPackage(
                 new PackageIdentity(ProviderId, row[1], string.IsNullOrWhiteSpace(source) ? null : source),
                 row[0],
-                FirstToken(row[2]),
+                InstalledVersion(row[2]),
                 string.IsNullOrWhiteSpace(available) ? null : FirstToken(available)));
         }
 
@@ -176,7 +176,7 @@ public static class WinGetInventoryParser
             upgrades.Add(new InstalledPackage(
                 new PackageIdentity(ProviderId, row[1], string.IsNullOrWhiteSpace(row[4]) ? null : row[4]),
                 row[0],
-                FirstToken(row[2]),
+                InstalledVersion(row[2]),
                 FirstToken(row[3])));
         }
 
@@ -191,11 +191,17 @@ public static class WinGetInventoryParser
             if (row.Count < 2 || string.IsNullOrWhiteSpace(row[1]))
                 continue;
 
-            pins.Add(new WinGetPin(row[1], row[0], row.Count >= 3 && !string.IsNullOrWhiteSpace(row[2]) ? FirstToken(row[2]) : null));
+            pins.Add(new WinGetPin(row[1], row[0], row.Count >= 3 && !string.IsNullOrWhiteSpace(row[2]) ? InstalledVersion(row[2]) : null));
         }
 
         return pins;
     }
+
+    // "< 1.2" e "> 1.2" são versões aproximadas do WinGet: o sinal faz parte dela, como na API COM.
+    private static string InstalledVersion(string cell) =>
+        cell.StartsWith("< ", StringComparison.Ordinal) || cell.StartsWith("> ", StringComparison.Ordinal)
+            ? cell[..2] + FirstToken(cell[2..].TrimStart())
+            : FirstToken(cell);
 
     private static string FirstToken(string cell)
     {

@@ -395,6 +395,19 @@ public sealed class ChocolateyTests
     }
 
     [Fact]
+    public async Task ForcedInstallRunsEvenWhenThePackageIsInstalled()
+    {
+        var files = new FakeChocolateyFiles();
+        files.ExistingFiles.Add(files.ChocoExecutable);
+        var runner = new FakeProcessRunner(o => o.Arguments[0] == "list" ? Ok("git|2.47.1\n") : Ok());
+        var components = Build(files, runner, PrivilegeLevel.Administrator);
+
+        await components.Orchestrator.InstallAsync(new InstallRequest(new PackageIdentity(ProviderId, "git"), Force: true));
+
+        Assert.Contains(runner.Calls, o => o.Arguments[0] == "install" && o.Arguments.Contains("--force"));
+    }
+
+    [Fact]
     public async Task InstallProvisionsChocolateyAutomaticallyBeforeInstalling()
     {
         var files = new FakeChocolateyFiles();

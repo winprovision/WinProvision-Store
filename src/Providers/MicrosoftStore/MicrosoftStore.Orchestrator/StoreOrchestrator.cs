@@ -217,7 +217,7 @@ public sealed class StoreOrchestrator : PackageProviderBase, IPackageProvider, I
 
         // A failed listing must not block the install; the Store CLI may be slow or unavailable for the listing alone.
         var installed = await GetInstalledAsync(cancellationToken).ConfigureAwait(false);
-        if (installed.Value is { } current && IsAlreadySatisfied(current, request.Identity))
+        if (!request.Force && installed.Value is { } current && IsAlreadySatisfied(current, request.Identity))
             return OperationResult.Ok($"'{request.Identity.PackageId}' já está instalado.");
 
         return Complete(await _installer.InstallAsync(request.Identity.PackageId, progress, cancellationToken).ConfigureAwait(false));

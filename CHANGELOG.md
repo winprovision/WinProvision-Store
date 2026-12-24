@@ -28,6 +28,16 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 - **Governança e templates do repositório**: `CHANGELOG.md`, `SECURITY.md`, `PRIVACY.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `.github/CODEOWNERS`, `.github/dependabot.yml`, `.github/PULL_REQUEST_TEMPLATE.md` e formulários de issues em `.github/ISSUE_TEMPLATE/`.
 
+### Corrigido
+
+- **Reinstalar** volta a instalar o pacote que já está presente (WinGet, Chocolatey e Microsoft Store); antes informava sucesso sem fazer nada.
+
+- **API COM do WinGet travada**: a consulta passa para o WinGet CLI em 30 segundos, em vez de terminar por tempo esgotado.
+
+- **Atualizações**: o app reaproveita os detalhes de cada versão do WinGet e as datas de lançamento, abrindo bem menos processos `winget`.
+
+- **WinGet CLI**: a listagem não perde mais o pacote cujos textos ocupam toda a largura das colunas.
+
 ## [2.0.0] — Em preparação
 
 Reconstrução modular do **WinProvision Store** para Windows (x64 e ARM64), licenciada sob MIT.

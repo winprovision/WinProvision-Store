@@ -98,6 +98,25 @@ public sealed class UpdatesInstalledTests : IDisposable
     }
 
     [Fact]
+    public async Task ReleaseDateOfAVersionIsAskedOnlyOnce()
+    {
+        var provider = new FakeProvider("fake");
+        using var orchestrator = new MultiProviderOrchestrator(RegistryWith(provider));
+        var service = new UpdatesPackagesService(orchestrator, new IgnoredUpdatesStore(Path.Combine(_root, "i.json")), new BoundedIconCache(_root));
+        PackageRow Fresh(string version) => new(new PackageIdentity("fake", "a", "winget"), "A", "1.0", version);
+        var again = Fresh("1.1");
+
+        await service.EnrichReleaseDatesAsync([Fresh("1.1")], CancellationToken.None);
+        await service.EnrichReleaseDatesAsync([again], CancellationToken.None);
+
+        Assert.Equal(1, provider.DetailQueries);
+        Assert.NotNull(again.ReleaseDate);
+
+        await service.EnrichReleaseDatesAsync([Fresh("1.2")], CancellationToken.None);
+        Assert.Equal(2, provider.DetailQueries);
+    }
+
+    [Fact]
     public async Task InstalledLoadListsPackagesFromProviders()
     {
         var provider = new FakeProvider("fake")
@@ -303,8 +322,19 @@ public sealed class UpdatesInstalledTests : IDisposable
         return registry;
     }
 
-    private sealed class FakeProvider(string providerId) : IPackageProvider
+    private sealed class FakeProvider(string providerId) : IPackageProvider, IPackageDetailsProvider
     {
+        public int DetailQueries { get; private set; }
+
+        public Task<OperationResult<PackageDetails>> GetDetailsAsync(PackageIdentity identity, CancellationToken cancellationToken = default)
+        {
+            DetailQueries++;
+            return Task.FromResult(OperationResults.Ok(new PackageDetails(identity, identity.PackageId, "1.1") { ReleaseDate = "2026-01-02" }));
+        }
+
+        public Task<OperationResult<IReadOnlyList<string>>> ListVersionsAsync(PackageIdentity identity, CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Ok<IReadOnlyList<string>>([]));
+
         public string ProviderId { get; } = providerId;
 
         public List<InstalledPackage> Upgrades { get; set; } = [];
