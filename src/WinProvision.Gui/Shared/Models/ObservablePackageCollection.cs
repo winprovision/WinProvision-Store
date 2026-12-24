@@ -4,6 +4,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.ComponentModel;
 
 namespace WinProvision.Gui.Shared.Models;
 
@@ -82,9 +83,28 @@ public sealed class ObservablePackageCollection : ObservableCollection<PackageWr
     public void ApplyChanges(IEnumerable<PackageWrapper> removed, IEnumerable<PackageWrapper> added)
     {
         foreach (var item in removed.ToList()) Remove(item);
-        var merged = ApplyToList(this.Concat(added).Distinct());
+        ReplaceAll(ApplyToList(this.Concat(added).Distinct()));
+    }
+
+    /// <summary>
+    /// Troca todas as linhas com um único aviso. Um aviso por linha faria a lista, a grade e os ícones refazerem o
+    /// layout a cada pacote.
+    /// </summary>
+    public void ReplaceAll(IReadOnlyList<PackageWrapper> items)
+    {
+        // O Clear avisa sozinho: é o que devolve a rolagem ao topo antes das linhas novas.
         Clear();
-        foreach (var item in merged) Add(item);
+        if (items.Count == 0) return;
+
+        foreach (var item in items)
+        {
+            Items.Add(item);
+            item.CheckedChanged += OnItemCheckedChanged;
+        }
+
+        OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
+        OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+        OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
     }
 
     public List<PackageWrapper> GetCheckedPackages() => this.Where(w => w.IsChecked).ToList();

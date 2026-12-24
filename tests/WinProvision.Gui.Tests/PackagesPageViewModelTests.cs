@@ -36,6 +36,22 @@ public sealed class PackagesPageViewModelTests
         return vm;
     }
 
+    /// <summary>Um aviso por linha refazia o layout das três visualizações a cada pacote.</summary>
+    [Fact]
+    public void FilteringNotifiesOncePerRebuildAndKeepsTrackingTheCheckboxes()
+    {
+        var vm = LoadedVm();
+        var notices = 0;
+        vm.FilteredPackages.CollectionChanged += (_, _) => notices++;
+
+        vm.FilterPackages();
+
+        Assert.Equal(4, vm.FilteredPackages.Count);
+        Assert.Equal(2, notices); // lista esvaziada e lista nova
+        vm.FilteredPackages[0].IsChecked = true;
+        Assert.Null(vm.AllPackagesChecked);
+    }
+
     [Fact]
     public void BothModeMatchesNameOrIdIgnoringCaseAndSpecialCharacters()
     {

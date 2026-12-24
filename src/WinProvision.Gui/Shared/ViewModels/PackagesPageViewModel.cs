@@ -374,8 +374,7 @@ public sealed partial class PackagesPageViewModel : ObservableObject, IDisposabl
         var results = FilteredPackages.ApplyToList(_wrappedPackages.Where(filter));
 
         FilteredPackagesRebuilding?.Invoke();
-        FilteredPackages.Clear();
-        foreach (var wrapper in results) FilteredPackages.Add(wrapper);
+        FilteredPackages.ReplaceAll(results);
         FilteredPackagesRebuilt?.Invoke();
 
         UpdateFilteredState(query);
