@@ -9,6 +9,7 @@ using WinProvision.Cli.Runtime;
 using static WinProvision.Cli.Commands.CliContext;
 using WinProvision.Orchestration;
 using static WinProvision.Cli.Runtime.CliRunner;
+using WinProvision.Providers.MicrosoftStore.Interop;
 
 namespace WinProvision.Cli.Commands;
 
@@ -66,16 +67,33 @@ internal sealed class PackageCommands(CliContext context)
         return context.Emit(cli, "show", code, StatusFor(code), message, items, FailuresOf(result));
     }
 
-    /// <summary>Consulta o ID exato no provedor; nulo quando ele não existe ou o provedor não tem essa consulta.</summary>
+    /// <summary>
+    /// Consulta o ID exato no provedor; nulo quando ele não existe ou o provedor não tem essa consulta. Sem fonte
+    /// informada, procura no WinGet e, se o ID tiver o formato da Microsoft Store, também nela.
+    /// </summary>
     private async Task<CliItem?> FindByIdAsync(CliArguments cli, string id, CancellationToken ct)
     {
-        var providerId = ProviderIdFor(cli.Value("source")) ?? ProviderIds.WinGet;
+        if (ProviderIdFor(cli.Value("source")) is { } chosen)
+            return await FindByIdAsync(chosen, id, ct);
+
+        return await FindByIdAsync(ProviderIds.WinGet, id, ct)
+            ?? (StoreIdentity.IsProductId(id) ? await FindByIdAsync(ProviderIds.MicrosoftStore, id, ct) : null);
+    }
+
+    private async Task<CliItem?> FindByIdAsync(string providerId, string id, CancellationToken ct)
+    {
         if (services.Registry.Resolve(providerId).Value is not IPackageDetailsProvider details)
             return null;
 
         var identity = new PackageIdentity(providerId, id);
         var versions = await details.ListVersionsAsync(identity, ct);
-        return versions.Value is [var latest, ..] ? PackageItem(identity, id, latest, null) : null;
+        if (versions.Value is [var latest, ..])
+            return PackageItem(identity, id, latest, null);
+
+        // A Store não lista versões e a busca dela não aceita o ID do produto: só os detalhes dizem se ele existe.
+        return versions.Value is not null && (await details.GetDetailsAsync(identity, ct)).Value is { } found
+            ? PackageItem(found.Identity, found.Name, found.Version, null)
+            : null;
     }
 
     /// <summary>Lists every version the provider offers for one package (<c>show --versions</c>), in the order the provider reports them.</summary>

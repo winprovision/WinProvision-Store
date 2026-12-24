@@ -30,6 +30,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Corrigido
 
+- **`winprovision show` com apps da Microsoft Store**: com `--source msstore`, encontra o app pelo ID do produto em vez de responder que ele não existe.
+
 - **"Selecionar tudo"**: a marca sai quando os itens marcados deixam a lista, e programas que aparecem depois não chegam mais marcados.
 
 - **Reinstalar sem trocar o escopo**: desinstalar e instalar de novo um programa que é só seu não o transforma mais em instalação para todos os usuários, que pedia administrador.
