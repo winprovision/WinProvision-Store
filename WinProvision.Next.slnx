@@ -76,6 +76,7 @@
   <Folder Name="/src/Providers/WinProvisionCatalog/">
     <Project Path="src/Providers/WinProvisionCatalog/WinProvisionCatalog.Catalog/WinProvisionCatalog.Catalog.csproj" />
     <Project Path="src/Providers/WinProvisionCatalog/WinProvisionCatalog.Installer/WinProvisionCatalog.Installer.csproj" />
+    <Project Path="src/Providers/WinProvisionCatalog/WinProvisionCatalog.Orchestrator/WinProvisionCatalog.Orchestrator.csproj" />
   </Folder>
   <Folder Name="/src/Extensions/Lan/">
     <Project Path="src/Extensions/Lan/Platform.LanDistribution/Platform.LanDistribution.csproj" />

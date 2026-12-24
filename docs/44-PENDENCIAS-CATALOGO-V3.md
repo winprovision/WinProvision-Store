@@ -41,6 +41,7 @@ Confirmar ou ajustar:
   - `font` e `pwa` sem switch no manifesto → `installable: false` (com `reason`, delegados ao WinGet).
   - `msix`, `appx` e `portable` → `installable: true, silentArgs: null` no contrato v3 (alinhado às fixtures do BLOCO-404).
   - **Implementado no BLOCO-411 (`WinProvisionCatalog.Installer`):** os tipos `portable`, `msix`, `appx`, `msixbundle`, `appxbundle`, `font` e `pwa` (incluindo `zip` com `nestedType: "portable"` ou sem `nestedType`) retornam explicitamente `CatalogInstallStatus.FallbackToWinGet` (`StartedInstaller = false`, `FallbackAllowed = true`) sem invocar processos locais, para que a orquestração (BLOCO-412) os delegue ao WinGet.
+- **`actionlint` (BLOCO-408):** não está instalado na máquina e não foi instalado (regra de não instalar software). O YAML de `.github/workflows/sync.yml` no `manifest-sync` foi revisado manualmente linha a linha; executar `actionlint` no ambiente de revisão ou antes de ativar o workflow.
 
 ## Roteiro de teste em VM (BLOCO-414)
 

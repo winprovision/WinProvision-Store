@@ -1,5 +1,7 @@
+using WinProvision.Contracts.Execution;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
+using WinProvision.Providers.WinProvisionCatalog.Orchestrator;
 
 namespace WinProvision.Orchestration;
 
@@ -17,12 +19,15 @@ public sealed class ProfilePackageApplier : IProfilePackageApplier
 {
     public const int WinGetAttempts = 3;
     public const int NetworkAttempts = 3;
+    public const string CatalogRouteStage = "catalog.route";
 
     private readonly MultiProviderOrchestrator _packages;
     private readonly Dictionary<string, Func<IProgress<OperationProgress>?, CancellationToken, Task<OperationResult>>> _bootstrappers;
     private readonly Func<CancellationToken, Task<bool>>? _checkNetwork;
     private readonly TimeSpan _retryDelay;
     private readonly int _networkAttempts;
+    private readonly ICatalogPackageApplier? _catalogApplier;
+    private readonly Func<ExecutionPhase> _getPhase;
     private readonly Dictionary<string, OperationResult> _providerReady = new(StringComparer.OrdinalIgnoreCase);
     private OperationResult? _networkReady;
 
@@ -49,6 +54,27 @@ public sealed class ProfilePackageApplier : IProfilePackageApplier
         Func<CancellationToken, Task<bool>>? checkNetwork = null,
         TimeSpan? retryDelay = null,
         int networkAttempts = NetworkAttempts)
+        : this(
+            packages,
+            bootstrappers,
+            checkNetwork,
+            retryDelay,
+            networkAttempts,
+            catalogApplier: null,
+            executionPhase: ExecutionPhase.Interactive,
+            phaseProvider: null)
+    {
+    }
+
+    public ProfilePackageApplier(
+        MultiProviderOrchestrator packages,
+        IReadOnlyDictionary<string, Func<IProgress<OperationProgress>?, CancellationToken, Task<OperationResult>>>? bootstrappers,
+        Func<CancellationToken, Task<bool>>? checkNetwork,
+        TimeSpan? retryDelay,
+        int networkAttempts,
+        ICatalogPackageApplier? catalogApplier,
+        ExecutionPhase executionPhase = ExecutionPhase.Interactive,
+        Func<ExecutionPhase>? phaseProvider = null)
     {
         _packages = packages ?? throw new ArgumentNullException(nameof(packages));
         _bootstrappers = bootstrappers is null
@@ -57,6 +83,8 @@ public sealed class ProfilePackageApplier : IProfilePackageApplier
         _checkNetwork = checkNetwork;
         _retryDelay = retryDelay ?? TimeSpan.FromSeconds(15);
         _networkAttempts = Math.Max(1, networkAttempts);
+        _catalogApplier = catalogApplier;
+        _getPhase = phaseProvider ?? (() => executionPhase);
     }
 
     /// <summary>Profile vocabulary to canonical provider id. Unknown names return <c>null</c>.</summary>
@@ -87,6 +115,49 @@ public sealed class ProfilePackageApplier : IProfilePackageApplier
             var network = await EnsureNetworkAsync(progress, cancellationToken).ConfigureAwait(false);
             if (!network.IsSuccess)
                 return network;
+        }
+
+        var phase = _getPhase();
+        var isWinGet = string.Equals(providerId, ProviderIds.WinGet, StringComparison.OrdinalIgnoreCase);
+        if (_catalogApplier is not null && isWinGet && phase is ExecutionPhase.SetupComplete or ExecutionPhase.FirstLogon)
+        {
+            var catalogRequest = new CatalogApplyRequest(
+                item.PackageId,
+                item.Version,
+                item.Scope,
+                phase,
+                item.CustomArguments);
+
+            var catalogResult = await _catalogApplier.TryInstallAsync(catalogRequest, progress, cancellationToken)
+                .ConfigureAwait(false);
+
+            switch (catalogResult.Outcome)
+            {
+                case CatalogApplyOutcome.Installed:
+                case CatalogApplyOutcome.RebootRequired:
+                    progress?.Report(new OperationProgress(
+                        CatalogRouteStage,
+                        Message: $"[{catalogResult.EngineUsed}] {item.PackageId}: instalado pelo catálogo v3 ({catalogResult.Reason})"));
+                    return catalogResult.OperationResult;
+
+                case CatalogApplyOutcome.FailedNoFallback:
+                    progress?.Report(new OperationProgress(
+                        CatalogRouteStage,
+                        Message: $"[{catalogResult.EngineUsed}] {item.PackageId}: sem reserva ({catalogResult.Reason})"));
+                    return catalogResult.OperationResult;
+
+                case CatalogApplyOutcome.FallbackAllowed:
+                    progress?.Report(new OperationProgress(
+                        CatalogRouteStage,
+                        Message: $"[winget] {item.PackageId}: reserva para WinGet ({catalogResult.Reason})"));
+                    break;
+            }
+        }
+        else if (isWinGet)
+        {
+            progress?.Report(new OperationProgress(
+                CatalogRouteStage,
+                Message: $"[winget] {item.PackageId}: uso direto do WinGet (fase {phase})"));
         }
 
         if (_bootstrappers.TryGetValue(providerId, out var bootstrapper))

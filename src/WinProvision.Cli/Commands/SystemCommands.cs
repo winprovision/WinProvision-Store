@@ -187,6 +187,7 @@ internal sealed class SystemCommands(CliContext context)
         using var log = await OpenPhaseLog(phase);
         log?.Log(LogLevel.Info, "apply", $"Início da fase {phase} com o perfil {fullPath}.");
 
+        using var _ = CliComposition.EnterApplyPhase(phase);
         var result = await services.Provisioning.ApplyAsync(
             parsed.Value, phase, resumeCommand, implicitPhase || cli.Has("continue-on-error"), context.ProgressFor(cli), ct);
         var partial = result.Status == OperationStatus.PartialSuccess;

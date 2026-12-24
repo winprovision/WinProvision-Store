@@ -64,6 +64,9 @@ using WinProvision.Providers.WinGet.Interop;
 using WinProvision.Providers.WinGet.Interop.WinRt;
 using WinProvision.Providers.WinGet.Inventory;
 using WinProvision.Providers.WinGet.Orchestrator;
+using WinProvision.Providers.WinProvisionCatalog.Catalog;
+using WinProvision.Providers.WinProvisionCatalog.Installer;
+using WinProvision.Providers.WinProvisionCatalog.Orchestrator;
 
 namespace WinProvision.Cli.Runtime;
 
@@ -73,6 +76,31 @@ namespace WinProvision.Cli.Runtime;
 /// </summary>
 public static class CliComposition
 {
+    private static readonly AsyncLocal<ExecutionPhase?> ActiveApplyPhase = new();
+
+    internal static IDisposable EnterApplyPhase(ExecutionPhase phase)
+    {
+        var previous = ActiveApplyPhase.Value;
+        ActiveApplyPhase.Value = phase;
+        return new ApplyPhaseScope(previous);
+    }
+
+    private sealed class ApplyPhaseScope(ExecutionPhase? previous) : IDisposable
+    {
+        public void Dispose() => ActiveApplyPhase.Value = previous;
+    }
+
+    private sealed class LazyCatalogPackageApplier(Lazy<CatalogOrchestrator> orchestrator) : ICatalogPackageApplier
+    {
+        public Task<CatalogApplyResult> TryInstallAsync(
+            CatalogApplyRequest request,
+            IProgress<OperationProgress>? progress = null,
+            CancellationToken cancellationToken = default) =>
+            orchestrator.Value.TryInstallAsync(request, progress, cancellationToken);
+
+        public CatalogCacheStatus GetCacheStatus() => orchestrator.Value.GetCacheStatus();
+    }
+
     /// <summary>Verbo interno: executa uma operação COM no processo elevado pelo WinProvision Elevator (BLOCO-384).</summary>
     public static Task<int> RunWinGetComWorkerAsync(string appDirectory, IReadOnlyList<string> arguments, TextWriter output)
     {
@@ -213,6 +241,22 @@ public static class CliComposition
             async token => (await settings.LoadAsync(token).ConfigureAwait(false)).Value?.InstallOptions ?? new InstallOptionsSettings());
 
         var engines = new ProviderEngines(registry, winGet, store, chocolatey, windowsPowerShell, powerShell7);
+
+        // Catálogo v3 (BLOCO-412): usado primeiro em SetupComplete e FirstLogon para pacotes winget; WinGet fica de reserva.
+        var catalogClient = new Lazy<CatalogClient>(() => new CatalogClient(new CatalogClientOptions
+        {
+            CacheDirectory = Path.Combine(userData, "CatalogV3"),
+        }));
+        var catalogOrchestrator = new Lazy<CatalogOrchestrator>(() => new CatalogOrchestrator(
+            catalogClient.Value,
+            new CatalogPackageInstaller(
+                downloads,
+                processRunner,
+                elevation,
+                new RegistryProductVerifier(registryService)),
+            environment));
+        var catalogApplier = new LazyCatalogPackageApplier(catalogOrchestrator);
+
         // ODT: localizado em disco ou instalado pelo mesmo caminho de pacotes dos perfis.
         var packageApplier = new ProfilePackageApplier(
             packages,
@@ -222,7 +266,12 @@ public static class CliComposition
                 [ProviderIds.Chocolatey] = (progress, ct) => chocolatey.Value.ProvisionAsync(progress, ct),
                 [ProviderIds.MicrosoftStore] = (progress, ct) => store.Value.ProvisionAsync(progress, ct),
             },
-            checkNetwork: _ => Task.FromResult(System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable()));
+            checkNetwork: _ => Task.FromResult(System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable()),
+            retryDelay: null,
+            networkAttempts: ProfilePackageApplier.NetworkAttempts,
+            catalogApplier: catalogApplier,
+            executionPhase: ExecutionPhase.Interactive,
+            phaseProvider: () => ActiveApplyPhase.Value ?? environment.GetCurrent().Phase);
         // Sem escopo: o pacote do ODT não declara um, e "--scope machine" não acha instalador.
         var odt = new OdtProvisioner(
             (progress, ct) => packageApplier.InstallAsync(
