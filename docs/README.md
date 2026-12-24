@@ -57,3 +57,4 @@ Total de documentos indexados: **45** (excluindo este `README.md`).
 | [43-BLOCOS-CATALOGO-R2-V3.md](43-BLOCOS-CATALOGO-R2-V3.md) | BLOCOS 404–414 — Pipeline Rust, leitura e instalação pelo catálogo (planejado) |
 | [44-PENDENCIAS-CATALOGO-V3.md](44-PENDENCIAS-CATALOGO-V3.md) | Pendências, decisões técnicas e roteiro de VM do catálogo v3 |
 | [45-INSTALLER-PACKAGES.md](45-INSTALLER-PACKAGES.md) | Installer packages: fontes próprias de `.exe` e `.msi`, manifesto, índice e segurança (BLOCO-429) |
+| [46-ROTEIRO-VM-PROVISIONAMENTO-442.md](46-ROTEIRO-VM-PROVISIONAMENTO-442.md) | Roteiro de teste em VM do BLOCO-442, com prompt para o Antigravity: primeiro logon sem internet, retomada e tela |
