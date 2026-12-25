@@ -11,5 +11,6 @@
   "Type to save or change": "Type to save or change",
   "Search installers on the local network before the Internet (SHA-256 required)": "Search installers on the local network before the Internet (SHA-256 required)",
   "Wait for the Internet connection before tasks that need it": "Wait for the Internet connection before tasks that need it",
-  "Waits up to 30 s before listing packages; then continues even without network.": "Waits up to 30 s before listing packages; then continues even without network."
+  "Waits up to 30 s before listing packages; then continues even without network.": "Waits up to 30 s before listing packages; then continues even without network.",
+  "http://proxy:8080 (also socks5://)": "http://proxy:8080 (also socks5://)"
 }

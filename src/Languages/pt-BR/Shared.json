@@ -148,5 +148,7 @@
   "Report on GitHub": "Relatar no GitHub",
   "{0} left these items behind. Select what to remove.": "{0} deixou estes itens para trás. Marque o que remover.",
   "Keep everything": "Manter tudo",
-  "Remove selected": "Remover selecionados"
+  "Remove selected": "Remover selecionados",
+  "Previous screenshot": "Captura de tela anterior",
+  "Next screenshot": "Próxima captura de tela"
 }

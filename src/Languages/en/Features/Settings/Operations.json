@@ -18,5 +18,6 @@
   "Use the %VARIABLE% syntax in custom arguments and locations": "Use the %VARIABLE% syntax in custom arguments and locations",
   "Ask whether shortcuts created on the desktop should be deleted": "Ask whether shortcuts created on the desktop should be deleted",
   "Ask about shortcuts created in the Start Menu": "Ask about shortcuts created in the Start Menu",
-  "Default folder for downloaded installers": "Default folder for downloaded installers"
+  "Default folder for downloaded installers": "Default folder for downloaded installers",
+  "By default, <VARIABLE> segments are expanded, as they do not exist in real paths. With Windows syntax, a folder name like %TEMP% may be expanded unintentionally.": "By default, <VARIABLE> segments are expanded, as they do not exist in real paths. With Windows syntax, a folder name like %TEMP% may be expanded unintentionally."
 }

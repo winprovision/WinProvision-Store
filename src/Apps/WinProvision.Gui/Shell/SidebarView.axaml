@@ -6,6 +6,7 @@
              xmlns:automation="clr-namespace:Avalonia.Automation;assembly=Avalonia.Controls"
              xmlns:vm="using:WinProvision.Gui.Shell"
              xmlns:controls="using:WinProvision.Gui.Shared.Controls"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
              x:Class="WinProvision.Gui.Shell.SidebarView"
              x:Name="Root"
              x:DataType="vm:MainWindowViewModel"
@@ -76,7 +77,7 @@
                  BorderThickness="0"
                  Padding="8,10,8,0"
                  automation:AutomationProperties.AccessibilityView="Control"
-                 automation:AutomationProperties.Name="Navegação"/>
+                 automation:AutomationProperties.Name="{t:Translate Navigation}"/>
 
         <!-- Rodapé: Conta, Configurações, Gerenciadores e Mais. -->
         <StackPanel Grid.Row="1" Margin="8,0,8,12" Spacing="2">
@@ -108,7 +109,7 @@
                      Background="Transparent"
                      BorderThickness="0"
                      Padding="0"
-                     automation:AutomationProperties.Name="Rodapé da navegação"/>
+                     automation:AutomationProperties.Name="{t:Translate Navigation footer}"/>
         </StackPanel>
 
         <!-- Indicador único de seleção, que desliza entre os itens. -->

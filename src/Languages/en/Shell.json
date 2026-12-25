@@ -48,5 +48,7 @@
   "Operations are in progress": "Operations are in progress",
   "Exiting now drops the operations still in the queue. An installer that already started may keep running on its own, without tracking.": "Exiting now drops the operations still in the queue. An installer that already started may keep running on its own, without tracking.",
   "Finish, then exit": "Finish, then exit",
-  "Exit now": "Exit now"
+  "Exit now": "Exit now",
+  "Navigation": "Navigation",
+  "Navigation footer": "Navigation footer"
 }

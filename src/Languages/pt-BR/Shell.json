@@ -48,5 +48,7 @@
   "Operations are in progress": "Há operações em andamento",
   "Exiting now drops the operations still in the queue. An installer that already started may keep running on its own, without tracking.": "Sair agora descarta as operações que ainda estão na fila. Um instalador que já começou pode continuar sozinho, sem acompanhamento.",
   "Finish, then exit": "Terminar e depois sair",
-  "Exit now": "Sair agora"
+  "Exit now": "Sair agora",
+  "Navigation": "Navegação",
+  "Navigation footer": "Rodapé da navegação"
 }

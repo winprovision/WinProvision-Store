@@ -4,12 +4,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:WinProvision.Gui.Features.Managers"
              xmlns:c="using:WinProvision.Gui.Shared.Controls"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
              x:Class="WinProvision.Gui.Features.Managers.ManagersView"
              x:DataType="vm:ManagersViewModel">
   <Grid RowDefinitions="Auto,*,Auto">
     <Grid Margin="0,12,16,8">
       <Button x:Name="BackButton" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0,0,0" Padding="4"
-              Background="Transparent" BorderThickness="0" AutomationProperties.Name="Voltar">
+              Background="Transparent" BorderThickness="0" AutomationProperties.Name="{t:Translate Back}">
         <c:SvgIcon Width="24" Height="24" Path="icon:action.chevron-left"/>
       </Button>
       <TextBlock x:Name="TitleText" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" Margin="40,0,0,0"/>

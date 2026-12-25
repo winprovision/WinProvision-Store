@@ -24,7 +24,7 @@
     <s:ComboCard Text="{t:Translate Name of downloaded installer files}" ItemsSource="{Binding InstallerNameOptions}" SelectedItem="{Binding SelectedInstallerName}"/>
   </s:SettingsSection>
   <s:SettingsSection Title="{t:Translate Environment variables in installation options}">
-    <s:ToggleCard Text="{t:Translate Use the %VARIABLE% syntax in custom arguments and locations}" WarningText="Por padrão são expandidos os trechos &lt;VARIÁVEL&gt;, que não existem em caminhos reais. Com a sintaxe do Windows, o nome de uma pasta como %TEMP% pode ser expandido sem querer." IsChecked="{Binding ExpandEnvVarsWithPercentSyntax}"/>
+    <s:ToggleCard x:Name="EnvVarSyntaxCard" Text="{t:Translate Use the %VARIABLE% syntax in custom arguments and locations}" IsChecked="{Binding ExpandEnvVarsWithPercentSyntax}"/>
   </s:SettingsSection>
   <s:SettingsSection Title="{t:Translate Shortcut management}">
     <s:ToggleCard Text="{t:Translate Ask whether shortcuts created on the desktop should be deleted}" IsChecked="{Binding AskDesktopShortcuts}"/>

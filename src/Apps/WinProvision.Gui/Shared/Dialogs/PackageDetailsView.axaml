@@ -12,6 +12,7 @@
         xmlns:automation="clr-namespace:Avalonia.Automation;assembly=Avalonia.Controls"
         xmlns:vm="using:WinProvision.Gui.Shared.Dialogs"
         xmlns:controls="using:WinProvision.Gui.Shared.Controls"
+        xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
         x:Class="WinProvision.Gui.Shared.Dialogs.PackageDetailsView"
         x:DataType="vm:PackageDetailsViewModel">
 
@@ -342,7 +343,7 @@
                                         HorizontalAlignment="Left"
                                         Margin="6,0,0,0"
                                         IsVisible="False"
-                                        automation:AutomationProperties.Name="Captura anterior">
+                                        automation:AutomationProperties.Name="{t:Translate Previous screenshot}">
                                     <controls:SvgIcon Path="icon:action.chevron-left"
                                                       Width="16" Height="16"/>
                                 </Button>
@@ -351,7 +352,7 @@
                                         HorizontalAlignment="Right"
                                         Margin="0,0,6,0"
                                         IsVisible="False"
-                                        automation:AutomationProperties.Name="Próxima captura">
+                                        automation:AutomationProperties.Name="{t:Translate Next screenshot}">
                                     <controls:SvgIcon Path="icon:action.chevron-right"
                                                       Width="16" Height="16"/>
                                 </Button>

@@ -18,6 +18,7 @@ public partial class OperationsPage : SettingsLayout
     public OperationsPage()
     {
         InitializeComponent();
+        EnvVarSyntaxCard.WarningText = Localizer.T("By default, <VARIABLE> segments are expanded, as they do not exist in real paths. With Windows syntax, a folder name like %TEMP% may be expanded unintentionally.");
         DownloadDirectoryCard.ButtonClick += async (_, _) =>
         {
             if (DataContext is not SettingsViewModel model || TopLevel.GetTopLevel(this) is not { } top)

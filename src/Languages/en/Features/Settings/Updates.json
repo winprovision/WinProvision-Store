@@ -9,5 +9,6 @@
   "Minimum update age": "Minimum update age",
   "Only shows updates released at least this long ago. Packages without a release date are not filtered.": "Only shows updates released at least this long ago. Packages without a release date are not filtered.",
   "Warn when the installer address changes (WinGet only)": "Warn when the installer address changes (WinGet only)",
-  "Compares the installer host of the installed version with the new one. Marked updates are not installed on their own.": "Compares the installer host of the installed version with the new one. Marked updates are not installed on their own."
+  "Compares the installer host of the installed version with the new one. Marked updates are not installed on their own.": "Compares the installer host of the installed version with the new one. Marked updates are not installed on their own.",
+  "e.g. Git.Git, Microsoft.PowerToys": "e.g. Git.Git, Microsoft.PowerToys"
 }

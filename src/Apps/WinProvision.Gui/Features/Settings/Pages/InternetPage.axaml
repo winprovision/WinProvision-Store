@@ -9,7 +9,7 @@
                   Title="{t:Translate Internet connection}">
   <s:SettingsSection Title="{t:Translate Proxy settings}">
     <s:ToggleCard Text="{t:Translate Connect to the Internet using a custom proxy}" Description="{t:Translate Applies to WinProvision and the tools it opens. Local network never goes through the proxy.}" IsChecked="{Binding ProxyEnabled}"/>
-    <s:TextCard Text="{t:Translate Proxy address}" Placeholder="http://proxy:8080 (também socks5://)" IsEnabled="{Binding ProxyEnabled}" Value="{Binding ProxyUrlText}"/>
+    <s:TextCard Text="{t:Translate Proxy address}" Placeholder="{t:Translate http://proxy:8080 (also socks5://)}" IsEnabled="{Binding ProxyEnabled}" Value="{Binding ProxyUrlText}"/>
   </s:SettingsSection>
   <s:SettingsSection>
     <s:ToggleCard Text="{t:Translate Authenticate to the proxy with username and password}" IsEnabled="{Binding ProxyEnabled}" IsChecked="{Binding ProxyAuthEnabled}"/>

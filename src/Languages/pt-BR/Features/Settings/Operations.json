@@ -18,5 +18,6 @@
   "Use the %VARIABLE% syntax in custom arguments and locations": "Usar a sintaxe %VARIÁVEL% nos argumentos e locais personalizados",
   "Ask whether shortcuts created on the desktop should be deleted": "Perguntar se devem ser excluídos os atalhos criados na área de trabalho",
   "Ask about shortcuts created in the Start Menu": "Perguntar sobre os atalhos criados no Menu Iniciar",
-  "Default folder for downloaded installers": "Pasta padrão dos instaladores baixados"
+  "Default folder for downloaded installers": "Pasta padrão dos instaladores baixados",
+  "By default, <VARIABLE> segments are expanded, as they do not exist in real paths. With Windows syntax, a folder name like %TEMP% may be expanded unintentionally.": "Por padrão são expandidos os trechos <VARIÁVEL>, que não existem em caminhos reais. Com a sintaxe do Windows, o nome de uma pasta como %TEMP% pode ser expandido sem querer."
 }

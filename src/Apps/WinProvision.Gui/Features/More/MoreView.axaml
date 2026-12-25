@@ -67,7 +67,7 @@
                         </Grid>
                     </Border>
                     <Panel>
-                        <WrapPanel x:Name="PageTiles" ItemWidth="176" automation:AutomationProperties.Name="Páginas"/>
+                        <WrapPanel x:Name="PageTiles" ItemWidth="176" automation:AutomationProperties.Name="{t:Translate Pages}"/>
                         <Canvas IsHitTestVisible="False">
                             <Border x:Name="PageDropIndicator" Width="3" CornerRadius="1.5" IsVisible="False"
                                     Background="{DynamicResource AccentFillColorDefaultBrush}"/>
@@ -78,7 +78,7 @@
 
             <TextBlock Classes="more-section" Text="{t:Translate Tools}"/>
             <WrapPanel x:Name="ToolTiles" ItemWidth="176" Margin="0,0,-8,0"
-                       automation:AutomationProperties.Name="Ferramentas"/>
+                       automation:AutomationProperties.Name="{t:Translate Tools}"/>
 
             <Border x:Name="MoreFooter" Margin="0,16,0,0" Padding="0,12,0,0"
                     BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,1,0,0">
@@ -90,7 +90,7 @@
                         <TextBlock x:Name="VersionText" VerticalAlignment="Center" TextWrapping="Wrap"/>
                     </StackPanel>
                     <Button Grid.Column="1" Click="CheckForUpdates_Click"
-                            automation:AutomationProperties.Name="Verificar atualizações do WinProvision Store">
+                            automation:AutomationProperties.Name="{t:Translate Check for WinProvision Store updates}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <controls:SvgIcon Path="icon:action.refresh"
                                               Width="16" Height="16" VerticalAlignment="Center"/>
@@ -98,7 +98,7 @@
                         </StackPanel>
                     </Button>
                     <Button Grid.Column="2" Click="Quit_Click"
-                            automation:AutomationProperties.Name="Sair do WinProvision Store">
+                            automation:AutomationProperties.Name="{t:Translate Quit WinProvision Store}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <controls:SvgIcon Path="icon:action.dismiss"
                                               Width="16" Height="16" VerticalAlignment="Center"/>
