@@ -7,7 +7,7 @@ namespace WinProvision.Platform.Tests;
 
 public sealed class LocalizationTests : IDisposable
 {
-    private static readonly string[] ExpectedLocales = ["en", "pt-BR"];
+    private static readonly string[] ExpectedLocales = ["en", "es", "pt-BR"];
     private static readonly Regex PlaceholderRegex = new(@"\{\d+\}", RegexOptions.Compiled);
     private static readonly JsonDocumentOptions JsonOptions = new()
     {
@@ -57,7 +57,12 @@ public sealed class LocalizationTests : IDisposable
     [Fact]
     public void ListsAvailableLocalesAlphabetically()
     {
-        Assert.Equal(ExpectedLocales, LanguageEngine.AvailableLocales(RealLanguagesRoot));
+        // Pastas próprias do teste: um idioma novo em src/Languages não exige mudar este arquivo.
+        WriteFile("pt-BR/Common.json", "{}");
+        WriteFile("es/Common.json", "{}");
+        WriteFile("en/Common.json", "{}");
+
+        Assert.Equal(ExpectedLocales, LanguageEngine.AvailableLocales(_temp));
     }
 
     [Fact]
