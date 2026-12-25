@@ -428,6 +428,32 @@ public sealed class CliRunnerTests
     }
 
     [Fact]
+    public async Task UpgradeAllDoesNotSayNoUpdatesWhenAllQueriesFail()
+    {
+        var harness = Build(new FakeProvider("winget", []) { FailUpgradesQuery = true });
+
+        var code = await harness.Runner.RunAsync(["upgrade", "--all"]);
+
+        Assert.Equal(ExitCodes.Failure, code);
+        Assert.DoesNotContain("Nenhuma atualização disponível.", harness.Output.ToString());
+        Assert.Contains("incompleta", harness.Error.ToString());
+    }
+
+    [Fact]
+    public async Task UpgradeAllWarnsAboutIncompleteCheckWhenOneProviderFails()
+    {
+        var harness = Build(
+            new FakeProvider("winget", []) { Upgrades = [Upgradable("Git.Git", "1", "2")] },
+            new FakeProvider("choco", []) { FailUpgradesQuery = true });
+
+        var code = await harness.Runner.RunAsync(["upgrade", "--all"]);
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.Contains("incompleta", harness.Error.ToString());
+        Assert.Contains("  OK Git.Git", harness.Output.ToString());
+    }
+
+    [Fact]
     public async Task UpgradeAllAbortsCleanlyWhenCancelledMidway()
     {
         using var cts = new CancellationTokenSource();
@@ -668,6 +694,8 @@ public sealed class CliRunnerTests
 
         public string? FailingUpgrade { get; init; }
 
+        public bool FailUpgradesQuery { get; init; }
+
         public Action<IProgress<OperationProgress>?>? OnInstall { get; init; }
 
         public Action<string>? OnUpgrade { get; init; }
@@ -717,7 +745,9 @@ public sealed class CliRunnerTests
         public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetUpgradesAsync(bool includeUnknown = false, CancellationToken cancellationToken = default)
         {
             LastIncludeUnknown = includeUnknown;
-            return Task.FromResult(OperationResults.Ok(Upgrades));
+            return Task.FromResult(FailUpgradesQuery
+                ? OperationResults.Fail<IReadOnlyList<InstalledPackage>>(OperationErrorCode.NetworkUnavailable, "sem rede")
+                : OperationResults.Ok(Upgrades));
         }
 
         public Task<OperationResult> InstallAsync(InstallRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)

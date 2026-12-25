@@ -276,9 +276,19 @@ internal sealed class PackageCommands(CliContext context)
         {
             var blocked = upgrades.Items.Count - eligible.Count;
             if (eligible.Count > 0)
+            {
                 context.Writer.Title($"Atualizando {CliMessages.Count(eligible.Count, "pacote", "pacotes")}");
-            else
+                if (queryFailures > 0)
+                    context.Writer.Warning("A verificação de atualizações ficou incompleta; nem todos os gerenciadores responderam.");
+            }
+            else if (queryFailures == 0)
+            {
                 context.Writer.Summary("Nenhuma atualização disponível.");
+            }
+            else
+            {
+                context.Writer.Warning("A verificação de atualizações ficou incompleta; não foi possível consultar todos os gerenciadores.");
+            }
 
             if (blocked > 0)
                 context.Writer.Warning($"{CliMessages.Count(blocked, "atualização retida", "atualizações retidas")} por repetir sem avanço de versão.");
