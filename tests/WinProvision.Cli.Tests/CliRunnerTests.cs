@@ -423,6 +423,35 @@ public sealed class CliRunnerTests
     }
 
     [Theory]
+    [InlineData("all")]
+    [InlineData("winget")]
+    public async Task UpgradeAllHoldsBackStuckUpgradesWithAnySource(string source)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"wp-stuck-{Guid.NewGuid():N}.json");
+        try
+        {
+            var harness = Build(new FakeProvider("winget", [])
+            {
+                Upgrades = [Upgradable("Git.Git", "1", "2"), Upgradable("7zip.7zip", "3", "4")],
+            });
+            var stuck = new StuckUpgradeStore(path, threshold: 1);
+            stuck.RecordUpgradeSuccess(new PackageIdentity("winget", "Git.Git"), "1", "2");
+            harness.Packages.StuckUpgrades = stuck;
+
+            await harness.Runner.RunAsync(["upgrade", "--all", "--source", source]);
+
+            var output = harness.Output.ToString();
+            Assert.Contains("1 pacote elegível · 1 bloqueado por política", output);
+            Assert.Contains("[1/1] 7zip.7zip", output);
+            Assert.DoesNotContain("Git.Git", output);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Theory]
     [InlineData("install", "1 instalado")]
     [InlineData("upgrade", "1 atualizado")]
     [InlineData("uninstall", "1 desinstalado")]
@@ -459,10 +488,10 @@ public sealed class CliRunnerTests
 
         var output = new StringWriter();
         var error = new StringWriter();
-        return new Harness(new CliRunner(services, output, error), output, error);
+        return new Harness(new CliRunner(services, output, error), output, error, orchestrator);
     }
 
-    private sealed record Harness(CliRunner Runner, StringWriter Output, StringWriter Error);
+    private sealed record Harness(CliRunner Runner, StringWriter Output, StringWriter Error, MultiProviderOrchestrator Packages);
 
     private sealed class NoDownloads : WinProvision.Contracts.Download.IDownloadService
     {

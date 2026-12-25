@@ -233,8 +233,8 @@ internal sealed class PackageCommands(CliContext context)
             (provider, token) => provider.GetUpgradesAsync(includeUnknown, token),
             ct);
 
-        // Com --source, o provedor é consultado direto e nada é retido; só a consulta a todos aplica a supressão.
-        var stuck = ProviderIdFor(cli.Value("source")) is null ? services.Packages.StuckUpgrades : null;
+        // Filtra aqui, e não no orquestrador, para contar os retidos e valer também com --source.
+        var stuck = services.Packages.StuckUpgrades;
         var eligible = upgrades.Items
             .Where(package => stuck is null
                 || !stuck.IsSuppressed(package.Identity, package.InstalledVersion, package.AvailableVersion))

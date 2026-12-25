@@ -51,7 +51,7 @@ Resumo: 2 atualizados, 0 falhas · Exit code: 0
 ```
 
 - O resultado é `[OK]`, `[FALHA]`, `[REINICIAR]` ou `[CANCELADO]`; o motivo de cada falha vai para o `stderr`.
-- "Bloqueados por política" são as atualizações retidas por repetirem sem avançar a versão (só na consulta a todos os provedores).
+- "Bloqueados por política" são as atualizações retidas por repetirem sem avançar a versão; `upgrade --all` não as instala, com ou sem `--source`.
 - As mensagens intermediárias de progresso desses três comandos não são exibidas.
 - Versões aparecem quando conhecidas: `upgrade --all` mostra atual e nova; `install --version` mostra a pedida.
 
