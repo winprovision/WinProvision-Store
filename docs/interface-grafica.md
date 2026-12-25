@@ -2,7 +2,7 @@
 
 O **`WinProvision.Gui.exe`** é a interface desktop do **WinProvision Store** (versão `2.0.0`), construída com **Avalonia 12.2.1** e tema **Fluent**, com suporte nativo ao efeito **Mica** no Windows 11, temas **claro**, **escuro** e **automático** (seguindo o sistema), e localização em **Português do Brasil (`pt-BR`)** e **Inglês (`en`)**.
 
-> Para o uso por linha de comando, consulte [uso/cli/referencia-cli.md](uso/cli/referencia-cli.md). Para provisionamento e geração de `autounattend.xml`, consulte [uso/provisionamento/perfis-de-provisionamento.md](uso/provisionamento/perfis-de-provisionamento.md) e [uso/provisionamento/instalacao-automatizada-windows.md](uso/provisionamento/instalacao-automatizada-windows.md). Para implantação do Office, consulte [uso/provisionamento/microsoft-office.md](uso/provisionamento/microsoft-office.md). Para fontes próprias e pacotes offline, consulte [uso/pacotes/gerenciadores-e-fontes.md](uso/pacotes/gerenciadores-e-fontes.md) e [uso/pacotes/pacotes-offline.md](uso/pacotes/pacotes-offline.md). Para backup, agendador, LAN e extensões, consulte [plataforma-e-extensoes.md](plataforma-e-extensoes.md).
+> Para o uso por linha de comando, consulte [uso/cli/referencia-cli.md](uso/cli/referencia-cli.md). Para provisionamento e geração de `autounattend.xml`, consulte [uso/provisionamento/perfis-de-provisionamento.md](uso/provisionamento/perfis-de-provisionamento.md) e [uso/provisionamento/instalacao-automatizada-windows.md](uso/provisionamento/instalacao-automatizada-windows.md). Para implantação do Office, consulte [uso/provisionamento/microsoft-office.md](uso/provisionamento/microsoft-office.md). Para fontes próprias e pacotes offline, consulte [uso/pacotes/gerenciadores-e-fontes.md](uso/pacotes/gerenciadores-e-fontes.md) e [uso/pacotes/pacotes-offline.md](uso/pacotes/pacotes-offline.md). Para backup, agendador, LAN e extensões, consulte [uso/README.md](uso/README.md).
 
 ---
 
@@ -81,15 +81,7 @@ Acessível pela barra lateral ou pelo menu **Mais**, organizado em 12 seções:
 
 ## Extensões opcionais (7)
 
-Ativáveis individualmente em **Configurações → Extensões**. Cada extensão habilitada aparece no menu **Mais** e pode ser fixada na barra lateral com o botão direito:
-
-1. **Windows Update**: pesquisa e instalação de atualizações do sistema oferecidas pela Microsoft.
-2. **Drivers**: pesquisa e instalação de atualizações de drivers disponíveis via Windows Update.
-3. **Agent Skills**: descoberta e gerenciamento de habilidades e plugins para agentes de codificação.
-4. **Repositórios Git**: manutenção de clones Git locais, atualização e limpeza de *worktrees* e branches residuais.
-5. **Provisionamento**: geração guiada de `autounattend.xml` e aplicação de perfis declarativos de configuração e pacotes (veja [perfis-de-provisionamento.md](uso/provisionamento/perfis-de-provisionamento.md) e [instalacao-automatizada-windows.md](uso/provisionamento/instalacao-automatizada-windows.md)).
-6. **LAN**: descoberta de pares e envio/recebimento de instaladores na rede local via protocolo LocalSend v2 (veja [plataforma-e-extensoes.md](plataforma-e-extensoes.md)).
-7. **Office**: instalação configurável, download offline, geração de `configuration.xml` e remoção completa do Microsoft Office via ODT (veja [microsoft-office.md](uso/provisionamento/microsoft-office.md)).
+Ativáveis individualmente em **Configurações → Extensões** e documentadas em [uso/README.md](uso/README.md): Windows Update, Drivers, Agent Skills, Repositórios Git, Provisionamento, LAN e Office.
 
 ---
 

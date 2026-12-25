@@ -178,7 +178,7 @@ Mudou comportamento, comando, opção, estrutura ou dependência? A documentaç�
 | Interface | [docs/interface-grafica.md](docs/interface-grafica.md) |
 | Provisionamento e unattend | [docs/uso/provisionamento/perfis-de-provisionamento.md](docs/uso/provisionamento/perfis-de-provisionamento.md), [docs/uso/provisionamento/instalacao-automatizada-windows.md](docs/uso/provisionamento/instalacao-automatizada-windows.md), [docs/desenvolvimento/provisionamento/perfis-e-fases.md](docs/desenvolvimento/provisionamento/perfis-e-fases.md) e [docs/desenvolvimento/provisionamento/unattend-e-midia.md](docs/desenvolvimento/provisionamento/unattend-e-midia.md) |
 | Office | [docs/uso/provisionamento/microsoft-office.md](docs/uso/provisionamento/microsoft-office.md) e [docs/desenvolvimento/office/odt-e-remocao.md](docs/desenvolvimento/office/odt-e-remocao.md) |
-| Plataforma e extensões | [docs/plataforma-e-extensoes.md](docs/plataforma-e-extensoes.md) |
+| Plataforma e extensões | [docs/desenvolvimento/plataforma/](docs/desenvolvimento/plataforma/), [docs/desenvolvimento/extensoes/](docs/desenvolvimento/extensoes/), [docs/uso/manutencao/](docs/uso/manutencao/) e [docs/uso/extensoes/](docs/uso/extensoes/) |
 | Installer Packages e offline | [docs/uso/pacotes/gerenciadores-e-fontes.md](docs/uso/pacotes/gerenciadores-e-fontes.md), [docs/uso/pacotes/pacotes-offline.md](docs/uso/pacotes/pacotes-offline.md), [docs/desenvolvimento/pacotes/installer-packages.md](docs/desenvolvimento/pacotes/installer-packages.md) e [docs/desenvolvimento/pacotes/pacotes-offline.md](docs/desenvolvimento/pacotes/pacotes-offline.md) |
 | Build e release | [docs/desenvolvimento/compilacao-e-distribuicao.md](docs/desenvolvimento/compilacao-e-distribuicao.md) |
 

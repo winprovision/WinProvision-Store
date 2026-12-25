@@ -42,4 +42,12 @@ Para regras de contribuição e validação antes de abrir pull request, consult
 | --- | --- |
 | [office/odt-e-remocao.md](office/odt-e-remocao.md) | `Provisioning.Office`: `OdtProvisioner`, `OfficeConfigurationBuilder` (anti-XXE), `OfficeInventory` e remoção em 2 camadas (`GetHelpCmd`). |
 
+## Extensões
+
+| Documento | Conteúdo |
+| --- | --- |
+| [extensoes/distribuicao-lan.md](extensoes/distribuicao-lan.md) | `Platform.LanDistribution` (LocalSend v2, multicast, PIN, *path traversal*, `ILanPeerCache`). |
+| [extensoes/git-e-agent-skills.md](extensoes/git-e-agent-skills.md) | `Extensions.GitRepositories` (`GitBranchCleanup`) e `Extensions.AgentSkills` (junções, presets, plugins). |
+| [extensoes/windows-update-e-drivers.md](extensoes/windows-update-e-drivers.md) | `Extensions.WindowsUpdate` e `Extensions.Drivers` (WUA, PnP, `oem*.inf` e `DiRollbackDriver`). |
+
 Para o índice geral da documentação (incluindo guias de uso), volte para [docs/README.md](../README.md).

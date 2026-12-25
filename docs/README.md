@@ -39,6 +39,11 @@
 | [uso/manutencao/manutencao-agendada.md](uso/manutencao/manutencao-agendada.md) | Agendar tarefas automáticas pelo Agendador de Tarefas do Windows. |
 | [uso/manutencao/backup-e-sincronizacao.md](uso/manutencao/backup-e-sincronizacao.md) | Backup local, Gists secretos e nuvem privada. |
 | [uso/manutencao/historico-logs-e-diagnostico.md](uso/manutencao/historico-logs-e-diagnostico.md) | Histórico, logs, diagnóstico `.zip`, `doctor`, `error` e `app`. |
+| [uso/manutencao/rede-local-lan.md](uso/manutencao/rede-local-lan.md) | Enviar, receber e compartilhar instaladores na rede local (LAN). |
+| [uso/extensoes/windows-update.md](uso/extensoes/windows-update.md) | Buscar e instalar atualizações do Windows sob demanda. |
+| [uso/extensoes/drivers.md](uso/extensoes/drivers.md) | Atualizar e reverter drivers. |
+| [uso/extensoes/repositorios-git.md](uso/extensoes/repositorios-git.md) | Clonar, atualizar, commitar e limpar branches em repositórios Git. |
+| [uso/extensoes/agent-skills.md](uso/extensoes/agent-skills.md) | Gerenciar skills, fontes, presets, projetos e plugins de agentes. |
 | [uso/provisionamento/perfis-de-provisionamento.md](uso/provisionamento/perfis-de-provisionamento.md) | Assistente em 7 etapas, aplicar/simular perfis e receitas por fase. |
 | [uso/provisionamento/instalacao-automatizada-windows.md](uso/provisionamento/instalacao-automatizada-windows.md) | Gerar `autounattend.xml`, presets, pendrive *zero-touch* e `unattend.iso`. |
 | [uso/provisionamento/microsoft-office.md](uso/provisionamento/microsoft-office.md) | Instalar, baixar offline, exportar XML e remover o Microsoft Office (ODT). |
@@ -46,7 +51,9 @@
 | [desenvolvimento/plataforma/agendador-e-autoatualizacao.md](desenvolvimento/plataforma/agendador-e-autoatualizacao.md) | `Platform.Scheduler` (zero-daemon) e `Platform.AutoUpdate` (ETag, SHA-256, ociosidade). |
 | [desenvolvimento/plataforma/nuvem-e-github.md](desenvolvimento/plataforma/nuvem-e-github.md) | `Platform.GitHubAuth`, `Platform.CloudBackup` (3 Gists) e `Platform.CloudSync` (`winprovision-data`). |
 | [desenvolvimento/plataforma/icones-e-interface.md](desenvolvimento/plataforma/icones-e-interface.md) | `Platform.Icons`, `CanvasAssetCache`, `ManagerHealth` e `Leftovers`. |
-| [plataforma-e-extensoes.md](plataforma-e-extensoes.md) | Distribuição LAN (LocalSend v2), Repositórios Git, Agent Skills, Windows Update e Drivers. |
+| [desenvolvimento/extensoes/distribuicao-lan.md](desenvolvimento/extensoes/distribuicao-lan.md) | `Platform.LanDistribution`: LocalSend v2, multicast, rotas, PIN, *path traversal* e cache LAN. |
+| [desenvolvimento/extensoes/git-e-agent-skills.md](desenvolvimento/extensoes/git-e-agent-skills.md) | `Extensions.GitRepositories` e `Extensions.AgentSkills` (junções, presets, plugins). |
+| [desenvolvimento/extensoes/windows-update-e-drivers.md](desenvolvimento/extensoes/windows-update-e-drivers.md) | `Extensions.WindowsUpdate` e `Extensions.Drivers` (WUA, PnP e rollback). |
 | [desenvolvimento/compilacao-e-distribuicao.md](desenvolvimento/compilacao-e-distribuicao.md) | Pré-requisitos, build, testes, auditoria do repositório, publicação NativeAOT, instalador MSI (WiX 5), Windows Sandbox e fluxos de release/WinGet. |
 
 ## Documentos do Repositório e Referências Auxiliares

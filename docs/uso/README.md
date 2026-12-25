@@ -20,6 +20,7 @@ Documentação voltada a quem usa o **WinProvision Store** pela interface gráfi
 | [manutencao/manutencao-agendada.md](manutencao/manutencao-agendada.md) | Agendar verificações, atualizações, backups e limpeza sem processo residente. |
 | [manutencao/backup-e-sincronizacao.md](manutencao/backup-e-sincronizacao.md) | Backup local, Gists secretos e sincronização na nuvem privada. |
 | [manutencao/historico-logs-e-diagnostico.md](manutencao/historico-logs-e-diagnostico.md) | Ver histórico, consultar logs, exportar diagnóstico e usar `doctor`/`error`/`app`. |
+| [manutencao/rede-local-lan.md](manutencao/rede-local-lan.md) | Enviar, receber e compartilhar arquivos entre computadores na rede local. |
 
 ## Provisionamento
 
@@ -28,6 +29,15 @@ Documentação voltada a quem usa o **WinProvision Store** pela interface gráfi
 | [provisionamento/perfis-de-provisionamento.md](provisionamento/perfis-de-provisionamento.md) | Assistente em 7 etapas, aplicar e simular perfis e receitas por fase. |
 | [provisionamento/instalacao-automatizada-windows.md](provisionamento/instalacao-automatizada-windows.md) | Gerar `autounattend.xml`, presets, pasta *zero-touch* e ISO. |
 | [provisionamento/microsoft-office.md](provisionamento/microsoft-office.md) | Configurar, baixar offline, instalar e remover o Microsoft Office (ODT). |
+
+## Extensões
+
+| Guia | Descrição |
+| --- | --- |
+| [extensoes/windows-update.md](extensoes/windows-update.md) | Buscar e instalar atualizações do Windows sob demanda *(somente interface)*. |
+| [extensoes/drivers.md](extensoes/drivers.md) | Atualizar e reverter drivers *(somente interface)*. |
+| [extensoes/repositorios-git.md](extensoes/repositorios-git.md) | Acompanhar, clonar, atualizar, commitar e limpar branches *(somente interface)*. |
+| [extensoes/agent-skills.md](extensoes/agent-skills.md) | Gerenciar skills, presets, projetos e plugins de agentes *(somente interface)*. |
 
 ## Linha de comando
 
