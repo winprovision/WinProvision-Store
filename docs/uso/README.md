@@ -13,6 +13,14 @@ Documentação voltada a quem usa o **WinProvision Store** pela interface gráfi
 | [pacotes/gerenciadores-e-fontes.md](pacotes/gerenciadores-e-fontes.md) | Gerenciar motores, integridade, fontes e instaladores próprios. |
 | [pacotes/pacotes-offline.md](pacotes/pacotes-offline.md) | Exportar e instalar programas sem internet usando arquivos `.zip`. |
 
+## Manutenção
+
+| Guia | Descrição |
+| --- | --- |
+| [manutencao/manutencao-agendada.md](manutencao/manutencao-agendada.md) | Agendar verificações, atualizações, backups e limpeza sem processo residente. |
+| [manutencao/backup-e-sincronizacao.md](manutencao/backup-e-sincronizacao.md) | Backup local, Gists secretos e sincronização na nuvem privada. |
+| [manutencao/historico-logs-e-diagnostico.md](manutencao/historico-logs-e-diagnostico.md) | Ver histórico, consultar logs, exportar diagnóstico e usar `doctor`/`error`/`app`. |
+
 ## Provisionamento
 
 | Guia | Descrição |

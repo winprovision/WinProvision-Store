@@ -1,0 +1,31 @@
+# Ícones, saúde dos gerenciadores, sobras e ativos de interface
+
+Este guia cobre `Platform.Icons`, `CanvasAssetCache`, `Platform.ManagerHealth` e `Platform.Leftovers`.
+
+## Catálogo e cache de ícones (`Platform.Icons`)
+
+- **Ícones semânticos**: todos os controles da interface referenciam ícones vetoriais padronizados (Microsoft Fluent UI System Icons, MIT) via manifestos e recursos embutidos em `src/Platform/Platform.Icons/Assets/Icons/` (`icon-manifest.json`).
+- **Cache limitado de ícones (`BoundedIconCache`)**: os ícones de pacotes baixados (WinGet / Microsoft Store) são armazenados em disco com nomes derivados do **SHA-256** da chave, gravação atômica por arquivo `.part-*`, limite padrão de **2 MB por entrada** e teto total de **50 MB** com remoção automática **LRU** (menos usados recentemente). A limpeza manual fica em **Configurações → Interface → Cache de ícones**.
+- **Coleta local e base remota**: `LocalIconCollector` coleta ícones localmente (periodicidade de 7 dias) e `PackageMediaDatabase` lê o esquema de base de ícones e capturas sem embutir base externa.
+
+## Pré-visualização da barra de tarefas (`CanvasAssetCache`)
+
+Na extensão de **Provisionamento**, o controle `DesktopPreviewCanvas` baixa os PNGs da barra de tarefas sob demanda do R2 (`https://cdn.winprovisionstore.com.br/v3/windows/barra-de-tarefas/`) via `CanvasAssetCache`:
+
+- Nada é distribuído com o aplicativo.
+- Os arquivos validam assinatura PNG, ficam em cache em disco e em memória e falhas devolvem `null` para nova tentativa futura.
+- Os ícones só aparecem quando todos os do tema atual (`dark`/`light`) foram carregados, mantendo **fallback vetorial offline** quando não há conexão com a internet.
+
+## Saúde dos gerenciadores (`Platform.ManagerHealth`)
+
+Avalia e persiste a saúde operacional dos gerenciadores de pacotes em `managers.json` (`Healthy`, `Failing`, `Malfunctioning`, `Disabled`, `NotFound`), alimentando o comando `health` na CLI e o painel **Integridade dos gerenciadores** na GUI.
+
+## Limpeza de sobras (`Platform.Leftovers`)
+
+Varredura e remoção opcional de resíduos deixados por programas desinstalados (pastas de instalação, dados em `AppData`/`ProgramData`, atalhos, serviços e tarefas agendadas), com regras declarativas e confirmação explícita. Antes de excluir qualquer item, cria backup em `%LOCALAPPDATA%\WinProvision\Backup\Leftovers` e envia arquivos/pastas para a **Lixeira do Windows**.
+
+## Referências
+
+- [Desempenho e recursos](../desempenho-e-recursos.md)
+- [Motores e Tools](../pacotes/motores-e-tools.md)
+- [Guia de uso — Pacotes instalados e sobras](../../uso/pacotes/instalados-e-sobras.md)

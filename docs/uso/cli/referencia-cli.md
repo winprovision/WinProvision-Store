@@ -192,7 +192,7 @@ winprovision self-update --check --json
 
 ## Backup
 
-Suporte a backup local e em até **3 Gists secretos** no GitHub. A sessão OAuth do GitHub é armazenada localmente com proteção **Windows DPAPI**. Consulte [plataforma-e-extensoes.md](../../plataforma-e-extensoes.md) para detalhes do fluxo de conta e retenção.
+Suporte a backup local e em até **3 Gists secretos** no GitHub. A sessão OAuth do GitHub é armazenada localmente com proteção **Windows DPAPI**. Consulte [backup-e-sincronizacao.md](../manutencao/backup-e-sincronizacao.md) para detalhes do fluxo de conta e retenção.
 
 ```text
 winprovision backup local push|list|status [--json]

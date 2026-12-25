@@ -63,3 +63,4 @@ Para todas as opções, consulte a [Referência da CLI](../cli/referencia-cli.md
 
 - [Pacotes offline](pacotes-offline.md)
 - [Descobrir e instalar pacotes](descobrir-e-instalar.md)
+- [Histórico, logs e diagnóstico](../manutencao/historico-logs-e-diagnostico.md)

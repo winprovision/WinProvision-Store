@@ -54,10 +54,7 @@ Autenticação integrada ao GitHub para recursos de nuvem.
 Hub de navegação complementar, histórico, diagnóstico e informações do produto.
 
 - **Atalhos para páginas ocultas da barra lateral** e extensões habilitadas, com suporte a reordenação por arrastar e soltar.
-- **Histórico de operações**: dividido em abas separadas para **Pacotes** e **Provisionamento**, permitindo inspecionar status, versão, fonte, data e log completo de cada execução.
-- **Logs**: visualização estruturada por fonte e nível, além de **exportação em arquivo `.zip`**.
-- **Verificação de atualização** do próprio **WinProvision Store** e botão **Sair**.
-- Janela **Sobre**: organizada em abas (**Sobre**, **Notas de versão** com cache local e **Licenças de terceiros**), contendo versão instalada, links oficiais (`https://winprovisionstore.com.br` e `https://github.com/winprovision/WinProvision-Store`) e aviso de licenciamento MIT.
+- **Histórico de operações, Logs e Sobre**: veja [Histórico, logs e diagnóstico](uso/manutencao/historico-logs-e-diagnostico.md).
 
 ---
 
@@ -96,8 +93,6 @@ Ativáveis individualmente em **Configurações → Extensões**. Cada extensão
 
 ---
 
-## Catálogo de ícones e pré-visualização da barra de tarefas
+## Ícones e ativos de interface
 
-- **Ícones semânticos (`Platform.Icons`)**: todos os controles da interface referenciam ícones vetoriais padronizados (Microsoft Fluent UI System Icons, MIT) via manifestos e recursos embutidos em `Assets/Icons/`.
-- **Cache limitado de ícones (`BoundedIconCache`)**: os ícones de pacotes baixados (WinGet / Microsoft Store) são armazenados em disco com nomes derivados do **SHA-256** da chave, gravação atômica por arquivo `.part-*`, limite padrão de **2 MB por entrada** e teto total de **50 MB** com remoção automática **LRU** (menos usados recentemente). A limpeza manual fica em **Configurações → Interface → Cache de ícones**.
-- **Pré-visualização da barra de tarefas**: na extensão de **Provisionamento**, a pré-visualização interativa da barra de tarefas carrega ativos sob demanda com cache local em disco e mantém **fallback vetorial offline** quando não há conexão com a internet.
+Os detalhes de `Platform.Icons`, `BoundedIconCache` e `CanvasAssetCache` estão em [docs/desenvolvimento/plataforma/icones-e-interface.md](desenvolvimento/plataforma/icones-e-interface.md).

@@ -20,6 +20,15 @@ Para regras de contribuição e validação antes de abrir pull request, consult
 | [pacotes/installer-packages.md](pacotes/installer-packages.md) | Feeds locais/UNC/HTTPS, `FeedIndexWriter`, manifesto lateral `.json` e política em 4 níveis. |
 | [pacotes/pacotes-offline.md](pacotes/pacotes-offline.md) | Estrutura interna do `.zip` offline, validação SHA-256, dependências e fases. |
 
+## Plataforma
+
+| Documento | Conteúdo |
+| --- | --- |
+| [plataforma/configuracoes-logs-e-notificacoes.md](plataforma/configuracoes-logs-e-notificacoes.md) | `Platform.Settings` (DPAPI), `Platform.Logs`, `Platform.Notifications`, `InstallOptions` e `Localization`. |
+| [plataforma/agendador-e-autoatualizacao.md](plataforma/agendador-e-autoatualizacao.md) | `Platform.Scheduler` (zero-daemon, `BackgroundEfficiencyGuard`) e `Platform.AutoUpdate`. |
+| [plataforma/nuvem-e-github.md](plataforma/nuvem-e-github.md) | `Platform.GitHubAuth`, `Platform.CloudBackup` (3 Gists/rollback) e `Platform.CloudSync` (`SyncPaths`). |
+| [plataforma/icones-e-interface.md](plataforma/icones-e-interface.md) | `Platform.Icons` (`BoundedIconCache`), `CanvasAssetCache`, `ManagerHealth` e `Leftovers`. |
+
 ## Provisionamento
 
 | Documento | Conteúdo |
