@@ -29,7 +29,8 @@ internal static class LeftoverErrors
         {
             _ when IsPathTooLong(code) => "O caminho passa do limite de 260 caracteres da Lixeira.",
             _ when IsAccessDenied(code) => "Acesso negado.",
-            _ when IsInUse(code) => "Arquivo em uso por outro programa.",
+            // O código não diz se quem está ocupado é o item ou a própria Lixeira.
+            _ when IsInUse(code) => "O item ou a Lixeira está em uso.",
             Interrupted => "O Windows interrompeu o envio para a Lixeira.",
             0x7C => "O Windows não aceitou o caminho.",
             (>= 0x71 and <= 0x88) or 0x402 or >= 0x10000 => "A Lixeira recusou o item.",

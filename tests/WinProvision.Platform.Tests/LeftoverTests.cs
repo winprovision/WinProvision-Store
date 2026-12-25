@@ -75,7 +75,7 @@ public sealed class LeftoverTests : IDisposable
         var result = await world.RemoveAsync(LeftoverKind.Folder);
 
         Assert.False(result.Removed);
-        Assert.Equal("Arquivo em uso por outro programa. (código 32) Em uso por: App.exe.", result.Error);
+        Assert.Equal("O item ou a Lixeira está em uso. (código 32) Em uso por: App.exe.", result.Error);
         Assert.Equal(5, world.System.Recycled.Count);
         Assert.Empty(world.Runner.Commands);
     }
