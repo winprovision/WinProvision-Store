@@ -3,8 +3,14 @@ using System.Text;
 namespace WinProvision.Platform.Leftovers;
 
 /// <summary>Inventário de sobras. Somente leitura (BLOCO-391).</summary>
-public sealed class LeftoverScanner(ILeftoverSystem system)
+public sealed class LeftoverScanner(ILeftoverSystem system, Func<TimeSpan, CancellationToken, Task>? delay = null)
 {
+    private static readonly TimeSpan UninstallerPollInterval = TimeSpan.FromSeconds(1);
+    private const int QuietPolls = 5;
+    private const int MaxPolls = 60;
+
+    private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
+
     private const long MaxShortcutBytes = 64 * 1024;
 
     /// <summary>Antes de desinstalar: depois, o registro já não diz onde o programa estava.</summary>
@@ -48,6 +54,42 @@ public sealed class LeftoverScanner(ILeftoverSystem system)
         }
 
         return new LeftoverSnapshot(name, location, items);
+    }
+
+    /// <summary>
+    /// O Inno Setup e o NSIS seguem em uma cópia temporária depois que o processo original termina: o que ainda vai ser
+    /// apagado pareceria sobra. Volta quando pastas e atalhos somem ou passam 5 segundos sem mudar; no máximo, 1 minuto.
+    /// </summary>
+    public async Task WaitForUninstallerAsync(LeftoverSnapshot snapshot, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var last = Remaining(snapshot);
+        for (int poll = 0, quiet = 0; last.Count > 0 && quiet < QuietPolls && poll < MaxPolls; poll++)
+        {
+            await _delay(UninstallerPollInterval, cancellationToken).ConfigureAwait(false);
+            var current = Remaining(snapshot);
+            quiet = current.SequenceEqual(last) ? quiet + 1 : 0;
+            last = current;
+        }
+    }
+
+    /// <summary>Pastas e atalhos que ainda existem, com a quantidade de arquivos da pasta do programa.</summary>
+    private static List<(string Target, int Entries)> Remaining(LeftoverSnapshot snapshot) =>
+        [.. snapshot.Items.Where(item => !item.NeedsAdministrator && !item.IsGone)
+            .Select(item => (item.Target, item is { Kind: LeftoverKind.Folder, Certain: true } ? CountEntries(item.Target) : 0))];
+
+    private static int CountEntries(string folder)
+    {
+        try
+        {
+            return Directory.EnumerateFileSystemEntries(folder, "*",
+                new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }).Count();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A pasta sumiu durante a contagem.
+            return -1;
+        }
     }
 
     /// <summary>Depois de desinstalar: o que da foto continua existindo.</summary>

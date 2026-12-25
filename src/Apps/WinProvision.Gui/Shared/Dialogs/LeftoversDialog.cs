@@ -1,6 +1,7 @@
 // Lista de sobras depois de desinstalar (BLOCO-393). Nada é apagado sem marcação e confirmação.
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Threading;
 using WinProvision.Platform.Leftovers;
 using WinProvision.Platform.Localization;
 
@@ -38,6 +39,25 @@ public static class LeftoversDialog
             ModalDialog.FocusWhenShown(keep);
             var remove = ModalDialog.Button(Localizer.T("Remove selected"),
                 () => close(boxes.Where(box => box.IsChecked == true).Select(box => (Leftover)box.Tag!).ToList()), accent: true);
+
+            // Um desinstalador mais lento que a espera ainda pode apagar itens com a lista aberta.
+            var watch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            watch.Tick += (_, _) => HideGone(boxes, () => close([]));
+            body.AttachedToVisualTree += (_, _) => watch.Start();
+            body.DetachedFromVisualTree += (_, _) => watch.Stop();
             return ModalDialog.Options(body, keep, remove);
         });
+
+    /// <summary>Tira da lista o que já não existe; sem nada para decidir, a janela fecha.</summary>
+    private static void HideGone(IReadOnlyList<CheckBox> boxes, Action closeEmpty)
+    {
+        foreach (var box in boxes.Where(box => box.IsVisible && ((Leftover)box.Tag!).IsGone))
+        {
+            box.IsChecked = false;
+            box.IsVisible = false;
+        }
+
+        if (boxes.All(box => !box.IsVisible))
+            closeEmpty();
+    }
 }

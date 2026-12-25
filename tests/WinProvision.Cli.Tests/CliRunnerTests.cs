@@ -490,6 +490,7 @@ public sealed class CliRunnerTests
             Assert.Equal(expected, code);
             Assert.Contains($"\"exitCode\":{expected}", harness.Output.ToString());
             Assert.Equal(mode == "remove" && !reboot, leftovers.Removing);
+            Assert.Equal(!reboot, leftovers.Waited);
             boot = boot.AddHours(1);
             Assert.Equal(pending, leftovers.Pending.Due().Count);
         }
@@ -505,12 +506,20 @@ public sealed class CliRunnerTests
 
         public bool Removing { get; private set; }
 
+        public bool Waited { get; private set; }
+
         public PendingLeftoverStore Pending => pending;
 
         public bool CanResume(PendingLeftover entry) => true;
 
         public Task<LeftoverSnapshot> CaptureAsync(string name, string? version, CancellationToken cancellationToken = default) =>
             Task.FromResult(new LeftoverSnapshot(name, Item.Target, [Item]));
+
+        public Task WaitForUninstallerAsync(LeftoverSnapshot snapshot, CancellationToken cancellationToken = default)
+        {
+            Waited = true;
+            return Task.CompletedTask;
+        }
 
         public Task<IReadOnlyList<Leftover>> ScanAsync(LeftoverSnapshot snapshot, CancellationToken cancellationToken = default) =>
             Task.FromResult(snapshot.Items);

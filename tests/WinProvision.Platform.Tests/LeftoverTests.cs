@@ -52,6 +52,63 @@ public sealed class LeftoverTests : IDisposable
     }
 
     [Fact]
+    public async Task WaitsWhileTheUninstallerIsStillDeleting()
+    {
+        var install = Directory.CreateDirectory(Path.Combine(_root, "pf", "App")).FullName;
+        for (var file = 0; file < 8; file++)
+            File.WriteAllText(Path.Combine(install, $"{file}.dll"), "x");
+        var polls = 0;
+        var scanner = new LeftoverScanner(new FakeSystem(_root, install), (_, _) =>
+        {
+            // Um arquivo por consulta e, no fim, a pasta.
+            if (polls < 8)
+                File.Delete(Path.Combine(install, $"{polls}.dll"));
+            else
+                Directory.Delete(install);
+            polls++;
+            return Task.CompletedTask;
+        });
+        var snapshot = await scanner.CaptureAsync("My App", "1.0");
+
+        await scanner.WaitForUninstallerAsync(snapshot);
+
+        Assert.Equal(9, polls);
+        Assert.Empty(await scanner.ScanAsync(snapshot));
+    }
+
+    // A lista aberta tira o que já sumiu; serviço e tarefa não têm caminho para conferir.
+    [Fact]
+    public void KnowsWhenAFolderOrShortcutIsGone()
+    {
+        Assert.False(new Leftover(LeftoverKind.Folder, _root, true, "").IsGone);
+        Assert.True(new Leftover(LeftoverKind.Folder, Path.Combine(_root, "nada"), true, "").IsGone);
+        Assert.True(new Leftover(LeftoverKind.Shortcut, Path.Combine(_root, "nada.lnk"), true, "").IsGone);
+        Assert.False(new Leftover(LeftoverKind.Service, "AppSvc", true, "").IsGone);
+    }
+
+    [Theory]
+    [InlineData(false, 5)] // nada muda: é sobra de verdade
+    [InlineData(true, 60)] // muda sem parar: a espera tem limite
+    public async Task StopsWaitingForARealLeftover(bool changing, int expected)
+    {
+        var install = Directory.CreateDirectory(Path.Combine(_root, "pf", "App")).FullName;
+        var polls = 0;
+        var scanner = new LeftoverScanner(new FakeSystem(_root, install), (_, _) =>
+        {
+            polls++;
+            if (changing)
+                File.WriteAllText(Path.Combine(install, $"{polls}.log"), "x");
+            return Task.CompletedTask;
+        });
+        var snapshot = await scanner.CaptureAsync("My App", "1.0");
+
+        await scanner.WaitForUninstallerAsync(snapshot);
+
+        Assert.Equal(expected, polls);
+        Assert.Single(await scanner.ScanAsync(snapshot));
+    }
+
+    [Fact]
     public async Task RetriesUntilTheFileIsReleased()
     {
         var world = new World(_root);

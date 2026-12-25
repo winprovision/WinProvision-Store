@@ -26,6 +26,8 @@ Varredura e remoção opcional de resíduos deixados por programas desinstalados
 
 A pasta de instalação vem do registro pela entrada única com o nome do pacote, inclusive quando o nome registrado termina com a versão (`ArpRegistryReader.FindUninstallId`).
 
+Depois da desinstalação, a procura espera o desinstalador que segue em uma cópia temporária (`WaitForUninstallerAsync`): volta quando pastas e atalhos somem ou passam 5 segundos sem mudar, com limite de 1 minuto. A espera não ocupa a interface, e a janela **Sobras** tira da lista o que sumir enquanto está aberta.
+
 Na remoção (`LeftoverRemover`):
 
 - **Idempotência:** item que já não existe conta como removido, inclusive serviço marcado para exclusão (1072).

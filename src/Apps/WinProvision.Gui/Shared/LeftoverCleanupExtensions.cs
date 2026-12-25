@@ -25,7 +25,8 @@ public static class LeftoverCleanupExtensions
         if (cleanup is null)
             return;
 
-        foreach (var outcome in outcomes)
-            await cleanup.CompleteAsync(pending.GetValueOrDefault(outcome.Package.RowKey), outcome.Result);
+        // Juntos: cada um espera o próprio desinstalador, e as listas aparecem uma por vez.
+        await Task.WhenAll(outcomes.Select(outcome =>
+            cleanup.CompleteAsync(pending.GetValueOrDefault(outcome.Package.RowKey), outcome.Result)));
     }
 }

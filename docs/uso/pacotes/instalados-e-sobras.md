@@ -28,6 +28,7 @@ Se o programa já tiver sido removido, a desinstalação termina com sucesso e i
 Depois que a desinstalação termina:
 
 - O aplicativo compara o estado anterior e posterior do computador em busca de **sobras** (pastas, atalhos, registros, serviços ou tarefas remanescentes).
+- Antes de listar, ele espera alguns segundos, porque muitos desinstaladores ainda apagam arquivos depois de terminar. Você pode continuar usando o aplicativo.
 - Se encontrar algo, abre a janela **Sobras** para você marcar o que deseja remover e clicar em **Remover selecionados** (ou clicar em **Manter tudo**).
 - **Fechar a janela** adia a decisão: o aplicativo pergunta de novo na próxima vez que abrir. O que não pôde ser removido também volta a ser oferecido. **Manter tudo** encerra a limpeza.
 - Se a desinstalação pedir **reinício**, as sobras só são oferecidas depois de reiniciar o Windows, quando ele já apagou o que faltava.
