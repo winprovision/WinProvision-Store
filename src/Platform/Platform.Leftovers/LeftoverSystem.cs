@@ -5,6 +5,7 @@ using System.Xml.Linq;
 using Microsoft.Win32;
 using WinProvision.Core.Process;
 using WinProvision.Core.Storage;
+using WinProvision.Core.WindowsApi;
 
 namespace WinProvision.Platform.Leftovers;
 
@@ -28,8 +29,23 @@ public interface ILeftoverSystem
     IReadOnlyList<(string Name, string Command)> Services();
     Task<IReadOnlyList<(string Name, string Command)>> TasksAsync(CancellationToken cancellationToken);
 
-    /// <summary>Envia arquivo ou pasta para a Lixeira.</summary>
-    bool Recycle(string path);
+    /// <summary>Envia arquivo ou pasta para a Lixeira. Zero quando saiu; senão, o código do Windows.</summary>
+    int Recycle(string path);
+
+    LeftoverServiceState ServiceState(string name);
+
+    /// <summary>Nomes dos programas que seguram o arquivo ou a pasta.</summary>
+    Task<IReadOnlyList<string>> LockersAsync(string path, CancellationToken cancellationToken);
+}
+
+public enum LeftoverServiceState
+{
+    /// <summary>O Windows não deixou consultar.</summary>
+    Unknown,
+    Missing,
+    Stopped,
+    /// <summary>Em execução ou ainda parando.</summary>
+    Running
 }
 
 public sealed partial class WindowsLeftoverSystem(IProcessRunner runner) : ILeftoverSystem
@@ -142,10 +158,12 @@ public sealed partial class WindowsLeftoverSystem(IProcessRunner runner) : ILeft
         return tasks;
     }
 
-    public bool Recycle(string path) => SendToRecycleBin(path);
+    public int Recycle(string path) => RecycleCode(path);
 
     /// <summary>Envia arquivo ou pasta para a Lixeira, sem perguntar.</summary>
-    public static bool SendToRecycleBin(string path)
+    public static bool SendToRecycleBin(string path) => RecycleCode(path) == 0;
+
+    internal static int RecycleCode(string path)
     {
         // A lista de origem termina com dois nulos.
         var from = Marshal.StringToHGlobalUni(path + "\0");
@@ -158,12 +176,52 @@ public sealed partial class WindowsLeftoverSystem(IProcessRunner runner) : ILeft
                 // FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI
                 Flags = 0x40 | 0x10 | 0x4 | 0x400
             };
-            return SHFileOperation(ref operation) == 0 && operation.Aborted == 0 && !Path.Exists(path);
+            var code = SHFileOperation(ref operation);
+            // A função pode devolver zero sem ter concluído.
+            return code == 0 && (operation.Aborted != 0 || Path.Exists(path)) ? LeftoverErrors.Interrupted : code;
         }
         finally
         {
             Marshal.FreeHGlobal(from);
         }
+    }
+
+    public LeftoverServiceState ServiceState(string name)
+    {
+        const uint connect = 0x1, queryStatus = 0x4, stopped = 1;
+        var manager = OpenSCManager(0, 0, connect);
+        if (manager == 0)
+            return LeftoverServiceState.Unknown;
+
+        try
+        {
+            var service = OpenService(manager, name, queryStatus);
+            if (service == 0)
+                return Marshal.GetLastPInvokeError() == LeftoverErrors.ServiceMissing
+                    ? LeftoverServiceState.Missing : LeftoverServiceState.Unknown;
+
+            try
+            {
+                return !QueryServiceStatus(service, out var status) ? LeftoverServiceState.Unknown
+                    : status.CurrentState == stopped ? LeftoverServiceState.Stopped : LeftoverServiceState.Running;
+            }
+            finally
+            {
+                CloseServiceHandle(service);
+            }
+        }
+        finally
+        {
+            CloseServiceHandle(manager);
+        }
+    }
+
+    public async Task<IReadOnlyList<string>> LockersAsync(string path, CancellationToken cancellationToken)
+    {
+        var processes = Directory.Exists(path)
+            ? await LockingProcessFinder.FindInFolderAsync(path, cancellationToken).ConfigureAwait(false)
+            : (await new RestartManagerLockDetector().DetectAsync([path], cancellationToken).ConfigureAwait(false)).Value ?? [];
+        return [.. processes.Select(process => process.DisplayName).Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
     internal static string SystemTool(string name) => Path.Combine(Folder(Environment.SpecialFolder.System), name);
@@ -183,4 +241,28 @@ public sealed partial class WindowsLeftoverSystem(IProcessRunner runner) : ILeft
 
     [DllImport("shell32.dll", EntryPoint = "SHFileOperationW")]
     private static extern int SHFileOperation(ref ShellFileOperation operation);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ServiceStatus
+    {
+        public uint ServiceType;
+        public uint CurrentState;
+        public uint ControlsAccepted;
+        public uint Win32ExitCode;
+        public uint ServiceSpecificExitCode;
+        public uint CheckPoint;
+        public uint WaitHint;
+    }
+
+    [DllImport("advapi32.dll", EntryPoint = "OpenSCManagerW", SetLastError = true)]
+    private static extern nint OpenSCManager(nint machine, nint database, uint access);
+
+    [DllImport("advapi32.dll", EntryPoint = "OpenServiceW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern nint OpenService(nint manager, string name, uint access);
+
+    [DllImport("advapi32.dll")]
+    private static extern bool QueryServiceStatus(nint service, out ServiceStatus status);
+
+    [DllImport("advapi32.dll")]
+    private static extern bool CloseServiceHandle(nint handle);
 }
