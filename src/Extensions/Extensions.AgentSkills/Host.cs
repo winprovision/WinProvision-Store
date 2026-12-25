@@ -31,9 +31,15 @@ internal static class SecureGHTokenManager
     public static string? GetToken() => Environment.GetEnvironmentVariable("GITHUB_TOKEN");
 }
 
+/// <summary>Ponto de integração para o aplicativo fornecer a função de tradução sem criar dependência de <c>Platform.Localization</c>.</summary>
+public static class AgentSkillsLocalization
+{
+    public static Func<string, string>? Translator { get; set; }
+}
+
 internal static partial class CoreTools
 {
-    public static string Translate(string text) => Translations.GetValueOrDefault(text, text);
+    public static string Translate(string text) => AgentSkillsLocalization.Translator?.Invoke(text) ?? text;
 
     public static string Translate(string text, params object?[] args) =>
         string.Format(CultureInfo.CurrentCulture, Translate(text), args);

@@ -84,5 +84,13 @@
   "Provided by the Codex app, which restores it if removed. You can still turn it on or off.": "Fornecido pelo aplicativo Codex, que o restaura se for removido. Ainda é possível ativá-lo ou desativá-lo.",
   "Unsupported Codex marketplace inventory. Update the Codex CLI and try again.": "Lista de marketplaces do Codex incompatível. Atualize a CLI do Codex e tente novamente.",
   "Open a marketplace or plugin confirmation form in the Copilot app. Manage the local installed inventory in GitHub Copilot.": "Abra um formulário de confirmação de marketplace ou plugin no aplicativo Copilot. Gerencie a lista de instalações locais em GitHub Copilot.",
-  "Applications": "Aplicativos"
+  "Applications": "Aplicativos",
+  "Cursor local imports managed by WinProvision Store. Add a GitHub marketplace to browse complete Cursor bundles. Requires Git. This is not a Cursor team marketplace; Enterprise must allow local plugin imports. Existing marketplace installs take precedence.": "Importações locais do Cursor gerenciadas pelo WinProvision Store. Adicione um marketplace do GitHub para explorar pacotes completos do Cursor. Requer Git. Este não é um marketplace de equipe do Cursor; o Enterprise precisa permitir importações locais de plugins. As instalações existentes de marketplaces têm prioridade.",
+  "Remove this source from WinProvision Store? Uninstall its managed Cursor plugins first. Cursor team marketplaces and other local plugins are not changed.": "Remover esta origem do WinProvision Store? Desinstale primeiro os plugins do Cursor gerenciados por ela. Os marketplaces de equipe do Cursor e outros plugins locais não serão alterados.",
+  "This Cursor plugin is not managed by WinProvision Store.": "Este plugin do Cursor não é gerenciado pelo WinProvision Store.",
+  "Enter a GitHub repository (owner/repo), a git repository URL, an HTTPS skills index, a Notion database, or an existing folder or .zip file of this computer.": "Informe um repositório do GitHub (dono/repositório), uma URL git, um índice HTTPS, um banco do Notion, ou uma pasta ou arquivo .zip existente neste computador.",
+  "Choose a project folder of this computer other than your user folder.": "Escolha uma pasta de projeto deste computador que não seja a sua pasta de usuário.",
+  "A preset needs a name and at least one skill with a source.": "Um preset precisa de um nome e de ao menos uma skill com fonte.",
+  "{0} is not an accepted source.": "{0} não é uma fonte aceita.",
+  "{0} is not a valid presets file.": "{0} não é um arquivo de presets válido."
 }
