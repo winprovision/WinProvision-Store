@@ -90,7 +90,7 @@ public static class CliHelp
           winprovision --version              Mostra a versão do winprovision
 
         Use 'winprovision <comando> --help' para ver opções e exemplos.
-        Fonte padrão de install/upgrade/uninstall sem --source: winget.
+        Sem --source, install e upgrade usam packages.defaultSource (padrão: winget); uninstall usa winget.
 
         """;
 
@@ -214,7 +214,7 @@ public static class CliHelp
 
         Códigos de saída: 0 sucesso · 3010 sucesso com reinicialização · 1 falha · 2 sintaxe/argumento · 4 perfil aplicado em parte · 5 permissão · 130 cancelado.
 
-        Fonte padrão de install/upgrade/uninstall sem --source: winget.
+        Sem --source, install e upgrade usam packages.defaultSource (padrão: winget); uninstall usa winget.
 
         """;
 }

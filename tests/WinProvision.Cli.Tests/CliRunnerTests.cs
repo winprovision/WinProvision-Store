@@ -3,6 +3,8 @@ using WinProvision.Cli.Runtime;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Providers;
+using WinProvision.Contracts.Settings;
+using WinProvision.Platform.Settings;
 using WinProvision.Core.Elevation;
 using WinProvision.Core.Tools;
 using WinProvision.Orchestration;
@@ -645,6 +647,34 @@ public sealed class CliRunnerTests
         }
     }
 
+    [Theory]
+    [InlineData(new[] { "install", "Git.Git", "--json" }, "choco", PackageScope.Machine)]
+    [InlineData(new[] { "install", "Git.Git", "--source", "winget", "--scope", "user", "--json" }, "winget", PackageScope.User)]
+    public async Task InstallUsesDefaultSourceAndScopeFromSettingsOnlyWhenNotInformed(string[] args, string source, PackageScope scope)
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"wp-settings-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new JsonSettingsStore(file);
+            var settings = new AppSettings();
+            await store.SaveAsync(settings with { Packages = settings.Packages with { DefaultSource = "choco", DefaultScope = "machine" } });
+            var winget = new FakeProvider("winget", []);
+            var choco = new FakeProvider("chocolatey", []);
+            var harness = BuildWithSettings(store, winget, choco);
+
+            var code = await harness.Runner.RunAsync(args);
+
+            Assert.Equal(ExitCodes.Success, code);
+            var used = source == "winget" ? winget : choco;
+            Assert.Equal(scope, used.LastInstall?.Scope);
+            Assert.Null((used == winget ? choco : winget).LastInstall);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
     private sealed class FakeLeftovers(PendingLeftoverStore pending, bool fails) : ILeftoverService
     {
         private static readonly Leftover Item = new(LeftoverKind.Folder, @"C:\PF\Git", true, "Pasta de instalação");
@@ -675,7 +705,14 @@ public sealed class CliRunnerTests
     private static Harness Build(ProvisioningOrchestrator? provisioning, params IPackageProvider[] providers) =>
         Build(provisioning, null, providers);
 
-    private static Harness Build(ProvisioningOrchestrator? provisioning, ILeftoverService? leftovers, params IPackageProvider[] providers)
+    private static Harness BuildWithSettings(ISettingsStore settings, params IPackageProvider[] providers) =>
+        Build(null, null, providers, settings);
+
+    private static Harness Build(ProvisioningOrchestrator? provisioning, ILeftoverService? leftovers, params IPackageProvider[] providers) =>
+        Build(provisioning, leftovers, providers, null);
+
+    private static Harness Build(ProvisioningOrchestrator? provisioning, ILeftoverService? leftovers, IPackageProvider[] providers,
+        ISettingsStore? settings)
     {
         var registry = new ProviderRegistry();
         foreach (var provider in providers)
@@ -693,7 +730,8 @@ public sealed class CliRunnerTests
             Tools: new ToolRegistry(toolsRoot, "win-x64"),
             LogDirectory: null,
             ExecutablePath: "winprovision.exe",
-            Leftovers: leftovers);
+            Leftovers: leftovers,
+            Settings: settings);
 
         var output = new StringWriter();
         var error = new StringWriter();

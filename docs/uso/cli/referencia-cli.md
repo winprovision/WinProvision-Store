@@ -12,7 +12,7 @@ Ela permite pesquisar, instalar, atualizar e desinstalar pacotes em múltiplos p
 
 - **Executável**: `winprovision.exe` (instalado em `%ProgramFiles%\WinProvision Store` e registrado automaticamente no `PATH` do sistema).
 - **Sintaxe de opções**: aceita tanto `--opcao valor` quanto `--opcao=valor`. Flags booleanas não recebem valor.
-- **Fonte padrão**: em `install`, `upgrade` e `uninstall`, quando `--source` é omitido, o provedor padrão é `winget`.
+- **Fonte padrão**: sem `--source`, `install` e `upgrade` usam a configuração `packages.defaultSource` (padrão: `winget`); `uninstall` usa `winget`. Sem `--scope`, `install` usa `packages.defaultScope` (padrão: `default`).
 - **Ajuda contextual**:
   - `winprovision --help` ou `-h`: exibe a ajuda geral.
   - `winprovision <comando> --help`: exibe apenas a ajuda do comando informado (também aceita `winprovision --help <comando>`).

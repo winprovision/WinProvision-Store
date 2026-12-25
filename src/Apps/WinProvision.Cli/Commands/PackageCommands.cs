@@ -5,6 +5,7 @@ using WinProvision.Cli.Parsing;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Providers;
+using WinProvision.Contracts.Settings;
 using WinProvision.Cli.Runtime;
 using static WinProvision.Cli.Commands.CliContext;
 using WinProvision.Orchestration;
@@ -197,11 +198,11 @@ internal sealed class PackageCommands(CliContext context)
     public async Task<int> InstallAsync(CliArguments cli, CancellationToken ct)
     {
         var id = cli.Positional(0)!;
-        var providerId = ProviderIdFor(cli.Value("source")) ?? ProviderIds.WinGet;
+        var providerId = ProviderIdFor(cli.Value("source")) ?? await DefaultProviderIdAsync(ct);
         var request = new InstallRequest(
             new PackageIdentity(providerId, id),
             cli.Value("version"),
-            ParseScope(cli.Value("scope")),
+            ParseScope(cli.Value("scope") ?? (await PackageSettingsAsync(ct))?.DefaultScope),
             Silent: !cli.Has("interactive"),
             CustomArguments: cli.Value("override"),
             Force: cli.Has("force"));
@@ -225,7 +226,7 @@ internal sealed class PackageCommands(CliContext context)
             return await UpgradeAllAsync(cli, ct);
 
         var id = cli.Positional(0)!;
-        var providerId = ProviderIdFor(cli.Value("source")) ?? ProviderIds.WinGet;
+        var providerId = ProviderIdFor(cli.Value("source")) ?? await DefaultProviderIdAsync(ct);
         var request = new InstallRequest(new PackageIdentity(providerId, id));
 
         if (cli.Has("json"))
@@ -507,6 +508,13 @@ internal sealed class PackageCommands(CliContext context)
         var package = installed.Items.FirstOrDefault(item => Same(item.Identity.PackageId, id));
         return package is null ? null : await services.Leftovers.CaptureAsync(package.Name, package.InstalledVersion, ct);
     }
+
+    /// <summary>Preferências de <c>config</c>; nulo quando não há armazenamento ou a leitura falha.</summary>
+    private async Task<PackageSettings?> PackageSettingsAsync(CancellationToken ct) =>
+        services.Settings is { } store ? (await store.LoadAsync(ct)).Value?.Packages : null;
+
+    private async Task<string> DefaultProviderIdAsync(CancellationToken ct) =>
+        ProviderIdFor((await PackageSettingsAsync(ct))?.DefaultSource) ?? ProviderIds.WinGet;
 
     private static int LimitOf(CliArguments cli) =>
         int.Parse(cli.Value("limit") ?? DefaultSearchLimit.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
