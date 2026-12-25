@@ -231,7 +231,8 @@ public static class GuiComposition
             CustomExecutable = () => managerPaths.GetCustomPath("pwsh"),
         };
         var powerShell7 = new Lazy<PowerShell7Orchestrator>(() => new PowerShell7Orchestrator(
-            new PowerShell7Bootstrap(pwshHost, environment, downloads, PowerShell7Package.Official),
+            new PowerShell7Bootstrap(pwshHost, environment, downloads, PowerShell7Package.Official, elevation,
+                () => Path.Combine(appDirectory, "winprovision.exe") is var worker && File.Exists(worker) ? worker : null),
             pwshHost,
             new PowerShell7Catalog(pwshHost, gallery),
             new PowerShell7Inventory(pwshHost, gallery),

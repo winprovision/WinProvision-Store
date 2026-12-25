@@ -8,7 +8,7 @@ A página **Gerenciadores de pacotes** concentra o status, o reparo e as fontes 
 2. Cada gerenciador tem um interruptor para **ativar ou desativar** e um indicador de estado (*Pronto*, *Falhou*, *Não encontrado* ou *Desativado*).
 3. Clique em um gerenciador para ver a versão, o caminho do executável (com **Copiar caminho**), usar **Ver registros do `<gerenciador>`** e **Instalar ou reparar o `<gerenciador>`**.
 
-Instalar o Chocolatey exige administrador: o Windows pede a confirmação do UAC durante o reparo.
+Instalar o Chocolatey ou o PowerShell 7 exige administrador: o Windows pede a confirmação do UAC durante o reparo.
 
 Nas preferências de cada gerenciador você pode ajustar:
 
