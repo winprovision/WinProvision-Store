@@ -18,7 +18,7 @@ Quando há alterações ainda não salvas, um ponto indicador aparece no ícone 
 
 ## Instalar uma coleção e segurança ao importar
 
-Você pode instalar a coleção inteira ou apenas os itens selecionados (inclusive como administrador, em modo interativo, ignorando verificação de hash ou baixando instaladores).
+Você pode instalar a coleção inteira ou apenas os itens selecionados (incluindo **Pular verificações de integridade** no menu do botão principal, **Pular verificação de hash** no menu de contexto, **Baixar instaladores selecionados** / **Baixar instalador**, e **Remover da lista** no menu de contexto).
 
 Antes de abrir uma coleção importada que contenha opções fora do padrão — como argumentos de linha de comando personalizados ou comandos antes/depois da instalação — o **WinProvision Store** exibe um **Relatório de segurança da coleção** detalhando o que foi encontrado e pede confirmação explícita nos casos de alto risco.
 

@@ -7,21 +7,21 @@ O **WinProvision Store** não mantém um serviço escondido rodando o tempo todo
 Abra **Configurações → Manutenção agendada** para ativar e personalizar as 5 tarefas exibidas na tela:
 
 - **Verificar atualizações de pacotes**
-- **Instalar atualizações disponíveis** (todas ou apenas os pacotes marcados nas opções de instalação)
+- **Instalar atualizações disponíveis** (**Todas as atualizações disponíveis** ou **Só os pacotes marcados para atualização automática**, botão **Gerenciar a lista**)
 - **Backup local de pacotes**
 - **Backup na nuvem** (em Gists secretos do GitHub)
 - **Limpar o cache**
 
 Para cada tarefa ativada você pode ajustar:
 
-- **Repetição:** ao abrir o app, após verificação, a cada intervalo em horas, diariamente ou em dias específicos da semana.
-- **Horário** e tolerância de atraso caso o computador esteja desligado na hora prevista.
-- **Última e próxima execução** e botão **Executar agora**.
+- **Repetição:** *Ao abrir o app*, *Após cada verificação*, *Em intervalo fixo* (**Verificar a cada**), *Todos os dias* ou *Nos dias selecionados* (**Dias**).
+- **Horário de início** e **Se o horário agendado for perdido** (*Executar assim que o computador puder*, *Pular até a próxima ocorrência* ou *Executar dentro de...*).
+- **Última execução** e **Próxima execução** (na linha **Executar esta tarefa agora**, botão **Executar agora**).
 
-A página também permite definir:
+A seção **Restrições das atualizações automáticas** também permite configurar:
 
-- **Restrições de energia e rede:** evitar atualizações automáticas em conexão limitada, na bateria ou em modo de economia de bateria.
-- **Fechamento automático:** encerrar o aplicativo após concluir atualizações automáticas ou quando não houver nada para instalar.
+- **Energia e rede:** *Não instalar atualizações automaticamente em conexão limitada*, *Não instalar atualizações automaticamente quando o dispositivo estiver na bateria* e *Não instalar atualizações automaticamente com a economia de bateria ligada*.
+- **Fechamento automático:** *Fechar o WinProvision Store quando as atualizações automáticas terminarem*, *Fechar o WinProvision Store quando não houver nada a instalar* e *Fechar mesmo com a janela do WinProvision Store aberta*.
 
 ## Pela linha de comando
 

@@ -9,27 +9,27 @@ A página **Atualizações de software** mostra quais programas instalados têm 
 
 Outras opções disponíveis no menu do botão principal e no menu de contexto:
 
-- **Atualizar como administrador**, **Atualização interativa** e **Ignorar verificações de integridade / hash** (disponíveis para gerenciadores que oferecem essas opções, como WinGet e Chocolatey).
-- **Baixar instaladores** (disponível para pacotes do WinGet).
-- **Desinstalar e depois atualizar:** remove a versão atual antes de instalar a nova.
-- **Desinstalar pacote(s):** remove o programa (com confirmação).
-- **Opções de atualização**, **Atualização manual** (abre no PowerShell), **Abrir local de instalação**, **Notas de versão** e **Detalhes do pacote**.
+- **Atualizar como administrador**, **Atualização interativa**, **Ignorar verificações de integridade** (menu do botão principal) e **Ignorar verificação de hash** (menu de contexto) — disponíveis para gerenciadores que oferecem essas opções, como WinGet e Chocolatey.
+- **Baixar instaladores selecionados** (menu do botão principal) / **Baixar instalador** (menu de contexto) — disponíveis para pacotes do WinGet.
+- **Desinstalar o pacote e depois atualizar:** remove a versão atual antes de instalar a nova.
+- **Desinstalar pacotes selecionados** (menu do botão principal) / **Desinstalar pacote** (menu de contexto): remove o programa (com confirmação).
+- **Opções de atualização**, **Atualização manual** (abre no PowerShell), **Abrir local de instalação**, **Notas de lançamento** e **Detalhes do pacote**.
 - **Exportar para CSV:** salva a lista visível em `atualizacoes.csv`.
 
 ## Controlar quais atualizações aparecem
 
 Você pode evitar que um programa ou uma versão específica seja oferecida o tempo todo:
 
-- **Ignorar seleção / Ignorar atualizações deste pacote:** oculta futuras atualizações desse item até você remover a regra.
+- **Ignorar pacotes selecionados** (barra de ferramentas) / **Ignorar atualizações para este pacote** (menu de contexto): oculta futuras atualizações desse item até você remover a regra.
 - **Pular esta versão:** ignora apenas a versão atual e volta a avisar quando sair uma mais nova.
 - **Pausar atualizações por:** adia o aviso por **1 dia**, **3 dias**, **1 semana**, **2 semanas**, **4 semanas**, **3 meses**, **6 meses** ou **1 ano**.
-- **Gerenciar atualizações ignoradas:** abre a lista de regras ativas para remover um item ou redefinir tudo.
+- **Gerenciar atualizações ignoradas:** abre a lista **Atualizações ignoradas** para usar **Remover** ou **Redefinir lista**.
 
-### Segurança de atualização
+### Segurança das atualizações
 
-- **Idade mínima:** em **Configurações → Atualização de pacotes** (ou por gerenciador em **Gerenciadores de pacotes**), é possível esperar um número mínimo de dias após o lançamento (`0` a `365`) antes de oferecer a atualização.
-- **Aviso de mudança de endereço do instalador (WinGet):** quando o servidor de onde o instalador será baixado muda em relação à versão instalada, o aplicativo alerta e evita aplicar automaticamente sem sua revisão.
-- **Atualizações presas:** se uma atualização repetir falhas sem avançar de versão, ela pode ser retida automaticamente para não ficar tentando em ciclo (configurável em **Gerenciadores → WinGet**).
+- **Idade mínima das atualizações:** em **Configurações → Preferências da atualização de pacotes** (ou por gerenciador em **Gerenciadores de pacotes**), é possível esperar um número mínimo de dias após o lançamento (**Idade mínima personalizada (dias)** de `0` a `365`) antes de oferecer a atualização.
+- **Avisar quando o endereço do instalador mudar (somente WinGet):** quando o servidor de onde o instalador será baixado muda em relação à versão instalada, o aplicativo alerta e evita aplicar automaticamente sem sua revisão.
+- **Atualizações presas:** se uma atualização repetir falhas sem avançar de versão, ela pode ser retida automaticamente para não ficar tentando em ciclo (em **Gerenciadores de pacotes → WinGet**, opção *Parar de oferecer uma atualização que nunca se aplica após este número de tentativas*).
 
 ## Pela linha de comando
 

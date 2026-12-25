@@ -348,7 +348,7 @@ winprovision error <código-hex-ou-decimal>
 
 - **`apply` (receita v1)**: exige `--phase` e aceita `--continue-on-error` (não aceita `--dry-run`).
 - **`apply` (perfil declarativo v2)**: sem `--phase`, aplica tema, papel de parede, ajustes do sistema e pacotes a partir de arquivo local, pasta, `gist:ID` ou URL do Gist. Aceita `--dry-run` (simulação sem alterações; não aceita `--continue-on-error`).
-- **`app status|updates|show`**: consulta o **WinProvision Store** aberto por meio de canal local (named pipe) restrito ao próprio usuário. Exige a API em segundo plano ativada em **Configurações → Experimentais** (ou `winprovision config set interface.backgroundApi true`, reabrindo o aplicativo).
+- **`app status|updates|show`**: consulta o **WinProvision Store** aberto por meio de canal local (named pipe) restrito ao próprio usuário. Exige a opção **Permitir que outros programas consultem o app aberto** ativada em **Configurações → Configurações experimentais e opções de desenvolvedor** (ou `winprovision config set interface.backgroundApi true`, reabrindo o aplicativo).
 - **`logs export <caminho.zip>`**: exporta os logs em arquivo `.zip` sem aceitar `--source`, `--level` ou `--lines`.
 - **`error`**: traduz códigos de erro hexadecimais ou decimais comuns de instaladores e motores (ex.: `0x80070005`, `1603`, `3010`).
 

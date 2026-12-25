@@ -12,17 +12,17 @@ A extensão **Repositórios Git** ajuda a acompanhar, clonar, atualizar, fazer c
 ### Ações principais
 
 - **Adicionar pasta:** localiza repositórios Git dentro de uma pasta do computador.
-- **Clonar:** abre a janela para clonar por **URL/SSH** ou escolhendo diretamente um repositório da sua **conta GitHub** (público ou privado), com escolha de pasta destino, opção de submódulos, abrir pasta ao concluir, progresso e cancelamento.
+- **Clonar repositório:** abre a janela para clonar por **URL / SSH** ou escolhendo diretamente um repositório na aba **GitHub** (*Repositórios da conta*, públicos ou privados), com escolha de **Pasta local:**, opção **Clonar submódulos:**, **Abrir pasta ao concluir:**, progresso e **Cancelar**.
 - **Filtros:** alterne entre **Todos**, **Alterados**, **Desatualizados** e **Limpeza**.
 - **Verificar agora:** busca novidades em todos os repositórios da lista.
-- **Atualizar todos os repositórios:** traz as alterações mais recentes nos que estiverem atrasados (somente avanço direto, sem criar conflitos ocultos).
+- **Atualizar todos:** traz as alterações mais recentes nos que estiverem atrasados (somente avanço direto, sem criar conflitos ocultos).
 - **Limpar branches:** mostra antes uma prévia das branches já mescladas e pastas auxiliares (*worktrees*) prontas para remoção, pedindo confirmação antes de excluir.
 
 ### Ações no repositório selecionado
 
 - **Fetch**, **Pull** e **Push** (com contagem de envios pendentes).
 - Marque os arquivos alterados (**Marcar todos**), escreva a mensagem e clique em **Commit** ou **Commit e Push**.
-- **Remover da lista:** retira o repositório do acompanhamento sem apagar os arquivos do disco.
+- **Tirar da lista:** retira o repositório do acompanhamento sem apagar os arquivos do disco.
 
 ## Veja também
 

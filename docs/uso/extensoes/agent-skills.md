@@ -14,12 +14,13 @@ A extensão **Agent Skills** centraliza habilidades (*skills*) e plugins reutili
 
 As 3 primeiras aparecem em abas principais e as demais pelo menu da própria tela:
 
-- **Skills instaladas:** filtre por agente, ligue ou desligue cada skill por agente direto no cartão, use **Adotar skill** para mover para a pasta compartilhada, abra a pasta, atualize ou remova (com confirmação).
-- **Descobrir:** procure skills nas suas fontes configuradas ou no catálogo público `skills.sh` (pode ser desligado), escolha os agentes de destino, leia a **prévia do Markdown** (com alertas se houver scripts/executáveis ou ferramentas solicitadas) e confirme antes de instalar.
-- **Fontes:** adicione fontes por endereço/URL, pasta local ou arquivo `.zip`, e remova quando não precisar mais.
-- **Plugins e Marketplaces:** escolha o provedor (Claude, Codex, Cursor ou Copilot), veja o catálogo, instale/desinstale/ative/desative plugins e gerencie marketplaces.
-- **Presets:** salve o conjunto atual de skills como um preset, exporte ou importe arquivos de preset, exclua ou aplique (revisando antes o plano e eventuais alertas).
-- **Projeto:** selecione a pasta de um projeto para ver, instalar ou remover skills aplicadas apenas àquele projeto.
+- **Instaladas:** filtre por agente, ligue ou desligue cada skill por agente direto no cartão, use **Adotar** para mover para a pasta compartilhada, **Abrir pasta**, **Atualizar** ou **Remover** (com confirmação).
+- **Descobrir:** procure skills nas suas fontes configuradas ou marque *Pesquisar em skills.sh*, escolha os agentes de destino, clique em **Visualizar selecionada** para ler a prévia (com alertas se houver scripts/executáveis ou ferramentas solicitadas) e confirme antes de instalar.
+- **Fontes:** adicione fontes por endereço/URL (**Adicionar**), **Pasta…** ou **Arquivo .zip…**, e use **Remover** quando não precisar mais.
+- **Plugins dos agentes** (filtro *Plugins*): escolha o provedor (**Claude Code**, **Codex**, **Cursor** ou **GitHub Copilot**), clique em **Carregar** para ver o catálogo, e use **Instalar**, **Desinstalar**, **Ativar/desativar** ou **Atualizar selecionado**.
+- **Marketplaces:** use **Adicionar marketplace** ou **Remover**.
+- **Presets:** use **Salvar preset**, **Exportar**, **Importar**, **Aplicar** (revisando antes o plano e eventuais alertas) ou **Remover**.
+- **Projeto:** use **Escolher projeto…** para ver, **Instalar** ou **Remover** skills aplicadas apenas àquele projeto.
 
 ## Veja também
 

@@ -28,8 +28,8 @@ winprovision offline export estacao.ubundle estacao-offline.zip
 ### Pela interface
 
 1. Em **Coleção de pacotes**, clique em **Instalar pacote offline** e escolha o arquivo `.zip`.
-2. Revise a tela de confirmação: ela mostra quem assinou cada instalador, as dependências e quais programas já estão instalados no computador.
-3. Confirme para iniciar. Instaladores sem assinatura digital só são executados se você marcar explicitamente a opção para permiti-los.
+2. Revise a janela **Instalar pacote offline**: ela mostra quem assinou cada instalador, as dependências e quais programas já estão instalados no computador.
+3. Clique em **Instalar** para confirmar (ou **Cancelar**). Instaladores sem assinatura digital só são executados se você marcar **Executar instaladores sem assinatura digital**.
 
 ### Pela linha de comando
 

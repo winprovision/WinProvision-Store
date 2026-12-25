@@ -9,14 +9,14 @@ O recurso de **LAN** permite enviar e receber arquivos (como instaladores, cole�
 
 ## Usar pela interface
 
-A tela tem **3 abas**: **Dispositivos**, **Arquivos recebidos** e **Transferências**.
+A tela tem **3 abas**: **Dispositivos**, **Recebidos** e **Transferências**.
 
 - **Encontrar computadores:** clique em **Buscar dispositivos** ou adicione um **IP manual** (`ip:porta`). Marque dispositivos frequentes com estrela em **Favoritos**.
-- **Este dispositivo:** mostra o nome exibido na rede, IP local, porta, status (*Visível* / *Oculto*), o interruptor **Servidor ativo** e o botão para abrir a pasta de recebimento.
-- **Enviar:** arraste e solte arquivos ou pastas, ou use as opções para enviar **Arquivo**, **Pasta**, **Texto** ou **Colar** da área de transferência para um dispositivo escolhido (com PIN opcional).
-- **Baixar de outro computador:** informe o nome do arquivo ou código de verificação de um dispositivo na rede.
-- **Receber:** quando configurado para perguntar, o app mostra os arquivos e tamanhos antes de aceitar. Coleções recebidas (`.ubundle`, `.json` ou `.yaml`) oferecem o botão **Importar** direto para a **Coleção de pacotes**.
-- **Configurações da LAN:** escolha a pasta de destino, se deve perguntar antes de receber, exigir **PIN** (protegido pelo Windows), nome do dispositivo, porta e se o servidor deve iniciar ao abrir o aplicativo.
+- **Este dispositivo:** mostra o nome exibido na rede, **IP local:**, **Porta:**, status (*Visível* / *Oculto*), o interruptor **Servidor ativo** e o botão **Abrir pasta de recebidos**.
+- **Envio rápido:** arraste e solte arquivos ou pastas, ou use as opções para enviar **Arquivo**, **Pasta**, **Texto** ou **Colar** da área de transferência (**Enviar arquivo** / **Enviar** no cartão, com PIN opcional).
+- **Baixar arquivo:** informe **Nome ou SHA-256 do arquivo** e clique em **Baixar**.
+- **Receber arquivos?:** quando configurado para perguntar, o app mostra os arquivos e tamanhos antes de **Aceitar** ou **Recusar**. Coleções recebidas (`.ubundle`, `.json` ou `.yaml`) oferecem o botão **Importar** direto para a **Coleção de pacotes**.
+- **Configurações da LAN:** aba *Recebimento* (**Pasta de destino**, **Perguntar antes de receber arquivos**, **Exigir PIN** protegido pelo Windows) e aba *Rede* (**Nome do dispositivo**, **Porta**, **Ligar o servidor ao abrir o aplicativo**).
 
 ## Pela linha de comando
 

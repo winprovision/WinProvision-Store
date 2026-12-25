@@ -9,12 +9,13 @@ A página **Pacotes instalados** exibe os programas detectados no computador —
 
 Para programas com origem em um gerenciador, o menu de contexto oferece:
 
-- **Atualizar** / **Atualizar como administrador** (quando existe nova versão).
-- **Reinstalar pacote** e **Desinstalar e reinstalar**.
-- **Baixar instalador** (quando suportado pelo gerenciador).
-- **Ignorar / Parar de ignorar atualizações** e **Gerenciar atualizações ignoradas**.
+- **Atualizar** (exibido como **Atualizar para a versão {versão}** quando a nova versão é conhecida) e **Atualizar como administrador**.
+- **Reinstalar pacote** e **Desinstalar o pacote e depois reinstalar**.
+- **Baixar instalador** (no menu do botão principal: **Baixar instaladores selecionados**), quando suportado pelo gerenciador.
+- **Ignorar atualizações para este pacote** / **Não ignorar mais as atualizações deste pacote**.
 - **Opções de desinstalação**, **Desinstalação manual** (PowerShell), **Abrir local de instalação**, **Detalhes do pacote** e **Copiar link**.
-- **Adicionar seleção à coleção** e **Exportar para CSV** (`pacotes-instalados.csv`).
+
+Na barra de ferramentas também estão disponíveis **Ignorar pacotes selecionados**, **Gerenciar atualizações ignoradas**, **Adicionar seleção à coleção** e **Exportar para CSV** (`pacotes-instalados.csv`).
 
 Programas detectados apenas no registro do Windows podem ser desinstalados e inspecionados, mas não têm download, reinstalação ou opções de atualização.
 
@@ -25,15 +26,15 @@ Ao clicar em **Desinstalar seleção** (ou **Desinstalar** em um item), o **WinP
 Depois que a desinstalação termina:
 
 - O aplicativo compara o estado anterior e posterior do computador em busca de **sobras** (pastas, atalhos, registros, serviços ou tarefas remanescentes).
-- Se encontrar algo, abre a janela **Sobras** para você marcar o que deseja remover ou manter tudo.
+- Se encontrar algo, abre a janela **Sobras** para você marcar o que deseja remover e clicar em **Remover selecionados** (ou clicar em **Manter tudo**).
 - Arquivos e pastas removidos vão para a **Lixeira do Windows** e uma cópia de segurança dos itens removidos fica guardada localmente antes da exclusão.
 
-## Gerenciar atalhos da Área de Trabalho e Menu Iniciar
+## Gerenciar atalhos da área de trabalho e menu Iniciar
 
-Em **Configurações → Operações de pacotes**, você pode configurar a pergunta sobre atalhos criados por instaladores e abrir **Gerenciar atalhos**:
+Em **Configurações → Preferências de operações de pacotes** (seção **Gerenciamento de atalhos**), há dois cartões separados:
 
-- **Área de Trabalho:** marque atalhos para remoção permanente ou ative a exclusão automática dos itens configurados.
-- **Menu Iniciar:** defina regras de **Pasta por pacote** para organizar atalhos recém-criados em subpastas do Menu Iniciar.
+- **Gerenciar atalhos da área de trabalho** (botão **Gerenciar atalhos**): marque atalhos para remoção permanente ou ative **Excluir automaticamente os novos atalhos da área de trabalho, sem perguntar**.
+- **Gerenciar atalhos do menu Iniciar** (botão **Gerenciar atalhos do menu Iniciar**): defina regras de **Pasta por pacote** para organizar atalhos recém-criados em subpastas do menu Iniciar.
 
 ## Pela linha de comando
 

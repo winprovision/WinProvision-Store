@@ -9,9 +9,9 @@ A extensão **Windows Update** permite verificar e instalar atualizações do Wi
 1. Abra **Configurações → Extensões** e ative **Windows Update**.
 2. Abra a página pelo menu **Mais** (ou fixe na barra lateral clicando com o botão direito).
 3. Clique em **Buscar atualizações** (você pode clicar em **Cancelar** durante a busca).
-4. Use as abas de filtro para organizar o que foi encontrado: **Todas as atualizações**, **Segurança**, **Cumulativas** e **Opcionais**.
+4. Use as abas de filtro para organizar o que foi encontrado: **Todas**, **Segurança**, **Cumulativas** e **Opcionais**.
 5. Cada cartão exibe título, código KB, versão, tamanho, severidade e se será necessário reiniciar o computador.
-6. Instale um item individualmente ou marque vários e clique em **Instalar itens selecionados**.
+6. Use **Instalar** em um item individual ou marque vários e clique em **Instalar selecionadas**.
 
 O resumo no topo mostra quantas atualizações estão pendentes, a hora da última verificação e um aviso caso o Windows esteja aguardando reinicialização.
 

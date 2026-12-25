@@ -2,20 +2,20 @@
 
 O **WinProvision Store** ajuda você a gerar o arquivo `autounattend.xml` usado pelo instalador do Windows para automatizar idioma, contas, disco, privacidade e instalação dos seus programas logo na primeira vez que o sistema liga.
 
-## Modelos prontos (presets)
+## Predefinições
 
-| Modelo | Indicado para |
-| :--- | :--- |
-| **`default`** | Uso geral: instala no disco 0 vazio, cria a conta local `Admin`, remove aplicativos pré-instalados recomendados e configura o WinProvision Store no primeiro logon. |
-| **`clean`** | Foco em privacidade: remove aplicativos recomendados, desativa sugestões, widgets e pesquisa na web, mostra extensões de arquivos e abre o Explorador em *Este Computador*. |
-| **`corporate`** | Ambiente de trabalho: regras de expiração e bloqueio de senha, caminhos longos ativados, controle de reinício do Windows Update e WinProvision Store no primeiro logon. |
-| **`vm`** | Máquinas virtuais e testes: formata o disco 0 sem perguntar, ignora requisitos do Windows 11 e de rede, inclui ferramentas de VM (VirtualBox, VMware, VirtIO e Parallels) e mostra extensões de arquivos. |
+| Interface (**Predefinição**) | CLI (`--preset`) | Indicado para |
+| :--- | :--- | :--- |
+| **Padrão** | `default` | Uso geral: instala no disco 0 vazio, cria a conta local `Admin`, remove aplicativos pré-instalados recomendados e configura o WinProvision Store no primeiro logon. |
+| **Limpo / Privacidade** | `clean` | Foco em privacidade: remove aplicativos recomendados, desativa sugestões, widgets e pesquisa na web, mostra extensões de arquivos e abre o Explorador em *Este Computador*. |
+| **Corporativo / TI** | `corporate` | Ambiente de trabalho: regras de expiração e bloqueio de senha, caminhos longos ativados, controle de reinício do Windows Update e WinProvision Store no primeiro logon. |
+| **VM / Testes** | `vm` | Máquinas virtuais e testes: formata o disco 0 sem perguntar, ignora requisitos do Windows 11 e de rede, inclui ferramentas de VM (VirtualBox, VMware, VirtIO e Parallels) e mostra extensões de arquivos. |
 
 ## Gerar pela interface
 
 1. Ative a extensão **Provisionamento** em **Configurações → Extensões**.
-2. Na etapa **Instalação**, escolha um modelo, idioma, teclado, fuso horário, edição/arquitetura do Windows, nome do computador, contas locais (incluindo logon automático e Wi-Fi se desejar), requisitos do Windows 11 e scripts opcionais. Você também pode visualizar ou importar um XML existente.
-3. Na etapa **Disco e WinPE**, defina se o instalador deve perguntar o disco ou particionar automaticamente (com proteção opcional para aceitar apenas disco vazio) e inclua drivers extras de armazenamento/rede se necessário.
+2. Na etapa **Instalação**, escolha uma **Predefinição**, **Idioma**, **Teclado**, **Fuso horário**, **Edição**, **Arquitetura**, **Nome do PC (opcional)**, contas locais em **Gerenciar contas** (incluindo **Login automático** e **Configurar Wi-Fi** se desejar), **Pular requisitos do Windows 11** e **Scripts de implantação**. Você também pode usar **Prévia XML** e **Importar XML**.
+3. Na etapa **Disco e WinPE**, defina **Modo de particionamento** (*Perguntar* ou *Automático*), com a proteção opcional **Somente um disco vazio**, e inclua drivers extras em **Drivers do WinPE (opcional)** se necessário.
 4. Na etapa **Revisar e Aplicar**, escolha:
    - **Exportar `autounattend.xml`:** salva apenas o arquivo de resposta.
    - **Preparar pendrive / pasta zero-touch:** monta a pasta completa com `autounattend.xml`, perfil, instalador do WinProvision Store, papéis de parede e drivers.

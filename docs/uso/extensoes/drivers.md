@@ -11,8 +11,8 @@ A extensão **Drivers** reúne a verificação, atualização e reversão de dri
 3. Clique em **Verificar drivers** (com opção de cancelar durante a busca) para consultar os drivers instalados e as atualizações oferecidas pelo Windows Update.
 4. Filtre pelas abas **Disponíveis**, **Opcionais** e **Todos**. Os itens são agrupados por categoria de hardware (como placa de vídeo, áudio, rede, Bluetooth, chipset, processador, firmware, armazenamento e monitor).
 5. Você pode:
-   - **Atualizar** um driver individualmente ou marcar vários e usar **Atualizar itens selecionados**.
-   - **Reverter** (voltar à versão anterior) um driver instalado ou vários selecionados, sempre com confirmação prévia.
+   - **Atualizar** um driver individualmente ou marcar vários e usar **Atualizar selecionados**.
+   - **Reverter** (voltar à versão anterior) um driver instalado ou marcar vários e usar **Reverter selecionados**, sempre com confirmação prévia.
 
 ## Veja também
 

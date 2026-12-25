@@ -11,13 +11,13 @@ O **WinProvision Store** permite escolher os aplicativos do Microsoft Office que
 
 Na tela principal do **Office**:
 
-- **Suíte e aplicativos:** escolha o produto (como Microsoft 365, Office LTSC 2024 ou Office LTSC 2021), marque apenas os aplicativos desejados (*Selecionar todos* / *Limpar*) e, se precisar, adicione **Visio Professional 2024** ou **Project Professional 2024**.
-- **Configuração básica:** defina canal de atualização, arquitetura (`64` ou `32` bits), idioma principal, exibição do instalador (silencioso ou visível) e atualizações automáticas.
-- **Neste computador (painel lateral):** mostra automaticamente o Office já instalado (produtos, versão, canal, arquitetura, idioma e aplicativos presentes), com botão para atualizar a lista e seção **Manutenção** para **Remover Office** (com opção de **Limpeza completa** para casos em que sobram resíduos).
+- **Aplicativos da suíte e produtos adicionais:** em **Aplicativos do `<produto>`**, marque apenas os aplicativos desejados (*Selecionar todos* / *Limpar*) e, se precisar, marque em **Produtos adicionais (Opcional)** as opções **Visio Professional 2024** ou **Project Professional 2024**.
+- **Configuração da instalação:** defina **Canal de atualização**, **Arquitetura** (*64 bits (x64)* ou *32 bits (x86)*), **Idioma principal**, **Nível de exibição** (*Silencioso* ou *Mostrar o instalador*) e **Atualizações automáticas** (*Ativado* ou *Desativado*).
+- **Neste computador (painel lateral):** mostra automaticamente o Office já instalado (produtos, versão, canal, arquitetura, idioma e aplicativos presentes), com botão **Verificar novamente** e seção **Manutenção** para **Remover Office** (com opção de **Limpeza completa** para casos em que sobram resíduos).
 - **Opções avançadas** (3 abas):
-  1. *Idiomas e versão:* idiomas extras, versão específica e migração de 32 para 64 bits.
-  2. *Atualizações e comportamento:* caminho alternativo de atualização, remover versões MSI antigas, fechar aplicativos abertos e fixar ícones na barra de tarefas.
-  3. *Licenciamento e ODT:* chave de produto (exibida mascarada), ativação automática, licenciamento compartilhado, status e pasta do ODT, **Atualizar ODT** e **Baixar offline**.
+  1. *Idiomas e versão:* *Idiomas adicionais*, *Versão* e *Migrar de 32 para 64 bits*.
+  2. *Atualizações e comportamento:* *Caminho das atualizações (opcional)*, *Remover versões antigas (MSI)*, *Fechar aplicativos em execução* e *Fixar ícones na barra de tarefas*.
+  3. *Licenciamento e ODT:* *Chave do produto (opcional)* (exibida mascarada), *Ativar automaticamente*, *Licenciamento de computador compartilhado*, status e **Abrir pasta** do ODT, **Atualizar ODT** e **Baixar offline**.
 - **Prévia XML:** mostra o `configuration.xml` validado antes de instalar ou baixar (com a chave de produto mascarada), permitindo **Copiar XML** ou **Exportar XML**.
 
 ## Pela linha de comando
