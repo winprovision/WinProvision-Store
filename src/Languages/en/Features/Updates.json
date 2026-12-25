@@ -6,7 +6,6 @@
   "Uninstall package": "Uninstall package",
   "Skip this version": "Skip this version",
   "Pause updates for": "Pause updates for",
-  "Manual update": "Manual update",
   "Uninstall packages": "Uninstall packages",
   "Yay! No updates were found.": "Yay! No updates were found.",
   "2 weeks": "2 weeks",
@@ -16,5 +15,18 @@
   "1 year": "1 year",
   "Uninstall the package and then update": "Uninstall the package and then update",
   "Uninstall {0}?": "Uninstall {0}?",
-  "Uninstall {0} packages?": "Uninstall {0} packages?"
+  "Uninstall {0} packages?": "Uninstall {0} packages?",
+  "All versions": "All versions",
+  "Version {0}": "Version {0}",
+  "WinProvision Store update": "WinProvision Store update",
+  "Version {0} is available. Open the app and use Check now to install.": "Version {0} is available. Open the app and use Check now to install.",
+  "Update was not installed": "Update was not installed",
+  "{0}: the installer address changed. Check before updating.": "{0}: the installer address changed. Check before updating.",
+  "Updating packages": "Updating packages",
+  "Updates available": "Updates available",
+  "{0} packages: {1}": "{0} packages: {1}",
+  "Failed to check for updates in '{0}': {1}": "Failed to check for updates in '{0}': {1}",
+  "Ignored updates": "Ignored updates",
+  "No ignored updates.": "No ignored updates.",
+  "Paused until {0}": "Paused until {0}"
 }

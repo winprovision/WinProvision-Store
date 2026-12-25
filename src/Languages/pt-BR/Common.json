@@ -287,5 +287,10 @@
   "Show hidden and system files": "Mostrar arquivos ocultos e de sistema",
   "Performance": "Desempenho",
   ".cmd": ".cmd",
-  "Downloads": "Downloads"
+  "Downloads": "Downloads",
+  "Manual update": "Atualização manual",
+  "Manual uninstall": "Desinstalação manual",
+  "Manual installation": "Instalação manual",
+  "Reset list": "Redefinir lista",
+  "Could not save the list: {0}": "Não foi possível salvar a lista: {0}"
 }

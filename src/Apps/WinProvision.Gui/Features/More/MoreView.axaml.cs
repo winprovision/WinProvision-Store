@@ -55,7 +55,7 @@ public partial class MoreView : UserControl, INavigationDropTarget
     public MoreView()
     {
         InitializeComponent();
-        VersionText.Text = $"WinProvision Store versão {typeof(MoreView).Assembly.GetName().Version?.ToString(3)}";
+        VersionText.Text = string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("WinProvision Store version {0}"), typeof(MoreView).Assembly.GetName().Version?.ToString(3) ?? "");
         _autoScroller = new EdgeAutoScroller(RefreshDropTarget);
         PageTiles.AddHandler(PointerPressedEvent, PageTiles_PointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         PageTiles.AddHandler(PointerMovedEvent, PageTiles_PointerMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -128,10 +128,12 @@ public partial class MoreView : UserControl, INavigationDropTarget
 
         var extensionsOff = _viewModel.HasDisabledExtensions;
         BrowseExtensionsButton.IsVisible = extensionsOff;
-        EmptyPagesTitle.Text = extensionsOff ? "Adicionar mais páginas" : "Mantenha o menu de navegação curto";
+        EmptyPagesTitle.Text = extensionsOff
+            ? Localizer.T("Add more pages")
+            : Localizer.T("Keep the navigation menu short");
         EmptyPagesText.Text = extensionsOff
-            ? "Ative extensões para as páginas delas aparecerem aqui. Você também pode arrastar uma página do menu de navegação até Mais, ou clicar nele com o botão direito, para mantê-la aqui."
-            : "Arraste uma página do menu de navegação até Mais, ou clique nele com o botão direito, para mantê-la aqui.";
+            ? Localizer.T("Enable extensions so their pages appear here. You can also drag a page from the navigation menu to More, or right-click it, to keep it here.")
+            : Localizer.T("Drag a page from the navigation menu to More, or right-click it, to keep it here.");
     }
 
     private Button TileFor(NavItem page)
@@ -139,7 +141,7 @@ public partial class MoreView : UserControl, INavigationDropTarget
         if (!_tiles.TryGetValue(page, out var tile))
         {
             tile = _tiles[page] = CreateTile(page);
-            var pin = new MenuItem { Header = "Fixar no menu de navegação" };
+            var pin = new MenuItem { Header = Localizer.T("Pin to the navigation menu") };
             pin.Click += (_, _) => _viewModel?.PinPageToSidebar(page);
             tile.ContextMenu = new ContextMenu { Items = { pin } };
         }

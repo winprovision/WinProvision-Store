@@ -6,13 +6,12 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using WinProvision.Gui.Shared.Dialogs;
+using WinProvision.Platform.Localization;
 
 namespace WinProvision.Gui.Features.Updates;
 
 internal static class ManageIgnoredUpdatesDialog
 {
-    private const string Title = "Atualizações ignoradas";
-
     /// <summary>Lista as regras, permite remover uma ou todas. Devolve <c>true</c> se algo mudou.</summary>
     public static async Task<bool> ShowAsync(Control anchor, IgnoredUpdatesStore store)
     {
@@ -21,7 +20,7 @@ internal static class ManageIgnoredUpdatesDialog
 
         var changed = false;
         var list = new StackPanel { Spacing = 4 };
-        var reset = new Button { Content = "Redefinir lista", HorizontalAlignment = HorizontalAlignment.Right };
+        var reset = new Button { Content = Localizer.T("Reset list"), HorizontalAlignment = HorizontalAlignment.Right };
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false };
 
         void Apply(Action change)
@@ -34,7 +33,7 @@ internal static class ManageIgnoredUpdatesDialog
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                error.Text = $"Não foi possível salvar a lista: {e.Message}";
+                error.Text = string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("Could not save the list: {0}"), e.Message);
                 error.IsVisible = true;
             }
 
@@ -47,7 +46,7 @@ internal static class ManageIgnoredUpdatesDialog
             var entries = store.Entries;
             reset.IsEnabled = entries.Count > 0;
             if (entries.Count == 0)
-                list.Children.Add(new TextBlock { Text = "Nenhuma atualização ignorada.", Opacity = 0.6 });
+                list.Children.Add(new TextBlock { Text = Localizer.T("No ignored updates."), Opacity = 0.6 });
 
             foreach (var entry in entries)
             {
@@ -55,7 +54,7 @@ internal static class ManageIgnoredUpdatesDialog
                 Add(row, 0, new TextBlock { Text = entry.Name, TextTrimming = TextTrimming.CharacterEllipsis });
                 Add(row, 1, new TextBlock { Text = Describe(entry.Rule), TextWrapping = TextWrapping.Wrap });
                 Add(row, 2, new TextBlock { Text = entry.Source, Opacity = 0.7 });
-                var remove = new Button { Content = "Remover" };
+                var remove = new Button { Content = Localizer.T("Remove") };
                 remove.Click += (_, _) => Apply(() => store.Remove(entry.Key));
                 Add(row, 3, remove);
                 list.Children.Add(row);
@@ -72,15 +71,15 @@ internal static class ManageIgnoredUpdatesDialog
         root.Children.Add(error);
         root.Children.Add(new ScrollViewer { Content = list });
 
-        await host.ShowModalAsync(new ModalContent(root, Title, 800, 500));
+        await host.ShowModalAsync(new ModalContent(root, Localizer.T("Ignored updates"), 800, 500));
         return changed;
     }
 
     private static string Describe(string rule) => rule switch
     {
-        IgnoredUpdatesStore.AllVersions => "Todas as versões",
-        ['<', .. var date] => $"Pausado até {date}",
-        _ => $"Versão {rule}",
+        IgnoredUpdatesStore.AllVersions => Localizer.T("All versions"),
+        ['<', .. var date] => string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("Paused until {0}"), date),
+        _ => string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("Version {0}"), rule),
     };
 
     private static void Add(Grid grid, int column, Control control)

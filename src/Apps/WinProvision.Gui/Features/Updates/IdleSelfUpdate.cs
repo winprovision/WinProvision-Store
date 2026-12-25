@@ -2,6 +2,7 @@
 using WinProvision.Contracts.Notifications;
 using WinProvision.Contracts.Settings;
 using WinProvision.Contracts.Updates;
+using WinProvision.Platform.Localization;
 
 namespace WinProvision.Gui.Features.Updates;
 
@@ -42,8 +43,8 @@ public sealed class IdleSelfUpdate(
             {
                 _notifiedVersion = version;
                 await notifications.NotifyAsync(new AppNotification(
-                    "Atualização do WinProvision Store",
-                    $"A versão {version} está disponível. Abra o aplicativo e use Verificar agora para instalar.",
+                    Localizer.T("WinProvision Store update"),
+                    string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("Version {0} is available. Open the app and use Check now to install."), version),
                     NotificationSeverity.Info, "autoupdate.self.idle", Category: NotificationCategory.Updates), cancellationToken);
             }
 

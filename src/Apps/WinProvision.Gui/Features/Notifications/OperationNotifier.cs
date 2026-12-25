@@ -3,6 +3,7 @@
 using WinProvision.Contracts.Notifications;
 using WinProvision.Gui.Features.History;
 using WinProvision.Orchestration;
+using WinProvision.Platform.Localization;
 
 namespace WinProvision.Gui.Features.Notifications;
 
@@ -34,7 +35,7 @@ public sealed class OperationNotifier(INotificationService notifications, Func<T
         run.Changed += OnChanged;
         if (startsBatch)
         {
-            _ = SendAsync("Operação em andamento", OperationText.Title(run.Action, run.Description.Name),
+            _ = SendAsync(Localizer.T("Operation in progress"), OperationText.Title(run.Action, run.Description.Name),
                 NotificationSeverity.Info, ProgressTag, NotificationCategory.OperationProgress);
         }
 
@@ -83,15 +84,15 @@ public sealed class OperationNotifier(INotificationService notifications, Func<T
         if (failed.Count > 0)
         {
             await SendAsync(
-                failed.Count == 1 ? OperationText.Failure(failed[0]) : $"{failed.Count} operações falharam",
-                failed.Count == 1 ? failed[0].Result?.Message ?? "Veja o painel de operações." : Names(failed),
+                failed.Count == 1 ? OperationText.Failure(failed[0]) : string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("{0} operations failed"), failed.Count),
+                failed.Count == 1 ? failed[0].Result?.Message ?? Localizer.T("See the operations panel.") : Names(failed),
                 NotificationSeverity.Error, ErrorTag, NotificationCategory.OperationError);
         }
 
         if (succeeded.Count > 0)
         {
             await SendAsync(
-                succeeded.Count == 1 ? OperationText.Success(succeeded[0]) : $"{succeeded.Count} operações concluídas",
+                succeeded.Count == 1 ? OperationText.Success(succeeded[0]) : string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("{0} operations completed"), succeeded.Count),
                 Names(succeeded),
                 NotificationSeverity.Success, SuccessTag, NotificationCategory.OperationSuccess);
         }

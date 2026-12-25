@@ -287,5 +287,10 @@
   "Show hidden and system files": "Show hidden and system files",
   "Performance": "Performance",
   ".cmd": ".cmd",
-  "Downloads": "Downloads"
+  "Downloads": "Downloads",
+  "Manual update": "Manual update",
+  "Manual uninstall": "Manual uninstall",
+  "Manual installation": "Manual installation",
+  "Reset list": "Reset list",
+  "Could not save the list: {0}": "Could not save the list: {0}"
 }

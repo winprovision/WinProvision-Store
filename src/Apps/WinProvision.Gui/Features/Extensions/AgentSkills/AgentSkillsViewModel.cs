@@ -436,7 +436,9 @@ public sealed partial class AgentSkillsViewModel : ExtensionPageViewModelBase
         foreach (var update in updates)
             _updates[update.Id] = update;
         Publish();
-        StatusMessage = updates.Count == 0 ? Localizer.T("No updates found.") : $"{updates.Count} atualização(ões) disponível(is).";
+        StatusMessage = updates.Count == 0
+            ? Localizer.T("No updates found.")
+            : string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("{0} update(s) available."), updates.Count);
     });
 
     [RelayCommand]
