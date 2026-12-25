@@ -1,4 +1,5 @@
 using System.Text;
+using WinProvision.Cli.Output;
 using WinProvision.Cli.Runtime;
 using WinProvision.Providers.WinGet.ComInstaller;
 
@@ -27,7 +28,7 @@ var services = CliComposition.Create(AppContext.BaseDirectory, executable);
 
 try
 {
-    var runner = new CliRunner(services, Console.Out, Console.Error);
+    var runner = new CliRunner(services, Console.Out, Console.Error, TerminalCapabilities.Detect());
     return await runner.RunAsync(args, cancellation.Token);
 }
 finally

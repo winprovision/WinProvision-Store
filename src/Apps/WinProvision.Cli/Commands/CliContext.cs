@@ -11,13 +11,26 @@ using static WinProvision.Cli.Runtime.CliRunner;
 namespace WinProvision.Cli.Commands;
 
 /// <summary>O que os handlers compartilham: serviços, saída, consulta a provedores e montagem do envelope.</summary>
-internal sealed class CliContext(CliServices services, TextWriter stdout, TextWriter stderr)
+internal sealed class CliContext(
+    CliServices services,
+    TextWriter stdout,
+    TextWriter stderr,
+    TerminalCapabilities capabilities)
 {
+    public CliContext(CliServices services, TextWriter stdout, TextWriter stderr)
+        : this(services, stdout, stderr, TerminalCapabilities.Plain)
+    {
+    }
+
     public CliServices Services { get; } = services;
 
     public TextWriter Stdout { get; } = stdout;
 
     public TextWriter Stderr { get; } = stderr;
+
+    public TerminalCapabilities Capabilities { get; } = capabilities;
+
+    public CliWriter Writer { get; } = new(stdout, stderr, capabilities);
 
     public async Task<AggregatedResult<T>> QueryAsync<T>(
         string? source,
