@@ -84,5 +84,13 @@
   "Provided by the Codex app, which restores it if removed. You can still turn it on or off.": "Provided by the Codex app, which restores it if removed. You can still turn it on or off.",
   "Unsupported Codex marketplace inventory. Update the Codex CLI and try again.": "Unsupported Codex marketplace inventory. Update the Codex CLI and try again.",
   "Open a marketplace or plugin confirmation form in the Copilot app. Manage the local installed inventory in GitHub Copilot.": "Open a marketplace or plugin confirmation form in the Copilot app. Manage the local installed inventory in GitHub Copilot.",
-  "Applications": "Applications"
+  "Applications": "Applications",
+  "Cursor local imports managed by WinProvision Store. Add a GitHub marketplace to browse complete Cursor bundles. Requires Git. This is not a Cursor team marketplace; Enterprise must allow local plugin imports. Existing marketplace installs take precedence.": "Cursor local imports managed by WinProvision Store. Add a GitHub marketplace to browse complete Cursor bundles. Requires Git. This is not a Cursor team marketplace; Enterprise must allow local plugin imports. Existing marketplace installs take precedence.",
+  "Remove this source from WinProvision Store? Uninstall its managed Cursor plugins first. Cursor team marketplaces and other local plugins are not changed.": "Remove this source from WinProvision Store? Uninstall its managed Cursor plugins first. Cursor team marketplaces and other local plugins are not changed.",
+  "This Cursor plugin is not managed by WinProvision Store.": "This Cursor plugin is not managed by WinProvision Store.",
+  "Enter a GitHub repository (owner/repo), a git repository URL, an HTTPS skills index, a Notion database, or an existing folder or .zip file of this computer.": "Enter a GitHub repository (owner/repo), a git repository URL, an HTTPS skills index, a Notion database, or an existing folder or .zip file of this computer.",
+  "Choose a project folder of this computer other than your user folder.": "Choose a project folder of this computer other than your user folder.",
+  "A preset needs a name and at least one skill with a source.": "A preset needs a name and at least one skill with a source.",
+  "{0} is not an accepted source.": "{0} is not an accepted source.",
+  "{0} is not a valid presets file.": "{0} is not a valid presets file."
 }

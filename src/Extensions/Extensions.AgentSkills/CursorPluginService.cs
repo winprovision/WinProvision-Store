@@ -14,8 +14,8 @@ public sealed class CursorPluginService : IAgentPluginService
     private readonly string _cursorPlugins;
     private readonly IAgentPluginRunner _git;
     public string Name => "Cursor";
-    public string Guidance => CoreTools.Translate("Cursor local imports managed by UniGetUI. Add a GitHub marketplace to browse complete Cursor bundles. Requires Git. This is not a Cursor team marketplace; Enterprise must allow local plugin imports. Existing marketplace installs take precedence.");
-    public string RemovalWarning => CoreTools.Translate("Remove this source from UniGetUI? Uninstall its managed Cursor plugins first. Cursor team marketplaces and other local plugins are not changed.");
+    public string Guidance => CoreTools.Translate("Cursor local imports managed by WinProvision Store. Add a GitHub marketplace to browse complete Cursor bundles. Requires Git. This is not a Cursor team marketplace; Enterprise must allow local plugin imports. Existing marketplace installs take precedence.");
+    public string RemovalWarning => CoreTools.Translate("Remove this source from WinProvision Store? Uninstall its managed Cursor plugins first. Cursor team marketplaces and other local plugins are not changed.");
     public string RestartNotice => CoreTools.Translate("Restart Cursor or run Developer: Reload Window, then check Customize. Enterprise policy may block local plugin imports. Enable or disable components in Cursor.");
     public bool SupportsUpdate => true;
     public bool SupportsToggle => false;
@@ -140,7 +140,7 @@ public sealed class CursorPluginService : IAgentPluginService
         var state = await ReadStateAsync(token);
         bool managed = state.Installed.ContainsKey(id);
         if (action != AgentPluginAction.Install && !managed)
-            throw new InvalidOperationException(CoreTools.Translate("This Cursor plugin is not managed by UniGetUI."));
+            throw new InvalidOperationException(CoreTools.Translate("This Cursor plugin is not managed by WinProvision Store."));
         CursorBundle? plugin = null;
         if (action != AgentPluginAction.Uninstall)
         {

@@ -23,6 +23,7 @@ public sealed partial class AgentSkillsViewModel : ExtensionPageViewModelBase
         IReadOnlyList<IAgentPluginService> providers,
         Func<string, string, string, Task<bool>> confirm)
     {
+        AgentSkillsLocalization.Translator = Localizer.T;
         _service = service ?? throw new ArgumentNullException(nameof(service));
         Providers = providers ?? throw new ArgumentNullException(nameof(providers));
         _confirm = confirm ?? throw new ArgumentNullException(nameof(confirm));
