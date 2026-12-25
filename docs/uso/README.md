@@ -2,6 +2,15 @@
 
 Documentação voltada a quem usa o **WinProvision Store** pela interface gráfica ou pela linha de comando (versão `2.0.0`, ainda não publicada).
 
+## Primeiros passos
+
+| Guia | Descrição |
+| --- | --- |
+| [primeiros-passos/instalacao-e-atualizacao.md](primeiros-passos/instalacao-e-atualizacao.md) | Requisitos, instalação (`Setup.exe` e MSI), atualização, reparo e remoção. |
+| [primeiros-passos/interface-e-navegacao.md](primeiros-passos/interface-e-navegacao.md) | Janela principal, barra lateral, atalhos, bandeja e painel de operações. |
+| [primeiros-passos/configuracoes.md](primeiros-passos/configuracoes.md) | As 11 seções de Configurações e o comando `winprovision config`. |
+| [primeiros-passos/conta-github.md](primeiros-passos/conta-github.md) | Login opcional com GitHub e o que ele libera. |
+
 ## Pacotes
 
 | Guia | Descrição |

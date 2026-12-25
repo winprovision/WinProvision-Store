@@ -147,5 +147,5 @@ As fronteiras entre camadas são validadas continuamente pelo comando `dotnet te
 - [Motores e Tools](pacotes/motores-e-tools.md)
 - [Desempenho e Recursos](desempenho-e-recursos.md)
 - [Referência da CLI](../uso/cli/referencia-cli.md)
-- [Interface Gráfica](../interface-grafica.md)
+- [Interface Gráfica](../uso/primeiros-passos/interface-e-navegacao.md)
 - [Compilação e Distribuição](compilacao-e-distribuicao.md)

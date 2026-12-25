@@ -140,11 +140,10 @@ pwsh -File scripts/ci/Check-Repository.ps1
 
 ### Documentação e governança
 
-- **[docs/README.md](docs/README.md)** — Índice completo da documentação técnica.
-- **[docs/desenvolvimento/compilacao-e-distribuicao.md](docs/desenvolvimento/compilacao-e-distribuicao.md)** — Build, publicação NativeAOT, medição de footprint, instaladores MSI/Burn e release.
-- **[docs/desenvolvimento/arquitetura.md](docs/desenvolvimento/arquitetura.md)** e **[docs/desenvolvimento/desempenho-e-recursos.md](docs/desenvolvimento/desempenho-e-recursos.md)** — Camadas, isolamento modular e metas de desempenho.
-- **[docs/desenvolvimento/pacotes/motores-e-tools.md](docs/desenvolvimento/pacotes/motores-e-tools.md)**, **[docs/uso/cli/referencia-cli.md](docs/uso/cli/referencia-cli.md)** e **[docs/interface-grafica.md](docs/interface-grafica.md)** — Provedores, linha de comando e interface Avalonia 12.
+- **[docs/README.md](docs/README.md)** — Índice completo da documentação ([uso](docs/uso/README.md) e [desenvolvimento](docs/desenvolvimento/README.md)).
+- **[docs/uso/primeiros-passos/instalacao-e-atualizacao.md](docs/uso/primeiros-passos/instalacao-e-atualizacao.md)**, **[docs/uso/primeiros-passos/interface-e-navegacao.md](docs/uso/primeiros-passos/interface-e-navegacao.md)** e **[docs/uso/cli/referencia-cli.md](docs/uso/cli/referencia-cli.md)** — Primeiros passos, interface Avalonia 12 e linha de comando.
 - **[docs/uso/provisionamento/perfis-de-provisionamento.md](docs/uso/provisionamento/perfis-de-provisionamento.md)**, **[docs/uso/provisionamento/microsoft-office.md](docs/uso/provisionamento/microsoft-office.md)**, **[docs/uso/pacotes/pacotes-offline.md](docs/uso/pacotes/pacotes-offline.md)** e **[docs/uso/README.md](docs/uso/README.md)** — Provisionamento, Office, pacotes offline, backup, LAN e extensões.
+- **[docs/desenvolvimento/arquitetura.md](docs/desenvolvimento/arquitetura.md)**, **[docs/desenvolvimento/desempenho-e-recursos.md](docs/desenvolvimento/desempenho-e-recursos.md)**, **[docs/desenvolvimento/pacotes/motores-e-tools.md](docs/desenvolvimento/pacotes/motores-e-tools.md)** e **[docs/desenvolvimento/compilacao-e-distribuicao.md](docs/desenvolvimento/compilacao-e-distribuicao.md)** — Arquitetura, desempenho, provedores, build NativeAOT, MSI/Burn e release.
 - **[.github/CONTRIBUTING.md](.github/CONTRIBUTING.md)** e **[AGENTS.md](AGENTS.md)** — Como contribuir e regras de engenharia do repositório.
 - **[CHANGELOG.md](CHANGELOG.md)** · **[PRIVACY.md](PRIVACY.md)** · **[.github/SECURITY.md](.github/SECURITY.md)** · **[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)** · **[samples/README.md](samples/README.md)** · **[Tools/README.md](Tools/README.md)**
 

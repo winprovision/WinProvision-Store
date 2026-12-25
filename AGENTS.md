@@ -126,7 +126,7 @@ A versão `2.0.0` substitui a `1.0.18` e **ainda não foi publicada**: até o us
 | `installer/` | MSI (WiX 5) e testes em Windows Sandbox |
 | `site/` | Site estático oficial (HTML, CSS e JS), publicado no Cloudflare Pages por `scripts/release/Deploy-Site.ps1`, somente a pedido do usuário |
 | `scripts/` | `ci/`, `dev/` e `release/` |
-| `docs/` | Guias técnicos |
+| `docs/` | Guias de uso em `docs/uso/` e guias técnicos em `docs/desenvolvimento/` |
 | `.github/` | Workflows, contribuição, segurança e conduta |
 | `samples/` | Perfil de exemplo |
 
@@ -175,7 +175,7 @@ Mudou comportamento, comando, opção, estrutura ou dependência? A documentaç�
 | CPU, RAM e disco | [docs/desenvolvimento/desempenho-e-recursos.md](docs/desenvolvimento/desempenho-e-recursos.md) |
 | Motores e `Tools/` | [docs/desenvolvimento/pacotes/motores-e-tools.md](docs/desenvolvimento/pacotes/motores-e-tools.md) |
 | CLI | [docs/uso/cli/referencia-cli.md](docs/uso/cli/referencia-cli.md) e o texto de ajuda em `CliHelp.cs` |
-| Interface | [docs/interface-grafica.md](docs/interface-grafica.md) |
+| Interface | [docs/uso/primeiros-passos/interface-e-navegacao.md](docs/uso/primeiros-passos/interface-e-navegacao.md) e [docs/uso/primeiros-passos/configuracoes.md](docs/uso/primeiros-passos/configuracoes.md) |
 | Provisionamento e unattend | [docs/uso/provisionamento/perfis-de-provisionamento.md](docs/uso/provisionamento/perfis-de-provisionamento.md), [docs/uso/provisionamento/instalacao-automatizada-windows.md](docs/uso/provisionamento/instalacao-automatizada-windows.md), [docs/desenvolvimento/provisionamento/perfis-e-fases.md](docs/desenvolvimento/provisionamento/perfis-e-fases.md) e [docs/desenvolvimento/provisionamento/unattend-e-midia.md](docs/desenvolvimento/provisionamento/unattend-e-midia.md) |
 | Office | [docs/uso/provisionamento/microsoft-office.md](docs/uso/provisionamento/microsoft-office.md) e [docs/desenvolvimento/office/odt-e-remocao.md](docs/desenvolvimento/office/odt-e-remocao.md) |
 | Plataforma e extensões | [docs/desenvolvimento/plataforma/](docs/desenvolvimento/plataforma/), [docs/desenvolvimento/extensoes/](docs/desenvolvimento/extensoes/), [docs/uso/manutencao/](docs/uso/manutencao/) e [docs/uso/extensoes/](docs/uso/extensoes/) |
