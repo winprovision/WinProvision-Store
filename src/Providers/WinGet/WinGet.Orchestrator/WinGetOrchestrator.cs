@@ -535,7 +535,7 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
     }
 
     /// <summary>Localiza a entrada do "Adicionar ou remover programas" de um pacote; padrão: o registro.</summary>
-    public Func<string?, string?, string?> FindArpEntry { get; set; } = ArpRegistryReader.FindUniqueId;
+    public Func<string?, string?, string?> FindArpEntry { get; set; } = ArpRegistryReader.FindUninstallId;
 
     private async Task<string?> FindLocalEntryAsync(UninstallRequest request, CancellationToken cancellationToken)
     {
