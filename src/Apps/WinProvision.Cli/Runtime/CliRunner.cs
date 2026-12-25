@@ -100,8 +100,13 @@ public sealed class CliRunner(
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            context.StopProgress();
             context.Writer.Warning("Operação cancelada.");
             return ExitCodes.Cancelled;
+        }
+        finally
+        {
+            context.StopProgress();
         }
     }
 

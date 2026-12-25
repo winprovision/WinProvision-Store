@@ -285,14 +285,17 @@ internal sealed class SystemCommands(CliContext context)
         using var log = await OpenPhaseLog(phase);
         log?.Log(LogLevel.Info, "apply", $"Início da fase {phase} com o perfil {fullPath}.");
 
-        using var consoleProgress = context.ProgressFor(cli);
-        var progress = log is null
-            ? (IProgress<OperationProgress>?)consoleProgress
-            : new PhaseLogProgress(log, consoleProgress);
+        OperationResult result;
+        using (var consoleProgress = context.ProgressFor(cli))
+        {
+            var progress = log is null
+                ? (IProgress<OperationProgress>?)consoleProgress
+                : new PhaseLogProgress(log, consoleProgress);
 
-        using var _ = CliComposition.EnterApplyPhase(phase);
-        var result = await services.Provisioning.ApplyAsync(
-            parsed.Value, phase, resumeCommand, implicitPhase || cli.Has("continue-on-error"), progress, ct);
+            using var _ = CliComposition.EnterApplyPhase(phase);
+            result = await services.Provisioning.ApplyAsync(
+                parsed.Value, phase, resumeCommand, implicitPhase || cli.Has("continue-on-error"), progress, ct);
+        }
         var partial = result.Status == OperationStatus.PartialSuccess;
         log?.Log(!result.IsSuccess ? LogLevel.Error : partial ? LogLevel.Warning : LogLevel.Info, "apply",
             $"Fim da fase {phase}: {StatusName(result.Status)} {result.Message}".TrimEnd());

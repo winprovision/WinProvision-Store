@@ -17,6 +17,8 @@ internal sealed class CliContext(
     TextWriter stderr,
     TerminalCapabilities capabilities)
 {
+    private Action? stopActiveProgress;
+
     public CliContext(CliServices services, TextWriter stdout, TextWriter stderr)
         : this(services, stdout, stderr, TerminalCapabilities.Plain)
     {
@@ -88,6 +90,7 @@ internal sealed class CliContext(
         List<CliItem>? items = null,
         List<CliFailure>? failures = null)
     {
+        StopProgress();
         var envelope = new CliEnvelope(command, exitCode, status, message,
             items ?? new List<CliItem>(), failures ?? new List<CliFailure>());
         if (cli.Has("json"))
@@ -98,8 +101,18 @@ internal sealed class CliContext(
         return exitCode;
     }
 
-    public CliProgressRenderer? ProgressFor(CliArguments cli, string? label = null) =>
-        cli.Has("json") ? null : new CliProgressRenderer(Writer, label);
+    public CliProgressRenderer? ProgressFor(CliArguments cli, string? label = null)
+    {
+        if (cli.Has("json"))
+            return null;
+
+        StopProgress();
+        var renderer = new CliProgressRenderer(Writer, label);
+        stopActiveProgress = renderer.Dispose;
+        return renderer;
+    }
+
+    public void StopProgress() => Interlocked.Exchange(ref stopActiveProgress, null)?.Invoke();
 
     public static CliItem PackageItem(PackageIdentity identity, string name, string version, string? available) =>
         new("package", identity.ProviderId, identity.PackageId, name, version, available, null, null);

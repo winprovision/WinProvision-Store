@@ -26,12 +26,15 @@ internal sealed class PackageCommands(CliContext context)
     {
         var query = cli.Positional(0)!;
         var limit = LimitOf(cli);
-        using var progress = StartQueryProgress(cli, $"Buscando {query}");
-        var result = await context.QueryAsync<PackageSearchResult>(
-            cli.Value("source"),
-            orchestrator => orchestrator.SearchAsync(query, limit, null, ct),
-            (provider, token) => provider.SearchAsync(query, limit, token),
-            ct);
+        AggregatedResult<PackageSearchResult> result;
+        using (StartQueryProgress(cli, $"Buscando {query}"))
+        {
+            result = await context.QueryAsync<PackageSearchResult>(
+                cli.Value("source"),
+                orchestrator => orchestrator.SearchAsync(query, limit, null, ct),
+                (provider, token) => provider.SearchAsync(query, limit, token),
+                ct);
+        }
 
         var exact = cli.Has("exact");
         var matches = result.Items
@@ -50,22 +53,30 @@ internal sealed class PackageCommands(CliContext context)
         if (cli.Has("versions"))
             return await ShowVersionsAsync(cli, id, ct);
 
-        using var progress = StartQueryProgress(cli, $"Buscando {id}");
-        var result = await context.QueryAsync<PackageSearchResult>(
-            cli.Value("source"),
-            orchestrator => orchestrator.SearchAsync(id, ShowSearchLimit, null, ct),
-            (provider, token) => provider.SearchAsync(id, ShowSearchLimit, token),
-            ct);
+        AggregatedResult<PackageSearchResult> result;
+        List<CliItem> items;
+        CliItem? directMatch = null;
+        using (StartQueryProgress(cli, $"Buscando {id}"))
+        {
+            result = await context.QueryAsync<PackageSearchResult>(
+                cli.Value("source"),
+                orchestrator => orchestrator.SearchAsync(id, ShowSearchLimit, null, ct),
+                (provider, token) => provider.SearchAsync(id, ShowSearchLimit, token),
+                ct);
 
-        var matches = result.Items.Where(package => Same(package.Identity.PackageId, id)).ToList();
-        var items = matches.Select(package => PackageItem(package.Identity, package.Name, package.Version, null)).ToList();
+            var matches = result.Items.Where(package => Same(package.Identity.PackageId, id)).ToList();
+            items = matches.Select(package => PackageItem(package.Identity, package.Name, package.Version, null)).ToList();
 
-        // A busca por texto pode não trazer o ID (uma fonte com defeito muda a saída): consulta o ID diretamente.
-        if (items.Count == 0 && await FindByIdAsync(cli, id, ct) is { } found)
-            return context.Emit(cli, "show", ExitCodes.Success, StatusFor(ExitCodes.Success), null, [found], FailuresOf(result));
+            // A busca por texto pode não trazer o ID (uma fonte com defeito muda a saída): consulta o ID diretamente.
+            if (items.Count == 0)
+                directMatch = await FindByIdAsync(cli, id, ct);
+        }
 
-        var code = matches.Count == 0 ? ExitCodes.Failure : ExitCodes.Success;
-        var message = matches.Count == 0 ? $"Pacote '{id}' não encontrado." : null;
+        if (directMatch is not null)
+            return context.Emit(cli, "show", ExitCodes.Success, StatusFor(ExitCodes.Success), null, [directMatch], FailuresOf(result));
+
+        var code = items.Count == 0 ? ExitCodes.Failure : ExitCodes.Success;
+        var message = items.Count == 0 ? $"Pacote '{id}' não encontrado." : null;
         return context.Emit(cli, "show", code, StatusFor(code), message, items, FailuresOf(result));
     }
 
@@ -125,12 +136,15 @@ internal sealed class PackageCommands(CliContext context)
     public async Task<int> ListAsync(CliArguments cli, CancellationToken ct)
     {
         var filter = cli.Value("query");
-        using var progress = StartQueryProgress(cli, "Listando pacotes instalados");
-        var result = await context.QueryAsync<InstalledPackage>(
-            cli.Value("source"),
-            orchestrator => orchestrator.GetInstalledAsync(null, ct),
-            (provider, token) => provider.GetInstalledAsync(token),
-            ct);
+        AggregatedResult<InstalledPackage> result;
+        using (StartQueryProgress(cli, "Listando pacotes instalados"))
+        {
+            result = await context.QueryAsync<InstalledPackage>(
+                cli.Value("source"),
+                orchestrator => orchestrator.GetInstalledAsync(null, ct),
+                (provider, token) => provider.GetInstalledAsync(token),
+                ct);
+        }
 
         var items = result.Items
             .Where(package => filter is null || Contains(package.Name, filter) || Contains(package.Identity.PackageId, filter))
@@ -144,15 +158,18 @@ internal sealed class PackageCommands(CliContext context)
     public async Task<int> UpdatesAsync(CliArguments cli, CancellationToken ct)
     {
         var includeSuppressed = cli.Has("include-suppressed");
-        using var progress = StartQueryProgress(cli, "Verificando atualizações");
-        var result = await context.QueryAsync<InstalledPackage>(
-            cli.Value("source"),
-            orchestrator => orchestrator.GetUpgradesAsync(
-                includeUnknown: cli.Has("include-unknown"),
-                cancellationToken: ct,
-                includeSuppressed: true),
-            (provider, token) => provider.GetUpgradesAsync(cli.Has("include-unknown"), token),
-            ct);
+        AggregatedResult<InstalledPackage> result;
+        using (StartQueryProgress(cli, "Verificando atualizações"))
+        {
+            result = await context.QueryAsync<InstalledPackage>(
+                cli.Value("source"),
+                orchestrator => orchestrator.GetUpgradesAsync(
+                    includeUnknown: cli.Has("include-unknown"),
+                    cancellationToken: ct,
+                    includeSuppressed: true),
+                (provider, token) => provider.GetUpgradesAsync(cli.Has("include-unknown"), token),
+                ct);
+        }
 
         var stuck = services.Packages.StuckUpgrades;
         var suppressedCount = stuck is null

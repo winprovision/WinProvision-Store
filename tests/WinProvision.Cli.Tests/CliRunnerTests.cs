@@ -495,6 +495,39 @@ public sealed class CliRunnerTests
     }
 
     [Fact]
+    public async Task SearchClearsInteractiveProgressBeforeWritingResult()
+    {
+        var registry = new ProviderRegistry();
+        registry.Register("winget", () => new FakeProvider("winget", [GitResult]));
+        var orchestrator = new MultiProviderOrchestrator(registry);
+        var toolsRoot = Path.Combine(Path.GetTempPath(), $"wp-tools-missing-{Guid.NewGuid():N}");
+        var services = new CliServices(
+            registry, orchestrator, new FakeEngines(),
+            Provisioning: null, Environment: new ExecutionEnvironment(),
+            ToolsRoot: toolsRoot, Tools: new ToolRegistry(toolsRoot, "win-x64"),
+            LogDirectory: null, ExecutablePath: "winprovision.exe");
+
+        var shared = new StringWriter();
+        var interactive = TerminalCapabilities.From(
+            stdoutRedirected: false, stderrRedirected: false, noColor: null,
+            vtEnabledOut: true, vtEnabledErr: true, unicode: true, width: 100);
+        var runner = new CliRunner(services, shared, shared, interactive);
+
+        var code = await runner.RunAsync(["search", "git"]);
+
+        Assert.Equal(ExitCodes.Success, code);
+        var combined = shared.ToString();
+        var cursorRestored = combined.IndexOf("\x1b[?25h", StringComparison.Ordinal);
+        var resultStarts = combined.IndexOf("Git.Git", StringComparison.Ordinal);
+        Assert.True(cursorRestored >= 0, $"Expected cursor restore in: {combined}");
+        Assert.True(resultStarts > cursorRestored, $"Expected result after cursor restore. combined={combined}");
+        var afterResult = combined[resultStarts..].ReplaceLineEndings("\n");
+        Assert.DoesNotContain("\r", afterResult);
+        Assert.DoesNotContain("\x1b[2K", afterResult);
+        Assert.DoesNotContain("\x1b[?25", afterResult);
+    }
+
+    [Fact]
     public async Task InstallReportsProgressToStderrWithoutPollutingStdout()
     {
         var harness = Build(new FakeProvider("winget", [])
