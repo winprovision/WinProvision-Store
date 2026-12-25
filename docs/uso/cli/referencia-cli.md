@@ -1,10 +1,10 @@
 # Referência da CLI (`winprovision`)
 
-O **`winprovision.exe`** é a interface de linha de comando do **WinProvision Store** (versão `2.0.0`), compilada com **NativeAOT** em .NET 10 para inicialização rápida e baixo consumo de memória.
+O **`winprovision.exe`** é a interface de linha de comando do **WinProvision Store** (versão `2.0.0`, ainda não publicada), compilada com **NativeAOT** em .NET 10 para inicialização rápida e baixo consumo de memória.
 
 Ela permite pesquisar, instalar, atualizar e desinstalar pacotes em múltiplos provedores, gerenciar fontes, coleções e pacotes offline, configurar o aplicativo, agendar tarefas de manutenção, realizar backups locais e em Gists secretos do GitHub, distribuir instaladores na rede local via protocolo LocalSend v2, implantar o Microsoft Office (ODT), gerar arquivos `autounattend.xml` e aplicar perfis de provisionamento.
 
-> Para automação de instalação do Windows e perfis declarativos, consulte [provisionamento-e-unattend.md](provisionamento-e-unattend.md). Para implantação do Office, consulte [office.md](office.md). Para fontes próprias e pacotes sem internet, consulte [installer-packages-e-offline.md](installer-packages-e-offline.md). Para backup, agendador, LAN e extensões, consulte [plataforma-e-extensoes.md](plataforma-e-extensoes.md).
+> Para automação de instalação do Windows e perfis declarativos, consulte [perfis-de-provisionamento.md](../provisionamento/perfis-de-provisionamento.md) e [instalacao-automatizada-windows.md](../provisionamento/instalacao-automatizada-windows.md). Para implantação do Office, consulte [microsoft-office.md](../provisionamento/microsoft-office.md). Para fontes próprias e pacotes sem internet, consulte [gerenciadores-e-fontes.md](../pacotes/gerenciadores-e-fontes.md) e [pacotes-offline.md](../pacotes/pacotes-offline.md). Para backup, agendador, LAN e extensões, consulte [docs/uso/README.md](../README.md).
 
 ---
 
@@ -108,7 +108,7 @@ winprovision uninstall 7zip.7zip --source winget --leftovers list
 
 ## Fontes, coleções e pacotes offline
 
-Gerenciamento de repositórios de pacotes, indexação de fontes locais/HTTPS (`installer`), exportação/importação de coleções (`.ubundle` e JSON do `winget`) e empacotamento para ambientes sem internet. Consulte [installer-packages-e-offline.md](installer-packages-e-offline.md) para detalhes do formato de manifesto e validação de integridade.
+Gerenciamento de repositórios de pacotes, indexação de fontes locais/HTTPS (`installer`), exportação/importação de coleções (`.ubundle` e JSON do `winget`) e empacotamento para ambientes sem internet. Consulte [docs/desenvolvimento/pacotes/installer-packages.md](../../desenvolvimento/pacotes/installer-packages.md) e [docs/desenvolvimento/pacotes/pacotes-offline.md](../../desenvolvimento/pacotes/pacotes-offline.md) para detalhes do formato de manifesto e validação de integridade.
 
 ```text
 winprovision source list [--provider winget|choco|winps|pwsh|installer] [--json]
@@ -192,7 +192,7 @@ winprovision self-update --check --json
 
 ## Backup
 
-Suporte a backup local e em até **3 Gists secretos** no GitHub. A sessão OAuth do GitHub é armazenada localmente com proteção **Windows DPAPI**. Consulte [plataforma-e-extensoes.md](plataforma-e-extensoes.md) para detalhes do fluxo de conta e retenção.
+Suporte a backup local e em até **3 Gists secretos** no GitHub. A sessão OAuth do GitHub é armazenada localmente com proteção **Windows DPAPI**. Consulte [backup-e-sincronizacao.md](../manutencao/backup-e-sincronizacao.md) para detalhes do fluxo de conta e retenção.
 
 ```text
 winprovision backup local push|list|status [--json]
@@ -245,7 +245,7 @@ winprovision lan pull estacao-offline.zip --from 192.168.1.10 --out .\downloads
 
 ## Microsoft Office (ODT)
 
-Implantação, download offline, geração de `configuration.xml` e remoção completa do Microsoft Office utilizando o **Office Deployment Tool (ODT)** oficial da Microsoft. Para opções avançadas e catálogo completo, consulte [office.md](office.md).
+Implantação, download offline, geração de `configuration.xml` e remoção completa do Microsoft Office utilizando o **Office Deployment Tool (ODT)** oficial da Microsoft. Para opções avançadas e catálogo completo, consulte [microsoft-office.md](../provisionamento/microsoft-office.md).
 
 ```text
 winprovision office install --product <id> [opções] [--json]
@@ -299,7 +299,7 @@ winprovision office odt status --json
 
 ## Windows Unattend (`autounattend.xml`)
 
-Geração de planos, arquivos de resposta `autounattend.xml` e pacotes de implantação prontos para mídia de instalação do Windows. Consulte [provisionamento-e-unattend.md](provisionamento-e-unattend.md) para detalhes completos dos presets e do fluxo de provisionamento.
+Geração de planos, arquivos de resposta `autounattend.xml` e pacotes de implantação prontos para mídia de instalação do Windows. Consulte [instalacao-automatizada-windows.md](../provisionamento/instalacao-automatizada-windows.md) e [perfis-de-provisionamento.md](../provisionamento/perfis-de-provisionamento.md) para detalhes completos dos presets e do fluxo de provisionamento.
 
 ```text
 winprovision unattend presets [--json]
@@ -348,7 +348,7 @@ winprovision error <código-hex-ou-decimal>
 
 - **`apply` (receita v1)**: exige `--phase` e aceita `--continue-on-error` (não aceita `--dry-run`).
 - **`apply` (perfil declarativo v2)**: sem `--phase`, aplica tema, papel de parede, ajustes do sistema e pacotes a partir de arquivo local, pasta, `gist:ID` ou URL do Gist. Aceita `--dry-run` (simulação sem alterações; não aceita `--continue-on-error`).
-- **`app status|updates|show`**: consulta o **WinProvision Store** aberto por meio de canal local (named pipe) restrito ao próprio usuário. Exige a API em segundo plano ativada em **Configurações → Experimentais** (ou `winprovision config set interface.backgroundApi true`, reabrindo o aplicativo).
+- **`app status|updates|show`**: consulta o **WinProvision Store** aberto por meio de canal local (named pipe) restrito ao próprio usuário. Exige a opção **Permitir que outros programas consultem o app aberto** ativada em **Configurações → Configurações experimentais e opções de desenvolvedor** (ou `winprovision config set interface.backgroundApi true`, reabrindo o aplicativo).
 - **`logs export <caminho.zip>`**: exporta os logs em arquivo `.zip` sem aceitar `--source`, `--level` ou `--lines`.
 - **`error`**: traduz códigos de erro hexadecimais ou decimais comuns de instaladores e motores (ex.: `0x80070005`, `1603`, `3010`).
 

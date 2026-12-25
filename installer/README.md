@@ -2,7 +2,7 @@
 
 Projeto em `WinProvision.Installer/` para gerar o instalador oficial do **WinProvision Store** com **WiX Toolset 5**. A instalação por máquina é gravada em `%ProgramFiles%\WinProvision Store`, reunindo a interface desktop (`WinProvision.Gui.exe`), a CLI (`winprovision.exe`) e a pasta `Tools/` no mesmo diretório.
 
-Para o guia completo de compilação, NativeAOT, assinatura, release e publicação, consulte [docs/compilacao-e-distribuicao.md](../docs/compilacao-e-distribuicao.md).
+Para o guia completo de compilação, NativeAOT, assinatura, release e publicação, consulte [docs/desenvolvimento/compilacao-e-distribuicao.md](../docs/desenvolvimento/compilacao-e-distribuicao.md).
 
 ## CLI no `PATH`
 

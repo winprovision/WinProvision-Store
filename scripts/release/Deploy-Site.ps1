@@ -24,7 +24,21 @@ if (-not (Test-Path -LiteralPath $siteDir -PathType Container)) {
 }
 
 # Valida ausência de referências legadas
-$forbidden = @('winprovision-services', 'WinProvision\.Store-Setup\.exe', 'docs/CLI\.md')
+$forbidden = @(
+    'winprovision-services',
+    'WinProvision\.Store-Setup\.exe',
+    'docs/CLI\.md',
+    'docs/cli\.md',
+    'docs/arquitetura\.md',
+    'docs/desempenho-e-recursos\.md',
+    'docs/compilacao-e-distribuicao\.md',
+    'docs/motores-e-tools\.md',
+    'docs/installer-packages-e-offline\.md',
+    'docs/provisionamento-e-unattend\.md',
+    'docs/office\.md',
+    'docs/plataforma-e-extensoes\.md',
+    'docs/interface-grafica\.md'
+)
 $files = Get-ChildItem -LiteralPath $siteDir -Recurse -File -Include '*.html','*.css','*.js','*.xml','*.txt','*.webmanifest'
 foreach ($pat in $forbidden) {
     $hits = $files | Select-String -Pattern $pat -CaseSensitive:($pat -eq 'docs/CLI\.md')

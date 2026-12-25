@@ -9,7 +9,7 @@
       3. Ausência de bin/, obj/ ou .vs/ na árvore do Git.
       4. Varredura contra padrões comuns de segredos em arquivos de texto.
       5. Hardening dos workflows em .github/workflows/*.yml (actions pinadas por SHA-1 de 40 hex e sem pull_request_target).
-      6. Validação de links locais relativos nos arquivos Markdown da raiz e de .github/.
+      6. Validação de links locais relativos nos arquivos Markdown da raiz, de .github/, de docs/** e nos READMEs de installer/, samples/ e Tools/.
 #>
 [CmdletBinding()]
 param()
@@ -234,24 +234,35 @@ foreach ($wfRel in $workflowFiles) {
     }
 }
 
-# 5. Validação de links locais relativos nos arquivos Markdown da raiz
-$rootMarkdownFiles = @(
+# 5. Validação de links locais relativos nos arquivos Markdown da raiz, .github/, docs/** e subpastas
+$fixedMarkdownFiles = @(
     'README.md',
     'AGENTS.md',
     'CLAUDE.md',
+    'GEMINI.md',
     '.github/CONTRIBUTING.md',
     '.github/SECURITY.md',
     'PRIVACY.md',
     '.github/CODE_OF_CONDUCT.md',
     'CHANGELOG.md',
-    'THIRD-PARTY-NOTICES.md'
+    'THIRD-PARTY-NOTICES.md',
+    'installer/README.md',
+    'samples/README.md',
+    'Tools/README.md'
 )
+$docsMarkdownFiles = @(
+    $gitFiles |
+        ForEach-Object { $_ -replace '\\', '/' } |
+        Where-Object { $_ -match '(?i)^docs/.*\.md$' } |
+        Sort-Object -Unique
+)
+$markdownFilesToCheck = @($fixedMarkdownFiles + $docsMarkdownFiles | Select-Object -Unique)
 $inlineCodeRegex = [regex]::new('(`+)(?!`)(.*?)(?<!`)\1(?!`)', [System.Text.RegularExpressions.RegexOptions]::Compiled)
 $mdLinkRegex = [regex]::new('\[[^\]]*\]\(([^)]+)\)', [System.Text.RegularExpressions.RegexOptions]::Compiled)
 $checkedLinks = 0
 
-foreach ($mdRel in $rootMarkdownFiles) {
-    $mdPath = Join-Path $root $mdRel
+foreach ($mdRel in $markdownFilesToCheck) {
+    $mdPath = Join-Path $root ($mdRel -replace '/', [System.IO.Path]::DirectorySeparatorChar)
     if (-not (Test-Path -LiteralPath $mdPath -PathType Leaf)) {
         continue
     }
@@ -315,5 +326,5 @@ if ($errors.Count -gt 0) {
     throw ($errors -join [Environment]::NewLine)
 }
 
-Write-Output "Check-Repository OK: $($requiredFiles.Count) arquivos obrigatórios, $($toolManifests.Count) ferramentas ($checkedBinaries binários), $($gitFiles.Count) arquivos no Git ($scannedTextFiles textos escaneados), $($workflowFiles.Count) workflows, $($rootMarkdownFiles.Count) docs raiz ($checkedLinks links locais)."
+Write-Output "Check-Repository OK: $($requiredFiles.Count) arquivos obrigatórios, $($toolManifests.Count) ferramentas ($checkedBinaries binários), $($gitFiles.Count) arquivos no Git ($scannedTextFiles textos escaneados), $($workflowFiles.Count) workflows, $($markdownFilesToCheck.Count) docs Markdown ($checkedLinks links locais)."
 exit 0

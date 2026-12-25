@@ -1,0 +1,45 @@
+# Coleção de pacotes
+
+A página **Coleção de pacotes** permite montar, salvar e reaproveitar listas de programas para instalar tudo em outro computador — ideal após formatar ou para padronizar estações de trabalho.
+
+Os formatos suportados são **`.ubundle`** e **`.json` do WinGet** (até 16 MB).
+
+## Criar, abrir e salvar coleções
+
+1. Abra **Coleção de pacotes** (ou pressione `Ctrl+4`).
+2. Adicione itens a partir de **Descobrir pacotes** ou **Pacotes instalados** (usando **Adicionar seleção à coleção**), ou abra um arquivo existente pelo botão **Abrir** (ou abrindo o `.ubundle` diretamente com o aplicativo).
+3. Use a barra de ferramentas para:
+   - **Novo:** começar uma coleção vazia.
+   - **Salvar como:** gravar em `.ubundle` ou `.json` (mostrando o arquivo no Explorador ao terminar).
+   - **Criar script `.ps1`:** gerar um script PowerShell para executar a instalação da lista.
+   - **Remover seleção da coleção** e **Detalhes do pacote**.
+
+Quando há alterações ainda não salvas, um ponto indicador aparece no ícone da página na barra lateral, e o aplicativo pergunta antes de fechar.
+
+## Instalar uma coleção e segurança ao importar
+
+Você pode instalar a coleção inteira ou apenas os itens selecionados (incluindo **Pular verificações de integridade** no menu do botão principal, **Pular verificação de hash** no menu de contexto, **Baixar instaladores selecionados** / **Baixar instalador**, e **Remover da lista** no menu de contexto).
+
+Antes de abrir uma coleção importada que contenha opções fora do padrão — como argumentos de linha de comando personalizados ou comandos antes/depois da instalação — o **WinProvision Store** exibe um **Relatório de segurança da coleção** detalhando o que foi encontrado e pede confirmação explícita nos casos de alto risco.
+
+## Exportar ou instalar sem internet
+
+Na mesma página, você também pode gerar um arquivo `.zip` com os instaladores da coleção (**Exportar para uso offline**) ou instalar um pacote `.zip` já preparado (**Instalar pacote offline**). Veja o passo a passo completo em [Pacotes offline](pacotes-offline.md).
+
+## Pela linha de comando
+
+```powershell
+# Exportar programas instalados para .ubundle (ou .json)
+winprovision export estacao.ubundle --include-versions
+
+# Instalar os programas de uma coleção em outro computador
+winprovision import estacao.ubundle --ignore-unavailable
+```
+
+Para todas as opções, consulte a [Referência da CLI](../cli/referencia-cli.md).
+
+## Veja também
+
+- [Pacotes offline](pacotes-offline.md)
+- [Descobrir e instalar pacotes](descobrir-e-instalar.md)
+- [Backup e sincronização](../manutencao/backup-e-sincronizacao.md)

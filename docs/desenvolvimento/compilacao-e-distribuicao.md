@@ -1,6 +1,6 @@
 # Compilação, Testes e Distribuição
 
-Este guia documenta os pré-requisitos, comandos de compilação e teste, auditorias de integridade, publicação **NativeAOT**, geração do instalador **MSI** com **WiX Toolset 5.0.2** e os fluxos automatizados de CI e release do **WinProvision Store** (`2.0.0`).
+Este guia documenta os pré-requisitos, comandos de compilação e teste, auditorias de integridade, publicação **NativeAOT**, geração do instalador **MSI** com **WiX Toolset 5.0.2** e os fluxos automatizados de CI e release do **WinProvision Store** (`2.0.0`, ainda não publicada).
 
 ---
 
@@ -53,7 +53,7 @@ Verificações executadas:
 3. Ausência de pastas `bin/`, `obj/` e `.vs/` na árvore do Git.
 4. Varredura contra padrões comuns de segredos em arquivos de texto.
 5. *Hardening* de workflows em `.github/workflows/*.yml` (actions fixadas por SHA-1 completo de 40 caracteres e proibição de `pull_request_target`).
-6. Integridade de links relativos nos documentos Markdown principais.
+6. Integridade de links relativos nos documentos Markdown da raiz, .github/, docs/** e nos READMEs de installer/, samples/ e Tools/.
 
 ### Footprint NativeAOT (`Measure-Footprint.ps1`)
 
@@ -88,7 +88,7 @@ dotnet publish src/Apps/WinProvision.Cli/WinProvision.Cli.csproj -c Release -r w
 
 O alvo `WinProvisionCopyPublishAssets` exige `-r` explícito (`win-x64` ou `win-arm64`) e copia para o diretório de publicação apenas os manifestos/licenças (`tool.json`, `LICENSE*`, `NOTICE*`), os binários da arquitetura alvo em `Tools/` e os ícones de `Assets/Icons/`.
 
-> No alvo `win-x64` são empacotadas todas as ferramentas de `Tools/`. No alvo `win-arm64`, os binários distribuídos incluem `pinget` e `winget-interop`.
+> No alvo `win-x64` são empacotadas todas as ferramentas de `Tools/`. No alvo `win-arm64`, os binários distribuídos incluem `pinget`, `winget-com` e `winget-interop`.
 
 ### Suíte completa: GUI + CLI (`WinProvision.Gui.exe` + `winprovision.exe`)
 
@@ -102,7 +102,7 @@ Ao publicar a GUI, o alvo `WinProvisionPublishCliBesideGui` co-publica automatic
 
 ## Instalador MSI (WiX Toolset 5.0.2)
 
-O projeto do instalador fica em `installer/WinProvision.Installer/` (fora da solução principal por depender da publicação NativeAOT prévia). Para detalhes adicionais de verificação, consulte [installer/README.md](../installer/README.md).
+O projeto do instalador fica em `installer/WinProvision.Installer/` (fora da solução principal por depender da publicação NativeAOT prévia). Para detalhes adicionais de verificação, consulte [installer/README.md](../../installer/README.md).
 
 ### Gerar o instalador
 
@@ -149,10 +149,11 @@ O script gera o MSI (ou reaproveita o existente com `-SkipMsiBuild`), publica a 
 
 ### Testes em Windows Sandbox
 
-O script `build-msi.ps1` gera três arquivos `.wsb` em `installer/artifacts/`:
+Os scripts `build-msi.ps1` e `build-bundle.ps1` geram quatro arquivos `.wsb` em `installer/artifacts/`:
 
 - **`WinProvision.wsb`**: abre o Windows Sandbox com a pasta do MSI mapeada para validação manual (instalação limpa, `winprovision --help` em novo terminal, atalho do Menu Iniciar e desinstalação limpa).
 - **`WinProvision.SmokeTest.wsb`**: instala, valida e desinstala o MSI automaticamente, gravando `result.json`, `summary.txt` e logs em `installer/artifacts/wsb-results/`.
+- **`WinProvision.SetupTest.wsb`**: gerado por `build-bundle.ps1`; testa o `Setup.exe` (instalação silenciosa e `/passive`, reparo, desinstalação pelo `Setup.exe` e pelo Windows e entrada única em "Aplicativos instalados"), salvando `installer/artifacts/wsb-results/setup/setup-result.txt` e os logs do Burn.
 - **`WinProvision.CliTest.wsb`**: instala o MSI, exercita comandos da CLI, aplica perfis, valida efeitos no Windows e testa os provedores de pacotes (requer acesso à internet), salvando os relatórios em `installer/artifacts/wsb-results/cli/`.
 
 ---
@@ -187,7 +188,7 @@ Todos os workflows em `.github/workflows/` fixam suas actions por SHA-1 completo
 
 | Workflow | Gatilhos | Resumo |
 | --- | --- | --- |
-| [`ci.yml`](../.github/workflows/ci.yml) | `push`/`pull_request` em `main`, manual | Executa `Check-Repository.ps1`, restaura e testa a solução em `Release` (`--blame-hang-timeout 2m`), publica GUI + CLI em NativeAOT (`win-x64`), gera o MSI e o `Setup.exe` (`build-bundle.ps1`), executa smoke test da CLI (`--version`, `--help` e código `2` para comando inválido), roda `Measure-Footprint.ps1` (`-MaxStartupMs 1000`) e publica `footprint.json`. |
-| [`codeql.yml`](../.github/workflows/codeql.yml) | `push`/`pull_request` em `main`, agendado semanalmente (`23 4 * * 1`), manual | Executa análise de segurança **CodeQL** para `csharp` (`windows-2025`, compilando GUI + CLI) e `actions` (`ubuntu-latest`). |
-| [`release.yml`](../.github/workflows/release.yml) | Manual (`version` e modo `Somente validar` ou `Publicar release`) | Valida SemVer, executa `Check-Repository.ps1` e testes em `Release`, gera o bundle (`New-ReleaseBundle.ps1`), confere hashes SHA-256 do MSI, do `Setup.exe`, dos `.sha256` e de `release.json`, gera manifesto WinGet para versões estáveis e, no modo `Publicar release` em `winprovision/WinProvision-Store` (`main`), revalida a integridade e publica o GitHub Release. |
-| [`winget-publication.yml`](../.github/workflows/winget-publication.yml) | Manual (`version` estável `X.Y.Z` e `submit`) | Baixa o MSI e o `.sha256` da release pública, valida o hash, gera e valida os manifestos WinGet com `New-WingetManifest.ps1` e, quando `submit=true`, abre o Pull Request no repositório oficial do WinGet usando `WINGET_CREATE_GITHUB_TOKEN`. |
+| [`ci.yml`](../../.github/workflows/ci.yml) | `push`/`pull_request` em `main`, manual | Executa `Check-Repository.ps1`, restaura e testa a solução em `Release` (`--blame-hang-timeout 2m`), publica GUI + CLI em NativeAOT (`win-x64`), gera o MSI e o `Setup.exe` (`build-bundle.ps1`), executa smoke test da CLI (`--version`, `--help` e código `2` para comando inválido), roda `Measure-Footprint.ps1` (`-MaxStartupMs 1000`) e publica `footprint.json`. |
+| [`codeql.yml`](../../.github/workflows/codeql.yml) | `push`/`pull_request` em `main`, agendado semanalmente (`23 4 * * 1`), manual | Executa análise de segurança **CodeQL** para `csharp` (`windows-2025`, compilando GUI + CLI) e `actions` (`ubuntu-latest`). |
+| [`release.yml`](../../.github/workflows/release.yml) | Manual (`version` e modo `Somente validar` ou `Publicar release`) | Valida SemVer, executa `Check-Repository.ps1` e testes em `Release`, gera o bundle (`New-ReleaseBundle.ps1`), confere hashes SHA-256 do MSI, do `Setup.exe`, dos `.sha256` e de `release.json`, gera manifesto WinGet para versões estáveis e, no modo `Publicar release` em `winprovision/WinProvision-Store` (`main`), revalida a integridade e publica o GitHub Release. |
+| [`winget-publication.yml`](../../.github/workflows/winget-publication.yml) | Manual (`version` estável `X.Y.Z` e `submit`) | Baixa o MSI e o `.sha256` da release pública, valida o hash, gera e valida os manifestos WinGet com `New-WingetManifest.ps1` e, quando `submit=true`, abre o Pull Request no repositório oficial do WinGet usando `WINGET_CREATE_GITHUB_TOKEN`. |

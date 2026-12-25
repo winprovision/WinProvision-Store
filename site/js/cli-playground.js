@@ -1,6 +1,6 @@
 // ============================================================================
 // WinProvision Store — Demonstração Interativa da CLI (Para TI e Automação)
-// Todos os comandos seguem exatamente docs/cli.md
+// Todos os comandos seguem exatamente docs/uso/cli/referencia-cli.md
 // ============================================================================
 
 const COMMANDS = [
