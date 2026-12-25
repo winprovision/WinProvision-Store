@@ -34,6 +34,7 @@ Primeira versão estável do **WinProvision Store** para Windows 10 (1809+) e Wi
 
 ### Corrigido
 
+- **Desinstalação que exige administrador:** programas instalados só para o usuário agora pedem a permissão pelo `WinProvision Elevator`, em vez de falhar ou abrir um UAC próprio, e a recusa aparece como falta de permissão.
 - **Remoção de sobras:** programas registrados com a versão no nome agora têm as sobras detectadas, itens presos são tentados de novo, serviços são parados antes de apagar, itens já removidos não geram erro e a falha mostra a causa, o arquivo preso e o programa que o usa.
 - **Instalação do Chocolatey e do PowerShell 7:** sem privilégios de administrador, o reparo agora pede a confirmação do UAC em vez de falhar; e o estado dos gerenciadores PowerShell informa o que falta em vez de um código interno.
 - **Fechamento inesperado como administrador:** o aplicativo mantém os objetos da API COM do WinGet vivos até o fim de cada chamada; antes, a coleta de memória podia liberá-los durante a consulta e derrubar o processo.
