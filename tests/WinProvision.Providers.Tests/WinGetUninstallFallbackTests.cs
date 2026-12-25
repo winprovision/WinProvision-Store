@@ -112,6 +112,28 @@ public sealed class WinGetUninstallFallbackTests
         Assert.Equal(["elevator.exe", files.WinGetAlias], runner.Calls.Select(call => call.FileName));
     }
 
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(unchecked((int)0x8A150030), false)] // sem elevação também falha: não volta ao Elevator
+    public async Task UninstallerThatRefusesAdministratorRunsOnceMoreWithoutElevation(int plainExitCode, bool expected)
+    {
+        var runs = 0;
+        var runner = new FakeProcessRunner(start => ++runs > 4
+            ? throw new InvalidOperationException("Repetição sem fim.")
+            : new ProcessRunResult(start.FileName == "elevator.exe" ? WinGetOutcomes.ElevationProhibited : plainExitCode,
+                string.Empty, string.Empty, false));
+        var files = new FakeWinGetFiles();
+        files.ExistingFiles.Add(files.WinGetAlias);
+        var installer = new WinGetInstaller(new WinGetClient(runner, new FakeToolLocator(), files), _ => Task.CompletedTask,
+            elevation: new WinGetInstallerOrchestratorTests.WrappingElevation());
+
+        var result = await installer.UninstallAsync(
+            new UninstallRequest(new PackageIdentity("winget", "A.App", "winget")) { RunElevated = true }, files.WinGetAlias);
+
+        Assert.Equal(expected, result.IsSuccess);
+        Assert.Equal(["elevator.exe", files.WinGetAlias], runner.Calls.Select(call => call.FileName));
+    }
+
     private sealed class Failing(OperationErrorCode code) : IWinGetComInstaller
     {
         public Task<ComOperationOutcome> ExecuteAsync(ComOperationRequest request, bool needsElevation,

@@ -471,7 +471,8 @@ public sealed class WinGetInstaller
             // instalado" repete sem o filtro de fonte/escopo (o item pode vir do registro, com outra fonte).
             if (action is WinGetInstallAction.Uninstall)
             {
-                if (IsPermissionFailure(exitCode) && !wrapped && _elevation is not null)
+                // Quem já recusou administrador não volta a ser elevado: os dois códigos se alternariam sem fim.
+                if (IsPermissionFailure(exitCode) && !wrapped && !elevationRefused && _elevation is not null)
                 {
                     var elevatedRetry = await _elevation.PrepareAsync(executable, arguments, cancellationToken).ConfigureAwait(false);
                     if (elevatedRetry.Value is not null && elevatedRetry.Value.FileName != executable)
