@@ -139,7 +139,7 @@ As fronteiras entre camadas são validadas continuamente pelo comando `dotnet te
 
 - **Resultados e erros**: todas as operações retornam `OperationResult` ou `OperationResult<T>` contendo `OperationStatus`, `OperationErrorCode`, mensagem legível e código nativo opcional (`NativeExitCode`), além de `OperationProgress` para relatórios incrementais de andamento.
 - **Elevação centralizada**: o serviço `WinProvisionElevationService` (`IElevationService`) encapsula o utilitário `Tools/gsudo` (`WinProvision Elevator.exe`), gerenciando política de elevação e cache controlado de sessão.
-- **Localização**: os recursos de idioma ficam em `src/Languages/pt-BR/` e `src/Languages/en/`, em arquivos JSON copiados para `Languages/` ao lado dos executáveis e carregados por `Platform.Localization`.
+- **Localização**: os recursos de idioma ficam em `src/Languages/<idioma>/` (`en/` e `pt-BR/`), divididos por área (`Common.json` para chaves usadas em mais de uma área, `Shared.json`, `Shell.json`, `Features/` — incluindo `Features/Extensions/` e `Features/Settings/` —, `Modules/` para extensões e `Unmapped.json`), copiados para `Languages/` ao lado dos executáveis e carregados recursivamente por `Platform.Localization`. Chaves novas entram no arquivo da área que as usa (ou em `Common.json` se compartilhadas).
 - **Serialização NativeAOT**: toda serialização e desserialização JSON utiliza `JsonSerializerContext` gerado em tempo de compilação (*source generator*), eliminando reflexão dinâmica e preservando compatibilidade com trimming e AOT.
 
 ## Documentação Relacionada

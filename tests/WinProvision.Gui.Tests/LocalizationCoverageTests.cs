@@ -29,6 +29,9 @@ public sealed class LocalizationCoverageTests
             var keys = new HashSet<string>(StringComparer.Ordinal);
             foreach (string file in Directory.EnumerateFiles(dir, "*.json", SearchOption.AllDirectories))
             {
+                if (Path.GetFileName(file).Equals("_language.json", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
                 using var doc = JsonDocument.Parse(File.ReadAllText(file), new JsonDocumentOptions
                 {
                     CommentHandling = JsonCommentHandling.Skip,
@@ -78,7 +81,7 @@ public sealed class LocalizationCoverageTests
         var missing = used.Keys.Where(k => !locales["en"].Contains(k)).OrderBy(k => k, StringComparer.Ordinal).ToList();
 
         Assert.True(missing.Count == 0,
-            "Chaves usadas na interface sem texto em en/strings.json (adicione a chave com o mesmo texto em inglês):\n  "
+            "Chaves usadas na interface sem texto nos arquivos JSON de src/Languages/en/ (adicione a chave no arquivo da área correspondente com o mesmo texto em inglês):\n  "
             + string.Join("\n  ", missing));
     }
 
@@ -92,7 +95,7 @@ public sealed class LocalizationCoverageTests
         var sb = new StringBuilder();
         sb.AppendLine("# Pendências de tradução");
         sb.AppendLine();
-        sb.AppendLine("Gerado automaticamente por `LocalizationCoverageTests`. Edite apenas o **valor** de cada chave no `strings.json` do idioma; não altere nem apague chaves.");
+        sb.AppendLine("Gerado automaticamente por `LocalizationCoverageTests`. Edite apenas o **valor** de cada chave no arquivo JSON correspondente do idioma; não altere nem apague chaves.");
         sb.AppendLine();
         sb.AppendLine("- Preserve placeholders `{0}`, `{1}`... e o nome da marca `WinProvision Store`.");
         sb.AppendLine("- Chaves de `en` com valor vazio ou ausente no idioma aparecem abaixo.");

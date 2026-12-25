@@ -1,0 +1,23 @@
+{
+  "Keeps one slot of this computer up to date with settings and package list": "Keeps one slot of this computer up to date with settings and package list",
+  "The local backup includes the list of installed packages and their installation options. It does not include programs; data; or passwords.": "The local backup includes the list of installed packages and their installation options. It does not include programs; data; or passwords.",
+  "Each backup is kept in its own secret Gist. Anyone with its link can read it.": "Each backup is kept in its own secret Gist. Anyone with its link can read it.",
+  "Update this slot": "Update this slot",
+  "Name of the new backup": "Name of the new backup",
+  "What to include": "What to include",
+  "New backup": "New backup",
+  "GitHub account": "GitHub account",
+  "Local package backup": "Local package backup",
+  "Keep a separate file for each backup": "Keep a separate file for each backup",
+  "Back up to the cloud periodically": "Back up to the cloud periodically",
+  "Make a backup": "Make a backup",
+  "Back up locally periodically": "Back up locally periodically",
+  "Back up locally now": "Back up locally now",
+  "Change the backup folder": "Change the backup folder",
+  "Advanced local backup options": "Advanced local backup options",
+  "Custom name for the backup file": "Custom name for the backup file",
+  "Leave empty for the default": "Leave empty for the default",
+  "The name includes the date and time of the backup": "The name includes the date and time of the backup",
+  "Maximum number of local backups kept": "Maximum number of local backups kept",
+  "Custom maximum number": "Custom maximum number"
+}

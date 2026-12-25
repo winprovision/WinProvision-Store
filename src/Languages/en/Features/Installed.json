@@ -1,0 +1,15 @@
+{
+  "Are you sure?": "Are you sure?",
+  "Do you really want to uninstall {0}?": "Do you really want to uninstall {0}?",
+  "Do you really want to uninstall the following {0} packages?": "Do you really want to uninstall the following {0} packages?",
+  "No packages were found": "No packages were found",
+  "Uninstall selection": "Uninstall selection",
+  "Uninstall options": "Uninstall options",
+  "Reinstall package": "Reinstall package",
+  "Manual uninstall": "Manual uninstall",
+  "Uninstall and remove the data": "Uninstall and remove the data",
+  "Uninstall the package and then reinstall": "Uninstall the package and then reinstall",
+  "Stop ignoring updates for this package": "Stop ignoring updates for this package",
+  "reinstall(s)": "reinstall(s)",
+  "… and {0} more": "… and {0} more"
+}

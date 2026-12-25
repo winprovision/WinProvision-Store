@@ -1,0 +1,22 @@
+{
+  "WinProvision Store updater": "WinProvision Store updater",
+  "Manage WinProvision Store settings": "Manage WinProvision Store settings",
+  "Update WinProvision Store automatically": "Update WinProvision Store automatically",
+  "Import settings from a local file": "Import settings from a local file",
+  "Export settings to a local file": "Export settings to a local file",
+  "Reset WinProvision Store": "Reset WinProvision Store",
+  "Display language for WinProvision Store:": "Display language for WinProvision Store:",
+  "Takes effect after restarting WinProvision Store.": "Takes effect after restarting WinProvision Store.",
+  "Check for a new version": "Check for a new version",
+  "Install application updates when it is idle": "Install application updates when it is idle",
+  "Only works when WinProvision Store runs as administrator; otherwise it only warns.": "Only works when WinProvision Store runs as administrator; otherwise it only warns.",
+  "Install pre-release versions of WinProvision Store": "Install pre-release versions of WinProvision Store",
+  "Show release notes after updating": "Show release notes after updating",
+  "Privacy and logs": "Privacy and logs",
+  "Hide my username in logs": "Hide my username in logs",
+  "Replaces the name with **** in logs.": "Replaces the name with **** in logs.",
+  "Maximum log size (MB) — takes effect after restart": "Maximum log size (MB) — takes effect after restart",
+  "From 1 to 100": "From 1 to 100",
+  "Rotated logs kept": "Rotated logs kept",
+  "From 0 to 10": "From 0 to 10"
+}

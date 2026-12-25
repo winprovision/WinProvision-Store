@@ -1,0 +1,17 @@
+{
+  "Path of the diagnostic .zip package": "Caminho do pacote .zip de diagnóstico",
+  "Export diagnostics": "Exportar diagnóstico",
+  "Search logs": "Pesquisar logs",
+  "The doctor report is unavailable in the GUI. Run 'winprovision doctor' in the CLI for the full details.": "Relatório do doctor indisponível na GUI. Execute 'winprovision doctor' na CLI para ver os detalhes completos.",
+  "All sources (logs)": "Todas as fontes",
+  "All levels": "Todos os níveis",
+  "Warning and above": "Aviso e acima",
+  "Errors only": "Somente erros",
+  "Load the logs to view them.": "Carregue os logs para visualizar.",
+  "Failed to read the logs.": "Falha ao ler os logs.",
+  "No line found for the current filter.": "Nenhuma linha encontrada para o filtro atual.",
+  "Enter the path of the .zip package.": "Informe o caminho do pacote .zip.",
+  "Failed to generate the diagnostic package.": "Falha ao gerar o pacote de diagnóstico.",
+  "Package generated at {0} ({1} log file(s), {2} Tools item(s)).": "Pacote gerado em {0} ({1} arquivo(s) de log, {2} item(ns) de Tools).",
+  "{0} line(s) loaded.": "{0} linha(s) carregada(s)."
+}

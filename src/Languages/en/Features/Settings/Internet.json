@@ -1,0 +1,15 @@
+{
+  "Proxy settings": "Proxy settings",
+  "Other settings": "Other settings",
+  "Internet connection": "Internet connection",
+  "Connect to the Internet using a custom proxy": "Connect to the Internet using a custom proxy",
+  "Applies to WinProvision and the tools it opens. Local network never goes through the proxy.": "Applies to WinProvision and the tools it opens. Local network never goes through the proxy.",
+  "Proxy address": "Proxy address",
+  "Authenticate to the proxy with username and password": "Authenticate to the proxy with username and password",
+  "Proxy username": "Proxy username",
+  "Proxy password (stored encrypted; only for this Windows user)": "Proxy password (stored encrypted; only for this Windows user)",
+  "Type to save or change": "Type to save or change",
+  "Search installers on the local network before the Internet (SHA-256 required)": "Search installers on the local network before the Internet (SHA-256 required)",
+  "Wait for the Internet connection before tasks that need it": "Wait for the Internet connection before tasks that need it",
+  "Waits up to 30 s before listing packages; then continues even without network.": "Waits up to 30 s before listing packages; then continues even without network."
+}

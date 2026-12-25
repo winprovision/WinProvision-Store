@@ -1,0 +1,10 @@
+{
+  "Each enabled extension appears in the More menu. Right-click the sidebar to pin it there.": "Cada extensão ativada aparece no menu Mais. Clique com o botão direito na barra lateral para fixá-la nela.",
+  "Searches for and installs system updates offered by Microsoft.": "Busca e instala atualizações do sistema oferecidas pela Microsoft.",
+  "Searches for and installs driver updates offered by Windows Update.": "Busca e instala atualizações de drivers oferecidas pelo Windows Update.",
+  "Discover and manage skills and plugins for AI coding agents.": "Descubra e gerencie skills e plugins de agentes de IA para código.",
+  "Keep your git clones up to date and clean leftover worktrees and branches.": "Mantenha seus clones git atualizados e limpe worktrees e branches que sobraram.",
+  "Apply profiles that install packages and configure the computer.": "Aplique perfis que instalam pacotes e configuram o computador.",
+  "Send and receive installers between computers on the local network.": "Envie e receba instaladores entre computadores da rede local.",
+  "Install Microsoft Office or export the configuration.xml.": "Instale o Microsoft Office ou exporte o configuration.xml."
+}
