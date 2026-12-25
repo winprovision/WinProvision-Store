@@ -112,6 +112,13 @@ internal sealed class CliContext(
         return renderer;
     }
 
+    public CliProgressRenderer? StartActivity(CliArguments cli, string message)
+    {
+        var progress = ProgressFor(cli);
+        progress?.Report(new OperationProgress(CliProgressRenderer.StatusStage, Message: message));
+        return progress;
+    }
+
     public void StopProgress() => Interlocked.Exchange(ref stopActiveProgress, null)?.Invoke();
 
     public static CliItem PackageItem(PackageIdentity identity, string name, string version, string? available) =>

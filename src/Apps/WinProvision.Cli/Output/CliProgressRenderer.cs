@@ -10,6 +10,8 @@ namespace WinProvision.Cli.Output;
 /// </summary>
 public sealed class CliProgressRenderer : IProgress<OperationProgress>, IDisposable
 {
+    public const string StatusStage = "cli.status";
+
     private const string HideCursor = "\x1b[?25l";
     private const string ShowCursor = "\x1b[?25h";
     private const string ClearLine = "\x1b[2K";
@@ -260,6 +262,9 @@ public sealed class CliProgressRenderer : IProgress<OperationProgress>, IDisposa
 
     public static string TranslateStage(string? stage, string? message = null)
     {
+        if (string.Equals(stage, StatusStage, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(message))
+            return message.Trim();
+
         var key = stage?.Trim().ToLowerInvariant() ?? string.Empty;
 
         // Mensagem explícita em estágios genéricos (ex.: winget.com / catalog.installer) tem prioridade.

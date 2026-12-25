@@ -346,12 +346,8 @@ internal sealed class PackageCommands(CliContext context)
         return code;
     }
 
-    private CliProgressRenderer? StartQueryProgress(CliArguments cli, string message)
-    {
-        var progress = context.ProgressFor(cli);
-        progress?.Report(new OperationProgress("verify", Message: message));
-        return progress;
-    }
+    private CliProgressRenderer? StartQueryProgress(CliArguments cli, string message) =>
+        context.StartActivity(cli, message);
 
     private async Task<OperationResult> ReportAsync(
         CliArguments cli,

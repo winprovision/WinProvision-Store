@@ -42,6 +42,7 @@ public sealed class CliRunnerTests
         var code = await harness.Runner.RunAsync(["search", "nada"]);
 
         Assert.Equal(ExitCodes.Failure, code);
+        Assert.Contains("Buscando nada", harness.Error.ToString());
         Assert.Contains("Nenhum pacote encontrado.", harness.Error.ToString());
     }
 
@@ -543,6 +544,7 @@ public sealed class CliRunnerTests
 
         Assert.Equal(ExitCodes.Success, code);
         var combined = shared.ToString();
+        Assert.Contains("Buscando git", combined);
         var cursorRestored = combined.IndexOf("\x1b[?25h", StringComparison.Ordinal);
         var resultStarts = combined.IndexOf("Git.Git", StringComparison.Ordinal);
         Assert.True(cursorRestored >= 0, $"Expected cursor restore in: {combined}");
