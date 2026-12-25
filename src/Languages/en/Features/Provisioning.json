@@ -305,5 +305,6 @@
   "Extra XML component": "Extra XML component",
   "Windows Setup partitions and installs natively with zero CMD windows.": "Windows Setup partitions and installs natively with zero CMD windows.",
   "WinPE drivers (optional)": "WinPE drivers (optional)",
-  "One folder per line (e.g. Intel VMD/IRST or VirtIO drivers).": "One folder per line (e.g. Intel VMD/IRST or VirtIO drivers)."
+  "One folder per line (e.g. Intel VMD/IRST or VirtIO drivers).": "One folder per line (e.g. Intel VMD/IRST or VirtIO drivers).",
+  "Notepad": "Notepad"
 }

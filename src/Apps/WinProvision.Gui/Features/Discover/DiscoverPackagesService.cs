@@ -5,6 +5,7 @@ using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Gui.Shared.Models;
 using WinProvision.Orchestration;
+using WinProvision.Platform.Localization;
 using WinProvision.Platform.Icons;
 
 namespace WinProvision.Gui.Features.Discover;
@@ -54,7 +55,7 @@ public sealed class DiscoverPackagesService(MultiProviderOrchestrator orchestrat
 
         if (rows.Count == 0 && failure is not null)
             throw new InvalidOperationException(
-                $"Falha na busca em '{failure.ProviderId}': {failure.Result.Message ?? failure.Result.ErrorCode.ToString()}");
+                string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("Search failed in '{0}': {1}"), failure.ProviderId, failure.Result.Message ?? failure.Result.ErrorCode.ToString()));
     }
 
     /// <summary>A mesma busca, devolvendo só a lista final.</summary>

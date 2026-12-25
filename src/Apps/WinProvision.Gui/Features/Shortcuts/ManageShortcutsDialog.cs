@@ -73,7 +73,7 @@ public static class ManageShortcutsDialog
                 var box = new TextBox { Text = rules[key], MinWidth = 180, Watermark = Localizer.T("Folder in Programs") };
                 var captured = key;
                 box.TextChanged += (_, _) => rules[captured] = box.Text ?? "";
-                var remove = new Button { Content = "Remover", Padding = new Thickness(8, 2) };
+                var remove = new Button { Content = Localizer.T("Remove"), Padding = new Thickness(8, 2) };
                 remove.Click += (_, _) =>
                 {
                     rules.Remove(captured);
@@ -90,7 +90,7 @@ public static class ManageShortcutsDialog
         }
 
         var newPackage = new TextBox { Watermark = string.Format(Localizer.T("provider{0}package id (e.g.: winget{0}Mozilla.Firefox)"), "\\"), MinWidth = 240 };
-        var newFolder = new TextBox { Watermark = "Pasta (ex.: Navegadores)", MinWidth = 140 };
+        var newFolder = new TextBox { Watermark = Localizer.T("Folder (e.g.: Browsers)"), MinWidth = 140 };
         var add = new Button { Content = Localizer.T("Add rule"), Padding = new Thickness(8, 2) };
         add.Click += (_, _) =>
         {
@@ -140,8 +140,8 @@ public static class ManageShortcutsDialog
                     entry.Forgotten = true;
                 Render();
             });
-            var save = ModalDialog.Button("Salvar", () => close(true), accent: true);
-            var cancel = ModalDialog.Button("Cancelar", () => close(false));
+            var save = ModalDialog.Button(Localizer.T("Save"), () => close(true), accent: true);
+            var cancel = ModalDialog.Button(Localizer.T("Cancel"), () => close(false));
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { cancel, save } };
             var left = new StackPanel { Orientation = Orientation.Horizontal, Children = { reset } };
             var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 8, 0, 0), Children = { left, actions } };

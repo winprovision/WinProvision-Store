@@ -305,5 +305,6 @@
   "Extra XML component": "Componente XML extra",
   "Windows Setup partitions and installs natively with zero CMD windows.": "O Setup do Windows particiona e instala de forma nativa, sem nenhuma janela CMD.",
   "WinPE drivers (optional)": "Drivers do WinPE (opcional)",
-  "One folder per line (e.g. Intel VMD/IRST or VirtIO drivers).": "Uma pasta por linha (ex.: drivers Intel VMD/IRST ou VirtIO)."
+  "One folder per line (e.g. Intel VMD/IRST or VirtIO drivers).": "Uma pasta por linha (ex.: drivers Intel VMD/IRST ou VirtIO).",
+  "Notepad": "Bloco de Notas"
 }

@@ -424,7 +424,7 @@ public partial class ManagersView : UserControl
         panel.Children.Add(new ButtonCard
         {
             Text = Localizer.T("Reset WinGet (may help if no package is listed)"),
-            ButtonText = "Redefinir",
+            ButtonText = Localizer.T("Reset"),
             Command = row.RepairCommand,
         });
         var saved = ManagerPreferencesStore.Get(row.ProviderId);
@@ -515,8 +515,8 @@ public partial class ManagersView : UserControl
             sourceName.IsEnabled = sourceUrl.IsEnabled = index < 0;
         };
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false };
-        var confirm = new Button { Content = "Adicionar", Classes = { "accent" } };
-        var cancel = new Button { Content = "Cancelar" };
+        var confirm = new Button { Content = Localizer.T("Add"), Classes = { "accent" } };
+        var cancel = new Button { Content = Localizer.T("Cancel") };
         var form = new StackPanel
         {
             Spacing = 8,
@@ -541,7 +541,7 @@ public partial class ManagersView : UserControl
             var newName = sourceName.Text?.Trim() ?? string.Empty;
             var address = sourceUrl.Text?.Trim() ?? string.Empty;
             error.Text = newName.Length == 0 ? Localizer.T("Enter a name for the new source (managers)")
-                : !Uri.TryCreate(address, UriKind.Absolute, out _) ? "Informe a URL completa da fonte, incluindo o protocolo (por exemplo https://)"
+                : !Uri.TryCreate(address, UriKind.Absolute, out _) ? Localizer.T("Enter the full source URL, including the protocol (for example https://)")
                 : null;
             error.IsVisible = error.Text is not null;
             if (error.IsVisible)

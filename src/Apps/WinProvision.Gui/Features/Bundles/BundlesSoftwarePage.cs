@@ -78,7 +78,7 @@ public sealed class BundlesSoftwarePage : AbstractPackagesPage
         // Mesmos itens e ordem do UniGetUI.
         RowMenu =
         [
-            new("Instalar", "icon:action.download", () => InstallAsync(Focused())) { Shortcut = MainActionShortcut, IsEnabled = IsValid },
+            new(Localizer.T("Install"), "icon:action.download", () => InstallAsync(Focused())) { Shortcut = MainActionShortcut, IsEnabled = IsValid },
             RowMenuItem.Separator,
             new(Localizer.T("Installation options"), "icon:action.options", () => ShowOptionsAsync(SelectedItem))
                 { Shortcut = OptionsShortcut, IsEnabled = IsValid },
@@ -126,7 +126,7 @@ public sealed class BundlesSoftwarePage : AbstractPackagesPage
         if (package is null || !IsValid(package))
             return;
 
-        var choice = await InstallOptionsDialog.ShowAsync(this, package, proceedLabel: "Instalar",
+        var choice = await InstallOptionsDialog.ShowAsync(this, package, proceedLabel: Localizer.T("Install"),
             initial: _service.GetOptions(package));
         if (choice is null)
             return;

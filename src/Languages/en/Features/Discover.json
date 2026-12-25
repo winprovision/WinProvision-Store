@@ -9,5 +9,6 @@
   "Search to list the sources": "Search to list the sources",
   "{0} is disabled or unavailable. Enable it in Managers to open this package.": "{0} is disabled or unavailable. Enable it in Managers to open this package.",
   "No silent installation": "No silent installation",
-  "{0} has no known silent installation. Its installer window will open.": "{0} has no known silent installation. Its installer window will open."
+  "{0} has no known silent installation. Its installer window will open.": "{0} has no known silent installation. Its installer window will open.",
+  "Search failed in '{0}': {1}": "Search failed in '{0}': {1}"
 }

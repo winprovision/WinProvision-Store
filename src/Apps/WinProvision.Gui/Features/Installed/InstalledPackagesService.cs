@@ -3,6 +3,7 @@ using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Gui.Shared.Models;
 using WinProvision.Orchestration;
+using WinProvision.Platform.Localization;
 using WinProvision.Platform.Icons;
 
 namespace WinProvision.Gui.Features.Installed;
@@ -39,7 +40,7 @@ public sealed class InstalledPackagesService(MultiProviderOrchestrator orchestra
         {
             var first = aggregated.Failures[0];
             throw new InvalidOperationException(
-                $"Falha ao listar instalados em '{first.ProviderId}': {first.Result.Message ?? first.Result.ErrorCode.ToString()}");
+                string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("Failed to list installed packages in '{0}': {1}"), first.ProviderId, first.Result.Message ?? first.Result.ErrorCode.ToString()));
         }
 
         return aggregated.Items

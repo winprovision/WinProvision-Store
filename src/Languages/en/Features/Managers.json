@@ -76,5 +76,7 @@
   "Folder with .exe and .msi files, or the https address of a feed": "Folder with .exe and .msi files, or the https address of a feed",
   "Your own .exe and .msi installers, published in a folder or on an https server. Add a source to see its packages.": "Your own .exe and .msi installers, published in a folder or on an https server. Add a source to see its packages.",
   "Could not change the source.": "Could not change the source.",
-  "Files left out of the list:": "Files left out of the list:"
+  "Files left out of the list:": "Files left out of the list:",
+  "Enter the full source URL, including the protocol (for example https://)": "Enter the full source URL, including the protocol (for example https://)",
+  "{0} source(s) in {1}.": "{0} source(s) in {1}."
 }

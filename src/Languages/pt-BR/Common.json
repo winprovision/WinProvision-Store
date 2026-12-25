@@ -294,5 +294,9 @@
   "Reset list": "Redefinir lista",
   "Could not save the list: {0}": "Não foi possível salvar a lista: {0}",
   "Update available": "Atualização disponível",
-  "Could not delete:": "Não foi possível excluir:"
+  "Could not delete:": "Não foi possível excluir:",
+  "7 days": "7 dias",
+  "14 days": "14 dias",
+  "30 days": "30 dias",
+  "Custom...": "Personalizado..."
 }
