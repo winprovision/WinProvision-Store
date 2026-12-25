@@ -1,0 +1,695 @@
+/* ==========================================================================
+   WinProvision Store 2.0 — Simulador Interativo (Shell Avalonia 12 / Mica)
+   ========================================================================== */
+
+.sim-shell {
+  border-radius: var(--radius-xl);
+  background: var(--sim-mica);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-lg), 0 0 80px -24px var(--accent-glow);
+  overflow: hidden;
+  backdrop-filter: blur(24px);
+}
+
+/* Barra de título Estilo Windows 11 */
+.sim-titlebar {
+  height: 46px;
+  display: grid;
+  grid-template-columns: 1fr minmax(180px, 340px) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  background: var(--sim-titlebar);
+  border-bottom: 1px solid var(--border-subtle);
+}
+@media (max-width: 720px) {
+  .sim-titlebar {
+    grid-template-columns: auto 1fr auto;
+  }
+  .sim-brand-text { display: none; }
+}
+
+.sim-title-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sim-hamburger {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+}
+.sim-hamburger:hover {
+  background: var(--surface-glass-strong);
+  color: var(--text-primary);
+}
+.sim-brand-text {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.sim-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.sim-search-wrap svg {
+  position: absolute;
+  left: 10px;
+  width: 14px;
+  height: 14px;
+  color: var(--text-tertiary);
+  pointer-events: none;
+}
+.sim-search {
+  width: 100%;
+  height: 30px;
+  padding: 0 12px 0 30px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card-solid);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  transition: border-color var(--dur-fast);
+}
+.sim-search:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+  box-shadow: inset 0 -2px 0 var(--accent-primary);
+}
+
+.sim-window-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.sim-win-btn {
+  width: 34px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  color: var(--text-tertiary);
+  font-size: 0.78rem;
+  user-select: none;
+}
+
+/* Corpo: Sidebar + Conteúdo */
+.sim-body {
+  display: grid;
+  grid-template-columns: 214px minmax(0, 1fr);
+  min-height: 440px;
+  transition: grid-template-columns var(--dur-base) var(--ease-out);
+}
+.sim-shell.sidebar-collapsed .sim-body {
+  grid-template-columns: 60px minmax(0, 1fr);
+}
+@media (max-width: 820px) {
+  .sim-body,
+  .sim-shell.sidebar-collapsed .sim-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sim-sidebar {
+  background: var(--sim-sidebar);
+  border-right: 1px solid var(--border-subtle);
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+@media (max-width: 820px) {
+  .sim-sidebar {
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 8px;
+  }
+}
+
+.sim-nav-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast), color var(--dur-fast);
+}
+.sim-nav-btn:hover {
+  background: var(--surface-glass-strong);
+  color: var(--text-primary);
+}
+.sim-nav-btn.active {
+  background: var(--surface-glass-strong);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.sim-nav-btn.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent-primary);
+}
+@media (max-width: 820px) {
+  .sim-nav-btn.active::before {
+    top: auto;
+    bottom: 0;
+    left: 20%;
+    right: 20%;
+    width: auto;
+    height: 3px;
+  }
+}
+.sim-nav-btn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.sim-nav-badge {
+  margin-left: auto;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary);
+  color: #FFFFFF;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sim-nav-badge.zero {
+  background: var(--success-bg);
+  color: var(--success-fg);
+}
+
+.sim-shell.sidebar-collapsed .sim-nav-label,
+.sim-shell.sidebar-collapsed .sim-nav-badge {
+  display: none;
+}
+@media (max-width: 820px) {
+  .sim-shell.sidebar-collapsed .sim-nav-label,
+  .sim-shell.sidebar-collapsed .sim-nav-badge {
+    display: inline;
+  }
+}
+
+.sim-main {
+  background: var(--sim-content);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.sim-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sim-page-header h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.sim-page-header p {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.sim-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sim-filter-pill {
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--sim-card);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  transition: all var(--dur-fast);
+}
+.sim-filter-pill:hover {
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+.sim-filter-pill.active {
+  background: var(--accent-soft-strong);
+  border-color: var(--border-strong);
+  color: var(--accent-text);
+}
+
+/* Lista de Pacotes */
+.sim-list {
+  display: grid;
+  gap: 8px;
+}
+.sim-pkg-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--sim-card);
+  border: 1px solid var(--border-subtle);
+  transition: background-color var(--dur-fast), border-color var(--dur-fast);
+}
+.sim-pkg-row:hover {
+  background: var(--sim-card-hover);
+  border-color: var(--border-default);
+}
+@media (max-width: 600px) {
+  .sim-pkg-row {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+  }
+  .sim-pkg-source { display: none; }
+}
+
+.sim-pkg-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+.sim-pkg-info {
+  min-width: 0;
+}
+.sim-pkg-name {
+  font-weight: 600;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sim-pkg-sub {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sim-pkg-source {
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  background: var(--surface-glass-strong);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.sim-ver-diff {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--accent-text);
+}
+.sim-host-ok {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--success-bg);
+  color: var(--success-fg);
+}
+
+.sim-action-btn {
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: all var(--dur-fast);
+}
+.sim-action-btn:hover:not(:disabled) {
+  background: var(--accent-gradient-btn);
+  border-color: transparent;
+  color: #FFFFFF;
+}
+.sim-action-btn.done {
+  background: var(--success-bg);
+  border-color: transparent;
+  color: var(--success-fg);
+  cursor: default;
+}
+.sim-action-btn:disabled {
+  opacity: 0.75;
+  cursor: wait;
+}
+
+/* Split Layout (Coleções / Provisionamento / Office) */
+.sim-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+@media (max-width: 820px) {
+  .sim-split { grid-template-columns: 1fr; }
+}
+
+.sim-controls-col {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.sim-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: var(--sim-card);
+  border: 1px solid var(--border-subtle);
+}
+.sim-toggle-label strong {
+  display: block;
+  font-size: 0.86rem;
+}
+.sim-toggle-label span {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--text-tertiary);
+}
+
+.sim-switch {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.sim-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.sim-slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--surface-glass-strong);
+  border: 1px solid var(--border-default);
+  cursor: pointer;
+  transition: background-color var(--dur-fast), border-color var(--dur-fast);
+}
+.sim-slider::before {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  left: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: var(--text-secondary);
+  transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur-fast);
+}
+.sim-switch input:checked + .sim-slider {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+.sim-switch input:checked + .sim-slider::before {
+  transform: translate(18px, -50%);
+  background: #FFFFFF;
+}
+
+.sim-select {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-card-solid);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+}
+
+.sim-code-pane {
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  background: var(--code-bg);
+  border: 1px solid var(--code-border);
+  overflow: hidden;
+  min-height: 280px;
+}
+.sim-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(255, 255, 255, 0.03);
+  flex-wrap: wrap;
+}
+.sim-code-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.sim-code-tab {
+  padding: 4px 9px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94A3B8;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+.sim-code-tab.active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(103, 232, 249, 0.45);
+  color: #7DD3FC;
+}
+.sim-code-body {
+  margin: 0;
+  padding: 14px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.55;
+  color: #CBD5E1;
+  overflow: auto;
+  flex: 1;
+  max-height: 300px;
+}
+
+.sim-preset-grid {
+  display: grid;
+  gap: 8px;
+}
+.sim-preset-card {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--sim-card);
+  text-align: left;
+  transition: all var(--dur-fast);
+}
+.sim-preset-card:hover {
+  border-color: var(--border-default);
+}
+.sim-preset-card.active {
+  background: var(--accent-soft);
+  border-color: var(--border-strong);
+}
+.sim-preset-card strong {
+  display: block;
+  font-size: 0.9rem;
+  margin-bottom: 2px;
+}
+.sim-preset-card span {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.sim-app-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sim-app-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background: var(--sim-card);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+.sim-app-check input {
+  accent-color: var(--accent-primary);
+}
+
+/* Painel inferior de Operações em Tempo Real */
+.sim-ops-panel {
+  border-top: 1px solid var(--border-subtle);
+  background: var(--sim-ops-bg);
+  padding: 10px 14px;
+  display: grid;
+  gap: 8px;
+}
+.sim-ops-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  font-family: var(--font-mono);
+  color: var(--text-tertiary);
+}
+.sim-ops-clear {
+  background: transparent;
+  border: 0;
+  color: var(--accent-text);
+  font-size: 0.74rem;
+  font-family: var(--font-mono);
+}
+.sim-ops-list {
+  display: grid;
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+.sim-op-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--sim-card);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+.sim-op-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sim-op-log {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sim-op-status {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+.sim-op-card.done .sim-op-status {
+  color: var(--success-fg);
+}
+.sim-op-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: rgba(148, 163, 184, 0.16);
+}
+.sim-op-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--accent-gradient);
+  transition: width 160ms linear;
+}
+.sim-op-card.done .sim-op-progress > span {
+  background: var(--brand-emerald);
+}
+
+/* Barra CLI Readout abaixo do Simulador */
+.sim-cli-readout {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--code-bg);
+  border: 1px solid var(--code-border);
+  box-shadow: var(--shadow-sm);
+  flex-wrap: wrap;
+}
+.sim-cli-readout-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+.sim-cli-badge {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(56, 189, 248, 0.18);
+  color: #7DD3FC;
+  white-space: nowrap;
+}
+.sim-cli-readout code {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: #E2E8F0;
+  overflow-x: auto;
+  white-space: nowrap;
+}
