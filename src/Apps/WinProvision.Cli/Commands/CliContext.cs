@@ -15,6 +15,8 @@ internal sealed class CliContext(CliServices services, TextWriter stdout, TextWr
 {
     public CliServices Services { get; } = services;
 
+    public TextWriter Stdout { get; } = stdout;
+
     public TextWriter Stderr { get; } = stderr;
 
     public async Task<AggregatedResult<T>> QueryAsync<T>(
@@ -74,9 +76,9 @@ internal sealed class CliContext(CliServices services, TextWriter stdout, TextWr
         var envelope = new CliEnvelope(command, exitCode, status, message,
             items ?? new List<CliItem>(), failures ?? new List<CliFailure>());
         if (cli.Has("json"))
-            stdout.WriteLine(JsonSerializer.Serialize(envelope, CliJsonContext.Default.CliEnvelope));
+            Stdout.WriteLine(JsonSerializer.Serialize(envelope, CliJsonContext.Default.CliEnvelope));
         else
-            CliConsoleRenderer.Write(stdout, Stderr, envelope);
+            CliConsoleRenderer.Write(Stdout, Stderr, envelope);
 
         return exitCode;
     }

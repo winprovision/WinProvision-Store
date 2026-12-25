@@ -29,6 +29,25 @@ Para habilitar em todas as sessões, adicione a linha acima ao seu `$PROFILE`.
 
 ---
 
+## Saída em texto
+
+Sem `--json`, `install`, `upgrade` e `uninstall` escrevem uma linha por pacote (antes da operação, completada com o resultado) e um resumo:
+
+```text
+→ Verificando atualizações em todos os provedores...
+  2 pacotes elegíveis · 0 bloqueados por política
+[1/2] 7zip.7zip  24.08 → 24.09   [OK]
+[2/2] Git.Git    2.47.0 → 2.47.1 [OK]
+Resumo: 2 atualizados, 0 falhas · Exit code: 0
+```
+
+- O resultado é `[OK]`, `[FALHA]`, `[REINICIAR]` ou `[CANCELADO]`; o motivo de cada falha vai para o `stderr`.
+- "Bloqueados por política" são as atualizações retidas por repetirem sem avançar a versão (só na consulta a todos os provedores).
+- As mensagens intermediárias de progresso desses três comandos não são exibidas.
+- Versões aparecem quando conhecidas: `upgrade --all` mostra atual e nova; `install --version` mostra a pedida.
+
+---
+
 ## Valores aceitos para fontes, provedores e logs
 
 | Opção | Valores aceitos | Observações |

@@ -379,6 +379,63 @@ public sealed class CliRunnerTests
         Assert.DoesNotContain("nada para aplicar", harness.Error.ToString());
     }
 
+    private static InstalledPackage Upgradable(string id, string from, string to) =>
+        new(new PackageIdentity("winget", id), id, from, to);
+
+    [Fact]
+    public async Task UpgradeAllWritesOneAlignedLinePerPackageAndASummary()
+    {
+        var harness = Build(new FakeProvider("winget", [])
+        {
+            Upgrades = [Upgradable("7zip.7zip", "24.08", "24.09"), Upgradable("Git.Git", "2.47.0", "2.47.1")],
+        });
+
+        var code = await harness.Runner.RunAsync(["upgrade", "--all"]);
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.Equal(
+            [
+                "→ Verificando atualizações em todos os provedores...",
+                "  2 pacotes elegíveis · 0 bloqueados por política",
+                "[1/2] 7zip.7zip  24.08 → 24.09   [OK]",
+                "[2/2] Git.Git    2.47.0 → 2.47.1 [OK]",
+                "Resumo: 2 atualizados, 0 falhas · Exit code: 0",
+            ],
+            harness.Output.ToString().ReplaceLineEndings("\n").TrimEnd('\n').Split('\n'));
+        Assert.Equal(string.Empty, harness.Error.ToString());
+    }
+
+    [Fact]
+    public async Task UpgradeAllMarksFailuresAndCountsThem()
+    {
+        var harness = Build(new FakeProvider("winget", [])
+        {
+            Upgrades = [Upgradable("Git.Git", "1", "2")],
+            FailingUpgrade = "Git.Git",
+        });
+
+        var code = await harness.Runner.RunAsync(["upgrade", "--all"]);
+
+        Assert.Equal(ExitCodes.Failure, code);
+        Assert.Contains("[1/1] Git.Git  1 → 2 [FALHA]", harness.Output.ToString());
+        Assert.Contains("Resumo: 0 atualizados, 1 falha · Exit code: 1", harness.Output.ToString());
+        Assert.Contains("instalador falhou", harness.Error.ToString());
+    }
+
+    [Theory]
+    [InlineData("install", "1 instalado")]
+    [InlineData("upgrade", "1 atualizado")]
+    [InlineData("uninstall", "1 desinstalado")]
+    public async Task SinglePackageOperationsUseTheSameFormat(string verb, string counted)
+    {
+        var harness = Build(new FakeProvider("winget", []));
+
+        await harness.Runner.RunAsync([verb, "Git.Git"]);
+
+        Assert.Contains("[1/1] Git.Git [OK]", harness.Output.ToString());
+        Assert.Contains($"Resumo: {counted}, 0 falhas · Exit code: 0", harness.Output.ToString());
+    }
+
     private static Harness Build(params IPackageProvider[] providers) => Build(null, providers);
 
     private static Harness Build(ProvisioningOrchestrator? provisioning, params IPackageProvider[] providers)
@@ -438,6 +495,10 @@ public sealed class CliRunnerTests
 
         public PackageDetails? Details { get; init; }
 
+        public IReadOnlyList<InstalledPackage> Upgrades { get; init; } = [];
+
+        public string? FailingUpgrade { get; init; }
+
         public Task<OperationResult<IReadOnlyList<string>>> ListVersionsAsync(PackageIdentity identity, CancellationToken cancellationToken = default) =>
             Task.FromResult(OperationResults.Ok(Versions));
 
@@ -479,7 +540,7 @@ public sealed class CliRunnerTests
         public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetUpgradesAsync(bool includeUnknown = false, CancellationToken cancellationToken = default)
         {
             LastIncludeUnknown = includeUnknown;
-            return Task.FromResult(OperationResults.Ok<IReadOnlyList<InstalledPackage>>(Array.Empty<InstalledPackage>()));
+            return Task.FromResult(OperationResults.Ok(Upgrades));
         }
 
         public Task<OperationResult> InstallAsync(InstallRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
@@ -489,7 +550,9 @@ public sealed class CliRunnerTests
         }
 
         public Task<OperationResult> UpgradeAsync(InstallRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default) =>
-            Task.FromResult(OperationResult.Ok());
+            Task.FromResult(request.Identity.PackageId == FailingUpgrade
+                ? OperationResult.Fail(OperationErrorCode.Unknown, "instalador falhou")
+                : OperationResult.Ok());
 
         public Task<OperationResult> UninstallAsync(UninstallRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(OperationResult.Ok());

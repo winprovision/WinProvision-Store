@@ -185,46 +185,159 @@ internal sealed class PackageCommands(CliContext context)
             CustomArguments: cli.Value("override"),
             Force: cli.Has("force"));
 
-        var result = await services.Packages.InstallAsync(request, context.ProgressFor(cli), ct);
-        return context.EmitOperation(cli, "install", $"{id} ({providerId})", result);
+        if (cli.Has("json"))
+        {
+            var installed = await services.Packages.InstallAsync(request, null, ct);
+            return context.EmitOperation(cli, "install", $"{id} ({providerId})", installed);
+        }
+
+        context.Stdout.WriteLine($"→ Instalando pelo provedor {providerId}...");
+        var (result, code) = await RunOneAsync(new CliOperationTarget(id, cli.Value("version"), null), providerId,
+            () => services.Packages.InstallAsync(request, null, ct));
+        return Finish(result, "instalado", "instalados", code);
     }
 
     public async Task<int> UpgradeAsync(CliArguments cli, CancellationToken ct)
     {
-        var progress = context.ProgressFor(cli);
+        if (cli.Has("all"))
+            return await UpgradeAllAsync(cli, ct);
 
-        if (!cli.Has("all"))
+        var id = cli.Positional(0)!;
+        var providerId = ProviderIdFor(cli.Value("source")) ?? ProviderIds.WinGet;
+        var request = new InstallRequest(new PackageIdentity(providerId, id));
+
+        if (cli.Has("json"))
         {
-            var id = cli.Positional(0)!;
-            var providerId = ProviderIdFor(cli.Value("source")) ?? ProviderIds.WinGet;
-            var single = await services.Packages.UpgradeAsync(
-                new InstallRequest(new PackageIdentity(providerId, id)), progress, ct);
-            return context.EmitOperation(cli, "upgrade", $"{id} ({providerId})", single);
+            var upgraded = await services.Packages.UpgradeAsync(request, null, ct);
+            return context.EmitOperation(cli, "upgrade", $"{id} ({providerId})", upgraded);
         }
 
+        context.Stdout.WriteLine($"→ Atualizando pelo provedor {providerId}...");
+        var (result, code) = await RunOneAsync(new CliOperationTarget(id, null, null), providerId,
+            () => services.Packages.UpgradeAsync(request, null, ct));
+        return Finish(result, "atualizado", "atualizados", code);
+    }
+
+    private async Task<int> UpgradeAllAsync(CliArguments cli, CancellationToken ct)
+    {
+        var json = cli.Has("json");
         var includeUnknown = cli.Has("include-unknown");
+        if (!json)
+        {
+            var where = ProviderIdFor(cli.Value("source")) is { } chosen ? $"no provedor {chosen}" : "em todos os provedores";
+            context.Stdout.WriteLine($"→ Verificando atualizações {where}...");
+        }
+
         var upgrades = await context.QueryAsync<InstalledPackage>(
             cli.Value("source"),
-            orchestrator => orchestrator.GetUpgradesAsync(includeUnknown: includeUnknown, cancellationToken: ct),
+            orchestrator => orchestrator.GetUpgradesAsync(includeUnknown: includeUnknown, cancellationToken: ct, includeSuppressed: true),
             (provider, token) => provider.GetUpgradesAsync(includeUnknown, token),
             ct);
 
-        var failures = FailuresOf(upgrades);
-        var items = new List<CliItem>();
-        var code = upgrades.Items.Count == 0 && failures.Count > 0 ? ExitCodes.Failure : ExitCodes.Success;
+        // Com --source, o provedor é consultado direto e nada é retido; só a consulta a todos aplica a supressão.
+        var stuck = ProviderIdFor(cli.Value("source")) is null ? services.Packages.StuckUpgrades : null;
+        var eligible = upgrades.Items
+            .Where(package => stuck is null
+                || !stuck.IsSuppressed(package.Identity, package.InstalledVersion, package.AvailableVersion))
+            .ToList();
 
-        foreach (var package in upgrades.Items)
+        var failures = FailuresOf(upgrades);
+        var queryFailures = failures.Count;
+        var items = new List<CliItem>();
+        var code = eligible.Count == 0 && failures.Count > 0 ? ExitCodes.Failure : ExitCodes.Success;
+
+        var targets = eligible
+            .Select(package => new CliOperationTarget(package.Identity.PackageId, package.InstalledVersion, package.AvailableVersion))
+            .ToList();
+        var report = new CliOperationReport(context.Stdout, targets);
+        if (!json)
         {
-            ct.ThrowIfCancellationRequested();
-            var result = await services.Packages.UpgradeAsync(new InstallRequest(package.Identity), progress, ct);
-            code = ExitCodes.Combine(code, ExitCodes.From(result));
-            items.Add(OperationItem(package.Identity.PackageId, package.Identity.ProviderId, package.Name, result));
-            if (!result.IsSuccess)
-                failures.Add(FailureOf($"{package.Identity.ProviderId}/{package.Identity.PackageId}", result));
+            var blocked = upgrades.Items.Count - eligible.Count;
+            context.Stdout.WriteLine(
+                $"  {CliOperationReport.Count(eligible.Count, "pacote elegível", "pacotes elegíveis")} · "
+                + $"{CliOperationReport.Count(blocked, "bloqueado", "bloqueados")} por política");
+            WriteFailures(failures);
         }
 
-        var message = upgrades.Items.Count == 0 ? "Nenhuma atualização disponível." : null;
-        return context.Emit(cli, "upgrade", code, StatusFor(code), message, items, failures);
+        var succeeded = 0;
+        for (var index = 0; index < eligible.Count; index++)
+        {
+            var package = eligible[index];
+            ct.ThrowIfCancellationRequested();
+            var request = new InstallRequest(package.Identity);
+            var result = json
+                ? await services.Packages.UpgradeAsync(request, null, ct)
+                : await ReportAsync(report, targets[index], () => services.Packages.UpgradeAsync(request, null, ct));
+
+            code = ExitCodes.Combine(code, ExitCodes.From(result));
+            items.Add(OperationItem(package.Identity.PackageId, package.Identity.ProviderId, package.Name, result));
+            if (result.IsSuccess)
+            {
+                succeeded++;
+                continue;
+            }
+
+            var failure = FailureOf($"{package.Identity.ProviderId}/{package.Identity.PackageId}", result);
+            failures.Add(failure);
+            if (!json)
+                WriteFailures([failure]);
+        }
+
+        if (json)
+        {
+            var message = eligible.Count == 0 ? "Nenhuma atualização disponível." : null;
+            return context.Emit(cli, "upgrade", code, StatusFor(code), message, items, failures);
+        }
+
+        var failed = eligible.Count - succeeded + queryFailures;
+        context.Stdout.WriteLine(CliOperationReport.Summary(
+            $"{CliOperationReport.Count(succeeded, "atualizado", "atualizados")}, {CliOperationReport.Count(failed, "falha", "falhas")}",
+            code));
+        return code;
+    }
+
+    private static async Task<OperationResult> ReportAsync(
+        CliOperationReport report, CliOperationTarget target, Func<Task<OperationResult>> operation)
+    {
+        report.Begin(target);
+        OperationResult result;
+        try
+        {
+            result = await operation();
+        }
+        catch (OperationCanceledException)
+        {
+            report.Abort();
+            throw;
+        }
+
+        report.End(result);
+        return result;
+    }
+
+    private async Task<(OperationResult Result, int Code)> RunOneAsync(
+        CliOperationTarget target, string providerId, Func<Task<OperationResult>> operation)
+    {
+        var result = await ReportAsync(new CliOperationReport(context.Stdout, [target]), target, operation);
+        if (!result.IsSuccess)
+            WriteFailures([FailureOf($"{providerId}/{target.Id}", result)]);
+
+        return (result, ExitCodes.From(result));
+    }
+
+    private int Finish(OperationResult result, string singular, string plural, int code)
+    {
+        var succeeded = result.IsSuccess ? 1 : 0;
+        context.Stdout.WriteLine(CliOperationReport.Summary(
+            $"{CliOperationReport.Count(succeeded, singular, plural)}, {CliOperationReport.Count(1 - succeeded, "falha", "falhas")}",
+            code));
+        return code;
+    }
+
+    private void WriteFailures(IReadOnlyList<CliFailure> failures)
+    {
+        foreach (var failure in failures)
+            context.Stderr.WriteLine($"erro: {failure.Provider}: {failure.Message} ({failure.ErrorCode})");
     }
 
     public async Task<int> UninstallAsync(CliArguments cli, CancellationToken ct)
@@ -234,9 +347,25 @@ internal sealed class PackageCommands(CliContext context)
         var request = new UninstallRequest(new PackageIdentity(providerId, id), ParseScope(cli.Value("scope")), Silent: true);
         var mode = cli.Value("leftovers");
         var snapshot = mode is null ? null : await CaptureLeftoversAsync(cli, id, providerId, ct);
-        var result = await services.Packages.UninstallAsync(request, context.ProgressFor(cli), ct);
+        var json = cli.Has("json");
+        OperationResult result;
+        if (json)
+        {
+            result = await services.Packages.UninstallAsync(request, null, ct);
+        }
+        else
+        {
+            context.Stdout.WriteLine($"→ Desinstalando pelo provedor {providerId}...");
+            (result, _) = await RunOneAsync(new CliOperationTarget(id, null, null), providerId,
+                () => services.Packages.UninstallAsync(request, null, ct));
+        }
+
         if (mode is null || !result.IsSuccess)
-            return context.EmitOperation(cli, "uninstall", $"{id} ({providerId})", result);
+        {
+            return json
+                ? context.EmitOperation(cli, "uninstall", $"{id} ({providerId})", result)
+                : Finish(result, "desinstalado", "desinstalados", ExitCodes.From(result));
+        }
 
         var items = new List<CliItem>();
         var message = $"uninstall concluído: {id} ({providerId}).";
@@ -263,7 +392,8 @@ internal sealed class PackageCommands(CliContext context)
         }
 
         var code = ExitCodes.From(result);
-        return context.Emit(cli, "uninstall", code, StatusFor(code), message, items);
+        context.Emit(cli, "uninstall", code, StatusFor(code), message, items);
+        return json ? code : Finish(result, "desinstalado", "desinstalados", code);
     }
 
     // O nome e a versão vêm da lista de instalados, antes de desinstalar.
