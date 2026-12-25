@@ -6,4 +6,5 @@
   <String Id="DesktopShortcutTitle" Value="Atalho na Área de Trabalho" />
   <String Id="DesktopShortcutDescription" Value="Cria um atalho do WinProvision Store na Área de Trabalho." />
   <String Id="LaunchApp" Value="Abrir o WinProvision Store" />
+  <String Id="ArpComments" Value="Gerenciador de pacotes e provisionamento para Windows." />
 </WixLocalization>
