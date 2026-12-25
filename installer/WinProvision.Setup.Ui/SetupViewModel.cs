@@ -28,6 +28,7 @@ public sealed partial class SetupViewModel : ObservableObject
     private readonly Func<Task<string?>> _browseFolderAction;
 
     public SetupViewModel(
+        SetupText text,
         string version,
         string defaultInstallFolder,
         Action<SetupOperation> startAction,
@@ -35,13 +36,21 @@ public sealed partial class SetupViewModel : ObservableObject
         Action closeAction,
         Func<Task<string?>> browseFolderAction)
     {
+        Text = text;
         VersionText = $"v{version} • x64";
+        _progressTitle = Text.InstallingTitle;
+        _progressSubtitle = Text.PreparingInstall;
+        _completeTitle = Text.InstallDoneTitle;
+        _completeSubtitle = Text.InstallDone;
+        _errorMessage = Text.OperationFailed;
         _installFolder = defaultInstallFolder;
         _startAction = startAction;
         _cancelAction = cancelAction;
         _closeAction = closeAction;
         _browseFolderAction = browseFolderAction;
     }
+
+    public SetupText Text { get; }
 
     public string VersionText { get; }
 
@@ -69,22 +78,22 @@ public sealed partial class SetupViewModel : ObservableObject
     private int _progressPercent;
 
     [ObservableProperty]
-    private string _progressTitle = "Instalando o WinProvision Store...";
+    private string _progressTitle;
 
     [ObservableProperty]
-    private string _progressSubtitle = "Preparando a instalação...";
+    private string _progressSubtitle;
 
     [ObservableProperty]
-    private string _completeTitle = "Instalação concluída!";
+    private string _completeTitle;
 
     [ObservableProperty]
-    private string _completeSubtitle = "O WinProvision Store está pronto para uso.";
+    private string _completeSubtitle;
 
     [ObservableProperty]
     private bool _restartRequired;
 
     [ObservableProperty]
-    private string _errorMessage = "Ocorreu um problema durante a operação. Tente executar o instalador novamente.";
+    private string _errorMessage;
 
     [ObservableProperty]
     private bool _canCancel = true;
@@ -95,7 +104,7 @@ public sealed partial class SetupViewModel : ObservableObject
     public bool IsComplete => Stage == SetupStage.Complete;
     public bool IsError => Stage == SetupStage.Error;
 
-    public string PrimaryActionLabel => PendingOperation == SetupOperation.Upgrade ? "Atualizar" : "Instalar";
+    public string PrimaryActionLabel => PendingOperation == SetupOperation.Upgrade ? Text.Update : Text.Install;
 
     partial void OnPendingOperationChanged(SetupOperation value) =>
         OnPropertyChanged(nameof(PrimaryActionLabel));
@@ -146,10 +155,10 @@ public sealed partial class SetupViewModel : ObservableObject
         CanCancel = true;
         (ProgressTitle, ProgressSubtitle) = operation switch
         {
-            SetupOperation.Upgrade => ("Atualizando o WinProvision Store...", "Preparando a atualização..."),
-            SetupOperation.Repair => ("Reparando o WinProvision Store...", "Verificando arquivos instalados..."),
-            SetupOperation.Uninstall => ("Desinstalando o WinProvision Store...", "Preparando a remoção..."),
-            _ => ("Instalando o WinProvision Store...", "Preparando a instalação...")
+            SetupOperation.Upgrade => (Text.UpdatingTitle, Text.PreparingUpdate),
+            SetupOperation.Repair => (Text.RepairingTitle, Text.CheckingFiles),
+            SetupOperation.Uninstall => (Text.UninstallingTitle, Text.PreparingRemoval),
+            _ => (Text.InstallingTitle, Text.PreparingInstall)
         };
         Stage = SetupStage.Applying;
     }
@@ -169,34 +178,32 @@ public sealed partial class SetupViewModel : ObservableObject
         (CompleteTitle, CompleteSubtitle) = operation switch
         {
             SetupOperation.Upgrade => (
-                "Atualização concluída!",
+                Text.UpdateDoneTitle,
                 restartRequired
-                    ? "Reinicie o computador para concluir a atualização."
-                    : "O WinProvision Store foi atualizado com sucesso."),
+                    ? Text.UpdateRestart
+                    : Text.UpdateDone),
             SetupOperation.Repair => (
-                "Reparo concluído!",
+                Text.RepairDoneTitle,
                 restartRequired
-                    ? "Reinicie o computador para concluir o reparo."
-                    : "Os arquivos do WinProvision Store foram verificados e restaurados."),
+                    ? Text.RepairRestart
+                    : Text.RepairDone),
             SetupOperation.Uninstall => (
-                "Desinstalação concluída!",
+                Text.UninstallDoneTitle,
                 restartRequired
-                    ? "Reinicie o computador para concluir a remoção."
-                    : "O WinProvision Store foi removido deste computador."),
+                    ? Text.UninstallRestart
+                    : Text.UninstallDone),
             _ => (
-                "Instalação concluída!",
+                Text.InstallDoneTitle,
                 restartRequired
-                    ? "Reinicie o computador para concluir a instalação."
-                    : "O WinProvision Store está pronto para uso.")
+                    ? Text.InstallRestart
+                    : Text.InstallDone)
         };
         Stage = SetupStage.Complete;
     }
 
     public void ShowError(string message)
     {
-        ErrorMessage = string.IsNullOrWhiteSpace(message)
-            ? "Não foi possível concluir a operação. Tente novamente."
-            : message;
+        ErrorMessage = string.IsNullOrWhiteSpace(message) ? Text.OperationFailed : message;
         Stage = SetupStage.Error;
     }
 
@@ -225,7 +232,7 @@ public sealed partial class SetupViewModel : ObservableObject
         if (Stage == SetupStage.Applying)
         {
             CanCancel = false;
-            ProgressSubtitle = "Cancelando...";
+            ProgressSubtitle = Text.Cancelling;
             _cancelAction();
         }
         else

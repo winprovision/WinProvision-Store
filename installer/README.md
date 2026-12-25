@@ -56,6 +56,7 @@ Saída em `installer/artifacts/`: `WinProvision.Store-<versão>-x64-Setup.exe` e
   ```
   Argumentos opcionais: `InstallFolder="C:\..."`, `AddToPath=0|1` (padrão `1`), `DesktopShortcut=0|1` (padrão `0` em `/quiet` e `/passive`; `1` na instalação interativa).
 - O `Setup.exe` não aparece em "Aplicativos instalados": o único registro é o do MSI, por onde o Windows desinstala e a autoatualização atualiza. Executar o `Setup.exe` sobre a mesma compilação já instalada oferece **Reparar** e **Desinstalar**.
+- A interface do `Setup.exe` segue o idioma do Windows: português ou, nos demais, inglês.
 - Em atualizações e reparos, o MSI e o Burn preservam a pasta de instalação, a opção de `PATH` e o estado do atalho na Área de Trabalho, encerram o `WinProvision.Gui.exe` (inclusive na bandeja) de forma limpa e bloqueiam downgrades (`1638`).
 - Códigos de saída: `0` sucesso, `1602` cancelado, `1638` versão mais nova já instalada. Em `/passive`, uma falha fecha a janela em vez de esperar um clique.
 

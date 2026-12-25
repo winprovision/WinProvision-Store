@@ -12,6 +12,7 @@
   <!-- A interface do instalador é um executável win-x64 à parte: os testes compilam só as fontes sem Avalonia nem WiX. -->
   <ItemGroup>
     <Compile Include="..\..\installer\WinProvision.Setup.Ui\SetupLogic.cs" Link="Setup\SetupLogic.cs" />
+    <Compile Include="..\..\installer\WinProvision.Setup.Ui\SetupText.cs" Link="Setup\SetupText.cs" />
     <Compile Include="..\..\installer\WinProvision.Setup.Ui\SetupViewModel.cs" Link="Setup\SetupViewModel.cs" />
   </ItemGroup>
 </Project>

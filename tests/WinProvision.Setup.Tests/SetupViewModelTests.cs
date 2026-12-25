@@ -6,7 +6,7 @@ namespace WinProvision.Setup.Tests;
 public sealed class SetupViewModelTests
 {
     private static SetupViewModel Create(List<SetupOperation>? started = null) => new(
-        "2.0.0", "C:\\Padrao", op => started?.Add(op), () => { }, () => { }, () => Task.FromResult<string?>(null));
+        SetupText.PtBr, "2.0.0", "C:\\Padrao", op => started?.Add(op), () => { }, () => { }, () => Task.FromResult<string?>(null));
 
     [Theory]
     [InlineData(false, false, SetupOperation.Install, SetupStage.Welcome)]

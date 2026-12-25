@@ -49,7 +49,7 @@ public sealed partial class MainWindow : Window
 
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Escolha a pasta de instalação",
+            Title = (DataContext as SetupViewModel)?.Text.FolderPickerTitle,
             AllowMultiple = false,
             SuggestedStartLocation = startLocation
         });

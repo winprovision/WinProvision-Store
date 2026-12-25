@@ -3,7 +3,7 @@
         xmlns:ui="using:WinProvision.Setup.Ui"
         x:Class="WinProvision.Setup.Ui.MainWindow"
         x:DataType="ui:SetupViewModel"
-        Title="Instalador do WinProvision Store"
+        Title="{Binding Text.WindowTitle}"
         Icon="avares://WinProvision.Setup.Ui/Assets/winprovision.ico"
         Width="660"
         Height="430"
@@ -25,7 +25,7 @@
                    VerticalAlignment="Center"
                    Margin="0,0,8,0" />
             <TextBlock Grid.Column="1"
-                       Text="Instalador do WinProvision Store"
+                       Text="{Binding Text.WindowTitle}"
                        FontSize="12"
                        Foreground="{DynamicResource TextSecondaryBrush}"
                        VerticalAlignment="Center" />
@@ -38,7 +38,7 @@
                         HorizontalContentAlignment="Center"
                         VerticalContentAlignment="Center"
                         Click="OnMinimizeClick"
-                        ToolTip.Tip="Minimizar">
+                        ToolTip.Tip="{Binding Text.Minimize}">
                     <Rectangle Width="10" Height="1"
                                Fill="{DynamicResource TextPrimaryBrush}" />
                 </Button>
@@ -50,7 +50,7 @@
                         HorizontalContentAlignment="Center"
                         VerticalContentAlignment="Center"
                         Command="{Binding CloseCommand}"
-                        ToolTip.Tip="Fechar">
+                        ToolTip.Tip="{Binding Text.Close}">
                     <Path Data="M 0,0 L 10,10 M 10,0 L 0,10"
                           Stroke="{DynamicResource TextPrimaryBrush}"
                           StrokeThickness="1.2"
@@ -89,7 +89,7 @@
                                            Foreground="{DynamicResource BadgeForegroundBrush}" />
                             </Border>
                         </StackPanel>
-                        <TextBlock Text="Gerenciador de pacotes e provisionamento para Windows."
+                        <TextBlock Text="{Binding Text.Tagline}"
                                    FontSize="13"
                                    Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
@@ -99,7 +99,7 @@
                 <Border Classes="setup-card" Padding="14,12">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="Pasta de instalação"
+                            <TextBlock Text="{Binding Text.InstallFolderLabel}"
                                        FontSize="12"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -109,7 +109,7 @@
                                        TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                         <Button Grid.Column="1"
-                                Content="Alterar..."
+                                Content="{Binding Text.Browse}"
                                 Command="{Binding BrowseFolderCommand}"
                                 VerticalAlignment="Center"
                                 CornerRadius="6"
@@ -124,11 +124,11 @@
                                   Margin="14,12,14,10"
                                   HorizontalAlignment="Stretch">
                             <StackPanel Spacing="1">
-                                <TextBlock Text="Adicionar ao PATH do sistema"
+                                <TextBlock Text="{Binding Text.AddToPathTitle}"
                                            FontSize="13"
                                            FontWeight="Medium"
                                            Foreground="{DynamicResource TextPrimaryBrush}" />
-                                <TextBlock Text="Permite usar o comando winprovision em qualquer terminal."
+                                <TextBlock Text="{Binding Text.AddToPathDescription}"
                                            FontSize="11.5"
                                            Foreground="{DynamicResource TextTertiaryBrush}" />
                             </StackPanel>
@@ -138,11 +138,11 @@
                                   Margin="14,10,14,12"
                                   HorizontalAlignment="Stretch">
                             <StackPanel Spacing="1">
-                                <TextBlock Text="Criar ícone na Área de Trabalho"
+                                <TextBlock Text="{Binding Text.DesktopShortcutTitle}"
                                            FontSize="13"
                                            FontWeight="Medium"
                                            Foreground="{DynamicResource TextPrimaryBrush}" />
-                                <TextBlock Text="Adiciona um atalho rápido para abrir o WinProvision Store."
+                                <TextBlock Text="{Binding Text.DesktopShortcutDescription}"
                                            FontSize="11.5"
                                            Foreground="{DynamicResource TextTertiaryBrush}" />
                             </StackPanel>
@@ -163,11 +163,11 @@
                                Stretch="UniformToFill" />
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-                        <TextBlock Text="WinProvision Store já está instalado"
+                        <TextBlock Text="{Binding Text.AlreadyInstalledTitle}"
                                    FontSize="22"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="Escolha o que deseja fazer com a instalação atual."
+                        <TextBlock Text="{Binding Text.AlreadyInstalledSubtitle}"
                                    FontSize="13"
                                    Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
@@ -176,22 +176,22 @@
                 <StackPanel Spacing="10">
                     <Button Classes="setup-action-card" Command="{Binding RepairCommand}">
                         <StackPanel Spacing="2">
-                            <TextBlock Text="Reparar"
+                            <TextBlock Text="{Binding Text.Repair}"
                                        FontSize="14"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}" />
-                            <TextBlock Text="Verifica e restaura os arquivos do aplicativo neste computador."
+                            <TextBlock Text="{Binding Text.RepairDescription}"
                                        FontSize="12"
                                        Foreground="{DynamicResource TextSecondaryBrush}" />
                         </StackPanel>
                     </Button>
                     <Button Classes="setup-action-card" Command="{Binding UninstallCommand}">
                         <StackPanel Spacing="2">
-                            <TextBlock Text="Desinstalar"
+                            <TextBlock Text="{Binding Text.Uninstall}"
                                        FontSize="14"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource ErrorFgBrush}" />
-                            <TextBlock Text="Remove o WinProvision Store, seus atalhos e a entrada no PATH."
+                            <TextBlock Text="{Binding Text.UninstallDescription}"
                                        FontSize="12"
                                        Foreground="{DynamicResource TextSecondaryBrush}" />
                         </StackPanel>
@@ -275,7 +275,7 @@
                                Foreground="{DynamicResource ErrorFgBrush}" />
                 </Border>
                 <StackPanel Spacing="6" HorizontalAlignment="Center">
-                    <TextBlock Text="Não foi possível concluir"
+                    <TextBlock Text="{Binding Text.ErrorTitle}"
                                FontSize="22"
                                FontWeight="SemiBold"
                                HorizontalAlignment="Center"
@@ -304,7 +304,7 @@
                             HorizontalAlignment="Right"
                             Spacing="10">
                     <Button Classes="footer-btn"
-                            Content="Cancelar"
+                            Content="{Binding Text.Cancel}"
                             Command="{Binding CancelCommand}" />
                     <Button Classes="footer-btn accent"
                             Content="{Binding PrimaryActionLabel}"
@@ -316,7 +316,7 @@
                             Orientation="Horizontal"
                             HorizontalAlignment="Right">
                     <Button Classes="footer-btn"
-                            Content="Cancelar"
+                            Content="{Binding Text.Cancel}"
                             Command="{Binding CancelCommand}" />
                 </StackPanel>
 
@@ -325,7 +325,7 @@
                             Orientation="Horizontal"
                             HorizontalAlignment="Right">
                     <Button Classes="footer-btn"
-                            Content="Cancelar"
+                            Content="{Binding Text.Cancel}"
                             IsEnabled="{Binding CanCancel}"
                             Command="{Binding CancelCommand}" />
                 </StackPanel>
@@ -335,7 +335,7 @@
                             Orientation="Horizontal"
                             HorizontalAlignment="Right">
                     <Button Classes="footer-btn accent"
-                            Content="Fechar"
+                            Content="{Binding Text.Close}"
                             Command="{Binding CloseCommand}" />
                 </StackPanel>
 
@@ -344,7 +344,7 @@
                             Orientation="Horizontal"
                             HorizontalAlignment="Right">
                     <Button Classes="footer-btn accent"
-                            Content="Fechar"
+                            Content="{Binding Text.Close}"
                             Command="{Binding CloseCommand}" />
                 </StackPanel>
             </Grid>

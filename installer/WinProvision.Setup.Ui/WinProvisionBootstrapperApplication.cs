@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -15,6 +16,7 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
     private const int ErrorProductVersion = 1638;
 
     private readonly ManualResetEventSlim _quitEvent = new(false);
+    private readonly SetupText _text = SetupText.For(CultureInfo.CurrentUICulture);
 
     private IEngine? _engine;
     private IBootstrapperCommand? _command;
@@ -122,6 +124,7 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
 
                 _window = new MainWindow();
                 _viewModel = new SetupViewModel(
+                    _text,
                     _bundleVersion,
                     initialFolder,
                     StartOperation,
@@ -277,7 +280,7 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
             {
                 _operationStarted = true;
                 ExitCode = args.Status;
-                Fail("Não foi possível verificar o estado atual do computador.");
+                Fail(_text.DetectFailed);
                 return;
             }
 
@@ -300,7 +303,7 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
             {
                 ExitCode = ErrorProductVersion;
                 _operationStarted = true;
-                Fail("Uma versão mais nova do WinProvision Store já está instalada neste computador.");
+                Fail(_text.NewerVersionInstalled);
                 return;
             }
 
@@ -370,7 +373,7 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
             if (_hasInteractiveUi)
             {
                 Dispatcher.UIThread.Post(() =>
-                    Fail("Não foi possível preparar a instalação. Verifique se você tem permissão de administrador."));
+                    Fail(_text.PlanFailed));
             }
             else
             {
@@ -429,7 +432,7 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
         {
             if (args.Status >= 0)
             {
-                _viewModel?.UpdateProgress(100, "Concluído.");
+                _viewModel?.UpdateProgress(100, _text.Done);
                 _viewModel?.ShowComplete(_activeOperation, restartRequired);
 
                 if (_command?.Display == Display.Passive)
@@ -440,16 +443,16 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
             else if (_canceled)
             {
                 // Sai da tela de progresso antes de fechar: nela a janela recusa o fechamento durante o cancelamento.
-                _viewModel?.ShowError("A operação foi cancelada.");
+                _viewModel?.ShowError(_text.OperationCancelled);
                 CloseWindow();
             }
             else if (_isNewerVersionInstalled)
             {
-                Fail("Uma versão mais nova do WinProvision Store já está instalada neste computador.");
+                Fail(_text.NewerVersionInstalled);
             }
             else
             {
-                Fail("A operação foi interrompida antes de ser concluída. Nenhuma alteração parcial foi mantida.");
+                Fail(_text.OperationFailed);
             }
         });
 
@@ -608,22 +611,22 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
         {
             SetupOperation.Uninstall => combined switch
             {
-                < 25 => "Preparando a remoção...",
-                < 70 => "Removendo arquivos do aplicativo...",
-                _ => "Removendo atalhos e finalizando..."
+                < 25 => _text.PreparingRemoval,
+                < 70 => _text.RemovingFiles,
+                _ => _text.RemovingShortcuts
             },
             SetupOperation.Repair => combined switch
             {
-                < 25 => "Preparando o reparo...",
-                < 70 => "Restaurando arquivos do aplicativo...",
-                _ => "Finalizando reparo..."
+                < 25 => _text.PreparingRepair,
+                < 70 => _text.RestoringFiles,
+                _ => _text.FinishingRepair
             },
             _ => combined switch
             {
-                < 20 => "Preparando os arquivos...",
-                < 65 => "Instalando o WinProvision Store...",
-                < 90 => "Configurando atalhos e ambiente...",
-                _ => "Finalizando..."
+                < 20 => _text.PreparingFiles,
+                < 65 => _text.InstallingTitle,
+                < 90 => _text.ConfiguringShortcuts,
+                _ => _text.Finishing
             }
         };
 
