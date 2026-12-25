@@ -4,6 +4,7 @@ using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Core.Elevation;
 using WinProvision.Core.Process;
+using WinProvision.Core.Tools;
 using WinProvision.Engine.Base;
 using WinProvision.Engine.Base.NuGet;
 using WinProvision.Providers.Chocolatey.Bootstrap;
@@ -89,15 +90,19 @@ public sealed class ChocolateyTests
         PrivilegeLevel privilege,
         FakeDownloadService? downloads = null,
         ChocolateyPackageSource? package = null,
-        bool interactive = false)
+        bool interactive = false,
+        string? worker = null,
+        FakeToolLocator? locator = null)
     {
         var env = new FakeExecutionEnvironment(privilege);
-        var tools = new FakeToolLocator();
+        var tools = locator ?? new FakeToolLocator();
         var client = new ChocolateyClient(runner, files);
-        var bootstrap = new ChocolateyBootstrap(client, files, env, downloads ?? new FakeDownloadService(_ => OperationResult.Ok()), package);
+        var elevation = new WinProvisionElevationService(env, tools, () => interactive, new FixedElevationPolicy(), new ElevationCache(runner));
+        var bootstrap = new ChocolateyBootstrap(client, files, env, downloads ?? new FakeDownloadService(_ => OperationResult.Ok()), package,
+            elevation, () => worker);
         var catalog = new ChocolateyCatalog(client, new NuGetLiteClient(new HttpClient()));
         var inventory = new ChocolateyInventory(client);
-        var installer = new ChocolateyInstaller(client, new WinProvisionElevationService(env, tools, () => interactive, new FixedElevationPolicy(), new ElevationCache(runner)));
+        var installer = new ChocolateyInstaller(client, elevation);
         var orchestrator = new ChocolateyOrchestrator(bootstrap, catalog, inventory, installer);
         return new Components(client, bootstrap, catalog, inventory, installer, orchestrator);
     }
@@ -310,6 +315,33 @@ public sealed class ChocolateyTests
         Assert.Equal(OperationStatus.RequiresElevation, result.Status);
         Assert.Empty(downloads.Requests);
         Assert.Empty(runner.Calls);
+    }
+
+    [Fact]
+    public async Task BootstrapAsksForElevationAndRunsTheWorkerForStandardUser()
+    {
+        var files = new FakeChocolateyFiles();
+        var locator = new FakeToolLocator();
+        locator.Tools["gsudo"] = OperationResults.Ok(new ToolLocation("gsudo", "1", @"C:\tools\gsudo.exe", new string('a', 64)));
+        var runner = new FakeProcessRunner(options =>
+        {
+            if (options.Arguments.Contains("bootstrap"))
+                files.ExistingFiles.Add(files.ChocoExecutable);
+            return Ok();
+        });
+        var downloads = new FakeDownloadService(_ => OperationResult.Ok());
+        var components = Build(files, runner, PrivilegeLevel.StandardUser, downloads, Package(), interactive: true,
+            worker: @"C:\app\winprovision.exe", locator: locator);
+
+        var result = await components.Bootstrap.EnsureReadyAsync();
+
+        Assert.True(result.IsSuccess, result.Message);
+        var call = Assert.Single(runner.Calls, c => c.Arguments.Contains("bootstrap"));
+        Assert.Equal(@"C:\tools\gsudo.exe", call.FileName);
+        Assert.Contains(@"C:\app\winprovision.exe", call.Arguments);
+        Assert.Contains("choco", call.Arguments);
+        // Quem baixa e confere o pacote é o processo elevado.
+        Assert.Empty(downloads.Requests);
     }
 
     [Fact]

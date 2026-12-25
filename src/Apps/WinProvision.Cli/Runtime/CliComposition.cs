@@ -203,7 +203,8 @@ public static class CliComposition
             CustomExecutable = () => managerPaths.GetCustomPath("choco"),
         };
         var chocolatey = new Lazy<ChocolateyOrchestrator>(() => new ChocolateyOrchestrator(
-            new ChocolateyBootstrap(chocoClient, chocoFiles, environment, downloads, ChocolateyPackageSource.Official),
+            new ChocolateyBootstrap(chocoClient, chocoFiles, environment, downloads, ChocolateyPackageSource.Official, elevation,
+                () => Path.Combine(appDirectory, "winprovision.exe") is var worker && File.Exists(worker) ? worker : null),
             new ChocolateyCatalog(chocoClient, new NuGetLiteClient(new HttpClient())),
             new ChocolateyInventory(chocoClient),
             new ChocolateyInstaller(chocoClient, elevation)));

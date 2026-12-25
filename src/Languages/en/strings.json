@@ -3776,6 +3776,8 @@
   "Could not save the minimum age.": "Could not save the minimum age.",
   "Refresh to check the managers.": "Refresh to check the managers.",
   "Unavailable. Use Repair to provision.": "Unavailable. Use Repair to provision.",
+  "Installed, but the NuGet provider needed to install modules is missing. Use Repair.": "Installed, but the NuGet provider needed to install modules is missing. Use Repair.",
+  "Installed, but PowerShellGet, needed to install modules, is missing. Use Repair.": "Installed, but PowerShellGet, needed to install modules, is missing. Use Repair.",
   "Select a manager to see its sources.": "Select a manager to see its sources.",
   "Could not list the sources.": "Could not list the sources.",
   "No sources configured.": "No sources configured.",

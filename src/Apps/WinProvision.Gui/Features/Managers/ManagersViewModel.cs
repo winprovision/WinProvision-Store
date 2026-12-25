@@ -234,7 +234,7 @@ public sealed partial class ManagersViewModel : ObservableObject
                 row.IsHealthy = result.IsSuccess && result.Value;
                 row.StatusText = row.IsHealthy
                     ? Localizer.T("Ready")
-                    : result.Message ?? Localizer.T("Unavailable. Use Repair to provision.");
+                    : HealthText(result.Message);
             }
 
             StatusMessage = string.Format(Localizer.T("{0} of {1} manager(s) ready."), Managers.Count(r => r.IsHealthy), Managers.Count);
@@ -244,6 +244,15 @@ public sealed partial class ManagersViewModel : ObservableObject
             IsBusy = false;
         }
     }
+
+    /// <summary>Traduz os códigos de estado dos motores; texto livre (erro real) passa direto.</summary>
+    private static string HealthText(string? state) => state switch
+    {
+        "NuGetProviderMissing" => Localizer.T("Installed, but the NuGet provider needed to install modules is missing. Use Repair."),
+        "PowerShellGetMissing" => Localizer.T("Installed, but PowerShellGet, needed to install modules, is missing. Use Repair."),
+        null or "Missing" => Localizer.T("Unavailable. Use Repair to provision."),
+        _ => state,
+    };
 
     /// <summary>Reparo (bootstrap) de um gerenciador, seguido de nova verificação de saúde.</summary>
     public async Task RepairAsync(ManagerHealthRow row, CancellationToken cancellationToken = default)
