@@ -473,11 +473,25 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         var tracked = local ?? (request.Version is null && request.Identity.PackageId.StartsWith(@"ARP\", StringComparison.OrdinalIgnoreCase)
             && IsArpRegistered(request.Identity.PackageId) ? request.Identity.PackageId : null);
         var wasInstalled = InstalledSnapshot.TryGet(out var before) && before is not null && IsAlreadySatisfied(before, request.Identity);
-        var result = await TryComUninstallAsync(scoped, progress, cancellationToken).ConfigureAwait(false)
+        var entry = local ?? (request.Identity.PackageId.StartsWith(@"ARP\", StringComparison.OrdinalIgnoreCase) ? request.Identity.PackageId : null);
+        OperationResult? direct = null;
+        if (entry is not null && !scoped.RunElevated && scoped.Scope != PackageScope.Machine
+            && _environment.GetCurrent().Privilege == PrivilegeLevel.StandardUser && UninstallerNeedsElevation(entry))
+        {
+            // Sem isto, o WinGet sem elevação deixaria o desinstalador abrir o próprio UAC.
+            scoped = scoped with { RunElevated = true };
+            // Com a senha de outra conta, o WinGet elevado não enxerga o registro deste usuário: vai direto ao desinstalador.
+            if (entry.StartsWith(@"ARP\User\", StringComparison.OrdinalIgnoreCase) && scoped.ExtraArguments.Count == 0 && !scoped.RemoveData)
+                direct = await _installer.TryUninstallLocallyAsync(entry, scoped, progress, cancellationToken,
+                    "O desinstalador exige administrador; iniciando pelo WinProvision Elevator...").ConfigureAwait(false);
+        }
+
+        var result = direct
+            ?? await TryComUninstallAsync(scoped, progress, cancellationToken).ConfigureAwait(false)
             ?? await _installer.UninstallAsync(scoped, executable.Value, progress, cancellationToken).ConfigureAwait(false);
 
         // Só quando o desinstalador em si falhou. Cancelamento, UAC recusado e política são finais.
-        if (local is not null && result.Status == OperationStatus.Failed && result.ErrorCode == OperationErrorCode.ProcessNonZeroExit)
+        if (direct is null && local is not null && result.Status == OperationStatus.Failed && result.ErrorCode == OperationErrorCode.ProcessNonZeroExit)
             result = await _installer.TryUninstallLocallyAsync(local, scoped, progress, cancellationToken).ConfigureAwait(false)
                 ?? result;
 
@@ -504,6 +518,9 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
             cancellationToken).ConfigureAwait(false);
         return result;
     }
+
+    /// <summary>O desinstalador desta entrada vai exigir administrador? Padrão: o registro e o manifesto do executável.</summary>
+    public Func<string, bool> UninstallerNeedsElevation { get; set; } = UninstallerElevation.IsNeeded;
 
     /// <summary>A entrada ainda está no "Adicionar ou remover programas"? Padrão: o registro.</summary>
     public Func<string, bool> IsArpRegistered { get; set; } = id => ArpRegistryReader.TryReadUninstallInfo(id) is not null;
@@ -536,7 +553,7 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
     }
 
     /// <summary>Localiza a entrada do "Adicionar ou remover programas" de um pacote; padrão: o registro.</summary>
-    public Func<string?, string?, string?> FindArpEntry { get; set; } = ArpRegistryReader.FindUniqueId;
+    public Func<string?, string?, string?> FindArpEntry { get; set; } = ArpRegistryReader.FindUninstallId;
 
     private async Task<string?> FindLocalEntryAsync(UninstallRequest request, CancellationToken cancellationToken)
     {

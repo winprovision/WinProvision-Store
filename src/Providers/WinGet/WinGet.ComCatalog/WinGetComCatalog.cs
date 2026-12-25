@@ -55,6 +55,7 @@ public sealed class WinGetComCatalog : IWinGetComCatalog
                 results.Add(new PackageSearchResult(
                     new PackageIdentity(ProviderId, package.Id, version.PackageCatalog.Info.Name),
                     package.Name, version.Version, NullIfEmpty(version.Publisher)));
+                GC.KeepAlive(version);
             }
 
             return results;
@@ -82,6 +83,7 @@ public sealed class WinGetComCatalog : IWinGetComCatalog
                 && WinGetComSession.Copy(matches[0].AvailableVersions)
                     .FirstOrDefault(item => item.Version.Equals(version, StringComparison.OrdinalIgnoreCase)) is { } wanted)
                 chosen = matches[0].GetPackageVersionInfo(wanted);
+            GC.KeepAlive(matches);
 
             var install = _factory.CreateInstallOptions();
             install.PackageInstallMode = PackageInstallMode.Silent;
@@ -91,7 +93,9 @@ public sealed class WinGetComCatalog : IWinGetComCatalog
             else if (scope == PackageScope.Machine)
                 install.PackageInstallScope = PackageInstallScope.SystemOrUnknown;
 
-            if (chosen?.GetApplicableInstaller(install) is not { } installer)
+            var applicable = chosen?.GetApplicableInstaller(install);
+            GC.KeepAlive(chosen);
+            if (applicable is not { } installer)
                 return [];
 
             var elevation = installer.ElevationRequirement switch
@@ -136,7 +140,8 @@ public sealed class WinGetComCatalog : IWinGetComCatalog
 
     private static async Task<List<CatalogPackage>> FindAsync(PackageCatalog catalog, FindPackagesOptions options, CancellationToken cancellationToken)
     {
-        var found = await catalog.FindPackagesAsync(options).AsTask(cancellationToken).ConfigureAwait(false);
+        var found = await WinGetComSession.HoldAsync(catalog,
+            source => source.FindPackagesAsync(options).AsTask(cancellationToken)).ConfigureAwait(false);
         if (found.Status != FindPackagesResultStatus.Ok)
             throw new InvalidOperationException($"A consulta COM do WinGet falhou ({found.Status}).");
 

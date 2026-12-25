@@ -42,7 +42,8 @@ public sealed class WinGetUninstallFallbackTests
             ComCatalog = new OneInstalled(),
             ComInstaller = new Failing(code),
             FindArpEntry = (_, _) => @"ARP\User\X64\App",
-            IsArpRegistered = _ => localRuns == 0
+            IsArpRegistered = _ => localRuns == 0,
+            UninstallerNeedsElevation = _ => false
         };
 
         var result = await orchestrator.UninstallAsync(new UninstallRequest(new PackageIdentity("winget", "A.App", "winget")));
@@ -69,6 +70,7 @@ public sealed class WinGetUninstallFallbackTests
             ComCatalog = new OneInstalled(),
             ComInstaller = new Succeeding(),
             FindArpEntry = (_, _) => @"ARP\User\X64\App",
+            UninstallerNeedsElevation = _ => false,
             IsArpRegistered = _ => checks++ < checksWhileRegistered,
             Delay = (_, _) => Task.CompletedTask
         };
@@ -194,6 +196,60 @@ public sealed class WinGetUninstallFallbackTests
 
         Assert.True(result.IsSuccess, result.Message);
         Assert.Equal(["elevator.exe", files.WinGetAlias], runner.Calls.Select(call => call.FileName));
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(unchecked((int)0x8A150030), false)] // sem elevação também falha: não volta ao Elevator
+    public async Task UninstallerThatRefusesAdministratorRunsOnceMoreWithoutElevation(int plainExitCode, bool expected)
+    {
+        var runs = 0;
+        var runner = new FakeProcessRunner(start => ++runs > 4
+            ? throw new InvalidOperationException("Repetição sem fim.")
+            : new ProcessRunResult(start.FileName == "elevator.exe" ? WinGetOutcomes.ElevationProhibited : plainExitCode,
+                string.Empty, string.Empty, false));
+        var files = new FakeWinGetFiles();
+        files.ExistingFiles.Add(files.WinGetAlias);
+        var installer = new WinGetInstaller(new WinGetClient(runner, new FakeToolLocator(), files), _ => Task.CompletedTask,
+            elevation: new WinGetInstallerOrchestratorTests.WrappingElevation());
+
+        var result = await installer.UninstallAsync(
+            new UninstallRequest(new PackageIdentity("winget", "A.App", "winget")) { RunElevated = true }, files.WinGetAlias);
+
+        Assert.Equal(expected, result.IsSuccess);
+        Assert.Equal(["elevator.exe", files.WinGetAlias], runner.Calls.Select(call => call.FileName));
+    }
+
+    [Theory]
+    // O escopo é ambíguo pelo nome, mas a entrada encontrada é de todos os usuários: o WinGet inteiro roda elevado.
+    [InlineData(@"ARP\Machine\X64\App", true, new[] { "elevator.exe", "winget" })]
+    // Só do usuário e com manifesto de administrador: o desinstalador registrado, direto pelo Elevator.
+    [InlineData(@"ARP\User\X64\App", true, new[] { "elevator.exe", @"C:\App\u.exe" })]
+    [InlineData(@"ARP\User\X64\App", false, new[] { "winget" })]
+    public async Task UninstallerThatWillAskForAdministratorStartsThroughTheElevator(string arpId, bool needsElevation, string[] expected)
+    {
+        var runner = new FakeProcessRunner(_ => new ProcessRunResult(3010, string.Empty, string.Empty, TimedOut: false));
+        var files = new FakeWinGetFiles();
+        files.ExistingFiles.Add(files.WinGetAlias);
+        var client = new WinGetClient(runner, new FakeToolLocator(), files);
+        var environment = new FakeExecutionEnvironment(PrivilegeLevel.StandardUser);
+        var installer = new WinGetInstaller(client, _ => Task.CompletedTask,
+            elevation: new WinGetInstallerOrchestratorTests.WrappingElevation(),
+            readArpUninstall: _ => new ArpUninstallInfo("x.exe", @"""C:\App\u.exe"" /S", false, false));
+        var orchestrator = new WinGetOrchestrator(client, new WinGetBootstrap(client, files, environment),
+            new WinGetCatalog(client), new WinGetInventory(client), installer, environment)
+        {
+            ComCatalog = new OneInstalled(),
+            FindArpEntry = (_, _) => arpId,
+            UninstallerNeedsElevation = _ => needsElevation
+        };
+
+        var result = await orchestrator.UninstallAsync(new UninstallRequest(new PackageIdentity("winget", "A.App", "winget")));
+
+        Assert.Equal(OperationStatus.NeedsReboot, result.Status);
+        var call = Assert.Single(runner.Calls);
+        string[] started = call.FileName == "elevator.exe" ? [call.FileName, call.Arguments[0]] : [call.FileName];
+        Assert.Equal(expected.Select(name => name == "winget" ? files.WinGetAlias : name), started);
     }
 
     private sealed class Failing(OperationErrorCode code) : IWinGetComInstaller

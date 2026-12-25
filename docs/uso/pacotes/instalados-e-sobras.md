@@ -29,7 +29,10 @@ Depois que a desinstalação termina:
 
 - O aplicativo compara o estado anterior e posterior do computador em busca de **sobras** (pastas, atalhos, registros, serviços ou tarefas remanescentes).
 - Se encontrar algo, abre a janela **Sobras** para você marcar o que deseja remover e clicar em **Remover selecionados** (ou clicar em **Manter tudo**).
-- Arquivos e pastas removidos vão para a **Lixeira do Windows** e uma cópia de segurança dos itens removidos fica guardada localmente antes da exclusão.
+- Arquivos e pastas removidos vão para a **Lixeira do Windows**. Serviços e tarefas ganham uma cópia de segurança local antes da exclusão.
+- Um serviço em execução é parado antes de ser apagado. Um item preso é tentado de novo por alguns segundos.
+- Se algo não puder ser removido, a mensagem mostra a causa e, quando possível, o arquivo preso e o programa que o está usando. O que já saiu não gera erro.
+- A Lixeira não aceita caminhos com mais de 260 caracteres. Nesse caso, remova a pasta manualmente.
 
 ## Gerenciar atalhos da área de trabalho e menu Iniciar
 
