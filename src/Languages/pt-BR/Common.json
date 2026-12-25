@@ -292,5 +292,7 @@
   "Manual uninstall": "Desinstalação manual",
   "Manual installation": "Instalação manual",
   "Reset list": "Redefinir lista",
-  "Could not save the list: {0}": "Não foi possível salvar a lista: {0}"
+  "Could not save the list: {0}": "Não foi possível salvar a lista: {0}",
+  "Update available": "Atualização disponível",
+  "Could not delete:": "Não foi possível excluir:"
 }

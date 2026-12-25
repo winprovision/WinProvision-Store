@@ -292,5 +292,7 @@
   "Manual uninstall": "Manual uninstall",
   "Manual installation": "Manual installation",
   "Reset list": "Reset list",
-  "Could not save the list: {0}": "Could not save the list: {0}"
+  "Could not save the list: {0}": "Could not save the list: {0}",
+  "Update available": "Update available",
+  "Could not delete:": "Could not delete:"
 }

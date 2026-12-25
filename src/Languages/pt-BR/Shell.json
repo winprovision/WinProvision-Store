@@ -50,5 +50,11 @@
   "Finish, then exit": "Terminar e depois sair",
   "Exit now": "Sair agora",
   "Navigation": "Navegação",
-  "Navigation footer": "Rodapé da navegação"
+  "Navigation footer": "Rodapé da navegação",
+  "New shortcuts": "Novos atalhos",
+  "The installation created these shortcuts. Delete them? This choice is saved for future installations; to change it, use Manage shortcuts in Package operations.\n{0}": "A instalação criou estes atalhos. Excluir? A escolha fica salva e vale nas próximas instalações; para mudar, use Gerenciar atalhos em Operações de pacotes.\n{0}",
+  "Reset settings": "Redefinir configurações",
+  "Integrity check": "Verificação de integridade",
+  "Some tools in the Tools folder are missing or have been altered. Reinstall WinProvision.\n\n": "Algumas ferramentas da pasta Tools estão ausentes ou foram alteradas. Reinstale o WinProvision.\n\n",
+  "What's new in this version": "Novidades desta versão"
 }

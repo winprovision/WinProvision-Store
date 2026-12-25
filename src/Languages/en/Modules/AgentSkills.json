@@ -10,7 +10,6 @@
   "Could not search skills.sh: {0}": "Could not search skills.sh: {0}",
   "Enter a GitHub repository (owner/repo), a git repository URL, an HTTPS skills index, or a Notion database.": "Enter a GitHub repository (owner/repo), a git repository URL, an HTTPS skills index, or a Notion database.",
   "This source does not offer any skills.": "This source does not offer any skills.",
-  "Update available": "Update available",
   "Claude Code was not found. Install the Claude Code CLI or Claude Desktop, then refresh.": "Claude Code was not found. Install the Claude Code CLI or Claude Desktop, then refresh.",
   "Claude plugin command failed (exit {0}): {1}": "Claude plugin command failed (exit {0}): {1}",
   "Claude returned an empty plugin inventory.": "Claude returned an empty plugin inventory.",

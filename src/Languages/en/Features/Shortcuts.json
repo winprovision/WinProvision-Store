@@ -9,6 +9,5 @@
   "Checked shortcuts are deleted now and whenever an installation or update creates them again. Unchecked ones are kept.": "Checked shortcuts are deleted now and whenever an installation or update creates them again. Unchecked ones are kept.",
   "Folder per package: the shortcuts this package's installation creates go to that Start menu subfolder (and are removed together on uninstall).": "Folder per package: the shortcuts this package's installation creates go to that Start menu subfolder (and are removed together on uninstall).",
   "Open location": "Open location",
-  "Could not delete:": "Could not delete:",
   "provider{0}package id (e.g.: winget{0}Mozilla.Firefox)": "provider{0}package id (e.g.: winget{0}Mozilla.Firefox)"
 }

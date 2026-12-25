@@ -19,18 +19,10 @@ public sealed class NoHardcodedPortugueseTests
     // Exceções estritas por arquivo e texto literal. Toda entrada precisa existir no código; entradas obsoletas falham o teste.
     private static readonly ExceptionEntry[] AllowedExceptions =
     [
-        // Pendentes: arquivos alterados pelos PRs 44 a 48 (não modificados nesta branch).
-        new("src/Apps/WinProvision.Gui/App.axaml.cs", @"A instalação criou estes atalhos. Excluir? A escolha fica salva e vale nas próximas instalações; para mudar, use Gerenciar atalhos em Operações de pacotes.\n{names}", "Pendente (PRs 44-48)"),
-        new("src/Apps/WinProvision.Gui/App.axaml.cs", @"Não foi possível excluir:\n", "Pendente (PRs 44-48)"),
-        new("src/Apps/WinProvision.Gui/App.axaml.cs", "Redefinir configurações", "Pendente (PRs 44-48)"),
-        new("src/Apps/WinProvision.Gui/App.axaml.cs", "Atualização disponível", "Pendente (PRs 44-48)"),
-        new("src/Apps/WinProvision.Gui/App.axaml.cs", "Disposição do menu não gravada: ", "Log interno; pendente (PRs 44-48)"),
-        new("src/Apps/WinProvision.Gui/App.axaml.cs", "Verificação de integridade", "Pendente (PRs 44-48)"),
-        new("src/Apps/WinProvision.Gui/App.axaml.cs", @"Algumas ferramentas da pasta Tools estão ausentes ou foram alteradas. Reinstale o WinProvision.\n\n", "Pendente (PRs 44-48)"),
-        new("src/Apps/WinProvision.Gui/App.axaml.cs", "Novidades desta versão", "Pendente (PRs 44-48)"),
-        new("src/Apps/WinProvision.Gui/App.axaml.cs", "Coleta periódica de ícones locais: {result.Extracted} extraídos, {result.Skipped} ignorados, {result.Failed} falhas ({result.TotalBytes / 1024} KB).", "Log interno; pendente (PRs 44-48)"),
-        new("src/Apps/WinProvision.Gui/App.axaml.cs", "Backup automático: ", "Log interno; pendente (PRs 44-48)"),
-        new("src/Apps/WinProvision.Gui/Features/Installed/InstalledSoftwarePage.cs", "Sobras: não removido {removal.Item.Target}: {removal.Error}", "Log interno; pendente (PRs 44-48)"),
+        // Logs internos (não exibidos na interface).
+        new("src/Apps/WinProvision.Gui/App.axaml.cs", "Disposição do menu não gravada: ", "Log interno"),
+        new("src/Apps/WinProvision.Gui/App.axaml.cs", "Coleta periódica de ícones locais: {result.Extracted} extraídos, {result.Skipped} ignorados, {result.Failed} falhas ({result.TotalBytes / 1024} KB).", "Log interno"),
+        new("src/Apps/WinProvision.Gui/App.axaml.cs", "Backup automático: ", "Log interno"),
 
         // Formatos de arquivo gerado (não são texto de tela).
         new("src/Apps/WinProvision.Gui/Features/Bundles/BundleInstallScript.cs", "     WinProvision Store - Script de instalação de pacotes", "Formato de script PowerShell gerado"),

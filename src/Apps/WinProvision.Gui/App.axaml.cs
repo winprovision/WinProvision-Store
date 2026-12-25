@@ -80,8 +80,11 @@ public partial class App : Application
             return;
 
         var names = string.Join("\n", created.Select(path => "• " + path));
-        if (!await Shared.Dialogs.MessageDialog.ShowAsync(window, "Novos atalhos",
-                $"A instalação criou estes atalhos. Excluir? A escolha fica salva e vale nas próximas instalações; para mudar, use Gerenciar atalhos em Operações de pacotes.\n{names}", "Excluir"))
+        if (!await Shared.Dialogs.MessageDialog.ShowAsync(window, Localizer.T("New shortcuts"),
+                string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    Localizer.T("The installation created these shortcuts. Delete them? This choice is saved for future installations; to change it, use Manage shortcuts in Package operations.\n{0}"),
+                    names),
+                Localizer.T("Delete")))
         {
             ShortcutHost.Store?.SetMany(created.Select(path => (path, ShortcutVerdict.Maintain)));
             return;
@@ -91,7 +94,8 @@ public partial class App : Application
         // Excluir vira decisão permanente; Cancelar também: o atalho passa a ser mantido e não é mais perguntado.
         ShortcutHost.Store?.SetMany(created.Select(path => (path, ShortcutVerdict.Delete)));
         if (failed.Count > 0)
-            await Shared.Dialogs.MessageDialog.ShowAsync(window, "Novos atalhos", "Não foi possível excluir:\n" + string.Join("\n", failed));
+            await Shared.Dialogs.MessageDialog.ShowAsync(window, Localizer.T("New shortcuts"),
+                Localizer.T("Could not delete:") + "\n" + string.Join("\n", failed));
     }
 
     private static async Task<IReadOnlyList<ScheduledTaskInfo>> ScheduledTasksAsync(GuiServices services) =>
@@ -322,7 +326,7 @@ public partial class App : Application
                 services.Backup,
                 services.Scheduler,
                 services.CliExecutablePath,
-                message => MessageDialog.ShowAsync(settingsView, "Redefinir configurações", message, "Redefinir"),
+                message => MessageDialog.ShowAsync(settingsView, Localizer.T("Reset settings"), message, Localizer.T("Reset")),
                 action => Dispatcher.UIThread.Post(action),
                 services.ElevationCache,
                 async contents =>
@@ -333,7 +337,7 @@ public partial class App : Application
                 services.RunMaintenanceTask,
                 () => ManageAutoUpdatesDialog.ShowAsync(settingsView),
                 selfUpdater: services.SelfUpdater,
-                confirmUpdate: message => MessageDialog.ShowAsync(settingsView, "Atualização disponível", message, "Instalar"),
+                confirmUpdate: message => MessageDialog.ShowAsync(settingsView, Localizer.T("Update available"), message, Localizer.T("Install")),
                 quitForUpdate: () => desktop.Shutdown(),
                 secrets: services.Secrets,
                 gitHub: services.GitHubAuth,
@@ -637,15 +641,15 @@ public partial class App : Application
                     else
                     {
                         AppLog.Info("Integridade das ferramentas falhou: " + report.ToText().ReplaceLineEndings(" | "));
-                        await Shared.Dialogs.MessageDialog.ShowAsync(window, "Verificação de integridade",
-                            "Algumas ferramentas da pasta Tools estão ausentes ou foram alteradas. Reinstale o WinProvision.\n\n" + report.ToText());
+                        await Shared.Dialogs.MessageDialog.ShowAsync(window, Localizer.T("Integrity check"),
+                            Localizer.T("Some tools in the Tools folder are missing or have been altered. Reinstall WinProvision.\n\n") + report.ToText());
                     }
                 }
 
                 if (services.TakeReleaseNotes() is { Length: > 0 } notes
                     && (await services.Settings.LoadAsync()).Value?.AutoUpdate.ShowReleaseNotes == true)
                 {
-                    await Shared.Dialogs.MessageDialog.ShowAsync(window, "Novidades desta versão",
+                    await Shared.Dialogs.MessageDialog.ShowAsync(window, Localizer.T("What's new in this version"),
                         notes.Length > 1500 ? notes[..1500] + "…" : notes);
                 }
             });
