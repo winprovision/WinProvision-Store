@@ -45,12 +45,31 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Validar versão SemVer
+      - name: Validar versão SemVer, branch e tag
         env:
           RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_MODE: ${{ inputs.mode }}
+          GITHUB_REPOSITORY_NAME: ${{ github.repository }}
+          GITHUB_REF_NAME_FULL: ${{ github.ref }}
         run: |
           if ($env:RELEASE_VERSION -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$') {
             throw "Versão SemVer inválida: '$($env:RELEASE_VERSION)'"
+          }
+
+          if ($env:RELEASE_MODE -eq 'Publicar release') {
+            if ($env:GITHUB_REPOSITORY_NAME -ne 'winprovision/WinProvision-Store') {
+              throw "Publicação permitida apenas no repositório winprovision/WinProvision-Store (atual: '$($env:GITHUB_REPOSITORY_NAME)')."
+            }
+            if ($env:GITHUB_REF_NAME_FULL -ne 'refs/heads/main') {
+              throw "Publicação permitida apenas a partir da branch main (atual: '$($env:GITHUB_REF_NAME_FULL)')."
+            }
+
+            $tag = "v$($env:RELEASE_VERSION)"
+            git rev-parse -q --verify "refs/tags/$tag" | Out-Null
+            if ($LASTEXITCODE -eq 0) {
+              throw "A tag '$tag' já existe no repositório. Escolha uma nova versão antes de publicar."
+            }
+            $global:LASTEXITCODE = 0
           }
 
       - name: Verificar repositório
@@ -65,7 +84,68 @@ jobs:
       - name: Gerar bundle de release (MSI + Setup.exe + SHA-256 + release.json)
         env:
           RELEASE_VERSION: ${{ inputs.version }}
-        run: .\scripts\release\New-ReleaseBundle.ps1 -Version $env:RELEASE_VERSION
+          CODESIGN_PFX_BASE64: ${{ secrets.CODESIGN_PFX_BASE64 }}
+          CODESIGN_PFX_PASSWORD: ${{ secrets.CODESIGN_PFX_PASSWORD }}
+        run: |
+          $pfxPath = $null
+          $thumbprint = $null
+          try {
+            if (-not [string]::IsNullOrWhiteSpace($env:CODESIGN_PFX_BASE64)) {
+              if ([string]::IsNullOrWhiteSpace($env:CODESIGN_PFX_PASSWORD)) {
+                throw "CODESIGN_PFX_BASE64 configurado sem CODESIGN_PFX_PASSWORD."
+              }
+              $pfxPath = Join-Path $env:RUNNER_TEMP ("codesign-" + [Guid]::NewGuid().ToString('N') + ".pfx")
+              [System.IO.File]::WriteAllBytes($pfxPath, [System.Convert]::FromBase64String($env:CODESIGN_PFX_BASE64))
+              $securePwd = ConvertTo-SecureString -String $env:CODESIGN_PFX_PASSWORD -AsPlainText -Force
+              $cert = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation Cert:\CurrentUser\My -Password $securePwd
+              $thumbprint = $cert.Thumbprint
+              Write-Host "Certificado de assinatura importado temporariamente (thumbprint: $thumbprint)."
+              .\scripts\release\New-ReleaseBundle.ps1 -Version $env:RELEASE_VERSION -CertificateThumbprint $thumbprint
+            } else {
+              Write-Host "::warning::Segredo CODESIGN_PFX_BASE64 não configurado; MSI e Setup.exe serão gerados sem assinatura Authenticode."
+              .\scripts\release\New-ReleaseBundle.ps1 -Version $env:RELEASE_VERSION
+            }
+          } finally {
+            if (-not [string]::IsNullOrWhiteSpace($thumbprint)) {
+              Get-ChildItem -Path "Cert:\CurrentUser\My\$thumbprint" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+            }
+            if (-not [string]::IsNullOrWhiteSpace($pfxPath) -and (Test-Path -LiteralPath $pfxPath)) {
+              Remove-Item -LiteralPath $pfxPath -Force -ErrorAction SilentlyContinue
+            }
+          }
+
+      - name: Extrair notas de lançamento do CHANGELOG.md
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_MODE: ${{ inputs.mode }}
+        run: |
+          $version = $env:RELEASE_VERSION
+          $escaped = [regex]::Escape($version)
+          $lines = Get-Content -LiteralPath CHANGELOG.md -Encoding UTF8
+          $capturing = $false
+          $notes = [System.Collections.Generic.List[string]]::new()
+          foreach ($line in $lines) {
+            if ($line -match "^## \[$escaped\]") {
+              $capturing = $true
+              continue
+            }
+            if ($capturing -and $line -match '^## \[') {
+              break
+            }
+            if ($capturing) {
+              $notes.Add($line)
+            }
+          }
+
+          $body = ($notes -join "`n").Trim()
+          if ([string]::IsNullOrWhiteSpace($body)) {
+            throw "Seção '## [$version]' não encontrada ou vazia em CHANGELOG.md."
+          }
+
+          $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+          $notesPath = Join-Path (Resolve-Path 'artifacts\release').Path 'release-notes.md'
+          [System.IO.File]::WriteAllText($notesPath, $body + "`n", $utf8NoBom)
+          Write-Host "Notas de lançamento extraídas do CHANGELOG.md ($($body.Length) caracteres)."
 
       - name: Conferir integridade do bundle
         env:
@@ -142,6 +222,7 @@ jobs:
     name: Publicar GitHub Release
     needs: [build]
     if: inputs.mode == 'Publicar release' && github.repository == 'winprovision/WinProvision-Store' && github.ref == 'refs/heads/main'
+    environment: release
     permissions:
       contents: write
     runs-on: windows-2025
@@ -208,12 +289,24 @@ jobs:
           $prereleaseArg = if ($isPrerelease) { 'true' } else { 'false' }
           $latestArg = if ($isPrerelease) { 'false' } else { 'true' }
 
+          # Recusa publicação se a tag ou release já existir no GitHub.
+          gh api "repos/${{ github.repository }}/git/ref/tags/$tag" 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            throw "A tag '$tag' já existe no GitHub. Publicação abortada."
+          }
+          $global:LASTEXITCODE = 0
+
           $msiPath = "artifacts\release\WinProvision.Store-$version-x64.msi"
           $shaPath = "$msiPath.sha256"
           $jsonPath = 'artifacts\release\release.json'
           $setupPath = "artifacts\release\WinProvision.Store-$version-x64-Setup.exe"
+          $notesPath = 'artifacts\release\release-notes.md'
 
-          gh release create $tag $msiPath $shaPath $setupPath "$setupPath.sha256" $jsonPath --draft --title "WinProvision Store $version" --generate-notes
+          if (-not (Test-Path -LiteralPath $notesPath -PathType Leaf)) {
+            throw "Arquivo de notas de lançamento não encontrado: $notesPath"
+          }
+
+          gh release create $tag $msiPath $shaPath $setupPath "$setupPath.sha256" $jsonPath --draft --title "WinProvision Store $version" --notes-file $notesPath
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           gh release edit $tag --draft=false --prerelease=$prereleaseArg --latest=$latestArg
