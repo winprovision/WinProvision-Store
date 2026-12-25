@@ -91,6 +91,7 @@ public static class CliHelp
 
         Use 'winprovision <comando> --help' para ver opções e exemplos.
         Fonte padrão de install/upgrade/uninstall sem --source: winget.
+
         """;
 
     /// <summary>Referência completa por comando, recortada por <see cref="For(string)"/>.</summary>
