@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using WinProvision.Platform.Localization;
 using Xunit;
 
@@ -6,6 +8,12 @@ namespace WinProvision.Platform.Tests;
 public sealed class LocalizationTests : IDisposable
 {
     private static readonly string[] ExpectedLocales = ["en", "pt-BR"];
+    private static readonly Regex PlaceholderRegex = new(@"\{\d+\}", RegexOptions.Compiled);
+    private static readonly JsonDocumentOptions JsonOptions = new()
+    {
+        CommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
 
     private readonly string _temp =Path.Combine(Path.GetTempPath(), "wp-loc-" + Guid.NewGuid().ToString("N"));
 
@@ -124,4 +132,181 @@ public sealed class LocalizationTests : IDisposable
             Localizer.Initialize(Localizer.DefaultLocale, RealLanguagesRoot);
         }
     }
+
+    [Fact]
+    public void AllLocalesHaveSameRelativeFiles()
+    {
+        IReadOnlyList<string> locales = LanguageEngine.AvailableLocales(RealLanguagesRoot);
+        Assert.Contains(LanguageEngine.FallbackLocale, locales);
+
+        string refLocale = LanguageEngine.FallbackLocale;
+        HashSet<string> refFiles = EnumerateTranslationFiles(Path.Combine(RealLanguagesRoot, refLocale))
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.NotEmpty(refFiles);
+
+        var errors = new List<string>();
+        foreach (string locale in locales)
+        {
+            if (locale.Equals(refLocale, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            HashSet<string> localeFiles = EnumerateTranslationFiles(Path.Combine(RealLanguagesRoot, locale))
+                .ToHashSet(StringComparer.Ordinal);
+
+            foreach (string missing in refFiles.Except(localeFiles, StringComparer.Ordinal).OrderBy(p => p, StringComparer.Ordinal))
+                errors.Add($"[{locale}] arquivo ausente: {missing}");
+
+            foreach (string extra in localeFiles.Except(refFiles, StringComparer.Ordinal).OrderBy(p => p, StringComparer.Ordinal))
+                errors.Add($"[{locale}] arquivo excedente (não existe em {refLocale}): {extra}");
+        }
+
+        Assert.True(errors.Count == 0, "Diferenças de arquivos entre idiomas:\n  " + string.Join("\n  ", errors));
+    }
+
+    [Fact]
+    public void EachFileHasSameKeysAcrossAllLocales()
+    {
+        IReadOnlyList<string> locales = LanguageEngine.AvailableLocales(RealLanguagesRoot);
+        string refLocale = LanguageEngine.FallbackLocale;
+        string refDir = Path.Combine(RealLanguagesRoot, refLocale);
+
+        var errors = new List<string>();
+        foreach (string relFile in EnumerateTranslationFiles(refDir))
+        {
+            HashSet<string> refKeys = ReadJsonEntries(Path.Combine(refDir, relFile))
+                .Select(e => e.Key)
+                .ToHashSet(StringComparer.Ordinal);
+
+            foreach (string locale in locales)
+            {
+                if (locale.Equals(refLocale, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                string localeFile = Path.Combine(RealLanguagesRoot, locale, relFile);
+                if (!File.Exists(localeFile))
+                {
+                    errors.Add($"[{locale}] arquivo ausente: {relFile}");
+                    continue;
+                }
+
+                HashSet<string> localeKeys = ReadJsonEntries(localeFile)
+                    .Select(e => e.Key)
+                    .ToHashSet(StringComparer.Ordinal);
+
+                foreach (string missing in refKeys.Except(localeKeys, StringComparer.Ordinal).OrderBy(k => k, StringComparer.Ordinal))
+                    errors.Add($"[{locale}] {relFile}: chave ausente \"{missing}\"");
+
+                foreach (string extra in localeKeys.Except(refKeys, StringComparer.Ordinal).OrderBy(k => k, StringComparer.Ordinal))
+                    errors.Add($"[{locale}] {relFile}: chave excedente \"{extra}\"");
+            }
+        }
+
+        Assert.True(errors.Count == 0, "Diferenças de chaves entre idiomas:\n  " + string.Join("\n  ", errors));
+    }
+
+    [Fact]
+    public void NoDuplicateKeysWithinOrAcrossFilesInLocale()
+    {
+        IReadOnlyList<string> locales = LanguageEngine.AvailableLocales(RealLanguagesRoot);
+        var errors = new List<string>();
+
+        foreach (string locale in locales)
+        {
+            string localeDir = Path.Combine(RealLanguagesRoot, locale);
+            var seen = new Dictionary<string, string>(StringComparer.Ordinal);
+
+            foreach (string relFile in EnumerateTranslationFiles(localeDir))
+            {
+                foreach ((string key, _) in ReadJsonEntries(Path.Combine(localeDir, relFile)))
+                {
+                    if (seen.TryGetValue(key, out string? firstFile))
+                    {
+                        string detail = firstFile.Equals(relFile, StringComparison.Ordinal)
+                            ? $"chave duplicada no mesmo arquivo"
+                            : $"chave duplicada (já definida em {firstFile})";
+                        errors.Add($"[{locale}] {relFile}: {detail} \"{key}\"");
+                    }
+                    else
+                    {
+                        seen[key] = relFile;
+                    }
+                }
+            }
+        }
+
+        Assert.True(errors.Count == 0, "Chaves duplicadas encontradas:\n  " + string.Join("\n  ", errors));
+    }
+
+    [Fact]
+    public void PlaceholdersMatchReferenceTranslationInAllLocales()
+    {
+        IReadOnlyList<string> locales = LanguageEngine.AvailableLocales(RealLanguagesRoot);
+        string refLocale = LanguageEngine.FallbackLocale;
+        string refDir = Path.Combine(RealLanguagesRoot, refLocale);
+
+        var errors = new List<string>();
+        foreach (string relFile in EnumerateTranslationFiles(refDir))
+        {
+            var refEntries = ReadJsonEntries(Path.Combine(refDir, relFile))
+                .GroupBy(e => e.Key, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.First().Value, StringComparer.Ordinal);
+
+            foreach (string locale in locales)
+            {
+                if (locale.Equals(refLocale, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                string localeFile = Path.Combine(RealLanguagesRoot, locale, relFile);
+                if (!File.Exists(localeFile))
+                    continue;
+
+                foreach ((string key, string value) in ReadJsonEntries(localeFile))
+                {
+                    if (!refEntries.TryGetValue(key, out string? refValue))
+                        continue;
+
+                    string[] expected = ExtractPlaceholders(refValue);
+                    string[] actual = ExtractPlaceholders(value);
+                    if (!expected.SequenceEqual(actual, StringComparer.Ordinal))
+                    {
+                        errors.Add(
+                            $"[{locale}] {relFile}: chave \"{key}\" com marcadores divergentes " +
+                            $"(esperado [{string.Join(", ", expected)}], encontrado [{string.Join(", ", actual)}])");
+                    }
+                }
+            }
+        }
+
+        Assert.True(errors.Count == 0, "Marcadores de formatação divergentes:\n  " + string.Join("\n  ", errors));
+    }
+
+    private static string[] EnumerateTranslationFiles(string localeDir) =>
+        Directory.EnumerateFiles(localeDir, "*.json", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(localeDir, path).Replace('\\', '/'))
+            .OrderBy(path => path, StringComparer.Ordinal)
+            .ToArray();
+
+    private static List<(string Key, string Value)> ReadJsonEntries(string filePath)
+    {
+        var entries = new List<(string Key, string Value)>();
+        using FileStream stream = File.OpenRead(filePath);
+        using JsonDocument document = JsonDocument.Parse(stream, JsonOptions);
+        if (document.RootElement.ValueKind != JsonValueKind.Object)
+            return entries;
+
+        foreach (JsonProperty property in document.RootElement.EnumerateObject())
+        {
+            if (property.Value.ValueKind == JsonValueKind.String)
+                entries.Add((property.Name, property.Value.GetString() ?? ""));
+        }
+
+        return entries;
+    }
+
+    private static string[] ExtractPlaceholders(string text) =>
+        PlaceholderRegex.Matches(text)
+            .Select(m => m.Value)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(p => int.Parse(p.AsSpan(1, p.Length - 2), System.Globalization.CultureInfo.InvariantCulture))
+            .ToArray();
 }
