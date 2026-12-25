@@ -40,6 +40,12 @@ internal sealed class CommandLineOverrides
 
 internal static class SetupLogic
 {
+    private const int ErrorInstallUserExit = 1602;
+
+    /// <summary>Fechar a janela sem ter pedido nada é cancelamento, não sucesso.</summary>
+    public static int ResolveExitCode(int exitCode, bool operationStarted) =>
+        exitCode == 0 && !operationStarted ? ErrorInstallUserExit : exitCode;
+
     public static bool? ParseFlag(string value)
     {
         var normalized = value.Trim();

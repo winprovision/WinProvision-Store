@@ -59,6 +59,14 @@ public sealed class SetupLogicTests
         Assert.Equal(expected, SetupLogic.ResolveDesktopShortcut(requested, existing, feature, onDisk, newDefault));
 
     [Theory]
+    [InlineData(0, false, 1602)]
+    [InlineData(0, true, 0)]
+    [InlineData(1603, true, 1603)]
+    [InlineData(1638, false, 1638)]
+    public void FecharSemOperacaoRetornaCancelamento(int exitCode, bool started, int expected) =>
+        Assert.Equal(expected, SetupLogic.ResolveExitCode(exitCode, started));
+
+    [Theory]
     [InlineData(0, 0, 0)]
     [InlineData(100, 0, 20)]
     [InlineData(100, 50, 60)]

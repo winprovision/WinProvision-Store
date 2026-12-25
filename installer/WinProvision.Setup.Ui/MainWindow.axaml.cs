@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 
 namespace WinProvision.Setup.Ui;
@@ -10,6 +11,16 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         Closing += OnWindowClosing;
+        Opened += (_, _) => ShowSystemBackdrop();
+    }
+
+    // O fundo opaco do XAML é o reserva; com Mica ou acrílico disponível ele precisa sair da frente.
+    private void ShowSystemBackdrop()
+    {
+        if (ActualTransparencyLevel != WindowTransparencyLevel.None)
+        {
+            Background = Brushes.Transparent;
+        }
     }
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)

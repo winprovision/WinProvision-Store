@@ -29,6 +29,7 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
     private bool _isNewerVersionInstalled;
     private bool? _detectedDesktopShortcut;
     private bool _canceled;
+    private bool _operationStarted;
     private int _quitSignaled;
     private SetupOperation _activeOperation = SetupOperation.Install;
     private int _cachePercent;
@@ -152,6 +153,8 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
         uiThread.Start();
         uiThread.Join();
 
+        ExitCode = SetupLogic.ResolveExitCode(ExitCode, _operationStarted);
+
         if (uiError is not null)
         {
             _engine.Log(LogLevel.Error, $"Falha ao iniciar a interface do instalador: {uiError}");
@@ -272,13 +275,16 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
         {
             if (args.Status < 0)
             {
-                _viewModel?.ShowError("Não foi possível verificar o estado atual do computador.");
+                _operationStarted = true;
+                ExitCode = args.Status;
+                Fail("Não foi possível verificar o estado atual do computador.");
                 return;
             }
 
             if (_command?.Action == LaunchAction.Layout)
             {
                 _activeOperation = SetupOperation.Install;
+                _operationStarted = true;
                 _viewModel?.ShowApplying(SetupOperation.Install);
                 _engine?.Plan(LaunchAction.Layout);
                 return;
@@ -293,14 +299,8 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
             if (_isNewerVersionInstalled)
             {
                 ExitCode = ErrorProductVersion;
-                if (_command?.Display == Display.Passive)
-                {
-                    CloseWindow();
-                }
-                else
-                {
-                    _viewModel?.ShowError("Uma versão mais nova do WinProvision Store já está instalada neste computador.");
-                }
+                _operationStarted = true;
+                Fail("Uma versão mais nova do WinProvision Store já está instalada neste computador.");
                 return;
             }
 
@@ -370,7 +370,7 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
             if (_hasInteractiveUi)
             {
                 Dispatcher.UIThread.Post(() =>
-                    _viewModel?.ShowError("Não foi possível preparar a instalação. Verifique se você tem permissão de administrador."));
+                    Fail("Não foi possível preparar a instalação. Verifique se você tem permissão de administrador."));
             }
             else
             {
@@ -439,15 +439,17 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
             }
             else if (_canceled)
             {
+                // Sai da tela de progresso antes de fechar: nela a janela recusa o fechamento durante o cancelamento.
+                _viewModel?.ShowError("A operação foi cancelada.");
                 CloseWindow();
             }
             else if (_isNewerVersionInstalled)
             {
-                _viewModel?.ShowError("Uma versão mais nova do WinProvision Store já está instalada neste computador.");
+                Fail("Uma versão mais nova do WinProvision Store já está instalada neste computador.");
             }
             else
             {
-                _viewModel?.ShowError("A operação foi interrompida antes de ser concluída. Nenhuma alteração parcial foi mantida.");
+                Fail("A operação foi interrompida antes de ser concluída. Nenhuma alteração parcial foi mantida.");
             }
         });
 
@@ -463,6 +465,7 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
     private void StartOperation(SetupOperation operation)
     {
         _activeOperation = operation;
+        _operationStarted = true;
         _canceled = false;
         _cachePercent = 0;
         _executePercent = 0;
@@ -625,6 +628,16 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
         };
 
         Dispatcher.UIThread.Post(() => _viewModel.UpdateProgress(combined, phase));
+    }
+
+    // Em /passive ninguém está olhando: a janela fecha e o código de saída leva o erro a quem chamou.
+    private void Fail(string message)
+    {
+        _viewModel?.ShowError(message);
+        if (_command?.Display == Display.Passive)
+        {
+            CloseWindow();
+        }
     }
 
     private void QuitEngine(int exitCode)
