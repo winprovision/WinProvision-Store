@@ -24,6 +24,7 @@ $errors = New-Object 'System.Collections.Generic.List[string]'
 $requiredFiles = @(
     'README.md',
     'LICENSE',
+    'AGENTS.md',
     'CLAUDE.md',
     '.github/CONTRIBUTING.md',
     '.github/CODE_OF_CONDUCT.md',
@@ -236,6 +237,7 @@ foreach ($wfRel in $workflowFiles) {
 # 5. Validação de links locais relativos nos arquivos Markdown da raiz
 $rootMarkdownFiles = @(
     'README.md',
+    'AGENTS.md',
     'CLAUDE.md',
     '.github/CONTRIBUTING.md',
     '.github/SECURITY.md',

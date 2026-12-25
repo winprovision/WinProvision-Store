@@ -34,7 +34,7 @@
 | Documento | Descrição |
 | --- | --- |
 | [README.md](../README.md) | Visão geral do WinProvision Store, instalação, exemplos rápidos e comandos essenciais. |
-| [CLAUDE.md](../CLAUDE.md) | Guia técnico de engenharia, estrutura do repositório e regras de validação. |
+| [AGENTS.md](../AGENTS.md) | Regras de engenharia, estrutura do repositório e validação, para pessoas e agentes de IA. |
 | [CHANGELOG.md](../CHANGELOG.md) | Histórico de versões e novidades da versão `2.0.0`, ainda não publicada. |
 | [PRIVACY.md](../PRIVACY.md) | Política de privacidade (zero telemetria, armazenamento local, DPAPI e serviços sob demanda). |
 | [SECURITY.md](../.github/SECURITY.md) | Política de segurança, relato de vulnerabilidades e proteções do cliente. |

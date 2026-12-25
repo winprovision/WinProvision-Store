@@ -87,7 +87,7 @@ Para consultar a ajuda de qualquer comando, execute `winprovision <comando> --he
 
 Documentos de governança e apoio:
 
-- **[CLAUDE.md](CLAUDE.md)** — Guia técnico de engenharia e regras de validação do repositório.
+- **[AGENTS.md](AGENTS.md)** — Regras de engenharia, estrutura e validação do repositório, para pessoas e agentes de IA.
 - **[CHANGELOG.md](CHANGELOG.md)** — Histórico de alterações por versão.
 - **[PRIVACY.md](PRIVACY.md)** — Política de privacidade e tratamento de dados locais e de rede.
 - **[.github/SECURITY.md](.github/SECURITY.md)** — Política de segurança e relato responsável de vulnerabilidades.

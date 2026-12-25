@@ -2,7 +2,7 @@
 
 Estas regras valem para **qualquer agente de IA** e para **toda** tarefa neste repositório. Se algo impedir você de cumprir uma delas, pare e diga qual e por quê. Nunca a contorne em silêncio.
 
-Responda, documente e escreva commits em **português do Brasil (`pt-BR`)**, de forma direta e curta. Leia também [CLAUDE.md](CLAUDE.md) antes de alterar código.
+Responda, documente e escreva commits em **português do Brasil (`pt-BR`)**, de forma direta e curta.
 
 ---
 
@@ -141,19 +141,22 @@ Versões de pacotes ficam só em `Directory.Packages.props`; propriedades comuns
 - O domínio de provisionamento não referencia provedores de pacotes.
 - A GUI não referencia `src/Providers/*`; a ligação é feita em `Composition`. A CLI nunca referencia a GUI.
 
+- Os submódulos se comunicam por `OperationResult<T>`, `OperationProgress` e `OperationErrorCode`.
+- Utilitários comuns (processos, downloads, registro, locks MSI, elevação, hashing e logs) ficam em `Core` ou `Engine.Base` e são consumidos por interface.
+
 Se a sua mudança "precisa" quebrar uma fronteira, o desenho está errado: coloque o contrato em `Contracts`.
 
 ---
 
 ## 5. Regras de código
 
-- **NativeAOT:** sem reflexão dinâmica. JSON sempre com `JsonSerializerContext` gerado. Não silencie avisos de trim/AOT.
+- **NativeAOT:** sem reflexão dinâmica. JSON sempre com `JsonSerializerContext` gerado. Bibliotecas mantêm `<IsAotCompatible>true</IsAotCompatible>`. Não silencie avisos de trim/AOT.
 - **Elevação:** só por `IElevationService`. Nada de `runas`, `gsudo` ou `sudo` avulsos.
 - **Processos externos:** use `ProcessRunner`, lendo a saída em streaming. Argumentos em lista, nunca concatenados a partir de entrada do usuário.
 - **Desempenho:** sem serviço ou processo residente novo; respeite [docs/desempenho-e-recursos.md](docs/desempenho-e-recursos.md).
 - **Texto na interface:** toda string em `pt-BR` e `en`, sem chave faltando.
 - **Segurança:** sem segredos no código ou em log (`LogSanitizer`); credenciais com DPAPI.
-- **`Tools/`:** trocar um binário exige atualizar `tool.json`, `ToolPins.cs`, a licença e [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Ferramenta copyleft fica isolada e sem modificação.
+- **`Tools/`:** todo binário tem a licença integral, `tool.json` e o SHA-256 fixado em `src/Foundation/WinProvision.Core/Tools/ToolPins.cs`. Trocar um binário exige atualizar os três e [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Ferramenta copyleft fica isolada, sem modificação e invocada só fora do processo.
 - **Código de terceiros:** mantenha cabeçalhos de copyright e registre a atribuição.
 - **Estilo:** siga o do arquivo vizinho. Comentário explica o porquê, não repete o código.
 

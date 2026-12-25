@@ -14,7 +14,7 @@ Relate problemas reproduzíveis e proponha alterações com escopo objetivo. Par
 Antes de alterar código ou documentação, consulte:
 
 - [README.md](../README.md) — visão geral do **WinProvision Store**, recursos principais, instalação e comandos essenciais.
-- [CLAUDE.md](../CLAUDE.md) — guia técnico de engenharia, estrutura do repositório, regras de isolamento modular e validação obrigatória.
+- [AGENTS.md](../AGENTS.md) — regras de engenharia, estrutura do repositório, isolamento modular e validação obrigatória.
 - [docs/README.md](../docs/README.md) — índice geral da documentação técnica por tema (arquitetura, motores, CLI, GUI, provisionamento, Office, plataforma, offline e distribuição).
 
 ## Regras de engenharia
