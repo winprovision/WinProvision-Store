@@ -34,7 +34,7 @@ public static class AppChannel
     public const string Updates = "updates";
 
     public const int MaxRequestBytes = 8192;
-    private static readonly TimeSpan ExchangeTimeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan ExchangeTimeout = TimeSpan.FromSeconds(10);
 
     public static string DefaultPipeName { get; } = $"WinProvision.Store.{System.Diagnostics.Process.GetCurrentProcess().SessionId}";
 
