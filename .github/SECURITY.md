@@ -15,7 +15,7 @@ Se precisar apenas abrir um pedido de contato reservado sem expor detalhes técn
 Inclua no relato privado:
 
 - Versão ou commit afetado (GUI ou CLI).
-- Edição do Windows e arquitetura (`x64` ou `ARM64`).
+- Edição e versão do Windows (`x64`).
 - Pré-condições necessárias, impacto estimado e passos mínimos seguros para reprodução.
 
 Aguarde a análise do mantenedor antes de divulgar detalhes técnicos sensíveis.

@@ -1,6 +1,6 @@
 # Arquitetura
 
-O **WinProvision Store** (versão `2.0.0`, ainda não publicada; licença MIT) é construído sobre **.NET 10** e **C# 14**, com suporte a **Windows 10 (1809 / build 17763) ou superior** e **Windows 11**, nas arquiteturas **x64** e **ARM64** (`win-x64` e `win-arm64`). Todas as camadas são projetadas para compatibilidade com **NativeAOT**, tipagem forte sem reflexão dinâmica em tempo de execução e fronteiras modulares verificadas automaticamente por testes de arquitetura.
+O **WinProvision Store** (versão `2.0.0`, ainda não publicada; licença MIT) é construído sobre **.NET 10** e **C# 14**, com suporte a **Windows 10 (1809 / build 17763) ou superior** e **Windows 11** na arquitetura **x64** (`win-x64`). Todas as camadas são projetadas para compatibilidade com **NativeAOT**, tipagem forte sem reflexão dinâmica em tempo de execução e fronteiras modulares verificadas automaticamente por testes de arquitetura.
 
 ## Princípios de Design
 

@@ -1,6 +1,6 @@
 # Instalação e atualização
 
-O **WinProvision Store** funciona no **Windows 10 (1809 ou superior)** e no **Windows 11**, nas arquiteturas `x64` e `ARM64`.
+O **WinProvision Store** funciona no **Windows 10 (1809 ou superior)** e no **Windows 11** (`x64`).
 
 > **Aviso sobre a versão `2.0.0`:** a versão `2.0.0` ainda **não foi publicada**. Até o lançamento oficial, apenas versões de teste (pré-releases), quando disponíveis, são publicadas na página de [Releases no GitHub](https://github.com/winprovision/WinProvision-Store/releases).
 

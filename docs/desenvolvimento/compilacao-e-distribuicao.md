@@ -6,7 +6,7 @@ Este guia documenta os pré-requisitos, comandos de compilação e teste, audito
 
 ## Pré-requisitos
 
-- **Sistema operacional**: Windows 10 (1809 / build `10.0.17763.0`) ou Windows 11, arquitetura `x64` ou `ARM64`.
+- **Sistema operacional**: Windows 10 (1809 / build `10.0.17763.0`) ou Windows 11 (`x64`).
 - **.NET SDK 10**: fixado em `global.json` na versão `10.0.401` (`rollForward: latestPatch`, sem pré-lançamentos).
 - **Target Framework**: `net10.0-windows10.0.26100.0`, linguagem **C# 14.0**, compilação determinística (`Deterministic=true`).
 - **Ferramentas C++ do Visual Studio**: workload *Desktop development with C++* (necessário para a linkagem nativa do compilador **NativeAOT**).
@@ -86,9 +86,7 @@ Tanto a CLI quanto a interface gráfica são publicadas com `PublishAot=true`, `
 dotnet publish src/Apps/WinProvision.Cli/WinProvision.Cli.csproj -c Release -r win-x64
 ```
 
-O alvo `WinProvisionCopyPublishAssets` exige `-r` explícito (`win-x64` ou `win-arm64`) e copia para o diretório de publicação apenas os manifestos/licenças (`tool.json`, `LICENSE*`, `NOTICE*`), os binários da arquitetura alvo em `Tools/` e os ícones de `Assets/Icons/`.
-
-> No alvo `win-x64` são empacotadas todas as ferramentas de `Tools/`. No alvo `win-arm64`, os binários distribuídos incluem `pinget`, `winget-com` e `winget-interop`.
+O alvo `WinProvisionCopyPublishAssets` exige `-r win-x64` explícito e copia para o diretório de publicação apenas os manifestos/licenças (`tool.json`, `LICENSE*`, `NOTICE*`), os binários `win-x64` de `Tools/` e os ícones de `Assets/Icons/`.
 
 ### Suíte completa: GUI + CLI (`WinProvision.Gui.exe` + `winprovision.exe`)
 
