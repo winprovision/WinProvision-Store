@@ -37,6 +37,18 @@ if ($LASTEXITCODE) { throw 'Falha ao publicar a interface do instalador.' }
 $setupExe = Join-Path $setupUiDir 'WinProvision.Setup.Ui.exe'
 if (-not (Test-Path $setupExe)) { throw 'O publish não gerou WinProvision.Setup.Ui.exe.' }
 
+# Assinatura: a interface antes de entrar no bundle; o bundle é assinado pelo próprio build do WiX.
+$signArgs = @()
+if ($CertificateThumbprint) {
+    $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
+    if (-not $signtool) { throw 'signtool.exe não encontrado (instale o Windows SDK).' }
+    $timestamp = 'http://timestamp.digicert.com'
+    $uiBinaries = Get-ChildItem $setupUiDir -Filter 'WinProvision.Setup.Ui.*' | Where-Object { $_.Extension -in '.exe', '.dll' }
+    & $signtool.FullName sign /sha1 $CertificateThumbprint /d 'WinProvision Store Setup' /fd SHA256 /tr $timestamp /td SHA256 $uiBinaries.FullName
+    if ($LASTEXITCODE) { throw 'Falha ao assinar a interface do instalador.' }
+    $signArgs = '-p:SignOutput=true', "-p:SignToolPath=$($signtool.FullName)", "-p:CertificateThumbprint=$CertificateThumbprint", "-p:TimestampUrl=$timestamp"
+}
+
 # WiX 5 PayloadGroup não aceita <Files> diretamente; gera o manifesto de payloads em artifacts/.
 $payloadsFile = Join-Path $artifacts 'SetupUiPayloads.g.wxs'
 $setupUiRoot = (Resolve-Path $setupUiDir).Path.TrimEnd('\') + '\'
@@ -60,18 +72,11 @@ $payloadLines.Add('  </Fragment>')
 $payloadLines.Add('</Wix>')
 [System.IO.File]::WriteAllLines($payloadsFile, $payloadLines, [System.Text.UTF8Encoding]::new($false))
 
-dotnet build (Join-Path $PSScriptRoot 'WinProvision.Bundle\WinProvision.Bundle.wixproj') -c Release -t:Rebuild -p:ProductVersion=$Version -p:SetupUiDir=$setupUiDir -p:MsiPath=$msiPath -p:SetupUiPayloadsFile=$payloadsFile -o $artifacts
+dotnet build (Join-Path $PSScriptRoot 'WinProvision.Bundle\WinProvision.Bundle.wixproj') -c Release -t:Rebuild -p:ProductVersion=$Version -p:SetupUiDir=$setupUiDir -p:MsiPath=$msiPath -p:SetupUiPayloadsFile=$payloadsFile @signArgs -o $artifacts
 if ($LASTEXITCODE) { throw 'Falha ao gerar o bundle WiX Burn.' }
 
 $bundlePath = Join-Path $artifacts "WinProvision.Store-$Version-x64-Setup.exe"
 if (-not (Test-Path $bundlePath)) { throw "O bundle não foi encontrado em $bundlePath." }
-
-if ($CertificateThumbprint) {
-    $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
-    if (-not $signtool) { throw 'signtool.exe não encontrado (instale o Windows SDK).' }
-    & $signtool.FullName sign /sha1 $CertificateThumbprint /d 'WinProvision Store Setup' /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $bundlePath
-    if ($LASTEXITCODE) { throw 'Falha ao assinar o bundle.' }
-}
 
 $hash = (Get-FileHash $bundlePath -Algorithm SHA256).Hash.ToLowerInvariant()
 Set-Content "$bundlePath.sha256" "$hash  $(Split-Path -Leaf $bundlePath)" -Encoding ascii

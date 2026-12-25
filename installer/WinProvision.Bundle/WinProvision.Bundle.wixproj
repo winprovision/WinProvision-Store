@@ -10,4 +10,17 @@
   <ItemGroup Condition="'$(SetupUiPayloadsFile)' != ''">
     <Compile Include="$(SetupUiPayloadsFile)" />
   </ItemGroup>
+  <!-- Burn assina em duas etapas: o SDK separa o motor (que fica em cache para reparo e desinstalação), chama
+       SignBundleEngine, recoloca o motor e chama SignBundle no arquivo final. Só roda com SignOutput=true. -->
+  <PropertyGroup>
+    <SignCertificate Condition="'$(SignCertificate)' == ''">/sha1 $(CertificateThumbprint)</SignCertificate>
+    <SignCommand>"$(SignToolPath)" sign $(SignCertificate) /d "WinProvision Store Setup" /fd SHA256</SignCommand>
+    <SignCommand Condition="'$(TimestampUrl)' != ''">$(SignCommand) /tr $(TimestampUrl) /td SHA256</SignCommand>
+  </PropertyGroup>
+  <Target Name="SignBundleEngine">
+    <Exec Command="$(SignCommand) &quot;%(SignBundleEngine.FullPath)&quot;" />
+  </Target>
+  <Target Name="SignBundle">
+    <Exec Command="$(SignCommand) &quot;%(SignBundle.FullPath)&quot;" />
+  </Target>
 </Project>
