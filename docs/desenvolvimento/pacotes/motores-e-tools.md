@@ -72,7 +72,7 @@ Para pacotes registrados no *Add/Remove Programs* (ARP) do registro do Windows, 
   - **Steam** — acionamento do cliente e sondagem periódica até a remoção do registro.
   - **`QuietUninstallString`** — aproveita a linha silenciosa oficial registrada pelo próprio aplicativo quando disponível.
 - **Confirmação real pelo registro**: uma desinstalação só é considerada concluída quando a entrada ARP correspondente deixa de existir no registro do Windows.
-- **Limpeza seletiva de sobras (`Platform.Leftovers`)**: captura um instantâneo antes da remoção (pastas de instalação, dados em `AppData`/`ProgramData`, atalhos, serviços e tarefas agendadas), identifica resíduos após a desinstalação e permite removê-los de forma seletiva. Antes de excluir qualquer item, cria backup em `%LOCALAPPDATA%\WinProvision\Backup\Leftovers` e envia arquivos/pastas para a **Lixeira do Windows**.
+- **Limpeza seletiva de sobras (`Platform.Leftovers`)**: captura um instantâneo antes da remoção (pastas de instalação, dados em `AppData`/`ProgramData`, atalhos, serviços e tarefas agendadas), identifica resíduos após a desinstalação e permite removê-los de forma seletiva. Regras de remoção em [Limpeza de sobras](../plataforma/icones-e-interface.md#limpeza-de-sobras-platformleftovers).
 
 ## Pasta `Tools/`
 

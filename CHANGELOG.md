@@ -34,6 +34,7 @@ Primeira versão estável do **WinProvision Store** para Windows 10 (1809+) e Wi
 
 ### Corrigido
 
+- **Remoção de sobras:** programas registrados com a versão no nome agora têm as sobras detectadas, itens presos são tentados de novo, serviços são parados antes de apagar, itens já removidos não geram erro e a falha mostra a causa, o arquivo preso e o programa que o usa.
 - **Instalação do Chocolatey e do PowerShell 7:** sem privilégios de administrador, o reparo agora pede a confirmação do UAC em vez de falhar; e o estado dos gerenciadores PowerShell informa o que falta em vez de um código interno.
 - **Fechamento inesperado como administrador:** o aplicativo mantém os objetos da API COM do WinGet vivos até o fim de cada chamada; antes, a coleta de memória podia liberá-los durante a consulta e derrubar o processo.
 - **Provisionamento após formatação:** o `autounattend.xml` e a ISO embutem o perfil em vez de apontar para pastas da máquina de origem; exportar o XML não afeta a preparação do pendrive; e há aviso quando falta o instalador do WinProvision na mídia.
