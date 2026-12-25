@@ -1,0 +1,22 @@
+{
+  "Maintenance tasks": "Maintenance tasks",
+  "Repeat": "Repeat",
+  "Check every": "Check every",
+  "Days": "Days",
+  "Start time": "Start time",
+  "Run this task now": "Run this task now",
+  "Automatic update restrictions": "Automatic update restrictions",
+  "If the scheduled time is missed": "If the scheduled time is missed",
+  "Manage the list": "Manage the list",
+  "Tasks use the Windows Task Scheduler and run even with the WinProvision Store closed.": "Tasks use the Windows Task Scheduler and run even with the WinProvision Store closed.",
+  "Do not install automatic updates on a metered connection": "Do not install automatic updates on a metered connection",
+  "Do not install automatic updates when the device is on battery": "Do not install automatic updates when the device is on battery",
+  "Do not install automatic updates with battery saver on": "Do not install automatic updates with battery saver on",
+  "Close WinProvision Store when automatic updates finish": "Close WinProvision Store when automatic updates finish",
+  "By default; only with the window minimized.": "By default; only with the window minimized.",
+  "Close WinProvision Store when there is nothing to install": "Close WinProvision Store when there is nothing to install",
+  "Close even with the WinProvision Store window open": "Close even with the WinProvision Store window open",
+  "Applies to both options above.": "Applies to both options above.",
+  "Minimum update age; installer change warnings etc.": "Minimum update age; installer change warnings etc.",
+  "Backup destination; backup file name and cloud backup account.": "Backup destination; backup file name and cloud backup account."
+}

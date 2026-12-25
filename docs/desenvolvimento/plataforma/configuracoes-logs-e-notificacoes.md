@@ -28,7 +28,16 @@ Persistência e expansão de variáveis de ambiente para opções granulares de 
 
 ## Localização (`Platform.Localization`)
 
-Carregamento dos arquivos JSON de tradução (`src/Languages/pt-BR/` e `src/Languages/en/`, copiados para `Languages/` ao lado dos executáveis) e formatação regional (`LanguageEngine`, `Localizer`).
+Carregamento recursivo dos arquivos JSON de tradução em `src/Languages/<idioma>/` (`en/` e `pt-BR/`, copiados com suas subpastas para `Languages/` ao lado dos executáveis) e formatação regional (`LanguageEngine`, `Localizer`).
+
+Cada idioma segue a mesma árvore de arquivos:
+- `Common.json`: chaves usadas em mais de uma área ou em camadas fora da GUI (`Platform`, `Providers`, `Foundation`).
+- `Shared.json` e `Shell.json`: chaves exclusivas de `WinProvision.Gui/Shared` e `WinProvision.Gui/Shell` (ou raiz da GUI).
+- `Features/*.json`, `Features/Extensions/*.json` e `Features/Settings/*.json`: chaves exclusivas de cada tela ou página de configurações (sem o sufixo `Page`).
+- `Modules/AgentSkills.json` e `Modules/Provisioning.json`: chaves exclusivas de `src/Extensions/Extensions.AgentSkills` e `src/Extensions/Provisioning`.
+- `Unmapped.json`: chaves preservadas sem uso literal exato encontrado no código.
+
+Ao acrescentar uma chave nova, coloque-a no mesmo caminho relativo em todos os idiomas: no arquivo da área que a utiliza ou em `Common.json` quando compartilhada entre áreas.
 
 ## Referências
 

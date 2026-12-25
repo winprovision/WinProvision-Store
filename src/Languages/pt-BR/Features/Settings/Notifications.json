@@ -1,0 +1,9 @@
+{
+  "Notification types": "Tipos de notificação",
+  "Enable WinProvision Store notifications": "Ativar notificações do WinProvision Store",
+  "Show a notification when an operation fails": "Exibir uma notificação quando uma operação falhar",
+  "Show a notification when updates are available": "Mostrar uma notificação quando houver atualizações disponíveis",
+  "Show a notification when operations finish successfully": "Mostrar uma notificação quando as operações terminarem com sucesso",
+  "Show a silent notification when operations start": "Mostrar uma notificação silenciosa quando operações começarem",
+  "Alerts appear only with the window minimized; they do not repeat; they stay silent in full screen or presentation. To silence a specific manager; use the Managers page.": "Os avisos aparecem apenas com a janela minimizada, não se repetem e ficam em silêncio em tela cheia ou apresentação. Para silenciar um gerenciador específico, use a página Gerenciadores."
+}

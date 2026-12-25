@@ -119,7 +119,7 @@ A primeira versão publicada será a `2.0.0` estável, sem pré-release antes (s
 | `src/Platform/` | Serviços independentes: configurações, logs, idiomas, agendador, auto-update, GitHub, nuvem, ícones, notificações etc. |
 | `src/Extensions/` | Provisionamento, LAN, pacotes offline, Windows Update, drivers, repositórios Git, Agent Skills |
 | `src/Apps/` | `WinProvision.Cli` (`winprovision.exe`), `WinProvision.Gui` (interface), `WinProvision.Composition` (liga provedores e serviços à interface) |
-| `src/Languages/` | `pt-BR/` e `en/` (`strings.json`, `unattend.json`) |
+| `src/Languages/` | `pt-BR/` e `en/` organizados por área (`Common.json`, `Shared.json`, `Shell.json`, `Unmapped.json`, `Features/`, `Modules/`) |
 | `src/Vendor/` | Código de terceiros; preserve os avisos de licença |
 | `tests/` | 10 suítes: arquitetura, núcleo, motores, provedores, plataforma, CLI, GUI, perfil, unattend e instalador |
 | `Tools/` | Binários externos, cada um com licença e `tool.json` com SHA-256 |

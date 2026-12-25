@@ -1,0 +1,14 @@
+{
+  "All sources": "All sources",
+  "{0} was not found.": "{0} was not found.",
+  "{0} was not found in {1}.": "{0} was not found in {1}.",
+  "Search for packages to get started": "Search for packages to get started",
+  "Results from all providers appear here": "Results from all providers appear here",
+  "Searching providers": "Searching providers",
+  "No packages found for this search": "No packages found for this search",
+  "Manual installation": "Manual installation",
+  "Search to list the sources": "Search to list the sources",
+  "{0} is disabled or unavailable. Enable it in Managers to open this package.": "{0} is disabled or unavailable. Enable it in Managers to open this package.",
+  "No silent installation": "No silent installation",
+  "{0} has no known silent installation. Its installer window will open.": "{0} has no known silent installation. Its installer window will open."
+}

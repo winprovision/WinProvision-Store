@@ -1,0 +1,22 @@
+{
+  "Maintenance tasks": "Tarefas de manutenção",
+  "Repeat": "Repetição",
+  "Check every": "Verificar a cada",
+  "Days": "Dias",
+  "Start time": "Horário de início",
+  "Run this task now": "Executar esta tarefa agora",
+  "Automatic update restrictions": "Restrições das atualizações automáticas",
+  "If the scheduled time is missed": "Se o horário agendado for perdido",
+  "Manage the list": "Gerenciar a lista",
+  "Tasks use the Windows Task Scheduler and run even with the WinProvision Store closed.": "As tarefas usam o Agendador de Tarefas do Windows e rodam mesmo com o WinProvision Store fechado.",
+  "Do not install automatic updates on a metered connection": "Não instalar atualizações automaticamente em conexão limitada",
+  "Do not install automatic updates when the device is on battery": "Não instalar atualizações automaticamente quando o dispositivo estiver na bateria",
+  "Do not install automatic updates with battery saver on": "Não instalar atualizações automaticamente com a economia de bateria ligada",
+  "Close WinProvision Store when automatic updates finish": "Fechar o WinProvision Store quando as atualizações automáticas terminarem",
+  "By default; only with the window minimized.": "Por padrão, só com a janela minimizada.",
+  "Close WinProvision Store when there is nothing to install": "Fechar o WinProvision Store quando não houver nada a instalar",
+  "Close even with the WinProvision Store window open": "Fechar mesmo com a janela do WinProvision Store aberta",
+  "Applies to both options above.": "Vale para as duas opções acima.",
+  "Minimum update age; installer change warnings etc.": "Idade mínima das atualizações, avisos de mudança de instalador etc.",
+  "Backup destination; backup file name and cloud backup account.": "Destino do backup, nome do arquivo e conta do backup na nuvem."
+}

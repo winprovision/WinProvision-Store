@@ -1,0 +1,23 @@
+{
+  "All updates": "All updates",
+  "Update not installed": "Update not installed",
+  "Update installed — restart": "Update installed — restart",
+  "Installed update": "Installed update",
+  "Update no longer offered": "Update no longer offered",
+  "Search updates": "Search updates",
+  "Cumulative": "Cumulative",
+  "None pending": "None pending",
+  "1 pending": "1 pending",
+  "Critical": "Critical",
+  "Important": "Important",
+  "Moderate": "Moderate",
+  "Low": "Low",
+  "requires restart": "requires restart",
+  "Click Check updates to query Windows Update.": "Click Check updates to query Windows Update.",
+  "today, {0:HH:mm}": "today, {0:HH:mm}",
+  "{0} pending": "{0} pending",
+  "Installing {0} update(s). Do not turn off the computer.": "Installing {0} update(s). Do not turn off the computer.",
+  "{0} of {1} update(s) installed.": "{0} of {1} update(s) installed.",
+  "Install selected items": "Install selected items",
+  "Install selected items ({0})": "Install selected items ({0})"
+}

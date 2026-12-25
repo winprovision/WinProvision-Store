@@ -1,0 +1,15 @@
+{
+  "Experimental settings": "Experimental settings",
+  "Show the version number in the title bar": "Show the version number in the title bar",
+  "Let other programs query the open app": "Let other programs query the open app",
+  "Disable the 1-minute limit for package operations": "Disable the 1-minute limit for package operations",
+  "Applies to searches; installed packages and updates; each manager waits with no deadline.": "Applies to searches; installed packages and updates; each manager waits with no deadline.",
+  "Custom address for the icon database and screenshots": "Custom address for the icon database and screenshots",
+  "Leave empty for the default (https://...)": "Leave empty for the default (https://...)",
+  "Optimize background CPU usage": "Optimize background CPU usage",
+  "With the window minimized and nothing running; the app runs in efficiency mode (EcoQoS).": "With the window minimized and nothing running; the app runs in efficiency mode (EcoQoS).",
+  "Check integrity at startup": "Check integrity at startup",
+  "Checks the Tools folder tools (SHA-256 hash) when the app opens.": "Checks the Tools folder tools (SHA-256 hash) when the app opens.",
+  "When installing a bundle in batch; also install packages already installed": "When installing a bundle in batch; also install packages already installed",
+  "Lets other programs of your user; such as winprovision app status; read the app state and updates while it is open.": "Lets other programs of your user; such as winprovision app status; read the app state and updates while it is open."
+}

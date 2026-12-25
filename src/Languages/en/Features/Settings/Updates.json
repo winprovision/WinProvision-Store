@@ -1,0 +1,13 @@
+{
+  "Package update": "Package update",
+  "Install package updates automatically": "Install package updates automatically",
+  "Automatically update only marked packages": "Automatically update only marked packages",
+  "Mark each package in its install options.": "Mark each package in its install options.",
+  "Interval (hours)": "Interval (hours)",
+  "From 1 to 720": "From 1 to 720",
+  "Packages ignored in updates": "Packages ignored in updates",
+  "Minimum update age": "Minimum update age",
+  "Only shows updates released at least this long ago. Packages without a release date are not filtered.": "Only shows updates released at least this long ago. Packages without a release date are not filtered.",
+  "Warn when the installer address changes (WinGet only)": "Warn when the installer address changes (WinGet only)",
+  "Compares the installer host of the installed version with the new one. Marked updates are not installed on their own.": "Compares the installer host of the installed version with the new one. Marked updates are not installed on their own."
+}

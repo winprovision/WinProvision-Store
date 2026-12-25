@@ -1,0 +1,20 @@
+{
+  "Everything is up to date": "Everything is up to date",
+  "Uninstall selected packages": "Uninstall selected packages",
+  "Update selection": "Update selection",
+  "Update options": "Update options",
+  "Uninstall package": "Uninstall package",
+  "Skip this version": "Skip this version",
+  "Pause updates for": "Pause updates for",
+  "Manual update": "Manual update",
+  "Uninstall packages": "Uninstall packages",
+  "Yay! No updates were found.": "Yay! No updates were found.",
+  "2 weeks": "2 weeks",
+  "4 weeks": "4 weeks",
+  "3 months": "3 months",
+  "6 months": "6 months",
+  "1 year": "1 year",
+  "Uninstall the package and then update": "Uninstall the package and then update",
+  "Uninstall {0}?": "Uninstall {0}?",
+  "Uninstall {0} packages?": "Uninstall {0} packages?"
+}

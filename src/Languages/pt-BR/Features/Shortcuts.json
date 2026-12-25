@@ -1,0 +1,15 @@
+{
+  "Reset list": "Redefinir lista",
+  "Add rule": "Adicionar regra",
+  "Automatically delete new desktop shortcuts, without asking": "Excluir automaticamente os novos atalhos da área de trabalho, sem perguntar",
+  "Show all Start menu shortcuts": "Mostrar todos os atalhos do menu Iniciar",
+  "No desktop shortcut.": "Nenhum atalho na área de trabalho.",
+  "No Start menu shortcut has been handled yet. They appear here after an installation creates them.": "Nenhum atalho do menu Iniciar foi tratado ainda. Eles aparecem aqui depois que uma instalação os cria.",
+  "Folder in Programs": "Pasta em Programas",
+  "Manage Start menu shortcuts": "Gerenciar atalhos do menu Iniciar",
+  "Checked shortcuts are deleted now and whenever an installation or update creates them again. Unchecked ones are kept.": "Atalhos marcados são excluídos agora e sempre que uma instalação ou atualização os criar de novo. Os desmarcados são mantidos.",
+  "Folder per package: the shortcuts this package's installation creates go to that Start menu subfolder (and are removed together on uninstall).": "Pasta por pacote: os atalhos que a instalação deste pacote criar vão para essa subpasta do menu Iniciar (e são removidos junto na desinstalação).",
+  "Open location": "Abrir local",
+  "Could not delete:": "Não foi possível excluir:",
+  "provider{0}package id (e.g.: winget{0}Mozilla.Firefox)": "provedor{0}id do pacote (ex.: winget{0}Mozilla.Firefox)"
+}

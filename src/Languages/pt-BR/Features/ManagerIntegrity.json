@@ -1,0 +1,17 @@
+{
+  "Not checked yet": "Ainda não verificado",
+  "No package manager needs attention.": "Nenhum gerenciador de pacotes precisa de atenção.",
+  "{0} package manager(s) need attention.": "{0} gerenciador(es) de pacotes precisam de atenção.",
+  "Last success: {0}": "Último sucesso: {0}",
+  "Last success: never": "Último sucesso: nunca",
+  "Last failure: {0}": "Última falha: {0}",
+  "Average duration: {0} s": "Duração média: {0} s",
+  "Healthy": "Em bom estado",
+  "Failing": "Apresentando falhas",
+  "Malfunctioning": "Com mau funcionamento",
+  "Its last listings completed normally.": "As últimas listagens foram concluídas normalmente.",
+  "{0} failed {1} time(s) in a row: {2}": "{0} falhou {1} vez(es) consecutiva(s): {2}",
+  "No listing has run since this record started.": "Nenhuma listagem foi executada desde o início deste registro.",
+  "{0} listed no installed packages, which usually means it is not working properly.": "{0} não listou nenhum pacote instalado, o que costuma indicar que não está funcionando direito.",
+  "{0} is enabled but could not be found on this computer.": "{0} está ativado, mas não foi encontrado neste computador."
+}
