@@ -455,6 +455,21 @@ public sealed class CliRunnerTests
         Assert.Contains("  OK Git.Git", harness.Output.ToString());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // o texto do envelope JSON não muda
+    public async Task UpdatesDoesNotSayNoUpdatesWhenTheQueryFails(bool json)
+    {
+        var harness = Build(new FakeProvider("winget", []) { FailUpgradesQuery = true });
+
+        string[] args = json ? ["updates", "--json"] : ["updates"];
+        var code = await harness.Runner.RunAsync(args);
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.Equal(json, harness.Output.ToString().Contains("Nenhuma atualiza", StringComparison.Ordinal));
+        Assert.Equal(!json, harness.Error.ToString().Contains("incompleta", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task UpgradeAllAbortsCleanlyWhenCancelledMidway()
     {

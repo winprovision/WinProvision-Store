@@ -191,7 +191,17 @@ internal sealed class PackageCommands(CliContext context)
                 ? $"Nenhuma atualização disponível ({suppressedCount} suprimida(s) após repetições sem avanço de versão; use --include-suppressed para exibir)."
                 : "Nenhuma atualização disponível."
             : null;
-        return context.Emit(cli, "updates", ExitCodes.Success, StatusFor(ExitCodes.Success), message, items, FailuresOf(result));
+        var failures = FailuresOf(result);
+        // Só a saída humana muda: o texto do envelope JSON é estável para automação.
+        if (failures.Count > 0 && !cli.Has("json"))
+        {
+            context.Writer.Warning("A verificação de atualizações ficou incompleta; não foi possível consultar todos os gerenciadores.");
+            message = suppressedCount > 0 && !includeSuppressed
+                ? $"{CliMessages.Count(suppressedCount, "atualização retida", "atualizações retidas")} por repetir sem avanço de versão; use --include-suppressed para exibir."
+                : null;
+        }
+
+        return context.Emit(cli, "updates", ExitCodes.Success, StatusFor(ExitCodes.Success), message, items, failures);
     }
 
     public async Task<int> InstallAsync(CliArguments cli, CancellationToken ct)
