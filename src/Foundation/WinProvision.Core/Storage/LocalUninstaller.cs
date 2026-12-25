@@ -108,7 +108,19 @@ public sealed class LocalUninstaller
         var lockAttempts = 0;
         for (;;)
         {
-            var run = await _runProcess(executable, arguments, Forward, DefaultProcessTimeout, cancellationToken).ConfigureAwait(false);
+            if (cancellationToken.IsCancellationRequested)
+                return OperationResult.CancelledResult($"Desinstalação de '{packageId}' cancelada antes de começar.");
+
+            OperationResult<ProcessRunResult> run;
+            try
+            {
+                run = await _runProcess(executable, arguments, Forward, DefaultProcessTimeout, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException ex) when (cancellationToken.IsCancellationRequested)
+            {
+                return CancelledState(packageId, _isRegistered(packageId), mayBeRunning: ex is ProcessStillRunningException);
+            }
+
             if (run.Value is null)
             {
                 return run.Status == OperationStatus.Cancelled
@@ -153,12 +165,25 @@ public sealed class LocalUninstaller
             }
             catch (OperationCanceledException)
             {
-                return OperationResult.CancelledResult($"Desinstalação de '{packageId}' cancelada.");
+                // O desinstalador já se copiou e segue sozinho: cancelar só encerra a espera.
+                return CancelledState(packageId, _isRegistered(packageId), mayBeRunning: true);
             }
         }
 
         return success;
     }
+
+    /// <summary>O que o cancelamento deixou, conferido no registro: cancelar não desfaz o que já foi removido.</summary>
+    private static OperationResult CancelledState(string packageId, bool registered, bool mayBeRunning) => (registered, mayBeRunning) switch
+    {
+        (false, false) => OperationResult.Ok($"'{packageId}' já tinha sido removido quando o cancelamento chegou."),
+        (false, true) => OperationResult.CancelledResult(
+            $"Cancelado, mas '{packageId}' já saiu do Windows e o desinstalador pode ainda estar terminando."),
+        (true, true) => OperationResult.CancelledResult(
+            $"Cancelado, mas o desinstalador de '{packageId}' pode continuar em execução. Confira a lista de instalados antes de repetir."),
+        _ => OperationResult.CancelledResult(
+            $"Desinstalador encerrado. '{packageId}' continua registrado no Windows e pode estar incompleto; desinstale de novo para concluir."),
+    };
 
     private async Task<OperationResult> UninstallSteamAsync(
         LocalUninstallPlan plan,
@@ -187,7 +212,7 @@ public sealed class LocalUninstaller
         while (true)
         {
             if (cancellationToken.IsCancellationRequested)
-                return OperationResult.CancelledResult($"Desinstalação de '{packageId}' cancelada.");
+                return CancelledState(packageId, registered: true, mayBeRunning: true);
 
             if (elapsed >= _steamTimeout)
                 return OperationResult.Fail(OperationErrorCode.Timeout, $"Tempo esgotado aguardando a Steam concluir a remoção de '{packageId}'.");
@@ -198,7 +223,7 @@ public sealed class LocalUninstaller
             }
             catch (OperationCanceledException)
             {
-                return OperationResult.CancelledResult($"Desinstalação de '{packageId}' cancelada.");
+                return CancelledState(packageId, _isSteamRegistered(plan.SteamAppId), mayBeRunning: true);
             }
 
             elapsed += _steamPollInterval;
