@@ -119,6 +119,12 @@ internal sealed class CliContext(
         return progress;
     }
 
+    public async Task<T> RunActivityAsync<T>(CliArguments cli, string message, Func<Task<T>> action)
+    {
+        using var _ = StartActivity(cli, message);
+        return await action();
+    }
+
     public void StopProgress() => Interlocked.Exchange(ref stopActiveProgress, null)?.Invoke();
 
     public static CliItem PackageItem(PackageIdentity identity, string name, string version, string? available) =>

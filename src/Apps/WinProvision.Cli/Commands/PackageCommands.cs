@@ -440,20 +440,20 @@ internal sealed class PackageCommands(CliContext context)
         }
 
         var items = new List<CliItem>();
-        var message = $"uninstall concluído: {id} ({providerId}).";
+        var suffix = string.Empty;
         var code = ExitCodes.From(result);
         if (snapshot is null)
         {
-            message += " Não foi possível identificar as sobras deste pacote.";
+            suffix = "Não foi possível identificar as sobras deste pacote.";
         }
         else if (result.Status == OperationStatus.NeedsReboot)
         {
             // Antes do reinício o Windows ainda vai apagar arquivos: a lista estaria errada.
-            message += " As sobras só podem ser verificadas depois de reiniciar o Windows.";
+            suffix = "As sobras só podem ser verificadas depois de reiniciar o Windows.";
             if (pending is not null)
             {
                 services.Leftovers!.Pending.Save(key, snapshot, uninstalled: true, afterReboot: true);
-                message += " O aplicativo oferece a limpeza quando for aberto.";
+                suffix += " O aplicativo oferece a limpeza quando for aberto.";
             }
         }
         else
@@ -475,16 +475,22 @@ internal sealed class PackageCommands(CliContext context)
                     removal?.Error ?? item.Reason));
             }
 
-            message += leftovers.Count == 0 ? " Nenhuma sobra encontrada." : $" Sobras: {leftovers.Count}.";
+            suffix = leftovers.Count == 0 ? "Nenhuma sobra encontrada." : $"Sobras: {leftovers.Count}.";
             if (removals.Count(removal => !removal.Removed) is > 0 and var failed)
             {
-                message += $" Não removidas: {failed}.";
+                suffix += $" Não removidas: {failed}.";
                 code = ExitCodes.Combine(code, ExitCodes.Failure);
             }
         }
 
-        context.Emit(cli, "uninstall", code, StatusFor(code), message, items);
-        return json ? code : Finish(result, "desinstalado", "desinstalados", code);
+        if (json)
+            return context.Emit(cli, "uninstall", code, StatusFor(code), $"uninstall concluído: {id} ({providerId}). {suffix}", items);
+
+        if (items.Count > 0)
+            context.Emit(cli, "uninstall", code, StatusFor(code), null, items);
+
+        context.Writer.Summary($"{CliMessages.OperationSummary(1, 0, "desinstalado", "desinstalados")} {suffix}");
+        return code;
     }
 
     // O nome e a versão vêm da lista de instalados, antes de desinstalar.

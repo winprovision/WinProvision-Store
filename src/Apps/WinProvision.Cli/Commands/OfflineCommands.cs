@@ -39,13 +39,14 @@ internal sealed class OfflineCommands(CliContext context)
         if (resolved.Value is not IPackageFileInstaller installer)
             return Refuse(cli, ExitCodes.Failure, ProviderIds.InstallerPackages, OperationErrorCode.ProviderUnavailable, resolved.Message ?? "Installer packages indisponível.");
 
-        context.Stderr.WriteLine("Conferindo o pacote...");
-        var opened = await OfflinePackageReader.OpenAsync(zipPath, ct);
+        var opened = await context.RunActivityAsync(cli, "Conferindo pacote offline",
+            () => OfflinePackageReader.OpenAsync(zipPath, ct));
         if (opened.Value is null)
             return Refuse(cli, ExitCodes.Failure, zipPath, opened.ErrorCode, opened.Message!);
 
         using var package = opened.Value;
-        var planned = await OfflinePackageInstallation.PlanAsync(package, installer.InspectFileAsync, ct);
+        var planned = await context.RunActivityAsync(cli, "Planejando instalação offline",
+            () => OfflinePackageInstallation.PlanAsync(package, installer.InspectFileAsync, ct));
         if (planned.Value is not { } steps)
             return Refuse(cli, ExitCodes.Failure, zipPath, planned.ErrorCode, planned.Message!);
 
@@ -103,8 +104,9 @@ internal sealed class OfflineCommands(CliContext context)
             steps = OfflinePackageInstallation.ForPhase(steps, firstLogon: true);
         }
 
-        var outcomes = await OfflinePackageInstallation.RunAsync(steps, (step, token) => context.Services.Packages.InstallFileAsync(
-            new PackageIdentity(ProviderIds.InstallerPackages, step.File.Id, "offline"), step.Path, allowUnsigned, token), ct);
+        var outcomes = await context.RunActivityAsync(cli, "Instalando pacote offline",
+            () => OfflinePackageInstallation.RunAsync(steps, (step, token) => context.Services.Packages.InstallFileAsync(
+                new PackageIdentity(ProviderIds.InstallerPackages, step.File.Id, "offline"), step.Path, allowUnsigned, token), ct));
 
         var items = new List<CliItem>();
         var failures = new List<CliFailure>();

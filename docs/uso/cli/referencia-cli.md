@@ -105,7 +105,7 @@ winprovision uninstall <id> [--source <src>] [--scope user|machine] [--silent]
 
 **Regras e opções relevantes:**
 
-- `--limit <n>` aceita inteiros entre `1` e `1000`.
+- `--limit <n>` aceita inteiros entre `1` e `1000` e vale **por gerenciador** (padrão: `25` por gerenciador consultado).
 - `--silent` e `--interactive` são mutuamente exclusivos.
 - Em `updates`, `--include-suppressed` exibe também atualizações ignoradas, pausadas ou filtradas pelas políticas de idade mínima.
 - Em `upgrade`, informe exatamente `<id>` **ou** `--all` (não ambos).

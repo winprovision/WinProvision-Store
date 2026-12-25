@@ -78,6 +78,15 @@ public static class CliConsoleRenderer
     public static string HumanStatus(string? status) => status switch
     {
         null => string.Empty,
+        "missing" => "ausente",
+        "ready" => "pronto",
+        "empty" => "vazio",
+        "signature-invalid" => "assinatura inválida",
+        "corrupt" => "corrompido",
+        "unavailable" => "indisponível",
+        "fail" => "falha",
+        "warn" => "aviso",
+        "disabled" => "desativado",
         "needs_reboot" => "reiniciar",
         "requires_elevation" => "administrador",
         "cancelled" => "cancelado",

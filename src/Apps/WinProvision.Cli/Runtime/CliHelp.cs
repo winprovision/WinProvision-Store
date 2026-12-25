@@ -100,14 +100,22 @@ public static class CliHelp
 
         Pacotes:
           winprovision search <consulta> [--source winget|msstore|choco|winps|pwsh|installer|all] [--exact] [--limit <n>] [--json]
+                       --limit <n> vale por gerenciador (padrão: 25, máximo: 1000).
+                       Ex.: winprovision search git --source winget --limit 10
           winprovision show <id> [--source <src>] [--versions] [--json]
+                       Ex.: winprovision show Git.Git --versions
           winprovision list [--source <src>] [--query <filtro>] [--json]          (alias: installed)
+                       Ex.: winprovision list --source winget --query git
           winprovision updates [--source <src>] [--include-suppressed] [--json]
+                       Ex.: winprovision updates --source winget
           winprovision install <id> [--source <src>] [--version <v>] [--scope user|machine]
                        [--silent|--interactive] [--override <args>] [--force] [--json]
+                       Ex.: winprovision install Git.Git --scope machine
           winprovision upgrade [<id>|--all] [--source <src>] [--include-unknown] [--silent] [--json]   (alias: update)
+                       Ex.: winprovision upgrade --all
           winprovision uninstall <id> [--source <src>] [--scope user|machine] [--silent]
                                   [--leftovers list|remove] [--json]
+                       Ex.: winprovision uninstall Git.Git --leftovers list
 
         Fontes e bundles:
           winprovision source list [--provider winget|choco|winps|pwsh|installer] [--json]
@@ -181,10 +189,13 @@ public static class CliHelp
 
         Diagnóstico e motores:
           winprovision doctor [--json]
+                       Ex.: winprovision doctor
           winprovision health [--check] [--json]
+                       Ex.: winprovision health --check
           winprovision app status|updates|show [--json]        (aplicativo aberto; exige a API em segundo plano ligada)
           winprovision logs list [--json]
           winprovision logs tail [--source app|interactive|setup-complete|first-logon|scheduler|winget|msstore|chocolatey|winps|pwsh|installer|download] [--level debug|info|warning|error] [--lines <n>] [--json]
+                       Ex.: winprovision logs tail --level error --lines 50
           winprovision logs clear [--source <log>]
           winprovision logs export <caminho.zip> [--json]
           winprovision bootstrap [all|winget|msstore|choco|winps|pwsh|tools] [--force]

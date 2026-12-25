@@ -118,10 +118,15 @@ public sealed class OutputTests
 
         CliConsoleRenderer.Write(output, new StringWriter(), envelope);
 
-        Assert.Equal("Diagnóstico do ambiente\n\nadmin       ok     sim\ncatalog-v3  ready  válido\n", output.ToString().ReplaceLineEndings("\n"));
+        Assert.Equal("Diagnóstico do ambiente\n\nadmin       ok      sim\ncatalog-v3  pronto  válido\n", output.ToString().ReplaceLineEndings("\n"));
     }
 
     [Theory]
+    [InlineData("missing", "ausente")]
+    [InlineData("ready", "pronto")]
+    [InlineData("empty", "vazio")]
+    [InlineData("signature-invalid", "assinatura inválida")]
+    [InlineData("fail", "falha")]
     [InlineData("needs_reboot", "reiniciar")]
     [InlineData("requires_elevation", "administrador")]
     [InlineData("partial", "parcial")]

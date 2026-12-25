@@ -225,7 +225,8 @@ public sealed class CliRunnerTests
         var code = await harness.Runner.RunAsync(["doctor"]);
 
         Assert.Equal(ExitCodes.Failure, code);
-        Assert.Contains("missing", harness.Output.ToString());
+        Assert.Contains("ausente", harness.Output.ToString());
+        Assert.Contains("Diagnosticando ambiente", harness.Error.ToString());
     }
 
     [Fact]
@@ -553,6 +554,46 @@ public sealed class CliRunnerTests
         Assert.DoesNotContain("\r", afterResult);
         Assert.DoesNotContain("\x1b[2K", afterResult);
         Assert.DoesNotContain("\x1b[?25", afterResult);
+    }
+
+    [Fact]
+    public async Task UninstallWithLeftoversHumanOutputUsesSingleNaturalSummary()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"wp-leftover-human-{Guid.NewGuid():N}.json");
+        try
+        {
+            var leftovers = new FakeLeftovers(new PendingLeftoverStore(path, () => DateTimeOffset.UnixEpoch), fails: false);
+            var provider = new FakeProvider("winget", [])
+            {
+                Installed = [new InstalledPackage(new PackageIdentity("winget", "Git.Git"), "Git", "2.45.0")],
+            };
+            var harness = Build(null, leftovers, provider);
+
+            var code = await harness.Runner.RunAsync(["uninstall", "Git.Git", "--leftovers", "list"]);
+
+            Assert.Equal(ExitCodes.Success, code);
+            var output = harness.Output.ToString();
+            Assert.DoesNotContain("uninstall concluído:", output);
+            Assert.Contains("1 desinstalado. Sobras: 1.", output);
+            Assert.Single(output.ReplaceLineEndings("\n").Split('\n'), line => line.Contains("1 desinstalado"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task SearchHelpIncludesExamplesAndPerManagerLimitExplanation()
+    {
+        var harness = Build(new FakeProvider("winget", []));
+
+        var code = await harness.Runner.RunAsync(["search", "--help"]);
+
+        Assert.Equal(ExitCodes.Success, code);
+        var output = harness.Output.ToString();
+        Assert.Contains("Ex.:", output);
+        Assert.Contains("por gerenciador", output);
     }
 
     [Fact]

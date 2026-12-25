@@ -33,10 +33,11 @@ internal sealed class BackupCommands(CliContext context)
         switch (cli.Subcommand)
         {
             case "local push":
-                return EmitBackup(cli, command, "local", await backup.LocalBackupAsync(ct));
+                return EmitBackup(cli, command, "local",
+                    await context.RunActivityAsync(cli, "Criando backup local", () => backup.LocalBackupAsync(ct)));
             case "local list":
             {
-                var listed = await backup.ListLocalBackupsAsync(ct);
+                var listed = await context.RunActivityAsync(cli, "Listando backups locais", () => backup.ListLocalBackupsAsync(ct));
                 if (!listed.IsSuccess || listed.Value is null)
                     return EmitBackup(cli, command, "local", listed);
 
@@ -82,7 +83,7 @@ internal sealed class BackupCommands(CliContext context)
             }
             case "gist list":
             {
-                var listed = await gists.ListSlotsAsync(ct);
+                var listed = await context.RunActivityAsync(cli, "Listando backups em Gist", () => gists.ListSlotsAsync(ct));
                 if (!listed.IsSuccess || listed.Value is null)
                     return EmitBackup(cli, command, "Gist", listed);
 
@@ -93,11 +94,13 @@ internal sealed class BackupCommands(CliContext context)
             }
             case "gist push":
                 return EmitBackup(cli, command, "Gist",
-                    slot > 0 ? await gists.UpdateSlotAsync(slot, ct)
-                    : cli.Value("name") is { } name ? await gists.CreateBackupAsync(name, GistBackupKind.Full, ct)
-                    : await backup.CloudBackupAsync(ct));
+                    await context.RunActivityAsync(cli, "Enviando backup para o GitHub", () =>
+                        slot > 0 ? gists.UpdateSlotAsync(slot, ct)
+                        : cli.Value("name") is { } name ? gists.CreateBackupAsync(name, GistBackupKind.Full, ct)
+                        : backup.CloudBackupAsync(ct)));
             case "gist delete":
-                return EmitBackup(cli, command, "Gist", await gists.DeleteSlotAsync(slot, ct));
+                return EmitBackup(cli, command, "Gist",
+                    await context.RunActivityAsync(cli, "Removendo backup em Gist", () => gists.DeleteSlotAsync(slot, ct)));
             default:
                 return await PullGistBackupAsync(cli, command, slot, backup, gists, ct);
         }
@@ -109,7 +112,7 @@ internal sealed class BackupCommands(CliContext context)
     private async Task<int> PullGistBackupAsync(CliArguments cli, string command, int slot, IBackupService backup,
         IGistBackupService gists, CancellationToken ct)
     {
-        var restored = await gists.RestoreSlotAsync(slot, ct);
+        var restored = await context.RunActivityAsync(cli, "Baixando backup do GitHub", () => gists.RestoreSlotAsync(slot, ct));
         if (!restored.IsSuccess || restored.Value is null)
             return EmitBackup(cli, command, "Gist", restored);
 
