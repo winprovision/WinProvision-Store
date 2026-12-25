@@ -26,7 +26,7 @@ internal sealed class PackageCommands(CliContext context)
     {
         var query = cli.Positional(0)!;
         var limit = LimitOf(cli);
-        Announce(cli, $"Buscando '{query}'");
+        using var progress = StartQueryProgress(cli, $"Buscando {query}");
         var result = await context.QueryAsync<PackageSearchResult>(
             cli.Value("source"),
             orchestrator => orchestrator.SearchAsync(query, limit, null, ct),
@@ -50,6 +50,7 @@ internal sealed class PackageCommands(CliContext context)
         if (cli.Has("versions"))
             return await ShowVersionsAsync(cli, id, ct);
 
+        using var progress = StartQueryProgress(cli, $"Buscando {id}");
         var result = await context.QueryAsync<PackageSearchResult>(
             cli.Value("source"),
             orchestrator => orchestrator.SearchAsync(id, ShowSearchLimit, null, ct),
@@ -124,7 +125,7 @@ internal sealed class PackageCommands(CliContext context)
     public async Task<int> ListAsync(CliArguments cli, CancellationToken ct)
     {
         var filter = cli.Value("query");
-        Announce(cli, "Listando pacotes instalados");
+        using var progress = StartQueryProgress(cli, "Listando pacotes instalados");
         var result = await context.QueryAsync<InstalledPackage>(
             cli.Value("source"),
             orchestrator => orchestrator.GetInstalledAsync(null, ct),
@@ -143,7 +144,7 @@ internal sealed class PackageCommands(CliContext context)
     public async Task<int> UpdatesAsync(CliArguments cli, CancellationToken ct)
     {
         var includeSuppressed = cli.Has("include-suppressed");
-        Announce(cli, "Verificando atualizações");
+        using var progress = StartQueryProgress(cli, "Verificando atualizações");
         var result = await context.QueryAsync<InstalledPackage>(
             cli.Value("source"),
             orchestrator => orchestrator.GetUpgradesAsync(
@@ -194,9 +195,10 @@ internal sealed class PackageCommands(CliContext context)
             return context.EmitOperation(cli, "install", $"{id} ({providerId})", installed);
         }
 
-        context.Stdout.WriteLine($"→ Instalando pelo provedor {providerId}...");
-        var (result, code) = await RunOneAsync(new CliOperationTarget(id, cli.Value("version"), null), providerId,
-            () => services.Packages.InstallAsync(request, null, ct));
+        context.Writer.Title($"Instalando {id} ({CliMessages.ProviderDisplayName(providerId)})");
+        context.Writer.BlankLine();
+        var (result, code) = await RunOneAsync(cli, new CliOperationTarget(id, cli.Value("version"), null), providerId, "Instalando",
+            progress => services.Packages.InstallAsync(request, progress, ct));
         return Finish(result, "instalado", "instalados", code);
     }
 
@@ -215,9 +217,10 @@ internal sealed class PackageCommands(CliContext context)
             return context.EmitOperation(cli, "upgrade", $"{id} ({providerId})", upgraded);
         }
 
-        context.Stdout.WriteLine($"→ Atualizando pelo provedor {providerId}...");
-        var (result, code) = await RunOneAsync(new CliOperationTarget(id, null, null), providerId,
-            () => services.Packages.UpgradeAsync(request, null, ct));
+        context.Writer.Title($"Atualizando {id} ({CliMessages.ProviderDisplayName(providerId)})");
+        context.Writer.BlankLine();
+        var (result, code) = await RunOneAsync(cli, new CliOperationTarget(id, null, null), providerId, "Instalando",
+            progress => services.Packages.UpgradeAsync(request, progress, ct));
         return Finish(result, "atualizado", "atualizados", code);
     }
 
@@ -225,13 +228,16 @@ internal sealed class PackageCommands(CliContext context)
     {
         var json = cli.Has("json");
         var includeUnknown = cli.Has("include-unknown");
-        Announce(cli, "Verificando atualizações");
 
-        var upgrades = await context.QueryAsync<InstalledPackage>(
-            cli.Value("source"),
-            orchestrator => orchestrator.GetUpgradesAsync(includeUnknown: includeUnknown, cancellationToken: ct, includeSuppressed: true),
-            (provider, token) => provider.GetUpgradesAsync(includeUnknown, token),
-            ct);
+        AggregatedResult<InstalledPackage> upgrades;
+        using (StartQueryProgress(cli, "Verificando atualizações"))
+        {
+            upgrades = await context.QueryAsync<InstalledPackage>(
+                cli.Value("source"),
+                orchestrator => orchestrator.GetUpgradesAsync(includeUnknown: includeUnknown, cancellationToken: ct, includeSuppressed: true),
+                (provider, token) => provider.GetUpgradesAsync(includeUnknown, token),
+                ct);
+        }
 
         // Filtra aqui, e não no orquestrador, para contar os retidos e valer também com --source.
         var stuck = services.Packages.StuckUpgrades;
@@ -248,13 +254,21 @@ internal sealed class PackageCommands(CliContext context)
         var targets = eligible
             .Select(package => new CliOperationTarget(package.Identity.PackageId, package.InstalledVersion, package.AvailableVersion))
             .ToList();
-        var report = new CliOperationReport(context.Stdout, targets);
+        var report = new CliOperationReport(context.Writer, targets);
         if (!json)
         {
             var blocked = upgrades.Items.Count - eligible.Count;
-            context.Stdout.WriteLine(
-                $"  {CliOperationReport.Count(eligible.Count, "pacote elegível", "pacotes elegíveis")} · "
-                + $"{CliOperationReport.Count(blocked, "bloqueado", "bloqueados")} por política");
+            if (eligible.Count > 0)
+                context.Writer.Title($"Atualizando {CliMessages.Count(eligible.Count, "pacote", "pacotes")}");
+            else
+                context.Writer.Summary("Nenhuma atualização disponível.");
+
+            if (blocked > 0)
+                context.Writer.Warning($"{CliMessages.Count(blocked, "atualização retida", "atualizações retidas")} por repetir sem avanço de versão.");
+
+            if (eligible.Count > 0)
+                context.Writer.BlankLine();
+
             WriteFailures(failures);
         }
 
@@ -264,9 +278,17 @@ internal sealed class PackageCommands(CliContext context)
             var package = eligible[index];
             ct.ThrowIfCancellationRequested();
             var request = new InstallRequest(package.Identity);
-            var result = json
-                ? await services.Packages.UpgradeAsync(request, null, ct)
-                : await ReportAsync(report, targets[index], () => services.Packages.UpgradeAsync(request, null, ct));
+            OperationResult result;
+            if (json)
+            {
+                result = await services.Packages.UpgradeAsync(request, null, ct);
+            }
+            else
+            {
+                var label = report.ProgressLabel(index, targets[index]);
+                result = await ReportAsync(cli, report, targets[index], label, "Instalando",
+                    progress => services.Packages.UpgradeAsync(request, progress, ct));
+            }
 
             code = ExitCodes.Combine(code, ExitCodes.From(result));
             items.Add(OperationItem(package.Identity.PackageId, package.Identity.ProviderId, package.Name, result));
@@ -288,44 +310,60 @@ internal sealed class PackageCommands(CliContext context)
             return context.Emit(cli, "upgrade", code, StatusFor(code), message, items, failures);
         }
 
+        if (eligible.Count > 0)
+            context.Writer.BlankLine();
+
         var failed = eligible.Count - succeeded + queryFailures;
-        context.Writer.Summary(CliMessages.OperationSummary(succeeded, failed, "atualizado", "atualizados"));
+        if (eligible.Count > 0 || failed > 0)
+            context.Writer.Summary(CliMessages.OperationSummary(succeeded, failed, "atualizado", "atualizados"));
         return code;
     }
 
-    /// <summary>Diz o que será consultado antes da consulta, que pode demorar. Não escreve nada com <c>--json</c>.</summary>
-    private void Announce(CliArguments cli, string action)
+    private CliProgressRenderer? StartQueryProgress(CliArguments cli, string message)
     {
-        if (cli.Has("json"))
-            return;
-
-        var where = ProviderIdFor(cli.Value("source")) is { } chosen ? $"no provedor {chosen}" : "em todos os provedores";
-        context.Stdout.WriteLine($"→ {action} {where}...");
+        var progress = context.ProgressFor(cli);
+        progress?.Report(new OperationProgress("verify", Message: message));
+        return progress;
     }
 
-    private static async Task<OperationResult> ReportAsync(
-        CliOperationReport report, CliOperationTarget target, Func<Task<OperationResult>> operation)
+    private async Task<OperationResult> ReportAsync(
+        CliArguments cli,
+        CliOperationReport report,
+        CliOperationTarget target,
+        string? progressLabel,
+        string initialStageMessage,
+        Func<IProgress<OperationProgress>?, Task<OperationResult>> operation)
     {
-        report.Begin(target);
         OperationResult result;
-        try
+        using (var progress = context.ProgressFor(cli, progressLabel))
         {
-            result = await operation();
-        }
-        catch (OperationCanceledException)
-        {
-            report.Abort();
-            throw;
+            progress?.Report(new OperationProgress("operation", Message: initialStageMessage));
+            try
+            {
+                result = await operation(progress);
+            }
+            catch (OperationCanceledException)
+            {
+                progress?.Dispose();
+                report.Abort(target);
+                throw;
+            }
         }
 
-        report.End(result);
+        report.Complete(target, result);
         return result;
     }
 
     private async Task<(OperationResult Result, int Code)> RunOneAsync(
-        CliOperationTarget target, string providerId, Func<Task<OperationResult>> operation)
+        CliArguments cli,
+        CliOperationTarget target,
+        string providerId,
+        string initialStageMessage,
+        Func<IProgress<OperationProgress>?, Task<OperationResult>> operation)
     {
-        var result = await ReportAsync(new CliOperationReport(context.Stdout, [target]), target, operation);
+        var report = new CliOperationReport(context.Writer, [target]);
+        var result = await ReportAsync(cli, report, target, target.Id, initialStageMessage, operation);
+        context.Writer.BlankLine();
         if (!result.IsSuccess)
             WriteFailures([FailureOf($"{providerId}/{target.Id}", result)]);
 
@@ -360,9 +398,10 @@ internal sealed class PackageCommands(CliContext context)
         }
         else
         {
-            context.Stdout.WriteLine($"→ Desinstalando pelo provedor {providerId}...");
-            (result, _) = await RunOneAsync(new CliOperationTarget(id, null, null), providerId,
-                () => services.Packages.UninstallAsync(request, null, ct));
+            context.Writer.Title($"Desinstalando {id} ({CliMessages.ProviderDisplayName(providerId)})");
+            context.Writer.BlankLine();
+            (result, _) = await RunOneAsync(cli, new CliOperationTarget(id, null, null), providerId, "Removendo",
+                progress => services.Packages.UninstallAsync(request, progress, ct));
         }
 
         if (mode is null || !result.IsSuccess)

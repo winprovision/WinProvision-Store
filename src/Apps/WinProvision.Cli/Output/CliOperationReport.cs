@@ -6,40 +6,60 @@ namespace WinProvision.Cli.Output;
 public sealed record CliOperationTarget(string Id, string? Version, string? Available);
 
 /// <summary>
-/// Saída humana de instalar, atualizar e desinstalar: uma linha por pacote, escrita antes da operação (para mostrar o
-/// que está em andamento) e completada com o resultado, e um resumo no fim. Texto puro, sem ANSI.
+/// Saída humana fixa de instalar, atualizar e desinstalar: cada pacote ganha uma linha completa somente depois
+/// de terminar, para não conflitar com a linha animada de progresso no stderr.
 /// </summary>
-public sealed class CliOperationReport(TextWriter output, IReadOnlyList<CliOperationTarget> targets)
+public sealed class CliOperationReport(CliWriter writer, IReadOnlyList<CliOperationTarget> targets)
 {
     private readonly int idWidth = targets.Count == 0 ? 0 : targets.Max(target => target.Id.Length);
-    private readonly int versionWidth = targets.Count == 0 ? 0 : targets.Max(target => Versions(target).Length);
-    private int position;
+    private readonly int versionWidth = targets.Count == 0 ? 0 : targets.Max(target => Versions(target, writer.OutSymbols).Length);
 
-    public void Begin(CliOperationTarget target)
+    public string? ProgressLabel(int index, CliOperationTarget target)
     {
         ArgumentNullException.ThrowIfNull(target);
-
-        var line = $"[{++position}/{targets.Count}] {target.Id.PadRight(idWidth)}";
-        if (versionWidth > 0)
-            line += $"  {Versions(target).PadRight(versionWidth)}";
-
-        output.Write(line + " ");
-        output.Flush();
+        return targets.Count > 1 ? $"{index + 1} de {targets.Count}  {target.Id}" : target.Id;
     }
 
-    public void End(OperationResult result)
+    public void Complete(CliOperationTarget target, OperationResult result)
     {
+        ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(result);
-        output.WriteLine(Tag(result));
+
+        var line = FormatColumns(target);
+        if (result.Status == OperationStatus.NeedsReboot)
+        {
+            writer.Success($"{line}  (reiniciar)");
+            return;
+        }
+
+        if (result.Status == OperationStatus.Cancelled)
+        {
+            writer.FailedItem($"{line}  Cancelado");
+            return;
+        }
+
+        if (result.IsSuccess)
+            writer.Success(line);
+        else
+            writer.FailedItem($"{line}  Falhou");
     }
 
-    /// <summary>Fecha a linha aberta quando a operação não devolve resultado (cancelamento).</summary>
-    public void Abort() => output.WriteLine("[CANCELADO]");
+    /// <summary>Escreve a linha fixa quando a operação não devolve resultado (cancelamento).</summary>
+    public void Abort(CliOperationTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        writer.FailedItem($"{FormatColumns(target)}  Cancelado");
+    }
 
-    public static string Summary(string counts, int exitCode) => $"Resumo: {counts} · Exit code: {exitCode}";
+    private string FormatColumns(CliOperationTarget target)
+    {
+        var id = target.Id.PadRight(idWidth);
+        if (versionWidth == 0)
+            return id.TrimEnd();
 
-    public static string Count(int quantity, string singular, string plural) =>
-        $"{quantity} {(quantity == 1 ? singular : plural)}";
+        var versions = Versions(target, writer.OutSymbols).PadRight(versionWidth);
+        return $"{id}   {versions}".TrimEnd();
+    }
 
     public static string Versions(CliOperationTarget target) => Versions(target, CliSymbols.Unicode);
 
@@ -53,11 +73,4 @@ public sealed class CliOperationReport(TextWriter output, IReadOnlyList<CliOpera
 
         return string.IsNullOrEmpty(target.Version) ? target.Available : $"{target.Version} {symbols.Arrow} {target.Available}";
     }
-
-    private static string Tag(OperationResult result) => result.Status switch
-    {
-        OperationStatus.NeedsReboot => "[REINICIAR]",
-        OperationStatus.Cancelled => "[CANCELADO]",
-        _ => result.IsSuccess ? "[OK]" : "[FALHA]",
-    };
 }

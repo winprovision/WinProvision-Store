@@ -395,14 +395,16 @@ public sealed class CliRunnerTests
         Assert.Equal(ExitCodes.Success, code);
         Assert.Equal(
             [
-                "→ Verificando atualizações em todos os provedores...",
-                "  2 pacotes elegíveis · 0 bloqueados por política",
-                "[1/2] 7zip.7zip  24.08 → 24.09   [OK]",
-                "[2/2] Git.Git    2.47.0 → 2.47.1 [OK]",
+                "Atualizando 2 pacotes",
+                "",
+                "  OK 7zip.7zip   24.08 -> 24.09",
+                "  OK Git.Git     2.47.0 -> 2.47.1",
+                "",
                 "2 atualizados.",
             ],
             harness.Output.ToString().ReplaceLineEndings("\n").TrimEnd('\n').Split('\n'));
-        Assert.Equal(string.Empty, harness.Error.ToString());
+        Assert.Contains("1 de 2  7zip.7zip", harness.Error.ToString());
+        Assert.Contains("2 de 2  Git.Git", harness.Error.ToString());
     }
 
     [Fact]
@@ -417,11 +419,32 @@ public sealed class CliRunnerTests
         var code = await harness.Runner.RunAsync(["upgrade", "--all"]);
 
         Assert.Equal(ExitCodes.Failure, code);
-        Assert.Contains("[1/1] Git.Git  1 → 2 [FALHA]", harness.Output.ToString());
+        Assert.Contains("  X Git.Git   1 -> 2  Falhou", harness.Output.ToString());
         Assert.Contains("1 falha.", harness.Output.ToString());
         Assert.Contains("instalador falhou", harness.Error.ToString());
         Assert.DoesNotContain("Unknown", harness.Error.ToString());
         Assert.DoesNotContain("Exit code", harness.Output.ToString());
+    }
+
+    [Fact]
+    public async Task UpgradeAllAbortsCleanlyWhenCancelledMidway()
+    {
+        using var cts = new CancellationTokenSource();
+        var harness = Build(new FakeProvider("winget", [])
+        {
+            Upgrades = [Upgradable("7zip.7zip", "1", "2"), Upgradable("Git.Git", "3", "4")],
+            OnUpgrade = id =>
+            {
+                if (id == "Git.Git")
+                    throw new OperationCanceledException(cts.Token);
+            },
+        });
+        cts.Cancel();
+
+        var code = await harness.Runner.RunAsync(["upgrade", "--all"], cts.Token);
+
+        Assert.Equal(ExitCodes.Cancelled, code);
+        Assert.Contains("Operação cancelada.", harness.Error.ToString());
     }
 
     [Theory]
@@ -443,8 +466,10 @@ public sealed class CliRunnerTests
             await harness.Runner.RunAsync(["upgrade", "--all", "--source", source]);
 
             var output = harness.Output.ToString();
-            Assert.Contains("1 pacote elegível · 1 bloqueado por política", output);
-            Assert.Contains("[1/1] 7zip.7zip", output);
+            var error = harness.Error.ToString();
+            Assert.Contains("Atualizando 1 pacote", output);
+            Assert.Contains("1 atualização retida por repetir sem avanço de versão.", error);
+            Assert.Contains("  OK 7zip.7zip", output);
             Assert.DoesNotContain("Git.Git", output);
         }
         finally
@@ -463,9 +488,25 @@ public sealed class CliRunnerTests
 
         await harness.Runner.RunAsync([verb, "Git.Git"]);
 
-        Assert.Contains("[1/1] Git.Git [OK]", harness.Output.ToString());
+        Assert.Contains("  OK Git.Git", harness.Output.ToString());
         Assert.Contains($"{counted}.", harness.Output.ToString());
         Assert.DoesNotContain("Exit code", harness.Output.ToString());
+    }
+
+    [Fact]
+    public async Task InstallReportsProgressToStderrWithoutPollutingStdout()
+    {
+        var harness = Build(new FakeProvider("winget", [])
+        {
+            OnInstall = progress => progress?.Report(new OperationProgress("download", 50, "raw tool line")),
+        });
+
+        var code = await harness.Runner.RunAsync(["install", "Git.Git"]);
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.Contains("Baixando", harness.Error.ToString());
+        Assert.DoesNotContain("raw tool line", harness.Error.ToString());
+        Assert.DoesNotContain("Baixando", harness.Output.ToString());
     }
 
     private static Harness Build(params IPackageProvider[] providers) => Build(null, providers);
@@ -531,6 +572,10 @@ public sealed class CliRunnerTests
 
         public string? FailingUpgrade { get; init; }
 
+        public Action<IProgress<OperationProgress>?>? OnInstall { get; init; }
+
+        public Action<string>? OnUpgrade { get; init; }
+
         public Task<OperationResult<IReadOnlyList<string>>> ListVersionsAsync(PackageIdentity identity, CancellationToken cancellationToken = default) =>
             Task.FromResult(OperationResults.Ok(Versions));
 
@@ -578,13 +623,17 @@ public sealed class CliRunnerTests
         public Task<OperationResult> InstallAsync(InstallRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
         {
             LastInstall = request;
+            OnInstall?.Invoke(progress);
             return Task.FromResult(OperationResult.Ok());
         }
 
-        public Task<OperationResult> UpgradeAsync(InstallRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default) =>
-            Task.FromResult(request.Identity.PackageId == FailingUpgrade
+        public Task<OperationResult> UpgradeAsync(InstallRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
+        {
+            OnUpgrade?.Invoke(request.Identity.PackageId);
+            return Task.FromResult(request.Identity.PackageId == FailingUpgrade
                 ? OperationResult.Fail(OperationErrorCode.Unknown, "instalador falhou")
                 : OperationResult.Ok());
+        }
 
         public Task<OperationResult> UninstallAsync(UninstallRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(OperationResult.Ok());
