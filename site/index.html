@@ -42,8 +42,10 @@
 
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/showcase.css">
 </head>
 <body>
+  <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
   <div class="bg-canvas" aria-hidden="true"></div>
   <div class="bg-grid" aria-hidden="true"></div>
   <div class="bg-orb bg-orb-1" aria-hidden="true"></div>
@@ -62,6 +64,7 @@
 
       <nav class="header-nav" aria-label="Navegação principal">
         <a href="#capturas" data-i18n="nav.screenshots">Capturas</a>
+        <a href="#provisionamento" data-i18n="nav.provisioning">Provisionamento</a>
         <a href="#recursos" data-i18n="nav.features">Recursos</a>
         <a href="#terminal" data-i18n="nav.cli">CLI</a>
         <a href="#privacidade" data-i18n="nav.privacy">Privacidade</a>
@@ -94,6 +97,7 @@
   <!-- Menu Mobile -->
   <nav class="mobile-drawer" id="mobile-drawer" aria-label="Menu móvel">
     <a href="#capturas" data-i18n="nav.screenshots">Capturas</a>
+    <a href="#provisionamento" data-i18n="nav.provisioning">Provisionamento</a>
     <a href="#recursos" data-i18n="nav.features">Recursos</a>
     <a href="#terminal" data-i18n="nav.cli">CLI</a>
     <a href="#privacidade" data-i18n="nav.privacy">Privacidade</a>
@@ -199,6 +203,29 @@
       </div>
     </section>
 
+    <!-- ============ JORNADA EM 7 ETAPAS ============ -->
+    <section class="section" id="provisionamento">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="eyebrow" data-i18n="journey.eyebrow">PROVISIONAMENTO</span>
+          <h2 class="section-title"><span data-i18n="journey.title.a">Do zero ao pronto</span> <span class="gradient-text" data-i18n="journey.title.b">em 7 etapas.</span></h2>
+          <p class="section-desc" data-i18n="journey.desc">Monte o perfil uma vez e use em quantos computadores quiser. Clique em uma etapa para ver o que ela configura.</p>
+        </div>
+
+        <div class="journey reveal" id="journey">
+          <div class="journey-steps" id="journey-steps" role="tablist" aria-label="Etapas do provisionamento"></div>
+          <div class="journey-panel" id="journey-panel" role="tabpanel">
+            <span class="journey-num" id="journey-num" aria-hidden="true">01</span>
+            <div>
+              <h3 id="journey-title"></h3>
+              <p id="journey-desc"></p>
+              <div class="journey-tags" id="journey-tags"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ============ 7 PROVEDORES & BENTO GRID ============ -->
     <section class="section" id="recursos">
       <div class="container">
@@ -209,13 +236,22 @@
         </div>
 
         <div class="providers-grid reveal" aria-label="Provedores suportados">
-          <div class="provider-chip"><span class="provider-dot" style="background:#38BDF8"></span>WinGet <span class="provider-tag">CLI + COM</span></div>
-          <div class="provider-chip"><span class="provider-dot" style="background:#3B82F6"></span>Microsoft Store <span class="provider-tag">store.exe</span></div>
-          <div class="provider-chip"><span class="provider-dot" style="background:#F59E0B"></span>Chocolatey <span class="provider-tag">choco</span></div>
-          <div class="provider-chip"><span class="provider-dot" style="background:#0EA5E9"></span>PowerShell 5.1 <span class="provider-tag">winps</span></div>
-          <div class="provider-chip"><span class="provider-dot" style="background:#6366F1"></span>PowerShell 7 <span class="provider-tag">pwsh</span></div>
-          <div class="provider-chip"><span class="provider-dot" style="background:#10B981"></span>Installer Packages <span class="provider-tag">Local/HTTPS</span></div>
-          <div class="provider-chip"><span class="provider-dot" style="background:#67E8F9"></span>Catálogo WinProvision <span class="provider-tag">CDN v3</span></div>
+          <button type="button" class="provider-chip" data-provider="winget" aria-pressed="false"><span class="provider-dot" style="background:#38BDF8"></span>WinGet <span class="provider-tag">CLI + COM</span></button>
+          <button type="button" class="provider-chip" data-provider="msstore" aria-pressed="false"><span class="provider-dot" style="background:#3B82F6"></span>Microsoft Store <span class="provider-tag">store.exe</span></button>
+          <button type="button" class="provider-chip" data-provider="choco" aria-pressed="false"><span class="provider-dot" style="background:#F59E0B"></span>Chocolatey <span class="provider-tag">choco</span></button>
+          <button type="button" class="provider-chip" data-provider="winps" aria-pressed="false"><span class="provider-dot" style="background:#0EA5E9"></span>PowerShell 5.1 <span class="provider-tag">winps</span></button>
+          <button type="button" class="provider-chip" data-provider="pwsh" aria-pressed="false"><span class="provider-dot" style="background:#6366F1"></span>PowerShell 7 <span class="provider-tag">pwsh</span></button>
+          <button type="button" class="provider-chip" data-provider="installer" aria-pressed="false"><span class="provider-dot" style="background:#10B981"></span>Installer Packages <span class="provider-tag">Local/HTTPS</span></button>
+          <button type="button" class="provider-chip" data-provider="catalog" aria-pressed="false"><span class="provider-dot" style="background:#67E8F9"></span>Catálogo WinProvision <span class="provider-tag">CDN v3</span></button>
+        </div>
+
+        <div class="provider-detail reveal">
+          <p id="provider-desc" aria-live="polite"></p>
+          <div class="hero-quick-cmd" id="provider-cmd-row">
+            <span class="prompt">PS &gt;</span>
+            <code id="provider-cmd"></code>
+            <button type="button" class="copy-chip" data-copy-target="#provider-cmd" data-i18n="hero.copy">Copiar</button>
+          </div>
         </div>
 
         <div class="bento-grid">
@@ -475,6 +511,7 @@
           <h4 data-i18n="footer.col.product">Produto</h4>
           <ul>
             <li><a href="#capturas" data-i18n="nav.screenshots">Capturas</a></li>
+            <li><a href="#provisionamento" data-i18n="nav.provisioning">Provisionamento</a></li>
             <li><a href="#recursos" data-i18n="nav.features">Recursos</a></li>
             <li><a href="#baixar" data-i18n="nav.download">Baixar</a></li>
           </ul>
@@ -522,6 +559,10 @@
       <img id="lightbox-img" alt="">
     </div>
   </dialog>
+
+  <a class="back-to-top" id="back-to-top" href="#inicio" aria-label="Voltar ao topo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+  </a>
 
   <script type="module" src="/js/main.js"></script>
 </body>

@@ -6,6 +6,11 @@ export const translations = {
   'pt-BR': {
     'skip': 'Pular para o conteúdo',
     'nav.screenshots': 'Capturas',
+    'nav.provisioning': 'Provisionamento',
+    'journey.eyebrow': 'PROVISIONAMENTO',
+    'journey.title.a': 'Do zero ao pronto',
+    'journey.title.b': 'em 7 etapas.',
+    'journey.desc': 'Monte o perfil uma vez e use em quantos computadores quiser. Clique em uma etapa para ver o que ela configura.',
     'nav.features': 'Recursos',
     'nav.cli': 'CLI',
     'nav.privacy': 'Privacidade',
@@ -116,6 +121,11 @@ export const translations = {
   'en': {
     'skip': 'Skip to content',
     'nav.screenshots': 'Screenshots',
+    'nav.provisioning': 'Provisioning',
+    'journey.eyebrow': 'PROVISIONING',
+    'journey.title.a': 'From blank to ready',
+    'journey.title.b': 'in 7 steps.',
+    'journey.desc': 'Build a profile once and use it on as many PCs as you like. Click a step to see what it sets up.',
     'nav.features': 'Features',
     'nav.cli': 'CLI',
     'nav.privacy': 'Privacy',

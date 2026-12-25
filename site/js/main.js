@@ -5,6 +5,7 @@
 import { initLanguage, applyLanguage, getLang } from './i18n.js';
 import { initGitHub } from './github.js';
 import { initCliPlayground } from './cli-playground.js';
+import { initShowcase } from './showcase.js';
 
 // ---------- Tema Claro/Escuro ----------
 function applyTheme(theme) {
@@ -338,5 +339,6 @@ initGallery();
 initCliPlayground();
 initCopyButtons();
 initSpotlight();
+initShowcase();
 initObservers();
 initGitHub();
