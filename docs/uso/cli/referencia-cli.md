@@ -93,6 +93,9 @@ winprovision uninstall <id> [--source <src>] [--scope user|machine] [--silent]
 - Em `updates`, `--include-suppressed` exibe também atualizações ignoradas, pausadas ou filtradas pelas políticas de idade mínima.
 - Em `upgrade`, informe exatamente `<id>` **ou** `--all` (não ambos).
 - Em `uninstall`, `--leftovers list` lista sobras detectadas (pastas, atalhos e registros associados) sem removê-las; `--leftovers remove` realiza a limpeza.
+  - Se alguma sobra não puder ser removida, o comando termina com código `1`, mesmo com o programa desinstalado; no `--json`, o item vem com `status` igual a `failed`.
+  - Se a desinstalação pedir reinício (`3010`), nenhuma sobra é listada nem removida.
+  - Com `remove`, o que ficou pendente é oferecido pelo aplicativo na próxima abertura (depois do reinício, quando houver).
 
 **Exemplos:**
 
@@ -374,7 +377,7 @@ Em operações que combinam múltiplos pacotes ou tarefas, prevalece o código d
 | Código | Significado |
 | --- | --- |
 | `0` | Sucesso total, ou operação idempotente (pacote já instalado/atualizado). |
-| `1` | Falha operacional em pacote, tarefa ou comunicação com o aplicativo. |
+| `1` | Falha operacional em pacote, tarefa ou comunicação com o aplicativo, ou sobra que `--leftovers remove` não removeu. |
 | `2` | Erro de sintaxe, opção inválida, argumento ausente ou perfil malformado. |
 | `4` | Aplicação parcial de perfil: não houve falhas, mas há itens pulados ou com aviso (`apply`). |
 | `5` | Permissão insuficiente (`ERROR_ACCESS_DENIED` / elevação necessária). |
