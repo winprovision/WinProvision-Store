@@ -10,7 +10,8 @@ public sealed record ParsedTable(IReadOnlyList<string> Headers, IReadOnlyList<IR
 
 /// <summary>
 /// Locale-independent parser for tables printed by CLI package managers. Columns are derived from the
-/// spacing of the header line (cells are separated by two or more spaces), so localized header names
+/// spacing of the header line (cells are separated by two or more spaces, or by one when the rows confirm the
+/// column boundary), so localized header names
 /// (e.g. "Versão", "Correspondência") parse exactly like the English ones. The table starts at the first
 /// line that is a dashed separator and is preceded by a non-blank header line; blank lines after it are skipped.
 /// Rows are sliced by the header offsets; the last cell receives the rest of the line.
@@ -28,37 +29,81 @@ public static partial class PositionalTableParser
     {
         ArgumentNullException.ThrowIfNull(lines);
 
-        string? previous = null;
-        List<string>? headers = null;
-        int[]? starts = null;
-        var rows = new List<IReadOnlyList<string>>();
-
-        foreach (var line in lines)
+        var all = lines as IReadOnlyList<string> ?? lines.ToList();
+        for (var index = 1; index < all.Count; index++)
         {
-            if (starts is null)
-            {
-                if (previous is not null && IsSeparator(line))
-                {
-                    var matches = CellPattern().Matches(previous);
-                    headers = matches.Select(m => m.Value).ToList();
-                    starts = matches.Select(m => m.Index).ToArray();
-                }
-
-                previous = IsBlank(line) ? null : line;
+            if (IsBlank(all[index - 1]) || !IsSeparator(all[index]))
                 continue;
+
+            var cells = HeaderCells(all[index - 1], all, index + 1);
+            var starts = cells.Select(cell => cell.Start).ToArray();
+            var rows = new List<IReadOnlyList<string>>();
+            foreach (var line in all.Skip(index + 1))
+            {
+                if (IsRow(line, starts))
+                    rows.Add(SliceRow(line, starts));
             }
 
-            // Footers such as "2 upgrades available." are prose with single spaces. A data row shows cell gaps or,
-            // when every cell fills its column, has a cell starting exactly under each header.
-            if (IsBlank(line) || (!MultiCellPattern().IsMatch(line) && !FillsEveryColumn(line, starts)))
-                continue;
-
-            rows.Add(SliceRow(line, starts));
+            return new ParsedTable(cells.Select(cell => cell.Text).ToList(), rows);
         }
 
-        return starts is null || headers is null
-            ? ParsedTable.Empty
-            : new ParsedTable(headers, rows);
+        return ParsedTable.Empty;
+    }
+
+    // Footers such as "2 upgrades available." are prose with single spaces. A data row shows cell gaps or,
+    // when every cell fills its column, has a cell starting exactly under each header.
+    private static bool IsRow(string line, int[] starts) =>
+        !IsBlank(line) && (MultiCellPattern().IsMatch(line) || FillsEveryColumn(line, starts));
+
+    /// <summary>
+    /// A column as wide as its header is printed with a single space before the next one ("Nome ID"). Such a word
+    /// starts a column only when the rows of the table confirm it: none crosses the boundary and one has text there.
+    /// </summary>
+    private static List<(string Text, int Start)> HeaderCells(string header, IReadOnlyList<string> lines, int firstRow)
+    {
+        var words = WordPattern().Matches(header).Select(m => m.Index).ToArray();
+        var wordStarts = words.ToArray();
+        var rows = lines.Skip(firstRow)
+            .TakeWhile(line => !IsBlank(line) && !IsSeparator(line))
+            .Where(line => IsRow(line, wordStarts))
+            .ToList();
+
+        var cells = new List<(string Text, int Start)>();
+        foreach (Match cell in CellPattern().Matches(header))
+        {
+            var start = cell.Index;
+            foreach (var word in words.Where(word => word > cell.Index && word < cell.Index + cell.Length))
+            {
+                if (!IsColumnStart(word, words, rows))
+                    continue;
+
+                cells.Add((header[start..word].TrimEnd(), start));
+                start = word;
+            }
+
+            cells.Add((header[start..(cell.Index + cell.Length)], start));
+        }
+
+        return cells;
+    }
+
+    private static bool IsColumnStart(int position, int[] words, List<string> rows)
+    {
+        var next = words.FirstOrDefault(word => word > position, int.MaxValue);
+        var hasText = false;
+        foreach (var row in rows)
+        {
+            if (row.Length <= position)
+                continue;
+            if (row[position - 1] != ' ')
+                return false;
+            if (row[position] != ' ')
+                hasText = true;
+            else if (!IsBlank(row[position..Math.Min(next, row.Length)]))
+                return false;
+        }
+
+        return hasText;
     }
 
     private static IEnumerable<string> ReadLines(TextReader reader)
@@ -118,6 +163,9 @@ public static partial class PositionalTableParser
 
         return true;
     }
+
+    [GeneratedRegex(@"\S+")]
+    private static partial Regex WordPattern();
 
     /// <summary>A cell is a run of words separated by single spaces; two or more spaces end the cell.</summary>
     [GeneratedRegex(@"\S+(?: \S+)*")]
