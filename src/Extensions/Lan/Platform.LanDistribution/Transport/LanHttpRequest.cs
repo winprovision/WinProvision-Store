@@ -94,7 +94,15 @@ internal sealed class LanHttpRequest
             var colon = lines[i].IndexOf(':', StringComparison.Ordinal);
             if (colon <= 0)
                 throw new LanHttpException(400, "cabeçalho inválido");
-            headers[lines[i][..colon].Trim()] = lines[i][(colon + 1)..].Trim();
+            var name = lines[i][..colon].Trim();
+            var value = lines[i][(colon + 1)..].Trim();
+            if (name.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)
+                && headers.TryGetValue(name, out var existing)
+                && !string.Equals(existing, value, StringComparison.Ordinal))
+            {
+                throw new LanHttpException(400, "Content-Length conflitante");
+            }
+            headers[name] = value;
         }
 
         var chunked = headers.TryGetValue("Transfer-Encoding", out var encoding);
