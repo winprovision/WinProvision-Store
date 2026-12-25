@@ -20,7 +20,8 @@
       <MsiPackage Id="WinProvisionMsi"
                   SourceFile="$(MsiPath)"
                   Compressed="yes"
-                  Visible="no">
+                  Visible="no"
+                  EnableFeatureSelection="yes">
         <MsiProperty Name="INSTALLFOLDER" Value="[InstallFolder]" />
         <MsiProperty Name="ADDTOPATH" Value="[AddToPath]" />
       </MsiPackage>

@@ -47,4 +47,7 @@ public sealed partial class MainWindow : Window
             BeginMoveDrag(e);
         }
     }
+
+    private void OnMinimizeClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
+        WindowState = WindowState.Minimized;
 }

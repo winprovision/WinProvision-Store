@@ -9,14 +9,15 @@
         Height="430"
         CanResize="False"
         WindowStartupLocation="CenterScreen"
+        WindowDecorations="BorderOnly"
         ExtendClientAreaToDecorationsHint="True"
-        ExtendClientAreaTitleBarHeightHint="40"
+        ExtendClientAreaTitleBarHeightHint="-1"
         TransparencyLevelHint="Mica,AcrylicBlur,None"
         Background="{DynamicResource WindowSurfaceBrush}">
 
     <Grid RowDefinitions="40,*,Auto">
-        <!-- Barra de título limpa e arrastável -->
-        <Grid Grid.Row="0" ColumnDefinitions="Auto,*" Margin="16,0,140,0"
+        <!-- Barra de título própria (sem sobrepor o título nativo do Windows) -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="16,0,0,0"
               Background="Transparent" PointerPressed="OnTitleBarPointerPressed">
             <Image Grid.Column="0"
                    Source="avares://WinProvision.Setup.Ui/Assets/winprovision.ico"
@@ -28,6 +29,34 @@
                        FontSize="12"
                        Foreground="{DynamicResource TextSecondaryBrush}"
                        VerticalAlignment="Center" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Stretch">
+                <Button Width="44" Height="36"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        CornerRadius="0"
+                        VerticalAlignment="Top"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        Click="OnMinimizeClick"
+                        ToolTip.Tip="Minimizar">
+                    <Rectangle Width="10" Height="1"
+                               Fill="{DynamicResource TextPrimaryBrush}" />
+                </Button>
+                <Button Width="46" Height="36"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        CornerRadius="0"
+                        VerticalAlignment="Top"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        Command="{Binding CloseCommand}"
+                        ToolTip.Tip="Fechar">
+                    <Path Data="M 0,0 L 10,10 M 10,0 L 0,10"
+                          Stroke="{DynamicResource TextPrimaryBrush}"
+                          StrokeThickness="1.2"
+                          Width="10" Height="10" />
+                </Button>
+            </StackPanel>
         </Grid>
 
         <!-- Conteúdo principal -->
