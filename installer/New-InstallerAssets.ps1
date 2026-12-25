@@ -4,6 +4,8 @@ Add-Type -AssemblyName System.Drawing
 $out = Join-Path $PSScriptRoot 'assets'
 New-Item -ItemType Directory -Force $out | Out-Null
 $logo = [System.Drawing.Image]::FromFile((Join-Path $PSScriptRoot 'package-logo.png'))
+# Desenho de uma tela só: as três telas viram borrão até 32 px.
+$small = [System.Drawing.Image]::FromFile((Join-Path $PSScriptRoot 'package-logo-small.png'))
 
 function New-Canvas([int]$w, [int]$h) {
     $bmp = [System.Drawing.Bitmap]::new($w, $h, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
@@ -27,12 +29,12 @@ function Fill-RoundedRect($g, $brush, [float]$x, [float]$y, [float]$w, [float]$h
 }
 
 $graphite = [System.Drawing.Color]::FromArgb(15, 23, 42)
-$amber = [System.Drawing.Color]::FromArgb(249, 115, 22)
+$blue = [System.Drawing.Color]::FromArgb(56, 189, 248)
 
-# Fundo das telas de boas-vindas e conclusão: faixa grafite à esquerda com acento âmbar; o texto do MSI fica à direita.
+# Fundo das telas de boas-vindas e conclusão: faixa grafite à esquerda com acento azul; o texto do MSI fica à direita.
 $bmp, $g = New-Canvas 493 312
 $g.FillRectangle([System.Drawing.SolidBrush]::new($graphite), 0, 0, 164, 312)
-$g.FillRectangle([System.Drawing.SolidBrush]::new($amber), 160, 0, 4, 312)
+$g.FillRectangle([System.Drawing.SolidBrush]::new($blue), 160, 0, 4, 312)
 Fill-RoundedRect $g ([System.Drawing.Brushes]::White) 34 56 96 96 20
 $g.DrawImage($logo, 42, 64, 80, 80)
 $center = [System.Drawing.StringFormat]::new(); $center.Alignment = 'Center'
@@ -43,7 +45,7 @@ $bmp.Save((Join-Path $out 'dialog.bmp'), [System.Drawing.Imaging.ImageFormat]::B
 # Cabeçalho das demais telas: o MSI escreve o título à esquerda, então a marca fica só à direita.
 $bmp, $g = New-Canvas 493 58
 $g.FillRectangle([System.Drawing.SolidBrush]::new($graphite), 429, 0, 64, 58)
-$g.FillRectangle([System.Drawing.SolidBrush]::new($amber), 425, 0, 4, 58)
+$g.FillRectangle([System.Drawing.SolidBrush]::new($blue), 425, 0, 4, 58)
 Fill-RoundedRect $g ([System.Drawing.Brushes]::White) 439 7 44 44 10
 $g.DrawImage($logo, 443, 11, 36, 36)
 $bmp.Save((Join-Path $out 'banner.bmp'), [System.Drawing.Imaging.ImageFormat]::Bmp); $g.Dispose(); $bmp.Dispose()
@@ -52,7 +54,7 @@ $bmp.Save((Join-Path $out 'banner.bmp'), [System.Drawing.Imaging.ImageFormat]::B
 $sizes = 16, 24, 32, 48, 64, 128, 256
 $images = foreach ($s in $sizes) {
     $b = [System.Drawing.Bitmap]::new($s, $s); $g = [System.Drawing.Graphics]::FromImage($b)
-    $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($logo, 0, 0, $s, $s)
+    $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($(if ($s -le 32) { $small } else { $logo }), 0, 0, $s, $s)
     $ms = [System.IO.MemoryStream]::new(); $b.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
     $g.Dispose(); $b.Dispose()
     , $ms.ToArray()
@@ -66,7 +68,7 @@ for ($i = 0; $i -lt $sizes.Count; $i++) {
     $w.Write([uint32]$images[$i].Length); $w.Write([uint32]$offset); $offset += $images[$i].Length
 }
 foreach ($img in $images) { $w.Write([byte[]]$img) }
-$w.Dispose(); $logo.Dispose()
+$w.Dispose(); $logo.Dispose(); $small.Dispose()
 
 # Licença em RTF, a partir do LICENSE do repositório.
 $text = (Get-Content (Join-Path $PSScriptRoot '..\LICENSE') -Raw) -replace '\\', '\\' -replace '\{', '\{' -replace '\}', '\}' -replace "`r?`n", "\par`r`n"

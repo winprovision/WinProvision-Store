@@ -1,15 +1,1 @@
-﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
-  <title id="title">WinProvision Store — Orbe Aninhado (Grafite &amp; Âmbar)</title>
-  <defs>
-    <linearGradient id="body_04-grafite-ambar" x1="33" y1="55" x2="201" y2="223" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#334155"/>
-      <stop offset="100%" stop-color="#0F172A"/>
-    </linearGradient>
-    <linearGradient id="orb_04-grafite-ambar" x1="147" y1="29" x2="227" y2="109" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FDE68A"/>
-      <stop offset="100%" stop-color="#F97316"/>
-    </linearGradient>
-  </defs>
-  <path fill="url(#body_04-grafite-ambar)" d="M 81 55 H 125 A 10 10 0 0 1 134.2 60.9 A 56 56 0 0 0 195.1 121.8 A 10 10 0 0 1 201 131 V 175 A 48 48 0 0 1 153 223 H 81 A 48 48 0 0 1 33 175 V 103 A 48 48 0 0 1 81 55 Z"/>
-  <circle cx="187" cy="69" r="40" fill="url(#orb_04-grafite-ambar)"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>WinProvision</title><defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#52647C"/><stop offset="1" stop-color="#111C31"/></linearGradient><linearGradient id="oa" gradientUnits="userSpaceOnUse" x1="60" y1="60" x2="150" y2="190"><stop offset="0" stop-color="#67E8F9"/><stop offset="1" stop-color="#3B82F6"/></linearGradient></defs><rect x="56" y="14" width="192" height="136" rx="26" fill="#94A3B8" /><rect x="32" y="46" width="192" height="136" rx="26" fill="#64748B" /><rect x="70" y="222" width="68" height="22" rx="11" fill="#64748B" /><rect x="8" y="80" width="192" height="140" rx="26" fill="url(#gr)" stroke="#E2E8F0" stroke-width="5"/><path d="M104 106V184M62 148L104 190L146 148" fill="none" stroke="url(#oa)" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/></svg>
