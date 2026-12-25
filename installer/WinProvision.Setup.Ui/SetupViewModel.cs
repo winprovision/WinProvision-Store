@@ -100,8 +100,28 @@ public sealed partial class SetupViewModel : ObservableObject
     partial void OnPendingOperationChanged(SetupOperation value) =>
         OnPropertyChanged(nameof(PrimaryActionLabel));
 
-    public void SetDetected(bool isAlreadyInstalled, bool isUpgrade)
+    public void SetDetected(
+        bool isAlreadyInstalled,
+        bool isUpgrade,
+        string? initialInstallFolder = null,
+        bool? initialAddToPath = null,
+        bool? initialDesktopShortcut = null)
     {
+        if (!string.IsNullOrWhiteSpace(initialInstallFolder))
+        {
+            InstallFolder = initialInstallFolder;
+        }
+
+        if (initialAddToPath.HasValue)
+        {
+            AddToPath = initialAddToPath.Value;
+        }
+
+        if (initialDesktopShortcut.HasValue)
+        {
+            CreateDesktopShortcut = initialDesktopShortcut.Value;
+        }
+
         if (isUpgrade)
         {
             PendingOperation = SetupOperation.Upgrade;

@@ -9,6 +9,23 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Closing += OnWindowClosing;
+    }
+
+    private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (DataContext is SetupViewModel vm && vm.IsApplying && !vm.CanCancel)
+        {
+            // Cancelamento já em andamento: aguarda o Burn concluir o rollback antes de encerrar.
+            e.Cancel = true;
+            return;
+        }
+
+        if (DataContext is SetupViewModel applyingVm && applyingVm.IsApplying && applyingVm.CanCancel)
+        {
+            e.Cancel = true;
+            applyingVm.CancelCommand.Execute(null);
+        }
     }
 
     public async Task<string?> PickInstallFolderAsync(string currentFolder)

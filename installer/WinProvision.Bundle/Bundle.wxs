@@ -6,6 +6,11 @@
           Version="$(ProductVersion)"
           UpgradeCode="F4C9A1B7-2E6D-48C3-9A51-7D0E3B2F6C84"
           IconSourceFile="..\assets\winprovision.ico"
+          AboutUrl="https://winprovisionstore.com.br"
+          HelpUrl="https://github.com/winprovision/WinProvision-Store/issues"
+          UpdateUrl="https://github.com/winprovision/WinProvision-Store/releases"
+          Copyright="Copyright (c) WinProvision. MIT License."
+          Condition="(VersionNT64 &gt;= v10.0) AND (WindowsBuildNumber &gt;= 17763)"
           Compressed="yes">
 
     <Variable Name="InstallFolder" Type="formatted" Value="[ProgramFiles64Folder]WinProvision Store" />
