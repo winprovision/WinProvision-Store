@@ -1,0 +1,50 @@
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Platform.Storage;
+
+namespace WinProvision.Setup.Ui;
+
+public sealed partial class MainWindow : Window
+{
+    public MainWindow()
+    {
+        InitializeComponent();
+    }
+
+    public async Task<string?> PickInstallFolderAsync(string currentFolder)
+    {
+        IStorageFolder? startLocation = null;
+        if (!string.IsNullOrWhiteSpace(currentFolder) && Directory.Exists(currentFolder))
+        {
+            startLocation = await StorageProvider.TryGetFolderFromPathAsync(currentFolder);
+        }
+
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Escolha a pasta de instalação",
+            AllowMultiple = false,
+            SuggestedStartLocation = startLocation
+        });
+
+        var selected = folders.FirstOrDefault()?.TryGetLocalPath();
+        if (string.IsNullOrWhiteSpace(selected))
+        {
+            return null;
+        }
+
+        // Se o usuário escolheu uma pasta genérica (ex.: D:\Apps), garante a subpasta do produto.
+        var trimmed = selected.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var leaf = Path.GetFileName(trimmed);
+        return leaf.Equals("WinProvision Store", StringComparison.OrdinalIgnoreCase)
+            ? trimmed
+            : Path.Combine(trimmed, "WinProvision Store");
+    }
+
+    private void OnTitleBarPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            BeginMoveDrag(e);
+        }
+    }
+}
