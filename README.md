@@ -29,6 +29,12 @@ O instalador MSI é gerado com **WiX Toolset 5** por meio de `installer/build-ms
 pwsh -File installer/build-msi.ps1 -Version 2.0.0
 ```
 
+Há também o `WinProvision.Store-<versão>-x64-Setup.exe`, com interface própria em português e inglês, que instala o mesmo MSI:
+
+```powershell
+pwsh -File installer/build-bundle.ps1 -Version 2.0.0
+```
+
 Após a instalação, abra um novo terminal e confirme:
 
 ```powershell

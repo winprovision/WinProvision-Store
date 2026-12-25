@@ -1,4 +1,4 @@
-# Instalador MSI (WiX 5)
+# Instalador (WiX 5)
 
 Projeto em `WinProvision.Installer/` para gerar o instalador oficial do **WinProvision Store** com **WiX Toolset 5**. A instalação por máquina é gravada em `%ProgramFiles%\WinProvision Store`, reunindo a interface desktop (`WinProvision.Gui.exe`), a CLI (`winprovision.exe`) e a pasta `Tools/` no mesmo diretório.
 

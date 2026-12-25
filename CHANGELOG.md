@@ -28,6 +28,7 @@ Versão principal do **WinProvision Store** para Windows 10 (1809+) e Windows 11
 - **Conta GitHub e sincronização opcional:** autenticação via GitHub OAuth Device Flow com tokens protegidos por Windows DPAPI, backup local e em até 3 Gists secretos (`Platform.CloudBackup`) e sincronização opcional em repositório privado `winprovision-data` (`Platform.CloudSync`).
 - **Extensões integradas:** **Drivers**, **Windows Update**, **Repositórios Git** (`Extensions.GitRepositories`) e **Agent Skills** (`Extensions.AgentSkills`).
 - **Plataforma e segurança:** elevação centralizada via `WinProvision Elevator` (`IElevationService`), verificação obrigatória de SHA-256 para ferramentas em `Tools/` (`ToolPins.cs` + `tool.json`), self-update MSI com SHA-256 obrigatório, redação automática de segredos em logs (`LogSanitizer`), agendador de tarefas, notificações nativas e modo de eficiência em segundo plano.
+- **Instalador com interface própria:** `WinProvision.Store-<versão>-x64-Setup.exe` (WiX Burn e Avalonia, em `pt-BR` e `en`) instala, atualiza, repara e desinstala o mesmo MSI, sem criar uma segunda entrada em "Aplicativos instalados".
 - **Instalador WiX MSI e CLI no `PATH`:** empacotamento WiX Toolset 5 (`installer/build-msi.ps1`) com a CLI `winprovision` registrada no `PATH` do sistema e governança completa do repositório (`SECURITY.md`, `PRIVACY.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `.github/CODEOWNERS`, `.github/dependabot.yml`, template de PR e formulários de issue).
 
 ### Corrigido
