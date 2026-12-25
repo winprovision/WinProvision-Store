@@ -281,6 +281,8 @@ jobs:
       - name: Criar e publicar GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          # O job de publicação não faz checkout: sem isto o gh não sabe em qual repositório criar a release.
+          GH_REPO: ${{ github.repository }}
           RELEASE_VERSION: ${{ inputs.version }}
         run: |
           $version = $env:RELEASE_VERSION
