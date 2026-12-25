@@ -39,7 +39,7 @@ public sealed class OfflinePackageBuilder(OfflineDownload download, string? appl
     private readonly record struct Staged(string File, string Version);
 
     public async Task<OfflineBuildReport> BuildAsync(IReadOnlyList<OfflineRequest> requests, string zipPath,
-        IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
+        IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default, Action? packaging = null)
     {
         ArgumentNullException.ThrowIfNull(requests);
         ArgumentException.ThrowIfNullOrWhiteSpace(zipPath);
@@ -74,6 +74,7 @@ public sealed class OfflinePackageBuilder(OfflineDownload download, string? appl
             if (items.Count == 0)
                 return new OfflineBuildReport(null, items, skipped);
 
+            packaging?.Invoke();
             var standalone = await WriteIndexAsync(work, items, skipped, cancellationToken).ConfigureAwait(false);
             progress?.Report(new OperationProgress("offline", Message: "Criando o ZIP..."));
             await WriteZipAsync(work, zipPath, cancellationToken).ConfigureAwait(false);

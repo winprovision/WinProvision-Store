@@ -25,6 +25,9 @@ public sealed record OperationDescription(string Name, string? VersionBefore = n
     /// <summary>Iniciada pelo app (atualização automática): espera atrás do que o usuário pedir.</summary>
     public bool Background { get; init; }
 
+    /// <summary>Passo de um trabalho maior: depois de concluído, o cartão sai assim que o do passo seguinte aparece.</summary>
+    public bool Step { get; init; }
+
     /// <summary>Chamado quando a operação sai da fila e começa; pode vir de qualquer thread.</summary>
     public Action? Started { get; init; }
 }

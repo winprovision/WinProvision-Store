@@ -63,21 +63,48 @@ public sealed class BundlesService(MultiProviderOrchestrator orchestrator, ISett
 
     private const string FileProvider = "installer";
 
-    /// <summary>Monta o ZIP offline com a coleção inteira; o andamento e o resultado ficam no painel de operações.</summary>
-    public Task<OperationResult> ExportOfflineAsync(string zipPath)
+    /// <summary>Tempo em que um passo concluído fica à vista antes de o seguinte tomar o lugar dele.</summary>
+    public TimeSpan StepPause { get; set; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Monta o ZIP offline com a coleção inteira. No painel de operações aparece um passo de cada vez: o download de cada
+    /// pacote e, quando todos terminam, a exportação.
+    /// </summary>
+    public async Task<OperationResult> ExportOfflineAsync(string zipPath)
     {
         var requests = _items
             .Select(item => new OfflineRequest(item.Row.Identity.ProviderId, item.Row.Id, item.Row.Name, item.Row.Version))
             .ToList();
         var name = Path.GetFileName(zipPath);
-        return orchestrator.TrackAsync("offline-export", new PackageIdentity(FileProvider, name), new OperationDescription(name),
-            async (progress, token) =>
+        using var cancellation = new CancellationTokenSource();
+        var packaging = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var builder = new OfflinePackageBuilder(async (request, directory, inner) =>
+        {
+            var result = await orchestrator.DownloadForOfflineAsync(new PackageIdentity(request.ProviderId, request.PackageId),
+                directory, inner, new OperationDescription(request.Name) { Step = true });
+            // Cancelar um download desiste da exportação, não só daquele pacote.
+            if (result.ErrorCode == OperationErrorCode.Cancelled)
+                await cancellation.CancelAsync();
+            else if (result.IsSuccess)
+                await Task.Delay(StepPause, inner);
+            return result;
+        }, AppContext.BaseDirectory);
+        // Cópia e cálculo de hash de arquivos grandes fora da thread da janela.
+        var build = Task.Run(() => builder.BuildAsync(requests, zipPath, null, cancellation.Token, () => packaging.TrySetResult()));
+        await Task.WhenAny(packaging.Task, build);
+
+        return await orchestrator.TrackAsync("offline-export", new PackageIdentity(FileProvider, name), new OperationDescription(name),
+            async (_, token) =>
             {
-                var builder = new OfflinePackageBuilder((request, directory, inner) => orchestrator.DownloadForOfflineAsync(
-                    new PackageIdentity(request.ProviderId, request.PackageId), directory, inner, new OperationDescription(request.Name)),
-                    AppContext.BaseDirectory);
-                // Cópia e cálculo de hash de arquivos grandes fora da thread da janela.
-                return Summary(await Task.Run(() => builder.BuildAsync(requests, zipPath, progress, token), token));
+                using var registration = token.Register(cancellation.Cancel);
+                try
+                {
+                    return Summary(await build);
+                }
+                catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+                {
+                    return OperationResult.CancelledResult();
+                }
             });
     }
 
@@ -112,7 +139,7 @@ public sealed class BundlesService(MultiProviderOrchestrator orchestrator, ISett
         IReadOnlyList<OfflineStep>? steps = null;
         try
         {
-            await orchestrator.TrackAsync("offline-open", new PackageIdentity(FileProvider, name), new OperationDescription(name),
+            await orchestrator.TrackAsync("offline-open", new PackageIdentity(FileProvider, name), new OperationDescription(name) { Step = true },
                 async (_, token) =>
                 {
                     var opened = await Task.Run(() => OfflinePackageReader.OpenAsync(path, token), token);
@@ -127,16 +154,19 @@ public sealed class BundlesService(MultiProviderOrchestrator orchestrator, ISett
                 return;
 
             var shown = new HashSet<WinProvision.Contracts.Providers.PackageFileInfo>(ReferenceEqualityComparer.Instance);
-            var outcomes = await OfflinePackageInstallation.RunAsync(steps, (step, token) =>
+            var outcomes = await OfflinePackageInstallation.RunAsync(steps, async (step, token) =>
             {
                 shown.Add(step.File);
                 var identity = new PackageIdentity(FileProvider, step.File.Id, "offline");
-                var description = new OperationDescription(step.File.Name, VersionAfter: step.File.Version);
+                var description = new OperationDescription(step.File.Name, VersionAfter: step.File.Version) { Step = true };
                 // Instalado não é executado de novo, e o cartão diz isso em vez de "instalado com sucesso".
-                return step.File.Installed
+                var result = await (step.File.Installed
                     ? orchestrator.TrackAsync("offline-skip", identity, description, (_, _) => Task.FromResult(
                         OperationResult.Ok(string.Format(Localizer.T("{0} was already installed"), step.File.Name))), token)
-                    : orchestrator.InstallFileAsync(identity, step.Path, allowUnsigned, token, description);
+                    : orchestrator.InstallFileAsync(identity, step.Path, allowUnsigned, token, description));
+                if (result.IsSuccess)
+                    await Task.Delay(StepPause, CancellationToken.None);
+                return result;
             });
             // O que não chegou a rodar (dependência com falha, cancelamento) também aparece no painel.
             foreach (var outcome in outcomes.Where(o => !shown.Contains(o.File)))

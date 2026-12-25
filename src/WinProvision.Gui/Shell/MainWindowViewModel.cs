@@ -675,6 +675,17 @@ public sealed partial class MainWindowViewModel : ObservableObject
         NotifyOperations();
         // A operação pode ter terminado antes de o cartão existir (ex.: provedor indisponível).
         item.Refresh();
+        _ = ReplaceFinishedStepsAsync(item);
+    }
+
+    // Num trabalho em passos (exportar ou instalar um pacote offline) só o passo atual fica na tela; falhas continuam.
+    private async Task ReplaceFinishedStepsAsync(OperationItemViewModel current)
+    {
+        bool Done(OperationItemViewModel item) => item != current && item.IsSucceeded && item.Run.Description.Step;
+        if (!Operations.Any(Done) || await _keepSuccessful())
+            return;
+
+        _dispatch(() => RemoveWhere(Done));
     }
 
     private void OnOperationStateChanged(OperationItemViewModel item)

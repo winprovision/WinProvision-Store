@@ -84,7 +84,7 @@ Os pacotes do Installer packages já têm o próprio `.json`.
 - **Sem elevação:** o `RunOnce` da máquina chega elevado numa conta administradora. A CLI então cria a tarefa
   `\WinProvision\OfflineFirstLogon` (nível limitado, apagada pelo Windows depois de expirar) e instala por ela.
   Confirmado em VM: `elevado=False`. Os perfis de provisionamento ainda usam só o `RunOnce`.
-- **Interface:** andamento e resultado ficam no painel de operações; a única janela é a confirmação da instalação.
+- **Interface:** andamento e resultado ficam no painel de operações; a única janela é a confirmação da instalação. Aparece um passo de cada vez (cada download e só depois a exportação; na instalação, cada programa); o passo concluído dá lugar ao seguinte e as falhas continuam na tela. Cancelar um download cancela a exportação inteira.
 - **Já instalado não reinstala:** vale também o mesmo programa em versão igual ou mais nova com outro código de produto.
 
 ---
