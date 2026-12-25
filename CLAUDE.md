@@ -1,69 +1,86 @@
-# CLAUDE.md — Guia Mestre de Execução do WinProvision.Next
+# CLAUDE.md — Guia Técnico de Engenharia do WinProvision Store
 
-Você está trabalhando na reconstrução modular do **WinProvision.Next** (licença **MIT**).
-**Idioma obrigatório**: Responda **sempre** ao usuário em **Português do Brasil (pt-BR)**.
-**Prioridade atual**: Foco **100% no código de motor, provedores, bootstrap, plataforma, LAN, ícones base e CLI**. **NÃO construa interface gráfica (GUI/aparência) nesta etapa** — a UI será decidida apenas após todos os blocos de motor e plataforma estarem completos e testados.
+Guia de referência para manutenção e evolução do **WinProvision Store** (versão `2.0.0`, licença **MIT**).
 
----
-
-## 1. Ordem Obrigatória de Leitura Antes de Codificar
-
-Os documentos foram divididos em arquivos curtos em `docs/` para leitura rápida e precisa:
-
-1. `docs/arquitetura/01-VISAO-E-BENCHMARK.md` — Premissas, benchmark com GitHub (`UniGetUI`, `winget-cli`, `pinget`, `Scoop`) e mapa de reuso MIT vs. descarte.
-2. `docs/arquitetura/02-ARQUITETURA-MODULAR.md` — Regras de isolamento 100% modular, camadas, submódulos especialistas e contratos de erro/progresso.
-3. `docs/arquitetura/03-RECURSOS-E-PREVISIBILIDADE.md` — Orçamento estrito de CPU, RAM e SSD, NativeAOT, streaming e locks determinísticos.
-4. `docs/arquitetura/04-MOTORES-BOOTSTRAP-E-TOOLS.md` — Auto-verificação e provisionamento dos motores (`WinGet`, `Store.exe`, `Chocolatey`), pasta `Tools/` e conformidade MIT.
-5. `docs/arquitetura/05-ESPECIFICACAO-CLI.md` — Sintaxe estilo `winget` e `store.exe`, exit codes e modos `SetupComplete` / `FirstLogon`.
-6. `docs/planos/06-PLANO-DE-IMPLANTACAO-BLOCOS.md` — Roteiro inicial (`BLOCO-01` a `BLOCO-14`).
-7. `docs/blocos/motor/07-BLOCOS-REFINAMENTO.md` — Blocos especialistas de correção e hardening (`BLOCO-15` a `BLOCO-19`).
-8. `docs/blocos/plataforma/08-BLOCOS-PLATAFORMA.md` — **Módulos de plataforma estilo UniGetUI (`BLOCO-20` a `BLOCO-25`)**: Configurações Gerais + DPAPI, Logs, Notificações, Agendador/Segundo Plano (EcoQoS), Auto-Atualização e Backup via GitHub Gist.
-9. `docs/blocos/plataforma/09-BLOCOS-LAN-E-ICONS.md` — **Distribuição LAN e Ícones Base (`BLOCO-26` a `BLOCO-28`)**: Distribuição P2P em LAN baseada no protocolo **LocalSend v2 (Apache-2.0)** + integração na CLI (`winprovision lan`) e catálogo **Microsoft Fluent Icons (MIT)** (`Platform.Icons`).
-10. `docs/blocos/motor/10-BLOCO-FECHAMENTO-MOTOR.md` — **Fechamento do Motor (`BLOCO-29` e `BLOCO-30`)**: Auditoria NativeAOT pós-`BLOCO-28`, medição de footprint, empacotamento de `Tools/` no publish e ajustes de configuração para `SelfUpdate`/`CloudBackup`.
-11. `docs/blocos/interface/11-BLOCOS-GUI-AVALONIA.md` — **Interface Gráfica em Avalonia 12 (`BLOCO-31` a `BLOCO-36`)**: Visual inicial estilo `UniGetUI` (sem categorias), ícones `Microsoft Fluent Icons (MIT)` e branch exclusiva `feat/gui-avalonia`. Execute um bloco por vez na ordem definida.
-12. `docs/README.md` — **Índice completo da documentação**: lista todos os documentos em `docs/` (`01` a `39`).
+**Idioma obrigatório:** toda comunicação e documentação técnica deve ser escrita em **Português do Brasil (`pt-BR`)**.
 
 ---
 
-## 2. Repositórios Locais de Referência (Somente Leitura)
+## 1. Mapa da documentação
 
-Consulte diretamente no disco sempre que precisar portar algoritmos validados sob licença MIT:
-- **UniGetUI (MIT — Referência Principal)**: `C:\Users\Gabriel\Documents\UniGetUI-main`
-- **WinProvision Legado (MIT — Consulta de regras/tabelas)**: `C:\Users\Gabriel\Documents\WinProvision_Store\repo-cdn-perf`
+Antes de alterar um módulo, consulte o documento correspondente:
 
-> **Regra de Reuso MIT**: Sempre que portar ou adaptar código do `UniGetUI` ou `winget-cli`, preserve o aviso de copyright no topo do arquivo C# e registre em `THIRD-PARTY-NOTICES.md`. Nunca reescreva do zero ferramentas complexas (como o antigo *Viper*): utilize os utilitários padronizados em `Tools/`.
-
----
-
-## 3. Regras Inegociáveis de Engenharia
-
-1. **Isolamento Modular Absoluto**:
-   - Submódulos especialistas (ex: `WinGet.Catalog`, `WinGet.Installer`, `WinGet.Bootstrap`) **são especialistas apenas na sua função** e **NUNCA** conhecem ou referenciam outros submódulos ou outros provedores.
-   - Apenas o `<Motor>.Orchestrator` orquestra seus submódulos e recebe `OperationResult<T>`, `OperationProgress` e `OperationErrorCode`.
-   - Funções comuns (processos, downloads/Aria2c, registro, locks MSI, elevação, hashing, logs) ficam em `WinProvision.Core` (ou classes base em `WinProvision.Engine.Base`) e são requisitadas via interface.
-2. **Zero Violação de Fronteira**:
-   - Rode `dotnet test WinProvision.Next.slnx` a cada alteração. `WinProvision.Architecture.Tests` deve passar com **0 falhas e 0 avisos de fronteira**.
-3. **Baixo Consumo (CPU, RAM, SSD) e Compatibilidade NativeAOT**:
-   - Proibido usar reflexão dinâmica (`JsonSerializer` sempre com `JsonSerializerContext` source-generated; `<IsAotCompatible>true</IsAotCompatible>` em todas as bibliotecas).
-   - Processamento de saída de processos sempre em streaming linha a linha, nunca acumulando dezenas de MB na RAM.
+- **[docs/README.md](docs/README.md)** — Índice geral da documentação técnica.
+- **[docs/arquitetura.md](docs/arquitetura.md)** — Camadas, isolamento modular, contratos e orquestração.
+- **[docs/desempenho-e-recursos.md](docs/desempenho-e-recursos.md)** — Orçamento de CPU, RAM e disco, streaming e modo ocioso.
+- **[docs/motores-e-tools.md](docs/motores-e-tools.md)** — Provedores de pacotes, bootstrap e pasta `Tools/`.
+- **[docs/cli.md](docs/cli.md)** — Especificação de comandos, flags, códigos de saída e JSON.
+- **[docs/interface-grafica.md](docs/interface-grafica.md)** — Arquitetura Avalonia 12, navegação, temas e localização.
+- **[docs/provisionamento-e-unattend.md](docs/provisionamento-e-unattend.md)** — Provisionamento em 7 etapas, `SetupComplete`/`FirstLogon` e `autounattend.xml`.
+- **[docs/office.md](docs/office.md)** — Integração com o Microsoft Office Deployment Tool (ODT).
+- **[docs/plataforma-e-extensoes.md](docs/plataforma-e-extensoes.md)** — Plataforma, DPAPI, logs, notificações, agendador, LAN, backup/sync GitHub e extensões.
+- **[docs/installer-packages-e-offline.md](docs/installer-packages-e-offline.md)** — Installer Packages e pacotes ZIP offline.
+- **[docs/compilacao-e-distribuicao.md](docs/compilacao-e-distribuicao.md)** — Build, NativeAOT, MSI e release.
 
 ---
 
-## 4. Regra Obrigatória de Controle de Versão (Git Commit por Alteração/Bloco)
+## 2. Estrutura do repositório
 
-**APÓS CADA ALTERAÇÃO FUNCIONAL / BLOCO CONCLUÍDO E VALIDADO COM `dotnet test`:**
+- `src/Foundation/` — Contratos e núcleo compartilhado: `WinProvision.Contracts`, `WinProvision.Core`, `WinProvision.Engine.Base` e `WinProvision.Orchestration`.
+- `src/Providers/` — Provedores isolados: `WinGet`, `MicrosoftStore`, `Chocolatey`, `PowerShell`, `PowerShell7`, `InstallerPackages` e `WinProvisionCatalog`.
+- `src/Platform/` — Módulos transversais: `Platform.Settings`, `Platform.Logs`, `Platform.Notifications`, `Platform.Scheduler`, `Platform.AutoUpdate`, `Platform.GitHubAuth`, `Platform.CloudBackup`, `Platform.CloudSync`, `Platform.Icons`, `Platform.InstallOptions`, `Platform.Leftovers`, `Platform.Localization` e `Platform.ManagerHealth`.
+- `src/Extensions/` — Recursos opcionais e especializados: `Provisioning`, `Lan`, `Extensions.OfflinePackage`, `Extensions.Drivers`, `Extensions.WindowsUpdate`, `Extensions.GitRepositories` e `Extensions.AgentSkills`.
+- `src/Apps/` — Aplicativos e composição: `WinProvision.Cli` (`winprovision.exe`), `WinProvision.Gui` (`WinProvision.Gui.exe`) e `WinProvision.Composition`.
+- `src/Languages/` — Arquivos de tradução `pt-BR` e `en`.
+- `src/Vendor/` — Pacotes de código de terceiros preservando integralmente seus avisos de licença.
+- `tests/` — Suítes de teste: `WinProvision.Architecture.Tests`, `WinProvision.Core.Tests`, `WinProvision.Engine.Tests`, `WinProvision.Providers.Tests`, `WinProvision.Platform.Tests`, `WinProvision.Cli.Tests`, `WinProvision.Gui.Tests`, `Provisioning.Profile.Tests` e `Provisioning.Unattend.Tests`.
+- `Tools/` — Binários externos isolados com `LICENSE`/`LICENSE.txt` e `tool.json` com SHA-256.
+- `installer/` — Projeto WiX Toolset 5 (`build-msi.ps1`) e modelos do Windows Sandbox.
+- `scripts/` — Scripts de CI (`ci/`), desenvolvimento (`dev/`) e empacotamento/release (`release/`).
 
-1. Verifique `git status` e `git diff` para garantir que nenhum lixo, binário temporário ou segredo entrou.
-2. Faça **obrigatoriamente** um commit Git contendo o **ID do Bloco** no título e a **lista completa de tudo o que foi criado/alterado** no corpo da mensagem:
+---
 
-```text
-[BLOCO-XX] <Título curto e objetivo da entrega>
+## 3. Regras inegociáveis de engenharia
 
-Resumo das alterações:
-- <Projeto/Arquivo 1>: <o que foi implementado ou alterado>
-- <Projeto/Arquivo 2>: <o que foi implementado ou alterado>
-- Testes: <quais testes foram adicionados e resultado da execução>
-- Licenças/Tools: <se houve adição em Tools/ ou THIRD-PARTY-NOTICES.md>
+1. **Isolamento modular absoluto:**
+   - Submódulos especialistas (ex.: `WinGet.Catalog`, `WinGet.Installer`, `WinGet.Bootstrap`) cuidam apenas da própria responsabilidade e nunca conhecem ou referenciam outros submódulos ou provedores.
+   - Apenas o `<Motor>.Orchestrator` coordena seus submódulos usando `OperationResult<T>`, `OperationProgress` e `OperationErrorCode`.
+   - Utilitários comuns (processos, downloads, registro, locks MSI, elevação, hashing e logs) residem em `WinProvision.Core` ou `WinProvision.Engine.Base` e são consumidos via interface.
+   - As fronteiras entre projetos e camadas são fiscalizadas automaticamente por `WinProvision.Architecture.Tests` (deve passar com 0 falhas).
+2. **Compatibilidade NativeAOT e baixo consumo:**
+   - Evite reflexão dinâmica. Use sempre `JsonSerializerContext` source-generated para serialização JSON e mantenha `<IsAotCompatible>true</IsAotCompatible>` nas bibliotecas.
+   - Preserve os limites de CPU, RAM e disco sem processos residentes desnecessários.
+3. **Streaming em `ProcessRunner`:**
+   - Consuma `stdout` e `stderr` de processos externos linha a linha em streaming, sem acumular grandes saídas em memória.
+4. **Elevação centralizada:**
+   - Toda operação privilegiada deve passar exclusivamente por `IElevationService` (`WinProvision Elevator`). Não adicione chamadas diretas de elevação em outros módulos.
+5. **Integridade SHA-256 de `Tools/`:**
+   - Todo binário em `Tools/<nome>/` deve ter `LICENSE`/`LICENSE.txt` integral, manifesto `tool.json` e hash SHA-256 correspondente fixado em `src/Foundation/WinProvision.Core/Tools/ToolPins.cs`.
+   - Ferramentas sob licença copyleft permanecem isoladas, não modificadas e invocadas exclusivamente fora de processo.
+6. **Localização completa (`en` e `pt-BR`):**
+   - Toda string visível ao usuário na interface deve existir em `pt-BR` e `en` sem chaves ausentes, validadas pelos testes automatizados de localização.
+7. **Licenças e atribuições:**
+   - Preserve os cabeçalhos de copyright nos arquivos adaptados e mantenha [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) completo e atualizado com licenças, URLs e avisos legais.
+8. **Segurança e dados locais:**
+   - Nunca registre tokens, senhas ou chaves privadas no código ou em logs; utilize `LogSanitizer` e Windows DPAPI para credenciais opcionais.
+
+---
+
+## 4. Validação obrigatória
+
+Execute antes de concluir qualquer alteração:
+
+```powershell
+dotnet test WinProvision.Next.slnx
+pwsh -File scripts/ci/Check-Repository.ps1
 ```
 
-Nunca avance para o próximo bloco sem commitar e testar o bloco atual.
+Quando alterar interoperabilidade, NativeAOT, empacotamento ou distribuição, valide também a publicação descrita em [docs/compilacao-e-distribuicao.md](docs/compilacao-e-distribuicao.md) e, se aplicável, `scripts/ci/Measure-Footprint.ps1`.
+
+---
+
+## 5. Boas práticas de commits
+
+1. Revise `git status` e `git diff` antes de commitar para impedir a entrada de artefatos (`bin/`, `obj/`, `.vs/`), arquivos temporários ou segredos.
+2. Escreva mensagens claras e descritivas em `pt-BR`, resumindo o escopo alterado, os testes executados e eventuais atualizações em `Tools/` ou `THIRD-PARTY-NOTICES.md`.
+3. Mantenha cada commit focado em uma mudança coesa e validada pelos testes.

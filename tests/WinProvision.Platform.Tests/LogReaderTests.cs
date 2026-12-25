@@ -86,14 +86,14 @@ public sealed class LogReaderTests : IDisposable
     public async Task TailRedactsCredentialsAndUserPaths()
     {
         Write("interactive.log",
-            Line(1, "Error", "gist", "token=ghp_" + "abcdefghijklmnopqrstuvwxyz0123 em C:\\Users\\Gabriel\\Documents\\x.json"),
+            Line(1, "Error", "gist", "token=ghp_" + "abcdefghijklmnopqrstuvwxyz0123 em C:\\Users\\Fulano\\Documents\\x.json"),
             Line(2, "Warning", "http", "Authorization: Bearer eyJhbGciOi.payload.sig"));
 
         var result = await new LogReaderService(LogDir).TailAsync(new LogQuery(LogSources.Interactive, null, 10));
 
         var text = string.Join('\n', result.Value!.Select(entry => entry.Message));
         Assert.DoesNotContain("ghp_" + "abcdefghijklmnopqrstuvwxyz0123", text);
-        Assert.DoesNotContain("Gabriel", text);
+        Assert.DoesNotContain("Fulano", text);
         Assert.DoesNotContain("eyJhbGciOi", text);
         Assert.Contains("%USERPROFILE%\\Documents\\x.json", text);
     }
@@ -168,7 +168,7 @@ public sealed class LogReaderTests : IDisposable
     [InlineData("ghp_" + "abcdefghijklmnopqrstuvwxyz0123", "***")]
     [InlineData("github_pat_11ABCDEFG0123456789_xyz", "***")]
     [InlineData("nada a ocultar", "nada a ocultar")]
-    [InlineData("{\"path\":\"C:\\\\Users\\\\Gabriel\\\\tools\"}", "{\"path\":\"%USERPROFILE%\\\\tools\"}")]
+    [InlineData("{\"path\":\"C:\\\\Users\\\\Fulano\\\\tools\"}", "{\"path\":\"%USERPROFILE%\\\\tools\"}")]
     public void SanitizerRedactsSecretsWithoutTouchingOrdinaryText(string input, string expected)
     {
         Assert.Equal(expected, LogSanitizer.Sanitize(input));

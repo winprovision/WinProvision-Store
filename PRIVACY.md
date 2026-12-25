@@ -1,10 +1,10 @@
 # Privacidade — WinProvision Store
 
-Esta política descreve como o aplicativo desktop (Avalonia 12) e a CLI `winprovision` do **WinProvision Store v2** tratam dados locais e comunicações de rede.
+Esta política descreve como o aplicativo desktop (Avalonia 12) e a CLI `winprovision` do **WinProvision Store** tratam dados locais e comunicações de rede.
 
 ## Sem telemetria nem publicidade
 
-O **WinProvision Store v2** não possui telemetria, rastreamento de uso nem publicidade. O cliente não envia automaticamente seu inventário de aplicativos, preferências ou logs para o mantenedor.
+O **WinProvision Store** não possui telemetria, rastreamento de uso nem publicidade. O cliente não envia automaticamente seu inventário de aplicativos, preferências ou logs para o mantenedor.
 
 ## Dados armazenados localmente
 
@@ -22,10 +22,12 @@ Logs e históricos podem conter nomes de pacotes, identificadores, caminhos e sa
 
 As comunicações de rede ocorrem apenas para atender às funções que você abrir, configurar ou executar pela GUI/CLI:
 
-- **Provedores de pacotes**: **WinGet**, **Microsoft Store**, **Chocolatey** e **PowerShell Gallery** (PowerShell 5.1 / 7) recebem consultas de busca, versões, metadados e downloads solicitados.
-- **Microsoft Office Deployment Tool (ODT)**: baixado/consultado sob demanda ao utilizar o módulo de instalação ou configuração do Microsoft Office.
-- **GitHub OAuth, Backup em Gist e Sync privado**: utilizados **somente quando você faz login** via GitHub OAuth Device Flow. Quando habilitados, o cliente acessa a API do GitHub para autenticação, backup em **Gist secreto** e sincronização opcional no repositório privado `winprovision-data`. Esses conteúdos não possuem criptografia ponta a ponta adicional além do HTTPS e dos controles de acesso da sua conta do GitHub; não armazene senhas ou segredos pessoais em perfis ou coleções.
-- **Distribuição LAN local (LocalSend v2)**: **desligada por padrão**. Quando ativada pelo usuário, anuncia presença via UDP multicast e transfere arquivos exclusivamente na rede local (LAN).
+- **Provedores de pacotes:** **WinGet**, **Microsoft Store**, **Chocolatey** e **PowerShell Gallery** (PowerShell 5.1 / 7) recebem consultas de busca, versões, metadados e downloads solicitados.
+- **Catálogo WinProvision:** quando consultado ou habilitado, acessa `https://cdn.winprovisionstore.com.br/v3/winget/` para metadados assinados de pacotes e instaladores.
+- **Installer Packages:** quando você adiciona fontes de rede ou HTTPS em **Installer Packages**, o aplicativo acessa exclusivamente os endereços configurados por você para ler `index.json`, manifestos e instaladores `.exe`/`.msi`.
+- **Microsoft Office Deployment Tool (ODT):** baixado e consultado sob demanda ao utilizar o módulo de instalação ou configuração do Microsoft Office.
+- **GitHub OAuth, Backup em Gist e Sync privado:** utilizados **somente quando você faz login** via GitHub OAuth Device Flow. Quando habilitados, o cliente acessa a API do GitHub para autenticação, backup em **Gist secreto** e sincronização opcional no repositório privado `winprovision-data`. Esses conteúdos não possuem criptografia ponta a ponta adicional além do HTTPS e dos controles de acesso da sua conta do GitHub; não armazene senhas ou segredos pessoais em perfis ou coleções.
+- **Distribuição LAN local (LocalSend v2):** **desligada por padrão**. Quando ativada pelo usuário, anuncia presença via UDP multicast e transfere arquivos exclusivamente na rede local (LAN).
 
 Cada serviço externo recebe os dados técnicos inerentes à conexão HTTP/HTTPS (como endereço IP, recurso solicitado e cabeçalhos) e aplica suas próprias políticas de retenção e privacidade.
 

@@ -8,7 +8,7 @@ namespace WinProvision.Extensions.OfflinePackage;
 
 /// <summary>
 /// Converte o manifesto que o <c>winget download</c> grava no <c>.json</c> que o Installer packages lê ao lado do instalador
-/// (formato em docs/45), para o pacote offline (BLOCO-463).
+/// (formato em docs/installer-packages-e-offline.md), para o pacote offline (BLOCO-463).
 /// </summary>
 public static class WinGetSidecar
 {

@@ -8,7 +8,7 @@ namespace WinProvision.Core.Process;
 /// </summary>
 public sealed class ProcessRunner : IProcessRunner
 {
-    /// <summary>Teto por fluxo (docs/03): o streaming entrega tudo; o resultado guarda só o final da saída.</summary>
+    /// <summary>Teto por fluxo (docs/desempenho-e-recursos.md): o streaming entrega tudo; o resultado guarda só o final da saída.</summary>
     internal const int MaxBufferedChars = 4 * 1024 * 1024;
 
     public async Task<ProcessRunResult> RunAsync(ProcessRunOptions options, CancellationToken cancellationToken = default)

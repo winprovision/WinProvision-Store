@@ -25,7 +25,7 @@ public sealed class GitException(string message, Exception? innerException = nul
 /// </summary>
 public sealed class GitRunner(IGitProcessRunner? processes = null)
 {
-    /// <summary>Teto por fluxo (docs/03): comandos curtos nunca chegam perto disso.</summary>
+    /// <summary>Teto por fluxo (docs/desempenho-e-recursos.md): comandos curtos nunca chegam perto disso.</summary>
     private const int MaxChars = 4 * 1024 * 1024;
 
     private readonly IGitProcessRunner _processes = processes ?? new GitProcessRunner();

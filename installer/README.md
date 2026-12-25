@@ -1,54 +1,45 @@
 # Instalador MSI (WiX 5)
 
-Projeto em `WinProvision.Installer/`. Instalação por máquina em `%ProgramFiles%\WinProvision Store`,
-com a GUI, a CLI `winprovision` e `Tools/` na mesma pasta.
+Projeto em `WinProvision.Installer/` para gerar o instalador oficial do **WinProvision Store** com **WiX Toolset 5**. A instalação por máquina é gravada em `%ProgramFiles%\WinProvision Store`, reunindo a interface desktop (`WinProvision.Gui.exe`), a CLI (`winprovision.exe`) e a pasta `Tools/` no mesmo diretório.
 
-## CLI no PATH
+Para o guia completo de compilação, NativeAOT, assinatura, release e publicação, consulte [docs/compilacao-e-distribuicao.md](../docs/compilacao-e-distribuicao.md).
 
-A pasta de instalação entra no `PATH` do sistema pelo elemento `<Environment>` do MSI
-(`Permanent="no"`): a desinstalação remove a entrada e a atualização não a duplica.
+## CLI no `PATH`
 
-Verificação, em um terminal **novo** (terminais já abertos mantêm o `PATH` antigo):
+A pasta de instalação é adicionada ao `PATH` do sistema pelo elemento `<Environment>` do MSI (`Permanent="no"`): a desinstalação remove a entrada e atualizações não a duplicam.
+
+Verificação em um terminal **novo** (terminais abertos antes da instalação mantêm o `PATH` anterior):
 
 ```powershell
 where.exe winprovision
-```
-
-```powershell
 winprovision --version
 ```
 
-No `FirstLogon` do `autounattend.xml`, o processo pode ter herdado o `PATH` anterior à instalação; se o MSI
-for instalado na mesma sessão, use o caminho completo `%ProgramFiles%\WinProvision Store\winprovision.exe`.
+No `FirstLogon` do `autounattend.xml`, o processo pode herdar o `PATH` anterior à instalação; se o MSI for instalado na mesma sessão, utilize o caminho completo `%ProgramFiles%\WinProvision Store\winprovision.exe`.
 
 ## Gerar o MSI
 
-Requer .NET SDK 10 e as ferramentas C++ do Visual Studio (NativeAOT). O WiX vem do NuGet
-(`WixToolset.Sdk`), sem instalação separada.
+Requer **.NET SDK 10** e as ferramentas C++ do Visual Studio (**NativeAOT**). Os pacotes do WiX vêm do NuGet (`WixToolset.Sdk`), sem necessidade de instalação separada.
 
 ```powershell
 pwsh -File installer/build-msi.ps1 -Version 2.0.0
 ```
 
-Saída em `installer/artifacts/`: o MSI, o `.sha256` e o `WinProvision.wsb`.
+Saída em `installer/artifacts/`: o instalador `.msi`, o arquivo `.sha256` e o `WinProvision.wsb`.
 
 ## Smoke test automático
 
-Abra `installer/artifacts/WinProvision.SmokeTest.wsb` (gerado pelo `build-msi.ps1`; o arquivo em `installer/sandbox/`
-é só o modelo). O Sandbox instala, verifica e desinstala o MSI sozinho, e grava `result.json`, `summary.txt`
-e os logs em `installer/artifacts/wsb-results/`. Os resultados sobrevivem a um novo build do MSI.
+Abra `installer/artifacts/WinProvision.SmokeTest.wsb` (gerado pelo `build-msi.ps1`; o arquivo em `installer/sandbox/` é apenas o modelo). O Windows Sandbox instala, valida e desinstala o MSI automaticamente e grava `result.json`, `summary.txt` e os logs em `installer/artifacts/wsb-results/`. Os resultados são preservados entre builds do MSI.
 
 ## Teste amplo da CLI e do provisionamento
 
-Abra `installer/artifacts/WinProvision.CliTest.wsb`. Instala o MSI, exercita os comandos da CLI, aplica perfis,
-confere os efeitos no Windows e testa os motores de pacotes (precisa de rede; leva alguns minutos).
-Resultados em `installer/artifacts/wsb-results/cli/`: `summary.txt`, `result.json` e um log por comando.
+Abra `installer/artifacts/WinProvision.CliTest.wsb`. O Sandbox instala o MSI, exercita os comandos da CLI, aplica perfis, verifica os efeitos no Windows e testa os provedores de pacotes (requer acesso à rede). Os resultados ficam em `installer/artifacts/wsb-results/cli/`: `summary.txt`, `result.json` e um log por comando.
 
-## Testar no Windows Sandbox ou VM
+## Testar manualmente no Windows Sandbox ou VM
 
-Abra `installer/artifacts/WinProvision.wsb` e execute o MSI dentro do Sandbox.
+Abra `installer/artifacts/WinProvision.wsb` e execute o MSI dentro do ambiente isolado:
 
-- [ ] Instala sem erros em Windows limpo.
-- [ ] `winprovision --help` funciona em um **novo** terminal sem caminho completo.
-- [ ] O atalho do Menu Iniciar abre o WinProvision Store.
-- [ ] Desinstalar remove os arquivos e a entrada do `PATH`.
+- [ ] Instala sem erros em um Windows limpo.
+- [ ] `winprovision --help` funciona em um **novo** terminal sem informar caminho completo.
+- [ ] O atalho do Menu Iniciar abre o **WinProvision Store**.
+- [ ] A desinstalação remove os arquivos e a entrada do `PATH`.

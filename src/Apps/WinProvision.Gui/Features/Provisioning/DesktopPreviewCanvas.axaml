@@ -91,7 +91,7 @@
               </Panel>
             </StackPanel>
 
-            <!-- Ícones do R2 (docs/12): só aparecem quando todos os do tema carregaram; "{0}" é dark/light. -->
+            <!-- Ícones do R2 (docs/interface-grafica.md): só aparecem quando todos os do tema carregaram; "{0}" é dark/light. -->
             <Panel x:Name="AssetBar" IsVisible="False">
               <Border VerticalAlignment="Center" HorizontalAlignment="{Binding WidgetsAlignment}" Margin="{Binding WidgetsMargin}">
                 <Image Tag="widgets/weather-widget-{0}.png" Width="42" Height="18" Stretch="Uniform"

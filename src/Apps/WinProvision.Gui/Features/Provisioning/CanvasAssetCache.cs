@@ -5,7 +5,7 @@ namespace WinProvision.Gui.Features.Provisioning;
 
 /// <summary>
 /// PNGs da barra de tarefas da prévia: baixados do R2 sob demanda, guardados em disco e reaproveitados em memória.
-/// Nada é distribuído com o aplicativo (docs/12). Falhas devolvem nulo e a próxima chamada tenta de novo.
+/// Nada é distribuído com o aplicativo (docs/interface-grafica.md). Falhas devolvem nulo e a próxima chamada tenta de novo.
 /// </summary>
 public sealed class CanvasAssetCache(HttpClient http, string directory)
 {

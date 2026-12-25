@@ -30,7 +30,7 @@ public sealed class CrashReportWriterTests : IDisposable
         var level2 = new InvalidOperationException("level-2-message", level3);
         var level1 = new InvalidOperationException("level-1-message", level2);
         var root = new InvalidOperationException(
-            $"Boom at C:\\Users\\Gabriel\\secret\\app.log with {fakeToken}",
+            $"Boom at C:\\Users\\Fulano\\secret\\app.log with {fakeToken}",
             level1);
 
         var fixedTime = new DateTimeOffset(2026, 12, 23, 12, 34, 56, TimeSpan.Zero);
@@ -43,7 +43,7 @@ public sealed class CrashReportWriterTests : IDisposable
         Assert.Contains("level-2-message", report, StringComparison.Ordinal);
         Assert.Contains("level-3-message", report, StringComparison.Ordinal);
         Assert.DoesNotContain("level-4-should-not-appear", report, StringComparison.Ordinal);
-        Assert.DoesNotContain(@"C:\Users\Gabriel", report, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(@"C:\Users\Fulano", report, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(fakeToken, report, StringComparison.Ordinal);
         Assert.Contains("%USERPROFILE%", report, StringComparison.Ordinal);
         Assert.Contains("***", report, StringComparison.Ordinal);
@@ -53,7 +53,7 @@ public sealed class CrashReportWriterTests : IDisposable
     public void TryWrite_WritesUtf8WithoutBomAndSanitizesContent()
     {
         var fakeToken = "ghp_" + "abcdefghijklmnopqrstuvwxyz0123";
-        var ex = new InvalidOperationException($"Failure in C:\\Users\\Gabriel\\file.txt token={fakeToken}");
+        var ex = new InvalidOperationException($"Failure in C:\\Users\\Fulano\\file.txt token={fakeToken}");
 
         var path = CrashReportWriter.TryWrite(_tempDir, ex, "AppDomain", "2.0.0");
 
@@ -64,7 +64,7 @@ public sealed class CrashReportWriterTests : IDisposable
         Assert.False(bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF);
 
         var content = Encoding.UTF8.GetString(bytes);
-        Assert.DoesNotContain(@"C:\Users\Gabriel", content, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(@"C:\Users\Fulano", content, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(fakeToken, content, StringComparison.Ordinal);
         Assert.Contains("%USERPROFILE%", content, StringComparison.Ordinal);
         Assert.Contains("***", content, StringComparison.Ordinal);

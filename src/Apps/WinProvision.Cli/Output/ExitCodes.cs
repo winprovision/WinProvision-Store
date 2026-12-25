@@ -2,7 +2,7 @@ using WinProvision.Contracts.Operations;
 
 namespace WinProvision.Cli.Output;
 
-/// <summary>Códigos de saída padronizados (docs/arquitetura/05-ESPECIFICACAO-CLI.md, seção 3).</summary>
+/// <summary>Códigos de saída padronizados (docs/cli.md, "Códigos de saída").</summary>
 public static class ExitCodes
 {
     /// <summary>Sucesso total, ou pacote já instalado/atualizado (idempotente).</summary>
