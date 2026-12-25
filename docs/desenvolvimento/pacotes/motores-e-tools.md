@@ -10,6 +10,7 @@ O provedor **WinGet** adota uma arquitetura de transporte híbrido para equilibr
 
 - **Busca**: prioriza execução via CLI com reserva COM para baixa latência e ampla cobertura de resultados.
 - **Listagem de instalados, atualizações e mutações**: opera em modo **COM-first** no perfil padrão, usando `WinGet.ComCatalog` e `WinGet.ComInstaller` (in-process quando o processo já está elevado, ou via worker elevado acionado pelo `WinProvision Elevator`). Se a operação comprovadamente não iniciou após **30 s**, realiza fallback seguro para a CLI.
+- **Vida dos objetos COM**: chamadas demoradas passam por `WinGetComSession.HoldAsync`, porque a projeção do pacote ComInterop não segura o objeto e, no processo elevado, uma coleta de memória durante a chamada causaria violação de acesso.
 - **Execução como `NT AUTHORITY\SYSTEM` (`SetupComplete`)**: utiliza o cliente portátil `pinget` (`Tools/pinget`), que dispensa o registro MSIX de usuário exigido pelo `winget.exe` tradicional.
 - **Bootstrap direto**: instala o App Installer e suas dependências oficiais via WinRT com verificação de SHA-256 e fallback automático para PowerShell quando necessário.
 - **Segurança de atualização**: verifica mudanças de host do instalador entre versões e oferece opções dedicadas em **Gerenciadores → WinGet**:
