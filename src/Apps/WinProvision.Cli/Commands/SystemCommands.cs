@@ -211,7 +211,9 @@ internal sealed class SystemCommands(CliContext context)
                 continue;
             }
 
-            var result = await services.Engines.ProvisionAsync(engineId, context.ProgressFor(cli), ct);
+            OperationResult result;
+            using (var progress = context.ProgressFor(cli, CliMessages.ProviderDisplayName(engineId)))
+                result = await services.Engines.ProvisionAsync(engineId, progress, ct);
             code = ExitCodes.Combine(code, ExitCodes.From(result));
             items.Add(new CliItem("engine", null, engineId, null, null, null, StatusName(result.Status), result.Message));
             if (!result.IsSuccess)

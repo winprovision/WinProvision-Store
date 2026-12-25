@@ -116,7 +116,8 @@ internal sealed class SourceAndBundleCommands(CliContext context)
         OfflineBuildReport report;
         try
         {
-            report = await builder.BuildAsync(requests, zipPath, context.ProgressFor(cli), ct);
+            using var progress = context.ProgressFor(cli, Path.GetFileName(zipPath));
+            report = await builder.BuildAsync(requests, zipPath, progress, ct);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -184,7 +185,9 @@ internal sealed class SourceAndBundleCommands(CliContext context)
             .Select(entry => ignoreVersions ? entry with { Version = null } : entry)
             .ToList();
 
-        var applied = await services.Packages.ApplyBundleAsync(new PackageBundle(entries), context.ProgressFor(cli), ct);
+        IReadOnlyList<BundleItemResult> applied;
+        using (var progress = context.ProgressFor(cli, Path.GetFileName(fullPath)))
+            applied = await services.Packages.ApplyBundleAsync(new PackageBundle(entries), progress, ct);
 
         var ignoreUnavailable = cli.Has("ignore-unavailable");
         var items = new List<CliItem>();

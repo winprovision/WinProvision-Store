@@ -56,7 +56,8 @@ internal sealed class ProfileCommands(CliContext context)
             return Fail(cli, command, ExitCodes.From(loaded), loaded.ErrorCode,
                 $"{loaded.Message} Receitas no formato antigo usam --phase.");
 
-        var report = await services.Runner.RunAsync(loaded.Value, cli.Has("dry-run"), context.ProgressFor(cli), ct);
+        using var progress = context.ProgressFor(cli, Path.GetFileName(source));
+        var report = await services.Runner.RunAsync(loaded.Value, cli.Has("dry-run"), progress, ct);
         var items = report.Steps
             .Select(step => new CliItem("step", Source, step.Name, null, null, null, step.Warning ? "Warning" : step.Status.ToString(),
                 $"{step.Message} ({step.DurationMs} ms)"))

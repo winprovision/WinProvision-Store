@@ -118,6 +118,19 @@ public sealed class OutputTests
 
         CliConsoleRenderer.Write(output, new StringWriter(), envelope);
 
-        Assert.Equal("admin       ok     sim\ncatalog-v3  ready  válido\n", output.ToString().ReplaceLineEndings("\n"));
+        Assert.Equal("Diagnóstico do ambiente\n\nadmin       ok     sim\ncatalog-v3  ready  válido\n", output.ToString().ReplaceLineEndings("\n"));
     }
+
+    [Theory]
+    [InlineData("needs_reboot", "reiniciar")]
+    [InlineData("requires_elevation", "administrador")]
+    [InlineData("partial", "parcial")]
+    [InlineData("cancelled", "cancelado")]
+    [InlineData("failed", "falha")]
+    [InlineData("success", "concluído")]
+    [InlineData("sent", "enviado")]
+    [InlineData("verified", "verificado")]
+    [InlineData("ok", "ok")]
+    public void HumanStatusTranslatesInternalValuesOnlyForDisplay(string raw, string expected) =>
+        Assert.Equal(expected, CliConsoleRenderer.HumanStatus(raw));
 }

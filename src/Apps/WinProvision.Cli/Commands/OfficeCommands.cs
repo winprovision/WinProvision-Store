@@ -63,7 +63,7 @@ internal sealed class OfficeCommands(CliContext context)
         if (services.Provisioning is not { } provisioning)
             return Unavailable(cli, command, product);
 
-        var progress = context.ProgressFor(cli);
+        using var progress = context.ProgressFor(cli, product);
         var result = (cli.Subcommand, plan) switch
         {
             ("download", null) => await provisioning.DownloadOfficeFromConfigAsync(tool, configPath!, outputPath, progress, ct),
@@ -113,7 +113,8 @@ internal sealed class OfficeCommands(CliContext context)
             $"{product.Architecture} bits, {product.Language}"
             + (product.ExcludedApps.Count > 0 ? $", sem {string.Join(", ", product.ExcludedApps)}" : "")))];
 
-        var result = await provisioning.UninstallOfficeAsync(cli.Has("aggressive"), context.ProgressFor(cli), ct);
+        using var progress = context.ProgressFor(cli, subject);
+        var result = await provisioning.UninstallOfficeAsync(cli.Has("aggressive"), progress, ct);
         return result.IsSuccess
             ? context.Emit(cli, command, ExitCodes.Success, "Succeeded", result.Message!, items)
             : context.EmitOperation(cli, command, subject, result);
@@ -128,7 +129,8 @@ internal sealed class OfficeCommands(CliContext context)
         OdtInstallation? odt;
         if (cli.Subcommand == "odt install")
         {
-            var provisioned = await provisioning.ProvisionOdtAsync(context.ProgressFor(cli), ct);
+            using var progress = context.ProgressFor(cli, subject);
+            var provisioned = await provisioning.ProvisionOdtAsync(progress, ct);
             if (provisioned.Value is null)
                 return context.EmitOperation(cli, command, subject,
                     OperationResult.Fail(provisioned.ErrorCode, provisioned.Message ?? "Office Deployment Tool indisponível."));
