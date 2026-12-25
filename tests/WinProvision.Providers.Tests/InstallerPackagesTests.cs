@@ -245,7 +245,21 @@ public sealed class InstallerPackagesTests : IDisposable
 
         _onRun = _ => { _entries.Clear(); return 0; };
         Assert.True((await provider.UninstallAsync(new UninstallRequest(Package("App")))).IsSuccess);
-        Assert.Equal(OperationErrorCode.PackageNotFound, (await provider.UninstallAsync(new UninstallRequest(Package("App")))).ErrorCode);
+        var runs = _runner.Calls.Count;
+        Assert.True((await provider.UninstallAsync(new UninstallRequest(Package("App")))).IsSuccess);
+        Assert.True((await Create().UninstallAsync(new UninstallRequest(Package("App")))).IsSuccess); // outra execução do aplicativo
+        Assert.Equal(runs, _runner.Calls.Count);
+        Assert.Equal(OperationErrorCode.PackageNotFound, (await provider.UninstallAsync(new UninstallRequest(Package("NaoExiste")))).ErrorCode);
+    }
+
+    [Fact]
+    public async Task UninstallNeverClaimsAProgramOfTheSameNameIsGone()
+    {
+        Exe("app", """{ "id": "App", "name": "App", "version": "2.0", "installer": "nsis", "uninstallKey": "AppKey" }""");
+        _sources.Add("Empresa", _feed);
+        _entries.Add(Entry("OutraChave", "App", "1.0"));
+
+        Assert.Equal(OperationErrorCode.PackageNotFound, (await Create().UninstallAsync(new UninstallRequest(Package("App")))).ErrorCode);
     }
 
     [Fact]

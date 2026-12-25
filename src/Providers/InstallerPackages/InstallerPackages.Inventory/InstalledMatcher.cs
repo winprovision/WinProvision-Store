@@ -46,7 +46,8 @@ public static partial class InstalledMatcher
     private static readonly Comparer<ArpEntry> NewestFirst = Comparer<ArpEntry>.Create((a, b) =>
         VersionComparer.Compare(a.DisplayVersion ?? "0", b.DisplayVersion ?? "0"));
 
-    private static ArpEntry? FindByName(FeedItem item, IReadOnlyList<ArpEntry> entries)
+    /// <summary>O programa do mesmo nome e publicador, qualquer que seja a versão ou o código de produto.</summary>
+    public static ArpEntry? FindByName(FeedItem item, IReadOnlyList<ArpEntry> entries)
     {
         var targets = new[] { item.Details.DisplayName, item.Name }
             .Select(Normalize).Where(t => t.Length >= 2).Distinct().ToArray();

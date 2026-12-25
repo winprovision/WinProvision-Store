@@ -204,6 +204,20 @@ public sealed class StoreOrchestrator : PackageProviderBase, IPackageProvider, I
     private static string NotMsixMessage(string productId) =>
         $"'{productId}' não é um pacote MSIX instalado para este usuário. Apps Win32 da Microsoft Store não podem ser removidos por aqui; use as Configurações do Windows.";
 
+    private async Task LearnFamilyAsync(string productId, CancellationToken cancellationToken)
+    {
+        if (_productIds is not null && _identities.FamilyForProductId(productId) is null
+            && await _productIds.LookupFamilyAsync(productId, cancellationToken).ConfigureAwait(false) is { } family)
+            _identities.RememberFamily(family, productId);
+    }
+
+    /// <summary>O id é de um app MSIX que existe: removido por este processo, ligado a uma família ou conhecido do catálogo.</summary>
+    private async Task<bool> IsKnownMsixAsync(string id, CancellationToken cancellationToken) =>
+        WasRemoved(id)
+        || _identities.FamilyForProductId(id) is not null
+        || _identities.ProductIdForFamily(id) is not null
+        || (_productIds is not null && await _productIds.LookupAsync(id, cancellationToken).ConfigureAwait(false) is not null);
+
     /// <summary>
     /// <c>store installed</c> identifica o app pela família do pacote, não pelo Product ID: o catálogo faz a ligação.
     /// Sem família conhecida (apps Win32), vale a lista.
@@ -212,9 +226,7 @@ public sealed class StoreOrchestrator : PackageProviderBase, IPackageProvider, I
     {
         ArgumentNullException.ThrowIfNull(identity);
         var id = identity.PackageId.Trim();
-        if (_productIds is not null && _identities.FamilyForProductId(id) is null
-            && await _productIds.LookupFamilyAsync(id, cancellationToken).ConfigureAwait(false) is { } family)
-            _identities.RememberFamily(family, id);
+        await LearnFamilyAsync(id, cancellationToken).ConfigureAwait(false);
 
         if (FindMsix(id) is not null)
             return true;
@@ -275,7 +287,8 @@ public sealed class StoreOrchestrator : PackageProviderBase, IPackageProvider, I
     }
 
     /// <summary>
-    /// Uninstalls a Store app by removing its MSIX package for the current user. A Win32 Store app has no package
+    /// Uninstalls a Store app by removing its MSIX package for the current user. A known app that is already gone is a
+    /// success, and a reported failure is checked against the packages still registered. A Win32 Store app has no package
     /// to remove, so it fails with an explanation instead.
     /// </summary>
     public async Task<OperationResult> UninstallAsync(
@@ -288,11 +301,19 @@ public sealed class StoreOrchestrator : PackageProviderBase, IPackageProvider, I
             return blocked;
 
         var productId = request.Identity.PackageId.Trim();
+        await LearnFamilyAsync(productId, cancellationToken).ConfigureAwait(false);
         var msix = FindMsix(productId);
         if (msix is null)
-            return OperationResult.Fail(OperationErrorCode.PackageNotFound, NotMsixMessage(productId));
+            return await IsKnownMsixAsync(productId, cancellationToken).ConfigureAwait(false)
+                ? Complete(OperationResult.Ok($"'{productId}' já não está instalado para este usuário."))
+                : OperationResult.Fail(OperationErrorCode.PackageNotFound, NotMsixMessage(productId));
 
-        return Complete(await _installer.UninstallAsync(msix.FullName, progress, cancellationToken).ConfigureAwait(false));
+        var result = await _installer.UninstallAsync(msix.FullName, progress, cancellationToken).ConfigureAwait(false);
+        if (result.Status == OperationStatus.Failed && FindMsix(productId) is null)
+            result = OperationResult.Ok($"'{productId}' já não está instalado para este usuário.");
+        if (result.IsSuccess)
+            RememberRemoved(productId);
+        return Complete(result);
     }
 
     /// <summary>Checks what every mutating call needs before it starts: the right provider, a user session, and the Store CLI when required.</summary>

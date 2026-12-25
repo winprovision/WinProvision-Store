@@ -23,6 +23,8 @@ Programas detectados apenas no registro do Windows podem ser desinstalados e ins
 
 Ao clicar em **Desinstalar seleção** (ou **Desinstalar** em um item), o **WinProvision Store** sempre pede confirmação. Quando o gerenciador oferece suporte, há também **Desinstalar como administrador**, **Desinstalação interativa** e **Desinstalar e remover os dados** (exclusivo do WinGet).
 
+Se o programa já tiver sido removido, a desinstalação termina com sucesso e informa que ele não está mais instalado. Se outra instalação estiver em andamento no Windows, o aplicativo espera, tenta mais uma vez e, se continuar ocupado, pede para tentar de novo depois.
+
 Depois que a desinstalação termina:
 
 - O aplicativo compara o estado anterior e posterior do computador em busca de **sobras** (pastas, atalhos, registros, serviços ou tarefas remanescentes).

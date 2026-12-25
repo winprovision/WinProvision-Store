@@ -41,7 +41,8 @@ public sealed class WinGetUninstallFallbackTests
         {
             ComCatalog = new OneInstalled(),
             ComInstaller = new Failing(code),
-            FindArpEntry = (_, _) => @"ARP\User\X64\App"
+            FindArpEntry = (_, _) => @"ARP\User\X64\App",
+            IsArpRegistered = _ => localRuns == 0
         };
 
         var result = await orchestrator.UninstallAsync(new UninstallRequest(new PackageIdentity("winget", "A.App", "winget")));
@@ -77,6 +78,89 @@ public sealed class WinGetUninstallFallbackTests
         Assert.Equal(expected, result.IsSuccess);
         Assert.False(orchestrator.InstalledSnapshot.TryGet(out _));
     }
+
+    [Theory]
+    [InlineData(OperationErrorCode.ProcessNonZeroExit, false, true)]
+    [InlineData(OperationErrorCode.Timeout, false, true)]
+    [InlineData(OperationErrorCode.ProcessNonZeroExit, true, false)]
+    public async Task AFailureBecomesSuccessOnlyWhenTheProgramLeftTheRegistry(OperationErrorCode code, bool stillRegistered, bool expected)
+    {
+        var orchestrator = NewOrchestrator(_ => 0, new OneInstalled(), new Failing(code));
+        orchestrator.FindArpEntry = (_, _) => @"ARP\User\X64\App";
+        orchestrator.IsArpRegistered = _ => stillRegistered;
+
+        var result = await orchestrator.UninstallAsync(new UninstallRequest(new PackageIdentity("winget", "A.App", "winget")));
+
+        Assert.Equal(expected, result.IsSuccess);
+    }
+
+    [Theory]
+    [InlineData(true, true)]   // o catálogo conhece o id: já foi removido
+    [InlineData(false, false)] // id inexistente continua erro
+    public async Task AnAbsentPackageIsASuccessOnlyWhenTheCatalogKnowsIt(bool known, bool expected)
+    {
+        var orchestrator = NewOrchestrator(
+            arguments => arguments[0] == "show" && known ? 0 : NoApplicationsFound, new Listing(() => []), null);
+
+        var result = await orchestrator.UninstallAsync(new UninstallRequest(new PackageIdentity("winget", "A.App", "winget")));
+
+        Assert.Equal(expected, result.IsSuccess);
+        if (!expected)
+            Assert.Equal(OperationErrorCode.PackageNotFound, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task ARegistryOnlyProgramCanBeUninstalledTwice()
+    {
+        const string id = @"ARP\User\X64\App";
+        var installed = true;
+        var orchestrator = NewOrchestrator(arguments =>
+        {
+            if (arguments[0] != "uninstall" || !installed)
+                return NoApplicationsFound;
+            installed = false;
+            return 0;
+        }, new Listing(() => installed ? [new(new PackageIdentity("winget", id), "App", "1.0", null)] : []), null);
+        orchestrator.IsArpRegistered = _ => installed;
+
+        Assert.True((await orchestrator.UninstallAsync(new UninstallRequest(new PackageIdentity("winget", id)))).IsSuccess);
+        Assert.True((await orchestrator.UninstallAsync(new UninstallRequest(new PackageIdentity("winget", id)))).IsSuccess);
+        Assert.False((await orchestrator.UninstallAsync(new UninstallRequest(new PackageIdentity("winget", id + "2")))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task ANotFoundAnswerStandsWhileThePackageIsListed()
+    {
+        var orchestrator = NewOrchestrator(
+            arguments => arguments[0] == "show" ? 0 : NoApplicationsFound, new OneInstalled(), null);
+        orchestrator.FindArpEntry = (_, _) => null;
+
+        var result = await orchestrator.UninstallAsync(new UninstallRequest(new PackageIdentity("winget", "A.App", "winget")));
+
+        Assert.Equal(OperationErrorCode.PackageNotFound, result.ErrorCode);
+    }
+
+    private const int NoApplicationsFound = unchecked((int)0x8A150014);
+
+    private static WinGetOrchestrator NewOrchestrator(Func<IReadOnlyList<string>, int> exitCode,
+        WinProvision.Providers.WinGet.ComCatalog.IWinGetComCatalog catalog, IWinGetComInstaller? com)
+    {
+        var runner = new FakeProcessRunner(options => new ProcessRunResult(exitCode(options.Arguments), ShowOutput, string.Empty, TimedOut: false));
+        var files = new FakeWinGetFiles();
+        files.ExistingFiles.Add(files.WinGetAlias);
+        var client = new WinGetClient(runner, new FakeToolLocator(), files);
+        var environment = new FakeExecutionEnvironment(PrivilegeLevel.StandardUser);
+        return new WinGetOrchestrator(client, new WinGetBootstrap(client, files, environment),
+            new WinGetCatalog(client), new WinGetInventory(client),
+            new WinGetInstaller(client, _ => Task.CompletedTask, readArpUninstall: _ => null), environment)
+        {
+            ComCatalog = catalog,
+            ComInstaller = com,
+            Delay = (_, _) => Task.CompletedTask
+        };
+    }
+
+    private const string ShowOutput = "Found App [A.App]\nVersion: 1.0\nPublisher: A\n";
 
     private sealed class Succeeding : IWinGetComInstaller
     {
@@ -119,7 +203,9 @@ public sealed class WinGetUninstallFallbackTests
             Task.FromResult(new ComOperationOutcome(OperationResult.Fail(code, "falha"), true));
     }
 
-    private sealed class OneInstalled : WinProvision.Providers.WinGet.ComCatalog.IWinGetComCatalog
+    private sealed class OneInstalled() : Listing(() => [new(new PackageIdentity("winget", "A.App", "winget"), "App", "1.0", null)]);
+
+    private class Listing(Func<IReadOnlyList<InstalledPackage>> installed) : WinProvision.Providers.WinGet.ComCatalog.IWinGetComCatalog
     {
         public Task<IReadOnlyList<WinProvision.Providers.WinGet.ComCatalog.InstallerTraits>> GetInstallerTraitsAsync(
             string packageId, string? version, PackageScope scope, CancellationToken cancellationToken) =>
@@ -129,8 +215,7 @@ public sealed class WinGetUninstallFallbackTests
             Task.FromResult<IReadOnlyList<PackageSearchResult>>([]);
 
         public Task<IReadOnlyList<InstalledPackage>> ListInstalledAsync(CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<InstalledPackage>>(
-                [new(new PackageIdentity("winget", "A.App", "winget"), "App", "1.0", null)]);
+            Task.FromResult(installed());
 
         public Task<IReadOnlyList<InstalledPackage>> ListUpgradesAsync(bool includeUnknown, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<InstalledPackage>>([]);

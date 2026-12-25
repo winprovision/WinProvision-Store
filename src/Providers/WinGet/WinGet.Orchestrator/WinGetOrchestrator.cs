@@ -469,6 +469,10 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
             scoped = scoped with { RunElevated = true };
         // Antes de desinstalar: depois de uma falha a lista pode já não trazer o nome.
         var local = await FindLocalEntryAsync(scoped, cancellationToken).ConfigureAwait(false);
+        // Ids ARP\ são a própria entrada do registro; só valem como prova se ela existia antes.
+        var tracked = local ?? (request.Version is null && request.Identity.PackageId.StartsWith(@"ARP\", StringComparison.OrdinalIgnoreCase)
+            && IsArpRegistered(request.Identity.PackageId) ? request.Identity.PackageId : null);
+        var wasInstalled = InstalledSnapshot.TryGet(out var before) && before is not null && IsAlreadySatisfied(before, request.Identity);
         var result = await TryComUninstallAsync(scoped, progress, cancellationToken).ConfigureAwait(false)
             ?? await _installer.UninstallAsync(scoped, executable.Value, progress, cancellationToken).ConfigureAwait(false);
 
@@ -478,12 +482,26 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
                 ?? result;
 
         // NSIS e InstallShield se copiam para %TEMP% e devolvem o controle antes de terminar.
-        if (local is not null && result.Status == OperationStatus.Success)
-            result = await ConfirmRemovedAsync(local, request.Identity.PackageId, result, progress, cancellationToken).ConfigureAwait(false);
+        if (tracked is not null && result.Status == OperationStatus.Success)
+            result = await ConfirmRemovedAsync(tracked, request.Identity.PackageId, result, progress, cancellationToken).ConfigureAwait(false);
 
         // Mesmo com falha a lista pode ter mudado (ou já estar velha, como num "pacote não encontrado").
         InvalidateSnapshot();
         ComCatalog?.ForgetRunningListing();
+
+        // O registro decide quando a entrada é conhecida; sem ela, a lista de instalados.
+        if (tracked is not null)
+        {
+            if (result.Status == OperationStatus.Failed && !IsArpRegistered(tracked))
+                result = OperationResult.Ok($"'{request.Identity.PackageId}' já não está instalado.");
+            if (result.IsSuccess)
+                RememberRemoved(request.Identity.PackageId);
+            return result;
+        }
+
+        result = await ReconcileUninstallAsync(request, result, wasInstalled, GetInstalledAsync,
+            async token => (await _catalog.ShowAsync(request.Identity.PackageId, token).ConfigureAwait(false)).IsSuccess,
+            cancellationToken).ConfigureAwait(false);
         return result;
     }
 
