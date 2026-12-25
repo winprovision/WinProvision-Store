@@ -53,7 +53,7 @@ Verificações executadas:
 3. Ausência de pastas `bin/`, `obj/` e `.vs/` na árvore do Git.
 4. Varredura contra padrões comuns de segredos em arquivos de texto.
 5. *Hardening* de workflows em `.github/workflows/*.yml` (actions fixadas por SHA-1 completo de 40 caracteres e proibição de `pull_request_target`).
-6. Integridade de links relativos nos documentos Markdown principais.
+6. Integridade de links relativos nos documentos Markdown da raiz, .github/, docs/** e nos READMEs de installer/, samples/ e Tools/.
 
 ### Footprint NativeAOT (`Measure-Footprint.ps1`)
 
