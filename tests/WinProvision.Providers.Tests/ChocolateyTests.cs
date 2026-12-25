@@ -465,6 +465,44 @@ public sealed class ChocolateyTests
     }
 
     [Fact]
+    public async Task UninstallingTwiceSucceedsAndAnUnknownIdStillFails()
+    {
+        var files = new FakeChocolateyFiles();
+        files.ExistingFiles.Add(files.ChocoExecutable);
+        var installed = true;
+        var runner = new FakeProcessRunner(options =>
+        {
+            if (options.Arguments[0] != "uninstall")
+                return Ok(installed ? "git|2.47.1" : string.Empty);
+            if (!installed || options.Arguments[1] != "git")
+                return Exit(1);
+            installed = false;
+            return Ok();
+        });
+        var orchestrator = Build(files, runner, PrivilegeLevel.Administrator).Orchestrator;
+        var git = new UninstallRequest(new PackageIdentity(ProviderId, "git"));
+
+        Assert.True((await orchestrator.UninstallAsync(git)).IsSuccess);
+        Assert.True((await orchestrator.UninstallAsync(git)).IsSuccess);
+        // Espaço no id: o catálogo recusa sem consultar a rede.
+        var unknown = await orchestrator.UninstallAsync(new UninstallRequest(new PackageIdentity(ProviderId, "nao existe")));
+        Assert.False(unknown.IsSuccess);
+    }
+
+    [Fact]
+    public async Task AChocolateyFailureStandsWhileThePackageIsListed()
+    {
+        var files = new FakeChocolateyFiles();
+        files.ExistingFiles.Add(files.ChocoExecutable);
+        var runner = new FakeProcessRunner(options => options.Arguments[0] == "uninstall" ? Exit(1) : Ok("git|2.47.1"));
+
+        var result = await Build(files, runner, PrivilegeLevel.Administrator).Orchestrator
+            .UninstallAsync(new UninstallRequest(new PackageIdentity(ProviderId, "git")));
+
+        Assert.Equal(OperationErrorCode.ProcessNonZeroExit, result.ErrorCode);
+    }
+
+    [Fact]
     public async Task OrchestratorRejectsRequestsForAnotherProvider()
     {
         var files = new FakeChocolateyFiles();

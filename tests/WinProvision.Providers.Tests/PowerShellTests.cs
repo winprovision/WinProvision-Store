@@ -184,6 +184,48 @@ public sealed class PowerShellTests
         }
     }
 
+    private const string EmptyFeed = """<feed xmlns="http://www.w3.org/2005/Atom" />""";
+
+    // O script vai em Base64 no último argumento (-EncodedCommand).
+    private static bool IsUninstall(ProcessRunOptions options) =>
+        Encoding.Unicode.GetString(Convert.FromBase64String(options.Arguments[^1])).Contains("Uninstall-Module", StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("Pester", true)]
+    [InlineData("NaoExiste", false)]
+    public async Task UninstallingAModuleThatIsGoneSucceedsOnlyForAKnownId(string id, bool known)
+    {
+        var root = Directory.CreateTempSubdirectory("wp-winps-").FullName;
+        try
+        {
+            foreach (var module in new[] { "PowerShellGet", "PackageManagement" })
+                File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(root, module, "9.9.9")).FullName, module + ".psd1"), "");
+            var provider = Directory.CreateDirectory(Path.Combine(root, "nuget", "2.8.5.208")).FullName;
+            File.WriteAllText(Path.Combine(provider, "Microsoft.PackageManagement.NuGetProvider.dll"), "");
+
+            // Uninstall-Module falha e a listagem vem vazia.
+            var runner = new FakeProcessRunner(options => new ProcessRunResult(
+                IsUninstall(options) ? 1 : 0, "", "", false));
+            var host = new WindowsPowerShellHost(runner);
+            var nuget = new NuGetLiteClient(new HttpClient(new Pages(known ? Feed(id, "5.7.1") : EmptyFeed)));
+            var orchestrator = new WinProvision.Providers.PowerShell.Orchestrator.WindowsPowerShellOrchestrator(
+                new WindowsPowerShellBootstrap(host, new FakeExecutionEnvironment(PrivilegeLevel.StandardUser), new HttpClient(), () => [root], () => [root]),
+                host,
+                new WinProvision.Providers.PowerShell.Catalog.WindowsPowerShellCatalog(host, nuget),
+                new WinProvision.Providers.PowerShell.Inventory.WindowsPowerShellInventory(host, nuget),
+                new WindowsPowerShellInstaller(host, new NoElevation()));
+
+            var result = await orchestrator.UninstallAsync(new UninstallRequest(new PackageIdentity("winps", id)));
+
+            Assert.True(known == result.IsSuccess, result.Message);
+            Assert.Contains(runner.Calls, IsUninstall);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Fact]
     public void PinnedInstallerHasAWellFormedHash()
     {

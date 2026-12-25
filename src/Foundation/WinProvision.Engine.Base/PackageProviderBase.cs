@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Engine.Base.Caching;
 using WinProvision.Engine.Base.Versioning;
@@ -21,6 +23,7 @@ public enum ProviderHealth
 public abstract class PackageProviderBase
 {
     private readonly object _healthLock = new();
+    private readonly ConcurrentDictionary<string, bool> _removed = new(StringComparer.OrdinalIgnoreCase);
     private ProviderHealth _health = ProviderHealth.Unknown;
 
     protected PackageProviderBase(string providerId, TimeSpan? snapshotTtl = null, TimeProvider? clock = null)
@@ -58,6 +61,52 @@ public abstract class PackageProviderBase
     /// Call after any install, upgrade or uninstall so the next listing reflects the change.
     /// </summary>
     protected void InvalidateSnapshot() => InstalledSnapshot.Invalidate();
+
+    /// <summary>Guarda que este processo removeu o pacote: prova de que o id existe quando nenhum catálogo o conhece.</summary>
+    protected void RememberRemoved(string packageId) => _removed[packageId.Trim()] = true;
+
+    protected bool WasRemoved(string packageId) => _removed.ContainsKey(packageId.Trim());
+
+    /// <summary>
+    /// Confere uma desinstalação que falhou com a lista atual. Vira sucesso quando o pacote não está instalado e o id é
+    /// conhecido: estava na lista antes, foi removido por este processo ou existe no catálogo. Id inexistente continua erro.
+    /// </summary>
+    /// <param name="wasInstalled">O pacote aparecia na lista antes da tentativa.</param>
+    protected async Task<OperationResult> ReconcileUninstallAsync(
+        UninstallRequest request,
+        OperationResult result,
+        bool wasInstalled,
+        Func<CancellationToken, Task<OperationResult<IReadOnlyList<InstalledPackage>>>> listInstalled,
+        Func<CancellationToken, Task<bool>> existsInCatalog,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(listInstalled);
+        ArgumentNullException.ThrowIfNull(existsInCatalog);
+
+        var id = request.Identity.PackageId;
+        if (result.IsSuccess)
+        {
+            RememberRemoved(id);
+            return result;
+        }
+
+        // Com versão pedida, as outras versões podem continuar instaladas. Ocupado, política e elevação são finais.
+        if (request.Version is not null || result.Status != OperationStatus.Failed
+            || result.ErrorCode is not (OperationErrorCode.PackageNotFound or OperationErrorCode.ProcessNonZeroExit))
+            return result;
+
+        InvalidateSnapshot();
+        var listing = await listInstalled(cancellationToken).ConfigureAwait(false);
+        if (listing.Value is not { } current || IsAlreadySatisfied(current, request.Identity))
+            return result;
+
+        if (!wasInstalled && !WasRemoved(id) && !await existsInCatalog(cancellationToken).ConfigureAwait(false))
+            return result;
+
+        return OperationResult.Ok($"'{id}' já não está instalado.");
+    }
 
     /// <summary>
     /// True when the package is already installed (and, if a version is requested, at that exact version).

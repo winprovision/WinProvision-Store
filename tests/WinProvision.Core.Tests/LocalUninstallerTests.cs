@@ -347,6 +347,48 @@ public sealed class LocalUninstallerTests
         Assert.Equal(OperationStatus.NeedsReboot, (await reboot.UninstallAsync(plan, "app", false)).Status);
     }
 
+    [Theory]
+    [InlineData(LocalUninstallKind.Msiexec, 1605, false, true)]
+    [InlineData(LocalUninstallKind.Msiexec, 1614, false, true)]
+    [InlineData(LocalUninstallKind.QuietString, 1605, false, true)] // EXE que repassa o código do MSI
+    [InlineData(LocalUninstallKind.Nsis, 2, false, true)]           // falhou, mas o programa saiu
+    [InlineData(LocalUninstallKind.Nsis, 2, true, false)]
+    [InlineData(LocalUninstallKind.QuietString, 1605, true, false)]
+    [InlineData(LocalUninstallKind.Msiexec, 1614, true, false)]
+    public async Task TheRegistryDecidesWhenTheExitCodeReportsAFailure(LocalUninstallKind kind, int exitCode, bool stillRegistered, bool expected)
+    {
+        var uninstaller = new LocalUninstaller(
+            (_, _, _, _, _) => Task.FromResult(OperationResults.Ok(new ProcessRunResult(exitCode, "", "", false))),
+            delay: (_, _) => Task.CompletedTask,
+            isRegistered: _ => stillRegistered);
+
+        var result = await uninstaller.UninstallAsync(new LocalUninstallPlan(kind, "x.exe", [], RequiresElevation: false), "app", false);
+
+        Assert.Equal(expected, result.IsSuccess);
+    }
+
+    [Theory]
+    [InlineData(LocalUninstallKind.Msiexec)]
+    [InlineData(LocalUninstallKind.QuietString)]
+    public async Task ABusyInstallerIsRetriedOnceAndThenHasItsOwnMessage(LocalUninstallKind kind)
+    {
+        var calls = 0;
+        var uninstaller = new LocalUninstaller(
+            (_, _, _, _, _) =>
+            {
+                calls++;
+                return Task.FromResult(OperationResults.Ok(new ProcessRunResult(1618, "", "", false)));
+            },
+            waitForInstaller: _ => Task.CompletedTask,
+            isRegistered: _ => true);
+
+        var result = await uninstaller.UninstallAsync(new LocalUninstallPlan(kind, "x.exe", [], RequiresElevation: false), "app", false);
+
+        Assert.Equal(2, calls);
+        Assert.Equal(OperationErrorCode.InstallerLocked, result.ErrorCode);
+        Assert.Contains("Outra instalação está em andamento", result.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task MachineWideUninstallUsesElevationServiceAndFailsWhenMissing()
     {

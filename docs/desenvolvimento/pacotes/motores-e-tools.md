@@ -65,14 +65,16 @@ O serviço `Platform.ManagerHealth` centraliza a verificação de prontidão do 
 Para pacotes registrados no *Add/Remove Programs* (ARP) do registro do Windows, o planejamento e a execução ocorrem sem invocar `cmd.exe /c` (`LocalUninstallPlanner` e `LocalUninstaller` em `WinProvision.Core`):
 
 - **Estratégias específicas por tecnologia**:
-  - **MSI** (`msiexec`) — incluindo espera determinística no mutex `Global\_MSIExecute` em caso de erro 1618 e detecção de códigos de reinicialização (`3010`, `1641`).
+  - **MSI** (`msiexec`) — incluindo espera determinística no mutex `Global\_MSIExecute` em caso de erro 1618, "já removido" nos códigos `1605` e `1614` e detecção de códigos de reinicialização (`3010`, `1641`).
   - **Inno Setup** — execução silenciosa dedicada (`/SILENT` / `/VERYSILENT`).
   - **NSIS** e **InstallShield** — acompanhamento de conclusão após o instalador se copiar para `%TEMP%` e retornar o processo pai antes do término real (`RemovalTimeout` de 2 minutos).
   - **Wise** e **Squirrel** — tratamento de argumentos específicos de remoção.
   - **Steam** — acionamento do cliente e sondagem periódica até a remoção do registro.
   - **`QuietUninstallString`** — aproveita a linha silenciosa oficial registrada pelo próprio aplicativo quando disponível.
 - **Elevação só pelo `WinProvision Elevator`**: programas registrados para todos os usuários já começam elevados. Nos demais, o manifesto do desinstalador (`UninstallerElevation`) decide: se ele pede administrador, o desinstalador registrado é iniciado direto pelo Elevator, sem passar pelo WinGet. A entrada também é reconhecida quando o nome registrado traz a versão no fim, como em `LocalSend version 1.17.0`. Se ainda assim o Windows recusar o desinstalador com o erro `740`, ele é repetido uma vez pelo Elevator. O código `999` do Elevator (UAC negado ou sem resposta) é relatado como permissão não concedida, sem nova tentativa. Desinstalador que recusa administrador (`0x8A150056`) roda de novo sem elevação, uma única vez.
-- **Confirmação real pelo registro**: uma desinstalação só é considerada concluída quando a entrada ARP correspondente deixa de existir no registro do Windows.
+- **Confirmação real pelo registro**: uma desinstalação só é considerada concluída quando a entrada ARP correspondente deixa de existir no registro do Windows. O inverso também vale: se o desinstalador acusa falha, mas a entrada saiu do registro, o resultado é sucesso.
+- **Instalador ocupado**: em qualquer tecnologia, o código `1618` é repetido uma vez após a espera; se persistir, o resultado é `InstallerLocked`, com mensagem própria.
+- **Repetição segura**: desinstalar o que já saiu é sucesso quando o ID é conhecido (estava na lista de instalados, foi removido pelo mesmo processo ou existe no catálogo ou na fonte). ID desconhecido continua `PackageNotFound` ou a falha original do motor. Um programa que só existe no registro (`ARP\...`) não tem catálogo: depois de removido, só o mesmo processo o reconhece. Apps Win32 da Microsoft Store continuam recusados, porque não têm pacote MSIX para conferir.
 - **Limpeza seletiva de sobras (`Platform.Leftovers`)**: captura um instantâneo antes da remoção (pastas de instalação, dados em `AppData`/`ProgramData`, atalhos, serviços e tarefas agendadas), identifica resíduos após a desinstalação e permite removê-los de forma seletiva. Regras de remoção em [Limpeza de sobras](../plataforma/icones-e-interface.md#limpeza-de-sobras-platformleftovers).
 
 ## Pasta `Tools/`

@@ -24,6 +24,7 @@ public sealed class LocalUninstaller
     private const string Stage = "local.uninstaller";
     private const int InstallerBusyWin32 = 1618;
     private const int UnknownProductWin32 = 1605;
+    private const int ProductUninstalledWin32 = 1614;
     private const int RebootRequiredWin32 = 3010;
     private const int RebootInitiatedWin32 = 1641;
     private const int ElevationRequiredWin32 = 740;
@@ -140,7 +141,7 @@ public sealed class LocalUninstaller
                 return OperationResult.Fail(OperationErrorCode.Timeout, $"Tempo esgotado ao desinstalar '{packageId}'.");
 
             var exitCode = run.Value.ExitCode;
-            if (plan.Kind == LocalUninstallKind.Msiexec && exitCode == InstallerBusyWin32 && lockAttempts == 0)
+            if (exitCode == InstallerBusyWin32 && lockAttempts == 0)
             {
                 lockAttempts++;
                 progress?.Report(new OperationProgress(Stage, Message: "Windows Installer ocupado; aguardando para tentar novamente..."));
@@ -153,6 +154,10 @@ public sealed class LocalUninstaller
                 return OperationResult.ElevationRequired("Permissão de administrador não concedida.");
 
             var result = MapExitCode(plan.Kind, exitCode, packageId);
+            // O código pode acusar falha (1605 e 1614 inclusive) com o programa já fora do registro.
+            if (result.ErrorCode == OperationErrorCode.ProcessNonZeroExit && !_isRegistered(packageId))
+                return OperationResult.Ok($"'{packageId}' já não está instalado.");
+
             // Com reinicialização pendente a entrada pode só sumir depois dela.
             return result.Status == OperationStatus.Success
                 ? await ConfirmRemovedAsync(packageId, result, progress, cancellationToken).ConfigureAwait(false)
@@ -234,7 +239,7 @@ public sealed class LocalUninstaller
 
     private static OperationResult MapExitCode(LocalUninstallKind kind, int exitCode, string packageId)
     {
-        if (exitCode == 0 || (kind == LocalUninstallKind.Msiexec && exitCode == UnknownProductWin32))
+        if (exitCode == 0 || (kind == LocalUninstallKind.Msiexec && exitCode is UnknownProductWin32 or ProductUninstalledWin32))
             return OperationResult.Ok($"Desinstalação concluída: {packageId}.");
 
         if (exitCode is RebootRequiredWin32 or RebootInitiatedWin32)
@@ -243,6 +248,12 @@ public sealed class LocalUninstaller
         // 1602 e 1223: o próprio usuário fechou o desinstalador ou o aviso do Windows.
         if (exitCode is 1602 or 1223)
             return OperationResult.CancelledResult($"Desinstalação cancelada: {packageId}.");
+
+        if (exitCode == InstallerBusyWin32)
+            return OperationResult.Fail(
+                OperationErrorCode.InstallerLocked,
+                $"Outra instalação está em andamento no Windows. Aguarde e tente '{packageId}' de novo.",
+                exitCode);
 
         return OperationResult.Fail(
             OperationErrorCode.ProcessNonZeroExit,
