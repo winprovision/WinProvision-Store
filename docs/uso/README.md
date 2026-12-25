@@ -19,6 +19,7 @@ Documentação voltada a quem usa o **WinProvision Store** pela interface gráfi
 | --- | --- |
 | [provisionamento/perfis-de-provisionamento.md](provisionamento/perfis-de-provisionamento.md) | Assistente em 7 etapas, aplicar e simular perfis e receitas por fase. |
 | [provisionamento/instalacao-automatizada-windows.md](provisionamento/instalacao-automatizada-windows.md) | Gerar `autounattend.xml`, presets, pasta *zero-touch* e ISO. |
+| [provisionamento/microsoft-office.md](provisionamento/microsoft-office.md) | Configurar, baixar offline, instalar e remover o Microsoft Office (ODT). |
 
 ## Linha de comando
 

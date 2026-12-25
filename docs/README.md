@@ -29,7 +29,7 @@
 | --- | --- |
 | [desenvolvimento/provisionamento/perfis-e-fases.md](desenvolvimento/provisionamento/perfis-e-fases.md) | Perfil declarativo v2, validação estrita, checkpoints e receitas por fase v1 (`SetupComplete` / `FirstLogon`). |
 | [desenvolvimento/provisionamento/unattend-e-midia.md](desenvolvimento/provisionamento/unattend-e-midia.md) | Gerador `autounattend.xml`, codificação de senhas, `LabConfig`, `pe.cmd`/WinPE, anti-XXE, mídia e ISO. |
-| [office.md](office.md) | Implantação do Microsoft Office via Office Deployment Tool (ODT), geração de `configuration.xml`, detecção Click-to-Run e remoção em duas camadas. |
+| [desenvolvimento/office/odt-e-remocao.md](desenvolvimento/office/odt-e-remocao.md) | `Provisioning.Office`: `OdtProvisioner`, `OfficeConfigurationBuilder` (anti-XXE), `OfficeInventory` e remoção em 2 camadas (`GetHelpCmd`). |
 | [uso/pacotes/descobrir-e-instalar.md](uso/pacotes/descobrir-e-instalar.md) | Busca, filtros, detalhes, opções por pacote, instalação e links `winprovision://`. |
 | [uso/pacotes/atualizacoes.md](uso/pacotes/atualizacoes.md) | Atualizar pacotes, ignorar, pular versão, pausar e idade mínima. |
 | [uso/pacotes/instalados-e-sobras.md](uso/pacotes/instalados-e-sobras.md) | Inventário, reinstalação, desinstalação, sobras e atalhos. |
@@ -38,6 +38,7 @@
 | [uso/pacotes/pacotes-offline.md](uso/pacotes/pacotes-offline.md) | Exportar e instalar pacotes `.zip` sem internet. |
 | [uso/provisionamento/perfis-de-provisionamento.md](uso/provisionamento/perfis-de-provisionamento.md) | Assistente em 7 etapas, aplicar/simular perfis e receitas por fase. |
 | [uso/provisionamento/instalacao-automatizada-windows.md](uso/provisionamento/instalacao-automatizada-windows.md) | Gerar `autounattend.xml`, presets, pendrive *zero-touch* e `unattend.iso`. |
+| [uso/provisionamento/microsoft-office.md](uso/provisionamento/microsoft-office.md) | Instalar, baixar offline, exportar XML e remover o Microsoft Office (ODT). |
 | [plataforma-e-extensoes.md](plataforma-e-extensoes.md) | Configurações/DPAPI, logs sanitizados, notificações, agendador sem daemon, autoatualização, conta GitHub, backup/sincronização, LAN (LocalSend v2), Repositórios Git, Agent Skills, Windows Update e Drivers. |
 | [desenvolvimento/compilacao-e-distribuicao.md](desenvolvimento/compilacao-e-distribuicao.md) | Pré-requisitos, build, testes, auditoria do repositório, publicação NativeAOT, instalador MSI (WiX 5), Windows Sandbox e fluxos de release/WinGet. |
 

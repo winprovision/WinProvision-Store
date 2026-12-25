@@ -27,4 +27,10 @@ Para regras de contribuição e validação antes de abrir pull request, consult
 | [provisionamento/perfis-e-fases.md](provisionamento/perfis-e-fases.md) | `Provisioning.Profile` (schema v2, validação estrita, checkpoints), `SystemTweaks` e `AppxCleanup` (receitas v1). |
 | [provisionamento/unattend-e-midia.md](provisionamento/unattend-e-midia.md) | `Provisioning.Unattend` (passes, `LabConfig`, `pe.cmd`/WinPE, anti-XXE, mídia e `UnattendIsoWriter`). |
 
+## Office
+
+| Documento | Conteúdo |
+| --- | --- |
+| [office/odt-e-remocao.md](office/odt-e-remocao.md) | `Provisioning.Office`: `OdtProvisioner`, `OfficeConfigurationBuilder` (anti-XXE), `OfficeInventory` e remoção em 2 camadas (`GetHelpCmd`). |
+
 Para o índice geral da documentação (incluindo guias de uso), volte para [docs/README.md](../README.md).

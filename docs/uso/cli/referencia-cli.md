@@ -4,7 +4,7 @@ O **`winprovision.exe`** é a interface de linha de comando do **WinProvision St
 
 Ela permite pesquisar, instalar, atualizar e desinstalar pacotes em múltiplos provedores, gerenciar fontes, coleções e pacotes offline, configurar o aplicativo, agendar tarefas de manutenção, realizar backups locais e em Gists secretos do GitHub, distribuir instaladores na rede local via protocolo LocalSend v2, implantar o Microsoft Office (ODT), gerar arquivos `autounattend.xml` e aplicar perfis de provisionamento.
 
-> Para automação de instalação do Windows e perfis declarativos, consulte [perfis-de-provisionamento.md](../provisionamento/perfis-de-provisionamento.md) e [instalacao-automatizada-windows.md](../provisionamento/instalacao-automatizada-windows.md). Para implantação do Office, consulte [office.md](../../office.md). Para fontes próprias e pacotes sem internet, consulte [gerenciadores-e-fontes.md](../pacotes/gerenciadores-e-fontes.md) e [pacotes-offline.md](../pacotes/pacotes-offline.md). Para backup, agendador, LAN e extensões, consulte [plataforma-e-extensoes.md](../../plataforma-e-extensoes.md).
+> Para automação de instalação do Windows e perfis declarativos, consulte [perfis-de-provisionamento.md](../provisionamento/perfis-de-provisionamento.md) e [instalacao-automatizada-windows.md](../provisionamento/instalacao-automatizada-windows.md). Para implantação do Office, consulte [microsoft-office.md](../provisionamento/microsoft-office.md). Para fontes próprias e pacotes sem internet, consulte [gerenciadores-e-fontes.md](../pacotes/gerenciadores-e-fontes.md) e [pacotes-offline.md](../pacotes/pacotes-offline.md). Para backup, agendador, LAN e extensões, consulte [plataforma-e-extensoes.md](../../plataforma-e-extensoes.md).
 
 ---
 
@@ -245,7 +245,7 @@ winprovision lan pull estacao-offline.zip --from 192.168.1.10 --out .\downloads
 
 ## Microsoft Office (ODT)
 
-Implantação, download offline, geração de `configuration.xml` e remoção completa do Microsoft Office utilizando o **Office Deployment Tool (ODT)** oficial da Microsoft. Para opções avançadas e catálogo completo, consulte [office.md](../../office.md).
+Implantação, download offline, geração de `configuration.xml` e remoção completa do Microsoft Office utilizando o **Office Deployment Tool (ODT)** oficial da Microsoft. Para opções avançadas e catálogo completo, consulte [microsoft-office.md](../provisionamento/microsoft-office.md).
 
 ```text
 winprovision office install --product <id> [opções] [--json]

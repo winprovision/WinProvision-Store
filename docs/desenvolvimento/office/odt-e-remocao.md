@@ -1,10 +1,8 @@
-# Microsoft Office (Office Deployment Tool)
+# Provisionamento do Microsoft Office (`Provisioning.Office`)
 
-O módulo `Provisioning.Office` permite configurar, baixar para uso offline/LAN, instalar, inventariar e remover o **Microsoft Office** (e produtos adicionais como Visio e Project) diretamente pelo **Office Deployment Tool (ODT)** oficial da Microsoft, com validação estrita de XML e assinatura digital Authenticode em todas as etapas elevadas.
+O módulo `Provisioning.Office` configura, baixa para uso offline/LAN, instala, inventaria e remove o **Microsoft Office** (e produtos adicionais como Visio e Project) diretamente pelo **Office Deployment Tool (ODT)** oficial da Microsoft, com validação estrita de XML e assinatura digital Authenticode em todas as etapas elevadas.
 
-Para detalhes sobre flags globais e formato de saída JSON, consulte a [Referência da CLI](uso/cli/referencia-cli.md).
-
----
+Para o guia de uso pela interface e CLI, consulte [Microsoft Office (ODT)](../../uso/provisionamento/microsoft-office.md).
 
 ## Provisionamento do ODT (`OdtProvisioner`)
 
@@ -21,7 +19,7 @@ A localização e obtenção do ODT seguem uma ordem determinística:
 
 ### Modo explícito com hash pinado
 
-Para ambientes corporativos ou pipelines que exigem origem fixa e verificação por hash, informe explicitamente URL HTTPS e SHA-256 pela CLI ou por variáveis de ambiente:
+Para ambientes corporativos ou pipelines que exigem origem fixa e verificação por hash, informe explicitamente URL HTTPS e SHA-256 pela CLI (apenas em `install` e `download`; `export-xml` recusa essas flags) ou por variáveis de ambiente:
 
 ```powershell
 # Via argumentos da CLI
@@ -35,13 +33,9 @@ winprovision office install --product O365ProPlusRetail
 
 Quando qualquer uma das duas entradas é informada, ambas tornam-se obrigatórias.
 
----
-
 ## Geração de `configuration.xml` (`OfficeConfigurationBuilder`)
 
 O `OfficeConfigurationBuilder` gera o arquivo `configuration.xml` a partir de um `OfficeDeploymentPlan` e valida todos os valores contra conjuntos estritos de caracteres para impedir injeção de XML.
-
-### Opções suportadas
 
 | Grupo | Propriedades / Atributos XML | Comportamento |
 | :--- | :--- | :--- |
@@ -59,15 +53,13 @@ O `OfficeConfigurationBuilder` gera o arquivo `configuration.xml` a partir de um
 
 ### Arquivo `configuration.xml` externo (`--config`)
 
-O comando também aceita um `configuration.xml` pronto por meio de `--config <caminho>`. Ao carregar o arquivo:
+Ao carregar um arquivo pronto por `--config <caminho>`:
 
 - O tamanho máximo permitido é de **1 MB**.
 - O parser XML opera com `DtdProcessing = DtdProcessing.Prohibit` e `XmlResolver = null` (proteção anti-XXE).
 - O elemento raiz deve ser `<Configuration>` e, para operações de download, `<Add>` deve existir (com `--out` atualizando `Add/@SourcePath`).
 
----
-
-## Detecção e Remoção em 2 Camadas
+## Detecção e remoção em 2 camadas
 
 ### Inventário somente leitura (`OfficeInventory`)
 
@@ -80,43 +72,8 @@ A desinstalação opera em duas camadas independentes, ambas executadas com elev
 1. **Camada padrão**: executa a string de desinstalação registrada do `OfficeClickToRun.exe` (tempo limite de 1 hora), aguardando a estabilização das chaves de registro após o término.
 2. **Camada completa opcional (`--aggressive`)**: quando a desinstalação padrão falha ou deixa resíduos de uma instalação Click-to-Run, o módulo utiliza o cenário `OfficeScrubScenario` do **`GetHelpCmd`** oficial da Microsoft (`https://aka.ms/SaRA_EnterpriseVersionFiles`, com destino final validado em `download.microsoft.com`, limite de **256 MB** e verificação Authenticode). O pacote é mantido em cache local em `%LOCALAPPDATA%\WinProvision\GetHelpCmd\GetHelpCmd.zip` por **60 dias** e sempre extraído em uma pasta nova e isolada antes da execução.
 
----
+## Referências
 
-## Uso na Interface Gráfica (GUI)
-
-Na página **Office** da interface desktop:
-
-- **Tela principal**: seleção da suíte e produtos adicionais, arquitetura, canal, idiomas, aplicativos excluídos e painel *Neste computador* exibindo as instalações detectadas e ações de manutenção/remoção.
-- **Modal *Opções avançadas***: configuração de `SourcePath`, política de atualizações, remoção de versões MSI anteriores, `ForceAppShutdown`, `PinIconsToTaskbar`, licenciamento compartilhado, ativação automática e logs.
-- **Modal *Prévia XML***: visualização imediata e cópia/exportação do `configuration.xml` validado antes de baixar ou instalar.
-
----
-
-## Comandos da CLI
-
-```powershell
-# Verificar ou instalar o Office Deployment Tool (ODT)
-winprovision office odt status
-winprovision office odt install
-
-# Exportar apenas o configuration.xml validado
-winprovision office export-xml --product O365ProPlusRetail --lang pt-br --exclude Access,Publisher --out .\configuration.xml
-
-# Baixar arquivos de instalação para cache offline/LAN
-winprovision office download --product O365ProPlusRetail --lang pt-br --channel Current --arch 64 --out D:\OfficeCache
-
-# Instalar usando opções declarativas
-winprovision office install --product O365ProPlusRetail --add-product VisioProRetail --lang pt-br --remove-msi --force-shutdown
-
-# Instalar ou baixar usando um configuration.xml existente
-winprovision office install --config .\configuration.xml
-winprovision office download --config .\configuration.xml --out D:\OfficeCache
-
-# Remover o Office (padrão ou completa com GetHelpCmd)
-winprovision office uninstall
-winprovision office uninstall --aggressive
-```
-
-Flags adicionais suportadas em `install`, `download` e `export-xml`: `--version`, `--migrate-arch`, `--display full|none`, `--pin-taskbar`, `--logging standard|off`, `--log-path`, `--shared-licensing`, `--auto-activate`, `--no-updates`, `--update-path`, `--target-version`, `--odt-url` e `--odt-sha256`.
-
-Para detalhes de códigos de saída e saída estruturada (`--json`), consulte a [Referência da CLI](uso/cli/referencia-cli.md).
+- [Guia de uso — Microsoft Office](../../uso/provisionamento/microsoft-office.md)
+- [Referência da CLI](../../uso/cli/referencia-cli.md)
+- [Perfis declarativos e receitas por fase](../provisionamento/perfis-e-fases.md)

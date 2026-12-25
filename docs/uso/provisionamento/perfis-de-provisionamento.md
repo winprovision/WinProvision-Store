@@ -57,5 +57,6 @@ winprovision apply C:\ProgramData\WinProvision\Pending\first-logon.json --phase 
 ## Veja também
 
 - [Instalação automatizada do Windows (`autounattend.xml`)](instalacao-automatizada-windows.md)
+- [Microsoft Office (ODT)](microsoft-office.md)
 - [Coleção de pacotes](../pacotes/colecoes.md)
 - [Referência da CLI](../cli/referencia-cli.md)
