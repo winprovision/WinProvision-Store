@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Core.Elevation;
@@ -145,6 +146,30 @@ public sealed class WinGetLocalUninstallTests
                 ? OperationResults.Ok(new ElevatedCommand(ElevatorCommandLine.ExecutableName, [fileName, .. arguments]))
                 : OperationResults.Fail<ElevatedCommand>(OperationErrorCode.ElevationRequired, "recusado"));
         }
+    }
+
+    [Fact]
+    public async Task PerUserUninstallerThatNeedsAdministratorIsRepeatedThroughTheElevator()
+    {
+        const string uninstaller = @"C:\Users\Fulano\AppData\Local\MeuApp\unins000.exe";
+        var runner = new FakeProcessRunner(call => call.FileName switch
+        {
+            "winget.exe" => new ProcessRunResult(unchecked((int)0x8A150001), string.Empty, string.Empty, TimedOut: false),
+            uninstaller => throw new Win32Exception(740),
+            _ => new ProcessRunResult(3010, string.Empty, string.Empty, TimedOut: false)
+        });
+        var elevation = new CountingElevation(wraps: true);
+        var installer = new WinGetInstaller(
+            NewClient(runner),
+            elevation: elevation,
+            readArpUninstall: _ => new ArpUninstallInfo(uninstaller, null, IsMachineWide: false, IsWindowsInstaller: false));
+
+        var result = await installer.UninstallAsync(
+            new UninstallRequest(new PackageIdentity("winget", @"ARP\User\X64\MeuApp", Source: null)), "winget.exe");
+
+        Assert.Equal(OperationStatus.NeedsReboot, result.Status);
+        Assert.Equal(["winget.exe", uninstaller, ElevatorCommandLine.ExecutableName], runner.Calls.Select(call => call.FileName));
+        Assert.Equal(1, elevation.Requests);
     }
 
     [Fact]

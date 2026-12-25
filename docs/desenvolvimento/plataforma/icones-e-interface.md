@@ -22,7 +22,17 @@ Avalia e persiste a saúde operacional dos gerenciadores de pacotes em `managers
 
 ## Limpeza de sobras (`Platform.Leftovers`)
 
-Varredura e remoção opcional de resíduos deixados por programas desinstalados (pastas de instalação, dados em `AppData`/`ProgramData`, atalhos, serviços e tarefas agendadas), com regras declarativas e confirmação explícita. Antes de excluir qualquer item, cria backup em `%LOCALAPPDATA%\WinProvision\Backup\Leftovers` e envia arquivos/pastas para a **Lixeira do Windows**.
+Varredura e remoção opcional de resíduos deixados por programas desinstalados (pastas de instalação, dados em `AppData`/`ProgramData`, atalhos, serviços e tarefas agendadas), com regras declarativas e confirmação explícita. Arquivos e pastas vão para a **Lixeira do Windows**; serviços e tarefas ganham antes uma cópia de segurança em `%LOCALAPPDATA%\WinProvision\Backup\Leftovers`.
+
+A pasta de instalação vem do registro pela entrada única com o nome do pacote, inclusive quando o nome registrado termina com a versão (`ArpRegistryReader.FindUninstallId`).
+
+Na remoção (`LeftoverRemover`):
+
+- **Idempotência:** item que já não existe conta como removido, inclusive serviço marcado para exclusão (1072).
+- **Item preso:** até cinco tentativas, com esperas de 250 ms, 500 ms, 1 s e 2 s. Persistindo, o erro traz o código do Windows, o arquivo preso, de qualquer tipo, e os programas que o seguram (`FindLockAsync`).
+- **Elevação:** fora do perfil do usuário, a falha por permissão é repetida em um único processo elevado por `IElevationService`, sem caixas de erro e com limite de 5 minutos.
+- **Serviços:** são parados antes de apagar, com espera de até 30 segundos. Se não pararem, não são apagados.
+- **Limite:** a Lixeira (`SHFileOperation`) não aceita caminhos acima de 260 caracteres; o erro informa isso e não há nova tentativa.
 
 `LeftoverCleanup` conduz o fluxo na interface (foto, oferta e retomada) e `PendingLeftoverStore` guarda as limpezas não decididas em `%LOCALAPPDATA%\WinProvision\pending-leftovers.json`, compartilhado com a CLI. Uma foto guardada só é usada quando o programa não está mais registrado e a pasta dele passa de novo por `LeftoverRules`.
 

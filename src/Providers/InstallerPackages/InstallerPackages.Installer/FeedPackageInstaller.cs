@@ -281,7 +281,8 @@ public sealed class FeedPackageInstaller(
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         {
-            return OperationResults.Fail<ProcessRunResult>(OperationErrorCode.ProcessLaunchFailed, $"Não foi possível iniciar o desinstalador: {ex.Message}");
+            return OperationResults.Fail<ProcessRunResult>(OperationErrorCode.ProcessLaunchFailed, $"Não foi possível iniciar o desinstalador: {ex.Message}",
+                (ex as Win32Exception)?.NativeErrorCode);
         }
     }
 

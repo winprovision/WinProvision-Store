@@ -384,6 +384,48 @@ public sealed class LocalUninstallerTests
         Assert.Equal(OperationStatus.NeedsReboot, (await reboot.UninstallAsync(plan, "app", false)).Status);
     }
 
+    [Theory]
+    [InlineData(LocalUninstallKind.Msiexec, 1605, false, true)]
+    [InlineData(LocalUninstallKind.Msiexec, 1614, false, true)]
+    [InlineData(LocalUninstallKind.QuietString, 1605, false, true)] // EXE que repassa o código do MSI
+    [InlineData(LocalUninstallKind.Nsis, 2, false, true)]           // falhou, mas o programa saiu
+    [InlineData(LocalUninstallKind.Nsis, 2, true, false)]
+    [InlineData(LocalUninstallKind.QuietString, 1605, true, false)]
+    [InlineData(LocalUninstallKind.Msiexec, 1614, true, false)]
+    public async Task TheRegistryDecidesWhenTheExitCodeReportsAFailure(LocalUninstallKind kind, int exitCode, bool stillRegistered, bool expected)
+    {
+        var uninstaller = new LocalUninstaller(
+            (_, _, _, _, _) => Task.FromResult(OperationResults.Ok(new ProcessRunResult(exitCode, "", "", false))),
+            delay: (_, _) => Task.CompletedTask,
+            isRegistered: _ => stillRegistered);
+
+        var result = await uninstaller.UninstallAsync(new LocalUninstallPlan(kind, "x.exe", [], RequiresElevation: false), "app", false);
+
+        Assert.Equal(expected, result.IsSuccess);
+    }
+
+    [Theory]
+    [InlineData(LocalUninstallKind.Msiexec)]
+    [InlineData(LocalUninstallKind.QuietString)]
+    public async Task ABusyInstallerIsRetriedOnceAndThenHasItsOwnMessage(LocalUninstallKind kind)
+    {
+        var calls = 0;
+        var uninstaller = new LocalUninstaller(
+            (_, _, _, _, _) =>
+            {
+                calls++;
+                return Task.FromResult(OperationResults.Ok(new ProcessRunResult(1618, "", "", false)));
+            },
+            waitForInstaller: _ => Task.CompletedTask,
+            isRegistered: _ => true);
+
+        var result = await uninstaller.UninstallAsync(new LocalUninstallPlan(kind, "x.exe", [], RequiresElevation: false), "app", false);
+
+        Assert.Equal(2, calls);
+        Assert.Equal(OperationErrorCode.InstallerLocked, result.ErrorCode);
+        Assert.Contains("Outra instalação está em andamento", result.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task MachineWideUninstallUsesElevationServiceAndFailsWhenMissing()
     {
@@ -413,11 +455,92 @@ public sealed class LocalUninstallerTests
         Assert.Equal([@"C:\App\unins000.exe", "/VERYSILENT"], executedArgs);
     }
 
-    private sealed class FakeElevationService : IElevationService
+    [Theory]
+    [InlineData(true)]  // o Windows recusou criar o processo
+    [InlineData(false)] // o próprio desinstalador devolveu 740
+    public async Task ElevationRequired740IsRepeatedOnceThroughTheElevator(bool failedToLaunch)
     {
+        var elevation = new FakeElevationService();
+        var executed = new List<string>();
+        var uninstaller = new LocalUninstaller(
+            (exe, _, _, _, _) =>
+            {
+                executed.Add(exe);
+                return Task.FromResult(exe == "elevator.exe" ? Exit(0)
+                    : failedToLaunch ? OperationResults.Fail<ProcessRunResult>(OperationErrorCode.ProcessLaunchFailed, "740", 740)
+                    : Exit(740));
+            },
+            elevation,
+            isRegistered: _ => false);
+
+        var result = await uninstaller.UninstallAsync(PerUserPlan, @"ARP\User\X64\App", forceElevation: false);
+
+        Assert.Equal(OperationStatus.Success, result.Status);
+        Assert.Equal([PerUserPlan.Executable, "elevator.exe"], executed);
+        Assert.Equal(1, elevation.Requests);
+    }
+
+    [Fact]
+    public async Task ElevationRequired740IsNotRepeatedForever()
+    {
+        var elevation = new FakeElevationService();
+        var calls = 0;
+        var uninstaller = new LocalUninstaller((_, _, _, _, _) => { calls++; return Task.FromResult(Exit(740)); }, elevation,
+            isRegistered: _ => true);
+
+        var result = await uninstaller.UninstallAsync(PerUserPlan, @"ARP\User\X64\App", forceElevation: false);
+
+        Assert.Equal(OperationStatus.Failed, result.Status);
+        Assert.Equal(740, result.NativeExitCode);
+        Assert.Equal(2, calls);
+        Assert.Equal(1, elevation.Requests);
+    }
+
+    [Fact]
+    public async Task ElevationRequired740WithoutPermissionIsReportedAsMissingPermission()
+    {
+        var plain = new LocalUninstaller((_, _, _, _, _) => Task.FromResult(Exit(740)));
+        Assert.Equal(OperationStatus.RequiresElevation, (await plain.UninstallAsync(PerUserPlan, "app", false)).Status);
+
+        var refused = new LocalUninstaller((_, _, _, _, _) => Task.FromResult(Exit(740)), new FakeElevationService(refuses: true));
+        var result = await refused.UninstallAsync(PerUserPlan, "app", false);
+        Assert.Equal(OperationStatus.RequiresElevation, result.Status);
+        Assert.Equal("recusado", result.Message);
+    }
+
+    [Theory]
+    [InlineData(true, OperationStatus.RequiresElevation)]
+    [InlineData(false, OperationStatus.Failed)] // 999 do próprio desinstalador, sem o Elevator no meio
+    public async Task Code999MeansDeniedPermissionOnlyWhenItComesFromTheElevator(bool elevated, OperationStatus expected)
+    {
+        var uninstaller = new LocalUninstaller(
+            (_, _, _, _, _) => Task.FromResult(Exit(ElevatorCommandLine.ErrorExitCode)),
+            new FakeElevationService(ElevatorCommandLine.ExecutableName),
+            isRegistered: _ => true);
+
+        var result = await uninstaller.UninstallAsync(PerUserPlan, "app", forceElevation: elevated);
+
+        Assert.Equal(expected, result.Status);
+    }
+
+    private static readonly LocalUninstallPlan PerUserPlan =
+        new(LocalUninstallKind.Nsis, @"C:\App\uninstall.exe", ["/S"], RequiresElevation: false);
+
+    private static OperationResult<ProcessRunResult> Exit(int code) =>
+        OperationResults.Ok(new ProcessRunResult(code, string.Empty, string.Empty, false));
+
+    private sealed class FakeElevationService(string tool = "elevator.exe", bool refuses = false) : IElevationService
+    {
+        public int Requests { get; private set; }
+
         public Task<OperationResult<ElevatedCommand>> PrepareAsync(
-            string fileName, IReadOnlyList<string> arguments, CancellationToken cancellationToken = default) =>
-            Task.FromResult(OperationResults.Ok(new ElevatedCommand("elevator.exe", [fileName, .. arguments])));
+            string fileName, IReadOnlyList<string> arguments, CancellationToken cancellationToken = default)
+        {
+            Requests++;
+            return Task.FromResult(refuses
+                ? OperationResults.Fail<ElevatedCommand>(OperationErrorCode.ElevationRequired, "recusado")
+                : OperationResults.Ok(new ElevatedCommand(tool, [fileName, .. arguments])));
+        }
     }
 
     private sealed class SyncProgress(List<string> messages) : IProgress<OperationProgress>

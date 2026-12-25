@@ -34,7 +34,10 @@ Primeira versão estável do **WinProvision Store** para Windows 10 (1809+) e Wi
 
 ### Corrigido
 
+- **Desinstalação que exige administrador:** programas instalados só para o usuário agora pedem a permissão pelo `WinProvision Elevator`, em vez de falhar ou abrir um UAC próprio, e a recusa aparece como falta de permissão.
+- **Remoção de sobras:** programas registrados com a versão no nome agora têm as sobras detectadas, itens presos são tentados de novo, serviços são parados antes de apagar, itens já removidos não geram erro e a falha mostra a causa, o arquivo preso e o programa que o usa.
 - **Instalação do Chocolatey e do PowerShell 7:** sem privilégios de administrador, o reparo agora pede a confirmação do UAC em vez de falhar; e o estado dos gerenciadores PowerShell informa o que falta em vez de um código interno.
+- **Fechamento inesperado como administrador:** o aplicativo mantém os objetos da API COM do WinGet vivos até o fim de cada chamada; antes, a coleta de memória podia liberá-los durante a consulta e derrubar o processo.
 - **Provisionamento após formatação:** o `autounattend.xml` e a ISO embutem o perfil em vez de apontar para pastas da máquina de origem; exportar o XML não afeta a preparação do pendrive; e há aviso quando falta o instalador do WinProvision na mídia.
 - **Execução de provisionamento:** suporte a cancelamento de perfil em andamento; programas já instalados são pulados sem reinstalação; e falhas temporárias de rede não ficam em cache até reiniciar o aplicativo.
 - **Instalação do Windows e persistência:** idioma, contas, disco e demais opções ficam salvos e cifrados para o usuário; o nome do computador definido em Instalação vale também para o perfil; ao preparar o pendrive, o app solicita o instalador ausente; e, sem internet no primeiro logon, os programas são instalados quando a rede conectar.
@@ -45,6 +48,7 @@ Primeira versão estável do **WinProvision Store** para Windows 10 (1809+) e Wi
 - **`winprovision show` na Microsoft Store:** com `--source msstore`, resolve o aplicativo pelo ID do produto.
 - **Seleção e contador nas listas:** "Selecionar tudo" limpa a marcação quando os itens deixam a lista, itens carregados depois não entram pré-selecionados e o contador atualiza imediatamente.
 - **Escopo de reinstalação e desinstalação:** reinstalar um aplicativo de usuário mantém seu escopo sem pedir administrador; o escopo padrão de instalação não força elevação ao desinstalar aplicativos do usuário; e recusar o UAC não reabre o prompt em seguida.
+- **Desinstalar de novo:** remover um programa que já saiu do computador termina com sucesso quando o ID é conhecido; um ID inexistente continua sendo erro. Uma falha informada pelo desinstalador é conferida com o estado real do Windows, e o instalador ocupado (1618) tem mensagem própria.
 - **Fila e paralelismo:** selecionar vários pacotes para instalar, atualizar, desinstalar ou baixar envia todos para a fila de uma vez respeitando o limite paralelo, com cancelamento e reordenação antes do início.
 - **Cancelamentos:** cancelar uma operação não dispara alerta de falha; se o programa já havia sido removido para reinstalação, o aplicativo informa que ele não está mais instalado. Ao cancelar uma desinstalação, a mensagem diz se o desinstalador parou, se ainda pode estar em execução ou se o programa já tinha saído.
 - **Desempenho de busca e atualizações:** a busca no WinGet consulta o CLI com fallback para COM (retornando em cerca de 1 segundo mesmo com muitos resultados); a busca em Descobrir consulta todos os gerenciadores em paralelo; detalhes e datas de lançamento são reaproveitados entre verificações de atualização.
