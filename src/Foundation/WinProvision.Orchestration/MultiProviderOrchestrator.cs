@@ -5,6 +5,7 @@ using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Providers;
 using WinProvision.Core.Diagnostics;
+using WinProvision.Core.Process;
 using WinProvision.Core.WindowsApi;
 using WinProvision.Engine.Base.Bundles;
 
@@ -803,9 +804,9 @@ public sealed class MultiProviderOrchestrator : IDisposable
                 if (result.Status == OperationStatus.Failed && run.Action is "install" or "upgrade" or "uninstall")
                     result = await OperationDiagnostics.ExplainAsync(this, run, result).ConfigureAwait(false);
             }
-            catch (OperationCanceledException) when (run.Token.IsCancellationRequested)
+            catch (OperationCanceledException ex) when (run.Token.IsCancellationRequested)
             {
-                result = OperationResult.CancelledResult();
+                result = OperationResult.CancelledResult((ex as ProcessStillRunningException)?.Message);
             }
             catch (Exception ex)
             {

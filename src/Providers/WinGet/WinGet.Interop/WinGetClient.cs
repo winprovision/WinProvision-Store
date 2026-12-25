@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using WinProvision.Contracts.Operations;
 using WinProvision.Core.Process;
 using WinProvision.Core.Tools;
@@ -134,9 +135,11 @@ public sealed class WinGetClient
                     OnStandardError: onOutput),
                 cancellationToken).ConfigureAwait(false);
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
         {
-            return OperationResults.Fail<WinGetCommandResult>(OperationErrorCode.ProcessLaunchFailed, ex.Message);
+            // O código nativo segue adiante: 740 diz a quem chamou que falta administrador.
+            return OperationResults.Fail<WinGetCommandResult>(
+                OperationErrorCode.ProcessLaunchFailed, ex.Message, (ex as Win32Exception)?.NativeErrorCode);
         }
 
         if (run.TimedOut)

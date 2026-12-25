@@ -77,7 +77,7 @@ public sealed partial class OperationItemViewModel : ObservableObject
         OperationRunState.Failed => Run.Result?.Message is { Length: > 0 } message
             ? $"{OperationText.Failure(Run)}: {message}"
             : OperationText.Failure(Run),
-        _ => Localizer.T("Operation cancelled"),
+        _ => Run.Result?.Message is { Length: > 0 } message ? message : Localizer.T("Operation cancelled"),
     };
 
     public string ButtonText => IsFinished ? Localizer.T("Close") : Localizer.T("Cancel");

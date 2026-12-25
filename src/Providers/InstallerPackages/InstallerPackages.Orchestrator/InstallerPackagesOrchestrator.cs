@@ -121,12 +121,28 @@ public sealed class InstallerPackagesOrchestrator : PackageProviderBase, IPackag
         ArgumentNullException.ThrowIfNull(request);
         var (installed, failure) = await ListInstalledAsync(cancellationToken).ConfigureAwait(false);
         if (installed.FirstOrDefault(p => SameId(p.Offer, request.Identity)) is not { } package)
+        {
+            if (failure is null && await IsKnownAndAbsentAsync(request.Identity, cancellationToken).ConfigureAwait(false))
+                return OperationResult.Ok($"'{request.Identity.PackageId}' já não está instalado.");
             return OperationResult.Fail(OperationErrorCode.PackageNotFound, failure ?? $"'{request.Identity.PackageId}' não está entre os programas instalados.");
+        }
 
         var result = await _installer.UninstallAsync(package.Offer.Item.Name, package.Offer.Item.Details, package.Entry, request,
             _inventory.ReadEntries, progress, cancellationToken).ConfigureAwait(false);
         InvalidateSnapshot();
         return result;
+    }
+
+    /// <summary>
+    /// O id está em alguma fonte e o programa não está no Windows. Um programa de mesmo nome com outro código de produto
+    /// conta como instalado: dizer que saiu seria falso.
+    /// </summary>
+    private async Task<bool> IsKnownAndAbsentAsync(PackageIdentity identity, CancellationToken cancellationToken)
+    {
+        var (offers, _) = await ListAsync(currentOnly: false, cancellationToken).ConfigureAwait(false);
+        var known = offers.Where(o => SameId(o, identity)).ToArray();
+        var entries = _inventory.ReadEntries();
+        return known.Length > 0 && known.All(o => InstalledMatcher.FindByName(o.Item, entries) is null);
     }
 
     public async Task<OperationResult> DownloadInstallerAsync(PackageIdentity identity, string directory,
