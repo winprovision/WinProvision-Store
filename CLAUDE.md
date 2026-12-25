@@ -35,6 +35,7 @@ Antes de alterar um módulo, consulte o documento correspondente:
 - `src/Vendor/` — Pacotes de código de terceiros preservando integralmente seus avisos de licença.
 - `tests/` — Suítes de teste: `WinProvision.Architecture.Tests`, `WinProvision.Core.Tests`, `WinProvision.Engine.Tests`, `WinProvision.Providers.Tests`, `WinProvision.Platform.Tests`, `WinProvision.Cli.Tests`, `WinProvision.Gui.Tests`, `Provisioning.Profile.Tests` e `Provisioning.Unattend.Tests`.
 - `Tools/` — Binários externos isolados com `LICENSE`/`LICENSE.txt` e `tool.json` com SHA-256.
+- `site/` — Site estático oficial, publicado no Cloudflare Pages por `scripts/release/Deploy-Site.ps1`.
 - `installer/` — Projeto WiX Toolset 5 (`build-msi.ps1`) e modelos do Windows Sandbox.
 - `scripts/` — Scripts de CI (`ci/`), desenvolvimento (`dev/`) e empacotamento/release (`release/`).
 
