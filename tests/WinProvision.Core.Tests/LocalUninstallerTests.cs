@@ -406,7 +406,8 @@ public sealed class LocalUninstallerTests
     {
         var elevation = new FakeElevationService();
         var calls = 0;
-        var uninstaller = new LocalUninstaller((_, _, _, _, _) => { calls++; return Task.FromResult(Exit(740)); }, elevation);
+        var uninstaller = new LocalUninstaller((_, _, _, _, _) => { calls++; return Task.FromResult(Exit(740)); }, elevation,
+            isRegistered: _ => true);
 
         var result = await uninstaller.UninstallAsync(PerUserPlan, @"ARP\User\X64\App", forceElevation: false);
 
@@ -435,7 +436,8 @@ public sealed class LocalUninstallerTests
     {
         var uninstaller = new LocalUninstaller(
             (_, _, _, _, _) => Task.FromResult(Exit(ElevatorCommandLine.ErrorExitCode)),
-            new FakeElevationService(ElevatorCommandLine.ExecutableName));
+            new FakeElevationService(ElevatorCommandLine.ExecutableName),
+            isRegistered: _ => true);
 
         var result = await uninstaller.UninstallAsync(PerUserPlan, "app", forceElevation: elevated);
 
