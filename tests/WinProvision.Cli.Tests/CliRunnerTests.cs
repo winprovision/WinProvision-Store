@@ -702,6 +702,24 @@ public sealed class CliRunnerTests
         Assert.True(provider.LastIncludeUnknown);
     }
 
+    [Fact]
+    public async Task ShowPrintsDetailsOnlyInHumanOutput()
+    {
+        var details = new PackageDetails(GitResult.Identity, "Git", "2.45.0", Publisher: "Editora Exemplo",
+            Description: "Controle de versão.");
+        var harness = Build(new FakeProvider("winget", [GitResult]) { Details = details });
+
+        var code = await harness.Runner.RunAsync(["show", "Git.Git"]);
+        var human = harness.Output.ToString();
+        await harness.Runner.RunAsync(["show", "Git.Git", "--json"]);
+        var json = harness.Output.ToString()[human.Length..];
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.Contains("Editor: Editora Exemplo", human);
+        Assert.Contains("Descrição: Controle de versão.", human);
+        Assert.DoesNotContain("Editora Exemplo", json);
+    }
+
     private sealed class FakeLeftovers(PendingLeftoverStore pending, bool fails) : ILeftoverService
     {
         private static readonly Leftover Item = new(LeftoverKind.Folder, @"C:\PF\Git", true, "Pasta de instalação");

@@ -60,6 +60,7 @@ internal sealed class PackageCommands(CliContext context)
         AggregatedResult<PackageSearchResult> result;
         List<CliItem> items;
         CliItem? directMatch = null;
+        PackageDetails? details = null;
         using (StartQueryProgress(cli, $"Buscando {id}"))
         {
             result = await context.QueryAsync<PackageSearchResult>(
@@ -74,14 +75,50 @@ internal sealed class PackageCommands(CliContext context)
             // A busca por texto pode não trazer o ID (uma fonte com defeito muda a saída): consulta o ID diretamente.
             if (items.Count == 0)
                 directMatch = await FindByIdAsync(cli, id, ct);
+
+            // Os detalhes só aparecem na saída humana: o envelope --json continua como era.
+            if (!cli.Has("json") && (directMatch ?? items.FirstOrDefault()) is { Provider: { } provider, Id: { } packageId })
+                details = await DetailsAsync(new PackageIdentity(provider, packageId), ct);
         }
 
         if (directMatch is not null)
-            return context.Emit(cli, "show", ExitCodes.Success, StatusFor(ExitCodes.Success), null, [directMatch], FailuresOf(result));
+        {
+            var found = context.Emit(cli, "show", ExitCodes.Success, StatusFor(ExitCodes.Success), null, [directMatch], FailuresOf(result));
+            WriteDetails(details);
+            return found;
+        }
 
         var code = items.Count == 0 ? ExitCodes.Failure : ExitCodes.Success;
         var message = items.Count == 0 ? $"Pacote '{id}' não encontrado." : null;
-        return context.Emit(cli, "show", code, StatusFor(code), message, items, FailuresOf(result));
+        var exit = context.Emit(cli, "show", code, StatusFor(code), message, items, FailuresOf(result));
+        WriteDetails(details);
+        return exit;
+    }
+
+    private async Task<PackageDetails?> DetailsAsync(PackageIdentity identity, CancellationToken ct) =>
+        services.Registry.Resolve(identity.ProviderId).Value is IPackageDetailsProvider provider
+            ? (await provider.GetDetailsAsync(identity, ct)).Value
+            : null;
+
+    private void WriteDetails(PackageDetails? details)
+    {
+        if (details is null)
+            return;
+
+        (string Label, string? Value)[] fields =
+        [
+            ("Editor", details.Publisher),
+            ("Licença", details.License),
+            ("Site", details.Homepage),
+            ("Descrição", details.Description?.ReplaceLineEndings(" ").Trim()),
+        ];
+        var filled = fields.Where(field => !string.IsNullOrWhiteSpace(field.Value)).ToList();
+        if (filled.Count == 0)
+            return;
+
+        context.Writer.BlankLine();
+        foreach (var (label, value) in filled)
+            context.Stdout.WriteLine($"{label}: {value}");
     }
 
     /// <summary>
