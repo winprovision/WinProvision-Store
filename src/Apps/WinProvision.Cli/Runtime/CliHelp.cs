@@ -6,13 +6,16 @@ public static class CliHelp
     private const string CommandPrefix = "  winprovision ";
 
     /// <summary>
-    /// Ajuda de um verbo, recortada de <see cref="Text"/>. Uma seção de um verbo só sai inteira; numa seção
-    /// compartilhada saem o título e as linhas do verbo. Sem seção, devolve o texto completo.
+    /// Ajuda de um verbo, recortada de <see cref="DetailedText"/>. Uma seção de um verbo só sai inteira; numa seção
+    /// compartilhada saem o título e as linhas do verbo. Sem seção, devolve a visão curta <see cref="Text"/>.
     /// </summary>
     public static string For(string verb)
     {
+        if (string.IsNullOrEmpty(verb))
+            return Text;
+
         var output = new List<string>();
-        foreach (var block in Text.ReplaceLineEndings("\n").Split("\n\n"))
+        foreach (var block in DetailedText.ReplaceLineEndings("\n").Split("\n\n"))
         {
             var lines = block.Split('\n');
             var verbs = lines.Where(line => line.StartsWith(CommandPrefix, StringComparison.Ordinal)).Select(VerbOf).ToList();
@@ -45,7 +48,53 @@ public static class CliHelp
 
     private static string VerbOf(string line) => line[CommandPrefix.Length..].Split(' ', 2)[0];
 
+    /// <summary>Visão curta exibida por <c>winprovision --help</c>.</summary>
     public const string Text = """
+        winprovision — gerenciador de pacotes e provisionamento para Windows
+
+        Pacotes:
+          winprovision search <consulta>      Busca pacotes nos gerenciadores
+          winprovision show <id>              Mostra detalhes ou versões de um pacote
+          winprovision list                   Lista pacotes instalados (alias: installed)
+          winprovision updates                Verifica atualizações disponíveis
+          winprovision install <id>           Instala um pacote
+          winprovision upgrade [<id>|--all]   Atualiza um ou todos os pacotes (alias: update)
+          winprovision uninstall <id>         Desinstala um pacote (com opção de sobras)
+
+        Fontes e pacotes offline:
+          winprovision source                 Gerencia fontes (list, add, remove, reset)
+          winprovision pkg-index <pasta>      Gera o index.json de uma pasta HTTPS
+          winprovision offline                Exporta ou instala pacotes sem internet
+          winprovision export <arquivo>       Exporta lista de pacotes (.json/.ubundle)
+          winprovision import <arquivo>       Instala pacotes de um arquivo exportado
+
+        Provisionamento e Office:
+          winprovision apply <perfil>         Aplica perfil declarativo ou receita de fase
+          winprovision profile validate       Valida um arquivo de perfil declarativo
+          winprovision office                 Instala, baixa, exporta XML ou remove o Office
+          winprovision unattend               Planeja, gera ou valida autounattend.xml
+
+        Sistema e manutenção:
+          winprovision config                 Consulta ou altera configurações locais
+          winprovision schedule               Gerencia tarefas no Agendador do Windows
+          winprovision backup                 Backup local ou em Gists secretos do GitHub
+          winprovision lan                    Compartilha e recebe arquivos na rede local
+          winprovision self-update            Verifica ou instala atualização do app
+          winprovision doctor                 Diagnostica ferramentas, catálogo e ambiente
+          winprovision health                 Verifica a saúde dos gerenciadores
+          winprovision app                    Consulta o aplicativo aberto (API local)
+          winprovision logs                   Lista, lê, limpa ou exporta logs
+          winprovision bootstrap              Prepara os gerenciadores e ferramentas
+          winprovision error <código>         Traduz códigos de erro hexadecimais ou decimais
+          winprovision completion powershell  Gera autocompletar para o PowerShell
+          winprovision --version              Mostra a versão do winprovision
+
+        Use 'winprovision <comando> --help' para ver opções e exemplos.
+        Fonte padrão de install/upgrade/uninstall sem --source: winget.
+        """;
+
+    /// <summary>Referência completa por comando, recortada por <see cref="For(string)"/>.</summary>
+    public const string DetailedText = """
         winprovision — gerenciador de pacotes e provisionamento (winget / store.exe / Chocolatey)
 
         Pacotes:
