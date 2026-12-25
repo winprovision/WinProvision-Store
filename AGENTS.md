@@ -124,7 +124,6 @@ A versão `2.0.0` substitui a `1.0.18` e **ainda não foi publicada**: até o us
 | `tests/` | 10 suítes: arquitetura, núcleo, motores, provedores, plataforma, CLI, GUI, perfil, unattend e instalador |
 | `Tools/` | Binários externos, cada um com licença e `tool.json` com SHA-256 |
 | `installer/` | MSI (WiX 5) e testes em Windows Sandbox |
-| `site/` | Site estático oficial (HTML, CSS e JS), publicado no Cloudflare Pages por `scripts/release/Deploy-Site.ps1`, somente a pedido do usuário |
 | `scripts/` | `ci/`, `dev/` e `release/` |
 | `docs/` | Guias de uso em `docs/uso/` e guias técnicos em `docs/desenvolvimento/` |
 | `.github/` | Workflows, contribuição, segurança e conduta |
