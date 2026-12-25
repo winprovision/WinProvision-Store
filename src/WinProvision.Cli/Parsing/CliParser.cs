@@ -55,7 +55,7 @@ public static class CliParser
     {
         "exact", "versions", "json", "all", "include-unknown", "include-suppressed", "silent", "interactive", "force",
         "include-versions", "ignore-unavailable", "ignore-versions", "continue-on-error", "background",
-        "check", "apply", "remove-msi", "no-updates", "allow-unsigned", "yes",
+        "check", "apply", "remove-msi", "no-updates", "allow-unsigned", "yes", "relaunched",
         "dry-run", "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend", "bypass-win11", "ask-disk",
     };
 
@@ -70,7 +70,7 @@ public static class CliParser
         ["uninstall"] = ["source", "scope", "silent", "leftovers", "json"],
         ["source"] = ["provider", "name", "url", "allow-unsigned", "force", "json"],
         ["pkg-index"] = ["json"],
-        ["offline"] = ["yes", "allow-unsigned", "phase", "json"],
+        ["offline"] = ["yes", "allow-unsigned", "phase", "relaunched", "json"],
         ["export"] = ["source", "include-versions"],
         ["import"] = ["ignore-unavailable", "ignore-versions"],
         ["doctor"] = ["json"],

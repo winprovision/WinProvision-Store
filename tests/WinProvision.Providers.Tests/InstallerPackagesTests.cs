@@ -669,6 +669,31 @@ public sealed class InstallerPackagesTests : IDisposable
             OfflinePackageInstallation.FirstLogonCommand(@"C:\a\winprovision.exe", @"C:\Pacote\", allowUnsigned: true));
     }
 
+    [Fact]
+    public void TheFirstLogonTaskRunsWithoutElevationAndExpires()
+    {
+        var xml = FirstLogonTask.Definition(@"C:\a\winprovision.exe", FirstLogonTask.Arguments(@"C:\Pacote\", true), new DateTime(2026, 1, 1, 12, 0, 0)).ToString();
+
+        Assert.Contains("<RunLevel>LeastPrivilege</RunLevel>", xml);
+        Assert.Contains("<DeleteExpiredTaskAfter>PT0S</DeleteExpiredTaskAfter>", xml);
+        Assert.Contains("<EndBoundary>2026-01-01T15:00:00</EndBoundary>", xml);
+        Assert.Contains("\"C:\\Pacote\" --phase first-logon --yes --relaunched --allow-unsigned", xml);
+    }
+
+    [Theory]
+    [InlineData("2.0", true)]
+    [InlineData("1.0", false)]
+    public async Task AFileIsNotInstalledOverTheSameOrANewerProgramWithAnotherProductCode(string installed, bool skipped)
+    {
+        var path = Path.Combine(_root, "app.exe");
+        File.Copy(SystemExe, path);
+        File.WriteAllText(Path.ChangeExtension(path, ".json"),
+            """{ "id": "App", "name": "Meu App", "version": "1.5", "installer": "nsis", "uninstallKey": "{CODIGO-DA-1.5}" }""");
+        _entries.Add(Entry("{OUTRO-CODIGO}", "Meu App", installed));
+
+        Assert.Equal(skipped, (await Create().InspectFileAsync(path)).Value!.Installed);
+    }
+
     [Theory]
     [InlineData("user", true)]
     [InlineData("machine", false)]

@@ -63,25 +63,91 @@ public sealed class BundlesService(MultiProviderOrchestrator orchestrator, ISett
 
     private const string FileProvider = "installer";
 
-    /// <summary>Monta o ZIP offline com a coleção inteira; os downloads aparecem na fila.</summary>
-    public Task<OfflineBuildReport> ExportOfflineAsync(string zipPath, IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
+    /// <summary>Monta o ZIP offline com a coleção inteira; o andamento e o resultado ficam no painel de operações.</summary>
+    public Task<OperationResult> ExportOfflineAsync(string zipPath)
     {
         var requests = _items
             .Select(item => new OfflineRequest(item.Row.Identity.ProviderId, item.Row.Id, item.Row.Name, item.Row.Version))
             .ToList();
-        var builder = new OfflinePackageBuilder((request, directory, token) => orchestrator.DownloadForOfflineAsync(
-            new PackageIdentity(request.ProviderId, request.PackageId), directory, token, new OperationDescription(request.Name)), AppContext.BaseDirectory);
-        // Cópia e cálculo de hash de arquivos grandes fora da thread da janela.
-        return Task.Run(() => builder.BuildAsync(requests, zipPath, progress, cancellationToken), cancellationToken);
+        var name = Path.GetFileName(zipPath);
+        return orchestrator.TrackAsync("offline-export", new PackageIdentity(FileProvider, name), new OperationDescription(name),
+            async (progress, token) =>
+            {
+                var builder = new OfflinePackageBuilder((request, directory, inner) => orchestrator.DownloadForOfflineAsync(
+                    new PackageIdentity(request.ProviderId, request.PackageId), directory, inner, new OperationDescription(request.Name)),
+                    AppContext.BaseDirectory);
+                // Cópia e cálculo de hash de arquivos grandes fora da thread da janela.
+                return Summary(await Task.Run(() => builder.BuildAsync(requests, zipPath, progress, token), token));
+            });
     }
 
-    public Task<OperationResult<IReadOnlyList<OfflineStep>>> PlanOfflineAsync(OfflinePackageReader package, CancellationToken cancellationToken) =>
-        OfflinePackageInstallation.PlanAsync(package, (path, token) => orchestrator.InspectFileAsync(FileProvider, path, token), cancellationToken);
+    // Ficar algo de fora não pode sumir com o cartão: conta como falha, com o motivo de cada um.
+    private static OperationResult Summary(OfflineBuildReport report)
+    {
+        var lines = new List<string>
+        {
+            report.ZipPath is null
+                ? Localizer.T("No package could be included, so the ZIP file was not created.")
+                : string.Format(Localizer.T("Packages in the ZIP file: {0}"), report.Items.Count),
+        };
+        if (report.ZipPath is not null && !report.Standalone)
+            lines.Add(Localizer.T("Instalar.cmd was not included: this build of the app cannot carry it."));
+        lines.AddRange(report.Items.Where(item => item.Note is not null).Select(item => $"{item.Name}: {item.Note}"));
+        lines.AddRange(report.Skipped.Select(item => $"{item.Name}: {item.Reason}"));
+        var message = string.Join(" ", lines);
+        return report.ZipPath is null || report.Skipped.Count > 0
+            ? OperationResult.Fail(OperationErrorCode.NotSupported, message)
+            : OperationResult.Ok(message);
+    }
 
-    public Task<IReadOnlyList<OfflineOutcome>> InstallOfflineAsync(IReadOnlyList<OfflineStep> steps, bool allowUnsigned) =>
-        OfflinePackageInstallation.RunAsync(steps, (step, token) => orchestrator.InstallFileAsync(
-            new PackageIdentity(FileProvider, step.File.Id, "offline"), step.Path, allowUnsigned, token,
-            new OperationDescription(step.File.Name, VersionAfter: step.File.Version)));
+    /// <summary>
+    /// Confere o pacote, pergunta o que instalar e instala. <paramref name="confirm"/> devolve nulo para desistir; senão,
+    /// se os instaladores sem assinatura foram aceitos.
+    /// </summary>
+    public async Task InstallOfflineAsync(string path, Func<IReadOnlyList<OfflineStep>, Task<bool?>> confirm)
+    {
+        ArgumentNullException.ThrowIfNull(confirm);
+        var name = Path.GetFileName(path);
+        OfflinePackageReader? package = null;
+        IReadOnlyList<OfflineStep>? steps = null;
+        try
+        {
+            await orchestrator.TrackAsync("offline-open", new PackageIdentity(FileProvider, name), new OperationDescription(name),
+                async (_, token) =>
+                {
+                    var opened = await Task.Run(() => OfflinePackageReader.OpenAsync(path, token), token);
+                    if ((package = opened.Value) is null)
+                        return OperationResult.Fail(opened.ErrorCode, opened.Message ?? "");
+                    var planned = await OfflinePackageInstallation.PlanAsync(package,
+                        (file, inner) => orchestrator.InspectFileAsync(FileProvider, file, inner), token);
+                    steps = planned.Value;
+                    return steps is null ? OperationResult.Fail(planned.ErrorCode, planned.Message ?? "") : OperationResult.Ok();
+                });
+            if (steps is null || await confirm(steps) is not { } allowUnsigned)
+                return;
+
+            var shown = new HashSet<WinProvision.Contracts.Providers.PackageFileInfo>(ReferenceEqualityComparer.Instance);
+            var outcomes = await OfflinePackageInstallation.RunAsync(steps, (step, token) =>
+            {
+                shown.Add(step.File);
+                var identity = new PackageIdentity(FileProvider, step.File.Id, "offline");
+                var description = new OperationDescription(step.File.Name, VersionAfter: step.File.Version);
+                // Instalado não é executado de novo, e o cartão diz isso em vez de "instalado com sucesso".
+                return step.File.Installed
+                    ? orchestrator.TrackAsync("offline-skip", identity, description, (_, _) => Task.FromResult(
+                        OperationResult.Ok(string.Format(Localizer.T("{0} was already installed"), step.File.Name))), token)
+                    : orchestrator.InstallFileAsync(identity, step.Path, allowUnsigned, token, description);
+            });
+            // O que não chegou a rodar (dependência com falha, cancelamento) também aparece no painel.
+            foreach (var outcome in outcomes.Where(o => !shown.Contains(o.File)))
+                await orchestrator.TrackAsync("install", new PackageIdentity(FileProvider, outcome.File.Id, "offline"),
+                    new OperationDescription(outcome.File.Name), (_, _) => Task.FromResult(outcome.Result));
+        }
+        finally
+        {
+            package?.Dispose();
+        }
+    }
 
     /// <summary>Inclui no backup as opções de instalação salvas de cada pacote, como no UniGetUI.</summary>
     public static PackageBundle AttachSavedOptions(PackageBundle bundle)

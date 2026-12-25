@@ -309,7 +309,10 @@ public sealed class InstallerPackagesOrchestrator : PackageProviderBase, IPackag
             new FileInfo(full).Length, metadata.Architectures, metadata.Details));
     }
 
-    private bool IsInstalled(FeedOffer offer) => _inventory.Match([offer]).Any(installed => !installed.HasUpdate);
+    // Um arquivo solto não repete a instalação: nem pela identificação do manifesto, nem quando o programa já está lá,
+    // nesta versão ou mais nova, com outro código de produto (o do WinGet muda a cada versão).
+    private bool IsInstalled(FeedOffer offer) => _inventory.Match([offer]).Any(installed => !installed.HasUpdate)
+        || InstalledMatcher.FindByNameAtLeast(offer.Item, _inventory.ReadEntries()) is not null;
 
     /// <summary>O pacote como o feed o publica agora: nunca a partir de uma listagem guardada.</summary>
     private async Task<(FeedOffer? Offer, string? Failure)> FindCurrentAsync(PackageIdentity identity, string? version, CancellationToken cancellationToken)

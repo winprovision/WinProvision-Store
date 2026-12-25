@@ -241,7 +241,7 @@ public sealed class BundlesSoftwarePage : AbstractPackagesPage
     private async Task ExportOfflineAsync()
     {
         var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
-        if (storage is null || _offlineBusy)
+        if (storage is null)
             return;
 
         var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
@@ -253,25 +253,8 @@ public sealed class BundlesSoftwarePage : AbstractPackagesPage
         if (file?.TryGetLocalPath() is not { } path)
             return;
 
-        _offlineBusy = true;
-        try
-        {
-            var report = await OfflinePackageDialogs.RunAsync(this, Localizer.T("Export for offline use"), Localizer.T("Downloading the installers..."),
-                (progress, token) => _service.ExportOfflineAsync(path, progress, token));
-            await OfflinePackageDialogs.ShowReportAsync(this, report);
-        }
-        catch (OperationCanceledException)
-        {
-            // Cancelado pelo usuário: nada a informar.
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            await MessageDialog.ShowAsync(this, Localizer.T("Export for offline use"), e.Message);
-        }
-        finally
-        {
-            _offlineBusy = false;
-        }
+        // Andamento, falhas e resumo aparecem no painel de operações.
+        await _service.ExportOfflineAsync(path);
     }
 
     private async Task InstallOfflineAsync()
@@ -288,35 +271,10 @@ public sealed class BundlesSoftwarePage : AbstractPackagesPage
         if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } path)
             return;
 
-        var title = Localizer.T("Install offline package");
         _offlineBusy = true;
         try
         {
-            var opened = await OfflinePackageDialogs.RunAsync(this, title, Localizer.T("Checking the package..."),
-                (_, token) => Task.Run(() => OfflinePackageReader.OpenAsync(path, token), token));
-            if (opened.Value is null)
-            {
-                await MessageDialog.ShowAsync(this, title, opened.Message ?? "");
-                return;
-            }
-
-            using var package = opened.Value;
-            var planned = await _service.PlanOfflineAsync(package, CancellationToken.None);
-            if (planned.Value is not { } steps)
-            {
-                await MessageDialog.ShowAsync(this, title, planned.Message ?? "");
-                return;
-            }
-
-            if (await OfflinePackageDialogs.ConfirmInstallAsync(this, steps) is not { } allowUnsigned)
-                return;
-
-            // O andamento de cada instalador aparece na fila de operações.
-            await OfflinePackageDialogs.ShowOutcomesAsync(this, await _service.InstallOfflineAsync(steps, allowUnsigned));
-        }
-        catch (OperationCanceledException)
-        {
-            // Cancelado enquanto o pacote era conferido.
+            await _service.InstallOfflineAsync(path, steps => OfflinePackageDialogs.ConfirmInstallAsync(this, steps));
         }
         finally
         {

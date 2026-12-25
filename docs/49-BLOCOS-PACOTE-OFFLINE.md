@@ -81,8 +81,11 @@ Os pacotes do Installer packages já têm o próprio `.json`.
   e `first-logon.log`.
 - **Testado:** instalação nova do Windows 11 em VM sem rede, com o `SetupComplete.cmd` de verdade: os dois itens de
   máquina instalaram como SYSTEM e o por usuário só no primeiro logon, na conta do usuário.
-- **Pendência:** o item por usuário rodou **elevado** (conta administradora, provável efeito do `RunOnce` em `HKLM`).
-  Instalador que recusa elevação pode falhar no primeiro logon.
+- **Sem elevação:** o `RunOnce` da máquina chega elevado numa conta administradora. A CLI então cria a tarefa
+  `\WinProvision\OfflineFirstLogon` (nível limitado, apagada pelo Windows depois de expirar) e instala por ela.
+  Confirmado em VM: `elevado=False`. Os perfis de provisionamento ainda usam só o `RunOnce`.
+- **Interface:** andamento e resultado ficam no painel de operações; a única janela é a confirmação da instalação.
+- **Já instalado não reinstala:** vale também o mesmo programa em versão igual ou mais nova com outro código de produto.
 
 ---
 

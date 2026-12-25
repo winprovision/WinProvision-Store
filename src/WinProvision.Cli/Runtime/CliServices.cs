@@ -1,4 +1,5 @@
 using WinProvision.Core.Storage;
+using WinProvision.Core.Process;
 using WinProvision.Platform.Leftovers;
 using WinProvision.Contracts.Auth;
 using WinProvision.Contracts.Gist;
@@ -73,4 +74,7 @@ public sealed record CliServices(
 
     /// <summary>Onde o <c>offline install --phase setup-complete</c> agenda o primeiro logon.</summary>
     public IRegistryService? SystemRegistry { get; init; }
+
+    /// <summary>Com que o primeiro logon cria a tarefa sem elevação.</summary>
+    public IProcessRunner? Processes { get; init; }
 }

@@ -450,6 +450,7 @@ public static class CliComposition
                     CacheEntryCount: 0))
         {
             SystemRegistry = registryService,
+            Processes = processRunner,
         };
     }
 

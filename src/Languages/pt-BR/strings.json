@@ -4664,5 +4664,10 @@
   "Completed: {0} of {1}": "Concluídos: {0} de {1}",
   "Restart the computer to finish the installation.": "Reinicie o computador para concluir a instalação.",
   "To install on a computer without the app, extract the ZIP file and run Instalar.cmd.": "Para instalar num computador sem o app, extraia o ZIP e execute Instalar.cmd.",
-  "Instalar.cmd was not included: this build of the app cannot carry it.": "O Instalar.cmd não foi incluído: esta compilação do app não permite levá-lo."
+  "Instalar.cmd was not included: this build of the app cannot carry it.": "O Instalar.cmd não foi incluído: esta compilação do app não permite levá-lo.",
+  "Offline export": "Exportação offline",
+  "Offline package check": "Conferência do pacote offline",
+  "{0} was already installed": "{0} já estava instalado",
+  "The offline package {0} is incomplete": "O pacote offline {0} está incompleto",
+  "The offline package {0} could not be read": "Não foi possível ler o pacote offline {0}"
 }

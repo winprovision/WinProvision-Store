@@ -1,4 +1,7 @@
+using System.ComponentModel;
 using System.Security;
+using System.Text;
+using System.Xml;
 using Microsoft.Win32;
 using WinProvision.Cli.Output;
 using WinProvision.Cli.Parsing;
@@ -8,6 +11,7 @@ using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Providers;
 using WinProvision.Contracts.Settings;
 using WinProvision.Core.Diagnostics;
+using WinProvision.Core.Process;
 using WinProvision.Core.Storage;
 using WinProvision.Extensions.OfflinePackage;
 using WinProvision.Orchestration;
@@ -76,6 +80,15 @@ internal sealed class OfflineCommands(CliContext context)
         }
 
         var phase = cli.Value("phase");
+        // O RunOnce da máquina chega elevado numa conta administradora; os itens por usuário não devem herdar isso.
+        if (phase == "first-logon" && !cli.Has("relaunched") && System.Environment.IsPrivilegedProcess)
+        {
+            if (await RunWithoutElevationAsync(zipPath, allowUnsigned, ct) is not { } reason)
+                return context.Emit(cli, Command, ExitCodes.Success, StatusFor(ExitCodes.Success),
+                    "Itens por usuário entregues a uma tarefa sem elevação.");
+            context.Stderr.WriteLine($"aviso: instalando com elevação: {reason}");
+        }
+
         var deferred = 0;
         if (phase == "setup-complete")
         {
@@ -129,6 +142,42 @@ internal sealed class OfflineCommands(CliContext context)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
         {
             return $"não foi possível agendar o primeiro logon: {ex.Message}";
+        }
+    }
+
+    // Nulo quando a tarefa foi disparada; o texto é o motivo de não ter sido.
+    private async Task<string?> RunWithoutElevationAsync(string packagePath, bool allowUnsigned, CancellationToken ct)
+    {
+        if (context.Services.Processes is not { } processes)
+            return "executor de processos indisponível.";
+
+        const string name = @"\WinProvision\OfflineFirstLogon";
+        var xml = Path.Combine(Path.GetTempPath(), $"winprovision-task-{Guid.NewGuid():N}.xml");
+        try
+        {
+            var definition = FirstLogonTask.Definition(context.Services.ExecutablePath,
+                FirstLogonTask.Arguments(packagePath, allowUnsigned), DateTime.Now);
+            using (var writer = XmlWriter.Create(xml, new XmlWriterSettings { Encoding = Encoding.Unicode }))
+                definition.Save(writer);
+
+            var schtasks = Path.Combine(System.Environment.SystemDirectory, "schtasks.exe");
+            foreach (var arguments in new string[][] { ["/Create", "/TN", name, "/XML", xml, "/F"], ["/Run", "/TN", name] })
+            {
+                var run = await processes.RunAsync(new ProcessRunOptions(schtasks, arguments, Timeout: TimeSpan.FromSeconds(60)), ct);
+                if (run.ExitCode != 0)
+                    return $"schtasks {arguments[0]} falhou ({run.ExitCode}): {run.StandardError.Trim()}";
+            }
+
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
+        {
+            return ex.Message;
+        }
+        finally
+        {
+            if (File.Exists(xml))
+                File.Delete(xml);
         }
     }
 

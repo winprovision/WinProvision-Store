@@ -350,6 +350,35 @@ public sealed class MultiProviderOrchestrator : IDisposable
             null, cancellationToken);
     }
 
+    /// <summary>
+    /// Mostra no painel e no histórico um trabalho que não é de um gerenciador (BLOCO-468). Não ocupa vaga da fila: os
+    /// downloads que ele dispara é que entram nela, e esperar um pelo outro travaria os dois.
+    /// </summary>
+    public async Task<OperationResult> TrackAsync(string action, PackageIdentity identity, OperationDescription description,
+        Func<IProgress<OperationProgress>, CancellationToken, Task<OperationResult>> work, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        ArgumentNullException.ThrowIfNull(work);
+        using var run = new OperationRun(action, identity, description, null, null, cancellationToken);
+        OperationStarted?.Invoke(run);
+        run.Start();
+        OperationResult result;
+        try
+        {
+            result = await work(new RunProgress(run, null), run.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (run.Token.IsCancellationRequested)
+        {
+            result = OperationResult.CancelledResult();
+        }
+        catch (Exception ex)
+        {
+            result = OperationResult.Fail(OperationErrorCode.Unknown, ex.Message);
+        }
+
+        return Complete(run, result);
+    }
+
     /// <summary>Adiciona uma fonte como operação da fila (cartão e histórico).</summary>
     public Task<OperationResult> AddSourceAsync(string providerId, string name, string url, CancellationToken cancellationToken = default) =>
         SourceAsync("source-add", providerId, name, (sources, token) => sources.AddSourceAsync(name, url, token), cancellationToken);
