@@ -7,6 +7,10 @@ namespace WinProvision.Platform.Leftovers;
 public interface ILeftoverService
 {
     Task<LeftoverSnapshot> CaptureAsync(string name, string? version, CancellationToken cancellationToken = default);
+
+    /// <summary>Espera o desinstalador que continua sozinho depois de devolver o resultado. Chamar antes de procurar sobras.</summary>
+    Task WaitForUninstallerAsync(LeftoverSnapshot snapshot, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<Leftover>> ScanAsync(LeftoverSnapshot snapshot, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<LeftoverRemoval>> RemoveAsync(LeftoverSnapshot snapshot, IReadOnlyList<Leftover> chosen,
         CancellationToken cancellationToken = default);
@@ -35,6 +39,9 @@ public sealed class LeftoverService : ILeftoverService
 
     public Task<LeftoverSnapshot> CaptureAsync(string name, string? version, CancellationToken cancellationToken = default) =>
         _scanner.CaptureAsync(name, version, cancellationToken);
+
+    public Task WaitForUninstallerAsync(LeftoverSnapshot snapshot, CancellationToken cancellationToken = default) =>
+        _scanner.WaitForUninstallerAsync(snapshot, cancellationToken);
 
     public Task<IReadOnlyList<Leftover>> ScanAsync(LeftoverSnapshot snapshot, CancellationToken cancellationToken = default) =>
         _scanner.ScanAsync(snapshot, cancellationToken);

@@ -36,8 +36,16 @@ public sealed class LeftoverCleanup(
 
         var afterReboot = result.Status == OperationStatus.NeedsReboot;
         entry = service.Pending.Save(entry.Key, entry.Snapshot, uninstalled: true, afterReboot);
-        if (!afterReboot)
-            await OfferAsync(entry).ConfigureAwait(false);
+        if (afterReboot)
+            return;
+
+        // Fora da fila das listas: um programa ainda terminando não segura a oferta dos outros.
+        await TryAsync(async () =>
+        {
+            await service.WaitForUninstallerAsync(entry.Snapshot).ConfigureAwait(false);
+            return entry;
+        }).ConfigureAwait(false);
+        await OfferAsync(entry).ConfigureAwait(false);
     }
 
     /// <summary>Oferece o que ficou de uma execução anterior.</summary>

@@ -402,7 +402,10 @@ internal sealed class PackageCommands(CliContext context)
         {
             if (pending is not null)
                 pending = services.Leftovers!.Pending.Save(key, snapshot, uninstalled: true);
-            var leftovers = await services.Leftovers!.ScanAsync(snapshot, ct);
+            if (!json)
+                context.Stdout.WriteLine("→ Procurando sobras depois que o desinstalador terminar...");
+            await services.Leftovers!.WaitForUninstallerAsync(snapshot, ct);
+            var leftovers = await services.Leftovers.ScanAsync(snapshot, ct);
             // "remove" só apaga o que é provadamente do pacote; sugestões nunca saem pela CLI.
             var removals = mode == "remove"
                 ? await services.Leftovers.RemoveAsync(snapshot, leftovers.Where(item => item.Certain).ToList(), ct)

@@ -14,6 +14,9 @@ public enum LeftoverKind
 public sealed record Leftover(LeftoverKind Kind, string Target, bool Certain, string Reason)
 {
     public bool NeedsAdministrator => Kind is LeftoverKind.Service or LeftoverKind.ScheduledTask;
+
+    /// <summary>A pasta ou o atalho já não existe. Serviço e tarefa só são conferidos na hora de remover.</summary>
+    public bool IsGone => !NeedsAdministrator && !Path.Exists(Target);
 }
 
 /// <summary>Foto tirada antes de desinstalar: o que hoje pertence ao pacote.</summary>

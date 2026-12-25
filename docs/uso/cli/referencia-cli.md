@@ -94,6 +94,7 @@ winprovision uninstall <id> [--source <src>] [--scope user|machine] [--silent]
 - Em `upgrade`, informe exatamente `<id>` **ou** `--all` (não ambos).
 - Em `uninstall`, `--leftovers list` lista sobras detectadas (pastas, atalhos e registros associados) sem removê-las; `--leftovers remove` realiza a limpeza.
   - Se alguma sobra não puder ser removida, o comando termina com código `1`, mesmo com o programa desinstalado; no `--json`, o item vem com `status` igual a `failed`.
+  - Antes de procurar, o comando espera o desinstalador parar de apagar arquivos: em geral 5 segundos quando há sobras, no máximo 1 minuto.
   - Se a desinstalação pedir reinício (`3010`), nenhuma sobra é listada nem removida.
   - Com `remove`, o que ficou pendente é oferecido pelo aplicativo na próxima abertura (depois do reinício, quando houver).
 

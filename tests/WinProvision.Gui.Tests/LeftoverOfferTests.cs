@@ -19,8 +19,8 @@ public sealed class LeftoverOfferTests : IDisposable
     public void Dispose() => File.Delete(_path);
 
     [Theory]
-    [InlineData("uninstall", false, "foto 1.0|uninstall|oferta")]
-    [InlineData("install", true, "foto 2.0|uninstall|oferta")]
+    [InlineData("uninstall", false, "foto 1.0|uninstall|espera|oferta")]
+    [InlineData("install", true, "foto 2.0|uninstall|espera|oferta")]
     [InlineData("upgrade", true, "uninstall|install")]
     [InlineData("uninstall", true, "install")]
     public async Task HistoryOffersTheCleanup(string action, bool revert, string expected)
@@ -56,7 +56,7 @@ public sealed class LeftoverOfferTests : IDisposable
                 return Task.CompletedTask;
             });
 
-        Assert.Equal(["foto 1.0", "uninstall", "página", "oferta"], _steps);
+        Assert.Equal(["foto 1.0", "uninstall", "página", "espera", "oferta"], _steps);
     }
 
     private MultiProviderOrchestrator Orchestrator()
@@ -85,6 +85,12 @@ public sealed class LeftoverOfferTests : IDisposable
         {
             steps.Add($"foto {version}");
             return Task.FromResult(new LeftoverSnapshot(name, null, [new(LeftoverKind.Folder, @"C:\Data\A", false, "")]));
+        }
+
+        public Task WaitForUninstallerAsync(LeftoverSnapshot snapshot, CancellationToken cancellationToken = default)
+        {
+            steps.Add("espera");
+            return Task.CompletedTask;
         }
 
         public Task<IReadOnlyList<Leftover>> ScanAsync(LeftoverSnapshot snapshot, CancellationToken cancellationToken = default) =>

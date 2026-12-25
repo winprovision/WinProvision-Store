@@ -30,6 +30,19 @@ public sealed class LeftoverCleanupTests : IDisposable
         Assert.Empty(service.Pending.Due());
     }
 
+    // Visto com o LocalSend: a lista oferecia uma pasta que o desinstalador apagou logo em seguida.
+    [Fact]
+    public async Task NothingIsOfferedWhenTheUninstallerFinishesTheJob()
+    {
+        var service = new FakeService(new PendingLeftoverStore(_path, () => _boot), gone: true, failing: null) { AfterUninstaller = [] };
+        var cleanup = Cleanup(service, items => items);
+
+        await cleanup.CompleteAsync(await Begin(cleanup), OperationResult.Ok());
+
+        Assert.Empty(_offers);
+        Assert.Empty(service.Pending.Due());
+    }
+
     [Fact]
     public async Task APendingRebootPostponesTheOfferToTheNextBoot()
     {
@@ -143,6 +156,11 @@ public sealed class LeftoverCleanupTests : IDisposable
     {
         public bool Broken { get; set; }
 
+        /// <summary>O que resta quando o desinstalador termina; nulo mantém tudo.</summary>
+        public IReadOnlyList<Leftover>? AfterUninstaller { get; init; }
+
+        private IReadOnlyList<Leftover>? StillThere { get; set; }
+
         public List<Leftover> Removed { get; } = [];
 
         public PendingLeftoverStore Pending => pending;
@@ -152,8 +170,14 @@ public sealed class LeftoverCleanupTests : IDisposable
         public Task<LeftoverSnapshot> CaptureAsync(string name, string? version, CancellationToken cancellationToken = default) =>
             Broken ? throw new IOException("sem acesso") : Task.FromResult(new LeftoverSnapshot(name, @"C:\PF\App", [Folder, Data]));
 
+        public Task WaitForUninstallerAsync(LeftoverSnapshot snapshot, CancellationToken cancellationToken = default)
+        {
+            StillThere = AfterUninstaller;
+            return Task.CompletedTask;
+        }
+
         public Task<IReadOnlyList<Leftover>> ScanAsync(LeftoverSnapshot snapshot, CancellationToken cancellationToken = default) =>
-            Task.FromResult(snapshot.Items);
+            Task.FromResult(StillThere ?? snapshot.Items);
 
         public Task<IReadOnlyList<LeftoverRemoval>> RemoveAsync(LeftoverSnapshot snapshot, IReadOnlyList<Leftover> chosen,
             CancellationToken cancellationToken = default)
