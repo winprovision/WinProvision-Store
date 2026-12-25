@@ -3,6 +3,7 @@
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Orchestration;
+using WinProvision.Platform.Leftovers;
 
 namespace WinProvision.Gui.Features.History;
 
@@ -18,6 +19,9 @@ public enum RetryMode
 /// <summary>Refaz, tenta de novo ou reverte uma operação pelo orquestrador.</summary>
 public sealed class OperationActions(MultiProviderOrchestrator orchestrator)
 {
+    /// <summary>Procura sobras depois de desinstalar; nulo desliga.</summary>
+    public LeftoverCleanup? Leftovers { get; set; }
+
     public bool CanReRun(OperationHistoryEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -52,11 +56,11 @@ public sealed class OperationActions(MultiProviderOrchestrator orchestrator)
 
         if (run.Uninstall is { } uninstall)
         {
-            return orchestrator.UninstallAsync(uninstall with
+            return UninstallAsync(uninstall with
             {
                 Silent = !interactive && uninstall.Silent,
                 RunElevated = elevated || uninstall.RunElevated,
-            }, description: description);
+            }, description);
         }
 
         var install = run.Install! with
@@ -76,7 +80,7 @@ public sealed class OperationActions(MultiProviderOrchestrator orchestrator)
         var silent = !interactive && entry.Silent;
         var description = Describe(entry, entry.VersionBefore, entry.VersionAfter);
         if (entry.Action == "uninstall")
-            return orchestrator.UninstallAsync(new UninstallRequest(Identity(entry), entry.Scope, silent), description: description);
+            return UninstallAsync(new UninstallRequest(Identity(entry), entry.Scope, silent), description);
 
         var request = new InstallRequest(
             Identity(entry), entry.RequestedVersion, entry.Scope, silent, entry.CustomArguments, entry.Force);
@@ -95,18 +99,30 @@ public sealed class OperationActions(MultiProviderOrchestrator orchestrator)
         if (!CanRevert(entry))
             return;
 
-        if (entry.Action is "install" or "upgrade")
+        var uninstall = new UninstallRequest(Identity(entry), entry.Scope);
+        if (entry.Action == "install")
         {
-            var removed = await orchestrator.UninstallAsync(
-                new UninstallRequest(Identity(entry), entry.Scope),
-                description: Describe(entry, entry.VersionAfter, ""));
-            if (entry.Action == "install" || !removed.IsSuccess)
-                return;
+            await UninstallAsync(uninstall, Describe(entry, entry.VersionAfter, ""));
+            return;
         }
+
+        // Sem procurar sobras: a versão anterior é instalada em seguida, na mesma pasta.
+        if (entry.Action == "upgrade"
+            && !(await orchestrator.UninstallAsync(uninstall, description: Describe(entry, entry.VersionAfter, ""))).IsSuccess)
+            return;
 
         await orchestrator.InstallAsync(
             new InstallRequest(Identity(entry), NullIfEmpty(entry.VersionBefore), entry.Scope),
             description: Describe(entry, "", entry.VersionBefore));
+    }
+
+    private async Task UninstallAsync(UninstallRequest request, OperationDescription description)
+    {
+        var pending = Leftovers is null ? null : await Leftovers.BeginAsync(
+            request.Identity.ProviderId, request.Identity.PackageId, description.Name, description.VersionBefore);
+        var result = await orchestrator.UninstallAsync(request, description: description);
+        if (Leftovers is not null)
+            await Leftovers.CompleteAsync(pending, result);
     }
 
     private static PackageIdentity Identity(OperationHistoryEntry entry) =>

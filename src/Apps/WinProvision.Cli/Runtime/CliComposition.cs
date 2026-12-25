@@ -437,7 +437,8 @@ public static class CliComposition
             Gists: gistBackups,
             Profiles: profiles,
             Leftovers: new LeftoverService(processRunner, elevationModule.Elevation,
-                Path.Combine(userData, "Backup", "Leftovers")),
+                Path.Combine(userData, "Backup", "Leftovers"),
+                new PendingLeftoverStore(Path.Combine(userData, "pending-leftovers.json"))),
             ManagerHealth: managerHealth,
             CatalogStatus: () => Directory.Exists(catalogCacheDirectory)
                 ? catalogClient.Value.GetCachedStatus()

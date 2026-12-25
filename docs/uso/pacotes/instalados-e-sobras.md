@@ -27,6 +27,10 @@ Depois que a desinstalação termina:
 
 - O aplicativo compara o estado anterior e posterior do computador em busca de **sobras** (pastas, atalhos, registros, serviços ou tarefas remanescentes).
 - Se encontrar algo, abre a janela **Sobras** para você marcar o que deseja remover e clicar em **Remover selecionados** (ou clicar em **Manter tudo**).
+- **Fechar a janela** adia a decisão: o aplicativo pergunta de novo na próxima vez que abrir. O que não pôde ser removido também volta a ser oferecido. **Manter tudo** encerra a limpeza.
+- Se a desinstalação pedir **reinício**, as sobras só são oferecidas depois de reiniciar o Windows, quando ele já apagou o que faltava.
+- Se o aplicativo fechar durante a desinstalação, a limpeza continua na próxima abertura, desde que o programa tenha mesmo saído do computador. Limpezas não decididas são descartadas após 30 dias.
+- O mesmo vale ao desinstalar por **Atualizações de software** e pelo **Histórico de operações**. **Desinstalar e depois reinstalar** ou **atualizar** não procura sobras.
 - Arquivos e pastas removidos vão para a **Lixeira do Windows** e uma cópia de segurança dos itens removidos fica guardada localmente antes da exclusão.
 
 ## Gerenciar atalhos da área de trabalho e menu Iniciar

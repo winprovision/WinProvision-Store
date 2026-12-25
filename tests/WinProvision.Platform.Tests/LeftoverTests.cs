@@ -50,6 +50,28 @@ public sealed class LeftoverTests : IDisposable
     }
 
     [Theory]
+    [InlineData(null, false, true)] // o aplicativo fechou no meio, mas o programa saiu
+    [InlineData(@"C:\PF\App", true, false)] // continua registrado, ou foi reinstalado
+    public void ASavedSnapshotOnlyServesAProgramThatIsGone(string? registered, bool uninstalled, bool expected)
+    {
+        var entry = new PendingLeftover("winget/App", new LeftoverSnapshot("App", Path.Combine(_root, "pf", "App"), []),
+            uninstalled, AfterReboot: false, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+
+        Assert.Equal(expected, new LeftoverScanner(new FakeSystem(_root, registered)).CanResume(entry));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WithoutAnInstallFolderOnlyAFinishedUninstallServes(bool uninstalled)
+    {
+        var entry = new PendingLeftover("winget/App", new LeftoverSnapshot("App", null, []),
+            uninstalled, AfterReboot: false, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+
+        Assert.Equal(uninstalled, new LeftoverScanner(new FakeSystem(_root, null)).CanResume(entry));
+    }
+
+    [Theory]
     [InlineData(@"C:\Program Files\App", @"'C:\Program Files\App'")]
     [InlineData("a'; calc; '", "'a''; calc; '''")]
     [InlineData("a\u2019b", "'a\u2019\u2019b'")]
@@ -65,7 +87,7 @@ public sealed class LeftoverTests : IDisposable
         Assert.Equal([(@"\App\Update", @"C:\PF\App\u.exe")], WindowsLeftoverSystem.ParseTasks(xml));
     }
 
-    private sealed class FakeSystem(string root, string install) : ILeftoverSystem
+    private sealed class FakeSystem(string root, string? install) : ILeftoverSystem
     {
         public List<string> Recycled { get; } = [];
         public IReadOnlyList<string> Roots => [Path.Combine(root, "pf"), Path.Combine(root, "data")];

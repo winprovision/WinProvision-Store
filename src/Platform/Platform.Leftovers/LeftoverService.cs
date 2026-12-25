@@ -10,6 +10,12 @@ public interface ILeftoverService
     Task<IReadOnlyList<Leftover>> ScanAsync(LeftoverSnapshot snapshot, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<LeftoverRemoval>> RemoveAsync(LeftoverSnapshot snapshot, IReadOnlyList<Leftover> chosen,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Limpezas que ficaram para depois.</summary>
+    PendingLeftoverStore Pending { get; }
+
+    /// <summary>O programa saiu mesmo do computador e a foto guardada continua confiável.</summary>
+    bool CanResume(PendingLeftover entry);
 }
 
 public sealed class LeftoverService : ILeftoverService
@@ -17,8 +23,11 @@ public sealed class LeftoverService : ILeftoverService
     private readonly LeftoverScanner _scanner;
     private readonly LeftoverRemover _remover;
 
-    public LeftoverService(IProcessRunner runner, IElevationService elevation, string backupDirectory)
+    public PendingLeftoverStore Pending { get; }
+
+    public LeftoverService(IProcessRunner runner, IElevationService elevation, string backupDirectory, PendingLeftoverStore pending)
     {
+        Pending = pending ?? throw new ArgumentNullException(nameof(pending));
         var system = new WindowsLeftoverSystem(runner);
         _scanner = new LeftoverScanner(system);
         _remover = new LeftoverRemover(_scanner, system, runner, elevation, backupDirectory);
@@ -33,4 +42,6 @@ public sealed class LeftoverService : ILeftoverService
     public Task<IReadOnlyList<LeftoverRemoval>> RemoveAsync(LeftoverSnapshot snapshot, IReadOnlyList<Leftover> chosen,
         CancellationToken cancellationToken = default) =>
         _remover.RemoveAsync(snapshot, chosen, cancellationToken);
+
+    public bool CanResume(PendingLeftover entry) => _scanner.CanResume(entry);
 }

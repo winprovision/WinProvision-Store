@@ -24,6 +24,8 @@ Avalia e persiste a saúde operacional dos gerenciadores de pacotes em `managers
 
 Varredura e remoção opcional de resíduos deixados por programas desinstalados (pastas de instalação, dados em `AppData`/`ProgramData`, atalhos, serviços e tarefas agendadas), com regras declarativas e confirmação explícita. Antes de excluir qualquer item, cria backup em `%LOCALAPPDATA%\WinProvision\Backup\Leftovers` e envia arquivos/pastas para a **Lixeira do Windows**.
 
+`LeftoverCleanup` conduz o fluxo na interface (foto, oferta e retomada) e `PendingLeftoverStore` guarda as limpezas não decididas em `%LOCALAPPDATA%\WinProvision\pending-leftovers.json`, compartilhado com a CLI. Uma foto guardada só é usada quando o programa não está mais registrado e a pasta dele passa de novo por `LeftoverRules`.
+
 ## Referências
 
 - [Desempenho e recursos](../desempenho-e-recursos.md)
