@@ -1,6 +1,7 @@
 // Porte adaptado de UniGetUI.Avalonia.Views.SoftwarePages.SoftwareUpdatesPage — Copyright (c) 2025 Martí Climent — MIT License.
 // Origem: https://github.com/Devolutions/UniGetUI. Ver THIRD-PARTY-NOTICES.md.
 // Mesma barra de ferramentas, menu de botão e menu de contexto, ligados ao motor do WinProvision Store.
+using WinProvision.Platform.Leftovers;
 using WinProvision.Platform.Localization;
 using WinProvision.Contracts.Packages;
 using WinProvision.Gui.Features.Manual;
@@ -24,6 +25,9 @@ public sealed class UpdatesSoftwarePage : AbstractPackagesPage
         service.CountChanged += count => UpdatesCountChanged?.Invoke(count);
         service.Loaded += rows => PackagesLoaded?.Invoke(rows);
     }
+
+    /// <summary>Procura sobras depois de desinstalar; nulo desliga.</summary>
+    public LeftoverCleanup? Leftovers { get; set; }
 
     /// <summary>Número de atualizações carregadas (sem as ignoradas), para o badge da barra lateral.</summary>
     public event Action<int>? UpdatesCountChanged;
@@ -232,7 +236,8 @@ public sealed class UpdatesSoftwarePage : AbstractPackagesPage
         if (rows.Count == 0 || !await ConfirmUninstallAsync(rows))
             return;
 
-        await FinishAsync(Localizer.T("uninstall(s)"), await _service.UninstallAsync(rows, CancellationToken.None));
+        await Leftovers.UninstallAsync(rows, () => _service.UninstallAsync(rows, CancellationToken.None),
+            outcomes => FinishAsync(Localizer.T("uninstall(s)"), outcomes));
     }
 
     private async Task UninstallThenUpdateAsync(PackageRow? package)

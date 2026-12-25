@@ -6,6 +6,7 @@ using WinProvision.Contracts.Providers;
 using WinProvision.Core.Elevation;
 using WinProvision.Core.Tools;
 using WinProvision.Orchestration;
+using WinProvision.Platform.Leftovers;
 using WinProvision.Core.Process;
 using WinProvision.Core.Storage;
 using WinProvision.Providers.Provisioning.AppxCleanup;
@@ -465,9 +466,70 @@ public sealed class CliRunnerTests
         Assert.Contains($"Resumo: {counted}, 0 falhas · Exit code: 0", harness.Output.ToString());
     }
 
+    [Theory]
+    [InlineData("remove", false, false, ExitCodes.Success, 0)]
+    [InlineData("remove", true, false, ExitCodes.Failure, 1)] // a sobra que falhou fica para depois
+    [InlineData("list", true, false, ExitCodes.Success, 0)]
+    [InlineData("remove", true, true, ExitCodes.RebootRequired, 1)] // nada é removido antes do reinício
+    public async Task UninstallReportsLeftoversThatCouldNotBeRemoved(string mode, bool fails, bool reboot, int expected, int pending)
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            var boot = DateTimeOffset.UtcNow;
+            var leftovers = new FakeLeftovers(new PendingLeftoverStore(path, () => boot), fails);
+            var provider = new FakeProvider("winget", [])
+            {
+                Installed = [new InstalledPackage(new PackageIdentity("winget", "Git.Git"), "Git", "1.0")],
+                UninstallResult = reboot ? OperationResult.RebootRequired() : OperationResult.Ok(),
+            };
+            var harness = Build(null, leftovers, provider);
+
+            var code = await harness.Runner.RunAsync(["uninstall", "Git.Git", "--leftovers", mode, "--json"]);
+
+            Assert.Equal(expected, code);
+            Assert.Contains($"\"exitCode\":{expected}", harness.Output.ToString());
+            Assert.Equal(mode == "remove" && !reboot, leftovers.Removing);
+            boot = boot.AddHours(1);
+            Assert.Equal(pending, leftovers.Pending.Due().Count);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private sealed class FakeLeftovers(PendingLeftoverStore pending, bool fails) : ILeftoverService
+    {
+        private static readonly Leftover Item = new(LeftoverKind.Folder, @"C:\PF\Git", true, "Pasta de instalação");
+
+        public bool Removing { get; private set; }
+
+        public PendingLeftoverStore Pending => pending;
+
+        public bool CanResume(PendingLeftover entry) => true;
+
+        public Task<LeftoverSnapshot> CaptureAsync(string name, string? version, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new LeftoverSnapshot(name, Item.Target, [Item]));
+
+        public Task<IReadOnlyList<Leftover>> ScanAsync(LeftoverSnapshot snapshot, CancellationToken cancellationToken = default) =>
+            Task.FromResult(snapshot.Items);
+
+        public Task<IReadOnlyList<LeftoverRemoval>> RemoveAsync(LeftoverSnapshot snapshot, IReadOnlyList<Leftover> chosen,
+            CancellationToken cancellationToken = default)
+        {
+            Removing = true;
+            return Task.FromResult<IReadOnlyList<LeftoverRemoval>>(
+                [.. chosen.Select(item => new LeftoverRemoval(item, !fails, fails ? "em uso" : null))]);
+        }
+    }
+
     private static Harness Build(params IPackageProvider[] providers) => Build(null, providers);
 
-    private static Harness Build(ProvisioningOrchestrator? provisioning, params IPackageProvider[] providers)
+    private static Harness Build(ProvisioningOrchestrator? provisioning, params IPackageProvider[] providers) =>
+        Build(provisioning, null, providers);
+
+    private static Harness Build(ProvisioningOrchestrator? provisioning, ILeftoverService? leftovers, params IPackageProvider[] providers)
     {
         var registry = new ProviderRegistry();
         foreach (var provider in providers)
@@ -484,7 +546,8 @@ public sealed class CliRunnerTests
             ToolsRoot: toolsRoot,
             Tools: new ToolRegistry(toolsRoot, "win-x64"),
             LogDirectory: null,
-            ExecutablePath: "winprovision.exe");
+            ExecutablePath: "winprovision.exe",
+            Leftovers: leftovers);
 
         var output = new StringWriter();
         var error = new StringWriter();
@@ -564,7 +627,11 @@ public sealed class CliRunnerTests
             Task.FromResult(OperationResults.Ok(catalog));
 
         public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetInstalledAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(OperationResults.Ok<IReadOnlyList<InstalledPackage>>(Array.Empty<InstalledPackage>()));
+            Task.FromResult(OperationResults.Ok(Installed));
+
+        public IReadOnlyList<InstalledPackage> Installed { get; init; } = [];
+
+        public OperationResult UninstallResult { get; init; } = OperationResult.Ok();
 
         public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetUpgradesAsync(bool includeUnknown = false, CancellationToken cancellationToken = default)
         {
@@ -584,6 +651,6 @@ public sealed class CliRunnerTests
                 : OperationResult.Ok());
 
         public Task<OperationResult> UninstallAsync(UninstallRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default) =>
-            Task.FromResult(OperationResult.Ok());
+            Task.FromResult(UninstallResult);
     }
 }

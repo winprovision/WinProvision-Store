@@ -303,6 +303,13 @@ public sealed partial class ArpRegistryReader : IInstallScopeProbe, IInstallTech
     }
 
     /// <summary>
+    /// Pastas de tudo que está registrado, obtidas como em <see cref="GetLocationFromEncodedId"/>: inclui as entradas que
+    /// só indicam a pasta pelo ícone ou pelo desinstalador.
+    /// </summary>
+    public static IReadOnlyList<string> RegisteredLocations() =>
+        [.. RegisteredEntries().Select(entry => GetLocationFromEncodedId(entry.Id)).OfType<string>()];
+
+    /// <summary>
     /// Resolves the install folder for a WinGet LocalPC-style id: <c>ARP\Machine\X64\{key}</c>.
     /// </summary>
     public static string? GetLocationFromEncodedId(string packageId)

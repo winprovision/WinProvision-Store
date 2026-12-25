@@ -27,6 +27,9 @@ public interface ILeftoverSystem
     /// <summary>Pastas de instalação de tudo que está registrado agora.</summary>
     IReadOnlyList<string> InstallLocations();
 
+    /// <summary>Algum programa registrado agora usa esta pasta, mesmo que só o ícone ou o desinstalador a indique.</summary>
+    bool IsRegisteredFolder(string path);
+
     IReadOnlyList<(string Name, string Command)> Services();
     Task<IReadOnlyList<(string Name, string Command)>> TasksAsync(CancellationToken cancellationToken);
 
@@ -85,6 +88,10 @@ public sealed partial class WindowsLeftoverSystem(IProcessRunner runner) : ILeft
 
     public string? FindInstallLocation(string name, string? version) =>
         ArpRegistryReader.FindUninstallId(name, version) is { } id ? ArpRegistryReader.GetLocationFromEncodedId(id) : null;
+
+    public bool IsRegisteredFolder(string path) =>
+        LeftoverRules.Normalize(path) is { } folder && ArpRegistryReader.RegisteredLocations()
+            .Any(location => folder.Equals(LeftoverRules.Normalize(location), StringComparison.OrdinalIgnoreCase));
 
     public IReadOnlyList<string> InstallLocations()
     {

@@ -224,6 +224,43 @@ public sealed class LocalUninstallerTests
         Assert.Equal(expected, result.IsSuccess);
     }
 
+    [Theory]
+    [InlineData(true, false, OperationStatus.Cancelled, "continua registrado")]
+    [InlineData(true, true, OperationStatus.Cancelled, "pode continuar em execução")]
+    [InlineData(false, true, OperationStatus.Cancelled, "pode ainda estar terminando")]
+    [InlineData(false, false, OperationStatus.Success, "já tinha sido removido")]
+    public async Task CancellingReportsTheRealState(bool registered, bool mayBeRunning, OperationStatus expected, string text)
+    {
+        using var cancellation = new CancellationTokenSource();
+        var uninstaller = new LocalUninstaller(
+            (file, _, _, _, token) =>
+            {
+                cancellation.Cancel();
+                throw mayBeRunning ? new ProcessStillRunningException(file, token) : new OperationCanceledException(token);
+            },
+            isRegistered: _ => registered);
+        var plan = new LocalUninstallPlan(LocalUninstallKind.Nsis, @"C:\App\uninstall.exe", ["/S"], RequiresElevation: false);
+
+        var result = await uninstaller.UninstallAsync(plan, @"ARP\User\X64\App", forceElevation: false, cancellationToken: cancellation.Token);
+
+        Assert.Equal(expected, result.Status);
+        Assert.Contains(text, result.Message);
+    }
+
+    [Fact]
+    public async Task CancellingBeforeTheStartRunsNothing()
+    {
+        var uninstaller = new LocalUninstaller(
+            (_, _, _, _, _) => throw new InvalidOperationException("Não deve executar processo."),
+            isRegistered: _ => true);
+        var plan = new LocalUninstallPlan(LocalUninstallKind.Nsis, @"C:\App\uninstall.exe", ["/S"], RequiresElevation: false);
+
+        var result = await uninstaller.UninstallAsync(plan, @"ARP\User\X64\App", forceElevation: false,
+            cancellationToken: new CancellationToken(canceled: true));
+
+        Assert.Equal(OperationStatus.Cancelled, result.Status);
+        Assert.Contains("antes de começar", result.Message);
+    }
 
     [Fact]
     public async Task SteamUninstallReturnsOkImmediatelyWhenAlreadyUnregistered()

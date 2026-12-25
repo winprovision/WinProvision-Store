@@ -47,6 +47,7 @@ using WinProvision.Core.Storage;
 using WinProvision.Core.WindowsApi;
 using WinProvision.Orchestration;
 using WinProvision.Platform.Icons;
+using WinProvision.Platform.Leftovers;
 using WinProvision.Platform.Localization;
 
 namespace WinProvision.Gui;
@@ -62,6 +63,16 @@ public partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
     }
+
+    private static LeftoverCleanup CreateLeftoverCleanup(ILeftoverService service, IClassicDesktopStyleApplicationLifetime desktop) => new(
+        service,
+        (name, items) => Dispatcher.UIThread.InvokeAsync(() => desktop.MainWindow is { } window
+            ? LeftoversDialog.ShowAsync(window, name, items)
+            : Task.FromResult<IReadOnlyList<Leftover>?>(null)),
+        failed => Dispatcher.UIThread.InvokeAsync(() => desktop.MainWindow is { } window
+            ? MessageDialog.ShowAsync(window, Localizer.T("Leftovers"),
+                string.Join('\n', failed.Select(removal => $"- {removal.Item.Target}: {removal.Error}")))
+            : Task.CompletedTask));
 
     private static async Task AskToDeleteShortcutsAsync(Avalonia.Controls.Window? window, IReadOnlyList<string> created)
     {
@@ -197,11 +208,12 @@ public partial class App : Application
                     return (Func<string, int>)(providerId => packages?.ResolveMinimumUpdateAgeDays(providerId) ?? 0);
                 },
                 async () => (await services.Settings.LoadAsync()).Value?.Packages.DisableInstallerHostChangeWarning == false);
-            var updates = new UpdatesSoftwarePage(updatesService);
+            var leftovers = services.Leftovers is { } leftoverService ? CreateLeftoverCleanup(leftoverService, desktop) : null;
+            var updates = new UpdatesSoftwarePage(updatesService) { Leftovers = leftovers };
             var installedService = new InstalledPackagesService(orchestrator, iconCache);
             var installed = new InstalledSoftwarePage(installedService, updatesService)
             {
-                Leftovers = services.Leftovers
+                Leftovers = leftovers
             };
             // Ignorar ou atualizar pela página Instalados muda o que a página Atualizações mostra.
             installed.UpdatesChanged += () => updates.ViewModel.TriggerReload();
@@ -244,6 +256,7 @@ public partial class App : Application
                 async () => (await services.Settings.LoadAsync()).Value?.KeepSuccessfulOperations ?? false);
 
             viewModel.IgnoredUpdates = ignoredUpdates;
+            viewModel.Leftovers = leftovers;
             viewModel.PendingReboots = orchestrator.PendingReboots = new PendingRebootStore(Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "pending-reboots.json"));
             orchestrator.StuckUpgrades = new StuckUpgradeStore(Path.Combine(
@@ -470,7 +483,7 @@ public partial class App : Application
 
             var historyModel = new HistoryViewModel(
                 orchestrator.History,
-                new OperationActions(orchestrator),
+                new OperationActions(orchestrator) { Leftovers = leftovers },
                 action => Dispatcher.UIThread.Post(action));
             provisioningModel.OpenHistory = () =>
             {
@@ -602,6 +615,7 @@ public partial class App : Application
                 AppLog.Info($"Janela principal aberta em {startupTimer.ElapsedMilliseconds} ms");
                 Dispatcher.UIThread.Post(() =>
                 {
+                    _ = leftovers?.ResumeAsync();
                     viewModel.RunDueRetries();
                     _ = InitializeLanAsync(lanModel, services.Settings);
                     _ = accountModel.RefreshAsync();

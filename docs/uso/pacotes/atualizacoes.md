@@ -12,7 +12,7 @@ Outras opções disponíveis no menu do botão principal e no menu de contexto:
 - **Atualizar como administrador**, **Atualização interativa**, **Ignorar verificações de integridade** (menu do botão principal) e **Ignorar verificação de hash** (menu de contexto) — disponíveis para gerenciadores que oferecem essas opções, como WinGet e Chocolatey.
 - **Baixar instaladores selecionados** (menu do botão principal) / **Baixar instalador** (menu de contexto) — disponíveis para pacotes do WinGet.
 - **Desinstalar o pacote e depois atualizar:** remove a versão atual antes de instalar a nova.
-- **Desinstalar pacotes selecionados** (menu do botão principal) / **Desinstalar pacote** (menu de contexto): remove o programa (com confirmação).
+- **Desinstalar pacotes selecionados** (menu do botão principal) / **Desinstalar pacote** (menu de contexto): remove o programa (com confirmação) e oferece a [limpeza de sobras](instalados-e-sobras.md#desinstalar-e-limpar-sobras).
 - **Opções de atualização**, **Atualização manual** (abre no PowerShell), **Abrir local de instalação**, **Notas de lançamento** e **Detalhes do pacote**.
 - **Exportar para CSV:** salva a lista visível em `atualizacoes.csv`.
 

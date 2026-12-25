@@ -2,6 +2,7 @@
 // Origem: https://github.com/Devolutions/UniGetUI. Ver THIRD-PARTY-NOTICES.md (BLOCO-31).
 // Nesta etapa o shell é ligado ao WinProvision.Next: navegação, estado da barra lateral e barra de operações
 // (operações da sessão no MultiProviderOrchestrator). O conteúdo de cada página entra nos blocos 32 a 36.
+using WinProvision.Platform.Leftovers;
 using WinProvision.Platform.Localization;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -587,6 +588,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(item);
         Remove(item);
         _ = _actions.RetryAsync(item.Run, mode);
+    }
+
+    /// <summary>Procura sobras nas desinstalações repetidas pelo painel; nulo desliga.</summary>
+    public LeftoverCleanup? Leftovers
+    {
+        get => _actions.Leftovers;
+        set => _actions.Leftovers = value;
     }
 
     public void RunNow(OperationItemViewModel item) => _orchestrator.RunNow(item.Run);

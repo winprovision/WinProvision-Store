@@ -279,10 +279,6 @@ public sealed class FeedPackageInstaller(
             return OperationResults.Ok(await processRunner.RunAsync(
                 new ProcessRunOptions(file, arguments, Timeout: timeout, OnStandardOutput: output, CloseStandardInput: true), cancellationToken).ConfigureAwait(false));
         }
-        catch (OperationCanceledException)
-        {
-            return OperationResults.Cancelled<ProcessRunResult>();
-        }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         {
             return OperationResults.Fail<ProcessRunResult>(OperationErrorCode.ProcessLaunchFailed, $"Não foi possível iniciar o desinstalador: {ex.Message}",

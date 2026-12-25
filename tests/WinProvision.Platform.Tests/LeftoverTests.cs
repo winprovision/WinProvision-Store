@@ -82,6 +82,67 @@ public sealed class LeftoverTests : IDisposable
     }
 
     [Theory]
+    [InlineData(null, false, true)] // o aplicativo fechou no meio, mas o programa saiu
+    [InlineData(@"C:\PF\App", true, false)] // continua registrado, ou foi reinstalado
+    public void ASavedSnapshotOnlyServesAProgramThatIsGone(string? registered, bool uninstalled, bool expected)
+    {
+        var entry = new PendingLeftover("winget/App", new LeftoverSnapshot("App", Path.Combine(_root, "pf", "App"), []),
+            uninstalled, AfterReboot: false, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+
+        Assert.Equal(expected, new LeftoverScanner(new FakeSystem(_root, registered)).CanResume(entry));
+    }
+
+    // O nome registrado traz a versão e a entrada não tem InstallLocation: só a pasta mostra que o programa continua lá.
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void ASavedSnapshotIsRefusedWhileItsFolderIsRegistered(bool registered, bool expected)
+    {
+        var folder = Path.Combine(_root, "pf", "App");
+        var system = new FakeSystem(_root, null) { RegisteredFolder = registered ? folder : null };
+        var entry = new PendingLeftover("winget/App", new LeftoverSnapshot("App", folder, []),
+            Uninstalled: false, AfterReboot: false, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+
+        Assert.Equal(expected, new LeftoverScanner(system).CanResume(entry));
+    }
+
+    [Fact]
+    public void WindowsKnowsAFolderOnlyTheUninstallerPointsTo()
+    {
+        const string uninstall = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+        var name = "WinProvisionTeste" + Guid.NewGuid().ToString("N");
+        var system = new WindowsLeftoverSystem(new FakeRunner());
+        using var root = Registry.CurrentUser.CreateSubKey(uninstall);
+        try
+        {
+            using (var entry = root.CreateSubKey(name))
+            {
+                entry.SetValue("DisplayName", name + " versão 1.19.1");
+                entry.SetValue("UninstallString", $"\"{Path.Combine(_root, "unins000.exe")}\"");
+            }
+
+            Assert.True(system.IsRegisteredFolder(_root + @"\"));
+        }
+        finally
+        {
+            root.DeleteSubKeyTree(name, throwOnMissingSubKey: false);
+        }
+
+        Assert.False(system.IsRegisteredFolder(_root));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WithoutAnInstallFolderOnlyAFinishedUninstallServes(bool uninstalled)
+    {
+        var entry = new PendingLeftover("winget/App", new LeftoverSnapshot("App", null, []),
+            uninstalled, AfterReboot: false, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+
+        Assert.Equal(uninstalled, new LeftoverScanner(new FakeSystem(_root, null)).CanResume(entry));
+    }
+
+    [Theory]
     [InlineData(32, "O item ou a Lixeira está em uso. (código 32)")]
     [InlineData(124, "A Lixeira recusou o item. (código 124)")]
     public async Task ReportsTheCodeWhenNothingHoldsTheItem(int code, string expected)
@@ -318,7 +379,7 @@ public sealed class LeftoverTests : IDisposable
             Assert.Single(await Remover.RemoveAsync(snapshot, [snapshot.Items.Single(item => item.Kind == kind)]));
     }
 
-    private sealed class FakeSystem(string root, string install) : ILeftoverSystem
+    private sealed class FakeSystem(string root, string? install) : ILeftoverSystem
     {
         public List<string> Recycled { get; } = [];
         public Queue<int> RecycleCodes { get; } = new();
@@ -335,6 +396,8 @@ public sealed class LeftoverTests : IDisposable
         public IReadOnlyList<string> ShortcutFolders => [Path.Combine(root, "menu")];
         public string? FindInstallLocation(string name, string? version) => install;
         public IReadOnlyList<string> InstallLocations() => [];
+        public string? RegisteredFolder { get; init; }
+        public bool IsRegisteredFolder(string path) => path == RegisteredFolder;
         public IReadOnlyList<(string Name, string Command)> Services() => Service is { } service ? [service] : [];
         public Task<IReadOnlyList<(string Name, string Command)>> TasksAsync(CancellationToken cancellationToken) => Task.FromResult(Tasks);
 
