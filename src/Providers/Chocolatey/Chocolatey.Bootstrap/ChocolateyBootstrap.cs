@@ -64,7 +64,8 @@ public static class ChocolateyHealthEvaluator
 /// <summary>
 /// Chocolatey specialist: probes for <c>choco.exe</c> and, when it is missing, provisions it headlessly from a verified
 /// <c>chocolatey.nupkg</c>. Works under <c>NT AUTHORITY\SYSTEM</c> and Administrator; a standard user gets
-/// <see cref="OperationErrorCode.ElevationRequired"/>. Depends only on its Interop layer and shared Core/Contracts.
+/// UAC prompt through <see cref="IElevationService"/> and runs the bootstrap in an elevated CLI worker, or
+/// <see cref="OperationErrorCode.ElevationRequired"/> when that is not possible. Depends only on its Interop layer and shared Core/Contracts.
 /// </summary>
 public sealed class ChocolateyBootstrap : IEngineBootstrap
 {
@@ -92,6 +93,8 @@ public sealed class ChocolateyBootstrap : IEngineBootstrap
     private readonly IExecutionEnvironment _environment;
     private readonly IDownloadService _downloads;
     private readonly ChocolateyPackageSource? _package;
+    private readonly IElevationService? _elevation;
+    private readonly Func<string?>? _worker;
 
     /// <param name="package">Pinned nupkg. Null means no verified source is configured, so provisioning refuses to run.</param>
     public ChocolateyBootstrap(
@@ -99,13 +102,17 @@ public sealed class ChocolateyBootstrap : IEngineBootstrap
         IChocolateyFileProbe files,
         IExecutionEnvironment environment,
         IDownloadService downloads,
-        ChocolateyPackageSource? package = null)
+        ChocolateyPackageSource? package = null,
+        IElevationService? elevation = null,
+        Func<string?>? worker = null)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _files = files ?? throw new ArgumentNullException(nameof(files));
         _environment = environment ?? throw new ArgumentNullException(nameof(environment));
         _downloads = downloads ?? throw new ArgumentNullException(nameof(downloads));
         _package = package;
+        _elevation = elevation;
+        _worker = worker;
     }
 
     public string EngineId => ChocolateyIdentity.ProviderId;
@@ -145,7 +152,7 @@ public sealed class ChocolateyBootstrap : IEngineBootstrap
         EnsureReadyAsync(progress, cancellationToken);
 
     /// <summary>
-    /// Makes Chocolatey usable. Installed → no-op. Standard user → <see cref="OperationResult.ElevationRequired"/>.
+    /// Makes Chocolatey usable. Installed → no-op. Standard user → elevated worker (UAC).
     /// Missing with Administrator/SYSTEM → downloads the pinned nupkg, verifies its SHA-256 and installs it, then re-probes.
     /// </summary>
     public async Task<OperationResult> EnsureReadyAsync(
@@ -160,13 +167,13 @@ public sealed class ChocolateyBootstrap : IEngineBootstrap
         if (state.IsUsable)
             return OperationResult.Ok("Chocolatey pronto.");
 
-        if (state.Privilege == PrivilegeLevel.StandardUser)
-            return OperationResult.ElevationRequired("Instalar o Chocolatey exige privilégios de administrador ou SYSTEM.");
-
         if (_client.HasUntrustedExecutable())
             return OperationResult.Fail(
                 OperationErrorCode.ProviderUnavailable,
                 "Há um choco.exe sem assinatura válida da Chocolatey Software; ele não será executado nem sobrescrito. Verifique a pasta de instalação.");
+
+        if (state.Privilege == PrivilegeLevel.StandardUser)
+            return await ProvisionElevatedAsync(progress, cancellationToken).ConfigureAwait(false);
 
         if (_package is null)
             return OperationResult.Fail(
@@ -223,6 +230,39 @@ public sealed class ChocolateyBootstrap : IEngineBootstrap
             OperationErrorCode.ProviderUnavailable,
             $"Chocolatey continua indisponível após a instalação{code}.",
             run.Value.Succeeded ? null : run.Value.ExitCode);
+    }
+
+    /// <summary>
+    /// Roda o bootstrap inteiro num <c>winprovision.exe</c> elevado: o download e a conferência do SHA-256 acontecem já
+    /// elevados, então nada que o usuário comum possa trocar depois da conferência é executado como administrador.
+    /// </summary>
+    private async Task<OperationResult> ProvisionElevatedAsync(IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
+    {
+        const string Required = "Instalar o Chocolatey exige privilégios de administrador ou SYSTEM.";
+        if (_elevation is null || _worker?.Invoke() is not { } worker)
+            return OperationResult.ElevationRequired(Required);
+
+        var prepared = await _elevation.PrepareAsync(worker, ["bootstrap", "choco"], cancellationToken).ConfigureAwait(false);
+        if (prepared.Value is null)
+            return OperationResult.ElevationRequired(prepared.Message ?? Required);
+
+        var run = await _client.RunProcessAsync(
+            prepared.Value.FileName,
+            prepared.Value.Arguments,
+            line => progress?.Report(new OperationProgress(ProgressStage, Message: line)),
+            null,
+            ChocolateyClient.InstallTimeout,
+            cancellationToken).ConfigureAwait(false);
+        if (run.Value is null)
+            return OperationResult.Fail(run.ErrorCode, run.Message ?? "Falha ao executar a instalação elevada do Chocolatey.", run.NativeExitCode);
+
+        var after = await ProbeAsync(cancellationToken).ConfigureAwait(false);
+        return after.Value is { IsUsable: true }
+            ? OperationResult.Ok("Chocolatey instalado.")
+            : OperationResult.Fail(
+                OperationErrorCode.ProviderUnavailable,
+                $"Chocolatey continua indisponível após a instalação elevada (código {run.Value.ExitCode}).",
+                run.Value.ExitCode);
     }
 
     /// <summary>O instalador do Chocolatey escreve avisos pelo fluxo de informação, que o PowerShell serializa em CLIXML no stderr redirecionado.</summary>

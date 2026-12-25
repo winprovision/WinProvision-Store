@@ -203,7 +203,8 @@ public static class CliComposition
             CustomExecutable = () => managerPaths.GetCustomPath("choco"),
         };
         var chocolatey = new Lazy<ChocolateyOrchestrator>(() => new ChocolateyOrchestrator(
-            new ChocolateyBootstrap(chocoClient, chocoFiles, environment, downloads, ChocolateyPackageSource.Official),
+            new ChocolateyBootstrap(chocoClient, chocoFiles, environment, downloads, ChocolateyPackageSource.Official, elevation,
+                () => Path.Combine(appDirectory, "winprovision.exe") is var worker && File.Exists(worker) ? worker : null),
             new ChocolateyCatalog(chocoClient, new NuGetLiteClient(new HttpClient())),
             new ChocolateyInventory(chocoClient),
             new ChocolateyInstaller(chocoClient, elevation)));
@@ -226,7 +227,8 @@ public static class CliComposition
             CustomExecutable = () => managerPaths.GetCustomPath("pwsh"),
         };
         var powerShell7 = new Lazy<PowerShell7Orchestrator>(() => new PowerShell7Orchestrator(
-            new PowerShell7Bootstrap(pwshHost, environment, downloads, PowerShell7Package.Official),
+            new PowerShell7Bootstrap(pwshHost, environment, downloads, PowerShell7Package.Official, elevation,
+                () => Path.Combine(appDirectory, "winprovision.exe") is var worker && File.Exists(worker) ? worker : null),
             pwshHost,
             new PowerShell7Catalog(pwshHost, gallery),
             new PowerShell7Inventory(pwshHost, gallery),
