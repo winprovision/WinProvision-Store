@@ -6,13 +6,16 @@ public static class CliHelp
     private const string CommandPrefix = "  winprovision ";
 
     /// <summary>
-    /// Ajuda de um verbo, recortada de <see cref="Text"/>. Uma seção de um verbo só sai inteira; numa seção
-    /// compartilhada saem o título e as linhas do verbo. Sem seção, devolve o texto completo.
+    /// Ajuda de um verbo, recortada de <see cref="DetailedText"/>. Uma seção de um verbo só sai inteira; numa seção
+    /// compartilhada saem o título e as linhas do verbo. Sem seção, devolve a visão curta <see cref="Text"/>.
     /// </summary>
     public static string For(string verb)
     {
+        if (string.IsNullOrEmpty(verb))
+            return Text;
+
         var output = new List<string>();
-        foreach (var block in Text.ReplaceLineEndings("\n").Split("\n\n"))
+        foreach (var block in DetailedText.ReplaceLineEndings("\n").Split("\n\n"))
         {
             var lines = block.Split('\n');
             var verbs = lines.Where(line => line.StartsWith(CommandPrefix, StringComparison.Ordinal)).Select(VerbOf).ToList();
@@ -45,19 +48,74 @@ public static class CliHelp
 
     private static string VerbOf(string line) => line[CommandPrefix.Length..].Split(' ', 2)[0];
 
+    /// <summary>Visão curta exibida por <c>winprovision --help</c>.</summary>
     public const string Text = """
+        winprovision — gerenciador de pacotes e provisionamento para Windows
+
+        Pacotes:
+          winprovision search <consulta>      Busca pacotes nos gerenciadores
+          winprovision show <id>              Mostra detalhes ou versões de um pacote
+          winprovision list                   Lista pacotes instalados (alias: installed)
+          winprovision updates                Verifica atualizações disponíveis
+          winprovision install <id>           Instala um pacote
+          winprovision upgrade [<id>|--all]   Atualiza um ou todos os pacotes (alias: update)
+          winprovision uninstall <id>         Desinstala um pacote (com opção de sobras)
+
+        Fontes e pacotes offline:
+          winprovision source                 Gerencia fontes (list, add, remove, reset)
+          winprovision pkg-index <pasta>      Gera o index.json de uma pasta HTTPS
+          winprovision offline                Exporta ou instala pacotes sem internet
+          winprovision export <arquivo>       Exporta lista de pacotes (.json/.ubundle)
+          winprovision import <arquivo>       Instala pacotes de um arquivo exportado
+
+        Provisionamento e Office:
+          winprovision apply <perfil>         Aplica perfil declarativo ou receita de fase
+          winprovision profile validate       Valida um arquivo de perfil declarativo
+          winprovision office                 Instala, baixa, exporta XML ou remove o Office
+          winprovision unattend               Planeja, gera ou valida autounattend.xml
+
+        Sistema e manutenção:
+          winprovision config                 Consulta ou altera configurações locais
+          winprovision schedule               Gerencia tarefas no Agendador do Windows
+          winprovision backup                 Backup local ou em Gists secretos do GitHub
+          winprovision lan                    Compartilha e recebe arquivos na rede local
+          winprovision self-update            Verifica ou instala atualização do app
+          winprovision doctor                 Diagnostica ferramentas, catálogo e ambiente
+          winprovision health                 Verifica a saúde dos gerenciadores
+          winprovision app                    Consulta o aplicativo aberto (API local)
+          winprovision logs                   Lista, lê, limpa ou exporta logs
+          winprovision bootstrap              Prepara os gerenciadores e ferramentas
+          winprovision error <código>         Traduz códigos de erro hexadecimais ou decimais
+          winprovision completion powershell  Gera autocompletar para o PowerShell
+          winprovision --version              Mostra a versão do winprovision
+
+        Use 'winprovision <comando> --help' para ver opções e exemplos.
+        Fonte padrão de install/upgrade/uninstall sem --source: winget.
+
+        """;
+
+    /// <summary>Referência completa por comando, recortada por <see cref="For(string)"/>.</summary>
+    public const string DetailedText = """
         winprovision — gerenciador de pacotes e provisionamento (winget / store.exe / Chocolatey)
 
         Pacotes:
           winprovision search <consulta> [--source winget|msstore|choco|winps|pwsh|installer|all] [--exact] [--limit <n>] [--json]
+                       --limit <n> vale por gerenciador (padrão: 25, máximo: 1000).
+                       Ex.: winprovision search git --source winget --limit 10
           winprovision show <id> [--source <src>] [--versions] [--json]
+                       Ex.: winprovision show Git.Git --versions
           winprovision list [--source <src>] [--query <filtro>] [--json]          (alias: installed)
+                       Ex.: winprovision list --source winget --query git
           winprovision updates [--source <src>] [--include-suppressed] [--json]
+                       Ex.: winprovision updates --source winget
           winprovision install <id> [--source <src>] [--version <v>] [--scope user|machine]
                        [--silent|--interactive] [--override <args>] [--force] [--json]
+                       Ex.: winprovision install Git.Git --scope machine
           winprovision upgrade [<id>|--all] [--source <src>] [--include-unknown] [--silent] [--json]   (alias: update)
+                       Ex.: winprovision upgrade --all
           winprovision uninstall <id> [--source <src>] [--scope user|machine] [--silent]
                                   [--leftovers list|remove] [--json]
+                       Ex.: winprovision uninstall Git.Git --leftovers list
 
         Fontes e bundles:
           winprovision source list [--provider winget|choco|winps|pwsh|installer] [--json]
@@ -131,10 +189,13 @@ public static class CliHelp
 
         Diagnóstico e motores:
           winprovision doctor [--json]
+                       Ex.: winprovision doctor
           winprovision health [--check] [--json]
+                       Ex.: winprovision health --check
           winprovision app status|updates|show [--json]        (aplicativo aberto; exige a API em segundo plano ligada)
           winprovision logs list [--json]
           winprovision logs tail [--source app|interactive|setup-complete|first-logon|scheduler|winget|msstore|chocolatey|winps|pwsh|installer|download] [--level debug|info|warning|error] [--lines <n>] [--json]
+                       Ex.: winprovision logs tail --level error --lines 50
           winprovision logs clear [--source <log>]
           winprovision logs export <caminho.zip> [--json]
           winprovision bootstrap [all|winget|msstore|choco|winps|pwsh|tools] [--force]

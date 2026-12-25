@@ -101,7 +101,7 @@ public sealed class OutputTests
         CliConsoleRenderer.Write(output, error, envelope);
 
         var text = output.ToString().ReplaceLineEndings("\n");
-        Assert.Equal("Git.Git  Git  2.45.0 → 2.46.0  winget\nResumo: 1 pacote · Exit code: 0\n", text);
+        Assert.Equal("Git.Git  Git  2.45.0 -> 2.46.0  winget\n1 pacote.\n", text);
         Assert.Equal(string.Empty, error.ToString());
     }
 
@@ -118,6 +118,24 @@ public sealed class OutputTests
 
         CliConsoleRenderer.Write(output, new StringWriter(), envelope);
 
-        Assert.Equal("admin       ok     sim\ncatalog-v3  ready  válido\n", output.ToString().ReplaceLineEndings("\n"));
+        Assert.Equal("Diagnóstico do ambiente\n\nadmin       ok      sim\ncatalog-v3  pronto  válido\n", output.ToString().ReplaceLineEndings("\n"));
     }
+
+    [Theory]
+    [InlineData("missing", "ausente")]
+    [InlineData("ready", "pronto")]
+    [InlineData("empty", "vazio")]
+    [InlineData("signature-invalid", "assinatura inválida")]
+    [InlineData("fail", "falha")]
+    [InlineData("needs_reboot", "reiniciar")]
+    [InlineData("requires_elevation", "administrador")]
+    [InlineData("partial", "parcial")]
+    [InlineData("cancelled", "cancelado")]
+    [InlineData("failed", "falha")]
+    [InlineData("success", "concluído")]
+    [InlineData("sent", "enviado")]
+    [InlineData("verified", "verificado")]
+    [InlineData("ok", "ok")]
+    public void HumanStatusTranslatesInternalValuesOnlyForDisplay(string raw, string expected) =>
+        Assert.Equal(expected, CliConsoleRenderer.HumanStatus(raw));
 }

@@ -51,7 +51,7 @@ public sealed class CatalogV3DoctorTests : IDisposable
 
         Assert.Equal(ExitCodes.Failure, code); // Tools/ ausente no harness de teste, comportamento esperado.
         Assert.Contains("catalog-v3", output);
-        Assert.Contains("ready", output);
+        Assert.Contains("pronto", output);
         Assert.Contains("válido", output);
         Assert.Contains("sequence 128", output);
         Assert.Contains("idade 2 h", output);
@@ -117,7 +117,7 @@ public sealed class CatalogV3DoctorTests : IDisposable
         var text = textHarness.Output.ToString();
 
         Assert.Contains("catalog-v3", text);
-        Assert.Contains("empty", text);
+        Assert.Contains("vazio", text);
         Assert.Contains("sem cache", text);
         Assert.Contains("sequence n/d", text);
         Assert.Contains("idade n/d", text);
@@ -157,7 +157,7 @@ public sealed class CatalogV3DoctorTests : IDisposable
         var text = textHarness.Output.ToString();
 
         Assert.Contains("catalog-v3", text);
-        Assert.Contains("signature-invalid", text);
+        Assert.Contains("assinatura inválida", text);
         Assert.Contains("assinatura inválida ou chave ausente", text);
         Assert.Contains("sequence 99", text);
         Assert.Contains("idade 30 min", text);
@@ -220,8 +220,9 @@ public sealed class CatalogV3DoctorTests : IDisposable
         var code = await harness.Runner.RunAsync(["apply", profilePath, "--phase", "setup-complete"]);
 
         Assert.Equal(ExitCodes.Success, code);
-        Assert.Contains("[catalog.route]", harness.Error.ToString());
-        Assert.Contains("[catalog-v3] Example.App", harness.Error.ToString());
+        Assert.Contains("Instalando", harness.Error.ToString());
+        Assert.Contains("Verificando", harness.Error.ToString());
+        Assert.DoesNotContain("[catalog.route]", harness.Error.ToString());
 
         var logFile = Path.Combine(logDir, "setup-complete.log");
         Assert.True(File.Exists(logFile));
