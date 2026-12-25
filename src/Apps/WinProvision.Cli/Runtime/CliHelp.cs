@@ -1,6 +1,6 @@
 namespace WinProvision.Cli.Runtime;
 
-/// <summary>Texto de ajuda. A sintaxe segue docs/cli.md.</summary>
+/// <summary>Texto de ajuda. A sintaxe segue docs/uso/cli/referencia-cli.md.</summary>
 public static class CliHelp
 {
     private const string CommandPrefix = "  winprovision ";

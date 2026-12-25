@@ -2,7 +2,7 @@
 
 O **`WinProvision.Gui.exe`** é a interface desktop do **WinProvision Store** (versão `2.0.0`), construída com **Avalonia 12.2.1** e tema **Fluent**, com suporte nativo ao efeito **Mica** no Windows 11, temas **claro**, **escuro** e **automático** (seguindo o sistema), e localização em **Português do Brasil (`pt-BR`)** e **Inglês (`en`)**.
 
-> Para o uso por linha de comando, consulte [cli.md](cli.md). Para provisionamento e geração de `autounattend.xml`, consulte [provisionamento-e-unattend.md](provisionamento-e-unattend.md). Para implantação do Office, consulte [office.md](office.md). Para fontes próprias e pacotes offline, consulte [installer-packages-e-offline.md](installer-packages-e-offline.md). Para backup, agendador, LAN e extensões, consulte [plataforma-e-extensoes.md](plataforma-e-extensoes.md).
+> Para o uso por linha de comando, consulte [uso/cli/referencia-cli.md](uso/cli/referencia-cli.md). Para provisionamento e geração de `autounattend.xml`, consulte [provisionamento-e-unattend.md](provisionamento-e-unattend.md). Para implantação do Office, consulte [office.md](office.md). Para fontes próprias e pacotes offline, consulte [installer-packages-e-offline.md](installer-packages-e-offline.md). Para backup, agendador, LAN e extensões, consulte [plataforma-e-extensoes.md](plataforma-e-extensoes.md).
 
 ---
 

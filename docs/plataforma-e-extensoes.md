@@ -2,7 +2,7 @@
 
 O **WinProvision Store** organiza seus serviços transversais em módulos independentes sob `src/Platform/`, isolados entre si por contratos em `WinProvision.Contracts`, e oferece extensões dedicadas sob `src/Extensions/`. Essa separação mantém o motor de pacotes enxuto e garante que recursos opcionais só consumam recursos quando ativados.
 
-Consulte também: [Referência da CLI](cli.md), [Interface Gráfica](interface-grafica.md), [Provisionamento e `autounattend.xml`](provisionamento-e-unattend.md) e [Política de Privacidade](../PRIVACY.md).
+Consulte também: [Referência da CLI](uso/cli/referencia-cli.md), [Interface Gráfica](interface-grafica.md), [Provisionamento e `autounattend.xml`](provisionamento-e-unattend.md) e [Política de Privacidade](../PRIVACY.md).
 
 ---
 

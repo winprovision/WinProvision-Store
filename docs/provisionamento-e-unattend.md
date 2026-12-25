@@ -2,7 +2,7 @@
 
 O **WinProvision Store** unifica a configuração declarativa do Windows, a instalação automatizada de programas e a geração de arquivos de resposta `autounattend.xml` em um único fluxo. O módulo permite tanto aplicar ajustes em um computador já instalado quanto preparar mídias de instalação *zero-touch* (pasta para pendrive ou imagem ISO leve).
 
-Consulte também: [Referência da CLI](cli.md), [Microsoft Office (ODT)](office.md) e [Installer Packages e Pacotes Offline](installer-packages-e-offline.md).
+Consulte também: [Referência da CLI](uso/cli/referencia-cli.md), [Microsoft Office (ODT)](office.md) e [Installer Packages e Pacotes Offline](installer-packages-e-offline.md).
 
 ---
 
@@ -139,4 +139,4 @@ winprovision unattend validate plano.json
 winprovision unattend bundle --preset default --profile perfil.json --msi WinProvision.Store.msi --out E:\
 ```
 
-Para a lista completa de flags e códigos de saída, consulte [Referência da CLI](cli.md).
+Para a lista completa de flags e códigos de saída, consulte [Referência da CLI](uso/cli/referencia-cli.md).

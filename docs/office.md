@@ -2,7 +2,7 @@
 
 O módulo `Provisioning.Office` permite configurar, baixar para uso offline/LAN, instalar, inventariar e remover o **Microsoft Office** (e produtos adicionais como Visio e Project) diretamente pelo **Office Deployment Tool (ODT)** oficial da Microsoft, com validação estrita de XML e assinatura digital Authenticode em todas as etapas elevadas.
 
-Para detalhes sobre flags globais e formato de saída JSON, consulte a [Referência da CLI](cli.md).
+Para detalhes sobre flags globais e formato de saída JSON, consulte a [Referência da CLI](uso/cli/referencia-cli.md).
 
 ---
 
@@ -119,4 +119,4 @@ winprovision office uninstall --aggressive
 
 Flags adicionais suportadas em `install`, `download` e `export-xml`: `--version`, `--migrate-arch`, `--display full|none`, `--pin-taskbar`, `--logging standard|off`, `--log-path`, `--shared-licensing`, `--auto-activate`, `--no-updates`, `--update-path`, `--target-version`, `--odt-url` e `--odt-sha256`.
 
-Para detalhes de códigos de saída e saída estruturada (`--json`), consulte a [Referência da CLI](cli.md).
+Para detalhes de códigos de saída e saída estruturada (`--json`), consulte a [Referência da CLI](uso/cli/referencia-cli.md).

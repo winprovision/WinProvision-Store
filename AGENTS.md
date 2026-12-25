@@ -174,7 +174,7 @@ Mudou comportamento, comando, opção, estrutura ou dependência? A documentaç�
 | Camadas e contratos | [docs/desenvolvimento/arquitetura.md](docs/desenvolvimento/arquitetura.md) |
 | CPU, RAM e disco | [docs/desenvolvimento/desempenho-e-recursos.md](docs/desenvolvimento/desempenho-e-recursos.md) |
 | Motores e `Tools/` | [docs/motores-e-tools.md](docs/motores-e-tools.md) |
-| CLI | [docs/cli.md](docs/cli.md) e o texto de ajuda em `CliHelp.cs` |
+| CLI | [docs/uso/cli/referencia-cli.md](docs/uso/cli/referencia-cli.md) e o texto de ajuda em `CliHelp.cs` |
 | Interface | [docs/interface-grafica.md](docs/interface-grafica.md) |
 | Provisionamento e unattend | [docs/provisionamento-e-unattend.md](docs/provisionamento-e-unattend.md) |
 | Office | [docs/office.md](docs/office.md) |

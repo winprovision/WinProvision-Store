@@ -28,6 +28,7 @@ $forbidden = @(
     'winprovision-services',
     'WinProvision\.Store-Setup\.exe',
     'docs/CLI\.md',
+    'docs/cli\.md',
     'docs/arquitetura\.md',
     'docs/desempenho-e-recursos\.md',
     'docs/compilacao-e-distribuicao\.md'

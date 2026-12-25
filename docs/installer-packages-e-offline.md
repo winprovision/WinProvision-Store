@@ -2,7 +2,7 @@
 
 O **WinProvision Store** suporta fontes próprias de instaladores `.exe` e `.msi` (provedor `installer`) e a criação/instalação de **pacotes offline em ZIP** com verificação criptográfica de integridade, prontos para redes isoladas ou máquinas sem acesso à internet.
 
-Consulte também: [Referência da CLI](cli.md), [Motores e Pasta `Tools/`](motores-e-tools.md) e [Provisionamento e `autounattend.xml`](provisionamento-e-unattend.md).
+Consulte também: [Referência da CLI](uso/cli/referencia-cli.md), [Motores e Pasta `Tools/`](motores-e-tools.md) e [Provisionamento e `autounattend.xml`](provisionamento-e-unattend.md).
 
 ---
 

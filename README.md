@@ -6,7 +6,7 @@ Instale, atualize e configure aplicativos no Windows em um só lugar — pela in
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
 ![Windows 10/11 x64 e ARM64](https://img.shields.io/badge/Windows-10%20(1809%2B)%20%7C%2011%20(x64%20%7C%20ARM64)-0078D6.svg)
 
-[Site oficial](https://winprovisionstore.com.br) · [Documentação](docs/README.md) · [Referência da CLI](docs/cli.md) · [Privacidade](PRIVACY.md)
+[Site oficial](https://winprovisionstore.com.br) · [Documentação](docs/README.md) · [Referência da CLI](docs/uso/cli/referencia-cli.md) · [Privacidade](PRIVACY.md)
 
 ---
 
@@ -122,7 +122,7 @@ winprovision unattend generate --preset clean --language pt-BR --out .\unattend
 winprovision office export-xml --product ProPlus2024Volume --lang pt-br --out .\office.xml
 ```
 
-Execute `winprovision <comando> --help` para ver as opções de qualquer comando ou consulte a referência completa em [docs/cli.md](docs/cli.md).
+Execute `winprovision <comando> --help` para ver as opções de qualquer comando ou consulte a referência completa em [docs/uso/cli/referencia-cli.md](docs/uso/cli/referencia-cli.md).
 
 ---
 
@@ -143,7 +143,7 @@ pwsh -File scripts/ci/Check-Repository.ps1
 - **[docs/README.md](docs/README.md)** — Índice completo da documentação técnica.
 - **[docs/desenvolvimento/compilacao-e-distribuicao.md](docs/desenvolvimento/compilacao-e-distribuicao.md)** — Build, publicação NativeAOT, medição de footprint, instaladores MSI/Burn e release.
 - **[docs/desenvolvimento/arquitetura.md](docs/desenvolvimento/arquitetura.md)** e **[docs/desenvolvimento/desempenho-e-recursos.md](docs/desenvolvimento/desempenho-e-recursos.md)** — Camadas, isolamento modular e metas de desempenho.
-- **[docs/motores-e-tools.md](docs/motores-e-tools.md)**, **[docs/cli.md](docs/cli.md)** e **[docs/interface-grafica.md](docs/interface-grafica.md)** — Provedores, linha de comando e interface Avalonia 12.
+- **[docs/motores-e-tools.md](docs/motores-e-tools.md)**, **[docs/uso/cli/referencia-cli.md](docs/uso/cli/referencia-cli.md)** e **[docs/interface-grafica.md](docs/interface-grafica.md)** — Provedores, linha de comando e interface Avalonia 12.
 - **[docs/provisionamento-e-unattend.md](docs/provisionamento-e-unattend.md)**, **[docs/office.md](docs/office.md)**, **[docs/installer-packages-e-offline.md](docs/installer-packages-e-offline.md)** e **[docs/plataforma-e-extensoes.md](docs/plataforma-e-extensoes.md)** — Provisionamento, Office, pacotes offline, backup, LAN e extensões.
 - **[.github/CONTRIBUTING.md](.github/CONTRIBUTING.md)** e **[AGENTS.md](AGENTS.md)** — Como contribuir e regras de engenharia do repositório.
 - **[CHANGELOG.md](CHANGELOG.md)** · **[PRIVACY.md](PRIVACY.md)** · **[.github/SECURITY.md](.github/SECURITY.md)** · **[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)** · **[samples/README.md](samples/README.md)** · **[Tools/README.md](Tools/README.md)**

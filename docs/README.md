@@ -17,7 +17,8 @@
 
 | Documento | Descrição |
 | --- | --- |
-| [cli.md](cli.md) | Referência completa da CLI `winprovision`: comandos, flags, saída `--json`, autocompletar PowerShell, canal local `app` e códigos de saída. |
+| [uso/README.md](uso/README.md) | Índice dos guias de uso do aplicativo e da linha de comando. |
+| [uso/cli/referencia-cli.md](uso/cli/referencia-cli.md) | Referência completa da CLI `winprovision`: comandos, flags, saída `--json`, autocompletar PowerShell, canal local `app` e códigos de saída. |
 | [interface-grafica.md](interface-grafica.md) | Guia da interface desktop em Avalonia 12: shell, painel de operações, páginas principais, 12 páginas de Configurações, extensões e recursos visuais. |
 
 ### Provisionamento, Office e Distribuição
