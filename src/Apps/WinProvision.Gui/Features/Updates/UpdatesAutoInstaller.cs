@@ -3,6 +3,7 @@
 using WinProvision.Contracts.Notifications;
 using WinProvision.Contracts.Settings;
 using WinProvision.Gui.Shared.Models;
+using WinProvision.Platform.Localization;
 
 namespace WinProvision.Gui.Features.Updates;
 
@@ -56,7 +57,9 @@ public sealed class UpdatesAutoInstaller(
                 foreach (var row in targets)
                 {
                     if (await installerHostChanged(row))
-                        await NotifyAsync("Atualização não instalada", $"{row.Name}: o endereço do instalador mudou. Confira antes de atualizar.");
+                        await NotifyAsync(
+                            Localizer.T("Update was not installed"),
+                            string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("{0}: the installer address changed. Check before updating."), row.Name));
                     else
                         safe.Add(row);
                 }
@@ -67,7 +70,7 @@ public sealed class UpdatesAutoInstaller(
             if (targets.Count > 0)
             {
                 _attempted.UnionWith(targets.Select(Signature));
-                await NotifyAsync("Atualizando pacotes", Describe(targets));
+                await NotifyAsync(Localizer.T("Updating packages"), Describe(targets));
                 await install(targets);
                 await FinishAsync(nothingToInstall: false);
                 return;
@@ -85,7 +88,7 @@ public sealed class UpdatesAutoInstaller(
             return;
 
         // Só memoriza o que foi exibido: com a janela na tela, o aviso ainda vale na próxima verificação.
-        if (await NotifyAsync("Atualizações disponíveis", Describe(rows)))
+        if (await NotifyAsync(Localizer.T("Updates available"), Describe(rows)))
             _lastNotified = signature;
     }
 
@@ -94,7 +97,9 @@ public sealed class UpdatesAutoInstaller(
     private static string Signature(PackageRow row) => row.RowKey + "@" + row.NewVersionString;
 
     private static string Describe(IReadOnlyList<PackageRow> rows) =>
-        rows.Count == 1 ? rows[0].Name : $"{rows.Count} pacotes: {string.Join(", ", rows.Take(3).Select(row => row.Name))}";
+        rows.Count == 1
+            ? rows[0].Name
+            : string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("{0} packages: {1}"), rows.Count, string.Join(", ", rows.Take(3).Select(row => row.Name)));
 
     private async Task<bool> NotifyAsync(string title, string message)
     {

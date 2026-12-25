@@ -18,5 +18,7 @@
   "Close even with the WinProvision Store window open": "Fechar mesmo com a janela do WinProvision Store aberta",
   "Applies to both options above.": "Vale para as duas opções acima.",
   "Minimum update age; installer change warnings etc.": "Idade mínima das atualizações, avisos de mudança de instalador etc.",
-  "Backup destination; backup file name and cloud backup account.": "Destino do backup, nome do arquivo e conta do backup na nuvem."
+  "Backup destination; backup file name and cloud backup account.": "Destino do backup, nome do arquivo e conta do backup na nuvem.",
+  "Hour": "Hora",
+  "Minute": "Minuto"
 }

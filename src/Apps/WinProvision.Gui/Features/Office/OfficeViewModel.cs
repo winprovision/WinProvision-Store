@@ -108,7 +108,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
 
         Title = "Office";
         SearchPlaceholder = Localizer.T("Search Office apps");
-        _cancel = new("Cancelar", CancelCommand) { IsVisible = false };
+        _cancel = new(Localizer.T("Cancel"), CancelCommand) { IsVisible = false };
         _install = new(string.Format(Localizer.T("Install selected apps ({0})"), 0), new AsyncRelayCommand(() => InstallAsync(SelectedIds())),
             IsPrimary: true, icon: "icon:action.download");
         Actions.Add(_cancel);

@@ -19,5 +19,6 @@
   "Installing {0} update(s). Do not turn off the computer.": "Instalando {0} atualização(ões). Não desligue o computador.",
   "{0} of {1} update(s) installed.": "{0} de {1} instalada(s).",
   "Install selected items": "Instalar selecionadas",
-  "Install selected items ({0})": "Instalar selecionadas ({0})"
+  "Install selected items ({0})": "Instalar selecionadas ({0})",
+  "Check for updates": "Verificar atualizações"
 }

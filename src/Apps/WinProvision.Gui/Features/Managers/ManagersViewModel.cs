@@ -125,16 +125,16 @@ public sealed partial class ManagersViewModel : ObservableObject
     }
 
     /// <summary>Opções da idade mínima de um gerenciador; o valor vazio herda a idade mínima global.</summary>
-    public static IReadOnlyList<WinProvision.Gui.Features.Settings.SettingsChoice> MinimumAgeChoices { get; } =
+    public static IReadOnlyList<WinProvision.Gui.Features.Settings.SettingsChoice> MinimumAgeChoices =>
     [
         new WinProvision.Gui.Features.Settings.SettingsChoice("", Localizer.T("Use the global default")),
         new WinProvision.Gui.Features.Settings.SettingsChoice("none", Localizer.T("No minimum")),
-        new WinProvision.Gui.Features.Settings.SettingsChoice("1", "1 dia"),
-        new WinProvision.Gui.Features.Settings.SettingsChoice("3", "3 dias"),
-        new WinProvision.Gui.Features.Settings.SettingsChoice("7", "7 dias"),
-        new WinProvision.Gui.Features.Settings.SettingsChoice("14", "14 dias"),
-        new WinProvision.Gui.Features.Settings.SettingsChoice("30", "30 dias"),
-        new WinProvision.Gui.Features.Settings.SettingsChoice("custom", "Personalizado..."),
+        new WinProvision.Gui.Features.Settings.SettingsChoice("1", Localizer.T("1 day")),
+        new WinProvision.Gui.Features.Settings.SettingsChoice("3", Localizer.T("3 days")),
+        new WinProvision.Gui.Features.Settings.SettingsChoice("7", Localizer.T("7 days")),
+        new WinProvision.Gui.Features.Settings.SettingsChoice("14", Localizer.T("14 days")),
+        new WinProvision.Gui.Features.Settings.SettingsChoice("30", Localizer.T("30 days")),
+        new WinProvision.Gui.Features.Settings.SettingsChoice("custom", Localizer.T("Custom...")),
     ];
 
     /// <summary>Se o gerenciador informa a data de lançamento dos pacotes (base da idade mínima).</summary>
@@ -303,7 +303,7 @@ public sealed partial class ManagersViewModel : ObservableObject
 
             StatusMessage = Sources.Count == 0
                 ? Localizer.T("No sources configured.")
-                : $"{Sources.Count} fonte(s) em {SelectedManager.DisplayName}.";
+                : string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("{0} source(s) in {1}."), Sources.Count, SelectedManager.DisplayName);
 
             var problems = await _engines.GetSourceProblemsAsync(SelectedManager.ProviderId, cancellationToken);
             if (problems.Count > 0)

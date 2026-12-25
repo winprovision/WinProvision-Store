@@ -64,7 +64,7 @@ public static class BundleSecurityReportDialog
         var result = await ModalDialog.ShowAsync<bool?>(anchor, Localizer.T("Collection security report"), close =>
         {
             var accept = ModalDialog.Button(gated ? Localizer.T("Import anyway") : "OK", () => close(true), accent: true);
-            var cancel = gated ? ModalDialog.Button("Cancelar", () => close(false)) : null;
+            var cancel = gated ? ModalDialog.Button(Localizer.T("Cancel"), () => close(false)) : null;
             ModalDialog.FocusWhenShown(cancel ?? accept);
             return ModalDialog.Confirmation(body, accept, cancel);
         }, maxWidth: 600, maxHeight: 540);

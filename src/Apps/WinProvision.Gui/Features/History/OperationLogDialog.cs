@@ -51,7 +51,7 @@ public static class OperationLogDialog
     private static Task ShowAsync(Window owner, string target, Grid body) => ModalDialog.ShowAsync<bool>(
         owner, string.Format(Localizer.T("Operation log — {0}"), target), close =>
         {
-            var button = ModalDialog.Button("Fechar", () => close(true), accent: true);
+            var button = ModalDialog.Button(Localizer.T("Close"), () => close(true), accent: true);
             button.HorizontalAlignment = HorizontalAlignment.Right;
             ModalDialog.FocusWhenShown(button);
             Grid.SetRow(button, 2);
@@ -89,7 +89,7 @@ public static class OperationLogDialog
                 Title = Localizer.T("Export log"),
                 SuggestedFileName = Localizer.T("WinProvision Store log"),
                 DefaultExtension = "txt",
-                FileTypeChoices = [new FilePickerFileType("Texto") { Patterns = ["*.txt"] }],
+                FileTypeChoices = [new FilePickerFileType(Localizer.T("Text")) { Patterns = ["*.txt"] }],
             });
             if (file is not null)
                 await File.WriteAllTextAsync(file.Path.LocalPath, editor.Text ?? "");

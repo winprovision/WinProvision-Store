@@ -5,6 +5,7 @@ using WinProvision.Core.Storage;
 using WinProvision.Gui.Shared.Models;
 using WinProvision.Orchestration;
 using WinProvision.Platform.Icons;
+using WinProvision.Platform.Localization;
 
 namespace WinProvision.Gui.Features.Updates;
 
@@ -64,7 +65,7 @@ public sealed class UpdatesPackagesService(
         {
             var first = aggregated.Failures[0];
             throw new InvalidOperationException(
-                $"Falha ao verificar atualizações em '{first.ProviderId}': {first.Result.Message ?? first.Result.ErrorCode.ToString()}");
+                string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("Failed to check for updates in '{0}': {1}"), first.ProviderId, first.Result.Message ?? first.Result.ErrorCode.ToString()));
         }
 
         var rows = aggregated.Items

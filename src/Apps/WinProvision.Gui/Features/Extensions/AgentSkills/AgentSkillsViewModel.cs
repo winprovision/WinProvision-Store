@@ -405,7 +405,9 @@ public sealed partial class AgentSkillsViewModel : ExtensionPageViewModelBase
 
     private async Task RemoveSource(SkillSourceLocator source)
     {
-        if (IsBusy || !await _confirm(Localizer.T("Remove source"), $"Remover a fonte {source.Name}? As skills instaladas continuam.", Localizer.T("Remove")))
+        if (IsBusy || !await _confirm(Localizer.T("Remove source"),
+                string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("Remove source {0}? Installed skills remain."), source.Name),
+                Localizer.T("Remove")))
             return;
 
         _service.RemoveSource(source);
@@ -437,7 +439,9 @@ public sealed partial class AgentSkillsViewModel : ExtensionPageViewModelBase
         foreach (var update in updates)
             _updates[update.Id] = update;
         Publish();
-        StatusMessage = updates.Count == 0 ? Localizer.T("No updates found.") : $"{updates.Count} atualização(ões) disponível(is).";
+        StatusMessage = updates.Count == 0
+            ? Localizer.T("No updates found.")
+            : string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("{0} update(s) available."), updates.Count);
     });
 
     [RelayCommand]
@@ -472,7 +476,7 @@ public sealed partial class AgentSkillsViewModel : ExtensionPageViewModelBase
 
         var warnings = Warnings(await _service.PreviewAsync(skill, token));
         if (!await _confirm(Localizer.T("Install skill"),
-            $"{warnings}Instalar {skill.Name} de {skill.SourceName} nos agentes escolhidos? Ela passa a instruir esses agentes.", Localizer.T("Install")))
+            warnings + string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("Install {0} from {1} into the selected agents? It will start instructing those agents."), skill.Name, skill.SourceName), Localizer.T("Install")))
             return;
 
         await _service.PerformAsync(skill, SkillAction.Install, progress, token);
@@ -499,7 +503,9 @@ public sealed partial class AgentSkillsViewModel : ExtensionPageViewModelBase
     private Task RemoveSkillAsync() => RunAsync(async (progress, token) =>
     {
         if (SelectedSkill is not { IsInstalled: true } skill
-            || !await _confirm(Localizer.T("Remove skill"), $"Remover {skill.Name} de todos os agentes?", Localizer.T("Remove")))
+            || !await _confirm(Localizer.T("Remove skill"),
+                string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("Remove {0} from all agents?"), skill.Name),
+                Localizer.T("Remove")))
             return;
 
         await _service.PerformAsync(skill, SkillAction.Remove, progress, token);
@@ -544,8 +550,8 @@ public sealed partial class AgentSkillsViewModel : ExtensionPageViewModelBase
 
         var question = action switch
         {
-            AgentPluginAction.Install => ($"Instalar {plugin.Id} no {provider.Name}?", Localizer.T("Install")),
-            AgentPluginAction.Uninstall => ($"Desinstalar {plugin.Id}? {provider.RemovalWarning}", Localizer.T("Uninstall")),
+            AgentPluginAction.Install => (string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("Install {0} into {1}?"), plugin.Id, provider.Name), Localizer.T("Install")),
+            AgentPluginAction.Uninstall => (string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("Uninstall {0}? {1}"), plugin.Id, provider.RemovalWarning), Localizer.T("Uninstall")),
             _ => ((string, string)?)null,
         };
         if (question is var (message, button) && !await _confirm(Localizer.T("Plugin"), message, button))
@@ -560,7 +566,9 @@ public sealed partial class AgentSkillsViewModel : ExtensionPageViewModelBase
     private Task AddMarketplaceAsync() => RunAsync(async (_, token) =>
     {
         if (Provider is not { } provider || string.IsNullOrWhiteSpace(MarketplaceInput)
-            || !await _confirm(Localizer.T("Marketplace"), $"Adicionar o marketplace {MarketplaceInput.Trim()} ao {provider.Name}?", "Adicionar"))
+            || !await _confirm(Localizer.T("Marketplace"),
+                string.Format(System.Globalization.CultureInfo.InvariantCulture, Localizer.T("Add the marketplace {0} to {1}?"), MarketplaceInput.Trim(), provider.Name),
+                Localizer.T("Add")))
             return;
 
         StatusMessage = await provider.AddMarketplaceAsync(MarketplaceInput.Trim(), token);

@@ -48,12 +48,12 @@ public sealed partial class ProvisioningViewModel
     [ObservableProperty] private AssociationPreset? _selectedAssociationPreset;
     [ObservableProperty] private string _associationWarning = "";
 
-    public IReadOnlyList<AssociationPreset> AssociationPresets { get; } =
+    public IReadOnlyList<AssociationPreset> AssociationPresets =>
     [
         new(".pdf", "Microsoft Edge", "MSEdgePDF"),
         new(".pdf", "Google Chrome", "ChromeHTML"),
         new(".pdf", "Mozilla Firefox", "FirefoxHTML"),
-        new(".txt", "Bloco de Notas", "txtfilelegacy"),
+        new(".txt", Localizer.T("Notepad"), "txtfilelegacy"),
         new(".txt", "Notepad++", "Notepad++_file"),
         new(".txt", "VS Code", "VSCode.txt"),
         new(".log", "Notepad++", "Notepad++_file"),

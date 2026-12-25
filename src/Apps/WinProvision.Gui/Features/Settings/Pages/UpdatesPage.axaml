@@ -14,7 +14,7 @@
     <s:ToggleCard Text="{t:Translate Install package updates automatically}" IsChecked="{Binding AutoUpdateEnabled}"/>
     <s:ToggleCard Text="{t:Translate Automatically update only marked packages}" Description="{t:Translate Mark each package in its install options.}" IsChecked="{Binding AutoUpdateOnlyMarked}"/>
     <s:TextCard Text="{t:Translate Interval (hours)}" Placeholder="{t:Translate From 1 to 720}" Value="{Binding AutoUpdateIntervalText}"/>
-    <s:TextCard Text="{t:Translate Packages ignored in updates}" Placeholder="Ex.: Git.Git, Microsoft.PowerToys" Value="{Binding IgnoredPackagesText}"/>
+    <s:TextCard x:Name="IgnoredPackagesCard" Text="{t:Translate Packages ignored in updates}" Value="{Binding IgnoredPackagesText}"/>
   </s:SettingsSection>
   <s:SettingsSection Title="{t:Translate Update security}">
     <s:ComboCard Text="{t:Translate Minimum update age}" Description="{t:Translate Only shows updates released at least this long ago. Packages without a release date are not filtered.}"

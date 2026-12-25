@@ -124,7 +124,7 @@ public sealed partial class WindowsUpdatesViewModel : ExtensionPageViewModelBase
         _installAction = new(Localizer.T("Install selected items"), InstallCommand, IsPrimary: true,
             icon: "icon:action.download");
         Actions.Add(_cancelAction);
-        Actions.Add(new("Buscar atualizações", ScanCommand, icon: "icon:action.refresh"));
+        Actions.Add(new(Localizer.T("Check for updates"), ScanCommand, icon: "icon:action.refresh"));
         Actions.Add(_installAction);
         AddFilters(
             new(Localizer.T("All updates")),

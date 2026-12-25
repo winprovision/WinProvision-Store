@@ -10,7 +10,6 @@
   "Backup deleted.": "Backup excluído.",
   "{0} of {1} slots used": "{0} / {1} slots usados",
   "{0} days": "{0} dias",
-  "Custom...": "Personalizado...",
   "1 hour": "1 hora",
   "{0} hours": "{0} horas",
   "within {0}": "dentro de {0}",
@@ -55,9 +54,6 @@
   "Name and version": "Nome e versão",
   "Identifier and version": "Identificador e versão",
   "Manager name and version": "Nome do gerenciador e versão",
-  "7 days": "7 dias",
-  "14 days": "14 dias",
-  "30 days": "30 dias",
   "No default folder: the location is asked for each download": "Nenhuma pasta padrão: o local é solicitado a cada download",
   "The saved permission was ended.": "A permissão salva foi revogada.",
   "Could not end the saved permission.": "Não foi possível revogar a permissão salva.",
@@ -128,6 +124,5 @@
   "Backup of {0} loaded.": "Backup de {0} carregado.",
   "{0} package(s) marked": "{0} pacote(s) marcado(s)",
   "The last attempt failed on {0}; see the log for details.": "A última tentativa falhou em {0}; veja o log para detalhes.",
-  "Could not save the list: {0}": "Não foi possível salvar a lista: {0}",
   "Could not check.": "Não foi possível verificar."
 }

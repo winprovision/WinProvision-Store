@@ -76,5 +76,7 @@
   "Folder with .exe and .msi files, or the https address of a feed": "Pasta com arquivos .exe e .msi, ou o endereço https de um feed",
   "Your own .exe and .msi installers, published in a folder or on an https server. Add a source to see its packages.": "Seus próprios instaladores .exe e .msi, publicados numa pasta ou num servidor https. Adicione uma fonte para ver os pacotes.",
   "Could not change the source.": "Não foi possível alterar a fonte.",
-  "Files left out of the list:": "Arquivos fora da lista:"
+  "Files left out of the list:": "Arquivos fora da lista:",
+  "Enter the full source URL, including the protocol (for example https://)": "Informe a URL completa da fonte, incluindo o protocolo (por exemplo https://)",
+  "{0} source(s) in {1}.": "{0} fonte(s) em {1}."
 }

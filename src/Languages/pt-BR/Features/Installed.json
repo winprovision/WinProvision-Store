@@ -6,10 +6,10 @@
   "Uninstall selection": "Desinstalar seleção",
   "Uninstall options": "Opções de desinstalação",
   "Reinstall package": "Reinstalar pacote",
-  "Manual uninstall": "Desinstalação manual",
   "Uninstall and remove the data": "Desinstalar e remover os dados",
   "Uninstall the package and then reinstall": "Desinstalar o pacote e depois reinstalar",
   "Stop ignoring updates for this package": "Não ignorar mais as atualizações deste pacote",
   "reinstall(s)": "reinstalação(ões)",
-  "… and {0} more": "… e mais {0}"
+  "… and {0} more": "… e mais {0}",
+  "Failed to list installed packages in '{0}': {1}": "Falha ao listar instalados em '{0}': {1}"
 }

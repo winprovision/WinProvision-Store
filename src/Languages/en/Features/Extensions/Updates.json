@@ -19,5 +19,6 @@
   "Installing {0} update(s). Do not turn off the computer.": "Installing {0} update(s). Do not turn off the computer.",
   "{0} of {1} update(s) installed.": "{0} of {1} update(s) installed.",
   "Install selected items": "Install selected items",
-  "Install selected items ({0})": "Install selected items ({0})"
+  "Install selected items ({0})": "Install selected items ({0})",
+  "Check for updates": "Check for updates"
 }

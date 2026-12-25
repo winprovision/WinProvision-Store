@@ -7,6 +7,7 @@ using WinProvision.Contracts.Operations;
 using WinProvision.Gui.Shared.Dialogs;
 using WinProvision.Gui.Shared.Models;
 using WinProvision.Orchestration;
+using WinProvision.Platform.Localization;
 
 namespace WinProvision.Gui.Features.Manual;
 
@@ -31,9 +32,9 @@ public static class ManualOperations
 
     public static string Label(ManualOperationKind kind) => kind switch
     {
-        ManualOperationKind.Update => "Atualização manual",
-        ManualOperationKind.Uninstall => "Desinstalação manual",
-        _ => "Instalação manual",
+        ManualOperationKind.Update => Localizer.T("Manual update"),
+        ManualOperationKind.Uninstall => Localizer.T("Manual uninstall"),
+        _ => Localizer.T("Manual installation"),
     };
 
     public static Task<OperationResult<string>> BuildCommandAsync(
@@ -43,7 +44,7 @@ public static class ManualOperations
         ArgumentNullException.ThrowIfNull(options);
 
         if (Orchestrator is not { } orchestrator)
-            return Task.FromResult(OperationResults.Fail<string>(OperationErrorCode.NotSupported, "Operação manual indisponível."));
+            return Task.FromResult(OperationResults.Fail<string>(OperationErrorCode.NotSupported, Localizer.T("Manual operation unavailable.")));
 
         return kind == ManualOperationKind.Uninstall
             ? orchestrator.BuildManualUninstallCommandAsync(options.ToUninstallRequest(package))
@@ -64,7 +65,7 @@ public static class ManualOperations
         var command = await BuildCommandAsync(package, options, kind);
         if (command.Value is not { } line)
         {
-            await MessageDialog.ShowAsync(anchor, Label(kind), command.Message ?? "Não foi possível montar o comando.");
+            await MessageDialog.ShowAsync(anchor, Label(kind), command.Message ?? Localizer.T("Could not build the command."));
             return;
         }
 
@@ -75,7 +76,9 @@ public static class ManualOperations
 
         if (!OpenTerminal(line))
             await MessageDialog.ShowAsync(anchor, Label(kind),
-                (clipboard is null ? "Não foi possível abrir o terminal. Execute:" : "Não foi possível abrir o terminal. O comando foi copiado:")
+                (clipboard is null
+                    ? Localizer.T("Could not open the terminal. Run:")
+                    : Localizer.T("Could not open the terminal. The command was copied:"))
                 + $"\n\n{line}");
     }
 }

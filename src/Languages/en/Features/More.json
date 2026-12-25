@@ -24,5 +24,11 @@
   "Notice": "Notice",
   "WinProvision Store is independent and is not affiliated with any of the supported package managers.": "WinProvision Store is independent and is not affiliated with any of the supported package managers.",
   "No release notes cached locally yet. Check for updates or open the releases page on GitHub.": "No release notes cached locally yet. Check for updates or open the releases page on GitHub.",
-  "View releases on GitHub": "View releases on GitHub"
+  "View releases on GitHub": "View releases on GitHub",
+  "Add more pages": "Add more pages",
+  "Keep the navigation menu short": "Keep the navigation menu short",
+  "Pin to the navigation menu": "Pin to the navigation menu",
+  "WinProvision Store version {0}": "WinProvision Store version {0}",
+  "Enable extensions so their pages appear here. You can also drag a page from the navigation menu to More, or right-click it, to keep it here.": "Enable extensions so their pages appear here. You can also drag a page from the navigation menu to More, or right-click it, to keep it here.",
+  "Drag a page from the navigation menu to More, or right-click it, to keep it here.": "Drag a page from the navigation menu to More, or right-click it, to keep it here."
 }

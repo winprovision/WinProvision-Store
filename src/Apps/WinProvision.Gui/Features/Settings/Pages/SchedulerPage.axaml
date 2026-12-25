@@ -89,7 +89,7 @@
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Classes="schedule-row-label" Text="{t:Translate Repeat}"/>
                   <ComboBox Grid.Column="1" MinWidth="220" ItemsSource="{Binding FrequencyOptions}" SelectedIndex="{Binding FrequencyIndex}"
-                            AutomationProperties.Name="Repetir"/>
+                            AutomationProperties.Name="{t:Translate Repeat}"/>
                 </Grid>
               </Border>
 
@@ -97,7 +97,7 @@
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Classes="schedule-row-label" Text="{t:Translate Check every}"/>
                   <ComboBox Grid.Column="1" MinWidth="220" ItemsSource="{Binding IntervalOptions}" SelectedIndex="{Binding IntervalIndex}"
-                            AutomationProperties.Name="Verificar a cada"/>
+                            AutomationProperties.Name="{t:Translate Check every}"/>
                 </Grid>
               </Border>
 
@@ -124,9 +124,9 @@
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Classes="schedule-row-label" Text="{t:Translate Start time}"/>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                    <ComboBox MinWidth="76" ItemsSource="{Binding HourOptions}" SelectedIndex="{Binding HourIndex}" AutomationProperties.Name="Hora"/>
+                    <ComboBox MinWidth="76" ItemsSource="{Binding HourOptions}" SelectedIndex="{Binding HourIndex}" AutomationProperties.Name="{t:Translate Hour}"/>
                     <TextBlock Text=":" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                    <ComboBox MinWidth="76" ItemsSource="{Binding MinuteOptions}" SelectedIndex="{Binding MinuteIndex}" AutomationProperties.Name="Minuto"/>
+                    <ComboBox MinWidth="76" ItemsSource="{Binding MinuteOptions}" SelectedIndex="{Binding MinuteIndex}" AutomationProperties.Name="{t:Translate Minute}"/>
                   </StackPanel>
                 </Grid>
               </Border>
@@ -135,7 +135,7 @@
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Classes="schedule-row-label" Text="{t:Translate If the scheduled time is missed}"/>
                   <ComboBox Grid.Column="1" MinWidth="220" ItemsSource="{Binding GraceOptions}" SelectedIndex="{Binding GraceIndex}"
-                            AutomationProperties.Name="Se o horário agendado for perdido"/>
+                            AutomationProperties.Name="{t:Translate If the scheduled time is missed}"/>
                 </Grid>
               </Border>
 
@@ -145,7 +145,7 @@
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Classes="schedule-row-label" Text="{t:Translate Install}"/>
                   <ComboBox Grid.Column="1" MinWidth="220" ItemsSource="{Binding InstallTargetOptions}" SelectedIndex="{Binding InstallTargetIndex}"
-                            AutomationProperties.Name="Instalar"/>
+                            AutomationProperties.Name="{t:Translate Install}"/>
                 </Grid>
               </Border>
 

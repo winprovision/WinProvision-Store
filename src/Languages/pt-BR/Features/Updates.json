@@ -6,7 +6,6 @@
   "Uninstall package": "Desinstalar pacote",
   "Skip this version": "Pular esta versão",
   "Pause updates for": "Pausar atualizações por",
-  "Manual update": "Atualização manual",
   "Uninstall packages": "Desinstalar pacotes",
   "Yay! No updates were found.": "Oba! Nenhuma atualização foi encontrada.",
   "2 weeks": "2 semanas",
@@ -16,5 +15,18 @@
   "1 year": "1 ano",
   "Uninstall the package and then update": "Desinstalar o pacote e depois atualizar",
   "Uninstall {0}?": "Desinstalar {0}?",
-  "Uninstall {0} packages?": "Desinstalar {0} pacotes?"
+  "Uninstall {0} packages?": "Desinstalar {0} pacotes?",
+  "All versions": "Todas as versões",
+  "Version {0}": "Versão {0}",
+  "WinProvision Store update": "Atualização do WinProvision Store",
+  "Version {0} is available. Open the app and use Check now to install.": "A versão {0} está disponível. Abra o aplicativo e use Verificar agora para instalar.",
+  "Update was not installed": "Atualização não instalada",
+  "{0}: the installer address changed. Check before updating.": "{0}: o endereço do instalador mudou. Confira antes de atualizar.",
+  "Updating packages": "Atualizando pacotes",
+  "Updates available": "Atualizações disponíveis",
+  "{0} packages: {1}": "{0} pacotes: {1}",
+  "Failed to check for updates in '{0}': {1}": "Falha ao verificar atualizações em '{0}': {1}",
+  "Ignored updates": "Atualizações ignoradas",
+  "No ignored updates.": "Nenhuma atualização ignorada.",
+  "Paused until {0}": "Pausado até {0}"
 }

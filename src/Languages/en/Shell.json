@@ -48,5 +48,13 @@
   "Operations are in progress": "Operations are in progress",
   "Exiting now drops the operations still in the queue. An installer that already started may keep running on its own, without tracking.": "Exiting now drops the operations still in the queue. An installer that already started may keep running on its own, without tracking.",
   "Finish, then exit": "Finish, then exit",
-  "Exit now": "Exit now"
+  "Exit now": "Exit now",
+  "Navigation": "Navigation",
+  "Navigation footer": "Navigation footer",
+  "New shortcuts": "New shortcuts",
+  "The installation created these shortcuts. Delete them? This choice is saved for future installations; to change it, use Manage shortcuts in Package operations.\n{0}": "The installation created these shortcuts. Delete them? This choice is saved for future installations; to change it, use Manage shortcuts in Package operations.\n{0}",
+  "Reset settings": "Reset settings",
+  "Integrity check": "Integrity check",
+  "Some tools in the Tools folder are missing or have been altered. Reinstall WinProvision.\n\n": "Some tools in the Tools folder are missing or have been altered. Reinstall WinProvision.\n\n",
+  "What's new in this version": "What's new in this version"
 }

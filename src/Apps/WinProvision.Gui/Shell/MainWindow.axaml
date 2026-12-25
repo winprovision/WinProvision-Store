@@ -203,7 +203,7 @@
                         BorderThickness="0,1,0,0"
                         Background="{DynamicResource AppOperationsPanelBackground}"
                         automation:AutomationProperties.AccessibilityView="Control"
-                        automation:AutomationProperties.Name="Operações"
+                        automation:AutomationProperties.Name="{t:Translate Operations}"
                         automation:AutomationProperties.LandmarkType="{x:Static peers:AutomationLandmarkType.Region}">
                     <Grid RowDefinitions="Auto,Auto">
 
@@ -212,7 +212,7 @@
                                     Width="28" Height="24" Padding="4"
                                     Background="Transparent" BorderThickness="0" CornerRadius="4"
                                     Command="{Binding ToggleOperationsPanelCommand}"
-                                    automation:AutomationProperties.Name="Mostrar ou ocultar operações"
+                                    automation:AutomationProperties.Name="{t:Translate Show or hide operations}"
                                     ToolTip.Tip="{t:Translate Show or hide operations}">
                                 <Panel Width="10" Height="10">
                                     <PathIcon Width="10" Height="10"
@@ -251,7 +251,7 @@
                                     Width="28" Height="24" Padding="0" Margin="0,0,4,0"
                                     Background="Transparent" BorderThickness="0" CornerRadius="4"
                                     HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                                    automation:AutomationProperties.Name="Ações em massa"
+                                    automation:AutomationProperties.Name="{t:Translate Bulk actions}"
                                     ToolTip.Tip="{t:Translate Bulk actions}">
                                 <controls:SvgIcon Path="icon:action.more"
                                                   Width="16" Height="16"/>
@@ -355,7 +355,7 @@
                                                         BorderThickness="0"
                                                         CornerRadius="0,6,6,0"
                                                         Click="OperationMore_Click"
-                                                        automation:AutomationProperties.Name="Mais">
+                                                        automation:AutomationProperties.Name="{t:Translate More}">
                                                     <controls:SvgIcon Path="icon:action.more"
                                                                       Width="16" Height="16"/>
                                                 </Button>
@@ -402,7 +402,7 @@
                         Background="Transparent" BorderThickness="0" CornerRadius="4"
                         IsVisible="{Binding CanGoBack}"
                         Command="{Binding NavigateBackCommand}"
-                        automation:AutomationProperties.Name="Voltar"
+                        automation:AutomationProperties.Name="{t:Translate Back}"
                         ToolTip.Tip="{t:Translate Back}">
                     <controls:SvgIcon Path="icon:action.back" Width="16" Height="14" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                 </Button>
@@ -410,7 +410,7 @@
                         Width="32" Height="32" Padding="4"
                         Background="Transparent" BorderThickness="0" CornerRadius="4"
                         Command="{Binding ToggleSidebarCommand}"
-                        automation:AutomationProperties.Name="Mostrar ou ocultar navegação"
+                        automation:AutomationProperties.Name="{t:Translate Show or hide navigation}"
                         ToolTip.Tip="{t:Translate Show or hide navigation}">
                     <controls:SvgIcon Path="icon:action.menu" Width="16" Height="14" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                 </Button>
@@ -471,7 +471,7 @@
                                 CornerRadius="4"
                                 BorderThickness="0"
                                 Background="Transparent"
-                                automation:AutomationProperties.Name="Limpar busca"
+                                automation:AutomationProperties.Name="{t:Translate Clear search}"
                                 ToolTip.Tip="{t:Translate Clear search}">
                             <controls:SvgIcon Path="icon:action.dismiss"
                                               Width="12" Height="12"/>
@@ -505,7 +505,7 @@
                         VerticalAlignment="Top"
                         Spacing="0">
                 <Button Width="46" Height="44" Classes="caption"
-                        automation:AutomationProperties.Name="Minimizar"
+                        automation:AutomationProperties.Name="{t:Translate Minimize}"
                         ToolTip.Tip="{t:Translate Minimize}"
                         Click="MinimizeButton_Click">
                     <Path Stroke="{Binding $parent[Button].Foreground}"
@@ -517,7 +517,7 @@
                           automation:AutomationProperties.AccessibilityView="Raw"/>
                 </Button>
                 <Button Width="46" Height="44" Classes="caption"
-                        automation:AutomationProperties.Name="Maximizar"
+                        automation:AutomationProperties.Name="{t:Translate Maximize}"
                         ToolTip.Tip="{t:Translate Maximize}"
                         Click="MaximizeButton_Click">
                     <Path Stroke="{Binding $parent[Button].Foreground}"
@@ -529,7 +529,7 @@
                           automation:AutomationProperties.AccessibilityView="Raw"/>
                 </Button>
                 <Button Width="46" Height="44" Classes="caption caption-close"
-                        automation:AutomationProperties.Name="Fechar"
+                        automation:AutomationProperties.Name="{t:Translate Close}"
                         ToolTip.Tip="{t:Translate Close}"
                         Click="CloseButton_Click">
                     <Path Stroke="{Binding $parent[Button].Foreground}"
