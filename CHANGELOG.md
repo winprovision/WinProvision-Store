@@ -34,6 +34,7 @@ Primeira versão estável do **WinProvision Store** para Windows 10 (1809+) e Wi
 
 ### Corrigido
 
+- **Mensagens de erro da CLI:** títulos e conselhos passam a condizer com o problema (aplicativo fechado, perfil ou arquivo de resposta com erro, servidor indisponível, valor inválido), a dica de ajuda não se repete e `error` aceita decimal negativo.
 - **`updates --include-unknown`:** a CLI passa a aceitar a opção, para listar o que `upgrade --all --include-unknown` atualizaria.
 - **Consulta que falha na CLI:** `list` e `updates` não afirmam mais que não há pacotes ou atualizações quando um gerenciador não respondeu.
 - **Fonte e escopo padrão na CLI:** `install` e `upgrade` passam a respeitar `packages.defaultSource`, e `install` respeita `packages.defaultScope`.

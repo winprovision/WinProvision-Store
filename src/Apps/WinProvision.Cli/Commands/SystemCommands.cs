@@ -241,6 +241,12 @@ internal sealed class SystemCommands(CliContext context)
         var entry = ErrorCodeCatalog.Find(code);
         if (entry is null)
         {
+            if (!cli.Has("json"))
+            {
+                context.Writer.Error($"Código 0x{code:X8} não reconhecido.");
+                return ExitCodes.Failure;
+            }
+
             return context.Emit(cli, "error", ExitCodes.Failure, "failed", null, null,
                 [new CliFailure($"0x{code:X8}", nameof(OperationErrorCode.Unknown), "código não reconhecido.")]);
         }

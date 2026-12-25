@@ -41,7 +41,7 @@ public static class CliMessages
         OperationErrorCode.ProcessLaunchFailed => new("Não foi possível iniciar o programa necessário.", "Execute 'winprovision doctor' para verificar os componentes."),
         OperationErrorCode.ProcessNonZeroExit => new("O programa externo encerrou com erro.", "Confira os detalhes nos logs e tente novamente."),
         OperationErrorCode.InstallerLocked => new("Outra instalação do Windows Installer está em andamento.", "Aguarde a instalação atual terminar e tente novamente."),
-        OperationErrorCode.NetworkUnavailable => new("Sem conexão com a internet.", "Verifique a rede e tente de novo."),
+        OperationErrorCode.NetworkUnavailable => new("Sem conexão com a internet.", "Verifique a rede ou tente mais tarde."),
         OperationErrorCode.HashMismatch => new("A verificação de integridade do arquivo falhou.", "Tente baixar novamente; não use um arquivo corrompido."),
         OperationErrorCode.PackageNotFound => new("O pacote não foi encontrado.", "Confira o nome ou ID com 'winprovision search'."),
         OperationErrorCode.ProviderUnavailable => new("O gerenciador de pacotes não está disponível.", "Execute 'winprovision doctor' ou 'winprovision bootstrap'."),
@@ -82,11 +82,15 @@ public static class CliMessages
         ArgumentNullException.ThrowIfNull(failure);
 
         var code = ParseErrorCode(failure.ErrorCode);
-        var advice = AdviceFor(code);
-        var subject = FormatSubject(failure.Provider);
+        // Falhas de comandos (não de um gerenciador) têm título e conselho próprios.
+        var command = CommandFailure(failure);
+        var advice = command?.Advice ?? AdviceFor(code);
+        var subject = command?.Subject ?? FormatSubject(failure.Provider);
         var headline = isWarning
             ? $"{subject} retornou um aviso."
-            : $"{subject} falhou.";
+            : command is null && code == OperationErrorCode.InvalidArgument && IsRawValue(failure.Provider)
+                ? $"Valor inválido: {failure.Provider}."
+                : $"{subject} falhou.";
 
         var detail = CleanProviderMessage(failure.Message);
         var reason = !string.IsNullOrWhiteSpace(detail) && !IsGenericPlaceholder(detail)
@@ -100,9 +104,24 @@ public static class CliMessages
 
         writer.ErrorDetail("Motivo", EnsureSentence(reason));
         writer.ErrorDetail("O que fazer", advice.Action);
-        if (!isWarning && code != OperationErrorCode.InvalidArgument && code != OperationErrorCode.Cancelled)
+        if (!isWarning && command is null && code != OperationErrorCode.InvalidArgument && code != OperationErrorCode.Cancelled)
             writer.ErrorDetail("Detalhes", LogsErrorHint);
     }
+
+    private static (string Subject, ErrorAdvice Advice)? CommandFailure(CliFailure failure) => failure.Provider switch
+    {
+        "app" => ("A consulta ao aplicativo", new(string.Empty, failure.ErrorCode == "disabled"
+            ? "Ligue a API em segundo plano e reabra o aplicativo."
+            : "Abra o WinProvision Store e tente novamente.")),
+        "unattend" => ("O arquivo de resposta", new("Confira o arquivo e as opções informadas.", "Corrija o problema apontado e execute de novo.")),
+        "profile" => ("O perfil", new("Não foi possível usar o perfil.", "Confira o caminho e o conteúdo do arquivo.")),
+        _ => null,
+    };
+
+    /// <summary>Verdadeiro quando o sujeito é o próprio valor digitado (chave, caminho ou código), não um nome conhecido.</summary>
+    private static bool IsRawValue(string provider) =>
+        !string.IsNullOrWhiteSpace(provider) && (!provider.Contains('/', StringComparison.Ordinal) || provider.Contains('\\', StringComparison.Ordinal))
+        && provider is not "cli" && ProviderDisplayName(provider) == provider;
 
     public static string JsonOperationMessage(string command, string subject, OperationResult result)
     {

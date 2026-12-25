@@ -229,7 +229,7 @@ public static class CliParser
         }
 
         if (positionals.Count == 0)
-            throw new CliUsageException("informe um comando. Use 'winprovision --help' para ver a lista.");
+            throw new CliUsageException("informe um comando.");
 
         var verb = Canonical(positionals[0]);
 
