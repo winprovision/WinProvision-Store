@@ -1,0 +1,22 @@
+{
+  "Concurrency and execution": "Concorrência e execução",
+  "You may lose unsaved data": "Você pode perder dados não salvos",
+  "Shortcut management": "Gerenciamento de atalhos",
+  "Manage Start Menu shortcuts": "Gerenciar atalhos do menu Iniciar",
+  "Default location for downloaded installers": "Local padrão para instaladores baixados",
+  "Package operations": "Operações de pacotes",
+  "Install defaults": "Padrões de instalação",
+  "Default source": "Fonte padrão",
+  "Default scope": "Escopo padrão",
+  "How many operations to run in parallel": "Quantas operações executar em paralelo",
+  "Clear successful operations from the list after a 5-second delay": "Limpar as operações bem-sucedidas da lista após um atraso de 5 segundos",
+  "Try to close processes that refuse to close": "Tentar encerrar os processos que se recusam a fechar",
+  "Installer download": "Download de instaladores",
+  "Ask for the location on every download again": "Voltar a perguntar o local a cada download",
+  "Name of downloaded installer files": "Nome dos arquivos de instalação baixados",
+  "Environment variables in installation options": "Variáveis de ambiente nas opções de instalação",
+  "Use the %VARIABLE% syntax in custom arguments and locations": "Usar a sintaxe %VARIÁVEL% nos argumentos e locais personalizados",
+  "Ask whether shortcuts created on the desktop should be deleted": "Perguntar se devem ser excluídos os atalhos criados na área de trabalho",
+  "Ask about shortcuts created in the Start Menu": "Perguntar sobre os atalhos criados no Menu Iniciar",
+  "Default folder for downloaded installers": "Pasta padrão dos instaladores baixados"
+}

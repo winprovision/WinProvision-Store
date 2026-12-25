@@ -1,0 +1,23 @@
+{
+  "All updates": "Todas",
+  "Update not installed": "Não instalada",
+  "Update installed — restart": "Instalada — reiniciar",
+  "Installed update": "Instalada",
+  "Update no longer offered": "Não é mais oferecida",
+  "Search updates": "Pesquisar atualizações",
+  "Cumulative": "Cumulativas",
+  "None pending": "Nenhuma pendente",
+  "1 pending": "1 pendente",
+  "Critical": "Crítica",
+  "Important": "Importante",
+  "Moderate": "Moderada",
+  "Low": "Baixa",
+  "requires restart": "exige reinicialização",
+  "Click Check updates to query Windows Update.": "Clique em Verificar atualizações para consultar o Windows Update.",
+  "today, {0:HH:mm}": "hoje, {0:HH:mm}",
+  "{0} pending": "{0} pendentes",
+  "Installing {0} update(s). Do not turn off the computer.": "Instalando {0} atualização(ões). Não desligue o computador.",
+  "{0} of {1} update(s) installed.": "{0} de {1} instalada(s).",
+  "Install selected items": "Instalar selecionadas",
+  "Install selected items ({0})": "Instalar selecionadas ({0})"
+}

@@ -211,7 +211,11 @@ public sealed class ChocolateyOrchestrator : PackageProviderBase, IPackageProvid
         if (!ready.IsSuccess)
             return ready;
 
-        return Complete(await _installer.UninstallAsync(request, progress, cancellationToken).ConfigureAwait(false));
+        var wasInstalled = InstalledSnapshot.TryGet(out var before) && before is not null && IsAlreadySatisfied(before, request.Identity);
+        var result = await _installer.UninstallAsync(request, progress, cancellationToken).ConfigureAwait(false);
+        return Complete(await ReconcileUninstallAsync(request, result, wasInstalled, GetInstalledAsync,
+            async token => (await _catalog.ListVersionsAsync(request.Identity.PackageId, token).ConfigureAwait(false)).IsSuccess,
+            cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>Auto-bootstrap: returns success immediately when choco is present, otherwise provisions it first.</summary>

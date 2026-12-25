@@ -1,0 +1,20 @@
+{
+  "Everything is up to date": "Tudo está atualizado",
+  "Uninstall selected packages": "Desinstalar pacotes selecionados",
+  "Update selection": "Atualizar seleção",
+  "Update options": "Opções de atualização",
+  "Uninstall package": "Desinstalar pacote",
+  "Skip this version": "Pular esta versão",
+  "Pause updates for": "Pausar atualizações por",
+  "Manual update": "Atualização manual",
+  "Uninstall packages": "Desinstalar pacotes",
+  "Yay! No updates were found.": "Oba! Nenhuma atualização foi encontrada.",
+  "2 weeks": "2 semanas",
+  "4 weeks": "4 semanas",
+  "3 months": "3 meses",
+  "6 months": "6 meses",
+  "1 year": "1 ano",
+  "Uninstall the package and then update": "Desinstalar o pacote e depois atualizar",
+  "Uninstall {0}?": "Desinstalar {0}?",
+  "Uninstall {0} packages?": "Desinstalar {0} pacotes?"
+}

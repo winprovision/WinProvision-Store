@@ -1,0 +1,9 @@
+{
+  "Notification types": "Notification types",
+  "Enable WinProvision Store notifications": "Enable WinProvision Store notifications",
+  "Show a notification when an operation fails": "Show a notification when an operation fails",
+  "Show a notification when updates are available": "Show a notification when updates are available",
+  "Show a notification when operations finish successfully": "Show a notification when operations finish successfully",
+  "Show a silent notification when operations start": "Show a silent notification when operations start",
+  "Alerts appear only with the window minimized; they do not repeat; they stay silent in full screen or presentation. To silence a specific manager; use the Managers page.": "Alerts appear only with the window minimized; they do not repeat; they stay silent in full screen or presentation. To silence a specific manager; use the Managers page."
+}

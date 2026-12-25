@@ -1,0 +1,11 @@
+{
+  "Experimental settings and developer options": "Configurações experimentais e opções de desenvolvedor",
+  "Internet connection settings": "Configurações de conexão com a internet",
+  "Language; app update and other preferences": "Idioma, atualização do aplicativo e outras preferências",
+  "Show notifications for different events": "Mostrar notificações em diferentes eventos",
+  "Save the list of installed packages to restore them easily": "Salve a lista dos pacotes instalados para restaurá-los facilmente",
+  "Health; sources and repair of WinGet; Microsoft Store and Chocolatey": "Saúde, fontes e reparo do WinGet, Microsoft Store e Chocolatey",
+  "Enable optional features: Windows Update; Drivers; Agent Skills and Git Repositories": "Ative recursos opcionais: Windows Update, Drivers, Agent Skills e Repositórios Git",
+  "Proxy; local network etc.": "Proxy, rede local etc.",
+  "Beta features and options that should not be changed": "Recursos beta e opções que não deveriam ser alteradas"
+}

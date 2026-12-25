@@ -1,0 +1,22 @@
+{
+  "Concurrency and execution": "Concurrency and execution",
+  "You may lose unsaved data": "You may lose unsaved data",
+  "Shortcut management": "Shortcut management",
+  "Manage Start Menu shortcuts": "Manage Start Menu shortcuts",
+  "Default location for downloaded installers": "Default location for downloaded installers",
+  "Package operations": "Package operations",
+  "Install defaults": "Install defaults",
+  "Default source": "Default source",
+  "Default scope": "Default scope",
+  "How many operations to run in parallel": "How many operations to run in parallel",
+  "Clear successful operations from the list after a 5-second delay": "Clear successful operations from the list after a 5-second delay",
+  "Try to close processes that refuse to close": "Try to close processes that refuse to close",
+  "Installer download": "Installer download",
+  "Ask for the location on every download again": "Ask for the location on every download again",
+  "Name of downloaded installer files": "Name of downloaded installer files",
+  "Environment variables in installation options": "Environment variables in installation options",
+  "Use the %VARIABLE% syntax in custom arguments and locations": "Use the %VARIABLE% syntax in custom arguments and locations",
+  "Ask whether shortcuts created on the desktop should be deleted": "Ask whether shortcuts created on the desktop should be deleted",
+  "Ask about shortcuts created in the Start Menu": "Ask about shortcuts created in the Start Menu",
+  "Default folder for downloaded installers": "Default folder for downloaded installers"
+}

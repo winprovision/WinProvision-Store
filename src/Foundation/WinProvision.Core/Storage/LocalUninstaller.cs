@@ -24,8 +24,10 @@ public sealed class LocalUninstaller
     private const string Stage = "local.uninstaller";
     private const int InstallerBusyWin32 = 1618;
     private const int UnknownProductWin32 = 1605;
+    private const int ProductUninstalledWin32 = 1614;
     private const int RebootRequiredWin32 = 3010;
     private const int RebootInitiatedWin32 = 1641;
+    private const int ElevationRequiredWin32 = 740;
 
     private readonly Func<string, IReadOnlyList<string>, Action<string>?, TimeSpan?, CancellationToken, Task<OperationResult<ProcessRunResult>>> _runProcess;
     private readonly IElevationService? _elevation;
@@ -77,8 +79,12 @@ public sealed class LocalUninstaller
         var executable = plan.Executable;
         var arguments = plan.Arguments;
 
-        if (plan.RequiresElevation || forceElevation)
+        var elevated = false;
+
+        // Nulo quando a linha de comando ficou pronta para rodar como administrador.
+        async Task<OperationResult?> ElevateAsync()
         {
+            elevated = true;
             if (_elevation is null)
                 return OperationResult.ElevationRequired($"'{packageId}' exige privilégios de administrador para desinstalação.");
 
@@ -88,14 +94,19 @@ public sealed class LocalUninstaller
                 return prepared.Status switch
                 {
                     OperationStatus.Cancelled => OperationResult.CancelledResult(prepared.Message ?? $"Desinstalação de '{packageId}' cancelada."),
-                    OperationStatus.RequiresElevation => OperationResult.ElevationRequired(prepared.Message ?? $"'{packageId}' exige privilégios de administrador."),
+                    // O serviço recusa com status Failed e este código: recusa precisa chegar como falta de permissão.
+                    _ when prepared.ErrorCode == OperationErrorCode.ElevationRequired => OperationResult.ElevationRequired(prepared.Message ?? $"'{packageId}' exige privilégios de administrador."),
                     _ => OperationResult.Fail(prepared.ErrorCode, prepared.Message ?? "Falha ao elevar o desinstalador.", prepared.NativeExitCode)
                 };
             }
 
             executable = prepared.Value.FileName;
             arguments = prepared.Value.Arguments;
+            return null;
         }
+
+        if ((plan.RequiresElevation || forceElevation) && await ElevateAsync().ConfigureAwait(false) is { } refused)
+            return refused;
 
         progress?.Report(new OperationProgress(Stage, Message: $"Desinstalando {packageId}..."));
 
@@ -108,7 +119,28 @@ public sealed class LocalUninstaller
         var lockAttempts = 0;
         for (;;)
         {
-            var run = await _runProcess(executable, arguments, Forward, DefaultProcessTimeout, cancellationToken).ConfigureAwait(false);
+            if (cancellationToken.IsCancellationRequested)
+                return OperationResult.CancelledResult($"Desinstalação de '{packageId}' cancelada antes de começar.");
+
+            OperationResult<ProcessRunResult> run;
+            try
+            {
+                run = await _runProcess(executable, arguments, Forward, DefaultProcessTimeout, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException ex) when (cancellationToken.IsCancellationRequested)
+            {
+                return CancelledState(packageId, _isRegistered(packageId), mayBeRunning: ex is ProcessStillRunningException);
+            }
+
+            // 740: o Windows recusou iniciar sem administrador, então nada foi removido ainda. Repete uma vez pelo Elevator.
+            if (!elevated && (run.Value is null ? run.NativeExitCode : run.Value.ExitCode) == ElevationRequiredWin32)
+            {
+                progress?.Report(new OperationProgress(Stage, Message: "O desinstalador exige administrador; repetindo pelo WinProvision Elevator..."));
+                if (await ElevateAsync().ConfigureAwait(false) is { } denied)
+                    return denied;
+                continue;
+            }
+
             if (run.Value is null)
             {
                 return run.Status == OperationStatus.Cancelled
@@ -120,7 +152,7 @@ public sealed class LocalUninstaller
                 return OperationResult.Fail(OperationErrorCode.Timeout, $"Tempo esgotado ao desinstalar '{packageId}'.");
 
             var exitCode = run.Value.ExitCode;
-            if (plan.Kind == LocalUninstallKind.Msiexec && exitCode == InstallerBusyWin32 && lockAttempts == 0)
+            if (exitCode == InstallerBusyWin32 && lockAttempts == 0)
             {
                 lockAttempts++;
                 progress?.Report(new OperationProgress(Stage, Message: "Windows Installer ocupado; aguardando para tentar novamente..."));
@@ -128,7 +160,15 @@ public sealed class LocalUninstaller
                 continue;
             }
 
+            // UAC negado ou sem resposta: o desinstalador nem começou.
+            if (exitCode == ElevatorCommandLine.ErrorExitCode && ElevatorCommandLine.IsElevator(executable))
+                return OperationResult.ElevationRequired("Permissão de administrador não concedida.");
+
             var result = MapExitCode(plan.Kind, exitCode, packageId);
+            // O código pode acusar falha (1605 e 1614 inclusive) com o programa já fora do registro.
+            if (result.ErrorCode == OperationErrorCode.ProcessNonZeroExit && !_isRegistered(packageId))
+                return OperationResult.Ok($"'{packageId}' já não está instalado.");
+
             // Com reinicialização pendente a entrada pode só sumir depois dela.
             return result.Status == OperationStatus.Success
                 ? await ConfirmRemovedAsync(packageId, result, progress, cancellationToken).ConfigureAwait(false)
@@ -153,12 +193,25 @@ public sealed class LocalUninstaller
             }
             catch (OperationCanceledException)
             {
-                return OperationResult.CancelledResult($"Desinstalação de '{packageId}' cancelada.");
+                // O desinstalador já se copiou e segue sozinho: cancelar só encerra a espera.
+                return CancelledState(packageId, _isRegistered(packageId), mayBeRunning: true);
             }
         }
 
         return success;
     }
+
+    /// <summary>O que o cancelamento deixou, conferido no registro: cancelar não desfaz o que já foi removido.</summary>
+    private static OperationResult CancelledState(string packageId, bool registered, bool mayBeRunning) => (registered, mayBeRunning) switch
+    {
+        (false, false) => OperationResult.Ok($"'{packageId}' já tinha sido removido quando o cancelamento chegou."),
+        (false, true) => OperationResult.CancelledResult(
+            $"Cancelado, mas '{packageId}' já saiu do Windows e o desinstalador pode ainda estar terminando."),
+        (true, true) => OperationResult.CancelledResult(
+            $"Cancelado, mas o desinstalador de '{packageId}' pode continuar em execução. Confira a lista de instalados antes de repetir."),
+        _ => OperationResult.CancelledResult(
+            $"Desinstalador encerrado. '{packageId}' continua registrado no Windows e pode estar incompleto; desinstale de novo para concluir."),
+    };
 
     private async Task<OperationResult> UninstallSteamAsync(
         LocalUninstallPlan plan,
@@ -187,7 +240,7 @@ public sealed class LocalUninstaller
         while (true)
         {
             if (cancellationToken.IsCancellationRequested)
-                return OperationResult.CancelledResult($"Desinstalação de '{packageId}' cancelada.");
+                return CancelledState(packageId, registered: true, mayBeRunning: true);
 
             if (elapsed >= _steamTimeout)
                 return OperationResult.Fail(OperationErrorCode.Timeout, $"Tempo esgotado aguardando a Steam concluir a remoção de '{packageId}'.");
@@ -198,7 +251,7 @@ public sealed class LocalUninstaller
             }
             catch (OperationCanceledException)
             {
-                return OperationResult.CancelledResult($"Desinstalação de '{packageId}' cancelada.");
+                return CancelledState(packageId, _isSteamRegistered(plan.SteamAppId), mayBeRunning: true);
             }
 
             elapsed += _steamPollInterval;
@@ -210,7 +263,7 @@ public sealed class LocalUninstaller
 
     private static OperationResult MapExitCode(LocalUninstallKind kind, int exitCode, string packageId)
     {
-        if (exitCode == 0 || (kind == LocalUninstallKind.Msiexec && exitCode == UnknownProductWin32))
+        if (exitCode == 0 || (kind == LocalUninstallKind.Msiexec && exitCode is UnknownProductWin32 or ProductUninstalledWin32))
             return OperationResult.Ok($"Desinstalação concluída: {packageId}.");
 
         if (exitCode is RebootRequiredWin32 or RebootInitiatedWin32)
@@ -219,6 +272,12 @@ public sealed class LocalUninstaller
         // 1602 e 1223: o próprio usuário fechou o desinstalador ou o aviso do Windows.
         if (exitCode is 1602 or 1223)
             return OperationResult.CancelledResult($"Desinstalação cancelada: {packageId}.");
+
+        if (exitCode == InstallerBusyWin32)
+            return OperationResult.Fail(
+                OperationErrorCode.InstallerLocked,
+                $"Outra instalação está em andamento no Windows. Aguarde e tente '{packageId}' de novo.",
+                exitCode);
 
         return OperationResult.Fail(
             OperationErrorCode.ProcessNonZeroExit,

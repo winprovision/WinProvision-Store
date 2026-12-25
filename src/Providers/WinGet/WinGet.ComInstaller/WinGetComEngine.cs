@@ -59,13 +59,14 @@ public sealed class WinGetComEngine : IWinGetComEngine
                 uninstall.Force = request.Force;
 
                 dispatched = true;
-                var removal = manager.UninstallPackageAsync(package, uninstall);
-                var removed = await removal.AsTask(cancellationToken, new Relay<UninstallProgress>(value =>
+                var relay = new Relay<UninstallProgress>(value =>
                 {
                     started |= value.State >= UninstallState.Uninstalling;
                     if (meter.Read(value) is { } update)
                         progress?.Report(update);
-                })).ConfigureAwait(false);
+                });
+                var removed = await WinGetComSession.HoldAsync(manager,
+                    owner => owner.UninstallPackageAsync(package, uninstall).AsTask(cancellationToken, relay)).ConfigureAwait(false);
 
                 if (removed.Status == UninstallResultStatus.Ok)
                     return Succeeded(removed.RebootRequired, $"Desinstalado: {request.PackageId}.");
@@ -102,15 +103,15 @@ public sealed class WinGetComEngine : IWinGetComEngine
 
             cancellationToken.ThrowIfCancellationRequested();
             dispatched = true;
-            var operation = request.Action == ComAction.Upgrade
-                ? manager.UpgradePackageAsync(package, options)
-                : manager.InstallPackageAsync(package, options);
-            var result = await operation.AsTask(cancellationToken, new Relay<InstallProgress>(value =>
+            var installRelay = new Relay<InstallProgress>(value =>
             {
                 started |= value.State >= InstallState.Installing;
                 if (meter.Read(value) is { } update)
                     progress?.Report(update);
-            })).ConfigureAwait(false);
+            });
+            var result = await WinGetComSession.HoldAsync(manager, owner => (request.Action == ComAction.Upgrade
+                ? owner.UpgradePackageAsync(package, options)
+                : owner.InstallPackageAsync(package, options)).AsTask(cancellationToken, installRelay)).ConfigureAwait(false);
 
             if (result.Status == InstallResultStatus.Ok)
                 return Succeeded(result.RebootRequired, $"Concluído: {request.PackageId}.");
@@ -153,7 +154,8 @@ public sealed class WinGetComEngine : IWinGetComEngine
         var options = _factory.CreateFindPackagesOptions();
         options.Selectors.Add(filter);
 
-        var found = await catalog.FindPackagesAsync(options).AsTask(cancellationToken).ConfigureAwait(false);
+        var found = await WinGetComSession.HoldAsync(catalog,
+            source => source.FindPackagesAsync(options).AsTask(cancellationToken)).ConfigureAwait(false);
         return found.Status == FindPackagesResultStatus.Ok && found.Matches.Count == 1 ? found.Matches[0].CatalogPackage : null;
     }
 

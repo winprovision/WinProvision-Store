@@ -1,0 +1,23 @@
+{
+  "Keeps one slot of this computer up to date with settings and package list": "Mantém um slot deste computador atualizado com as configurações e a lista de pacotes",
+  "The local backup includes the list of installed packages and their installation options. It does not include programs; data; or passwords.": "O backup local inclui a lista de pacotes instalados e as opções de instalação deles. Não inclui programas, dados nem senhas.",
+  "Each backup is kept in its own secret Gist. Anyone with its link can read it.": "Cada backup fica no próprio Gist secreto. Quem tiver o link consegue ler.",
+  "Update this slot": "Atualizar este slot",
+  "Name of the new backup": "Nome do novo backup",
+  "What to include": "O que incluir",
+  "New backup": "Novo backup",
+  "GitHub account": "Conta do GitHub",
+  "Local package backup": "Backup de pacote local",
+  "Keep a separate file for each backup": "Manter um arquivo separado para cada backup",
+  "Back up to the cloud periodically": "Fazer backup na nuvem periodicamente",
+  "Make a backup": "Fazer backup",
+  "Back up locally periodically": "Fazer backup local periodicamente",
+  "Back up locally now": "Fazer um backup local agora",
+  "Change the backup folder": "Alterar a pasta do backup",
+  "Advanced local backup options": "Opções avançadas do backup local",
+  "Custom name for the backup file": "Nome personalizado para o arquivo de backup",
+  "Leave empty for the default": "Deixe vazio para o padrão",
+  "The name includes the date and time of the backup": "O nome inclui a data e a hora do backup",
+  "Maximum number of local backups kept": "Número máximo de backups locais mantidos",
+  "Custom maximum number": "Número máximo personalizado"
+}

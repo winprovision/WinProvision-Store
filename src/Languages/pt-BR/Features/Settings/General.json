@@ -1,0 +1,22 @@
+{
+  "WinProvision Store updater": "Atualizador do WinProvision Store",
+  "Manage WinProvision Store settings": "Gerenciar configurações do WinProvision Store",
+  "Update WinProvision Store automatically": "Atualizar o WinProvision Store automaticamente",
+  "Import settings from a local file": "Importar configurações de um arquivo local",
+  "Export settings to a local file": "Exportar configurações para um arquivo local",
+  "Reset WinProvision Store": "Redefinir WinProvision Store",
+  "Display language for WinProvision Store:": "Idioma de exibição do WinProvision Store:",
+  "Takes effect after restarting WinProvision Store.": "Vale após reiniciar o WinProvision Store.",
+  "Check for a new version": "Procurar uma nova versão",
+  "Install application updates when it is idle": "Instalar as atualizações do aplicativo quando ele estiver ocioso",
+  "Only works when WinProvision Store runs as administrator; otherwise it only warns.": "Só funciona com o WinProvision Store executado como administrador; fora disso, apenas avisa.",
+  "Install pre-release versions of WinProvision Store": "Instalar versões de pré-lançamento do WinProvision Store",
+  "Show release notes after updating": "Mostrar as notas de versão depois de atualizar",
+  "Privacy and logs": "Privacidade e registros",
+  "Hide my username in logs": "Ocultar meu nome de usuário nos registros",
+  "Replaces the name with **** in logs.": "Troca o nome por **** nos registros.",
+  "Maximum log size (MB) — takes effect after restart": "Tamanho máximo do log (MB) — vale após reiniciar",
+  "From 1 to 100": "De 1 a 100",
+  "Rotated logs kept": "Logs rotacionados mantidos",
+  "From 0 to 10": "De 0 a 10"
+}

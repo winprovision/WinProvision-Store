@@ -1,0 +1,15 @@
+{
+  "Reset list": "Reset list",
+  "Add rule": "Add rule",
+  "Automatically delete new desktop shortcuts, without asking": "Automatically delete new desktop shortcuts, without asking",
+  "Show all Start menu shortcuts": "Show all Start menu shortcuts",
+  "No desktop shortcut.": "No desktop shortcut.",
+  "No Start menu shortcut has been handled yet. They appear here after an installation creates them.": "No Start menu shortcut has been handled yet. They appear here after an installation creates them.",
+  "Folder in Programs": "Folder in Programs",
+  "Manage Start menu shortcuts": "Manage Start menu shortcuts",
+  "Checked shortcuts are deleted now and whenever an installation or update creates them again. Unchecked ones are kept.": "Checked shortcuts are deleted now and whenever an installation or update creates them again. Unchecked ones are kept.",
+  "Folder per package: the shortcuts this package's installation creates go to that Start menu subfolder (and are removed together on uninstall).": "Folder per package: the shortcuts this package's installation creates go to that Start menu subfolder (and are removed together on uninstall).",
+  "Open location": "Open location",
+  "Could not delete:": "Could not delete:",
+  "provider{0}package id (e.g.: winget{0}Mozilla.Firefox)": "provider{0}package id (e.g.: winget{0}Mozilla.Firefox)"
+}

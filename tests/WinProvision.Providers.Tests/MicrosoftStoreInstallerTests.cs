@@ -215,7 +215,9 @@ public sealed class MicrosoftStoreOrchestratorTests
     private static Harness Build(
         PrivilegeLevel privilege = PrivilegeLevel.StandardUser,
         bool storePresent = true,
-        IReadOnlyList<InstalledAppxPackage>? appxPackages = null)
+        IReadOnlyList<InstalledAppxPackage>? appxPackages = null,
+        Func<string, OperationResult>? remove = null,
+        StoreProductIdLookup? productIds = null)
     {
         var files = new FakeStoreFiles();
         if (storePresent)
@@ -226,7 +228,7 @@ public sealed class MicrosoftStoreOrchestratorTests
         var environment = new FakeExecutionEnvironment(privilege);
         var identities = new StoreIdentityMap();
         var appx = new InstalledAppxIndex(new FixedAppxSource(appxPackages ?? []));
-        var remover = new FakeAppxRemover(_ => OperationResult.Ok("removido"));
+        var remover = new FakeAppxRemover(remove ?? (_ => OperationResult.Ok("removido")));
 
         var orchestrator = new StoreOrchestrator(
             client,
@@ -236,7 +238,8 @@ public sealed class MicrosoftStoreOrchestratorTests
             new StoreInstaller(client, remover),
             identities,
             appx,
-            environment);
+            environment,
+            productIds: productIds);
 
         return new Harness(orchestrator, runner, remover, identities);
     }
@@ -358,6 +361,57 @@ public sealed class MicrosoftStoreOrchestratorTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal([SpotifyFullName], harness.Remover.Calls);
+    }
+
+    [Theory]
+    [InlineData(SpotifyProductId)]
+    [InlineData(SpotifyFamily)] // sem catálogo: vale a remoção feita por este processo
+    public async Task UninstallingTwiceSucceedsBothTimes(string id)
+    {
+        List<InstalledAppxPackage> packages = [new(SpotifyFullName, "Spotify", "C:\\fake\\Spotify")];
+        var harness = Build(appxPackages: packages, remove: _ =>
+        {
+            packages.Clear();
+            return OperationResult.Ok("removido");
+        });
+        if (id == SpotifyProductId)
+            harness.Identities.RememberFamily(SpotifyFamily, SpotifyProductId);
+
+        Assert.True((await harness.Orchestrator.UninstallAsync(new UninstallRequest(Store(id)))).IsSuccess);
+        Assert.True((await harness.Orchestrator.UninstallAsync(new UninstallRequest(Store(id)))).IsSuccess);
+        Assert.Single(harness.Remover.Calls);
+    }
+
+    [Theory]
+    [InlineData(true, true)]   // o catálogo conhece o id: já foi removido
+    [InlineData(false, false)] // id inexistente continua erro
+    public async Task AnAbsentAppIsASuccessOnlyWhenTheCatalogKnowsIt(bool known, bool expected)
+    {
+        var json = $$"""{ "Product": { "ProductId": "{{SpotifyProductId}}", "Properties": { "PackageFamilyName": "{{SpotifyFamily}}" } } }""";
+        var harness = Build(productIds: new StoreProductIdLookup((_, _) => Task.FromResult<string?>(known ? json : null)));
+
+        var result = await harness.Orchestrator.UninstallAsync(new UninstallRequest(Store(SpotifyProductId)));
+
+        Assert.Equal(expected, result.IsSuccess);
+        Assert.Empty(harness.Remover.Calls);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AReportedFailureIsCheckedAgainstTheRegisteredPackages(bool gone)
+    {
+        List<InstalledAppxPackage> packages = [new(SpotifyFullName, "Spotify", "C:\\fake\\Spotify")];
+        var harness = Build(appxPackages: packages, remove: _ =>
+        {
+            if (gone)
+                packages.Clear();
+            return OperationResult.Fail(OperationErrorCode.ProcessNonZeroExit, "0x80073CF1");
+        });
+
+        var result = await harness.Orchestrator.UninstallAsync(new UninstallRequest(Store(SpotifyFamily)));
+
+        Assert.Equal(gone, result.IsSuccess);
     }
 
     [Fact]
