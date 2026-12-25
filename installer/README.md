@@ -29,7 +29,7 @@ Saída em `installer/artifacts/`: o instalador `.msi`, o arquivo `.sha256` e o `
 
 ## Gerar o instalador WiX Burn (interface Avalonia)
 
-O projeto `WinProvision.Bundle/` empacota o MSI e a interface Avalonia (`WinProvision.Setup.Ui/`) em um único executável `WinProvision.Store-<versão>-x64-Setup.exe`, sem exibir logs técnicos na tela e sem abrir o aplicativo ao concluir. As opções **Adicionar ao PATH do sistema** (`ADDTOPATH`) e **Criar ícone na Área de Trabalho** (`DesktopShortcutFeature`) vêm marcadas por padrão.
+O projeto `WinProvision.Bundle/` empacota o MSI e a interface Avalonia (`WinProvision.Setup.Ui/`) em um único executável `WinProvision.Store-<versão>-x64-Setup.exe`, sem exibir logs técnicos na tela e sem abrir o aplicativo ao concluir. Na instalação interativa, as opções **Adicionar ao PATH do sistema** (`ADDTOPATH`) e **Criar ícone na Área de Trabalho** (`DesktopShortcutFeature`) vêm marcadas por padrão.
 
 ```powershell
 pwsh -File installer/build-bundle.ps1 -Version 2.0.0
@@ -42,6 +42,20 @@ pwsh -File installer/build-bundle.ps1 -Version 2.0.0 -SkipMsiBuild
 ```
 
 Saída em `installer/artifacts/`: `WinProvision.Store-<versão>-x64-Setup.exe` e o arquivo `.sha256`.
+
+### Uso silencioso (`SetupComplete.cmd`, `FirstLogonCommands`, WinGet e scripts)
+
+- **MSI (recomendado para WinGet, GPO e `SetupComplete.cmd`)**:
+  ```powershell
+  msiexec /i WinProvision.Store-2.0.0-x64.msi /qn /norestart
+  ```
+  Propriedades suportadas: `INSTALLFOLDER="C:\..."`, `ADDTOPATH=0|1` (padrão `1`), `ADDLOCAL=Main,DesktopShortcutFeature`.
+- **Setup WiX Burn (`.exe`)**:
+  ```powershell
+  WinProvision.Store-2.0.0-x64-Setup.exe /quiet /norestart
+  ```
+  Argumentos opcionais: `InstallFolder="C:\..."`, `AddToPath=0|1` (padrão `1`), `DesktopShortcut=0|1` (padrão `0` em `/quiet` e `/passive`; `1` na instalação interativa).
+- Em atualizações e reparos, o MSI e o Burn preservam a pasta de instalação, a opção de `PATH` e o estado do atalho na Área de Trabalho, encerram o `WinProvision.Gui.exe` (inclusive na bandeja) de forma limpa e bloqueiam downgrades (`1638`).
 
 ## Smoke test automático
 

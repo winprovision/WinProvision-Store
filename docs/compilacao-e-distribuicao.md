@@ -124,7 +124,9 @@ Saídas geradas em `installer/artifacts/`:
 ### Comportamento do MSI
 
 - **Instalação por máquina** (`Scope="perMachine"`, cultura `pt-BR`, `UpgradeCode` fixo `{8E1B7C52-3A4F-4D9E-9B61-2F7A5C0D4E13}`) em `%ProgramFiles%\WinProvision Store`, contendo GUI, CLI, `Tools/`, `Assets/Icons/` e `Languages/`.
-- **CLI no `PATH` do sistema**: registrada via `<Environment>` com `Permanent="no"` e controlada pela propriedade `ADDTOPATH` (padrão `1` para manter o comportamento silencioso atual) — atualizações não duplicam a entrada e a desinstalação a remove automaticamente.
+- **CLI no `PATH` do sistema**: registrada via `<Environment>` com `Permanent="no"` e controlada pela propriedade `ADDTOPATH` (`Secure="yes"`, padrão `1`) — atualizações preservam a preferência salva, não duplicam a entrada e a desinstalação a remove automaticamente.
+- **Preservação em upgrades e fechamento limpo**: `MajorUpgrade` usa `MigrateFeatures="yes"` e `AllowSameVersionUpgrades="yes"` (cobrindo upgrades entre pré-releases com o mesmo `X.Y.Z`), preserva `INSTALLFOLDER` e `ADDTOPATH` via registro `HKLM\Software\WinProvision\Installer` e encerra `WinProvision.Gui.exe` (inclusive na bandeja) com `util:CloseApplication` (`CloseMessage` + `EndSessionMessage`) sem forçar reinício.
+- **Metadados ARP**: preenche `ARPURLINFOABOUT`, `ARPHELPLINK`, `ARPURLUPDATEINFO` e `ARPCOMMENTS` para auditoria do WinGet e Configurações do Windows.
 - **Atalho no Menu Iniciar**: criado sempre na feature principal (`WinProvision Store`).
 - **Atalho opcional na Área de Trabalho**: oferecido em feature separada (`DesktopShortcutFeature`, `Level="2"`), desligada por padrão para não recriar atalhos em atualizações silenciosas.
 - **Protocolo `winprovision://`**: registrado em `HKLM\Software\Classes\winprovision` apontando para `WinProvision.Gui.exe "%1"`.
@@ -139,7 +141,7 @@ Além do MSI, o repositório oferece um bundle WiX Burn em `installer/WinProvisi
 pwsh -File installer/build-bundle.ps1 -Version 2.0.0
 ```
 
-O script gera o MSI (ou reaproveita o existente com `-SkipMsiBuild`), publica a interface Avalonia (`win-x64`, self-contained) e produz `WinProvision.Store-<versão>-x64-Setup.exe` e o `.sha256` em `installer/artifacts/`. A interface usa o ícone do aplicativo, tema Fluent com Mica no Windows 11, não exibe logs técnicos na tela, não abre o aplicativo automaticamente ao concluir e oferece **Adicionar ao PATH do sistema** e **Criar ícone na Área de Trabalho** marcados por padrão (além dos modos de atualização, reparo e desinstalação).
+O script gera o MSI (ou reaproveita o existente com `-SkipMsiBuild`), publica a interface Avalonia (`win-x64`, self-contained) e produz `WinProvision.Store-<versão>-x64-Setup.exe` e o `.sha256` em `installer/artifacts/`. A interface usa o ícone do aplicativo, tema Fluent com Mica no Windows 11 (com fallback de renderização por software), exige Windows 10 1809+ x64, não exibe logs técnicos na tela, não abre o aplicativo automaticamente ao concluir e oferece **Adicionar ao PATH do sistema** e **Criar ícone na Área de Trabalho** marcados por padrão na instalação interativa. Em modo silencioso (`/quiet` / `/passive`), respeita `InstallFolder=...`, `AddToPath=0|1` e `DesktopShortcut=0|1`, detecta upgrades/downgrades vindos de Burn ou MSI avulso e preserva as preferências existentes.
 
 ### Testes em Windows Sandbox
 
