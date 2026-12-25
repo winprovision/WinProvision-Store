@@ -101,7 +101,7 @@ public sealed class OutputTests
         CliConsoleRenderer.Write(output, error, envelope);
 
         var text = output.ToString().ReplaceLineEndings("\n");
-        Assert.Equal("Git.Git  Git  2.45.0 → 2.46.0  winget\nResumo: 1 pacote · Exit code: 0\n", text);
+        Assert.Equal("Git.Git  Git  2.45.0 -> 2.46.0  winget\n1 pacote.\n", text);
         Assert.Equal(string.Empty, error.ToString());
     }
 

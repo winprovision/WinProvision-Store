@@ -37,8 +37,8 @@ public sealed class CliRunner(
             if (args.Contains("--json"))
                 return EmitUsageError(args, ex.Message);
 
-            stderr.WriteLine($"erro de sintaxe: {ex.Message}");
-            stderr.WriteLine("Use 'winprovision --help' para ver a sintaxe.");
+            context.Writer.Error(ex.Message);
+            context.Writer.ErrorDetail("O que fazer", "Use 'winprovision --help' para ver a sintaxe.");
             return ExitCodes.Usage;
         }
 
@@ -100,7 +100,7 @@ public sealed class CliRunner(
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            stderr.WriteLine("Operação cancelada.");
+            context.Writer.Warning("Operação cancelada.");
             return ExitCodes.Cancelled;
         }
     }

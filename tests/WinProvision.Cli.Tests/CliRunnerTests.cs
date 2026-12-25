@@ -98,7 +98,7 @@ public sealed class CliRunnerTests
         var code = await harness.Runner.RunAsync(["frobnicate"]);
 
         Assert.Equal(ExitCodes.Usage, code);
-        Assert.Contains("erro de sintaxe", harness.Error.ToString());
+        Assert.Contains("Erro:", harness.Error.ToString());
     }
 
     [Fact]
@@ -399,7 +399,7 @@ public sealed class CliRunnerTests
                 "  2 pacotes elegíveis · 0 bloqueados por política",
                 "[1/2] 7zip.7zip  24.08 → 24.09   [OK]",
                 "[2/2] Git.Git    2.47.0 → 2.47.1 [OK]",
-                "Resumo: 2 atualizados, 0 falhas · Exit code: 0",
+                "2 atualizados.",
             ],
             harness.Output.ToString().ReplaceLineEndings("\n").TrimEnd('\n').Split('\n'));
         Assert.Equal(string.Empty, harness.Error.ToString());
@@ -418,8 +418,10 @@ public sealed class CliRunnerTests
 
         Assert.Equal(ExitCodes.Failure, code);
         Assert.Contains("[1/1] Git.Git  1 → 2 [FALHA]", harness.Output.ToString());
-        Assert.Contains("Resumo: 0 atualizados, 1 falha · Exit code: 1", harness.Output.ToString());
+        Assert.Contains("1 falha.", harness.Output.ToString());
         Assert.Contains("instalador falhou", harness.Error.ToString());
+        Assert.DoesNotContain("Unknown", harness.Error.ToString());
+        Assert.DoesNotContain("Exit code", harness.Output.ToString());
     }
 
     [Theory]
@@ -462,7 +464,8 @@ public sealed class CliRunnerTests
         await harness.Runner.RunAsync([verb, "Git.Git"]);
 
         Assert.Contains("[1/1] Git.Git [OK]", harness.Output.ToString());
-        Assert.Contains($"Resumo: {counted}, 0 falhas · Exit code: 0", harness.Output.ToString());
+        Assert.Contains($"{counted}.", harness.Output.ToString());
+        Assert.DoesNotContain("Exit code", harness.Output.ToString());
     }
 
     private static Harness Build(params IPackageProvider[] providers) => Build(null, providers);

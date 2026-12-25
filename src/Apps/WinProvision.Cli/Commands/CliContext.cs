@@ -68,10 +68,12 @@ internal sealed class CliContext(
         var code = ExitCodes.From(result);
         if (result.IsSuccess)
         {
-            var message = result.Status == OperationStatus.NeedsReboot
-                ? $"{command} concluído: {subject}. Reinicialização necessária."
-                : $"{command} concluído: {subject}.";
-            return Emit(cli, command, code, StatusName(result.Status), message);
+            var jsonMessage = CliMessages.JsonOperationMessage(command, subject, result);
+            if (cli.Has("json"))
+                return Emit(cli, command, code, StatusName(result.Status), jsonMessage);
+
+            var humanMessage = CliMessages.HumanOperationMessage(command, subject, result);
+            return Emit(cli, command, code, StatusName(result.Status), humanMessage);
         }
 
         return Emit(cli, command, code, StatusName(result.Status), null, null, [FailureOf(subject, result)]);
@@ -91,7 +93,7 @@ internal sealed class CliContext(
         if (cli.Has("json"))
             Stdout.WriteLine(JsonSerializer.Serialize(envelope, CliJsonContext.Default.CliEnvelope));
         else
-            CliConsoleRenderer.Write(Stdout, Stderr, envelope);
+            CliConsoleRenderer.Write(Writer, envelope);
 
         return exitCode;
     }

@@ -41,14 +41,17 @@ public sealed class CliOperationReport(TextWriter output, IReadOnlyList<CliOpera
     public static string Count(int quantity, string singular, string plural) =>
         $"{quantity} {(quantity == 1 ? singular : plural)}";
 
-    public static string Versions(CliOperationTarget target)
+    public static string Versions(CliOperationTarget target) => Versions(target, CliSymbols.Unicode);
+
+    public static string Versions(CliOperationTarget target, CliSymbols symbols)
     {
         ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(symbols);
 
         if (string.IsNullOrEmpty(target.Available))
             return target.Version ?? string.Empty;
 
-        return string.IsNullOrEmpty(target.Version) ? target.Available : $"{target.Version} → {target.Available}";
+        return string.IsNullOrEmpty(target.Version) ? target.Available : $"{target.Version} {symbols.Arrow} {target.Available}";
     }
 
     private static string Tag(OperationResult result) => result.Status switch

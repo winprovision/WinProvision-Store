@@ -289,9 +289,7 @@ internal sealed class PackageCommands(CliContext context)
         }
 
         var failed = eligible.Count - succeeded + queryFailures;
-        context.Stdout.WriteLine(CliOperationReport.Summary(
-            $"{CliOperationReport.Count(succeeded, "atualizado", "atualizados")}, {CliOperationReport.Count(failed, "falha", "falhas")}",
-            code));
+        context.Writer.Summary(CliMessages.OperationSummary(succeeded, failed, "atualizado", "atualizados"));
         return code;
     }
 
@@ -337,16 +335,14 @@ internal sealed class PackageCommands(CliContext context)
     private int Finish(OperationResult result, string singular, string plural, int code)
     {
         var succeeded = result.IsSuccess ? 1 : 0;
-        context.Stdout.WriteLine(CliOperationReport.Summary(
-            $"{CliOperationReport.Count(succeeded, singular, plural)}, {CliOperationReport.Count(1 - succeeded, "falha", "falhas")}",
-            code));
+        context.Writer.Summary(CliMessages.OperationSummary(succeeded, 1 - succeeded, singular, plural));
         return code;
     }
 
     private void WriteFailures(IReadOnlyList<CliFailure> failures)
     {
         foreach (var failure in failures)
-            context.Stderr.WriteLine($"erro: {failure.Provider}: {failure.Message} ({failure.ErrorCode})");
+            CliMessages.WriteFailure(context.Writer, failure, isWarning: false);
     }
 
     public async Task<int> UninstallAsync(CliArguments cli, CancellationToken ct)
