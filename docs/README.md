@@ -11,7 +11,9 @@
 | [desenvolvimento/README.md](desenvolvimento/README.md) | Índice da documentação técnica e de desenvolvimento. |
 | [desenvolvimento/arquitetura.md](desenvolvimento/arquitetura.md) | Camadas da solução, projetos por domínio, regras de isolamento modular, contratos padrão, elevação centralizada e localização. |
 | [desenvolvimento/desempenho-e-recursos.md](desenvolvimento/desempenho-e-recursos.md) | Compilação NativeAOT, streaming de processos, caches limitados, locks determinísticos, eficiência em ociosidade e medição de footprint. |
-| [motores-e-tools.md](motores-e-tools.md) | Os 7 motores de pacotes (WinGet, Microsoft Store, Chocolatey, PowerShell 5.1/7, Installer Packages e Catálogo WinProvision), reparo, desinstalação inteligente, limpeza de sobras e pasta `Tools/`. |
+| [desenvolvimento/pacotes/motores-e-tools.md](desenvolvimento/pacotes/motores-e-tools.md) | Os 7 motores de pacotes (WinGet, Microsoft Store, Chocolatey, PowerShell 5.1/7, Installer Packages e Catálogo WinProvision), reparo, desinstalação inteligente, limpeza de sobras e pasta `Tools/`. |
+| [desenvolvimento/pacotes/installer-packages.md](desenvolvimento/pacotes/installer-packages.md) | Feeds locais, UNC e HTTPS (`.exe`/`.msi`), geração de `index.json`, manifesto lateral e política em 4 níveis. |
+| [desenvolvimento/pacotes/pacotes-offline.md](desenvolvimento/pacotes/pacotes-offline.md) | Estrutura interna do `.zip` offline, integridade SHA-256, dependências e execução por fases. |
 
 ### Interface e Linha de Comando
 
@@ -27,7 +29,12 @@
 | --- | --- |
 | [provisionamento-e-unattend.md](provisionamento-e-unattend.md) | Jornada unificada em 7 etapas, perfil declarativo v2, receitas por fase v1 (`SetupComplete` / `FirstLogon`), gerador `autounattend.xml`, ISO e mídia de instalação. |
 | [office.md](office.md) | Implantação do Microsoft Office via Office Deployment Tool (ODT), geração de `configuration.xml`, detecção Click-to-Run e remoção em duas camadas. |
-| [installer-packages-e-offline.md](installer-packages-e-offline.md) | Fontes próprias `.exe`/`.msi` (pasta local, UNC e HTTPS), política para instaladores não reconhecidos e pacotes offline autônomos em `.zip`. |
+| [uso/pacotes/descobrir-e-instalar.md](uso/pacotes/descobrir-e-instalar.md) | Busca, filtros, detalhes, opções por pacote, instalação e links `winprovision://`. |
+| [uso/pacotes/atualizacoes.md](uso/pacotes/atualizacoes.md) | Atualizar pacotes, ignorar, pular versão, pausar e idade mínima. |
+| [uso/pacotes/instalados-e-sobras.md](uso/pacotes/instalados-e-sobras.md) | Inventário, reinstalação, desinstalação, sobras e atalhos. |
+| [uso/pacotes/colecoes.md](uso/pacotes/colecoes.md) | Coleções `.ubundle` / JSON, scripts `.ps1` e relatório de segurança. |
+| [uso/pacotes/gerenciadores-e-fontes.md](uso/pacotes/gerenciadores-e-fontes.md) | Gerenciadores, integridade, fontes próprias e `pkg-index`. |
+| [uso/pacotes/pacotes-offline.md](uso/pacotes/pacotes-offline.md) | Exportar e instalar pacotes `.zip` sem internet. |
 | [plataforma-e-extensoes.md](plataforma-e-extensoes.md) | Configurações/DPAPI, logs sanitizados, notificações, agendador sem daemon, autoatualização, conta GitHub, backup/sincronização, LAN (LocalSend v2), Repositórios Git, Agent Skills, Windows Update e Drivers. |
 | [desenvolvimento/compilacao-e-distribuicao.md](desenvolvimento/compilacao-e-distribuicao.md) | Pré-requisitos, build, testes, auditoria do repositório, publicação NativeAOT, instalador MSI (WiX 5), Windows Sandbox e fluxos de release/WinGet. |
 

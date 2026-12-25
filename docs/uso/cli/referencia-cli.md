@@ -4,7 +4,7 @@ O **`winprovision.exe`** é a interface de linha de comando do **WinProvision St
 
 Ela permite pesquisar, instalar, atualizar e desinstalar pacotes em múltiplos provedores, gerenciar fontes, coleções e pacotes offline, configurar o aplicativo, agendar tarefas de manutenção, realizar backups locais e em Gists secretos do GitHub, distribuir instaladores na rede local via protocolo LocalSend v2, implantar o Microsoft Office (ODT), gerar arquivos `autounattend.xml` e aplicar perfis de provisionamento.
 
-> Para automação de instalação do Windows e perfis declarativos, consulte [provisionamento-e-unattend.md](../../provisionamento-e-unattend.md). Para implantação do Office, consulte [office.md](../../office.md). Para fontes próprias e pacotes sem internet, consulte [installer-packages-e-offline.md](../../installer-packages-e-offline.md). Para backup, agendador, LAN e extensões, consulte [plataforma-e-extensoes.md](../../plataforma-e-extensoes.md).
+> Para automação de instalação do Windows e perfis declarativos, consulte [provisionamento-e-unattend.md](../../provisionamento-e-unattend.md). Para implantação do Office, consulte [office.md](../../office.md). Para fontes próprias e pacotes sem internet, consulte [gerenciadores-e-fontes.md](../pacotes/gerenciadores-e-fontes.md) e [pacotes-offline.md](../pacotes/pacotes-offline.md). Para backup, agendador, LAN e extensões, consulte [plataforma-e-extensoes.md](../../plataforma-e-extensoes.md).
 
 ---
 
@@ -108,7 +108,7 @@ winprovision uninstall 7zip.7zip --source winget --leftovers list
 
 ## Fontes, coleções e pacotes offline
 
-Gerenciamento de repositórios de pacotes, indexação de fontes locais/HTTPS (`installer`), exportação/importação de coleções (`.ubundle` e JSON do `winget`) e empacotamento para ambientes sem internet. Consulte [installer-packages-e-offline.md](../../installer-packages-e-offline.md) para detalhes do formato de manifesto e validação de integridade.
+Gerenciamento de repositórios de pacotes, indexação de fontes locais/HTTPS (`installer`), exportação/importação de coleções (`.ubundle` e JSON do `winget`) e empacotamento para ambientes sem internet. Consulte [docs/desenvolvimento/pacotes/installer-packages.md](../../desenvolvimento/pacotes/installer-packages.md) e [docs/desenvolvimento/pacotes/pacotes-offline.md](../../desenvolvimento/pacotes/pacotes-offline.md) para detalhes do formato de manifesto e validação de integridade.
 
 ```text
 winprovision source list [--provider winget|choco|winps|pwsh|installer] [--json]

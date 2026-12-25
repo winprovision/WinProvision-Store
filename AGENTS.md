@@ -173,13 +173,13 @@ Mudou comportamento, comando, opção, estrutura ou dependência? A documentaç�
 | Índice | [docs/README.md](docs/README.md) |
 | Camadas e contratos | [docs/desenvolvimento/arquitetura.md](docs/desenvolvimento/arquitetura.md) |
 | CPU, RAM e disco | [docs/desenvolvimento/desempenho-e-recursos.md](docs/desenvolvimento/desempenho-e-recursos.md) |
-| Motores e `Tools/` | [docs/motores-e-tools.md](docs/motores-e-tools.md) |
+| Motores e `Tools/` | [docs/desenvolvimento/pacotes/motores-e-tools.md](docs/desenvolvimento/pacotes/motores-e-tools.md) |
 | CLI | [docs/uso/cli/referencia-cli.md](docs/uso/cli/referencia-cli.md) e o texto de ajuda em `CliHelp.cs` |
 | Interface | [docs/interface-grafica.md](docs/interface-grafica.md) |
 | Provisionamento e unattend | [docs/provisionamento-e-unattend.md](docs/provisionamento-e-unattend.md) |
 | Office | [docs/office.md](docs/office.md) |
 | Plataforma e extensões | [docs/plataforma-e-extensoes.md](docs/plataforma-e-extensoes.md) |
-| Installer Packages e offline | [docs/installer-packages-e-offline.md](docs/installer-packages-e-offline.md) |
+| Installer Packages e offline | [docs/uso/pacotes/gerenciadores-e-fontes.md](docs/uso/pacotes/gerenciadores-e-fontes.md), [docs/uso/pacotes/pacotes-offline.md](docs/uso/pacotes/pacotes-offline.md), [docs/desenvolvimento/pacotes/installer-packages.md](docs/desenvolvimento/pacotes/installer-packages.md) e [docs/desenvolvimento/pacotes/pacotes-offline.md](docs/desenvolvimento/pacotes/pacotes-offline.md) |
 | Build e release | [docs/desenvolvimento/compilacao-e-distribuicao.md](docs/desenvolvimento/compilacao-e-distribuicao.md) |
 
 Também: mudança visível ao usuário entra em [CHANGELOG.md](CHANGELOG.md); recurso ou requisito principal, em [README.md](README.md).

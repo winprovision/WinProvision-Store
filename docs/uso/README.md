@@ -2,6 +2,17 @@
 
 Documentação voltada a quem usa o **WinProvision Store** pela interface gráfica ou pela linha de comando (versão `2.0.0`, ainda não publicada).
 
+## Pacotes
+
+| Guia | Descrição |
+| --- | --- |
+| [pacotes/descobrir-e-instalar.md](pacotes/descobrir-e-instalar.md) | Buscar programas, ver detalhes, ajustar opções por pacote, instalar e baixar. |
+| [pacotes/atualizacoes.md](pacotes/atualizacoes.md) | Atualizar programas, ignorar, pular versão, pausar e configurar idade mínima. |
+| [pacotes/instalados-e-sobras.md](pacotes/instalados-e-sobras.md) | Ver programas instalados, reinstalar, desinstalar, limpar sobras e gerenciar atalhos. |
+| [pacotes/colecoes.md](pacotes/colecoes.md) | Montar, abrir e salvar coleções `.ubundle` ou JSON e gerar script `.ps1`. |
+| [pacotes/gerenciadores-e-fontes.md](pacotes/gerenciadores-e-fontes.md) | Gerenciar motores, integridade, fontes e instaladores próprios. |
+| [pacotes/pacotes-offline.md](pacotes/pacotes-offline.md) | Exportar e instalar programas sem internet usando arquivos `.zip`. |
+
 ## Linha de comando
 
 | Guia | Descrição |

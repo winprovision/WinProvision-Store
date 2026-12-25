@@ -39,7 +39,7 @@ O provedor **Microsoft Store** gerencia aplicativos da Store e pacotes MSIX/Appx
 
 ### 5. Installer Packages (`installer`)
 
-Provedor voltado a instaladores diretos (`.exe`, `.msi`, `.msix`) publicados em feeds locais, de rede ou HTTP/HTTPS, com suporte a recibos de instalação e verificação de pacotes instalados. Para o guia completo de configuração de feeds e criação de pacotes offline, consulte [Installer Packages e Offline](installer-packages-e-offline.md).
+Provedor voltado a instaladores diretos (`.exe`, `.msi`, `.msix`) publicados em feeds locais, de rede ou HTTP/HTTPS, com suporte a recibos de instalação e verificação de pacotes instalados. Para detalhes técnicos, consulte [Installer Packages](installer-packages.md) e [Pacotes Offline](pacotes-offline.md).
 
 ### 6. Catálogo WinProvision (`WinProvisionCatalog`)
 
@@ -85,7 +85,7 @@ Utilitários nativos e bibliotecas auxiliares de terceiros residem em `Tools/<fe
 | `aria2` | `aria2c.exe` | `1.37.0` | GPL-2.0-or-later | `out-of-process` | `win-x64` | Gerenciador de downloads multi-conexão resiliente. |
 | `gsudo` | `WinProvision Elevator.exe` | `2.6.1.2` | MIT | `out-of-process` | `win-x64` | Elevação UAC segura com cache de sessão controlada (baseado em `https://github.com/gerardog/gsudo`). |
 | `pinget` | `pinget.exe` | `0.15.0` | MIT | `out-of-process` | `win-x64`, `win-arm64` | Cliente WinGet portátil em Rust sem dependência de registro MSIX de usuário (usado em `NT AUTHORITY\SYSTEM` no `SetupComplete`). |
-| `winget-com` | `Microsoft.Management.Deployment.InProc.dll` | `1.29.380` | MIT | `pinvoke-mit` | `win-x64`, `win-arm64` | Motor COM em processo do WinGet carregado no contexto elevado. |
+| `winget-com` | `Microsoft.Management.Deployment.InProc.dll` e `WindowsPackageManager.dll` | `1.29.380` | MIT | `pinvoke-mit` | `win-x64`, `win-arm64` | Motor COM em processo do WinGet carregado no contexto elevado. |
 | `winget-interop` | `winrtact.dll` | `1.29.380` | MIT | `pinvoke-mit` | `win-x64`, `win-arm64` | Runtime assinado pela Microsoft para ativação COM manual do WinGet. |
 
 ### Verificação de Integridade, Empacotamento e Licenciamento
@@ -99,7 +99,8 @@ Utilitários nativos e bibliotecas auxiliares de terceiros residem em `Tools/<fe
 
 ## Referências
 
-- [Documentação de Tools/](../Tools/README.md)
-- [Avisos e Licenças de Terceiros](../THIRD-PARTY-NOTICES.md)
-- [Installer Packages e Offline](installer-packages-e-offline.md)
-- [Arquitetura](desenvolvimento/arquitetura.md)
+- [Documentação de Tools/](../../../Tools/README.md)
+- [Avisos e Licenças de Terceiros](../../../THIRD-PARTY-NOTICES.md)
+- [Installer Packages](installer-packages.md)
+- [Pacotes Offline](pacotes-offline.md)
+- [Arquitetura](../arquitetura.md)

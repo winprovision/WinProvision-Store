@@ -31,7 +31,9 @@ $forbidden = @(
     'docs/cli\.md',
     'docs/arquitetura\.md',
     'docs/desempenho-e-recursos\.md',
-    'docs/compilacao-e-distribuicao\.md'
+    'docs/compilacao-e-distribuicao\.md',
+    'docs/motores-e-tools\.md',
+    'docs/installer-packages-e-offline\.md'
 )
 $files = Get-ChildItem -LiteralPath $siteDir -Recurse -File -Include '*.html','*.css','*.js','*.xml','*.txt','*.webmanifest'
 foreach ($pat in $forbidden) {

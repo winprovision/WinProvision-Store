@@ -2,7 +2,7 @@
 
 O **`WinProvision.Gui.exe`** é a interface desktop do **WinProvision Store** (versão `2.0.0`), construída com **Avalonia 12.2.1** e tema **Fluent**, com suporte nativo ao efeito **Mica** no Windows 11, temas **claro**, **escuro** e **automático** (seguindo o sistema), e localização em **Português do Brasil (`pt-BR`)** e **Inglês (`en`)**.
 
-> Para o uso por linha de comando, consulte [uso/cli/referencia-cli.md](uso/cli/referencia-cli.md). Para provisionamento e geração de `autounattend.xml`, consulte [provisionamento-e-unattend.md](provisionamento-e-unattend.md). Para implantação do Office, consulte [office.md](office.md). Para fontes próprias e pacotes offline, consulte [installer-packages-e-offline.md](installer-packages-e-offline.md). Para backup, agendador, LAN e extensões, consulte [plataforma-e-extensoes.md](plataforma-e-extensoes.md).
+> Para o uso por linha de comando, consulte [uso/cli/referencia-cli.md](uso/cli/referencia-cli.md). Para provisionamento e geração de `autounattend.xml`, consulte [provisionamento-e-unattend.md](provisionamento-e-unattend.md). Para implantação do Office, consulte [office.md](office.md). Para fontes próprias e pacotes offline, consulte [uso/pacotes/gerenciadores-e-fontes.md](uso/pacotes/gerenciadores-e-fontes.md) e [uso/pacotes/pacotes-offline.md](uso/pacotes/pacotes-offline.md). Para backup, agendador, LAN e extensões, consulte [plataforma-e-extensoes.md](plataforma-e-extensoes.md).
 
 ---
 
@@ -31,50 +31,15 @@ A janela principal reúne os recursos de navegação, operação contínua e efi
 
 ## Páginas principais
 
-### Descobrir
+### Pacotes e gerenciadores
 
-Central de pesquisa e descoberta de aplicativos em todos os provedores configurados.
+As telas principais de gestão de programas estão documentadas individualmente em `docs/uso/pacotes/`:
 
-- **Busca paralela** em todos os motores habilitados (WinGet, Microsoft Store, Chocolatey, PowerShell 5.1, PowerShell 7, Installer Packages e Catálogo WinProvision).
-- **Árvore de fontes** na lateral interna para filtrar resultados por provedor ou fonte específica.
-- Abertura da janela de **detalhes**, **opções de instalação** personalizadas, **download do instalador**, visualização/cópia do **comando manual** e cópia do **link `winprovision://`**.
-
-### Atualizações
-
-Monitoramento e aplicação de novas versões dos pacotes instalados.
-
-- **Contador dinâmico** na barra lateral indicando o total de atualizações disponíveis.
-- Exibição de **data de lançamento** e **filtro de idade mínima** (configurável entre dias predefinidos ou valor personalizado de `0` a `365` dias).
-- Opções para **ignorar ou pausar versões** e pacotes específicos.
-- **Aviso de mudança de host do instalador** (WinGet): compara o endereço de origem da versão instalada com o da nova versão e evita a instalação automática quando há divergência.
-- Suporte a **instalação automática** (todos ou somente pacotes marcados nas opções de instalação).
-
-### Instalados
-
-Inventário consolidado de todos os aplicativos gerenciados e ferramentas de manutenção local.
-
-- Listagem unificada por provedor com busca instantânea, **reinstalação** e **desinstalação**.
-- **Limpeza seletiva de sobras** após desinstalação (pastas, atalhos e entradas residuais detectadas).
-- Gestão dedicada de **atalhos da Área de Trabalho** e **pastas do Menu Iniciar**.
-- **Exportação da lista em CSV** para auditoria ou documentação.
-
-### Coleções
-
-Criação, edição e compartilhamento de listas de pacotes e kits offline.
-
-- Abertura e gravação nos formatos **`.ubundle`** e **JSON do `winget`**.
-- **Carregamento dos pacotes instalados** diretamente na coleção atual.
-- **Relatório de segurança** antes da execução de coleções importadas (sinalizando argumentos personalizados ou comandos pré/pós-instalação).
-- **Geração de script de instalação** a partir da coleção.
-- **Exportação e instalação de pacote offline `.zip`** com verificação de integridade SHA-256 (veja [installer-packages-e-offline.md](installer-packages-e-offline.md)).
-
-### Gerenciadores
-
-Painel central de administração dos motores de pacotes.
-
-- Indicadores de **saúde e disponibilidade** de cada provedor, **diagnóstico** detalhado e ação de **reparo / bootstrap**.
-- Gerenciamento de **fontes** (listar, adicionar, remover e restaurar).
-- Configuração de **executáveis personalizados** (sujeita à liberação em **Configurações → Administrador**) e **opções por provedor**, incluindo configurações específicas do **WinGet**.
+- [Descobrir e instalar pacotes](uso/pacotes/descobrir-e-instalar.md)
+- [Atualizações de software](uso/pacotes/atualizacoes.md)
+- [Pacotes instalados e sobras](uso/pacotes/instalados-e-sobras.md)
+- [Coleção de pacotes](uso/pacotes/colecoes.md) e [Pacotes offline](uso/pacotes/pacotes-offline.md)
+- [Gerenciadores de pacotes e fontes próprias](uso/pacotes/gerenciadores-e-fontes.md)
 
 ### Conta
 

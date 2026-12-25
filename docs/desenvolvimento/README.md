@@ -12,4 +12,12 @@ Para regras de contribuição e validação antes de abrir pull request, consult
 | [desempenho-e-recursos.md](desempenho-e-recursos.md) | Compilação NativeAOT, streaming de processos, caches limitados, locks determinísticos, eficiência em ociosidade e medição de footprint. |
 | [compilacao-e-distribuicao.md](compilacao-e-distribuicao.md) | Pré-requisitos, build, testes, auditoria do repositório, publicação NativeAOT, MSI/Burn (WiX 5), Windows Sandbox e fluxos de release/WinGet. |
 
+## Pacotes
+
+| Documento | Conteúdo |
+| --- | --- |
+| [pacotes/motores-e-tools.md](pacotes/motores-e-tools.md) | Internals dos 7 motores, desinstalação ARP, limpeza de sobras e pasta `Tools/`. |
+| [pacotes/installer-packages.md](pacotes/installer-packages.md) | Feeds locais/UNC/HTTPS, `FeedIndexWriter`, manifesto lateral `.json` e política em 4 níveis. |
+| [pacotes/pacotes-offline.md](pacotes/pacotes-offline.md) | Estrutura interna do `.zip` offline, validação SHA-256, dependências e fases. |
+
 Para o índice geral da documentação (incluindo guias de uso), volte para [docs/README.md](../README.md).
