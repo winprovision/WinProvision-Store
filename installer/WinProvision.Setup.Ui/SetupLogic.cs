@@ -69,6 +69,13 @@ internal static class SetupLogic
         bool? requested, bool isExistingInstall, bool? detectedFeature, bool shortcutExists, bool newInstallDefault) =>
         requested ?? (isExistingInstall ? detectedFeature ?? shortcutExists : newInstallDefault);
 
+    /// <summary>A feature principal entra sempre; o atalho, só se pedido.</summary>
+    public static bool IncludesFeature(bool isDesktopShortcut, bool wantsDesktopShortcut) =>
+        !isDesktopShortcut || wantsDesktopShortcut;
+
+    public static string[] UninstallArguments(string productCode, bool silent) =>
+        ["/x", productCode, silent ? "/qn" : "/passive", "/norestart"];
+
     /// <summary>Combina cache (20%) e execução (80%), parando em 99 até o Burn confirmar o fim.</summary>
     public static int CombineProgress(int cachePercent, int executePercent) =>
         Math.Clamp((int)Math.Round((cachePercent * 0.2) + (executePercent * 0.8)), 0, 99);

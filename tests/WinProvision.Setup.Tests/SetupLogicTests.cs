@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using WinProvision.Setup.Ui;
 using Xunit;
 
@@ -65,6 +66,35 @@ public sealed class SetupLogicTests
     [InlineData(1638, false, 1638)]
     public void FecharSemOperacaoRetornaCancelamento(int exitCode, bool started, int expected) =>
         Assert.Equal(expected, SetupLogic.ResolveExitCode(exitCode, started));
+
+    [Theory]
+    [InlineData(false, false, true)]   // principal sem atalho
+    [InlineData(false, true, true)]    // principal com atalho: nunca só o atalho
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    public void FeaturePrincipalSempreAcompanhaAInstalacao(bool shortcutFeature, bool wanted, bool expected) =>
+        Assert.Equal(expected, SetupLogic.IncludesFeature(shortcutFeature, wanted));
+
+    [Theory]
+    [InlineData(true, "/qn")]
+    [InlineData(false, "/passive")]
+    public void DesinstalacaoChamaOWindowsInstaller(bool silent, string ui) =>
+        Assert.Equal(["/x", "{ABC}", ui, "/norestart"], SetupLogic.UninstallArguments("{ABC}", silent));
+
+    [Fact]
+    public void UpgradeCodeDoSetupEOMesmoDoMsi()
+    {
+        var folder = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(folder, "WinProvision.Next.slnx")))
+        {
+            folder = Path.GetDirectoryName(folder)!;
+        }
+
+        string Read(params string[] path) => File.ReadAllText(Path.Combine([folder, "installer", .. path]));
+        var code = Regex.Match(Read("WinProvision.Installer", "Package.wxs"), "UpgradeCode=\"([^\"]+)\"").Groups[1].Value;
+
+        Assert.Contains($"\"{{{code}}}\"", Read("WinProvision.Setup.Ui", "WinProvisionBootstrapperApplication.cs"), StringComparison.Ordinal);
+    }
 
     [Theory]
     [InlineData(0, 0, 0)]

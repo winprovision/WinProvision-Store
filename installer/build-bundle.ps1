@@ -81,6 +81,12 @@ if (-not (Test-Path $bundlePath)) { throw "O bundle não foi encontrado em $bund
 $hash = (Get-FileHash $bundlePath -Algorithm SHA256).Hash.ToLowerInvariant()
 Set-Content "$bundlePath.sha256" "$hash  $(Split-Path -Leaf $bundlePath)" -Encoding ascii
 
+# Teste do Setup.exe no Windows Sandbox, com o caminho real desta máquina.
+(Get-Content (Join-Path $PSScriptRoot 'sandbox\WinProvision.SetupTest.wsb') -Raw).
+    Replace('C:\CaminhoDoRepo\installer', [System.Security.SecurityElement]::Escape($PSScriptRoot)) |
+    Set-Content (Join-Path $artifacts 'WinProvision.SetupTest.wsb') -Encoding utf8
+New-Item -ItemType Directory -Force (Join-Path $artifacts 'wsb-results') | Out-Null
+
 Write-Host "Setup (Burn):    $bundlePath"
 Write-Host "SHA-256:         $hash"
 Write-Host "Tamanho:         $([Math]::Round((Get-Item $bundlePath).Length / 1MB, 1)) MB"

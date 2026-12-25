@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -14,6 +15,8 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
     private const string DesktopShortcutFeatureId = "DesktopShortcutFeature";
     private const string InstallerRegistryKey = @"Software\WinProvision\Installer";
     private const int ErrorProductVersion = 1638;
+    private const int ErrorSuccessRebootRequired = 3010;
+    private const string MsiUpgradeCode = "{8E1B7C52-3A4F-4D9E-9B61-2F7A5C0D4E13}";
 
     private readonly ManualResetEventSlim _quitEvent = new(false);
     private readonly SetupText _text = SetupText.For(CultureInfo.CurrentUICulture);
@@ -269,6 +272,12 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
             };
 
             _activeOperation = silentOperation;
+            if (silentOperation == SetupOperation.Uninstall)
+            {
+                _ = Task.Run(() => QuitEngine(UninstallProducts(silent: true)));
+                return;
+            }
+
             ResolveEffectiveSettings(isFullUi: false, isUpgradeOrRepair: _isRelatedUpgrade || isAlreadyInstalled);
             ApplyVariablesAndPlan(requestedAction);
             return;
@@ -337,17 +346,10 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
 
     protected override void OnPlanPackageBegin(PlanPackageBeginEventArgs args)
     {
-        // Sem isto o Burn não remove um pacote Permanent.
-        if (args.PackageId == MainMsiPackageId)
+        // Por padrão o Burn não repara um pacote Permanent: o pedido precisa ser explícito.
+        if (args.PackageId == MainMsiPackageId && _activeOperation == SetupOperation.Repair)
         {
-            if (_activeOperation == SetupOperation.Uninstall)
-            {
-                args.State = RequestState.Absent;
-            }
-            else if (_activeOperation == SetupOperation.Repair)
-            {
-                args.State = RequestState.Repair;
-            }
+            args.State = RequestState.Repair;
         }
 
         base.OnPlanPackageBegin(args);
@@ -355,11 +357,13 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
 
     protected override void OnPlanMsiFeature(PlanMsiFeatureEventArgs args)
     {
-        if (args.PackageId == MainMsiPackageId && args.FeatureId == DesktopShortcutFeatureId)
+        // Pedir uma feature faz o Burn passar ADDLOCAL só com o que foi pedido: a principal precisa estar na lista,
+        // senão o MSI instala apenas o atalho.
+        if (args.PackageId == MainMsiPackageId)
         {
-            args.State = _activeOperation == SetupOperation.Uninstall
-                ? FeatureState.Absent
-                : _effectiveDesktopShortcut ? FeatureState.Local : FeatureState.Absent;
+            args.State = SetupLogic.IncludesFeature(args.FeatureId == DesktopShortcutFeatureId, _effectiveDesktopShortcut)
+                ? FeatureState.Local
+                : FeatureState.Absent;
         }
 
         base.OnPlanMsiFeature(args);
@@ -382,7 +386,25 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
             return;
         }
 
-        _engine?.Apply(_hwnd);
+        // O Burn recusa Apply sem janela (E_INVALIDARG), inclusive em /quiet; sem este cuidado o processo nunca termina.
+        try
+        {
+            _engine?.Apply(_hwnd == IntPtr.Zero ? GetDesktopWindow() : _hwnd);
+        }
+        catch (Exception ex)
+        {
+            _engine?.Log(LogLevel.Error, $"Falha ao iniciar a aplicação do plano: {ex.Message}");
+            ExitCode = ex.HResult;
+            if (_hasInteractiveUi)
+            {
+                Dispatcher.UIThread.Post(() => Fail(_text.PlanFailed));
+            }
+            else
+            {
+                QuitEngine(ExitCode);
+            }
+        }
+
         base.OnPlanComplete(args);
     }
 
@@ -475,16 +497,70 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
 
         _viewModel?.ShowApplying(operation);
 
+        if (operation == SetupOperation.Uninstall)
+        {
+            StartUninstall();
+            return;
+        }
+
         var action = operation switch
         {
             SetupOperation.Repair => LaunchAction.Repair,
-            SetupOperation.Uninstall => LaunchAction.Uninstall,
             _ => LaunchAction.Install
         };
 
         var isRepairOrUpgrade = operation is SetupOperation.Repair or SetupOperation.Upgrade;
         ResolveEffectiveSettings(isFullUi: _command?.Display == Display.Full, isUpgradeOrRepair: isRepairOrUpgrade);
         ApplyVariablesAndPlan(action);
+    }
+
+    // O msiexec mostra o próprio progresso e não aceita cancelamento por aqui.
+    private void StartUninstall()
+    {
+        _viewModel!.CanCancel = false;
+        var silent = _command?.Display is not (Display.Full or Display.Passive);
+        _ = Task.Run(() =>
+        {
+            var exitCode = UninstallProducts(silent);
+            Dispatcher.UIThread.Post(() =>
+            {
+                ExitCode = exitCode;
+                _viewModel.CanCancel = true;
+                if (exitCode is 0 or ErrorSuccessRebootRequired)
+                {
+                    _viewModel.ShowComplete(SetupOperation.Uninstall, exitCode == ErrorSuccessRebootRequired);
+                    if (_command?.Display == Display.Passive)
+                    {
+                        CloseWindow();
+                    }
+                }
+                else
+                {
+                    Fail(_text.OperationFailed);
+                }
+            });
+        });
+    }
+
+    private int UninstallProducts(bool silent)
+    {
+        try
+        {
+            var result = 0;
+            foreach (var product in MsiProducts.Installed(MsiUpgradeCode))
+            {
+                var exitCode = MsiProducts.Uninstall(product, silent);
+                _engine?.Log(LogLevel.Standard, $"msiexec /x {product}: {exitCode}");
+                result = exitCode == 0 ? result : exitCode;
+            }
+
+            return result;
+        }
+        catch (Exception ex)
+        {
+            _engine?.Log(LogLevel.Error, $"Falha ao desinstalar: {ex.Message}");
+            return ex.HResult;
+        }
     }
 
     private void ResolveEffectiveSettings(bool isFullUi, bool isUpgradeOrRepair)
@@ -510,12 +586,13 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
         _effectiveDesktopShortcut = ResolveDesktopShortcut(isUpgradeOrRepair, newInstallDefault: false);
     }
 
-    // Numa atualização o ProductCode muda e o Burn não detecta as features antigas: vale o atalho que já existe.
+    // Numa atualização o ProductCode muda e o Burn informa as features do pacote novo como ausentes:
+    // a detecção só vale para o mesmo pacote; senão, vale o atalho que já existe.
     private bool ResolveDesktopShortcut(bool isExistingInstall, bool newInstallDefault) =>
         SetupLogic.ResolveDesktopShortcut(
             _overrides.DesktopShortcut,
             isExistingInstall,
-            _detectedDesktopShortcut,
+            _isPackagePresent ? _detectedDesktopShortcut : null,
             File.Exists(Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory),
                 "WinProvision Store.lnk")),
@@ -528,12 +605,9 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
             return;
         }
 
-        if (action != LaunchAction.Uninstall)
-        {
-            _engine.SetVariableString("InstallFolder", _effectiveInstallFolder, false);
-            _engine.SetVariableString("AddToPath", _effectiveAddToPath ? "1" : "0", false);
-            _engine.SetVariableString("CreateDesktopShortcut", _effectiveDesktopShortcut ? "1" : "0", false);
-        }
+        _engine.SetVariableString("InstallFolder", _effectiveInstallFolder, false);
+        _engine.SetVariableString("AddToPath", _effectiveAddToPath ? "1" : "0", false);
+        _engine.SetVariableString("CreateDesktopShortcut", _effectiveDesktopShortcut ? "1" : "0", false);
 
         _engine.Plan(action);
     }
@@ -652,6 +726,9 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
             _quitEvent.Set();
         }
     }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetDesktopWindow();
 
     private void CancelOperation() => _canceled = true;
 
