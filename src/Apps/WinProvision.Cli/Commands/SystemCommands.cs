@@ -283,9 +283,9 @@ internal sealed class SystemCommands(CliContext context)
         using var log = await OpenPhaseLog(phase);
         log?.Log(LogLevel.Info, "apply", $"Início da fase {phase} com o perfil {fullPath}.");
 
-        var consoleProgress = context.ProgressFor(cli);
-        IProgress<OperationProgress>? progress = log is null
-            ? consoleProgress
+        using var consoleProgress = context.ProgressFor(cli);
+        var progress = log is null
+            ? (IProgress<OperationProgress>?)consoleProgress
             : new PhaseLogProgress(log, consoleProgress);
 
         using var _ = CliComposition.EnterApplyPhase(phase);

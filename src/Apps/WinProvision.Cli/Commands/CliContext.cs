@@ -98,8 +98,8 @@ internal sealed class CliContext(
         return exitCode;
     }
 
-    public ConsoleProgress? ProgressFor(CliArguments cli) =>
-        cli.Has("json") ? null : new ConsoleProgress(Stderr);
+    public CliProgressRenderer? ProgressFor(CliArguments cli, string? label = null) =>
+        cli.Has("json") ? null : new CliProgressRenderer(Writer, label);
 
     public static CliItem PackageItem(PackageIdentity identity, string name, string version, string? available) =>
         new("package", identity.ProviderId, identity.PackageId, name, version, available, null, null);
@@ -133,14 +133,4 @@ internal sealed class CliContext(
         OperationStatus.Failed => "failed",
         _ => "unknown",
     };
-
-    /// <summary>Progresso em linhas curtas no Stderr. Não acumula nada na memória.</summary>
-    public sealed class ConsoleProgress(TextWriter writer) : IProgress<OperationProgress>
-    {
-        public void Report(OperationProgress value)
-        {
-            if (value.Message is { Length: > 0 } message)
-                writer.WriteLine($"[{value.Stage}] {message}");
-        }
-    }
 }

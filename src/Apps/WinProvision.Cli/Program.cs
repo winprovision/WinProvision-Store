@@ -16,7 +16,7 @@ if (args.Length > 0 && args[0] == ElevatedComProtocol.Command)
     return await CliComposition.RunWinGetComWorkerAsync(AppContext.BaseDirectory, args[1..], Console.Out);
 
 using var cancellation = new CancellationTokenSource();
-var interrupts = new CancelKeyHandler(cancellation, Console.Error, Environment.Exit);
+var interrupts = new CancelKeyHandler(cancellation, Console.Error, Environment.Exit, CliProgressRenderer.RestoreActiveCursor);
 Console.CancelKeyPress += (_, eventArgs) =>
 {
     eventArgs.Cancel = true;

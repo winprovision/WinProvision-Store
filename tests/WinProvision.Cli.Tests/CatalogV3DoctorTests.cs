@@ -220,8 +220,9 @@ public sealed class CatalogV3DoctorTests : IDisposable
         var code = await harness.Runner.RunAsync(["apply", profilePath, "--phase", "setup-complete"]);
 
         Assert.Equal(ExitCodes.Success, code);
-        Assert.Contains("[catalog.route]", harness.Error.ToString());
-        Assert.Contains("[catalog-v3] Example.App", harness.Error.ToString());
+        Assert.Contains("Instalando", harness.Error.ToString());
+        Assert.Contains("Verificando", harness.Error.ToString());
+        Assert.DoesNotContain("[catalog.route]", harness.Error.ToString());
 
         var logFile = Path.Combine(logDir, "setup-complete.log");
         Assert.True(File.Exists(logFile));
