@@ -8,9 +8,9 @@ namespace WinProvision.Gui.Shared.Dialogs;
 
 public static class LeftoversDialog
 {
-    /// <summary>Itens marcados para remover; vazio quando o usuário fecha ou mantém tudo.</summary>
-    public static async Task<IReadOnlyList<Leftover>> ShowAsync(Control anchor, string packageName, IReadOnlyList<Leftover> items) =>
-        await ModalDialog.ShowAsync<IReadOnlyList<Leftover>>(anchor, Localizer.T("Leftovers"), close =>
+    /// <summary>Itens marcados para remover; vazio quando o usuário mantém tudo e nulo quando fecha sem decidir.</summary>
+    public static Task<IReadOnlyList<Leftover>?> ShowAsync(Control anchor, string packageName, IReadOnlyList<Leftover> items) =>
+        ModalDialog.ShowAsync<IReadOnlyList<Leftover>>(anchor, Localizer.T("Leftovers"), close =>
         {
             var boxes = items.Select(item => new CheckBox
             {
@@ -27,11 +27,17 @@ public static class LeftoversDialog
                 TextWrapping = TextWrapping.Wrap,
             });
             body.Children.AddRange(boxes);
+            body.Children.Add(new TextBlock
+            {
+                Text = Localizer.T("Close this window to decide the next time the app opens."),
+                TextWrapping = TextWrapping.Wrap,
+                Opacity = 0.7,
+            });
 
             var keep = ModalDialog.Button(Localizer.T("Keep everything"), () => close([]));
             ModalDialog.FocusWhenShown(keep);
             var remove = ModalDialog.Button(Localizer.T("Remove selected"),
                 () => close(boxes.Where(box => box.IsChecked == true).Select(box => (Leftover)box.Tag!).ToList()), accent: true);
             return ModalDialog.Options(body, keep, remove);
-        }) ?? [];
+        });
 }

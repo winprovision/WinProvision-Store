@@ -1,5 +1,8 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
+using WinProvision.Core.Diagnostics;
+using WinProvision.Core.Elevation;
 
 namespace WinProvision.Core.Process;
 
@@ -11,10 +14,14 @@ public sealed class ProcessRunner : IProcessRunner
     /// <summary>Teto por fluxo (docs/desenvolvimento/desempenho-e-recursos.md): o streaming entrega tudo; o resultado guarda só o final da saída.</summary>
     internal const int MaxBufferedChars = 4 * 1024 * 1024;
 
+    /// <summary>Espera pelo fim e pela saída de um processo já encerrado por tempo esgotado.</summary>
+    private static readonly TimeSpan KillGrace = TimeSpan.FromSeconds(5);
+
     public async Task<ProcessRunResult> RunAsync(ProcessRunOptions options, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentException.ThrowIfNullOrWhiteSpace(options.FileName);
+        cancellationToken.ThrowIfCancellationRequested();
 
         using var process = new System.Diagnostics.Process();
         process.StartInfo = new ProcessStartInfo
@@ -103,29 +110,45 @@ public sealed class ProcessRunner : IProcessRunner
         }
         catch (OperationCanceledException)
         {
-            TryKillTree(process);
+            var killed = TryKillTree(process);
+            var elevated = ElevatorCommandLine.IsElevator(options.FileName) && options.Arguments is not ["cache", ..];
+            if (!killed || elevated)
+                throw new ProcessStillRunningException(elevated ? options.Arguments[0] : options.FileName, cancellationToken);
             throw;
         }
 
-        await Task.WhenAll(stdoutClosed.Task, stderrClosed.Task).ConfigureAwait(false);
+        var closed = Task.WhenAll(process.WaitForExitAsync(CancellationToken.None), stdoutClosed.Task, stderrClosed.Task);
+        if (timedOut)
+            // Um processo que não pôde ser encerrado mantém a saída aberta: sem limite, a espera não terminaria.
+            await Task.WhenAny(closed, Task.Delay(KillGrace, CancellationToken.None)).ConfigureAwait(false);
+        else
+            await closed.ConfigureAwait(false);
 
         return new ProcessRunResult(
-            process.ExitCode,
+            process.HasExited ? process.ExitCode : -1,
             stdout.ToString(),
             stderr.ToString(),
             timedOut);
     }
 
-    private static void TryKillTree(System.Diagnostics.Process process)
+    /// <summary>Falso quando o Windows recusou encerrar o processo ou algum filho dele.</summary>
+    private static bool TryKillTree(System.Diagnostics.Process process)
     {
         try
         {
             if (!process.HasExited)
                 process.Kill(entireProcessTree: true);
+            return true;
         }
-        catch
+        catch (InvalidOperationException)
         {
-            // Best-effort cleanup when terminating timed-out or cancelled child processes.
+            // Terminou entre a verificação e o encerramento.
+            return true;
+        }
+        catch (Exception ex) when (ex is Win32Exception or AggregateException)
+        {
+            AppLog.Warn($"Não foi possível encerrar '{process.StartInfo.FileName}': {ex.Message}");
+            return false;
         }
     }
 }

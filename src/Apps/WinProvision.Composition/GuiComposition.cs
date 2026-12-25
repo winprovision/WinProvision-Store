@@ -423,7 +423,8 @@ public static class GuiComposition
             new GitHubProfileClient(backupHttp, gitHubAuth),
             cloudSync,
             profilesDirectory,
-            Leftovers: new LeftoverService(processRunner, elevation, Path.Combine(userData, "Backup", "Leftovers")),
+            Leftovers: new LeftoverService(processRunner, elevation, Path.Combine(userData, "Backup", "Leftovers"),
+                new PendingLeftoverStore(Path.Combine(userData, "pending-leftovers.json"))),
             ManagerHealth: managerHealth);
     }
 

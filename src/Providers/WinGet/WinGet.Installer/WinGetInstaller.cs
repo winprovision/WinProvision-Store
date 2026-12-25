@@ -151,7 +151,8 @@ public sealed class WinGetInstaller
         string arpId,
         UninstallRequest request,
         IProgress<OperationProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string message = "WinGet não conseguiu remover o pacote; executando o desinstalador registrado no Windows...")
     {
         ArgumentNullException.ThrowIfNull(request);
         var info = _readArpUninstall(arpId);
@@ -159,7 +160,7 @@ public sealed class WinGetInstaller
         if (plan is null)
             return null;
 
-        progress?.Report(new OperationProgress(Stage, Message: "WinGet não conseguiu remover o pacote; executando o desinstalador registrado no Windows..."));
+        progress?.Report(new OperationProgress(Stage, Message: message));
         return await _localUninstaller
             .UninstallAsync(plan, arpId, request.RunElevated, progress, cancellationToken)
             .ConfigureAwait(false);
@@ -471,7 +472,8 @@ public sealed class WinGetInstaller
             // instalado" repete sem o filtro de fonte/escopo (o item pode vir do registro, com outra fonte).
             if (action is WinGetInstallAction.Uninstall)
             {
-                if (IsPermissionFailure(exitCode) && !wrapped && _elevation is not null)
+                // Quem já recusou administrador não volta a ser elevado: os dois códigos se alternariam sem fim.
+                if (IsPermissionFailure(exitCode) && !wrapped && !elevationRefused && _elevation is not null)
                 {
                     var elevatedRetry = await _elevation.PrepareAsync(executable, arguments, cancellationToken).ConfigureAwait(false);
                     if (elevatedRetry.Value is not null && elevatedRetry.Value.FileName != executable)

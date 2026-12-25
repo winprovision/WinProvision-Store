@@ -107,11 +107,15 @@ public abstract class PowerShellModuleOrchestrator : PackageProviderBase, IPacka
             request.CustomArguments, OptionArguments(PowerShellModuleAction.Upgrade, request), progress, cancellationToken);
     }
 
-    public Task<OperationResult> UninstallAsync(UninstallRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
+    public async Task<OperationResult> UninstallAsync(UninstallRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return ChangeAsync(PowerShellModuleAction.Uninstall, request.Identity, request.Scope, request.RunElevated,
-            null, request.ExtraArguments, progress, cancellationToken, request.Version);
+        var wasInstalled = InstalledSnapshot.TryGet(out var before) && before is not null && IsAlreadySatisfied(before, request.Identity);
+        var result = await ChangeAsync(PowerShellModuleAction.Uninstall, request.Identity, request.Scope, request.RunElevated,
+            null, request.ExtraArguments, progress, cancellationToken, request.Version).ConfigureAwait(false);
+        return await ReconcileUninstallAsync(request, result, wasInstalled, GetInstalledAsync,
+            async token => (await _catalog.ListVersionsAsync(request.Identity.PackageId, token).ConfigureAwait(false)).Value is { Count: > 0 },
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Updating or removing targets the scope the module was found in, so machine modules get elevation.</summary>

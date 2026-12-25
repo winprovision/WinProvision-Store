@@ -357,6 +357,11 @@ internal sealed class PackageCommands(CliContext context)
         var mode = cli.Value("leftovers");
         var snapshot = mode is null ? null : await CaptureLeftoversAsync(cli, id, providerId, ct);
         var json = cli.Has("json");
+        // Só "remove" pediu limpeza: a foto fica gravada para continuar se este comando for interrompido.
+        var key = PendingLeftoverStore.KeyOf(providerId, id);
+        var pending = mode == "remove" && snapshot is not null
+            ? services.Leftovers!.Pending.Save(key, snapshot, uninstalled: false)
+            : null;
         OperationResult result;
         if (json)
         {
@@ -378,17 +383,32 @@ internal sealed class PackageCommands(CliContext context)
 
         var items = new List<CliItem>();
         var message = $"uninstall concluído: {id} ({providerId}).";
+        var code = ExitCodes.From(result);
         if (snapshot is null)
         {
             message += " Não foi possível identificar as sobras deste pacote.";
         }
+        else if (result.Status == OperationStatus.NeedsReboot)
+        {
+            // Antes do reinício o Windows ainda vai apagar arquivos: a lista estaria errada.
+            message += " As sobras só podem ser verificadas depois de reiniciar o Windows.";
+            if (pending is not null)
+            {
+                services.Leftovers!.Pending.Save(key, snapshot, uninstalled: true, afterReboot: true);
+                message += " O aplicativo oferece a limpeza quando for aberto.";
+            }
+        }
         else
         {
+            if (pending is not null)
+                pending = services.Leftovers!.Pending.Save(key, snapshot, uninstalled: true);
             var leftovers = await services.Leftovers!.ScanAsync(snapshot, ct);
             // "remove" só apaga o que é provadamente do pacote; sugestões nunca saem pela CLI.
             var removals = mode == "remove"
                 ? await services.Leftovers.RemoveAsync(snapshot, leftovers.Where(item => item.Certain).ToList(), ct)
                 : [];
+            if (pending is not null)
+                services.Leftovers.Pending.Settle(pending, removals);
             foreach (var item in leftovers)
             {
                 var removal = removals.FirstOrDefault(done => done.Item == item);
@@ -398,9 +418,13 @@ internal sealed class PackageCommands(CliContext context)
             }
 
             message += leftovers.Count == 0 ? " Nenhuma sobra encontrada." : $" Sobras: {leftovers.Count}.";
+            if (removals.Count(removal => !removal.Removed) is > 0 and var failed)
+            {
+                message += $" Não removidas: {failed}.";
+                code = ExitCodes.Combine(code, ExitCodes.Failure);
+            }
         }
 
-        var code = ExitCodes.From(result);
         context.Emit(cli, "uninstall", code, StatusFor(code), message, items);
         return json ? code : Finish(result, "desinstalado", "desinstalados", code);
     }

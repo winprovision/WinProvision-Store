@@ -64,6 +64,23 @@ public sealed class LeftoverScanner(ILeftoverSystem system)
         return remaining;
     }
 
+    /// <summary>
+    /// Uma foto guardada só vale se o programa não está mais registrado: ele pode ter sido reinstalado, ou a desinstalação
+    /// nem ter terminado. Sem pasta de instalação conhecida, só o término confirmado serve de prova.
+    /// </summary>
+    internal bool CanResume(PendingLeftover entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        if (system.FindInstallLocation(entry.Snapshot.Name, null) is not null)
+            return false;
+
+        // O nome não basta: o registrado pode trazer a versão ("LocalSend versão 1.19.1"), e a pasta diz se ele continua lá.
+        // Ela passa de novo pelas mesmas regras da captura: o arquivo pode ter sido alterado fora do aplicativo.
+        return entry.Snapshot.InstallLocation is { } location
+            ? !system.IsRegisteredFolder(location) && LeftoverRules.IsOwnFolder(location, system.Roots, system.InstallLocations())
+            : entry.Uninstalled;
+    }
+
     /// <summary>Existe e continua sendo do pacote: repetido na hora de remover.</summary>
     internal async Task<bool> StillValidAsync(LeftoverSnapshot snapshot, Leftover item, CancellationToken cancellationToken)
     {

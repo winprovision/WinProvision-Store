@@ -23,11 +23,20 @@ Programas detectados apenas no registro do Windows podem ser desinstalados e ins
 
 Ao clicar em **Desinstalar seleção** (ou **Desinstalar** em um item), o **WinProvision Store** sempre pede confirmação. Quando o gerenciador oferece suporte, há também **Desinstalar como administrador**, **Desinstalação interativa** e **Desinstalar e remover os dados** (exclusivo do WinGet).
 
+Se o programa já tiver sido removido, a desinstalação termina com sucesso e informa que ele não está mais instalado. Se outra instalação estiver em andamento no Windows, o aplicativo espera, tenta mais uma vez e, se continuar ocupado, pede para tentar de novo depois.
+
 Depois que a desinstalação termina:
 
 - O aplicativo compara o estado anterior e posterior do computador em busca de **sobras** (pastas, atalhos, registros, serviços ou tarefas remanescentes).
 - Se encontrar algo, abre a janela **Sobras** para você marcar o que deseja remover e clicar em **Remover selecionados** (ou clicar em **Manter tudo**).
-- Arquivos e pastas removidos vão para a **Lixeira do Windows** e uma cópia de segurança dos itens removidos fica guardada localmente antes da exclusão.
+- **Fechar a janela** adia a decisão: o aplicativo pergunta de novo na próxima vez que abrir. O que não pôde ser removido também volta a ser oferecido. **Manter tudo** encerra a limpeza.
+- Se a desinstalação pedir **reinício**, as sobras só são oferecidas depois de reiniciar o Windows, quando ele já apagou o que faltava.
+- Se o aplicativo fechar durante a desinstalação, a limpeza continua na próxima abertura, desde que o programa tenha mesmo saído do computador. Limpezas não decididas são descartadas após 30 dias.
+- O mesmo vale ao desinstalar por **Atualizações de software** e pelo **Histórico de operações**. **Desinstalar e depois reinstalar** ou **atualizar** não procura sobras.
+- Arquivos e pastas removidos vão para a **Lixeira do Windows**. Serviços e tarefas ganham uma cópia de segurança local antes da exclusão.
+- Um serviço em execução é parado antes de ser apagado. Um item preso é tentado de novo por alguns segundos.
+- Se algo não puder ser removido, a mensagem mostra a causa e, quando possível, o arquivo preso e o programa que o está usando. O que já saiu não gera erro.
+- A Lixeira não aceita caminhos com mais de 260 caracteres. Nesse caso, remova a pasta manualmente.
 
 ## Gerenciar atalhos da área de trabalho e menu Iniciar
 

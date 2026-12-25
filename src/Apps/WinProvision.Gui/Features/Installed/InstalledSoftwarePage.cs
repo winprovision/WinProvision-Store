@@ -12,7 +12,6 @@ using WinProvision.Gui.Features.Updates;
 using WinProvision.Gui.Shared;
 using WinProvision.Gui.Shared.Dialogs;
 using WinProvision.Gui.Shared.Models;
-using WinProvision.Core.Diagnostics;
 using IgnoredUpdatesStore = WinProvision.Core.Storage.IgnoredUpdatesStore;
 
 namespace WinProvision.Gui.Features.Installed;
@@ -32,7 +31,7 @@ public sealed class InstalledSoftwarePage : AbstractPackagesPage
     }
 
     /// <summary>Procura sobras depois de desinstalar; nulo desliga.</summary>
-    public ILeftoverService? Leftovers { get; set; }
+    public LeftoverCleanup? Leftovers { get; set; }
 
     /// <summary>Disparado depois de cada operação, para a barra de operações.</summary>
     public event Action? OperationFinished;
@@ -219,56 +218,9 @@ public sealed class InstalledSoftwarePage : AbstractPackagesPage
         await UninstallWithLeftoversAsync(rows, () => _service.UninstallAsync(rows, CancellationToken.None, adjust));
     }
 
-    private async Task UninstallWithLeftoversAsync(
-        List<PackageRow> rows, Func<Task<IReadOnlyList<PackageOperationOutcome>>> uninstall)
-    {
-        // A foto é tirada antes: depois o registro já não diz onde o programa estava.
-        var snapshots = new Dictionary<string, LeftoverSnapshot>(StringComparer.Ordinal);
-        if (Leftovers is { } service)
-        {
-            foreach (var row in rows)
-            {
-                if (await TryLeftoversAsync(() => service.CaptureAsync(row.Name, row.Version)) is { } snapshot)
-                    snapshots[row.RowKey] = snapshot;
-            }
-        }
-
-        var outcomes = await uninstall();
-        await FinishAsync(Localizer.T("uninstall(s)"), outcomes);
-
-        foreach (var outcome in outcomes.Where(outcome => outcome.Result.IsSuccess))
-        {
-            if (Leftovers is not { } leftovers || !snapshots.TryGetValue(outcome.Package.RowKey, out var snapshot)
-                || await TryLeftoversAsync(() => leftovers.ScanAsync(snapshot)) is not { Count: > 0 } remaining)
-                continue;
-
-            var chosen = await LeftoversDialog.ShowAsync(this, outcome.Package.Name, remaining);
-            if (chosen.Count == 0)
-                continue;
-
-            var failed = (await TryLeftoversAsync(() => leftovers.RemoveAsync(snapshot, chosen)))?
-                .Where(removal => !removal.Removed).ToList();
-            foreach (var removal in failed ?? [])
-                AppLog.Warn($"Sobras: não removido {removal.Item.Target}: {removal.Error}");
-            if (failed is { Count: > 0 })
-                await MessageDialog.ShowAsync(this, Localizer.T("Leftovers"),
-                    string.Join('\n', failed.Select(removal => $"- {removal.Item.Target}: {removal.Error}")));
-        }
-    }
-
-    // As sobras são um extra: uma falha aqui nunca impede nem desfaz a desinstalação.
-    private static async Task<T?> TryLeftoversAsync<T>(Func<Task<T>> action) where T : class
-    {
-        try
-        {
-            return await Task.Run(action);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            AppLog.Warn($"Sobras: {ex.GetType().Name}: {ex.Message}");
-            return null;
-        }
-    }
+    private Task UninstallWithLeftoversAsync(
+        List<PackageRow> rows, Func<Task<IReadOnlyList<PackageOperationOutcome>>> uninstall) =>
+        Leftovers.UninstallAsync(rows, uninstall, outcomes => FinishAsync(Localizer.T("uninstall(s)"), outcomes));
 
     private Task<bool> ConfirmUninstallAsync(List<PackageRow> rows, Control? anchor = null) => MessageDialog.ShowAsync(
         anchor ?? this,

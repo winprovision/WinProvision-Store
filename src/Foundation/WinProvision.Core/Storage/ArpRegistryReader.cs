@@ -209,7 +209,20 @@ public sealed partial class ArpRegistryReader : IInstallScopeProbe, IInstallTech
     /// Id <c>ARP\...</c> da única entrada com este nome (e versão, quando conhecida). Nulo se não houver
     /// exatamente uma: na dúvida, nada é desinstalado.
     /// </summary>
-    public static string? FindUniqueId(string? displayName, string? version)
+    public static string? FindUniqueId(string? displayName, string? version) =>
+        SelectUnique(RegisteredEntries(), displayName, version);
+
+    /// <summary>
+    /// Como <see cref="FindUniqueId"/>, mas aceita também o nome com a versão no fim, que o Inno Setup grava por padrão
+    /// ("LocalSend version 1.17.0" para "LocalSend"). Só para localizar o desinstalador.
+    /// </summary>
+    public static string? FindUninstallId(string? displayName, string? version)
+    {
+        var entries = RegisteredEntries();
+        return SelectUnique(entries, displayName, version) ?? SelectUniqueVersioned(entries, displayName, version);
+    }
+
+    private static List<(string Id, string Name, string? Version)> RegisteredEntries()
     {
         var entries = new List<(string Id, string Name, string? Version)>();
         foreach (var (hive, view) in UninstallRoots)
@@ -235,7 +248,37 @@ public sealed partial class ArpRegistryReader : IInstallScopeProbe, IInstallTech
             }
         }
 
-        return SelectUnique(entries, displayName, version);
+        return entries;
+    }
+
+    // "version" nos idiomas do Inno Setup, já sem os caracteres que Normalize descarta.
+    private static readonly string[] VersionWords =
+        ["", "v", "version", "verso", "versin", "versione", "versie", "verze", "verzia", "wersja"];
+
+    internal static string? SelectUniqueVersioned(
+        IEnumerable<(string Id, string Name, string? Version)> entries, string? displayName, string? version)
+    {
+        var target = Normalize(displayName);
+        var suffix = Normalize(version);
+        if (target.Length < 3 || suffix.Length == 0)
+            return null;
+
+        var candidates = entries.ToList();
+        // Se o nome exato existe, a dúvida é outra (versão diferente ou duas cópias): não adivinha.
+        if (candidates.Any(entry => Normalize(entry.Name) == target))
+            return null;
+
+        var versioned = candidates
+            .Where(entry => string.Equals(entry.Version, version, StringComparison.OrdinalIgnoreCase))
+            .Where(entry =>
+            {
+                var name = Normalize(entry.Name);
+                return name.Length >= target.Length + suffix.Length
+                    && name.StartsWith(target, StringComparison.Ordinal) && name.EndsWith(suffix, StringComparison.Ordinal)
+                    && VersionWords.Contains(name[target.Length..^suffix.Length]);
+            })
+            .Select(entry => (entry.Id, displayName!, entry.Version));
+        return SelectUnique(versioned, displayName, version);
     }
 
     internal static string? SelectUnique(
@@ -258,6 +301,13 @@ public sealed partial class ArpRegistryReader : IInstallScopeProbe, IInstallTech
 
         return matches.Count == 1 ? matches[0].Id : null;
     }
+
+    /// <summary>
+    /// Pastas de tudo que está registrado, obtidas como em <see cref="GetLocationFromEncodedId"/>: inclui as entradas que
+    /// só indicam a pasta pelo ícone ou pelo desinstalador.
+    /// </summary>
+    public static IReadOnlyList<string> RegisteredLocations() =>
+        [.. RegisteredEntries().Select(entry => GetLocationFromEncodedId(entry.Id)).OfType<string>()];
 
     /// <summary>
     /// Resolves the install folder for a WinGet LocalPC-style id: <c>ARP\Machine\X64\{key}</c>.

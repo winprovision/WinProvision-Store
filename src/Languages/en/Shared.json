@@ -148,5 +148,6 @@
   "Report on GitHub": "Report on GitHub",
   "{0} left these items behind. Select what to remove.": "{0} left these items behind. Select what to remove.",
   "Keep everything": "Keep everything",
-  "Remove selected": "Remove selected"
+  "Remove selected": "Remove selected",
+  "Close this window to decide the next time the app opens.": "Close this window to decide the next time the app opens."
 }

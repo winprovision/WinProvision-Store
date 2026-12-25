@@ -245,7 +245,35 @@ public sealed class InstallerPackagesTests : IDisposable
 
         _onRun = _ => { _entries.Clear(); return 0; };
         Assert.True((await provider.UninstallAsync(new UninstallRequest(Package("App")))).IsSuccess);
-        Assert.Equal(OperationErrorCode.PackageNotFound, (await provider.UninstallAsync(new UninstallRequest(Package("App")))).ErrorCode);
+        var runs = _runner.Calls.Count;
+        Assert.True((await provider.UninstallAsync(new UninstallRequest(Package("App")))).IsSuccess);
+        Assert.True((await Create().UninstallAsync(new UninstallRequest(Package("App")))).IsSuccess); // outra execução do aplicativo
+        Assert.Equal(runs, _runner.Calls.Count);
+        Assert.Equal(OperationErrorCode.PackageNotFound, (await provider.UninstallAsync(new UninstallRequest(Package("NaoExiste")))).ErrorCode);
+    }
+
+    [Fact]
+    public async Task UninstallNeverClaimsAProgramOfTheSameNameIsGone()
+    {
+        Exe("app", """{ "id": "App", "name": "App", "version": "2.0", "installer": "nsis", "uninstallKey": "AppKey" }""");
+        _sources.Add("Empresa", _feed);
+        _entries.Add(Entry("OutraChave", "App", "1.0"));
+
+        Assert.Equal(OperationErrorCode.PackageNotFound, (await Create().UninstallAsync(new UninstallRequest(Package("App")))).ErrorCode);
+    }
+
+    [Fact]
+    public async Task AnUninstallerThatAsksForAdministratorIsRetriedElevated()
+    {
+        Exe("app", """{ "id": "App", "version": "1.0", "installer": "nsis", "uninstallKey": "AppKey" }""");
+        _sources.Add("Empresa", _feed);
+        _entries.Add(Entry("AppKey", "App", "1.0", perMachine: false, uninstall: $"\"{SystemExe}\""));
+        _onRun = options => options.FileName == Elevation.Tool ? 3010 : throw new Win32Exception(740);
+
+        var result = await Create().UninstallAsync(new UninstallRequest(Package("App")));
+
+        Assert.Equal(OperationStatus.NeedsReboot, result.Status);
+        Assert.Single(_elevation.Calls);
     }
 
     [Fact]
