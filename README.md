@@ -13,9 +13,9 @@ Instale, atualize e configure aplicativos no Windows em um só lugar — pela in
 ## Interface
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="site/assets/screenshots/discover-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="site/assets/screenshots/discover-light.png">
-  <img alt="Tela Descobrir pacotes do WinProvision Store" src="site/assets/screenshots/discover-dark.png" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/discover-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/screenshots/discover-light.png">
+  <img alt="Tela Descobrir pacotes do WinProvision Store" src="docs/assets/screenshots/discover-dark.png" width="100%">
 </picture>
 
 <details>
@@ -23,11 +23,11 @@ Instale, atualize e configure aplicativos no Windows em um só lugar — pela in
 
 | Atualizações de software | Provisionamento em 7 etapas |
 | --- | --- |
-| ![Atualizações de software](site/assets/screenshots/updates-dark.png) | ![Provisionamento em 7 etapas](site/assets/screenshots/provisioning-dark.png) |
+| ![Atualizações de software](docs/assets/screenshots/updates-dark.png) | ![Provisionamento em 7 etapas](docs/assets/screenshots/provisioning-dark.png) |
 
 | Microsoft Office (ODT) | Pacotes instalados |
 | --- | --- |
-| ![Microsoft Office](site/assets/screenshots/office-dark.png) | ![Pacotes instalados](site/assets/screenshots/installed-dark.png) |
+| ![Microsoft Office](docs/assets/screenshots/office-dark.png) | ![Pacotes instalados](docs/assets/screenshots/installed-dark.png) |
 
 </details>
 
