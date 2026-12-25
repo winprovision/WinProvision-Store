@@ -34,7 +34,7 @@ Na remoção (`LeftoverRemover`):
 - **Serviços:** são parados antes de apagar, com espera de até 30 segundos. Se não pararem, não são apagados.
 - **Limite:** a Lixeira (`SHFileOperation`) não aceita caminhos acima de 260 caracteres; o erro informa isso e não há nova tentativa.
 
-`LeftoverCleanup` conduz o fluxo na interface (foto, oferta e retomada) e `PendingLeftoverStore` guarda as limpezas não decididas em `%LOCALAPPDATA%\WinProvision\pending-leftovers.json`, compartilhado com a CLI. Uma foto guardada só é usada quando o programa não está mais registrado e a pasta dele passa de novo por `LeftoverRules`.
+`LeftoverCleanup` conduz o fluxo na interface (foto, oferta e retomada) e `PendingLeftoverStore` guarda as limpezas não decididas em `%LOCALAPPDATA%\WinProvision\pending-leftovers.json`, compartilhado com a CLI. Uma foto guardada só é usada quando o programa não está mais registrado, nem pelo nome nem pela pasta, e a pasta dele passa de novo por `LeftoverRules`.
 
 ## Referências
 

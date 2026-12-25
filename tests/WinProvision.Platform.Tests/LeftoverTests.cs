@@ -92,6 +92,45 @@ public sealed class LeftoverTests : IDisposable
         Assert.Equal(expected, new LeftoverScanner(new FakeSystem(_root, registered)).CanResume(entry));
     }
 
+    // O nome registrado traz a versão e a entrada não tem InstallLocation: só a pasta mostra que o programa continua lá.
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void ASavedSnapshotIsRefusedWhileItsFolderIsRegistered(bool registered, bool expected)
+    {
+        var folder = Path.Combine(_root, "pf", "App");
+        var system = new FakeSystem(_root, null) { RegisteredFolder = registered ? folder : null };
+        var entry = new PendingLeftover("winget/App", new LeftoverSnapshot("App", folder, []),
+            Uninstalled: false, AfterReboot: false, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+
+        Assert.Equal(expected, new LeftoverScanner(system).CanResume(entry));
+    }
+
+    [Fact]
+    public void WindowsKnowsAFolderOnlyTheUninstallerPointsTo()
+    {
+        const string uninstall = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+        var name = "WinProvisionTeste" + Guid.NewGuid().ToString("N");
+        var system = new WindowsLeftoverSystem(new FakeRunner());
+        using var root = Registry.CurrentUser.CreateSubKey(uninstall);
+        try
+        {
+            using (var entry = root.CreateSubKey(name))
+            {
+                entry.SetValue("DisplayName", name + " versão 1.19.1");
+                entry.SetValue("UninstallString", $"\"{Path.Combine(_root, "unins000.exe")}\"");
+            }
+
+            Assert.True(system.IsRegisteredFolder(_root + @"\"));
+        }
+        finally
+        {
+            root.DeleteSubKeyTree(name, throwOnMissingSubKey: false);
+        }
+
+        Assert.False(system.IsRegisteredFolder(_root));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -357,6 +396,8 @@ public sealed class LeftoverTests : IDisposable
         public IReadOnlyList<string> ShortcutFolders => [Path.Combine(root, "menu")];
         public string? FindInstallLocation(string name, string? version) => install;
         public IReadOnlyList<string> InstallLocations() => [];
+        public string? RegisteredFolder { get; init; }
+        public bool IsRegisteredFolder(string path) => path == RegisteredFolder;
         public IReadOnlyList<(string Name, string Command)> Services() => Service is { } service ? [service] : [];
         public Task<IReadOnlyList<(string Name, string Command)>> TasksAsync(CancellationToken cancellationToken) => Task.FromResult(Tasks);
 

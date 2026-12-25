@@ -74,9 +74,10 @@ public sealed class LeftoverScanner(ILeftoverSystem system)
         if (system.FindInstallLocation(entry.Snapshot.Name, null) is not null)
             return false;
 
-        // A pasta passa de novo pelas mesmas regras da captura: o arquivo pode ter sido alterado fora do aplicativo.
+        // O nome não basta: o registrado pode trazer a versão ("LocalSend versão 1.19.1"), e a pasta diz se ele continua lá.
+        // Ela passa de novo pelas mesmas regras da captura: o arquivo pode ter sido alterado fora do aplicativo.
         return entry.Snapshot.InstallLocation is { } location
-            ? LeftoverRules.IsOwnFolder(location, system.Roots, system.InstallLocations())
+            ? !system.IsRegisteredFolder(location) && LeftoverRules.IsOwnFolder(location, system.Roots, system.InstallLocations())
             : entry.Uninstalled;
     }
 
