@@ -20,6 +20,7 @@ namespace WinProvision.Gui.Features.More;
 public static class AboutDialog
 {
     private const string Repository = "https://github.com/winprovision/WinProvision-Store";
+    private const string Website = "https://winprovisionstore.com.br";
 
     private static readonly (string Name, string License, string Url)[] Components =
     [
@@ -95,7 +96,7 @@ public static class AboutDialog
         var links = Heading(Localizer.T("Useful links"));
         links.Margin = new Thickness(0, 10, 0, 4);
         panel.Children.Add(links);
-        panel.Children.Add(Link(Localizer.T("Homepage of WinProvision Store"), Repository));
+        panel.Children.Add(Link(Localizer.T("Homepage of WinProvision Store"), Website));
         panel.Children.Add(Link(Localizer.T("Report a problem or suggest a feature"), Repository + "/issues/new/choose"));
         panel.Children.Add(Link(Localizer.T("WinProvision Store repository"), Repository));
         return Scroll(panel);
