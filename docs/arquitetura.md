@@ -115,6 +115,7 @@ Serviços de suporte desacoplados, cada um em seu próprio projeto:
 - `WinProvision.Gui.Tests` — view models, políticas de renderização, gerenciamento de ociosidade e fluxos da interface.
 - `Provisioning.Profile.Tests` — validação e aplicação de perfis de provisionamento.
 - `Provisioning.Unattend.Tests` — geração e validação de arquivos `autounattend.xml`.
+- `WinProvision.Setup.Tests` — lógica e textos da interface do instalador (`installer/WinProvision.Setup.Ui/`), compilados a partir das fontes.
 
 ## Regras de Isolamento Modular
 

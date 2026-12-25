@@ -105,6 +105,7 @@
     <Project Path="tests/WinProvision.Core.Tests/WinProvision.Core.Tests.csproj" />
     <Project Path="tests/WinProvision.Engine.Tests/WinProvision.Engine.Tests.csproj" />
     <Project Path="tests/WinProvision.Providers.Tests/WinProvision.Providers.Tests.csproj" />
+    <Project Path="tests/WinProvision.Setup.Tests/WinProvision.Setup.Tests.csproj" />
     <Project Path="tests/WinProvision.Cli.Tests/WinProvision.Cli.Tests.csproj" />
     <Project Path="tests/WinProvision.Platform.Tests/WinProvision.Platform.Tests.csproj" />
     <Project Path="tests/WinProvision.Gui.Tests/WinProvision.Gui.Tests.csproj" />

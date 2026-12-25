@@ -35,9 +35,7 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
     private int _executePercent;
 
     // Sobrescritas explícitas recebidas na linha de comando (ex.: /quiet ADDTOPATH=0 DESKTOPSHORTCUT=1).
-    private string? _cmdInstallFolder;
-    private bool? _cmdAddToPath;
-    private bool? _cmdCreateDesktopShortcut;
+    private readonly CommandLineOverrides _overrides = new();
 
     // Preferências salvas de instalação anterior (HKLM\Software\WinProvision\Installer).
     private string? _savedInstallFolder;
@@ -79,7 +77,7 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
         var defaultFolder = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
             "WinProvision Store");
-        var initialFolder = _cmdInstallFolder ?? _savedInstallFolder ?? defaultFolder;
+        var initialFolder = _overrides.InstallFolder ?? _savedInstallFolder ?? defaultFolder;
 
         _hasInteractiveUi = _command.Display is Display.Full or Display.Passive;
 
@@ -319,16 +317,16 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
             }
 
             var isUpgradeOrExisting = _isRelatedUpgrade || isAlreadyInstalled;
-            var initialAddToPath = _cmdAddToPath ?? (isUpgradeOrExisting ? _savedAddToPath : null) ?? true;
+            var initialAddToPath = _overrides.AddToPath ?? (isUpgradeOrExisting ? _savedAddToPath : null) ?? true;
             // Em instalação nova interativa, ambos os itens vêm marcados por padrão; em upgrade, preserva o estado atual.
-            var initialDesktopShortcut = _cmdCreateDesktopShortcut
+            var initialDesktopShortcut = _overrides.DesktopShortcut
                 ?? (isUpgradeOrExisting ? _detectedDesktopShortcut : null)
                 ?? true;
 
             _viewModel?.SetDetected(
                 isAlreadyInstalled,
                 _isRelatedUpgrade,
-                _cmdInstallFolder ?? _savedInstallFolder,
+                _overrides.InstallFolder ?? _savedInstallFolder,
                 initialAddToPath,
                 initialDesktopShortcut);
         });
@@ -485,9 +483,9 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
 
         // Modo silencioso (/quiet), passivo (/passive) ou reparo:
         // prioriza linha de comando explícita -> configuração salva -> padrão seguro.
-        _effectiveInstallFolder = _cmdInstallFolder ?? _savedInstallFolder ?? defaultFolder;
-        _effectiveAddToPath = _cmdAddToPath ?? _savedAddToPath ?? true;
-        _effectiveDesktopShortcut = _cmdCreateDesktopShortcut
+        _effectiveInstallFolder = _overrides.InstallFolder ?? _savedInstallFolder ?? defaultFolder;
+        _effectiveAddToPath = _overrides.AddToPath ?? _savedAddToPath ?? true;
+        _effectiveDesktopShortcut = _overrides.DesktopShortcut
             ?? (isUpgradeOrRepair ? _detectedDesktopShortcut : null)
             ?? false;
     }
@@ -523,7 +521,7 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
             {
                 foreach (var pair in parsed.Variables)
                 {
-                    ApplyOverride(pair.Key, pair.Value);
+                    _overrides.Apply(pair.Key, pair.Value);
                 }
             }
 
@@ -531,13 +529,7 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
             {
                 foreach (var arg in parsed.UnknownCommandLineArgs)
                 {
-                    var eq = arg.IndexOf('=');
-                    if (eq > 0)
-                    {
-                        var key = arg[..eq].Trim().TrimStart('/', '-');
-                        var value = arg[(eq + 1)..].Trim().Trim('"');
-                        ApplyOverride(key, value);
-                    }
+                    _overrides.ApplyArgument(arg);
                 }
             }
         }
@@ -545,51 +537,6 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
         {
             _engine?.Log(LogLevel.Verbose, $"Ignorando argumentos adicionais da linha de comando: {ex.Message}");
         }
-    }
-
-    private void ApplyOverride(string key, string value)
-    {
-        if (key.Equals("InstallFolder", StringComparison.OrdinalIgnoreCase))
-        {
-            if (!string.IsNullOrWhiteSpace(value))
-            {
-                _cmdInstallFolder = value.Trim().Trim('"');
-            }
-        }
-        else if (key.Equals("AddToPath", StringComparison.OrdinalIgnoreCase))
-        {
-            if (TryParseBoolFlag(value, out var flag))
-            {
-                _cmdAddToPath = flag;
-            }
-        }
-        else if (key.Equals("CreateDesktopShortcut", StringComparison.OrdinalIgnoreCase)
-                 || key.Equals("DesktopShortcut", StringComparison.OrdinalIgnoreCase))
-        {
-            if (TryParseBoolFlag(value, out var flag))
-            {
-                _cmdCreateDesktopShortcut = flag;
-            }
-        }
-    }
-
-    private static bool TryParseBoolFlag(string value, out bool result)
-    {
-        var normalized = value.Trim();
-        if (normalized is "1" or "true" or "TRUE" or "True" or "yes" or "YES" or "Yes")
-        {
-            result = true;
-            return true;
-        }
-
-        if (normalized is "0" or "false" or "FALSE" or "False" or "no" or "NO" or "No")
-        {
-            result = false;
-            return true;
-        }
-
-        result = false;
-        return false;
     }
 
     private void ReadSavedPreferences()
@@ -609,9 +556,9 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
                 _savedInstallFolder = folder.Trim().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             }
 
-            if (key.GetValue("AddToPath") is string addToPath && TryParseBoolFlag(addToPath, out var addFlag))
+            if (key.GetValue("AddToPath") is string addToPath)
             {
-                _savedAddToPath = addFlag;
+                _savedAddToPath = SetupLogic.ParseFlag(addToPath);
             }
         }
         catch (Exception ex)
@@ -627,8 +574,8 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
             return;
         }
 
-        // Combina cache (20%) e execução (80%) sem exibir mensagens técnicas ou logs.
-        var combined = Math.Clamp((int)Math.Round(_cachePercent * 0.2 + _executePercent * 0.8), 0, 99);
+        // Sem mensagens técnicas ou logs na tela.
+        var combined = SetupLogic.CombineProgress(_cachePercent, _executePercent);
         var phase = _activeOperation switch
         {
             SetupOperation.Uninstall => combined switch

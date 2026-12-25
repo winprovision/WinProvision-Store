@@ -121,7 +121,7 @@ A versão `2.0.0` substitui a `1.0.18` e **ainda não foi publicada**: até o us
 | `src/Apps/` | `WinProvision.Cli` (`winprovision.exe`), `WinProvision.Gui` (interface), `WinProvision.Composition` (liga provedores e serviços à interface) |
 | `src/Languages/` | `pt-BR/` e `en/` (`strings.json`, `unattend.json`) |
 | `src/Vendor/` | Código de terceiros; preserve os avisos de licença |
-| `tests/` | 9 suítes: arquitetura, núcleo, motores, provedores, plataforma, CLI, GUI, perfil e unattend |
+| `tests/` | 10 suítes: arquitetura, núcleo, motores, provedores, plataforma, CLI, GUI, perfil, unattend e instalador |
 | `Tools/` | Binários externos, cada um com licença e `tool.json` com SHA-256 |
 | `installer/` | MSI (WiX 5) e testes em Windows Sandbox |
 | `site/` | Site estático oficial (HTML, CSS e JS), publicado no Cloudflare Pages por `scripts/release/Deploy-Site.ps1`, somente a pedido do usuário |

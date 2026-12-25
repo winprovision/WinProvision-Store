@@ -54,6 +54,7 @@ public static class AboutDialog
 
         // Instalador (build-time)
         ("WiX Toolset (Sdk, UI.wixext, Util.wixext 5.0.2)", "MS-RL — .NET Foundation / WiX Toolset", "https://github.com/wixtoolset/wix"),
+        ("WixToolset.BootstrapperApplicationApi (5.0.2, redistribuído no instalador Setup.exe)", "MS-RL — .NET Foundation / WiX Toolset", "https://github.com/wixtoolset/wix"),
     ];
 
     public static Task ShowAsync(Control anchor) =>

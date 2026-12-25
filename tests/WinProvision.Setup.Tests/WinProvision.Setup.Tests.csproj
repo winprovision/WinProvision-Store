@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <!-- A interface do instalador é um executável win-x64 à parte: os testes compilam só as fontes sem Avalonia nem WiX. -->
+  <ItemGroup>
+    <Compile Include="..\..\installer\WinProvision.Setup.Ui\SetupLogic.cs" Link="Setup\SetupLogic.cs" />
+    <Compile Include="..\..\installer\WinProvision.Setup.Ui\SetupViewModel.cs" Link="Setup\SetupViewModel.cs" />
+  </ItemGroup>
+</Project>

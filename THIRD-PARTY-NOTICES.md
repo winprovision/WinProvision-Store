@@ -135,6 +135,8 @@ Gerenciadas centralmente em `Directory.Packages.props` (exceto pacotes exclusivo
 - **`Microsoft.WindowsPackageManager.ComInterop`** (`1.29.380`) — **MIT License** — Microsoft Corporation
 - **`Microsoft.Windows.CsWinRT`** (`2.3.1`) — **MIT License** — Microsoft Corporation
 - **WiX Toolset** (`WixToolset.Sdk`, `WixToolset.UI.wixext` e `WixToolset.Util.wixext` `5.0.2`, usados apenas para gerar o instalador em `installer/`) — **Microsoft Reciprocal License (MS-RL)** — <https://github.com/wixtoolset/wix>
+- **`WixToolset.BootstrapperApplicationApi`** (`5.0.2`, inclui `mbanative.dll`) e o motor **WiX Burn** — **Microsoft Reciprocal License (MS-RL)** — <https://github.com/wixtoolset/wix>
+  - **Redistribuídos** dentro de `WinProvision.Store-<versão>-x64-Setup.exe`, sem modificação. O código-fonte está no repositório oficial, na tag `v5.0.2`, e a licença em <https://github.com/wixtoolset/wix/blob/v5.0.2/LICENSE.TXT>.
 
 ---
 
