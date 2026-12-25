@@ -23,6 +23,9 @@ internal sealed class PackageCommands(CliContext context)
 
     private const int ShowSearchLimit = 50;
 
+    private const string IncompleteUpgradesMessage =
+        "A verificação de atualizações ficou incompleta; não foi possível consultar todos os gerenciadores.";
+
     public async Task<int> SearchAsync(CliArguments cli, CancellationToken ct)
     {
         var query = cli.Positional(0)!;
@@ -152,8 +155,13 @@ internal sealed class PackageCommands(CliContext context)
             .Select(package => PackageItem(package.Identity, package.Name, package.InstalledVersion, package.AvailableVersion))
             .ToList();
 
-        var message = items.Count == 0 ? "Nenhum pacote instalado encontrado." : null;
-        return context.Emit(cli, "list", ExitCodes.Success, StatusFor(ExitCodes.Success), message, items, FailuresOf(result));
+        // Sem nada para mostrar e com falha na consulta, não há como afirmar que não há pacotes.
+        var failures = FailuresOf(result);
+        var incomplete = items.Count == 0 && failures.Count > 0;
+        var code = incomplete ? ExitCodes.Failure : ExitCodes.Success;
+        var message = incomplete ? "A listagem ficou incompleta; não foi possível consultar todos os gerenciadores."
+            : items.Count == 0 ? "Nenhum pacote instalado encontrado." : null;
+        return context.Emit(cli, "list", code, StatusFor(code), message, items, failures);
     }
 
     public async Task<int> UpdatesAsync(CliArguments cli, CancellationToken ct)
@@ -187,12 +195,16 @@ internal sealed class PackageCommands(CliContext context)
             .Select(package => PackageItem(package.Identity, package.Name, package.InstalledVersion, package.AvailableVersion))
             .ToList();
 
-        var message = items.Count == 0
+        var failures = FailuresOf(result);
+        var incomplete = items.Count == 0 && failures.Count > 0;
+        var code = incomplete ? ExitCodes.Failure : ExitCodes.Success;
+        var message = incomplete ? IncompleteUpgradesMessage
+            : items.Count == 0
             ? suppressedCount > 0
                 ? $"Nenhuma atualização disponível ({suppressedCount} suprimida(s) após repetições sem avanço de versão; use --include-suppressed para exibir)."
                 : "Nenhuma atualização disponível."
             : null;
-        return context.Emit(cli, "updates", ExitCodes.Success, StatusFor(ExitCodes.Success), message, items, FailuresOf(result));
+        return context.Emit(cli, "updates", code, StatusFor(code), message, items, failures);
     }
 
     public async Task<int> InstallAsync(CliArguments cli, CancellationToken ct)
@@ -288,7 +300,7 @@ internal sealed class PackageCommands(CliContext context)
             }
             else
             {
-                context.Writer.Warning("A verificação de atualizações ficou incompleta; não foi possível consultar todos os gerenciadores.");
+                context.Writer.Warning(IncompleteUpgradesMessage);
             }
 
             if (blocked > 0)
@@ -334,7 +346,8 @@ internal sealed class PackageCommands(CliContext context)
 
         if (json)
         {
-            var message = eligible.Count == 0 ? "Nenhuma atualização disponível." : null;
+            var message = eligible.Count > 0 ? null
+                : queryFailures > 0 ? IncompleteUpgradesMessage : "Nenhuma atualização disponível.";
             return context.Emit(cli, "upgrade", code, StatusFor(code), message, items, failures);
         }
 

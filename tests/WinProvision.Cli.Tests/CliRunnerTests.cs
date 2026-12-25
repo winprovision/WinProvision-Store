@@ -675,6 +675,21 @@ public sealed class CliRunnerTests
         }
     }
 
+    [Theory]
+    [InlineData("updates")]
+    [InlineData("updates", "--json")]
+    public async Task UpdatesWithFailedQueryDoesNotClaimThereIsNothingToUpdate(params string[] args)
+    {
+        var harness = Build(new FakeProvider("winget", []) { FailUpgradesQuery = true });
+
+        var code = await harness.Runner.RunAsync(args);
+
+        var text = harness.Output.ToString() + harness.Error;
+        Assert.Equal(ExitCodes.Failure, code);
+        Assert.DoesNotContain("Nenhuma atualiza", text);
+        Assert.Contains("incompleta", args.Length > 1 ? System.Text.RegularExpressions.Regex.Unescape(text) : text);
+    }
+
     private sealed class FakeLeftovers(PendingLeftoverStore pending, bool fails) : ILeftoverService
     {
         private static readonly Leftover Item = new(LeftoverKind.Folder, @"C:\PF\Git", true, "Pasta de instalação");

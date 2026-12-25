@@ -34,6 +34,7 @@ Primeira versão estável do **WinProvision Store** para Windows 10 (1809+) e Wi
 
 ### Corrigido
 
+- **Consulta que falha na CLI:** `list` e `updates` não afirmam mais que não há pacotes ou atualizações quando um gerenciador não respondeu.
 - **Fonte e escopo padrão na CLI:** `install` e `upgrade` passam a respeitar `packages.defaultSource`, e `install` respeita `packages.defaultScope`.
 - **Busca do WinGet:** quando todos os nomes ou versões eram curtos, as colunas saíam trocadas e o ID do pacote vinha errado.
 - **Desinstalação que exige administrador:** programas instalados só para o usuário agora pedem a permissão pelo `WinProvision Elevator`, em vez de falhar ou abrir um UAC próprio, e a recusa aparece como falta de permissão.
