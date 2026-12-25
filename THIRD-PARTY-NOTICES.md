@@ -124,12 +124,12 @@ SOFTWARE.
 
 Gerenciadas centralmente em `Directory.Packages.props` (exceto pacotes exclusivos de teste):
 
-- **`Avalonia`**, **`Avalonia.Desktop`**, **`Avalonia.Themes.Fluent`** (`12.2.1`) — **MIT License** — AvaloniaUI — <https://github.com/AvaloniaUI/Avalonia>
+- **`Avalonia`**, **`Avalonia.Desktop`**, **`Avalonia.Themes.Fluent`** (`12.2.2`) — **MIT License** — AvaloniaUI — <https://github.com/AvaloniaUI/Avalonia>
 - **`Avalonia.Controls.DataGrid`** (`12.1.2`) — **MIT License** — AvaloniaUI — <https://github.com/AvaloniaUI/Avalonia.Controls.DataGrid>
   - *Nota:* `src/Apps/WinProvision.Gui/WinProvision.Gui.csproj` suprime `IL2104;IL3053` via `NoWarn` porque o pacote emite esses avisos de trimming/AOT durante a análise de terceiros; a compatibilidade é verificada na execução do binário NativeAOT.
 - **`CommunityToolkit.Mvvm`** (`8.4.2`) — **MIT License** — .NET Foundation / Microsoft — <https://github.com/CommunityToolkit/dotnet>
 - **`YamlDotNet`** (`18.1.2`) — **MIT License** — Copyright (c) Antoine Aubry e colaboradores — <https://github.com/aaubry/YamlDotNet>
-- **`Microsoft.Windows.CsWin32`** (`0.3.183`, dependência de build com `PrivateAssets="all"`) — **MIT License** — Copyright (c) Microsoft Corporation — <https://github.com/microsoft/CsWin32>
+- **`Microsoft.Windows.CsWin32`** (`0.3.382`, dependência de build com `PrivateAssets="all"`) — **MIT License** — Copyright (c) Microsoft Corporation — <https://github.com/microsoft/CsWin32>
   - Declarações nativas restritas a `src/Foundation/WinProvision.Core/NativeMethods.txt` (Restart Manager, `InternetGetConnectedState` e `SHQueryUserNotificationState`).
   - *Exceção documentada (`Shell_NotifyIconW`):* `Shell_NotifyIconW` e `NOTIFYICONDATAW` são declarados manualmente com `LibraryImport` em `src/Foundation/WinProvision.Core/WindowsApi/ShellNotificationSink.cs`, porque o CsWin32 não gera essas APIs para AnyCPU (`PInvoke005`). O layout segue `shellapi.h` (976 bytes em 64 bits) e é coberto por teste automatizado; nenhum código de terceiros foi copiado.
 - **`Microsoft.WindowsPackageManager.ComInterop`** (`1.29.380`) — **MIT License** — Microsoft Corporation

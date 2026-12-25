@@ -94,7 +94,7 @@ Utilitários nativos e bibliotecas auxiliares de terceiros residem em `Tools/<fe
 - **Modos de invocação**:
   - `out-of-process`: executados como processos filhos isolados via `ProcessRunner` com argumentos parametrizados.
   - `pinvoke-mit`: bibliotecas sob licença MIT carregadas diretamente apenas para ativação COM do WinGet.
-- **Empacotamento por RID**: no `publish`, o MSBuild copia exclusivamente os manifestos `tool.json`, arquivos `LICENSE*`/`NOTICE*` e os binários correspondentes ao `RuntimeIdentifier` alvo (`win-x64` ou `win-arm64`), evitando incluir binários de outra arquitetura. A publicação conjunta da interface desktop posiciona `winprovision.exe`, `Tools/` e `Assets/Icons/` ao lado de `WinProvision.Gui.exe`.
+- **Empacotamento por RID**: no `publish`, o MSBuild copia exclusivamente os manifestos `tool.json`, arquivos `LICENSE*`/`NOTICE*` e os binários correspondentes ao `RuntimeIdentifier` alvo (`win-x64`), evitando incluir binários de outra arquitetura. A publicação conjunta da interface desktop posiciona `winprovision.exe`, `Tools/` e `Assets/Icons/` ao lado de `WinProvision.Gui.exe`.
 - **Conformidade MIT + GPL-2.0 (`aria2c.exe`)**: o `aria2c.exe` (GPL-2.0-or-later) é distribuído como **agregação isolada**, invocado exclusivamente fora de processo pela linha de comando e nunca vinculado estaticamente ou dinamicamente ao código MIT do **WinProvision Store**.
 
 ## Referências

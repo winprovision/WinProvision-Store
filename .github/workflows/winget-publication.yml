@@ -37,12 +37,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Validar versão estável
+      - name: Validar versão estável e segredo de submissão
         env:
           RELEASE_VERSION: ${{ inputs.version }}
+          SHOULD_SUBMIT: ${{ inputs.submit }}
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_CREATE_GITHUB_TOKEN }}
         run: |
           if ($env:RELEASE_VERSION -notmatch '^\d+\.\d+\.\d+$') {
             throw "Publicação no WinGet exige versão estável X.Y.Z. Recebido: '$($env:RELEASE_VERSION)'"
+          }
+          if ($env:SHOULD_SUBMIT -eq 'true' -and [string]::IsNullOrWhiteSpace($env:WINGET_CREATE_GITHUB_TOKEN)) {
+            throw "Segredo WINGET_CREATE_GITHUB_TOKEN não configurado no repositório. Configure um PAT com permissão 'public_repo' antes de submeter ao WinGet."
           }
 
       - name: Baixar instalador e checksum da release

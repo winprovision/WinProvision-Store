@@ -51,7 +51,11 @@ jobs:
 
       # A interface do instalador e o bundle ficam fora da solução: só este passo os compila.
       - name: Gerar instalador (MSI + Setup.exe)
-        run: .\installer\build-bundle.ps1 -Version 2.0.0
+        run: |
+          [xml]$props = Get-Content -LiteralPath Directory.Build.props -Raw
+          $version = $props.Project.PropertyGroup.Version | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -First 1
+          if ([string]::IsNullOrWhiteSpace($version)) { throw "Versão não encontrada em Directory.Build.props." }
+          .\installer\build-bundle.ps1 -Version $version.Trim()
 
       - name: Smoke test CLI e footprint
         run: |

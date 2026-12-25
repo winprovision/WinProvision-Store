@@ -6,7 +6,7 @@ Este guia documenta os pré-requisitos, comandos de compilação e teste, audito
 
 ## Pré-requisitos
 
-- **Sistema operacional**: Windows 10 (1809 / build `10.0.17763.0`) ou Windows 11, arquitetura `x64` ou `ARM64`.
+- **Sistema operacional**: Windows 10 (1809 / build `10.0.17763.0`) ou Windows 11 (`x64`).
 - **.NET SDK 10**: fixado em `global.json` na versão `10.0.401` (`rollForward: latestPatch`, sem pré-lançamentos).
 - **Target Framework**: `net10.0-windows10.0.26100.0`, linguagem **C# 14.0**, compilação determinística (`Deterministic=true`).
 - **Ferramentas C++ do Visual Studio**: workload *Desktop development with C++* (necessário para a linkagem nativa do compilador **NativeAOT**).
@@ -86,9 +86,7 @@ Tanto a CLI quanto a interface gráfica são publicadas com `PublishAot=true`, `
 dotnet publish src/Apps/WinProvision.Cli/WinProvision.Cli.csproj -c Release -r win-x64
 ```
 
-O alvo `WinProvisionCopyPublishAssets` exige `-r` explícito (`win-x64` ou `win-arm64`) e copia para o diretório de publicação apenas os manifestos/licenças (`tool.json`, `LICENSE*`, `NOTICE*`), os binários da arquitetura alvo em `Tools/` e os ícones de `Assets/Icons/`.
-
-> No alvo `win-x64` são empacotadas todas as ferramentas de `Tools/`. No alvo `win-arm64`, os binários distribuídos incluem `pinget`, `winget-com` e `winget-interop`.
+O alvo `WinProvisionCopyPublishAssets` exige `-r win-x64` explícito e copia para o diretório de publicação apenas os manifestos/licenças (`tool.json`, `LICENSE*`, `NOTICE*`), os binários `win-x64` de `Tools/` e os ícones de `Assets/Icons/`.
 
 ### Suíte completa: GUI + CLI (`WinProvision.Gui.exe` + `winprovision.exe`)
 
@@ -188,7 +186,7 @@ Todos os workflows em `.github/workflows/` fixam suas actions por SHA-1 completo
 
 | Workflow | Gatilhos | Resumo |
 | --- | --- | --- |
-| [`ci.yml`](../../.github/workflows/ci.yml) | `push`/`pull_request` em `main`, manual | Executa `Check-Repository.ps1`, restaura e testa a solução em `Release` (`--blame-hang-timeout 2m`), publica GUI + CLI em NativeAOT (`win-x64`), gera o MSI e o `Setup.exe` (`build-bundle.ps1`), executa smoke test da CLI (`--version`, `--help` e código `2` para comando inválido), roda `Measure-Footprint.ps1` (`-MaxStartupMs 1000`) e publica `footprint.json`. |
+| [`ci.yml`](../../.github/workflows/ci.yml) | `push`/`pull_request` em `main`, manual | Executa `Check-Repository.ps1`, restaura e testa a solução em `Release` (`--blame-hang-timeout 2m`), publica GUI + CLI em NativeAOT (`win-x64`), gera o MSI e o `Setup.exe` (`build-bundle.ps1`) usando `<Version>` de `Directory.Build.props`, executa smoke test da CLI (`--version`, `--help` e código `2` para comando inválido), roda `Measure-Footprint.ps1` (`-MaxStartupMs 1000`) e publica `footprint.json`. |
 | [`codeql.yml`](../../.github/workflows/codeql.yml) | `push`/`pull_request` em `main`, agendado semanalmente (`23 4 * * 1`), manual | Executa análise de segurança **CodeQL** para `csharp` (`windows-2025`, compilando GUI + CLI) e `actions` (`ubuntu-latest`). |
-| [`release.yml`](../../.github/workflows/release.yml) | Manual (`version` e modo `Somente validar` ou `Publicar release`) | Valida SemVer, executa `Check-Repository.ps1` e testes em `Release`, gera o bundle (`New-ReleaseBundle.ps1`), confere hashes SHA-256 do MSI, do `Setup.exe`, dos `.sha256` e de `release.json`, gera manifesto WinGet para versões estáveis e, no modo `Publicar release` em `winprovision/WinProvision-Store` (`main`), revalida a integridade e publica o GitHub Release. |
-| [`winget-publication.yml`](../../.github/workflows/winget-publication.yml) | Manual (`version` estável `X.Y.Z` e `submit`) | Baixa o MSI e o `.sha256` da release pública, valida o hash, gera e valida os manifestos WinGet com `New-WingetManifest.ps1` e, quando `submit=true`, abre o Pull Request no repositório oficial do WinGet usando `WINGET_CREATE_GITHUB_TOKEN`. |
+| [`release.yml`](../../.github/workflows/release.yml) | Manual (`version` e modo `Somente validar` ou `Publicar release`) | Valida SemVer, exige `main` e recusa tag `v<version>` já existente em `Publicar release`, executa `Check-Repository.ps1` e testes em `Release`, gera o bundle (`New-ReleaseBundle.ps1`, com assinatura Authenticode opcional via segredos `CODESIGN_PFX_BASE64` e `CODESIGN_PFX_PASSWORD`), extrai notas de lançamento do `CHANGELOG.md`, confere hashes SHA-256 do MSI, do `Setup.exe`, dos `.sha256` e de `release.json`, gera manifesto WinGet para versões estáveis e, no modo `Publicar release` em `winprovision/WinProvision-Store` (`main`) após aprovação do environment `release`, revalida a integridade e publica o GitHub Release com `--notes-file`. |
+| [`winget-publication.yml`](../../.github/workflows/winget-publication.yml) | Manual (`version` estável `X.Y.Z` e `submit`) | Valida versão `X.Y.Z` (e a presença do segredo `WINGET_CREATE_GITHUB_TOKEN` quando `submit=true`), baixa o MSI e o `.sha256` da release pública, valida o hash, gera e valida os manifestos WinGet com `New-WingetManifest.ps1` e, quando `submit=true`, abre o Pull Request no repositório oficial do WinGet. |

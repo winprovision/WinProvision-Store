@@ -4,7 +4,7 @@ Relate problemas reproduzíveis e proponha alterações com escopo objetivo. Par
 
 ## Pré-requisitos
 
-- **Windows** (`x64` ou `ARM64`).
+- **Windows** (`x64`).
 - **SDK .NET 10** conforme a versão fixada em `global.json`.
 - **C# 14**, **Avalonia 12** e **CommunityToolkit.Mvvm** (versões gerenciadas em `Directory.Packages.props`).
 - Para publicação **NativeAOT**, Visual Studio com o workload *"Desktop development with C++"*.

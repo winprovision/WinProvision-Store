@@ -104,11 +104,11 @@ Regras de Git:
 
 ## 4. O projeto
 
-**WinProvision Store**: gerenciador de pacotes e provisionamento para Windows 10 (1809+) e 11, `x64` e `ARM64`. Reúne WinGet, Microsoft Store, Chocolatey, PowerShell 5.1 e 7, Installer Packages e o catálogo próprio, com interface gráfica e CLI. Licença MIT. Repositório **público**.
+**WinProvision Store**: gerenciador de pacotes e provisionamento para Windows 10 (1809+) e 11 (`x64`). Reúne WinGet, Microsoft Store, Chocolatey, PowerShell 5.1 e 7, Installer Packages e o catálogo próprio, com interface gráfica e CLI. Licença MIT. Repositório **público**.
 
 Tecnologia: .NET 10, C# 14, NativeAOT, Avalonia 12, CommunityToolkit.Mvvm, xUnit, WiX 5. Solução: `WinProvision.Next.slnx`.
 
-A versão `2.0.0` substitui a `1.0.18` e **ainda não foi publicada**: até o usuário decidir o contrário, só pré-releases. Não a descreva como lançada.
+A primeira versão publicada será a `2.0.0` estável, sem pré-release antes (substitui a `1.0.18`, sem instalador-ponte nem migração). Ela **ainda não foi publicada**: não a descreva como lançada enquanto não for.
 
 ### 4.1 Estrutura
 

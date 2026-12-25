@@ -6,7 +6,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [2.0.0] — Não publicada
 
-Versão principal do **WinProvision Store** para Windows 10 (1809+) e Windows 11 (`x64` e `ARM64`), licenciada sob **MIT**.
+Primeira versão estável do **WinProvision Store** para Windows 10 (1809+) e Windows 11 (`x64`), licenciada sob **MIT**.
 
 ### Adicionado
 

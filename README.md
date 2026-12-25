@@ -4,7 +4,7 @@ Instale, atualize e configure aplicativos no Windows em um só lugar — pela in
 
 [![CI](https://github.com/winprovision/WinProvision-Store/actions/workflows/ci.yml/badge.svg)](https://github.com/winprovision/WinProvision-Store/actions/workflows/ci.yml)
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
-![Windows 10/11 x64 e ARM64](https://img.shields.io/badge/Windows-10%20(1809%2B)%20%7C%2011%20(x64%20%7C%20ARM64)-0078D6.svg)
+![Windows 10/11 x64](https://img.shields.io/badge/Windows-10%20(1809%2B)%20%7C%2011%20(x64)-0078D6.svg)
 
 [Site oficial](https://winprovisionstore.com.br) · [Documentação](docs/README.md) · [Referência da CLI](docs/uso/cli/referencia-cli.md) · [Privacidade](PRIVACY.md)
 
@@ -47,9 +47,9 @@ Instale, atualize e configure aplicativos no Windows em um só lugar — pela in
 
 ## Instalação
 
-**Requisitos:** Windows 10 (1809 ou superior) ou Windows 11, arquitetura `x64` ou `ARM64`.
+**Requisitos:** Windows 10 (1809 ou superior) ou Windows 11 (`x64`).
 
-> **Aviso sobre a versão `2.0.0`:** a versão `2.0.0` ainda **não foi publicada**. Até o lançamento oficial, apenas versões de teste (pré-releases), quando disponíveis, são publicadas na página de [Releases no GitHub](https://github.com/winprovision/WinProvision-Store/releases).
+> **Aviso sobre a versão `2.0.0`:** a versão `2.0.0` será a primeira publicação estável na página de [Releases no GitHub](https://github.com/winprovision/WinProvision-Store/releases) e ainda **não foi publicada**.
 
 Ao instalar por um pacote oficial ou gerado localmente, há duas opções:
 
@@ -128,7 +128,7 @@ Execute `winprovision <comando> --help` para ver as opções de qualquer comando
 
 ## Compilar e contribuir
 
-**Pré-requisitos:** Windows (`x64` ou `ARM64`), **.NET SDK 10** (versão definida em [global.json](global.json)) e, para publicação NativeAOT, Visual Studio com o workload *"Desktop development with C++"*.
+**Pré-requisitos:** Windows `x64`, **.NET SDK 10** (versão definida em [global.json](global.json)) e, para publicação NativeAOT, Visual Studio com o workload *"Desktop development with C++"*.
 
 ```powershell
 # Executar toda a suíte de testes (incluindo arquitetura e traduções)
