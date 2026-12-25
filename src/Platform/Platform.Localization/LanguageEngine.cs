@@ -10,6 +10,13 @@ namespace WinProvision.Platform.Localization;
 public sealed class LanguageEngine
 {
     public const string FallbackLocale = "en";
+    public const string MetadataFileName = "_language.json";
+
+    private static readonly JsonDocumentOptions JsonOptions = new()
+    {
+        CommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
 
     private readonly Dictionary<string, string> _strings;
 
@@ -37,6 +44,46 @@ public sealed class LanguageEngine
             .Where(name => !string.IsNullOrEmpty(name))
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
+    }
+
+    /// <summary>
+    /// Lê o nome de exibição do idioma em <c>_language.json</c> (<c>{ "name": "..." }</c>).
+    /// Sem arquivo, sem nome válido ou com JSON inválido, devolve o próprio código da pasta.
+    /// </summary>
+    public static string GetDisplayName(string languagesRoot, string locale)
+    {
+        if (string.IsNullOrWhiteSpace(locale))
+            return locale ?? "";
+
+        string metadataPath = Path.Combine(languagesRoot, locale, MetadataFileName);
+        if (!File.Exists(metadataPath))
+            return locale;
+
+        try
+        {
+            using FileStream stream = File.OpenRead(metadataPath);
+            using JsonDocument document = JsonDocument.Parse(stream, JsonOptions);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                return locale;
+
+            if (document.RootElement.TryGetProperty("name", out JsonElement nameElement)
+                && nameElement.ValueKind == JsonValueKind.String)
+            {
+                string? name = nameElement.GetString()?.Trim();
+                if (!string.IsNullOrEmpty(name))
+                    return name;
+            }
+        }
+        catch (JsonException)
+        {
+            // JSON inválido: recai para o código da pasta.
+        }
+        catch (IOException)
+        {
+            // Falha de leitura: recai para o código da pasta.
+        }
+
+        return locale;
     }
 
     /// <summary>
@@ -108,6 +155,7 @@ public sealed class LanguageEngine
         // Ordem ordinal: o resultado é determinístico. Se a mesma chave aparecer em dois arquivos, vale o primeiro.
         IEnumerable<string> files = Directory
             .EnumerateFiles(localeDirectory, "*.json", SearchOption.AllDirectories)
+            .Where(p => !Path.GetFileName(p).Equals(MetadataFileName, StringComparison.OrdinalIgnoreCase))
             .OrderBy(p => p, StringComparer.Ordinal);
 
         foreach (string file in files)
@@ -119,11 +167,7 @@ public sealed class LanguageEngine
     private static void ReadFile(string file, Dictionary<string, string> strings)
     {
         using FileStream stream = File.OpenRead(file);
-        using JsonDocument document = JsonDocument.Parse(stream, new JsonDocumentOptions
-        {
-            CommentHandling = JsonCommentHandling.Skip,
-            AllowTrailingCommas = true,
-        });
+        using JsonDocument document = JsonDocument.Parse(stream, JsonOptions);
 
         if (document.RootElement.ValueKind != JsonValueKind.Object)
             return;

@@ -31,6 +31,7 @@ Persistência e expansão de variáveis de ambiente para opções granulares de 
 Carregamento recursivo dos arquivos JSON de tradução em `src/Languages/<idioma>/` (`en/` e `pt-BR/`, copiados com suas subpastas para `Languages/` ao lado dos executáveis) e formatação regional (`LanguageEngine`, `Localizer`).
 
 Cada idioma segue a mesma árvore de arquivos:
+- `_language.json`: metadado na raiz da pasta do idioma com `{ "name": "<nome de exibição>" }`, lido por `LanguageEngine.GetDisplayName` (não entra nas chaves de tradução; se ausente ou inválido, o rótulo recai para o código da pasta).
 - `Common.json`: chaves usadas em mais de uma área ou em camadas fora da GUI (`Platform`, `Providers`, `Foundation`).
 - `Shared.json` e `Shell.json`: chaves exclusivas de `WinProvision.Gui/Shared` e `WinProvision.Gui/Shell` (ou raiz da GUI).
 - `Features/*.json`, `Features/Extensions/*.json` e `Features/Settings/*.json`: chaves exclusivas de cada tela ou página de configurações (sem o sufixo `Page`).
@@ -38,6 +39,8 @@ Cada idioma segue a mesma árvore de arquivos:
 - `Unmapped.json`: chaves preservadas sem uso literal exato encontrado no código.
 
 Ao acrescentar uma chave nova, coloque-a no mesmo caminho relativo em todos os idiomas: no arquivo da área que a utiliza ou em `Common.json` quando compartilhada entre áreas.
+
+Para acrescentar um novo idioma sem alterar código: copie a pasta `src/Languages/en/` com o código do novo locale (ex.: `es/`), traduza apenas os valores preservando as chaves e marcadores (`{0}`, `{1}`...) e ajuste o campo `"name"` em `_language.json`.
 
 ## Referências
 

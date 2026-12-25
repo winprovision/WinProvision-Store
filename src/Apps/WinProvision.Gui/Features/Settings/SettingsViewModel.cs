@@ -77,17 +77,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         new("overlay", Localizer.T("Overlay, sliding")),
     ];
 
-    private static readonly Dictionary<string, string> LanguageNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["en"] = "English",
-        ["pt-BR"] = "Português (Brasil)",
-    };
-
-    /// <summary>Uma opção por pasta de idioma; o rótulo vem de <see cref="LanguageNames"/> ou do próprio código.</summary>
+    /// <summary>Uma opção por pasta de idioma; o rótulo vem de <c>_language.json</c> ou do próprio código.</summary>
     private static SettingsChoice[] LanguageChoices()
     {
         var choices = LanguageEngine.AvailableLocales(Localizer.DefaultLanguagesRoot)
-            .Select(locale => new SettingsChoice(locale, LanguageNames.GetValueOrDefault(locale, locale)))
+            .Select(locale => new SettingsChoice(locale, LanguageEngine.GetDisplayName(Localizer.DefaultLanguagesRoot, locale)))
             .ToArray();
         return choices.Length > 0 ? choices : [new SettingsChoice(LanguageEngine.FallbackLocale, "English")];
     }

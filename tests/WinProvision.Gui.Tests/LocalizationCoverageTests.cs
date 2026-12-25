@@ -29,6 +29,9 @@ public sealed class LocalizationCoverageTests
             var keys = new HashSet<string>(StringComparer.Ordinal);
             foreach (string file in Directory.EnumerateFiles(dir, "*.json", SearchOption.AllDirectories))
             {
+                if (Path.GetFileName(file).Equals("_language.json", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
                 using var doc = JsonDocument.Parse(File.ReadAllText(file), new JsonDocumentOptions
                 {
                     CommentHandling = JsonCommentHandling.Skip,

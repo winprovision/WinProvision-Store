@@ -280,8 +280,56 @@ public sealed class LocalizationTests : IDisposable
         Assert.True(errors.Count == 0, "Marcadores de formatação divergentes:\n  " + string.Join("\n  ", errors));
     }
 
+    [Fact]
+    public void GetDisplayNameReadsMetadataFileForRealAndCustomLocales()
+    {
+        Assert.Equal("English", LanguageEngine.GetDisplayName(RealLanguagesRoot, "en"));
+        Assert.Equal("Português (Brasil)", LanguageEngine.GetDisplayName(RealLanguagesRoot, "pt-BR"));
+
+        WriteFile("es/_language.json", """{ "name": "Español" }""");
+        WriteFile("es/Common.json", """{ "Enabled": "Activado" }""");
+
+        Assert.Contains("es", LanguageEngine.AvailableLocales(_temp));
+        Assert.Equal("Español", LanguageEngine.GetDisplayName(_temp, "es"));
+    }
+
+    [Fact]
+    public void GetDisplayNameFallsBackToFolderCodeWhenMissingOrInvalid()
+    {
+        WriteFile("fr/Common.json", """{ "Enabled": "Activé" }""");
+        WriteFile("de/_language.json", """{ "other": "Deutsch" }""");
+        WriteFile("it/_language.json", """{ "name": "   " }""");
+        WriteFile("ja/_language.json", """{ "name": 123 }""");
+        WriteFile("ko/_language.json", """{ invalid json""");
+
+        Assert.Equal("fr", LanguageEngine.GetDisplayName(_temp, "fr"));
+        Assert.Equal("de", LanguageEngine.GetDisplayName(_temp, "de"));
+        Assert.Equal("it", LanguageEngine.GetDisplayName(_temp, "it"));
+        Assert.Equal("ja", LanguageEngine.GetDisplayName(_temp, "ja"));
+        Assert.Equal("ko", LanguageEngine.GetDisplayName(_temp, "ko"));
+    }
+
+    [Fact]
+    public void MetadataFileNameKeyIsNotLoadedAsTranslation()
+    {
+        WriteFile("en/_language.json", """{ "name": "English" }""");
+        WriteFile("en/Common.json", """{ "Enabled": "Enabled" }""");
+        WriteFile("pt-BR/_language.json", """{ "name": "Português (Brasil)" }""");
+        WriteFile("pt-BR/Common.json", """{ "Enabled": "Ativado" }""");
+
+        var tempEngine = LanguageEngine.Load(_temp, "pt-BR");
+        Assert.Equal("name", tempEngine.Translate("name"));
+        Assert.Equal("Ativado", tempEngine.Translate("Enabled"));
+
+        var realPt = LanguageEngine.Load(RealLanguagesRoot, "pt-BR");
+        var realEn = LanguageEngine.Load(RealLanguagesRoot, "en");
+        Assert.NotEqual("Português (Brasil)", realPt.Translate("name"));
+        Assert.NotEqual("English", realEn.Translate("name"));
+    }
+
     private static string[] EnumerateTranslationFiles(string localeDir) =>
         Directory.EnumerateFiles(localeDir, "*.json", SearchOption.AllDirectories)
+            .Where(path => !Path.GetFileName(path).Equals(LanguageEngine.MetadataFileName, StringComparison.OrdinalIgnoreCase))
             .Select(path => Path.GetRelativePath(localeDir, path).Replace('\\', '/'))
             .OrderBy(path => path, StringComparer.Ordinal)
             .ToArray();
