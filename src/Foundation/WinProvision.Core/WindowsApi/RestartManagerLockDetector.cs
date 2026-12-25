@@ -97,14 +97,13 @@ public sealed class RestartManagerLockDetector : IFileLockDetector
             var info = new RM_PROCESS_INFO[capacity];
             var count = capacity;
 
-            WIN32_ERROR code;
+            var code = PInvoke.RmGetList(session, out needed, ref count, info, out _);
             var processes = new List<LockingProcess>();
-            unsafe
+            if (code == WIN32_ERROR.ERROR_SUCCESS)
             {
-                fixed (RM_PROCESS_INFO* infoPtr = info)
+                unsafe
                 {
-                    code = PInvoke.RmGetList(session, out needed, ref count, infoPtr, out _);
-                    if (code == WIN32_ERROR.ERROR_SUCCESS)
+                    fixed (RM_PROCESS_INFO* infoPtr = info)
                     {
                         for (var i = 0; i < count; i++)
                         {
