@@ -319,9 +319,7 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
             var isUpgradeOrExisting = _isRelatedUpgrade || isAlreadyInstalled;
             var initialAddToPath = _overrides.AddToPath ?? (isUpgradeOrExisting ? _savedAddToPath : null) ?? true;
             // Em instalação nova interativa, ambos os itens vêm marcados por padrão; em upgrade, preserva o estado atual.
-            var initialDesktopShortcut = _overrides.DesktopShortcut
-                ?? (isUpgradeOrExisting ? _detectedDesktopShortcut : null)
-                ?? true;
+            var initialDesktopShortcut = ResolveDesktopShortcut(isUpgradeOrExisting, newInstallDefault: true);
 
             _viewModel?.SetDetected(
                 isAlreadyInstalled,
@@ -332,6 +330,24 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
         });
 
         base.OnDetectComplete(args);
+    }
+
+    protected override void OnPlanPackageBegin(PlanPackageBeginEventArgs args)
+    {
+        // Sem isto o Burn não remove um pacote Permanent.
+        if (args.PackageId == MainMsiPackageId)
+        {
+            if (_activeOperation == SetupOperation.Uninstall)
+            {
+                args.State = RequestState.Absent;
+            }
+            else if (_activeOperation == SetupOperation.Repair)
+            {
+                args.State = RequestState.Repair;
+            }
+        }
+
+        base.OnPlanPackageBegin(args);
     }
 
     protected override void OnPlanMsiFeature(PlanMsiFeatureEventArgs args)
@@ -485,10 +501,19 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
         // prioriza linha de comando explícita -> configuração salva -> padrão seguro.
         _effectiveInstallFolder = _overrides.InstallFolder ?? _savedInstallFolder ?? defaultFolder;
         _effectiveAddToPath = _overrides.AddToPath ?? _savedAddToPath ?? true;
-        _effectiveDesktopShortcut = _overrides.DesktopShortcut
-            ?? (isUpgradeOrRepair ? _detectedDesktopShortcut : null)
-            ?? false;
+        _effectiveDesktopShortcut = ResolveDesktopShortcut(isUpgradeOrRepair, newInstallDefault: false);
     }
+
+    // Numa atualização o ProductCode muda e o Burn não detecta as features antigas: vale o atalho que já existe.
+    private bool ResolveDesktopShortcut(bool isExistingInstall, bool newInstallDefault) =>
+        SetupLogic.ResolveDesktopShortcut(
+            _overrides.DesktopShortcut,
+            isExistingInstall,
+            _detectedDesktopShortcut,
+            File.Exists(Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory),
+                "WinProvision Store.lnk")),
+            newInstallDefault);
 
     private void ApplyVariablesAndPlan(LaunchAction action)
     {

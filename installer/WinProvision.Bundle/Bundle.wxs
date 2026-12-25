@@ -22,10 +22,14 @@
     </BootstrapperApplication>
 
     <Chain>
+      <!-- O MSI é o único registro em "Aplicativos instalados": com o pacote Permanent o Burn não registra o Setup.exe,
+           então a autoatualização (que instala só o MSI) não deixa uma entrada antiga para trás.
+           Desinstalar e reparar pela interface são pedidos explicitamente em OnPlanPackageBegin. -->
       <MsiPackage Id="WinProvisionMsi"
                   SourceFile="$(MsiPath)"
                   Compressed="yes"
-                  Visible="no"
+                  Permanent="yes"
+                  Visible="yes"
                   EnableFeatureSelection="yes">
         <MsiProperty Name="INSTALLFOLDER" Value="[InstallFolder]" />
         <MsiProperty Name="ADDTOPATH" Value="[AddToPath]" />

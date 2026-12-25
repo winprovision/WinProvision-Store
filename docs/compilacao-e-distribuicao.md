@@ -141,6 +141,8 @@ Além do MSI, o repositório oferece um bundle WiX Burn em `installer/WinProvisi
 pwsh -File installer/build-bundle.ps1 -Version 2.0.0
 ```
 
+O bundle não se registra no Windows (o MSI é um pacote `Permanent`), então há uma única entrada em "Aplicativos instalados", a do MSI, e a autoatualização pelo MSI não deixa resíduo. A desinstalação e o reparo pedidos pela interface são solicitados explicitamente ao Burn.
+
 O script gera o MSI (ou reaproveita o existente com `-SkipMsiBuild`), publica a interface Avalonia (`win-x64`, self-contained) e produz `WinProvision.Store-<versão>-x64-Setup.exe` e o `.sha256` em `installer/artifacts/`. A interface usa o ícone do aplicativo, tema Fluent com Mica no Windows 11 (com fallback de renderização por software), exige Windows 10 1809+ x64, não exibe logs técnicos na tela, não abre o aplicativo automaticamente ao concluir e oferece **Adicionar ao PATH do sistema** e **Criar ícone na Área de Trabalho** marcados por padrão na instalação interativa. Em modo silencioso (`/quiet` / `/passive`), respeita `InstallFolder=...`, `AddToPath=0|1` e `DesktopShortcut=0|1`, detecta upgrades/downgrades vindos de Burn ou MSI avulso e preserva as preferências existentes.
 
 ### Testes em Windows Sandbox

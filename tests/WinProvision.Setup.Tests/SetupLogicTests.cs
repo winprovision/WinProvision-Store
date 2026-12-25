@@ -47,6 +47,18 @@ public sealed class SetupLogicTests
     }
 
     [Theory]
+    // pedido, instalação existente, feature detectada, atalho no disco, padrão de instalação nova, esperado
+    [InlineData(null, true, null, true, false, true)]   // atualização silenciosa mantém o atalho
+    [InlineData(null, true, null, false, true, false)]  // atualização interativa não recria o que foi apagado
+    [InlineData(null, true, false, true, true, false)]  // a feature detectada vale mais que o arquivo
+    [InlineData(null, false, null, false, true, true)]
+    [InlineData(null, false, null, true, false, false)]
+    [InlineData(false, true, true, true, true, false)]
+    public void AtalhoRespeitaPedidoEstadoAtualEPadrao(
+        bool? requested, bool existing, bool? feature, bool onDisk, bool newDefault, bool expected) =>
+        Assert.Equal(expected, SetupLogic.ResolveDesktopShortcut(requested, existing, feature, onDisk, newDefault));
+
+    [Theory]
     [InlineData(0, 0, 0)]
     [InlineData(100, 0, 20)]
     [InlineData(100, 50, 60)]

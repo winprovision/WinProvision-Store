@@ -55,6 +55,7 @@ Saída em `installer/artifacts/`: `WinProvision.Store-<versão>-x64-Setup.exe` e
   WinProvision.Store-2.0.0-x64-Setup.exe /quiet /norestart
   ```
   Argumentos opcionais: `InstallFolder="C:\..."`, `AddToPath=0|1` (padrão `1`), `DesktopShortcut=0|1` (padrão `0` em `/quiet` e `/passive`; `1` na instalação interativa).
+- O `Setup.exe` não aparece em "Aplicativos instalados": o único registro é o do MSI, por onde o Windows desinstala e a autoatualização atualiza. Executar o `Setup.exe` sobre a mesma compilação já instalada oferece **Reparar** e **Desinstalar**.
 - Em atualizações e reparos, o MSI e o Burn preservam a pasta de instalação, a opção de `PATH` e o estado do atalho na Área de Trabalho, encerram o `WinProvision.Gui.exe` (inclusive na bandeja) de forma limpa e bloqueiam downgrades (`1638`).
 
 ## Smoke test automático
