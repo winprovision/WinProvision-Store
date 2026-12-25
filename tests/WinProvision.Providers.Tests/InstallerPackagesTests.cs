@@ -249,6 +249,20 @@ public sealed class InstallerPackagesTests : IDisposable
     }
 
     [Fact]
+    public async Task AnUninstallerThatAsksForAdministratorIsRetriedElevated()
+    {
+        Exe("app", """{ "id": "App", "version": "1.0", "installer": "nsis", "uninstallKey": "AppKey" }""");
+        _sources.Add("Empresa", _feed);
+        _entries.Add(Entry("AppKey", "App", "1.0", perMachine: false, uninstall: $"\"{SystemExe}\""));
+        _onRun = options => options.FileName == Elevation.Tool ? 3010 : throw new Win32Exception(740);
+
+        var result = await Create().UninstallAsync(new UninstallRequest(Package("App")));
+
+        Assert.Equal(OperationStatus.NeedsReboot, result.Status);
+        Assert.Single(_elevation.Calls);
+    }
+
+    [Fact]
     public void UninstallPlansFollowTheTechnology()
     {
         var request = new UninstallRequest(Package("x"));

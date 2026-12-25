@@ -26,6 +26,7 @@ public sealed class LocalUninstaller
     private const int UnknownProductWin32 = 1605;
     private const int RebootRequiredWin32 = 3010;
     private const int RebootInitiatedWin32 = 1641;
+    private const int ElevationRequiredWin32 = 740;
 
     private readonly Func<string, IReadOnlyList<string>, Action<string>?, TimeSpan?, CancellationToken, Task<OperationResult<ProcessRunResult>>> _runProcess;
     private readonly IElevationService? _elevation;
@@ -77,8 +78,12 @@ public sealed class LocalUninstaller
         var executable = plan.Executable;
         var arguments = plan.Arguments;
 
-        if (plan.RequiresElevation || forceElevation)
+        var elevated = false;
+
+        // Nulo quando a linha de comando ficou pronta para rodar como administrador.
+        async Task<OperationResult?> ElevateAsync()
         {
+            elevated = true;
             if (_elevation is null)
                 return OperationResult.ElevationRequired($"'{packageId}' exige privilégios de administrador para desinstalação.");
 
@@ -88,14 +93,19 @@ public sealed class LocalUninstaller
                 return prepared.Status switch
                 {
                     OperationStatus.Cancelled => OperationResult.CancelledResult(prepared.Message ?? $"Desinstalação de '{packageId}' cancelada."),
-                    OperationStatus.RequiresElevation => OperationResult.ElevationRequired(prepared.Message ?? $"'{packageId}' exige privilégios de administrador."),
+                    // O serviço recusa com status Failed e este código: recusa precisa chegar como falta de permissão.
+                    _ when prepared.ErrorCode == OperationErrorCode.ElevationRequired => OperationResult.ElevationRequired(prepared.Message ?? $"'{packageId}' exige privilégios de administrador."),
                     _ => OperationResult.Fail(prepared.ErrorCode, prepared.Message ?? "Falha ao elevar o desinstalador.", prepared.NativeExitCode)
                 };
             }
 
             executable = prepared.Value.FileName;
             arguments = prepared.Value.Arguments;
+            return null;
         }
+
+        if ((plan.RequiresElevation || forceElevation) && await ElevateAsync().ConfigureAwait(false) is { } refused)
+            return refused;
 
         progress?.Report(new OperationProgress(Stage, Message: $"Desinstalando {packageId}..."));
 
@@ -109,6 +119,16 @@ public sealed class LocalUninstaller
         for (;;)
         {
             var run = await _runProcess(executable, arguments, Forward, DefaultProcessTimeout, cancellationToken).ConfigureAwait(false);
+
+            // 740: o Windows recusou iniciar sem administrador, então nada foi removido ainda. Repete uma vez pelo Elevator.
+            if (!elevated && (run.Value is null ? run.NativeExitCode : run.Value.ExitCode) == ElevationRequiredWin32)
+            {
+                progress?.Report(new OperationProgress(Stage, Message: "O desinstalador exige administrador; repetindo pelo WinProvision Elevator..."));
+                if (await ElevateAsync().ConfigureAwait(false) is { } denied)
+                    return denied;
+                continue;
+            }
+
             if (run.Value is null)
             {
                 return run.Status == OperationStatus.Cancelled
@@ -127,6 +147,10 @@ public sealed class LocalUninstaller
                 await _waitForInstaller(cancellationToken).ConfigureAwait(false);
                 continue;
             }
+
+            // UAC negado ou sem resposta: o desinstalador nem começou.
+            if (exitCode == ElevatorCommandLine.ErrorExitCode && ElevatorCommandLine.IsElevator(executable))
+                return OperationResult.ElevationRequired("Permissão de administrador não concedida.");
 
             var result = MapExitCode(plan.Kind, exitCode, packageId);
             // Com reinicialização pendente a entrada pode só sumir depois dela.
