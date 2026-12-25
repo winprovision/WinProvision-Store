@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-    Gera o pacote completo de release do WinProvision Store (MSI, SHA-256 e release.json).
+    Gera o pacote completo de release do WinProvision Store (MSI, Setup.exe, SHA-256 e release.json).
 
 .DESCRIPTION
-    Executa installer/build-msi.ps1 com a parte numérica da versão (X.Y.Z exigida pelo WiX),
-    copia o MSI com o nome SemVer completo, gera o arquivo .sha256 e o manifesto release.json
+    Executa installer/build-bundle.ps1 (que gera o MSI e o Setup.exe) com a parte numérica da versão (X.Y.Z exigida pelo WiX),
+    copia os dois com o nome SemVer completo, gera os arquivos .sha256 e o manifesto release.json
     em UTF-8 sem BOM. Compatível com Windows PowerShell 5.1 e PowerShell 7+.
 
 .EXAMPLE
@@ -82,7 +82,7 @@ if ([System.IO.Path]::IsPathRooted($OutDir)) {
 
 # O WiX MSI exige ProductVersion numérica (X.Y.Z); sufixos de pré-lançamento ficam apenas no nome final/tag.
 $msiVersion = ($Version -split '-', 2)[0]
-$buildScript = Join-Path $repoRoot 'installer\build-msi.ps1'
+$buildScript = Join-Path $repoRoot 'installer\build-bundle.ps1'
 if (-not (Test-Path -LiteralPath $buildScript -PathType Leaf)) {
     throw "Script de build do instalador não encontrado: $buildScript"
 }
@@ -94,7 +94,7 @@ if (-not [string]::IsNullOrWhiteSpace($CertificateThumbprint)) {
     $buildParams.CertificateThumbprint = $CertificateThumbprint
 }
 
-Write-Host "Gerando MSI com ProductVersion=$msiVersion (versão da release=$Version)..."
+Write-Host "Gerando MSI e Setup.exe com ProductVersion=$msiVersion (versão da release=$Version)..."
 & $buildScript @buildParams
 
 $sourceMsiPath = Join-Path $repoRoot "installer\artifacts\WinProvision.Store-$msiVersion-x64.msi"
@@ -119,6 +119,20 @@ $destShaPath = Join-Path $resolvedOutDir $shaFileName
 $shaHash = (Get-FileHash -LiteralPath $destShaPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $msiInfo = Get-Item -LiteralPath $destMsiPath
 $shaInfo = Get-Item -LiteralPath $destShaPath
+
+$setupFileName = "WinProvision.Store-$Version-x64-Setup.exe"
+$sourceSetupPath = Join-Path $repoRoot "installer\artifacts\WinProvision.Store-$msiVersion-x64-Setup.exe"
+if (-not (Test-Path -LiteralPath $sourceSetupPath -PathType Leaf)) {
+    throw "Setup.exe gerado não encontrado em: $sourceSetupPath"
+}
+$destSetupPath = Join-Path $resolvedOutDir $setupFileName
+Copy-Item -LiteralPath $sourceSetupPath -Destination $destSetupPath -Force
+$setupHash = (Get-FileHash -LiteralPath $destSetupPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$setupShaFileName = "$setupFileName.sha256"
+$destSetupShaPath = Join-Path $resolvedOutDir $setupShaFileName
+[System.IO.File]::WriteAllText($destSetupShaPath, "$setupHash  $setupFileName`n", $utf8NoBom)
+$setupInfo = Get-Item -LiteralPath $destSetupPath
+$setupShaInfo = Get-Item -LiteralPath $destSetupShaPath
 
 $productCode = Get-MsiProductCode -MsiPath $destMsiPath
 
@@ -151,6 +165,16 @@ $manifest = [ordered]@{
             name      = $shaFileName
             sizeBytes = [int64]$shaInfo.Length
             sha256    = $shaHash
+        },
+        [ordered]@{
+            name      = $setupFileName
+            sizeBytes = [int64]$setupInfo.Length
+            sha256    = $setupHash
+        },
+        [ordered]@{
+            name      = $setupShaFileName
+            sizeBytes = [int64]$setupShaInfo.Length
+            sha256    = (Get-FileHash -LiteralPath $destSetupShaPath -Algorithm SHA256).Hash.ToLowerInvariant()
         }
     )
 }
@@ -162,6 +186,7 @@ $releaseJson = ($manifest | ConvertTo-Json -Depth 5) + "`n"
 Write-Host "Bundle de release gerado em: $resolvedOutDir"
 Write-Host "  MSI:          $msiFileName ($msiHash)"
 Write-Host "  Checksum:     $shaFileName"
+Write-Host "  Setup.exe:    $setupFileName ($setupHash)"
 Write-Host "  Manifesto:    release.json"
 if (-not [string]::IsNullOrWhiteSpace($productCode)) {
     Write-Host "  ProductCode:  $productCode"

@@ -168,6 +168,7 @@ pwsh -File scripts/release/New-ReleaseBundle.ps1 -Version 2.0.0
 Aceita versões SemVer estáveis (`2.0.0`) ou pré-lançamentos (`2.0.0-beta.1`), gerando em `artifacts/release/`:
 - `WinProvision.Store-<versão>-x64.msi` (para pré-lançamentos, o `ProductVersion` interno do WiX usa apenas `X.Y.Z`)
 - `WinProvision.Store-<versão>-x64.msi.sha256`
+- `WinProvision.Store-<versão>-x64-Setup.exe` e `.sha256`
 - `release.json` (UTF-8 sem BOM, com `schemaVersion`, `version`, `msiVersion`, `tag`, `commit`, `generatedUtc`, `upgradeCode`, `productCode` e lista de arquivos com tamanho e SHA-256).
 
 ### Gerar e validar manifestos WinGet
@@ -186,7 +187,7 @@ Todos os workflows em `.github/workflows/` fixam suas actions por SHA-1 completo
 
 | Workflow | Gatilhos | Resumo |
 | --- | --- | --- |
-| [`ci.yml`](../.github/workflows/ci.yml) | `push`/`pull_request` em `main`, manual | Executa `Check-Repository.ps1`, restaura e testa a solução em `Release` (`--blame-hang-timeout 2m`), publica GUI + CLI em NativeAOT (`win-x64`), executa smoke test da CLI (`--version`, `--help` e código `2` para comando inválido), roda `Measure-Footprint.ps1` (`-MaxStartupMs 1000`) e publica `footprint.json`. |
+| [`ci.yml`](../.github/workflows/ci.yml) | `push`/`pull_request` em `main`, manual | Executa `Check-Repository.ps1`, restaura e testa a solução em `Release` (`--blame-hang-timeout 2m`), publica GUI + CLI em NativeAOT (`win-x64`), gera o MSI e o `Setup.exe` (`build-bundle.ps1`), executa smoke test da CLI (`--version`, `--help` e código `2` para comando inválido), roda `Measure-Footprint.ps1` (`-MaxStartupMs 1000`) e publica `footprint.json`. |
 | [`codeql.yml`](../.github/workflows/codeql.yml) | `push`/`pull_request` em `main`, agendado semanalmente (`23 4 * * 1`), manual | Executa análise de segurança **CodeQL** para `csharp` (`windows-2025`, compilando GUI + CLI) e `actions` (`ubuntu-latest`). |
-| [`release.yml`](../.github/workflows/release.yml) | Manual (`version` e modo `Somente validar` ou `Publicar release`) | Valida SemVer, executa `Check-Repository.ps1` e testes em `Release`, gera o bundle (`New-ReleaseBundle.ps1`), confere hashes SHA-256 do MSI, `.sha256` e `release.json`, gera manifesto WinGet para versões estáveis e, no modo `Publicar release` em `winprovision/WinProvision-Store` (`main`), revalida a integridade e publica o GitHub Release. |
+| [`release.yml`](../.github/workflows/release.yml) | Manual (`version` e modo `Somente validar` ou `Publicar release`) | Valida SemVer, executa `Check-Repository.ps1` e testes em `Release`, gera o bundle (`New-ReleaseBundle.ps1`), confere hashes SHA-256 do MSI, do `Setup.exe`, dos `.sha256` e de `release.json`, gera manifesto WinGet para versões estáveis e, no modo `Publicar release` em `winprovision/WinProvision-Store` (`main`), revalida a integridade e publica o GitHub Release. |
 | [`winget-publication.yml`](../.github/workflows/winget-publication.yml) | Manual (`version` estável `X.Y.Z` e `submit`) | Baixa o MSI e o `.sha256` da release pública, valida o hash, gera e valida os manifestos WinGet com `New-WingetManifest.ps1` e, quando `submit=true`, abre o Pull Request no repositório oficial do WinGet usando `WINGET_CREATE_GITHUB_TOKEN`. |

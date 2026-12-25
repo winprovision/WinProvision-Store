@@ -21,7 +21,7 @@ defaults:
 jobs:
   validate:
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,6 +48,10 @@ jobs:
           $env:PATH += ";${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
           dotnet publish src\Apps\WinProvision.Gui\WinProvision.Gui.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained -o artifacts\ci\publish\win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # A interface do instalador e o bundle ficam fora da solução: só este passo os compila.
+      - name: Gerar instalador (MSI + Setup.exe)
+        run: .\installer\build-bundle.ps1 -Version 2.0.0
 
       - name: Smoke test CLI e footprint
         run: |
