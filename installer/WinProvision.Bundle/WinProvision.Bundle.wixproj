@@ -1,0 +1,13 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputType>Bundle</OutputType>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">2.0.0</ProductVersion>
+    <Platform>x64</Platform>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <OutputName>WinProvision.Store-$(ProductVersion)-x64-Setup</OutputName>
+    <DefineConstants>ProductVersion=$(ProductVersion);SetupUiDir=$(SetupUiDir);MsiPath=$(MsiPath)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(SetupUiPayloadsFile)' != ''">
+    <Compile Include="$(SetupUiPayloadsFile)" />
+  </ItemGroup>
+</Project>

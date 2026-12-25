@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!-- UpgradeCode próprio do bundle Burn (diferente do UpgradeCode do MSI). Nunca altere. -->
+  <Bundle Name="WinProvision Store"
+          Manufacturer="WinProvision"
+          Version="$(ProductVersion)"
+          UpgradeCode="F4C9A1B7-2E6D-48C3-9A51-7D0E3B2F6C84"
+          IconSourceFile="..\assets\winprovision.ico"
+          Compressed="yes">
+
+    <Variable Name="InstallFolder" Type="formatted" Value="[ProgramFiles64Folder]WinProvision Store" />
+    <Variable Name="AddToPath" Type="string" Value="1" />
+    <Variable Name="CreateDesktopShortcut" Type="string" Value="1" />
+
+    <BootstrapperApplication SourceFile="$(SetupUiDir)\WinProvision.Setup.Ui.exe">
+      <PayloadGroupRef Id="SetupUiPayloads" />
+    </BootstrapperApplication>
+
+    <Chain>
+      <MsiPackage Id="WinProvisionMsi"
+                  SourceFile="$(MsiPath)"
+                  Compressed="yes"
+                  Visible="no">
+        <MsiProperty Name="INSTALLFOLDER" Value="[InstallFolder]" />
+        <MsiProperty Name="ADDTOPATH" Value="[AddToPath]" />
+      </MsiPackage>
+    </Chain>
+  </Bundle>
+</Wix>
