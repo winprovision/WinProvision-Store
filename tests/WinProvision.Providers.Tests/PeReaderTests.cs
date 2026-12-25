@@ -195,23 +195,21 @@ public sealed class PeReaderTests
     }
 
     [Fact]
-    public void RejectsTruncationAtEveryStage()
+    public void RejectsTruncationInHeaderAndSectionTableAndHandlesTruncatedSectionBody()
     {
         var valid = BuildMinimalPe(true, PeReader.MachineAmd64, ".text", [1, 2, 3, 4]);
-        foreach (int len in new[] { 0, 10, 63, 64, 80, 100, 320, valid.Length - 1 })
-        {
-            if (len >= valid.Length)
-                continue;
-            // Truncar no cabeçalho/tabela falha com InvalidDataException; truncar no corpo de uma seção pode apenas encurtar.
-            try
-            {
-                _ = PeReader.Read(new MemoryStream(valid[..len]));
-            }
-            catch (InvalidDataException)
-            {
-                // esperado
-            }
-        }
+        // Cabeçalho DOS (64) + cabeçalho PE (24) + opcional PE32+ (240) + 1 entrada de seção (40) = 368 bytes.
+        const int sectionBodyStart = 0x40 + 24 + 240 + 40;
+        Assert.Equal(sectionBodyStart + 4, valid.Length);
+
+        foreach (int len in new[] { 0, 10, 63, 64, 80, 100, 320, sectionBodyStart - 1 })
+            Assert.Throws<InvalidDataException>(() => PeReader.Read(new MemoryStream(valid[..len])));
+
+        // Com a tabela de seções completa e o corpo truncado, PeReader limita imageEnd ao tamanho real do arquivo.
+        var info = PeReader.Read(new MemoryStream(valid[..(valid.Length - 1)]));
+        Assert.Equal(PeReader.MachineAmd64, info.Machine);
+        Assert.Equal([".text"], info.Sections);
+        Assert.Empty(info.OverlayHead);
     }
 
     [Fact]

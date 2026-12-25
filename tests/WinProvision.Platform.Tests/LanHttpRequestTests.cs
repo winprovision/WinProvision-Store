@@ -120,6 +120,7 @@ public sealed class LanHttpRequestTests
     [Theory]
     [InlineData("ZZ\r\nabc\r\n0\r\n\r\n")]
     [InlineData("-1\r\n0\r\n\r\n")]
+    [InlineData("FFFFFFFFFFFFFFFF\r\n0\r\n\r\n")]
     public async Task RejectsInvalidChunkSizeWith400(string chunkedBody)
     {
         using var stream = Bytes($"POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n{chunkedBody}");
@@ -154,6 +155,10 @@ public sealed class LanHttpRequestTests
         using var stream = Bytes("POST / HTTP/1.1\r\nContent-Length: 10\r\n\r\nshort");
         var req = await LanHttpRequest.ReadAsync(stream, null, TestToken());
         await Assert.ThrowsAsync<EndOfStreamException>(() => req.Body.ReadAllAsync(100, TestToken()));
+
+        using var chunkedStream = Bytes("POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\nA\r\nshort");
+        var chunkedReq = await LanHttpRequest.ReadAsync(chunkedStream, null, TestToken());
+        await Assert.ThrowsAsync<EndOfStreamException>(() => chunkedReq.Body.ReadAllAsync(100, TestToken()));
     }
 
     [Fact]

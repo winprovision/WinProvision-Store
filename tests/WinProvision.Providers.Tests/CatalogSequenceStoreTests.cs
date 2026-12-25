@@ -67,6 +67,22 @@ public sealed class CatalogSequenceStoreTests : IDisposable
     }
 
     [Fact]
+    public void IgnoresPreExistingStaleTempFileWithoutCorruptingState()
+    {
+        Directory.CreateDirectory(_temp);
+        string staleTemp = Path.Combine(_temp, "sequence.tmp-old-crash");
+        File.WriteAllText(staleTemp, """{"Sequence":999}""");
+
+        var store = new CatalogSequenceStore(_temp);
+        Assert.Null(store.GetAcceptedSequence());
+        Assert.True(store.TryAccept(7));
+        Assert.Equal(7, store.GetAcceptedSequence());
+        // Comportamento atual: CatalogSequenceStore remove apenas o próprio arquivo temporário, não sobras antigas.
+        Assert.True(File.Exists(staleTemp));
+        Assert.Single(Directory.GetFiles(_temp, "sequence.tmp-*"));
+    }
+
+    [Fact]
     public async Task HandlesConcurrentCallsKeepingHighestSequence()
     {
         var store = new CatalogSequenceStore(_temp);
