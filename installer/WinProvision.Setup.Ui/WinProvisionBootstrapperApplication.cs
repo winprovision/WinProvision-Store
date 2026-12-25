@@ -55,35 +55,60 @@ internal sealed class WinProvisionBootstrapperApplication : BootstrapperApplicat
             return;
         }
 
-        var builder = AppBuilder.Configure<App>()
-            .UsePlatformDetect()
-            .LogToTrace();
-
-        var lifetime = new ClassicDesktopStyleApplicationLifetime
+        Exception? uiError = null;
+        var uiThread = new Thread(() =>
         {
-            ShutdownMode = ShutdownMode.OnMainWindowClose
+            try
+            {
+                var builder = AppBuilder.Configure<App>()
+                    .UsePlatformDetect()
+                    .LogToTrace();
+
+                var lifetime = new ClassicDesktopStyleApplicationLifetime
+                {
+                    ShutdownMode = ShutdownMode.OnMainWindowClose
+                };
+
+                builder.SetupWithLifetime(lifetime);
+
+                _window = new MainWindow();
+                _viewModel = new SetupViewModel(
+                    version,
+                    defaultFolder,
+                    StartOperation,
+                    CancelOperation,
+                    CloseWindow,
+                    () => _window.PickInstallFolderAsync(_viewModel!.InstallFolder));
+
+                _window.DataContext = _viewModel;
+                _window.Opened += (_, _) =>
+                {
+                    _hwnd = _window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+                    _engine.Detect(_hwnd);
+                };
+
+                lifetime.MainWindow = _window;
+                lifetime.Start(Array.Empty<string>());
+            }
+            catch (Exception ex)
+            {
+                uiError = ex;
+            }
+        })
+        {
+            IsBackground = false,
+            Name = "WinProvision.Setup.Ui"
         };
 
-        builder.SetupWithLifetime(lifetime);
+        uiThread.SetApartmentState(ApartmentState.STA);
+        uiThread.Start();
+        uiThread.Join();
 
-        _window = new MainWindow();
-        _viewModel = new SetupViewModel(
-            version,
-            defaultFolder,
-            StartOperation,
-            CancelOperation,
-            CloseWindow,
-            () => _window.PickInstallFolderAsync(_viewModel!.InstallFolder));
-
-        _window.DataContext = _viewModel;
-        _window.Opened += (_, _) =>
+        if (uiError is not null)
         {
-            _hwnd = _window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
-            _engine.Detect(_hwnd);
-        };
-
-        lifetime.MainWindow = _window;
-        lifetime.Start(Array.Empty<string>());
+            _engine.Log(LogLevel.Error, $"Falha ao iniciar a interface do instalador: {uiError}");
+            ExitCode = uiError.HResult != 0 ? uiError.HResult : 1;
+        }
 
         _engine.Quit(ExitCode);
     }
