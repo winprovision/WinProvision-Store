@@ -1,123 +1,151 @@
 # WinProvision Store
 
-Gerenciador de aplicativos e provisionamento automatizado para Windows (`SetupComplete`, `FirstLogon` e uso interativo), com interface desktop em **Avalonia 12** (`WinProvision.Gui.exe`) e linha de comando **NativeAOT** (`winprovision.exe`).
+Instale, atualize e configure aplicativos no Windows em um só lugar — pela interface gráfica ou pela linha de comando, sem telemetria.
 
-- **Versão:** `2.0.0` (ainda não publicada)
-- **Licença:** [MIT](LICENSE)
-- **Plataformas:** Windows 10 (1809+) e Windows 11 (`x64` e `ARM64`)
-- **Site oficial:** <https://winprovisionstore.com.br>
-- **Repositório:** <https://github.com/winprovision/WinProvision-Store>
+[![CI](https://github.com/winprovision/WinProvision-Store/actions/workflows/ci.yml/badge.svg)](https://github.com/winprovision/WinProvision-Store/actions/workflows/ci.yml)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
+![Windows 10/11 x64 e ARM64](https://img.shields.io/badge/Windows-10%20(1809%2B)%20%7C%2011%20(x64%20%7C%20ARM64)-0078D6.svg)
 
-## Principais recursos
+[Site oficial](https://winprovisionstore.com.br) · [Documentação](docs/README.md) · [Referência da CLI](docs/cli.md) · [Privacidade](PRIVACY.md)
 
-- **7 provedores integrados:** **WinGet** (CLI e API COM), **Microsoft Store** (`store.exe`), **Chocolatey**, **PowerShell 5.1** (`winps`), **PowerShell 7** (`pwsh`), **Installer Packages** (`installer` — pastas locais/rede e feeds HTTPS) e **Catálogo WinProvision** (`https://cdn.winprovisionstore.com.br/v3/winget/`).
-- **Interface gráfica Avalonia 12:** telas para descoberta, atualizações, pacotes instalados, coleções (`.ubundle` e JSON do `winget`), gerenciadores, integridade dos motores, histórico e logs, provisionamento, Microsoft Office, rede LAN, conta GitHub, extensões e configurações, com temas claro/escuro e localização `pt-BR` e `en`.
-- **CLI `winprovision` NativeAOT:** comandos rápidos e previsíveis com suporte a `--json`, códigos de saída padronizados, conclusão para PowerShell, elevação controlada e API local opcional para consultar o aplicativo aberto.
-- **Provisionamento unificado em 7 etapas e `autounattend.xml`:** geração de perfis declarativos e arquivos de resposta do Windows com suporte a WinPE, instalação automatizada, limpeza de pacotes Appx, ajustes de registro (`Machine` e `User`), `SetupComplete` e `FirstLogon`.
-- **Microsoft Office via ODT:** configuração, download offline, exportação de XML, instalação e remoção completa usando o **Microsoft Office Deployment Tool (ODT)** oficial.
-- **Pacotes offline em ZIP:** exportação de instaladores a partir de coleções `.ubundle` e instalação em ambientes sem internet com verificação de integridade.
-- **Distribuição LAN (protocolo LocalSend v2):** descoberta multicast e transferência local de instaladores entre máquinas da rede (desativada por padrão).
-- **Backup e sincronização GitHub opcionais:** autenticação via **GitHub OAuth Device Flow** com tokens protegidos por Windows DPAPI, backup em até 3 Gists secretos e sincronização opcional em repositório privado `winprovision-data`.
-- **Extensões integradas:** **Drivers**, **Windows Update**, **Repositórios Git** e **Agent Skills**.
-- **Privacidade e segurança:** zero telemetria, verificação obrigatória de SHA-256 para utilitários em `Tools/` e self-update MSI, elevação centralizada via `WinProvision Elevator` e redação automática de segredos em logs (`LogSanitizer`).
+---
+
+## Interface
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/assets/screenshots/discover-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="site/assets/screenshots/discover-light.png">
+  <img alt="Tela Descobrir pacotes do WinProvision Store" src="site/assets/screenshots/discover-dark.png" width="100%">
+</picture>
+
+<details>
+<summary>Ver mais telas da interface (Atualizações, Provisionamento, Office e Pacotes instalados)</summary>
+
+| Atualizações de software | Provisionamento em 7 etapas |
+| --- | --- |
+| ![Atualizações de software](site/assets/screenshots/updates-dark.png) | ![Provisionamento em 7 etapas](site/assets/screenshots/provisioning-dark.png) |
+
+| Microsoft Office (ODT) | Pacotes instalados |
+| --- | --- |
+| ![Microsoft Office](site/assets/screenshots/office-dark.png) | ![Pacotes instalados](site/assets/screenshots/installed-dark.png) |
+
+</details>
+
+---
+
+## O que ele faz
+
+- **Várias fontes em uma só tela:** busca, instala, atualiza e remove programas do WinGet, Microsoft Store, Chocolatey, PowerShell (5.1 e 7), fontes próprias de instaladores (`.exe`/`.msi`) e do catálogo WinProvision.
+- **Atualizações sob controle:** atualiza tudo de uma vez, ignora versões que você prefere pular, limpa sobras após desinstalar e agenda verificações pelo Agendador de Tarefas do Windows, sem manter processos rodando em segundo plano.
+- **Listas e pacotes sem internet:** exporta sua seleção de aplicativos (`.ubundle` ou JSON do `winget`) para replicar em outro PC ou monta um `.zip` autossuficiente para instalar em máquinas offline.
+- **Formatação e provisionamento prontos:** cria perfis com aplicativos, tema, papel de parede e ajustes do sistema, além de gerar o `autounattend.xml` para instalar o Windows de forma automatizada.
+- **Microsoft Office oficial:** configura, baixa para uso offline, instala e remove o Microsoft Office usando o Office Deployment Tool (ODT) da Microsoft.
+- **Rede local e backup opcionais:** compartilha instaladores entre computadores na mesma rede e faz backup de perfis e listas localmente ou na sua conta do GitHub, com credenciais protegidas pelo Windows.
+- **Privacidade e transparência:** zero telemetria, conferência de integridade (SHA-256) das ferramentas embutidas e interface em português e inglês, com temas claro e escuro.
+
+---
 
 ## Instalação
 
-O instalador MSI é gerado com **WiX Toolset 5** por meio de `installer/build-msi.ps1` e instala a GUI, a CLI `winprovision.exe` e a pasta `Tools/` em `%ProgramFiles%\WinProvision Store`, registrando automaticamente a CLI no `PATH` do sistema e o protocolo `winprovision://`:
+**Requisitos:** Windows 10 (1809 ou superior) ou Windows 11, arquitetura `x64` ou `ARM64`.
 
-```powershell
-pwsh -File installer/build-msi.ps1 -Version 2.0.0
-```
+> **Aviso sobre a versão `2.0.0`:** a versão `2.0.0` ainda **não foi publicada**. Até o lançamento oficial, apenas versões de teste (pré-releases), quando disponíveis, são publicadas na página de [Releases no GitHub](https://github.com/winprovision/WinProvision-Store/releases).
 
-Há também o `WinProvision.Store-<versão>-x64-Setup.exe`, com interface própria em português e inglês, que instala o mesmo MSI:
+Ao instalar por um pacote oficial ou gerado localmente, há duas opções:
+
+- **Instalador assistido (`Setup.exe`):** interface guiada em português e inglês; instala em `%ProgramFiles%\WinProvision Store`, cria o atalho no Menu Iniciar e permite marcar o ícone na Área de Trabalho e a inclusão do comando `winprovision` no `PATH`.
+- **Pacote MSI (`WinProvision.Store-<versão>-x64.msi`):** indicado para instalação silenciosa ou implantação corporativa (`msiexec /i WinProvision.Store-<versão>-x64.msi /qn /norestart`).
+
+Para testar a versão `2.0.0` a partir do código-fonte antes da publicação, gere o instalador localmente:
 
 ```powershell
 pwsh -File installer/build-bundle.ps1 -Version 2.0.0
 ```
 
-Após a instalação, abra um novo terminal e confirme:
+Se quiser apenas o MSI, execute `pwsh -File installer/build-msi.ps1 -Version 2.0.0`. O guia de validação em Windows Sandbox está em [installer/README.md](installer/README.md).
+
+Depois de instalar, abra um novo terminal e confirme:
 
 ```powershell
 winprovision --version
 ```
 
-Consulte [installer/README.md](installer/README.md) para os testes em Windows Sandbox e [docs/compilacao-e-distribuicao.md](docs/compilacao-e-distribuicao.md) para o fluxo completo de empacotamento e publicação.
+---
 
-## Uso rápido da CLI
+## Exemplos rápidos da CLI
+
+A linha de comando `winprovision` mostra resultados em colunas alinhadas no terminal (e aceita `--json` em quase todos os comandos para uso em scripts).
+
+### Verificar e aplicar atualizações
+
+```powershell
+winprovision updates
+```
+
+```text
+→ Verificando atualizações em todos os provedores...
+7zip.7zip  7-Zip  24.08 → 24.09    winget
+Git.Git    Git    2.47.0 → 2.47.1  winget
+Resumo: 2 pacotes · Exit code: 0
+```
+
+```powershell
+winprovision upgrade --all --silent
+```
+
+```text
+→ Verificando atualizações em todos os provedores...
+  2 pacotes elegíveis · 0 bloqueados por política
+[1/2] 7zip.7zip  24.08 → 24.09   [OK]
+[2/2] Git.Git    2.47.0 → 2.47.1 [OK]
+Resumo: 2 atualizados, 0 falhas · Exit code: 0
+```
+
+### Outros comandos úteis
 
 ```powershell
 # Diagnóstico do ambiente, provedores e integridade de Tools/
 winprovision doctor
 
-# Buscar, instalar e atualizar pacotes
-winprovision search git --source winget
+# Buscar e instalar um aplicativo
+winprovision search "7-zip" --source winget
 winprovision install Git.Git --source winget --scope machine --silent
-winprovision updates
-winprovision upgrade --all --silent
 
-# Exportar e importar coleções (.ubundle ou JSON do winget)
+# Exportar lista de pacotes e gerar instalador offline
 winprovision export estacao.ubundle
-winprovision import estacao.ubundle --ignore-unavailable
-
-# Pacotes offline e índice para Installer Packages
-winprovision pkg-index .\meu-repositorio
 winprovision offline export estacao.ubundle estacao-offline.zip
 winprovision offline install estacao-offline.zip --yes
 
 # Provisionamento, autounattend.xml e Microsoft Office
 winprovision apply samples/workstation-profile.json --phase setup-complete
-winprovision unattend generate --preset corporate --out .\autounattend.xml
-winprovision office export-xml --product ProPlus2024Volume --lang pt-br --out .\configuration.xml
-
-# Backup, agendamento e distribuição LAN
-winprovision schedule enable CheckUpdates --interval 6
-winprovision backup local push
-winprovision lan peers
+winprovision unattend generate --preset clean --language pt-BR --out .\unattend
+winprovision office export-xml --product ProPlus2024Volume --lang pt-br --out .\office.xml
 ```
 
-Para consultar a ajuda de qualquer comando, execute `winprovision <comando> --help` ou leia [docs/cli.md](docs/cli.md).
+Execute `winprovision <comando> --help` para ver as opções de qualquer comando ou consulte a referência completa em [docs/cli.md](docs/cli.md).
 
-## Documentação
+---
 
-- **[docs/README.md](docs/README.md)** — Índice geral da documentação técnica.
-- **[docs/arquitetura.md](docs/arquitetura.md)** — Camadas, contratos, isolamento modular e fluxo de orquestração.
-- **[docs/desempenho-e-recursos.md](docs/desempenho-e-recursos.md)** — Orçamento de CPU, RAM e disco, streaming e modo ocioso.
-- **[docs/motores-e-tools.md](docs/motores-e-tools.md)** — Provedores de pacotes, bootstrap automático e utilitários em `Tools/`.
-- **[docs/cli.md](docs/cli.md)** — Referência completa de comandos, flags, códigos de saída e formato JSON.
-- **[docs/interface-grafica.md](docs/interface-grafica.md)** — Estrutura da interface desktop em Avalonia 12, navegação, temas e localização.
-- **[docs/provisionamento-e-unattend.md](docs/provisionamento-e-unattend.md)** — Ciclo `SetupComplete` → `FirstLogon`, perfil declarativo e geração de `autounattend.xml`.
-- **[docs/office.md](docs/office.md)** — Instalação, download offline, XML e remoção do Microsoft Office via ODT.
-- **[docs/plataforma-e-extensoes.md](docs/plataforma-e-extensoes.md)** — Configurações, DPAPI, logs, notificações, agendador, LAN, backup/sync GitHub e extensões.
-- **[docs/installer-packages-e-offline.md](docs/installer-packages-e-offline.md)** — Fontes locais/HTTPS de instaladores `.exe`/`.msi`, assinatura digital e pacotes ZIP offline.
-- **[docs/compilacao-e-distribuicao.md](docs/compilacao-e-distribuicao.md)** — Pré-requisitos, compilação NativeAOT, instalador MSI e automação de release.
+## Compilar e contribuir
 
-Documentos de governança e apoio:
-
-- **[AGENTS.md](AGENTS.md)** — Regras de engenharia, estrutura e validação do repositório, para pessoas e agentes de IA.
-- **[CHANGELOG.md](CHANGELOG.md)** — Histórico de alterações por versão.
-- **[PRIVACY.md](PRIVACY.md)** — Política de privacidade e tratamento de dados locais e de rede.
-- **[.github/SECURITY.md](.github/SECURITY.md)** — Política de segurança e relato responsável de vulnerabilidades.
-- **[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)** — Avisos de copyright e licenças de terceiros.
-- **[installer/README.md](installer/README.md)** — Geração do MSI e validação em Windows Sandbox.
-- **[samples/README.md](samples/README.md)** — Explicação do perfil de exemplo (`samples/workstation-profile.json`).
-- **[Tools/README.md](Tools/README.md)** — Organização, integridade SHA-256 e conformidade de licenças dos binários em `Tools/`.
-
-## Desenvolvimento, testes e auditoria
-
-Pré-requisitos: Windows (`x64` ou `ARM64`), **.NET SDK 10** (conforme `global.json`) e, para publicação **NativeAOT**, Visual Studio com o workload *"Desktop development with C++"*.
+**Pré-requisitos:** Windows (`x64` ou `ARM64`), **.NET SDK 10** (versão definida em [global.json](global.json)) e, para publicação NativeAOT, Visual Studio com o workload *"Desktop development with C++"*.
 
 ```powershell
-# Suíte completa de testes (inclui arquitetura e cobertura de localização)
+# Executar toda a suíte de testes (incluindo arquitetura e traduções)
 dotnet test WinProvision.Next.slnx
 
-# Auditoria de repositório (arquivos obrigatórios, SHA-256 de Tools/, segredos, workflows e links)
+# Validar estrutura do repositório, hashes de Tools/, workflows e links
 pwsh -File scripts/ci/Check-Repository.ps1
-
-# Publicação NativeAOT da CLI (win-x64)
-dotnet publish src/Apps/WinProvision.Cli/WinProvision.Cli.csproj -c Release -r win-x64
-
-# Medição de footprint (startup, CPU, pico de RAM e arquivos órfãos)
-pwsh -File scripts/ci/Measure-Footprint.ps1
 ```
 
-Para validar o ciclo de provisionamento em uma VM descartável como Administrador, utilize `scripts/dev/Test-ProvisioningPhases.ps1`.
+### Documentação e governança
+
+- **[docs/README.md](docs/README.md)** — Índice completo da documentação técnica.
+- **[docs/compilacao-e-distribuicao.md](docs/compilacao-e-distribuicao.md)** — Build, publicação NativeAOT, medição de footprint, instaladores MSI/Burn e release.
+- **[docs/arquitetura.md](docs/arquitetura.md)** e **[docs/desempenho-e-recursos.md](docs/desempenho-e-recursos.md)** — Camadas, isolamento modular e metas de desempenho.
+- **[docs/motores-e-tools.md](docs/motores-e-tools.md)**, **[docs/cli.md](docs/cli.md)** e **[docs/interface-grafica.md](docs/interface-grafica.md)** — Provedores, linha de comando e interface Avalonia 12.
+- **[docs/provisionamento-e-unattend.md](docs/provisionamento-e-unattend.md)**, **[docs/office.md](docs/office.md)**, **[docs/installer-packages-e-offline.md](docs/installer-packages-e-offline.md)** e **[docs/plataforma-e-extensoes.md](docs/plataforma-e-extensoes.md)** — Provisionamento, Office, pacotes offline, backup, LAN e extensões.
+- **[.github/CONTRIBUTING.md](.github/CONTRIBUTING.md)** e **[AGENTS.md](AGENTS.md)** — Como contribuir e regras de engenharia do repositório.
+- **[CHANGELOG.md](CHANGELOG.md)** · **[PRIVACY.md](PRIVACY.md)** · **[.github/SECURITY.md](.github/SECURITY.md)** · **[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)** · **[samples/README.md](samples/README.md)** · **[Tools/README.md](Tools/README.md)**
+
+Distribuído sob a licença [MIT](LICENSE).
