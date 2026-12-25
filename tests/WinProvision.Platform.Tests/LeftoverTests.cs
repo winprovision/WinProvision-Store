@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.Win32;
 using WinProvision.Contracts.Operations;
 using WinProvision.Core.Elevation;
 using WinProvision.Core.Process;
@@ -78,6 +79,32 @@ public sealed class LeftoverTests : IDisposable
         Assert.Equal("O item ou a Lixeira está em uso. (código 32) Em uso por: App.exe.", result.Error);
         Assert.Equal(5, world.System.Recycled.Count);
         Assert.Empty(world.Runner.Commands);
+    }
+
+    // O nome no registro traz a versão ("LocalSend versão 1.19.1"), mas o pacote se chama só "LocalSend".
+    [Fact]
+    public void FindsTheFolderWhenTheRegisteredNameHasTheVersion()
+    {
+        const string uninstall = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+        var name = "WinProvisionTeste" + Guid.NewGuid().ToString("N");
+        using var root = Registry.CurrentUser.CreateSubKey(uninstall);
+        try
+        {
+            using (var entry = root.CreateSubKey(name))
+            {
+                entry.SetValue("DisplayName", name + " versão 1.19.1");
+                entry.SetValue("DisplayVersion", "1.19.1");
+                entry.SetValue("InstallLocation", _root + @"\");
+            }
+
+            var system = new WindowsLeftoverSystem(new FakeRunner());
+            Assert.Equal(_root, system.FindInstallLocation(name, "1.19.1"));
+            Assert.Null(system.FindInstallLocation(name, "2.0"));
+        }
+        finally
+        {
+            root.DeleteSubKeyTree(name, throwOnMissingSubKey: false);
+        }
     }
 
     [Fact]

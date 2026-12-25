@@ -78,7 +78,7 @@ public sealed partial class WindowsLeftoverSystem(IProcessRunner runner) : ILeft
     ];
 
     public string? FindInstallLocation(string name, string? version) =>
-        ArpRegistryReader.FindUniqueId(name, version) is { } id ? ArpRegistryReader.GetLocationFromEncodedId(id) : null;
+        ArpRegistryReader.FindUninstallId(name, version) is { } id ? ArpRegistryReader.GetLocationFromEncodedId(id) : null;
 
     public IReadOnlyList<string> InstallLocations()
     {

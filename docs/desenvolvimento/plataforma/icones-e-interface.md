@@ -24,6 +24,8 @@ Avalia e persiste a saúde operacional dos gerenciadores de pacotes em `managers
 
 Varredura e remoção opcional de resíduos deixados por programas desinstalados (pastas de instalação, dados em `AppData`/`ProgramData`, atalhos, serviços e tarefas agendadas), com regras declarativas e confirmação explícita. Arquivos e pastas vão para a **Lixeira do Windows**; serviços e tarefas ganham antes uma cópia de segurança em `%LOCALAPPDATA%\WinProvision\Backup\Leftovers`.
 
+A pasta de instalação vem do registro pela entrada única com o nome do pacote, inclusive quando o nome registrado termina com a versão (`ArpRegistryReader.FindUninstallId`).
+
 Na remoção (`LeftoverRemover`):
 
 - **Idempotência:** item que já não existe conta como removido, inclusive serviço marcado para exclusão (1072).
