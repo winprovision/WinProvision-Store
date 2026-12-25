@@ -18,6 +18,15 @@ public sealed record InstallerDetails(
     string? UninstallArguments = null,
     string? Scope = null)
 {
+    /// <summary>Argumentos que o instalador exige sempre, com ou sem janela.</summary>
+    public string? CustomArguments { get; init; }
+
+    /// <summary>Códigos de saída, além do zero, que também significam sucesso.</summary>
+    public IReadOnlyList<int>? SuccessCodes { get; init; }
+
+    /// <summary>Códigos de saída que significam sucesso com reinicialização pendente.</summary>
+    public IReadOnlyList<int>? RebootCodes { get; init; }
+
     public bool PerUser => Scope == UserScope;
 
     public bool PerMachine => Scope == MachineScope;
@@ -36,6 +45,9 @@ public sealed record InstallerDetails(
         InstallArguments = InstallArguments,
         UninstallArguments = UninstallArguments,
         Scope = Scope,
+        CustomArguments = CustomArguments,
+        SuccessCodes = SuccessCodes is null ? null : [.. SuccessCodes],
+        RebootCodes = RebootCodes is null ? null : [.. RebootCodes],
     };
 
     public static InstallerDetails? FromIndex(FeedIndexWindows? index) =>
@@ -43,7 +55,12 @@ public sealed record InstallerDetails(
             ? null
             : new InstallerDetails(kind, Clean(index.Publisher), ParseGuid(index.ProductCode), ParseGuid(index.UpgradeCode),
                 Clean(index.UninstallKey), Clean(index.DisplayName), Clean(index.InstallArguments), Clean(index.UninstallArguments),
-                ParseScope(index.Scope));
+                ParseScope(index.Scope))
+            {
+                CustomArguments = Clean(index.CustomArguments),
+                SuccessCodes = index.SuccessCodes,
+                RebootCodes = index.RebootCodes,
+            };
 
     public static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
@@ -103,6 +120,32 @@ public static partial class InstallerFile
         }
     }
 
+    /// <summary>Grava o manifesto que reproduz, ao lado de uma cópia do instalador, o que o feed informa sobre ele.</summary>
+    public static Task WriteManifestAsync(string path, string id, string name, string version, IReadOnlyList<string> architectures,
+        InstallerDetails details, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(details);
+        var manifest = new InstallerManifest
+        {
+            Id = id,
+            Name = name,
+            Version = version,
+            Architectures = architectures.Count > 0 ? [.. architectures] : null,
+            Installer = InstallerKinds.Name(details.Kind),
+            Publisher = details.Publisher,
+            UpgradeCode = details.UpgradeCode,
+            UninstallKey = details.UninstallKey,
+            DisplayName = details.DisplayName,
+            InstallArguments = details.InstallArguments,
+            UninstallArguments = details.UninstallArguments,
+            Scope = details.Scope,
+            CustomArguments = details.CustomArguments,
+            SuccessCodes = details.SuccessCodes is null ? null : [.. details.SuccessCodes],
+            RebootCodes = details.RebootCodes is null ? null : [.. details.RebootCodes],
+        };
+        return File.WriteAllBytesAsync(path, JsonSerializer.SerializeToUtf8Bytes(manifest, InstallerManifestJsonContext.Default.InstallerManifest), cancellationToken);
+    }
+
     public static InstallerMetadata FromExe(PeInfo pe, InstallerManifest? manifest, string stem)
     {
         var kind = InstallerKinds.Parse(manifest?.Installer) ?? InstallerKinds.Detect(pe);
@@ -115,9 +158,8 @@ public static partial class InstallerFile
             ?? CleanVersion(pe.Text("ProductVersion")) ?? CleanVersion(pe.FixedProductVersion)
             ?? CleanVersion(pe.Text("FileVersion")) ?? CleanVersion(pe.FixedFileVersion)
             ?? throw new InvalidDataException($"O arquivo não informa a versão. Escreva-a como \"version\" em {stem}.json.");
-        string arguments = InstallerDetails.Clean(manifest?.InstallArguments) ?? InstallerKinds.InstallArguments(kind)
-            ?? throw new InvalidDataException($"Não há parâmetros silenciosos conhecidos para este {InstallerKinds.Describe(kind)}. "
-                + $"Escreva-os como \"installArguments\" em {stem}.json.");
+        // Nulo: o pacote é listado, mas só instala com a janela do próprio instalador (BLOCO-458).
+        string? arguments = InstallerDetails.Clean(manifest?.InstallArguments) ?? InstallerKinds.InstallArguments(kind);
         IReadOnlyList<string> architectures = manifest?.Architectures is { } listed ? Architectures(listed)
             : pe.Machine switch
             {
@@ -132,7 +174,12 @@ public static partial class InstallerFile
             DisplayName: InstallerDetails.Clean(manifest?.DisplayName),
             InstallArguments: arguments,
             UninstallArguments: InstallerDetails.Clean(manifest?.UninstallArguments),
-            Scope: InstallerDetails.ParseScope(manifest?.Scope));
+            Scope: InstallerDetails.ParseScope(manifest?.Scope))
+        {
+            CustomArguments = InstallerDetails.Clean(manifest?.CustomArguments),
+            SuccessCodes = manifest?.SuccessCodes,
+            RebootCodes = manifest?.RebootCodes,
+        };
         return new InstallerMetadata(InstallerDetails.Clean(manifest?.Id) ?? MakeId(name), name, version, architectures, details);
     }
 
@@ -159,7 +206,12 @@ public static partial class InstallerFile
             InstallerDetails.Clean(manifest?.DisplayName) ?? productName,
             InstallerDetails.Clean(manifest?.InstallArguments) ?? InstallerKinds.InstallArguments(InstallerKind.Msi),
             InstallerDetails.Clean(manifest?.UninstallArguments),
-            scope);
+            scope)
+        {
+            CustomArguments = InstallerDetails.Clean(manifest?.CustomArguments),
+            SuccessCodes = manifest?.SuccessCodes,
+            RebootCodes = manifest?.RebootCodes,
+        };
         string id = InstallerDetails.Clean(manifest?.Id) ?? upgradeCode ?? productCode;
         IReadOnlyList<string> architectures = manifest?.Architectures is { } listed ? Architectures(listed)
             : TemplateArchitectures(msi.Template);
@@ -288,8 +340,18 @@ public sealed class InstallerManifest
 
     [JsonPropertyName("scope")]
     public string? Scope { get; init; }
+
+    [JsonPropertyName("customArguments")]
+    public string? CustomArguments { get; init; }
+
+    [JsonPropertyName("successCodes")]
+    public int[]? SuccessCodes { get; init; }
+
+    [JsonPropertyName("rebootCodes")]
+    public int[]? RebootCodes { get; init; }
 }
 
-[JsonSourceGenerationOptions(ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true)]
+[JsonSourceGenerationOptions(ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(InstallerManifest))]
 public partial class InstallerManifestJsonContext : JsonSerializerContext;

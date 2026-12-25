@@ -1,5 +1,7 @@
 // Avaliação da saída do store.exe e códigos de autoatualização derivados de UniGetUI.PackageEngine.Managers.MicrosoftStore/MicrosoftStoreOutput.cs (EvaluateOperationOutput, IsErrorLine, MentionsPurchaseRequired) e MicrosoftStore.cs (StatusControlCExit, DbgTerminateProcess, ErrorProcessAborted).
+// Linha de espera (IsWaitingStageLine): MicrosoftStoreOutput.WaitingStageRegex, do mesmo projeto.
 // Copyright (c) 2025 Martí Climent — MIT License. Origem: https://github.com/Devolutions/UniGetUI/blob/main/LICENSE
+using System.Text.RegularExpressions;
 using WinProvision.Contracts.Operations;
 using WinProvision.Engine.Base.Parsing;
 
@@ -9,7 +11,7 @@ namespace WinProvision.Providers.MicrosoftStore.Installer;
 /// Pure interpretation of <c>store.exe</c> output and exit codes. The Store CLI can report failure with exit code 0,
 /// so the text must be read as well as the code. No I/O, so every rule is testable.
 /// </summary>
-public static class StoreOperationOutput
+public static partial class StoreOperationOutput
 {
     /// <summary>STATUS_CONTROL_C_EXIT (0xC000013A): the AppX deployment service terminates <c>store.exe</c> while it registers a new Store version.</summary>
     public const int StatusControlCExit = unchecked((int)0xC000013A);
@@ -43,6 +45,12 @@ public static class StoreOperationOutput
     /// <summary>True when the exit code is the Store's own termination during a self-update, which is a success for the Store package.</summary>
     public static bool IsSelfUpdateTerminationCode(int exitCode) =>
         exitCode is StatusControlCExit or DbgTerminateProcess or ErrorProcessAborted;
+
+    [GeneratedRegex(@"^(Pending|Starting|Acquiring License|Ready to Download|Paused):\s*\d+(\.\d+)?\s*%$", RegexOptions.IgnoreCase)]
+    private static partial Regex WaitingStageRegex();
+
+    /// <summary>A progress line of a stage that only moves once the Store (or the user) acts.</summary>
+    public static bool IsWaitingStageLine(string line) => WaitingStageRegex().IsMatch(BoxDrawingTableParser.StripAnsi(line).Trim());
 
     /// <summary>True when the Store reports that the signed-in account does not own the product.</summary>
     public static bool MentionsPurchaseRequired(IEnumerable<string> lines) =>

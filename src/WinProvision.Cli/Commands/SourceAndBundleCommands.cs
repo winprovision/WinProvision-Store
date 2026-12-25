@@ -1,7 +1,9 @@
 using WinProvision.Cli.Output;
 using WinProvision.Cli.Parsing;
 using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Providers;
+using WinProvision.Extensions.OfflinePackage;
 using WinProvision.Engine.Base.Bundles;
 using WinProvision.Cli.Runtime;
 using static WinProvision.Cli.Commands.CliContext;
@@ -90,6 +92,43 @@ internal sealed class SourceAndBundleCommands(CliContext context)
             return context.Emit(cli, "pkg-index", ExitCodes.Failure, "failed", null, null,
                 [new CliFailure(ProviderIds.InstallerPackages, nameof(OperationErrorCode.CatalogError), ex.Message)]);
         }
+    }
+
+    /// <summary><c>offline export</c>: monta o ZIP com os instaladores de uma coleção.</summary>
+    public async Task<int> OfflineExportAsync(CliArguments cli, CancellationToken ct)
+    {
+        const string command = "offline export";
+        var bundlePath = Path.GetFullPath(cli.Positional(0)!);
+        var zipPath = Path.GetFullPath(cli.Positional(1)!);
+        if (!File.Exists(bundlePath) || !zipPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+        {
+            return context.Emit(cli, command, ExitCodes.Usage, "invalid_argument", null, null,
+                [new CliFailure(bundlePath, nameof(OperationErrorCode.InvalidArgument), "informe uma coleção que exista e um destino .zip.")]);
+        }
+
+        var parsed = PackageBundleCodec.Parse(await File.ReadAllBytesAsync(bundlePath, ct));
+        if (!parsed.IsSuccess || parsed.Value is null)
+            return context.Emit(cli, command, ExitCodes.From(parsed), "invalid_argument", null, null, [FailureOf(bundlePath, parsed)]);
+
+        var requests = parsed.Value.Entries.Select(e => new OfflineRequest(e.ProviderId, e.PackageId, e.Name ?? e.PackageId, e.Version)).ToList();
+        var builder = new OfflinePackageBuilder((request, directory, token) => services.Packages.DownloadForOfflineAsync(
+            new PackageIdentity(request.ProviderId, request.PackageId, null), directory, token), AppContext.BaseDirectory);
+        OfflineBuildReport report;
+        try
+        {
+            report = await builder.BuildAsync(requests, zipPath, context.ProgressFor(cli), ct);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return context.Emit(cli, command, ExitCodes.Failure, "failed", null, null,
+                [new CliFailure(zipPath, "Unknown", $"não foi possível gravar o ZIP: {ex.Message}")]);
+        }
+
+        var items = report.Items.Select(i => new CliItem("package", i.ProviderId, i.PackageId, i.Name, i.Version, null, "incluído", i.Note)).ToList();
+        var failures = report.Skipped.Select(i => new CliFailure($"{i.ProviderId}/{i.PackageId}", nameof(OperationErrorCode.NotSupported), i.Reason)).ToList();
+        var code = report.ZipPath is null ? ExitCodes.Failure : failures.Count > 0 ? ExitCodes.Partial : ExitCodes.Success;
+        var message = report.ZipPath is null ? "nenhum pacote pôde ser incluído; o ZIP não foi criado." : $"{items.Count} pacote(s) em {report.ZipPath}." + (report.Standalone ? "" : " Sem o Instalar.cmd: esta compilação não permite levá-lo.");
+        return context.Emit(cli, command, code, StatusFor(code), message, items, failures);
     }
 
     public async Task<int> ExportAsync(CliArguments cli, CancellationToken ct)

@@ -142,14 +142,29 @@ public sealed class DiscoverSoftwarePage : AbstractPackagesPage
 
     private async Task InstallWithOptionsAsync(PackageRow package, InstallOptions options)
     {
+        if (await AllowWindowAsync(package, options) is not { } allowed)
+            return;
+
         try
         {
-            await _service.InstallAsync(package, options, CancellationToken.None);
+            await _service.InstallAsync(package, allowed, CancellationToken.None);
         }
         finally
         {
             OperationFinished?.Invoke();
         }
+    }
+
+    // Sem instalação silenciosa conhecida: avisa antes de abrir a janela do instalador. Nulo cancela (BLOCO-458).
+    private async Task<InstallOptions?> AllowWindowAsync(PackageRow package, InstallOptions options)
+    {
+        if (!options.Silent || !await _service.RequiresInteractiveAsync(package.Identity, CancellationToken.None))
+            return options;
+
+        var confirmed = await MessageDialog.ShowAsync(this, Localizer.T("No silent installation"),
+            string.Format(Localizer.T("{0} has no known silent installation. Its installer window will open."), package.Name),
+            Localizer.T("Install"));
+        return confirmed ? options with { Silent = false } : null;
     }
 
     private Task InstallSelectionAsync(Func<InstallOptions, InstallOptions>? change = null) => InstallAsync(CheckedRows(), change);
@@ -232,6 +247,14 @@ public sealed class DiscoverSoftwarePage : AbstractPackagesPage
     {
         if (packages.Count == 0)
             return;
+
+        // Em lote não há pergunta: o que não instala em silêncio falha com a explicação no cartão.
+        if (packages.Count == 1)
+        {
+            var options = InstallOptionsStore.Load(packages[0]);
+            await InstallWithOptionsAsync(packages[0], change is null ? options : change(options));
+            return;
+        }
 
         try
         {

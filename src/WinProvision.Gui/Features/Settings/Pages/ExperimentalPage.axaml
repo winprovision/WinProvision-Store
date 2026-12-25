@@ -11,7 +11,7 @@
     <s:ToggleCard Text="{t:Translate Show the version number in the title bar}" IsChecked="{Binding ShowVersionInTitleBar}"/>
   </s:SettingsSection>
   <s:SettingsSection>
-    <s:ToggleCard Text="{t:Translate Enable the background API (widgets and sharing)}" Description="{t:Translate Lets other programs of your user; such as winprovision app status; read the app state and updates while it is open.}" IsChecked="{Binding BackgroundApi}"/>
+    <s:ToggleCard Text="{t:Translate Let other programs query the open app}" Description="{t:Translate Lets other programs of your user; such as winprovision app status; read the app state and updates while it is open.}" IsChecked="{Binding BackgroundApi}"/>
     <s:ToggleCard Text="{t:Translate Disable the 1-minute limit for package operations}" Description="{t:Translate Applies to searches; installed packages and updates; each manager waits with no deadline.}" IsChecked="{Binding DisableListingTimeout}"/>
   </s:SettingsSection>
   <s:SettingsSection>

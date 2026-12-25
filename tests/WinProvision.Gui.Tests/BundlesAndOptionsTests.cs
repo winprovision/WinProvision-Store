@@ -5,6 +5,7 @@ using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Providers;
 using WinProvision.Gui.Features.Bundles;
 using WinProvision.Gui.Features.Discover;
+using WinProvision.Gui.Shell;
 using WinProvision.Gui.Features.Updates;
 using WinProvision.Gui.Shared.Models;
 using WinProvision.Orchestration;
@@ -219,6 +220,74 @@ public sealed class BundlesAndOptionsTests : IDisposable
         Assert.True(on.Interface.InstallInstalledInBundles);
     }
 
+    private async Task<(OperationResult Result, List<string> Screens, OfflineProvider Provider)> ExportTwoAsync(OfflineProvider provider)
+    {
+        var orchestrator = new MultiProviderOrchestrator(RegistryWith(provider));
+        var vm = new MainWindowViewModel(orchestrator, delay: _ => new TaskCompletionSource().Task);
+        var screens = new List<string>();
+        // Assinado depois do painel: vê a tela já com o cartão novo.
+        orchestrator.OperationStarted += _ => screens.Add(string.Join(", ",
+            vm.Operations.Select(item => $"{item.Run.Action} {item.Run.Identity.PackageId}")));
+        var service = OpenedService(orchestrator, """
+            {"export_version":3,"packages":[
+              {"Id":"a","ManagerName":"WinGet","Source":"winget"},
+              {"Id":"b","ManagerName":"WinGet","Source":"winget"}]}
+            """);
+        service.StepPause = TimeSpan.Zero;
+        Directory.CreateDirectory(_root);
+
+        var result = await service.ExportOfflineAsync(Path.Combine(_root, "p.zip"));
+        return (result, screens, provider);
+    }
+
+    [Fact]
+    public async Task OfflineExportShowsOneStepAtATime()
+    {
+        var (result, screens, _) = await ExportTwoAsync(new OfflineProvider());
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Equal(["download a", "download b", "offline-export p.zip"], screens);
+    }
+
+    [Fact]
+    public async Task OfflineExportKeepsTheFailedDownloadOnScreen()
+    {
+        var (result, screens, _) = await ExportTwoAsync(new OfflineProvider { Error = { ["a"] = OperationErrorCode.ProviderUnavailable } });
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(["download a", "download a, download b", "download a, offline-export p.zip"], screens);
+    }
+
+    [Fact]
+    public async Task CancellingADownloadCancelsTheWholeExport()
+    {
+        var (result, _, provider) = await ExportTwoAsync(new OfflineProvider { Error = { ["a"] = OperationErrorCode.Cancelled } });
+
+        Assert.Equal(OperationErrorCode.Cancelled, result.ErrorCode);
+        Assert.Equal(["a"], provider.Downloads);
+        Assert.False(File.Exists(Path.Combine(_root, "p.zip")));
+    }
+
+    private sealed class OfflineProvider : FakeProvider, IPackageOfflineDownloader
+    {
+        public OfflineProvider() : base("winget") { }
+
+        public Dictionary<string, OperationErrorCode> Error { get; } = [];
+
+        public List<string> Downloads { get; } = [];
+
+        public async Task<OperationResult> DownloadForOfflineAsync(PackageIdentity identity, string directory,
+            IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
+        {
+            Downloads.Add(identity.PackageId);
+            if (Error.TryGetValue(identity.PackageId, out var code))
+                return OperationResult.Fail(code, "falhou de propósito");
+            await File.WriteAllTextAsync(Path.Combine(directory, "setup.exe"), identity.PackageId, cancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(directory, "setup.json"), """{"version":"1"}""", cancellationToken);
+            return OperationResult.Ok();
+        }
+    }
+
     private static ProviderRegistry RegistryWith(IPackageProvider provider)
     {
         var registry = new ProviderRegistry();
@@ -226,7 +295,7 @@ public sealed class BundlesAndOptionsTests : IDisposable
         return registry;
     }
 
-    private sealed class FakeProvider(string providerId) : IPackageProvider
+    private class FakeProvider(string providerId) : IPackageProvider
     {
         public string ProviderId { get; } = providerId;
 

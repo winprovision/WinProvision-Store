@@ -27,13 +27,22 @@ public sealed class InstallReceipts(string path)
         }
     }
 
-    public void Record(string packageId, ArpEntry entry, string feedVersion)
+    /// <summary>A entrada do Windows que a instalação deste pacote criou, quando o nome dela não permite reconhecê-la.</summary>
+    public string? LearnedKey(string packageId)
+    {
+        lock (_gate)
+        {
+            return Load().FirstOrDefault(r => r.Learned && string.Equals(r.Id, packageId, StringComparison.OrdinalIgnoreCase))?.Key;
+        }
+    }
+
+    public void Record(string packageId, ArpEntry entry, string feedVersion, bool learned = false)
     {
         lock (_gate)
         {
             var receipts = Load().Where(r => !string.Equals(r.Id, packageId, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (entry.DisplayVersion != feedVersion)
-                receipts.Add(new InstallReceipt { Id = packageId, Key = entry.Key, RegisteredVersion = entry.DisplayVersion ?? "0", FeedVersion = feedVersion });
+            if (learned || entry.DisplayVersion != feedVersion)
+                receipts.Add(new InstallReceipt { Id = packageId, Key = entry.Key, RegisteredVersion = entry.DisplayVersion ?? "0", FeedVersion = feedVersion, Learned = learned });
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -74,6 +83,9 @@ internal sealed class InstallReceipt
 
     [JsonPropertyName("feedVersion")]
     public required string FeedVersion { get; init; }
+
+    [JsonPropertyName("learned")]
+    public bool Learned { get; init; }
 }
 
 [JsonSerializable(typeof(InstallReceipt[]))]

@@ -11,6 +11,7 @@
   <Folder Name="/src/Extensions/">
     <Project Path="src/Extensions/Extensions.AgentSkills/Extensions.AgentSkills.csproj" />
     <Project Path="src/Extensions/Extensions.Drivers/Extensions.Drivers.csproj" />
+    <Project Path="src/Extensions/Extensions.OfflinePackage/Extensions.OfflinePackage.csproj" />
     <Project Path="src/Extensions/Extensions.GitRepositories/Extensions.GitRepositories.csproj" />
     <Project Path="src/Extensions/Extensions.WindowsUpdate/Extensions.WindowsUpdate.csproj" />
   </Folder>

@@ -26,6 +26,40 @@ public interface IPackageSourceTrustProvider
 }
 
 /// <summary>
+/// Optional capability: downloads the installer together with its manifest (<c>.yaml</c> or <c>.json</c>), whatever the user
+/// chose for ordinary downloads, so it can be installed later without a network.
+/// </summary>
+public interface IPackageOfflineDownloader
+{
+    Task<OperationResult> DownloadForOfflineAsync(PackageIdentity identity, string directory,
+        IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default);
+}
+
+/// <summary>What an installer file on disk says about itself. <paramref name="Signer"/> is null when Windows does not accept a signature.</summary>
+public sealed record PackageFileInfo(string Id, string Name, string Version, string? Publisher, string? Signer, bool Installed, bool PerUser = false);
+
+/// <summary>Optional capability: installs an installer file with its <c>.json</c> manifest beside it, without registering a source.</summary>
+public interface IPackageFileInstaller
+{
+    Task<OperationResult<PackageFileInfo>> InspectFileAsync(string path, CancellationToken cancellationToken = default);
+
+    Task<OperationResult> InstallFileAsync(string path, bool allowUnsigned, IProgress<OperationProgress>? progress = null,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>Optional capability: some packages can only be installed with the installer's own window.</summary>
+public interface IPackageInteractiveOnly
+{
+    Task<bool> RequiresInteractiveAsync(PackageIdentity identity, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Optional capability: files found in the sources that could not be listed, each with its reason.</summary>
+public interface IPackageSourceProblemProvider
+{
+    Task<IReadOnlyList<string>> GetSourceProblemsAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>
 /// Optional capability: detailed metadata for one package, including every version the provider offers.
 /// </summary>
 public interface IPackageDetailsProvider

@@ -2,6 +2,7 @@
 // Origem: https://github.com/Devolutions/UniGetUI. Ver THIRD-PARTY-NOTICES.md (BLOCO-43).
 // Mesma barra de ferramentas, menu de botão e menu de contexto, ligados ao motor do WinProvision Store.
 using WinProvision.Platform.Localization;
+using WinProvision.Extensions.OfflinePackage;
 using System.Diagnostics;
 using System.Text;
 using Avalonia.Controls;
@@ -63,6 +64,10 @@ public sealed class BundlesSoftwarePage : AbstractPackagesPage
                 { Run = () => _ = SaveAsync(), CanExecute = () => _service.Rows.Count > 0 },
             new("icon:object.code", Localizer.T("Create .ps1 script"))
                 { Run = () => _ = CreateScriptAsync(), CanExecute = () => _service.Rows.Count > 0 },
+            ToolbarItem.Separator,
+            new("icon:action.download", Localizer.T("Export for offline use"))
+                { Run = () => _ = ExportOfflineAsync(), CanExecute = () => _service.Rows.Count > 0 },
+            new("icon:action.open-folder", Localizer.T("Install offline package")) { Run = () => _ = InstallOfflineAsync() },
             ToolbarItem.Separator,
             new("icon:action.dismiss", Localizer.T("Remove selection from the collection"))
                 { Run = () => Remove(CheckedRows()), CanExecute = () => HasCheckedPackages },
@@ -228,6 +233,53 @@ public sealed class BundlesSoftwarePage : AbstractPackagesPage
         });
         if (picked.Count > 0 && picked[0].TryGetLocalPath() is { } path)
             await OpenFileAsync(path);
+    }
+
+    // Um pacote offline de cada vez: exportar e instalar usam a mesma fila.
+    private bool _offlineBusy;
+
+    private async Task ExportOfflineAsync()
+    {
+        var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (storage is null)
+            return;
+
+        var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            SuggestedFileName = Localizer.T("Offline package") + ".zip",
+            DefaultExtension = "zip",
+            FileTypeChoices = [new FilePickerFileType("ZIP") { Patterns = ["*.zip"] }],
+        });
+        if (file?.TryGetLocalPath() is not { } path)
+            return;
+
+        // Andamento, falhas e resumo aparecem no painel de operações.
+        await _service.ExportOfflineAsync(path);
+    }
+
+    private async Task InstallOfflineAsync()
+    {
+        var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (storage is null || _offlineBusy)
+            return;
+
+        var picked = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType("ZIP") { Patterns = ["*.zip"] }],
+        });
+        if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } path)
+            return;
+
+        _offlineBusy = true;
+        try
+        {
+            await _service.InstallOfflineAsync(path, steps => OfflinePackageDialogs.ConfirmInstallAsync(this, steps));
+        }
+        finally
+        {
+            _offlineBusy = false;
+        }
     }
 
     private Task SaveAsync() => SaveTextAsync(

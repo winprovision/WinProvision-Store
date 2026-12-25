@@ -95,6 +95,18 @@ public sealed class FeedIndexWindows
     [JsonPropertyName("scope")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Scope { get; init; }
+
+    [JsonPropertyName("customArguments")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CustomArguments { get; init; }
+
+    [JsonPropertyName("successCodes")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int[]? SuccessCodes { get; init; }
+
+    [JsonPropertyName("rebootCodes")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int[]? RebootCodes { get; init; }
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true)]

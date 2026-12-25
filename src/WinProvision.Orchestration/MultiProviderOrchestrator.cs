@@ -234,6 +234,20 @@ public sealed class MultiProviderOrchestrator : IDisposable
         return new AggregatedResult<InstalledPackage>(deduped, result.Failures);
     }
 
+    /// <summary>Se o pacote só instala com a janela do próprio instalador.</summary>
+    public async Task<bool> RequiresInteractiveAsync(PackageIdentity identity, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        return _registry.Resolve(identity.ProviderId).Value is IPackageInteractiveOnly provider
+            && await provider.RequiresInteractiveAsync(identity, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>O que um instalador em disco diz de si, pelo provedor que o instalaria.</summary>
+    public Task<OperationResult<PackageFileInfo>> InspectFileAsync(string providerId, string path, CancellationToken cancellationToken = default) =>
+        _registry.Resolve(providerId).Value is IPackageFileInstaller files
+            ? files.InspectFileAsync(path, cancellationToken)
+            : Task.FromResult(OperationResults.Fail<PackageFileInfo>(OperationErrorCode.NotSupported, "Este gerenciador não instala arquivos."));
+
     /// <summary>
     /// Metadados completos de um pacote (<see cref="PackageDetails"/>), roteados ao provedor que o identifica.
     /// Falha com <see cref="OperationErrorCode.NotSupported"/> quando o provedor não expõe detalhes.
@@ -305,6 +319,64 @@ public sealed class MultiProviderOrchestrator : IDisposable
                 ? downloader.DownloadInstallerAsync(identity, directory, sink, skipHashCheck, token)
                 : Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "O provedor deste pacote não baixa instaladores.")),
             null, cancellationToken);
+    }
+
+    /// <summary>Baixa instalador e manifesto para uso sem rede, como uma operação da fila.</summary>
+    public Task<OperationResult> DownloadForOfflineAsync(PackageIdentity identity, string directory, CancellationToken cancellationToken = default,
+        OperationDescription? description = null)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        var run = new OperationRun("download", identity, description, null, null, cancellationToken)
+        {
+            DownloadDirectory = directory,
+        };
+        return MutateAsync(run,
+            (provider, sink, token) => provider is IPackageOfflineDownloader downloader
+                ? downloader.DownloadForOfflineAsync(identity, directory, sink, token)
+                : Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "Este gerenciador não entra no pacote offline.")),
+            null, cancellationToken);
+    }
+
+    /// <summary>Instala um instalador em disco (pacote offline) como uma operação da fila.</summary>
+    public Task<OperationResult> InstallFileAsync(PackageIdentity identity, string path, bool allowUnsigned,
+        CancellationToken cancellationToken = default, OperationDescription? description = null)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        var run = new OperationRun("install", identity, description, null, null, cancellationToken);
+        return MutateAsync(run,
+            (provider, sink, token) => provider is IPackageFileInstaller files
+                ? files.InstallFileAsync(path, allowUnsigned, sink, token)
+                : Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "Este gerenciador não instala arquivos.")),
+            null, cancellationToken);
+    }
+
+    /// <summary>
+    /// Mostra no painel e no histórico um trabalho que não é de um gerenciador (BLOCO-468). Não ocupa vaga da fila: os
+    /// downloads que ele dispara é que entram nela, e esperar um pelo outro travaria os dois.
+    /// </summary>
+    public async Task<OperationResult> TrackAsync(string action, PackageIdentity identity, OperationDescription description,
+        Func<IProgress<OperationProgress>, CancellationToken, Task<OperationResult>> work, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        ArgumentNullException.ThrowIfNull(work);
+        using var run = new OperationRun(action, identity, description, null, null, cancellationToken);
+        OperationStarted?.Invoke(run);
+        run.Start();
+        OperationResult result;
+        try
+        {
+            result = await work(new RunProgress(run, null), run.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (run.Token.IsCancellationRequested)
+        {
+            result = OperationResult.CancelledResult();
+        }
+        catch (Exception ex)
+        {
+            result = OperationResult.Fail(OperationErrorCode.Unknown, ex.Message);
+        }
+
+        return Complete(run, result);
     }
 
     /// <summary>Adiciona uma fonte como operação da fila (cartão e histórico).</summary>

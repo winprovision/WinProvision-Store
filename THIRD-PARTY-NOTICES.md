@@ -51,6 +51,7 @@ Todo código adaptado de projetos da comunidade sob licença permissiva e todos 
 
   - **Arquivos portados (BLOCO-08)**, com cabeçalho de atribuição no topo de cada arquivo:
     - `src/Providers/MicrosoftStore/MicrosoftStore.Installer/StoreOperationOutput.cs` ← `MicrosoftStoreOutput.cs` (`EvaluateOperationOutput`, `IsErrorLine`, `MentionsPurchaseRequired`) e `MicrosoftStore.cs` (códigos de autoatualização `0xC000013A`, `0x40010004` e `1067`).
+    - `src/Providers/MicrosoftStore/MicrosoftStore.Installer/StoreStallWatch.cs` ← `WaitingStageRegex` e a política de operação parada (`OperationStallPolicy`, `WatchForStallAsync`) do UniGetUI (BLOCO-455).
     - Não é porte: `WinRtAppxPackageRemover.cs` usa a API WinRT `PackageManager.RemovePackageAsync` conforme a especificação do BLOCO-08. O UniGetUI remove o pacote com `Remove-AppxPackage`, e essa diferença é deliberada.
 
   - **Formatos de bundle (BLOCO-10)**, com cabeçalho de atribuição no topo do arquivo:

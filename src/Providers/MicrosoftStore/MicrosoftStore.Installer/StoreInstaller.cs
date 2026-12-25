@@ -16,8 +16,14 @@ public sealed class StoreInstaller
     private readonly StoreClient _client;
     private readonly IAppxPackageRemover _remover;
 
-    public StoreInstaller(StoreClient client, IAppxPackageRemover remover)
+    /// <summary>Time without any new output, on a waiting stage, after which <c>store.exe</c> is stopped (as in UniGetUI).</summary>
+    public static readonly TimeSpan DefaultStallTimeout = TimeSpan.FromMinutes(2);
+
+    private readonly TimeSpan _stallTimeout;
+
+    public StoreInstaller(StoreClient client, IAppxPackageRemover remover, TimeSpan? stallTimeout = null)
     {
+        _stallTimeout = stallTimeout ?? DefaultStallTimeout;
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _remover = remover ?? throw new ArgumentNullException(nameof(remover));
     }
@@ -95,15 +101,31 @@ public sealed class StoreInstaller
     {
         progress?.Report(new OperationProgress(Stage, Message: $"store {verb} {target}..."));
 
+        using var watch = new StoreStallWatch(_stallTimeout, cancellationToken);
+
         void Forward(string line)
         {
             // store.exe colore a saída com sequências ANSI; na interface elas apareceriam como "[38;5;12m".
             var text = BoxDrawingTableParser.StripAnsi(line).Trim();
-            if (text.Length > 0)
-                progress?.Report(new OperationProgress(Stage, Message: text));
+            if (text.Length == 0)
+                return;
+
+            watch.Note(text);
+            progress?.Report(new OperationProgress(Stage, Message: text));
         }
 
-        var run = await _client.RunStoreAsync(arguments, Forward, StoreClient.InstallTimeout, cancellationToken).ConfigureAwait(false);
+        OperationResult<StoreCommandResult> run;
+        try
+        {
+            run = await _client.RunStoreAsync(arguments, Forward, StoreClient.InstallTimeout, watch.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && watch.Token.IsCancellationRequested)
+        {
+            return OperationResult.Fail(
+                OperationErrorCode.Timeout,
+                $"A Microsoft Store não avançou em '{target}' por {Math.Ceiling(_stallTimeout.TotalMinutes):0} min e pode estar esperando você. Abra o app Microsoft Store e conclua pela Biblioteca.");
+        }
+
         if (run.Value is null)
             return OperationResult.Fail(run.ErrorCode, run.Message ?? $"Falha ao executar 'store {verb}'.", run.NativeExitCode);
 

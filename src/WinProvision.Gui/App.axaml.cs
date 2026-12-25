@@ -92,6 +92,9 @@ public partial class App : Application
         await model.InitializeAsync(enabled);
     }
 
+    /// <summary>Sai de verdade ("Mais" &gt; sair), mesmo com o modo segundo plano ligado.</summary>
+    public void Quit() => _background?.Quit();
+
     public override void OnFrameworkInitializationCompleted()
     {
         Styles.Add(new ScrollBarStyles());
@@ -661,6 +664,37 @@ public partial class App : Application
                     closeConfirmed = true;
                     window.Close();
                 }
+                else
+                {
+                    background.CancelQuit();
+                }
+            };
+
+            // BLOCO-454: sair com operações pendentes pergunta antes. Registrado depois dos anteriores: esconder a janela
+            // não perde nada, e quem já cancelou o fechamento decide primeiro.
+            var quitGuard = new QuitGuard(
+                () => viewModel.Operations.Any(item => !item.Run.IsFinished),
+                async () =>
+                {
+                    background.ShowFromTray();
+                    return await QuitDialog.ShowAsync(window);
+                },
+                () => window.IsVisible,
+                window.Hide,
+                background.Quit,
+                background.SetWaitingToExit,
+                () =>
+                {
+                    closeConfirmed = false;
+                    background.CancelQuit();
+                });
+            window.Closing += async (_, e) =>
+            {
+                if (e.Cancel || !quitGuard.ShouldHold(e.CloseReason))
+                    return;
+
+                e.Cancel = true;
+                await quitGuard.ConfirmAsync();
             };
 
             // Links winprovision:// e API em segundo plano (BLOCO-428).

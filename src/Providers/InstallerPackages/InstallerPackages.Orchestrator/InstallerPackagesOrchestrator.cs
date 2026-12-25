@@ -17,7 +17,8 @@ namespace WinProvision.Providers.InstallerPackages.Orchestrator;
 /// ou num servidor https. Sem fontes cadastradas o provedor não lista nada.
 /// </summary>
 public sealed class InstallerPackagesOrchestrator : PackageProviderBase, IPackageProvider, IPackageSourceProvider, IPackageSourceTrustProvider,
-    IPackageDetailsProvider, IPackageInstallerDownloader, IPackageLocationProvider, IPackageManagerInfoProvider
+    IPackageDetailsProvider, IPackageInstallerDownloader, IPackageLocationProvider, IPackageManagerInfoProvider,
+    IPackageInteractiveOnly, IPackageSourceProblemProvider, IPackageOfflineDownloader, IPackageFileInstaller
 {
     public const string Id = InstallerPackagesIdentity.ProviderId;
 
@@ -137,6 +138,22 @@ public sealed class InstallerPackagesOrchestrator : PackageProviderBase, IPackag
             : await _installer.DownloadAsync(offer, directory, progress, cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<OperationResult> DownloadForOfflineAsync(PackageIdentity identity, string directory,
+        IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        var (offer, failure) = await FindCurrentAsync(identity, null, cancellationToken).ConfigureAwait(false);
+        if (offer is null)
+            return OperationResult.Fail(OperationErrorCode.PackageNotFound, failure!);
+        if (NeedsWindow(offer.Item))
+            return OperationResult.Fail(OperationErrorCode.NotSupported, $"'{offer.Item.Name}' não tem instalação silenciosa conhecida.");
+
+        var result = await _installer.DownloadAsync(offer, directory, progress, cancellationToken).ConfigureAwait(false);
+        if (result.IsSuccess)
+            await InstallerFile.WriteManifestAsync(Path.Combine(directory, "manifesto.json"), offer.Item.Id, offer.Item.Name, offer.Item.Version,
+                offer.Item.Architectures, offer.Item.Details, cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
     public async Task<OperationResult<PackageDetails>> GetDetailsAsync(PackageIdentity identity, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(identity);
@@ -147,11 +164,35 @@ public sealed class InstallerPackagesOrchestrator : PackageProviderBase, IPackag
         var item = offer.Item;
         return OperationResults.Ok(new PackageDetails(IdentityOf(offer), item.Name, item.Version, item.Details.Publisher)
         {
-            InstallerType = InstallerKinds.Describe(item.Details.Kind),
+            InstallerType = InstallerKinds.Describe(item.Details.Kind) + (NeedsWindow(item) ? " — sem instalação silenciosa" : ""),
             InstallerUrl = item.Location.IsFile ? item.Location.LocalPath : item.Location.AbsoluteUri,
             InstallerSha256 = item.Sha256,
         });
     }
+
+    public async Task<bool> RequiresInteractiveAsync(PackageIdentity identity, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        var (offers, _) = await LatestAsync(cancellationToken).ConfigureAwait(false);
+        return Newest(offers.Where(o => Matches(o, identity))) is { } offer && NeedsWindow(offer.Item);
+    }
+
+    public async Task<IReadOnlyList<string>> GetSourceProblemsAsync(CancellationToken cancellationToken = default)
+    {
+        _feeds.Forget();
+        _ = await ListAsync(currentOnly: false, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return _sources.Load().SelectMany(source => _feeds.Problems(source.Location)).ToArray();
+        }
+        catch (Exception ex) when (FeedReader.IsFeedFailure(ex))
+        {
+            return [ex.Message];
+        }
+    }
+
+    private static bool NeedsWindow(FeedItem item) =>
+        item.Details.InstallArguments is null && InstallerKinds.InstallArguments(item.Details.Kind) is null;
 
     public async Task<OperationResult<IReadOnlyList<string>>> ListVersionsAsync(PackageIdentity identity, CancellationToken cancellationToken = default)
     {
@@ -208,12 +249,70 @@ public sealed class InstallerPackagesOrchestrator : PackageProviderBase, IPackag
         if (offer is null)
             return OperationResult.Fail(OperationErrorCode.PackageNotFound, failure!);
 
+        return await InstallOfferAsync(offer, request, progress, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<OperationResult> InstallOfferAsync(FeedOffer offer, InstallRequest request, IProgress<OperationProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        var before = _inventory.ReadEntries().ToArray();
         var result = await _installer.InstallAsync(offer, request, progress, cancellationToken).ConfigureAwait(false);
-        if (result.IsSuccess && !_inventory.RecordInstalled(offer.Item))
+        if (result.IsSuccess && !_inventory.RecordInstalled(offer.Item, before))
             AppLog.Warn($"{offer.Item.Id} foi instalado, mas não aparece nos programas do Windows. Informe \"uninstallKey\" ou \"displayName\" no manifesto.");
         InvalidateSnapshot();
         return result;
     }
+
+    public Task<OperationResult<PackageFileInfo>> InspectFileAsync(string path, CancellationToken cancellationToken = default) =>
+        Task.Run(() =>
+        {
+            try
+            {
+                var offer = OfferFromFile(path, allowUnsigned: false);
+                return OperationResults.Ok(new PackageFileInfo(offer.Item.Id, offer.Item.Name, offer.Item.Version, offer.Item.Details.Publisher,
+                    _installer.Signer(path), IsInstalled(offer), offer.Item.Details.PerUser));
+            }
+            catch (Exception ex) when (FeedReader.IsFeedFailure(ex))
+            {
+                return OperationResults.Fail<PackageFileInfo>(OperationErrorCode.CatalogError, ex.Message);
+            }
+        }, cancellationToken);
+
+    public async Task<OperationResult> InstallFileAsync(string path, bool allowUnsigned, IProgress<OperationProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        FeedOffer offer;
+        try
+        {
+            offer = OfferFromFile(path, allowUnsigned);
+        }
+        catch (Exception ex) when (FeedReader.IsFeedFailure(ex))
+        {
+            return OperationResult.Fail(OperationErrorCode.CatalogError, ex.Message);
+        }
+
+        if (IsInstalled(offer))
+            return OperationResult.Ok($"'{offer.Item.Name}' já está instalado.");
+        if (!allowUnsigned && _installer.Signer(path) is null)
+            return OperationResult.Fail(OperationErrorCode.InvalidArgument,
+                $"O instalador de '{offer.Item.Name}' não tem uma assinatura digital válida. Para executá-lo assim mesmo, aceite instaladores sem assinatura (--allow-unsigned).");
+        return await InstallOfferAsync(offer, new InstallRequest(IdentityOf(offer)), progress, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Um arquivo solto vira uma oferta de pasta que não é cadastrada em lugar nenhum.
+    private static FeedOffer OfferFromFile(string path, bool allowUnsigned)
+    {
+        var full = Path.GetFullPath(path);
+        var metadata = InstallerFile.Read(full);
+        var source = new FeedSource("offline", new Uri(Path.GetDirectoryName(full)!), allowUnsigned);
+        return new FeedOffer(source, new FeedItem(metadata.Id, metadata.Name, metadata.Version, new Uri(full), null,
+            new FileInfo(full).Length, metadata.Architectures, metadata.Details));
+    }
+
+    // Um arquivo solto não repete a instalação: nem pela identificação do manifesto, nem quando o programa já está lá,
+    // nesta versão ou mais nova, com outro código de produto (o do WinGet muda a cada versão).
+    private bool IsInstalled(FeedOffer offer) => _inventory.Match([offer]).Any(installed => !installed.HasUpdate)
+        || InstalledMatcher.FindByNameAtLeast(offer.Item, _inventory.ReadEntries()) is not null;
 
     /// <summary>O pacote como o feed o publica agora: nunca a partir de uma listagem guardada.</summary>
     private async Task<(FeedOffer? Offer, string? Failure)> FindCurrentAsync(PackageIdentity identity, string? version, CancellationToken cancellationToken)

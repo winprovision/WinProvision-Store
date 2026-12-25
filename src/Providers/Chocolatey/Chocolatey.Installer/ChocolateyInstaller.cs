@@ -1,6 +1,7 @@
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Core.Elevation;
+using WinProvision.Core.WindowsApi;
 using WinProvision.Providers.Chocolatey.Interop;
 
 namespace WinProvision.Providers.Chocolatey.Installer;
@@ -33,15 +34,21 @@ public sealed class ChocolateyInstaller
     /// <summary>MSI <c>ERROR_PRODUCT_UNINSTALLED</c>.</summary>
     public const int MsiProductUninstalledExitCode = 1614;
 
+    /// <summary>Win32 <c>ERROR_INSTALL_ALREADY_RUNNING</c>: another MSI transaction is in progress.</summary>
+    public const int InstallerBusyExitCode = 1618;
+
     private const string Stage = "chocolatey.installer";
 
     private readonly ChocolateyClient _client;
     private readonly IElevationService _elevation;
+    private readonly Func<CancellationToken, Task> _waitForInstaller;
 
     /// <param name="client">Shared Chocolatey transport.</param>
     /// <param name="elevation">Shared elevation service (Core), which decides how <c>choco</c> is launched.</param>
-    public ChocolateyInstaller(ChocolateyClient client, IElevationService elevation)
+    /// <param name="waitForInstaller">Back-off before the single retry of a busy installer; defaults to <see cref="WindowsInstallerLock"/>.</param>
+    public ChocolateyInstaller(ChocolateyClient client, IElevationService elevation, Func<CancellationToken, Task>? waitForInstaller = null)
     {
+        _waitForInstaller = waitForInstaller ?? WindowsInstallerLock.WaitBeforeRetryAsync;
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _elevation = elevation ?? throw new ArgumentNullException(nameof(elevation));
     }
@@ -149,6 +156,9 @@ public sealed class ChocolateyInstaller
         if (action is ChocolateyInstallAction.Uninstall && exitCode is MsiUnknownProductExitCode or MsiProductUninstalledExitCode)
             return OperationResult.Ok($"{VerbPastOf(action)}: {packageId} (já não estava instalado).");
 
+        if (exitCode == InstallerBusyExitCode)
+            return OperationResult.Fail(OperationErrorCode.InstallerLocked, $"O Windows Installer está ocupado (1618) ao processar '{packageId}'.", exitCode);
+
         return OperationResult.Fail(
             OperationErrorCode.ProcessNonZeroExit,
             $"'choco {VerbOf(action)}' terminou com código {exitCode}.",
@@ -198,6 +208,14 @@ public sealed class ChocolateyInstaller
         }
 
         var run = await _client.RunProcessAsync(fileName, launchArguments, Forward, null, ChocolateyClient.InstallTimeout, cancellationToken).ConfigureAwait(false);
+        // Como no WinGet: espera a outra instalação terminar e tenta mais uma vez.
+        if (run.Value?.ExitCode == InstallerBusyExitCode)
+        {
+            progress?.Report(new OperationProgress(Stage, Message: "Windows Installer ocupado; aguardando para tentar novamente..."));
+            await _waitForInstaller(cancellationToken).ConfigureAwait(false);
+            run = await _client.RunProcessAsync(fileName, launchArguments, Forward, null, ChocolateyClient.InstallTimeout, cancellationToken).ConfigureAwait(false);
+        }
+
         if (run.Value is null)
             return OperationResult.Fail(run.ErrorCode, run.Message ?? "Falha ao executar o Chocolatey.", run.NativeExitCode);
 

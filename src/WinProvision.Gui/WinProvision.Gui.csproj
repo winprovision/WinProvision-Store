@@ -44,6 +44,7 @@
         <ProjectReference Include="..\WinProvision.Composition\WinProvision.Composition.csproj" />
         <!-- Tipos da extensão Agent Skills; a composição cria os serviços. -->
         <ProjectReference Include="..\Extensions\Extensions.AgentSkills\Extensions.AgentSkills.csproj" />
+        <ProjectReference Include="..\Extensions\Extensions.OfflinePackage\Extensions.OfflinePackage.csproj" />
     <ProjectReference Include="..\Extensions\Provisioning\Provisioning.Unattend\Provisioning.Unattend.csproj" />
     <ProjectReference Include="..\Extensions\Provisioning\Provisioning.Profile\Provisioning.Profile.csproj" />
         <ProjectReference Include="..\Platform\Platform.Icons\Platform.Icons.csproj" />

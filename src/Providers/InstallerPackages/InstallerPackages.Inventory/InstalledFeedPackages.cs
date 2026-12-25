@@ -26,7 +26,7 @@ public sealed class InstalledFeedPackages(InstallReceipts receipts, Func<IReadOn
         {
             foreach (var offer in sameId.OrderByDescending(o => o.Item.Version, Comparer<string>.Create(VersionComparer.Compare)))
             {
-                if (InstalledMatcher.Find(offer.Item, entries) is not { } entry)
+                if ((InstalledMatcher.Find(offer.Item, entries) ?? Learned(offer.Item, entries)) is not { } entry)
                     continue;
                 installed.Add(new InstalledOffer(offer, entry, receipts.InstalledVersion(offer.Item.Id, entry)));
                 break;
@@ -36,13 +36,38 @@ public sealed class InstalledFeedPackages(InstallReceipts receipts, Func<IReadOn
         return installed;
     }
 
-    /// <summary>Guarda a versão recém-instalada; falso quando o programa não aparece no registro.</summary>
-    public bool RecordInstalled(FeedItem item)
+    /// <summary>
+    /// Guarda a versão recém-instalada; falso quando o programa não aparece no registro. Quando nem o manifesto nem o nome o
+    /// identificam, aprende a entrada que a instalação criou, se for uma só (BLOCO-462).
+    /// </summary>
+    /// <param name="before">Programas registrados antes de o instalador rodar.</param>
+    public bool RecordInstalled(FeedItem item, IReadOnlyList<ArpEntry> before)
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (InstalledMatcher.Find(item, _readEntries()) is not { } entry)
+        ArgumentNullException.ThrowIfNull(before);
+        var entries = _readEntries();
+        if (InstalledMatcher.Find(item, entries) is { } known)
+        {
+            receipts.Record(item.Id, known, item.Version);
+            return true;
+        }
+
+        var existed = before.Select(e => (e.PerMachine, e.Key.ToUpperInvariant())).ToHashSet();
+        var created = entries.Where(e => !existed.Contains((e.PerMachine, e.Key.ToUpperInvariant()))
+            && !e.Hidden && e.DisplayName is not null
+            && InstalledMatcher.PublishersAgree(item.Details.Publisher, e.Publisher)).ToArray();
+        // Duas ou mais novas: não há como saber qual é, e errar faria desinstalar outro programa.
+        if ((created.Length == 1 ? created[0] : Learned(item, entries)) is not { } entry)
             return false;
-        receipts.Record(item.Id, entry, item.Version);
+
+        receipts.Record(item.Id, entry, item.Version, learned: true);
         return true;
     }
+
+    // A chave aprendida só vale quando o manifesto não diz qual é.
+    private ArpEntry? Learned(FeedItem item, IReadOnlyList<ArpEntry> entries) =>
+        item.Details.UninstallKey is null && receipts.LearnedKey(item.Id) is { } key
+            ? entries.FirstOrDefault(e => string.Equals(e.Key, key, StringComparison.OrdinalIgnoreCase)
+                && InstalledMatcher.PublishersAgree(item.Details.Publisher, e.Publisher))
+            : null;
 }

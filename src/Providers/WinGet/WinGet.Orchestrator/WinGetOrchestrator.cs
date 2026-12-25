@@ -27,7 +27,7 @@ namespace WinProvision.Providers.WinGet.Orchestrator;
 /// </list>
 /// Installed-package listings are cached in the shared snapshot and invalidated after every mutation.
 /// </summary>
-public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, IPackageSourceProvider, IPackageDetailsProvider, IPackageInstallerDownloader, IPackageLocationProvider, IPackageInstalledScopeProvider, IPackageManagerInfoProvider, IPackageManualCommandProvider, IPackageReleaseDateSupport, IPackageInstallerHostProvider
+public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, IPackageSourceProvider, IPackageDetailsProvider, IPackageInstallerDownloader, IPackageOfflineDownloader, IPackageLocationProvider, IPackageInstalledScopeProvider, IPackageManagerInfoProvider, IPackageManualCommandProvider, IPackageReleaseDateSupport, IPackageInstallerHostProvider
 {
     public const string Id = WinGetCatalog.ProviderId;
 
@@ -285,6 +285,20 @@ public sealed class WinGetOrchestrator : PackageProviderBase, IPackageProvider, 
         if (scheme is not InstallerNameScheme.PublisherName)
             await RenameDownloadedAsync(identity, directory, before, scheme, cancellationToken).ConfigureAwait(false);
         return result;
+    }
+
+    /// <summary>Download com o manifesto e o nome originais, ignorando as preferências de download.</summary>
+    public async Task<OperationResult> DownloadForOfflineAsync(PackageIdentity identity, string directory,
+        IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        if (!IsWinGet(identity))
+            return OperationResult.Fail(OperationErrorCode.InvalidArgument, "O pacote não pertence ao provedor WinGet.");
+
+        var executable = await ResolveExecutableAsync(cancellationToken).ConfigureAwait(false);
+        return executable.Value is null
+            ? FailFrom(executable)
+            : await _installer.DownloadAsync(identity, directory, executable.Value, progress, false, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Remove só o manifesto que este download criou: arquivo novo que declara o id do pacote.</summary>

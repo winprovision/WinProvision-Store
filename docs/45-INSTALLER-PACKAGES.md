@@ -35,12 +35,24 @@ Um `.json` com o mesmo nome do instalador (`app.exe` → `app.json`) completa o 
   "uninstallKey": "ChaveNoRegistro",
   "displayName": "Nome em Aplicativos do Windows",
   "architectures": ["x64"],
-  "scope": "machine"
+  "scope": "machine",
+  "customArguments": "/ALLUSERS",
+  "successCodes": [7],
+  "rebootCodes": [8]
 }
 ```
 
+`customArguments` vai sempre, com ou sem janela. `successCodes` e `rebootCodes` somam-se aos códigos padrão (BLOCO-463).
+
 `installer` aceita `msi`, `inno`, `nsis`, `burn`, `installshield` e `exe`. MSI, Inno Setup, NSIS e WiX Burn têm parâmetros silenciosos
-conhecidos; os demais só aparecem com `installArguments`. Um `.msi` precisa ter os gabinetes embutidos.
+conhecidos. Os demais, numa pasta, aparecem sem instalação silenciosa: só instalam com a janela do próprio instalador (interface ou
+`--interactive`), a menos que o manifesto traga `installArguments` (BLOCO-458). No índice web eles ficam de fora. Um `.msi` precisa ter os gabinetes embutidos.
+
+## Reconhecer o instalado
+
+Vale, nesta ordem: `uninstallKey`, códigos do MSI e o nome. Quando nada disso bate, o app guarda a entrada que a instalação feita
+por ele criou no Windows, se for uma só (BLOCO-462). Programas instalados fora do app, ou antes disso, precisam de `uninstallKey`
+ou `displayName` no manifesto.
 
 ## Segurança
 
@@ -54,5 +66,6 @@ conhecidos; os demais só aparecem com `installArguments`. Um `.msi` precisa ter
 ## Limites atuais
 
 - O ícone declarado no índice ainda não é exibido, e `pkg-index` não extrai ícones.
-- Perfis de provisionamento não aceitam pacotes deste gerenciador.
+- Perfis de provisionamento não aceitam pacotes deste gerenciador. Para instalar no provisionamento, use um
+  [pacote offline](49-BLOCOS-PACOTE-OFFLINE.md) com `offline install --phase`.
 - O mesmo programa pode aparecer também na lista do WinGet.

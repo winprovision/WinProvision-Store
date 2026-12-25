@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO.Compression;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -9,6 +10,7 @@ using WinProvision.Contracts.Packages;
 using WinProvision.Core.Elevation;
 using WinProvision.Core.Process;
 using WinProvision.Core.Tools;
+using WinProvision.Extensions.OfflinePackage;
 using WinProvision.Providers.InstallerPackages.Catalog;
 using WinProvision.Providers.InstallerPackages.Installer;
 using WinProvision.Providers.InstallerPackages.Interop;
@@ -327,6 +329,395 @@ public sealed class InstallerPackagesTests : IDisposable
         var result = await Create().GetInstalledAsync();
         Assert.False(result.IsSuccess);
         Assert.Contains("Sumiu", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnInstallerWithoutKnownSwitchesIsListedAndOnlyInstallsWithItsWindow()
+    {
+        Exe("app", """{ "id": "App", "version": "1.0" }""");
+        _sources.Add("Empresa", _feed);
+        var provider = Create();
+
+        Assert.Single((await provider.SearchAsync("")).Value!);
+        Assert.True(await provider.RequiresInteractiveAsync(Package("App")));
+        Assert.Contains("sem instalação silenciosa", (await provider.GetDetailsAsync(Package("App"))).Value!.InstallerType, StringComparison.Ordinal);
+
+        var silent = await provider.InstallAsync(new InstallRequest(Package("App")));
+        Assert.Equal(OperationErrorCode.NotSupported, silent.ErrorCode);
+        Assert.Empty(_runner.Calls);
+
+        _onRun = options =>
+        {
+            Assert.Empty(options.Arguments);
+            return 0;
+        };
+        var shown = await provider.InstallAsync(new InstallRequest(Package("App"), Silent: false));
+        Assert.True(shown.IsSuccess, shown.Message);
+        Assert.Single(_runner.Calls);
+    }
+
+    [Fact]
+    public async Task AKnownKindDoesNotNeedTheWindow()
+    {
+        Exe("app", """{ "id": "App", "version": "1.0", "installer": "nsis" }""");
+        _sources.Add("Empresa", _feed);
+        Assert.False(await Create().RequiresInteractiveAsync(Package("App")));
+    }
+
+    [Fact]
+    public async Task UnreadableFilesAreReportedAndUnknownSwitchesStayOutOfTheWebIndex()
+    {
+        Exe("app", """{ "id": "App", "version": "1.0" }""");
+        File.WriteAllText(Path.Combine(_feed, "quebrado.exe"), "não é um executável");
+        _sources.Add("Empresa", _feed);
+
+        Assert.StartsWith("quebrado.exe: ", Assert.Single(await Create().GetSourceProblemsAsync()), StringComparison.Ordinal);
+
+        var report = await FeedIndexWriter.WriteAsync(_feed);
+        Assert.Empty(report.Packages);
+        Assert.Equal(2, report.Skipped.Count);
+    }
+
+    [Fact]
+    public async Task AProgramRegisteredUnderAnotherNameIsLearnedFromTheInstall()
+    {
+        Exe("app", """{ "id": "App", "name": "App Installer", "version": "2.0", "publisher": "Empresa" }""");
+        _sources.Add("Empresa", _feed);
+        _entries.Add(Entry("Antigo", "Outro programa", "1.0"));
+        _onRun = _ =>
+        {
+            _entries.Add(new ArpEntry("AppNeo", false, "App Neo", null, "Empresa", null, null, false, false, []));
+            return 0;
+        };
+
+        var result = await Create().InstallAsync(new InstallRequest(Package("App"), Silent: false));
+
+        Assert.True(result.IsSuccess, result.Message);
+        var installed = Assert.Single((await Create().GetInstalledAsync()).Value!);
+        Assert.Equal(("App", "2.0"), (installed.Identity.PackageId, installed.InstalledVersion));
+        Assert.Empty((await Create().GetUpgradesAsync()).Value!);
+    }
+
+    [Fact]
+    public async Task TwoNewProgramsAreNotGuessed()
+    {
+        Exe("app", """{ "id": "App", "version": "2.0", "publisher": "Empresa" }""");
+        _sources.Add("Empresa", _feed);
+        _onRun = _ =>
+        {
+            _entries.Add(new ArpEntry("Um", false, "Um", null, "Empresa", null, null, false, false, []));
+            _entries.Add(new ArpEntry("Dois", false, "Dois", null, "Empresa", null, null, false, false, []));
+            return 0;
+        };
+
+        Assert.True((await Create().InstallAsync(new InstallRequest(Package("App"), Silent: false))).IsSuccess);
+        Assert.Empty((await Create().GetInstalledAsync()).Value!);
+    }
+
+    private static string WinGetYaml(string sha, string type, string extra = "") => $"""
+        PackageIdentifier: Empresa.App
+        PackageVersion: '2.0'
+        PackageName: App
+        Publisher: Empresa
+        InstallerSwitches:
+          Custom: /ALLUSERS
+        Installers:
+        - Architecture: x64
+          InstallerType: {type}
+          InstallerSha256: {sha}
+          ElevationRequirement: elevationRequired
+          ProductCode: AppKey
+          InstallerSuccessCodes:
+          - 7
+          - 3010
+          ExpectedReturnCodes:
+          - InstallerReturnCode: 8
+            ReturnResponse: rebootRequiredToFinish
+        {extra}
+        """;
+
+    [Theory]
+    [InlineData(7, OperationStatus.Success)]
+    [InlineData(8, OperationStatus.NeedsReboot)]
+    [InlineData(3010, OperationStatus.NeedsReboot)]
+    public async Task AWinGetManifestBecomesAWorkingSidecar(int exitCode, OperationStatus expected)
+    {
+        var path = Exe("app", "{}");
+        var sha = await FileHashing.Sha256FileAsync(path);
+        var converted = WinGetSidecar.Convert(WinGetYaml(sha, "nullsoft"), "app.exe", sha);
+        Assert.True(converted.IsSuccess, converted.Message);
+        File.WriteAllText(Path.ChangeExtension(path, ".json"), converted.Value);
+        _sources.Add("Empresa", _feed);
+        var provider = Create();
+        _onRun = _ => exitCode;
+
+        var result = await provider.InstallAsync(new InstallRequest(Package("Empresa.App")));
+
+        Assert.Equal(expected, result.Status);
+        // Escopo de máquina: passa pelo elevador, com o silencioso do NSIS e o argumento fixo do manifesto.
+        Assert.Equal(["/S", "/ALLUSERS"], Assert.Single(_elevation.Calls).Arguments);
+    }
+
+    [Theory]
+    [InlineData("portable", "app.exe", OperationErrorCode.NotSupported)]
+    [InlineData("zip", "app.zip", OperationErrorCode.NotSupported)]
+    [InlineData("exe", "app.exe", OperationErrorCode.NotSupported)]
+    [InlineData("inno", "app.msix", OperationErrorCode.NotSupported)]
+    public void WhatCannotBeInstalledOfflineIsRefusedWithAReason(string type, string file, OperationErrorCode expected)
+    {
+        var sha = new string('a', 64);
+        var converted = WinGetSidecar.Convert(WinGetYaml(sha, type), file, sha);
+        Assert.Equal(expected, converted.ErrorCode);
+        Assert.Contains("Empresa.App", converted.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AFileThatDoesNotMatchTheManifestIsRefused()
+    {
+        var yaml = WinGetYaml(new string('a', 64), "inno");
+        Assert.Equal(OperationErrorCode.HashMismatch, WinGetSidecar.Convert(yaml, "app.exe", new string('b', 64)).ErrorCode);
+        Assert.Equal(OperationErrorCode.CatalogError, WinGetSidecar.Convert("[", "app.exe", new string('a', 64)).ErrorCode);
+    }
+
+    [Fact]
+    public async Task TheOfflineZipCarriesInstallersThatInstallFromTheExtractedFolder()
+    {
+        Exe("proprio", """{ "id": "Proprio", "name": "Proprio", "version": "1.0", "installer": "nsis", "uninstallKey": "ProprioKey" }""");
+        _sources.Add("Empresa", _feed);
+        var provider = Create();
+        var builder = new OfflinePackageBuilder(async (request, directory, token) =>
+        {
+            if (request.ProviderId == InstallerPackagesOrchestrator.Id)
+                return await provider.DownloadForOfflineAsync(Package(request.PackageId), directory, cancellationToken: token);
+            if (request.ProviderId != "winget")
+                return OperationResult.Fail(OperationErrorCode.NotSupported, "não entra");
+
+            // Como o winget download: instalador e .yaml, com as dependências numa subpasta.
+            async Task Put(string folder, string name, string type)
+            {
+                Directory.CreateDirectory(folder);
+                var exe = Path.Combine(folder, name + ".exe");
+                File.Copy(SystemExe, exe);
+                var yaml = WinGetYaml(await FileHashing.Sha256FileAsync(exe, token), type);
+                File.WriteAllText(Path.Combine(folder, name + ".yaml"), yaml);
+            }
+
+            await Put(directory, "App_2.0", request.PackageId == "Portatil" ? "portable" : "inno");
+            await Put(Path.Combine(directory, "Dependencies"), "Runtime_1.0", "burn");
+            return OperationResult.Ok();
+        });
+        var zip = Path.Combine(_root, "saida", "pacote.zip");
+
+        var report = await builder.BuildAsync(
+        [
+            new OfflineRequest(InstallerPackagesOrchestrator.Id, "Proprio", "Proprio"),
+            new OfflineRequest("winget", "Empresa.App", "App", "1.5"),
+            new OfflineRequest("winget", "Portatil", "Portátil"),
+            new OfflineRequest("msstore", "9ABC", "Da loja"),
+        ], zip);
+
+        Assert.Equal(zip, report.ZipPath);
+        Assert.Equal(["Proprio", "Empresa.App"], report.Items.Select(i => i.PackageId));
+        Assert.Equal(["Portatil", "9ABC"], report.Skipped.Select(i => i.PackageId));
+        Assert.Contains("1.5", report.Items[1].Note, StringComparison.Ordinal);
+
+        var extracted = Path.Combine(_root, "extraido");
+        ZipFile.ExtractToDirectory(zip, extracted);
+        var index = JsonSerializer.Deserialize(File.ReadAllBytes(Path.Combine(extracted, "offline.json")), OfflineIndexJsonContext.Default.OfflineIndex)!;
+        foreach (var file in index.Files)
+            Assert.Equal(file.Sha256, await FileHashing.Sha256FileAsync(Path.Combine(extracted, file.Path)), ignoreCase: true);
+        var dependency = Assert.Single(index.Items[1].Dependencies);
+        Assert.Equal("burn", InstallerFile.Read(Path.Combine(extracted, dependency)).Details.Kind.ToString(), ignoreCase: true);
+
+        var own = InstallerFile.Read(Path.Combine(extracted, index.Items[0].File));
+        Assert.Equal(("Proprio", "1.0", "ProprioKey"), (own.Id, own.Version, own.Details.UninstallKey));
+        Assert.Equal("Empresa.App", InstallerFile.Read(Path.Combine(extracted, index.Items[1].File)).Id);
+    }
+
+    [Fact]
+    public async Task NoZipIsWrittenWhenNothingCanBeIncluded()
+    {
+        var builder = new OfflinePackageBuilder((_, _, _) => Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "não entra")));
+        var zip = Path.Combine(_root, "vazio.zip");
+
+        var report = await builder.BuildAsync([new OfflineRequest("choco", "git", "Git")], zip);
+
+        Assert.Null(report.ZipPath);
+        Assert.False(File.Exists(zip));
+        Assert.Equal("não entra", Assert.Single(report.Skipped).Reason);
+    }
+
+    private async Task<string> OfflineZip()
+    {
+        var builder = new OfflinePackageBuilder(async (request, directory, token) =>
+        {
+            async Task Put(string folder, string id)
+            {
+                Directory.CreateDirectory(folder);
+                File.Copy(SystemExe, Path.Combine(folder, id + ".exe"));
+                File.WriteAllText(Path.Combine(folder, id + ".json"), $$"""{ "id": "{{id}}", "name": "{{id}}", "version": "1.0", "installer": "nsis" }""");
+                await Task.CompletedTask;
+            }
+
+            // Uma dependência igual nos dois pacotes; o .yaml dá nome à pasta de dependências.
+            await Put(directory, request.PackageId);
+            var dependencies = Path.Combine(directory, "Dependencies");
+            Directory.CreateDirectory(dependencies);
+            var exe = Path.Combine(dependencies, "Comum.exe");
+            File.Copy(SystemExe, exe);
+            File.WriteAllText(Path.ChangeExtension(exe, ".yaml"), WinGetYaml(await FileHashing.Sha256FileAsync(exe, token), "burn"));
+            return OperationResult.Ok();
+        });
+        var zip = Path.Combine(_root, "instalar.zip");
+        await builder.BuildAsync([new OfflineRequest("winget", "Um", "Um"), new OfflineRequest("winget", "Dois", "Dois")], zip);
+        return zip;
+    }
+
+    [Fact]
+    public async Task TheOfflineZipInstallsDependenciesFirstAndOnlyOnce()
+    {
+        var provider = Create();
+        using var package = (await OfflinePackageReader.OpenAsync(await OfflineZip())).Value!;
+
+        var steps = (await OfflinePackageInstallation.PlanAsync(package, provider.InspectFileAsync)).Value!;
+        var outcomes = await OfflinePackageInstallation.RunAsync(steps, (step, token) => provider.InstallFileAsync(step.Path, false, cancellationToken: token));
+
+        Assert.Equal(["Empresa.App", "Um", "Dois"], steps.Select(s => s.File.Id));
+        Assert.All(outcomes, o => Assert.True(o.Result.IsSuccess, o.Result.Message));
+        // Nenhuma fonte fica cadastrada.
+        Assert.Empty(_sources.Load());
+    }
+
+    [Fact]
+    public async Task APackageWhoseDependencyFailsIsNotRun()
+    {
+        var provider = Create();
+        using var package = (await OfflinePackageReader.OpenAsync(await OfflineZip())).Value!;
+        var steps = (await OfflinePackageInstallation.PlanAsync(package, provider.InspectFileAsync)).Value!;
+        var ran = new List<string>();
+
+        var outcomes = await OfflinePackageInstallation.RunAsync(steps, (step, _) =>
+        {
+            ran.Add(step.File.Id);
+            return Task.FromResult(OperationResult.Fail(OperationErrorCode.ProcessNonZeroExit, "falhou"));
+        });
+
+        Assert.Equal(["Empresa.App"], ran);
+        Assert.All(outcomes, o => Assert.False(o.Result.IsSuccess));
+    }
+
+    [Theory]
+    [InlineData("../fora.txt", OperationErrorCode.CatalogError)]
+    [InlineData("instaladores/0001/extra.json", OperationErrorCode.HashMismatch)]
+    public async Task ATamperedZipIsRefusedBeforeAnythingRuns(string added, OperationErrorCode expected)
+    {
+        var zip = await OfflineZip();
+        using (var archive = ZipFile.Open(zip, ZipArchiveMode.Update))
+            archive.CreateEntry(added);
+
+        var opened = await OfflinePackageReader.OpenAsync(zip);
+
+        Assert.Null(opened.Value);
+        Assert.Equal(expected, opened.ErrorCode);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OnlyANativeCliGoesIntoTheZipWithTheScript(bool ordinaryBuild)
+    {
+        var app = Directory.CreateDirectory(Path.Combine(_root, "app-" + ordinaryBuild)).FullName;
+        File.WriteAllText(Path.Combine(app, "winprovision.exe"), "cli");
+        Directory.CreateDirectory(Path.Combine(app, "Tools", "gsudo", "win-x64"));
+        File.WriteAllText(Path.Combine(app, "Tools", "gsudo", "tool.json"), "{}");
+        Directory.CreateDirectory(Path.Combine(app, "Tools", "pinget"));
+        File.WriteAllText(Path.Combine(app, "Tools", "pinget", "pinget.exe"), "outro");
+        if (ordinaryBuild)
+            File.WriteAllText(Path.Combine(app, "winprovision.runtimeconfig.json"), "{}");
+        var builder = new OfflinePackageBuilder((_, directory, _) =>
+        {
+            File.Copy(SystemExe, Path.Combine(directory, "um.exe"));
+            File.WriteAllText(Path.Combine(directory, "um.json"), """{ "id": "Um", "name": "Um", "version": "1.0", "installer": "nsis" }""");
+            return Task.FromResult(OperationResult.Ok());
+        }, app);
+        var zip = Path.Combine(_root, $"autonomo-{ordinaryBuild}.zip");
+
+        var report = await builder.BuildAsync([new OfflineRequest("winget", "Um", "Um")], zip);
+
+        Assert.Equal(!ordinaryBuild, report.Standalone);
+        var folder = Path.Combine(_root, "solto-" + ordinaryBuild);
+        ZipFile.ExtractToDirectory(zip, folder);
+        Assert.Equal(!ordinaryBuild, File.Exists(Path.Combine(folder, "Instalar.cmd")));
+        Assert.Equal(!ordinaryBuild, File.Exists(Path.Combine(folder, "app", "Tools", "gsudo", "tool.json")));
+        Assert.False(Directory.Exists(Path.Combine(folder, "app", "Tools", "pinget")));
+
+        // A pasta extraída abre como o ZIP e continua lá depois.
+        using (var opened = (await OfflinePackageReader.OpenAsync(folder)).Value)
+            Assert.NotNull(opened);
+        Assert.True(File.Exists(Path.Combine(folder, "offline.json")));
+    }
+
+    [Fact]
+    public void PerUserItemsWaitForTheFirstLogon()
+    {
+        OfflineStep Step(string id, bool perUser) => new(id, new WinProvision.Contracts.Providers.PackageFileInfo(id, id, "1.0", null, null, false, perUser), false, []);
+        OfflineStep[] steps = [Step("maquina", false), Step("usuario", true)];
+
+        Assert.Equal(["maquina"], OfflinePackageInstallation.ForPhase(steps, firstLogon: false).Select(s => s.File.Id));
+        Assert.Equal(["usuario"], OfflinePackageInstallation.ForPhase(steps, firstLogon: true).Select(s => s.File.Id));
+        Assert.Equal("\"C:\\a\\winprovision.exe\" offline install \"C:\\Pacote\" --phase first-logon --yes --allow-unsigned",
+            OfflinePackageInstallation.FirstLogonCommand(@"C:\a\winprovision.exe", @"C:\Pacote\", allowUnsigned: true));
+    }
+
+    [Fact]
+    public void TheFirstLogonTaskRunsWithoutElevationAndExpires()
+    {
+        var xml = FirstLogonTask.Definition(@"C:\a\winprovision.exe", FirstLogonTask.Arguments(@"C:\Pacote\", true), new DateTime(2026, 1, 1, 12, 0, 0)).ToString();
+
+        Assert.Contains("<RunLevel>LeastPrivilege</RunLevel>", xml);
+        Assert.Contains("<DeleteExpiredTaskAfter>PT0S</DeleteExpiredTaskAfter>", xml);
+        Assert.Contains("<EndBoundary>2026-01-01T15:00:00</EndBoundary>", xml);
+        Assert.Contains("\"C:\\Pacote\" --phase first-logon --yes --relaunched --allow-unsigned", xml);
+    }
+
+    [Theory]
+    [InlineData("2.0", true)]
+    [InlineData("1.0", false)]
+    public async Task AFileIsNotInstalledOverTheSameOrANewerProgramWithAnotherProductCode(string installed, bool skipped)
+    {
+        var path = Path.Combine(_root, "app.exe");
+        File.Copy(SystemExe, path);
+        File.WriteAllText(Path.ChangeExtension(path, ".json"),
+            """{ "id": "App", "name": "Meu App", "version": "1.5", "installer": "nsis", "uninstallKey": "{CODIGO-DA-1.5}" }""");
+        _entries.Add(Entry("{OUTRO-CODIGO}", "Meu App", installed));
+
+        Assert.Equal(skipped, (await Create().InspectFileAsync(path)).Value!.Installed);
+    }
+
+    [Theory]
+    [InlineData("user", true)]
+    [InlineData("machine", false)]
+    public async Task TheInstallerFileSaysWhetherItIsPerUser(string scope, bool perUser)
+    {
+        var path = Path.Combine(_root, scope + ".exe");
+        File.Copy(SystemExe, path);
+        File.WriteAllText(Path.ChangeExtension(path, ".json"),
+            $$"""{ "id": "Um", "name": "Um", "version": "1.0", "installer": "nsis", "scope": "{{scope}}" }""");
+
+        Assert.Equal(perUser, (await Create().InspectFileAsync(path)).Value!.PerUser);
+    }
+
+    [Fact]
+    public async Task AChangedInstallerIsRefused()
+    {
+        var zip = await OfflineZip();
+        using (var archive = ZipFile.Open(zip, ZipArchiveMode.Update))
+        {
+            archive.GetEntry("instaladores/0001/Um.exe")!.Delete();
+            archive.CreateEntry("instaladores/0001/Um.exe");
+        }
+
+        Assert.Equal(OperationErrorCode.HashMismatch, (await OfflinePackageReader.OpenAsync(zip)).ErrorCode);
     }
 
     [Theory]

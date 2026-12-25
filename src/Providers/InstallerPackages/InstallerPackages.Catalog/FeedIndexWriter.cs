@@ -26,6 +26,15 @@ public static class FeedIndexWriter
             try
             {
                 var metadata = InstallerFile.Read(file);
+                // O índice web só publica o que instala em silêncio.
+                if (metadata.Details.InstallArguments is null)
+                {
+                    skipped.Add(new FeedProblem(Path.GetRelativePath(folder, file),
+                        $"Não há parâmetros silenciosos conhecidos para este {InstallerKinds.Describe(metadata.Details.Kind)}. "
+                        + $"Escreva-os como \"installArguments\" em {Path.GetFileName(InstallerFile.ManifestPath(file))}."));
+                    continue;
+                }
+
                 entries.Add(new FeedIndexEntry
                 {
                     Id = metadata.Id,

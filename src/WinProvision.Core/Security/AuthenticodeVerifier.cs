@@ -44,6 +44,24 @@ public static unsafe partial class AuthenticodeVerifier
         }
     }
 
+    /// <summary>Nome do publicador no certificado do arquivo; não diz se a assinatura vale (ver <see cref="HasValidSignature"/>).</summary>
+    public static string? SignerName(string path)
+    {
+        try
+        {
+#pragma warning disable SYSLIB0057
+            using var certificate = X509Certificate.CreateFromSignedFile(path);
+#pragma warning restore SYSLIB0057
+            using var parsed = X509CertificateLoader.LoadCertificate(certificate.GetRawCertData());
+            var name = parsed.GetNameInfo(X509NameType.SimpleName, forIssuer: false);
+            return string.IsNullOrWhiteSpace(name) ? null : name;
+        }
+        catch (Exception ex) when (ex is CryptographicException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Se o Windows reconhece a assinatura do arquivo, seja quem for o publicador.</summary>
     public static bool HasValidSignature(string path)
     {

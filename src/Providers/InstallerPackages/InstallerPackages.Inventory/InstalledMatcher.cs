@@ -31,6 +31,15 @@ public static partial class InstalledMatcher
         return details.Kind == InstallerKind.Msi ? null : FindByName(item, entries);
     }
 
+    /// <summary>O programa do mesmo nome e publicador instalado nesta versão ou mais nova, qualquer que seja o código de produto.</summary>
+    public static ArpEntry? FindByNameAtLeast(FeedItem item, IReadOnlyList<ArpEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return FindByName(item, entries) is { DisplayVersion: { } installed } entry && VersionComparer.Compare(installed, item.Version) >= 0
+            ? entry
+            : null;
+    }
+
     private static ArpEntry? Prefer(IEnumerable<ArpEntry> entries, InstallerDetails details) =>
         entries.OrderByDescending(e => e.PerMachine != details.PerUser).ThenByDescending(e => e, NewestFirst).FirstOrDefault();
 

@@ -35,6 +35,9 @@ public sealed class FeedPackageInstaller(
     private readonly Func<string, bool> _isSigned = isSigned ?? AuthenticodeVerifier.HasValidSignature;
     private readonly Func<CancellationToken, Task> _waitForInstaller = waitForInstaller ?? WindowsInstallerLock.WaitBeforeRetryAsync;
 
+    /// <summary>Quem assinou o arquivo, quando o Windows aceita a assinatura.</summary>
+    public string? Signer(string path) => _isSigned(path) ? AuthenticodeVerifier.SignerName(path) ?? "assinatura válida" : null;
+
     public static string MsiExecPath => Path.Combine(Environment.SystemDirectory, "msiexec.exe");
 
     public async Task<OperationResult> InstallAsync(FeedOffer offer, InstallRequest request,
@@ -43,6 +46,10 @@ public sealed class FeedPackageInstaller(
         ArgumentNullException.ThrowIfNull(offer);
         ArgumentNullException.ThrowIfNull(request);
         var item = offer.Item;
+        if (request.Silent && item.Details.InstallArguments is null && InstallerKinds.InstallArguments(item.Details.Kind) is null)
+            return OperationResult.Fail(OperationErrorCode.NotSupported,
+                $"'{item.Name}' não tem instalação silenciosa conhecida. Use a instalação interativa (na linha de comando, --interactive) ou informe \"installArguments\" no .json ao lado do instalador.");
+
         return await WithStagedAsync(offer, progress, async (staged, folder) =>
         {
             if (!_isSigned(staged))
@@ -59,7 +66,7 @@ public sealed class FeedPackageInstaller(
 
             cancellationToken.ThrowIfCancellationRequested();
             progress?.Report(new OperationProgress(Stage, Message: $"Instalando {item.Name} {item.Version}..."));
-            var result = await RunAsync(file, arguments, folder, elevated, item.Name, cancellationToken).ConfigureAwait(false);
+            var result = await RunAsync(file, arguments, folder, elevated, item.Name, item.Details, cancellationToken).ConfigureAwait(false);
             if (!result.IsSuccess && File.Exists(log))
                 LogMsiErrors(item.Id, log);
             return result;
@@ -100,6 +107,7 @@ public sealed class FeedPackageInstaller(
         if (request.Silent)
             arguments.AddRange(Split(details.InstallArguments ?? InstallerKinds.InstallArguments(details.Kind)
                 ?? throw new InvalidDataException($"Não há parâmetros silenciosos conhecidos para {item.Name}.")));
+        arguments.AddRange(Split(details.CustomArguments));
         arguments.AddRange(Split(request.CustomArguments));
         arguments.AddRange(request.ExtraArguments);
         if (details.Kind != InstallerKind.Msi)
@@ -206,7 +214,8 @@ public sealed class FeedPackageInstaller(
             throw new InvalidDataException($"o arquivo é {actual.Id} {actual.Version}, mas o feed anunciou {item.Id} {item.Version}. Recarregue a lista e tente de novo.");
     }
 
-    private async Task<OperationResult> RunAsync(string file, IReadOnlyList<string> arguments, string folder, bool elevated, string name, CancellationToken cancellationToken)
+    private async Task<OperationResult> RunAsync(string file, IReadOnlyList<string> arguments, string folder, bool elevated, string name,
+        InstallerDetails details, CancellationToken cancellationToken)
     {
         for (var retried = false; ;)
         {
@@ -243,6 +252,13 @@ public sealed class FeedPackageInstaller(
                 await _waitForInstaller(cancellationToken).ConfigureAwait(false);
                 continue;
             }
+
+            // O que o manifesto declara vale antes da tabela padrão.
+            if (details.RebootCodes?.Contains(run.ExitCode) == true)
+                return OperationResult.RebootRequired($"Instalação concluída: {name}. Reinicialização necessária.");
+            // Há manifestos que listam 3010 como sucesso; o pedido de reinicialização não pode se perder por isso.
+            if (details.SuccessCodes?.Contains(run.ExitCode) == true && run.ExitCode is not (3010 or 1641))
+                return OperationResult.Ok($"Instalação concluída: {name}.");
 
             return run.ExitCode switch
             {

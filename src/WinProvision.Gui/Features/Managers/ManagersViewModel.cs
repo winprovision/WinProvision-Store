@@ -295,6 +295,11 @@ public sealed partial class ManagersViewModel : ObservableObject
             StatusMessage = Sources.Count == 0
                 ? Localizer.T("No sources configured.")
                 : $"{Sources.Count} fonte(s) em {SelectedManager.DisplayName}.";
+
+            var problems = await _engines.GetSourceProblemsAsync(SelectedManager.ProviderId, cancellationToken);
+            if (problems.Count > 0)
+                StatusMessage = string.Join(Environment.NewLine,
+                    problems.Take(5).Prepend(StatusMessage + " " + Localizer.T("Files left out of the list:")));
         }
         finally
         {

@@ -210,7 +210,7 @@ public partial class MoreView : UserControl, INavigationDropTarget
     private void CheckForUpdates_Click(object? sender, RoutedEventArgs e) => Open(Repository + "/releases/latest");
 
     // Fechar a janela passa pela pergunta sobre coleção não salva.
-    private void Quit_Click(object? sender, RoutedEventArgs e) => (TopLevel.GetTopLevel(this) as Window)?.Close();
+    private void Quit_Click(object? sender, RoutedEventArgs e) => (Application.Current as App)?.Quit();
 
     private static Grid BuildTileContent(NavItem page)
     {

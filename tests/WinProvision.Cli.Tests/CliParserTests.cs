@@ -6,6 +6,13 @@ namespace WinProvision.Cli.Tests;
 public sealed class CliParserTests
 {
     [Fact]
+    public void OfflineInstallAcceptsAPhaseAndExportDoesNot()
+    {
+        Assert.Equal("setup-complete", CliParser.Parse(["offline", "install", "p.zip", "--phase", "setup-complete", "--yes"]).Value("phase"));
+        Assert.Throws<CliUsageException>(() => CliParser.Parse(["offline", "export", "c.ubundle", "p.zip", "--phase", "first-logon"]));
+    }
+
+    [Fact]
     public void ParsesSearchWithFlagsAndValues()
     {
         var cli = CliParser.Parse(["search", "git", "--exact", "--limit", "10", "--json"]);

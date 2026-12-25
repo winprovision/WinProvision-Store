@@ -21,6 +21,7 @@
     <ProjectReference Include="..\WinProvision.Contracts\WinProvision.Contracts.csproj" />
     <ProjectReference Include="..\WinProvision.Core\WinProvision.Core.csproj" />
     <ProjectReference Include="..\WinProvision.Engine.Base\WinProvision.Engine.Base.csproj" />
+    <ProjectReference Include="..\Extensions\Extensions.OfflinePackage\Extensions.OfflinePackage.csproj" />
     <ProjectReference Include="..\WinProvision.Orchestration\WinProvision.Orchestration.csproj" />
     <ProjectReference Include="..\Platform\Platform.Settings\Platform.Settings.csproj" />
     <ProjectReference Include="..\Platform\Platform.InstallOptions\Platform.InstallOptions.csproj" />

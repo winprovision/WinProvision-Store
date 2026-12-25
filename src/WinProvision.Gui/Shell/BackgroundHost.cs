@@ -54,6 +54,13 @@ public sealed class BackgroundHost : IDisposable
         _tray.IsVisible = BackgroundMode.TrayIconVisible(keepRunning, showTrayIcon);
     }
 
+    /// <summary>Uma confirmação manteve o app aberto: o X volta a só esconder a janela.</summary>
+    public void CancelQuit() => _quitRequested = false;
+
+    /// <summary>Com a janela escondida à espera da fila, o ícone aparece mesmo fora do modo segundo plano.</summary>
+    public void SetWaitingToExit(bool waiting) =>
+        _tray.IsVisible = waiting || BackgroundMode.TrayIconVisible(_keepRunning, _showTrayIcon);
+
     public void SetUpdatesCount(int count) =>
         _tray.ToolTipText = count switch
         {
