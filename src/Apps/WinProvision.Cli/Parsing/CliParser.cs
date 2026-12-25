@@ -64,7 +64,7 @@ public static class CliParser
         ["search"] = ["source", "exact", "limit", "json"],
         ["show"] = ["source", "versions", "json"],
         ["list"] = ["source", "query", "json"],
-        ["updates"] = ["source", "include-suppressed", "json"],
+        ["updates"] = ["source", "include-unknown", "include-suppressed", "json"],
         ["install"] = ["source", "version", "scope", "silent", "interactive", "override", "force", "json"],
         ["upgrade"] = ["source", "all", "include-unknown", "silent", "json"],
         ["uninstall"] = ["source", "scope", "silent", "leftovers", "json"],

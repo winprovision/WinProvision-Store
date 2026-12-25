@@ -106,7 +106,7 @@ public static class CliHelp
                        Ex.: winprovision show Git.Git --versions
           winprovision list [--source <src>] [--query <filtro>] [--json]          (alias: installed)
                        Ex.: winprovision list --source winget --query git
-          winprovision updates [--source <src>] [--include-suppressed] [--json]
+          winprovision updates [--source <src>] [--include-unknown] [--include-suppressed] [--json]
                        Ex.: winprovision updates --source winget
           winprovision install <id> [--source <src>] [--version <v>] [--scope user|machine]
                        [--silent|--interactive] [--override <args>] [--force] [--json]

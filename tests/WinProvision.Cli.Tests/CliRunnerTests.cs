@@ -690,6 +690,18 @@ public sealed class CliRunnerTests
         Assert.Contains("incompleta", args.Length > 1 ? System.Text.RegularExpressions.Regex.Unescape(text) : text);
     }
 
+    [Fact]
+    public async Task UpdatesForwardsIncludeUnknownToTheProvider()
+    {
+        var provider = new FakeProvider("winget", []);
+        var harness = Build(provider);
+
+        var code = await harness.Runner.RunAsync(["updates", "--include-unknown", "--json"]);
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.True(provider.LastIncludeUnknown);
+    }
+
     private sealed class FakeLeftovers(PendingLeftoverStore pending, bool fails) : ILeftoverService
     {
         private static readonly Leftover Item = new(LeftoverKind.Folder, @"C:\PF\Git", true, "Pasta de instalação");
