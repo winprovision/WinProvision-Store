@@ -10,8 +10,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Platform\Platform.ManagerHealth\Platform.ManagerHealth.csproj" />
-    <ProjectReference Include="..\..\src\WinProvision.Contracts\WinProvision.Contracts.csproj" />
-    <ProjectReference Include="..\..\src\WinProvision.Core\WinProvision.Core.csproj" />
+    <ProjectReference Include="..\..\src\Foundation\WinProvision.Contracts\WinProvision.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Foundation\WinProvision.Core\WinProvision.Core.csproj" />
     <ProjectReference Include="..\..\src\Platform\Platform.Settings\Platform.Settings.csproj" />
     <ProjectReference Include="..\..\src\Platform\Platform.InstallOptions\Platform.InstallOptions.csproj" />
     <ProjectReference Include="..\..\src\Platform\Platform.Logs\Platform.Logs.csproj" />
@@ -28,6 +28,6 @@
     <ProjectReference Include="..\..\src\Extensions\Extensions.Drivers\Extensions.Drivers.csproj" />
     <ProjectReference Include="..\..\src\Extensions\Extensions.GitRepositories\Extensions.GitRepositories.csproj" />
     <ProjectReference Include="..\..\src\Extensions\Extensions.WindowsUpdate\Extensions.WindowsUpdate.csproj" />
-    <ProjectReference Include="..\..\src\WinProvision.Orchestration\WinProvision.Orchestration.csproj" />
+    <ProjectReference Include="..\..\src\Foundation\WinProvision.Orchestration\WinProvision.Orchestration.csproj" />
   </ItemGroup>
 </Project>

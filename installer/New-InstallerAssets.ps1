@@ -3,9 +3,9 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $out = Join-Path $PSScriptRoot 'assets'
 New-Item -ItemType Directory -Force $out | Out-Null
-$logo = [System.Drawing.Image]::FromFile((Join-Path $PSScriptRoot 'package-logo.png'))
+$logo = [System.Drawing.Image]::FromFile((Join-Path $PSScriptRoot 'assets\package-logo.png'))
 # Desenho de uma tela só: as três telas viram borrão até 32 px.
-$small = [System.Drawing.Image]::FromFile((Join-Path $PSScriptRoot 'package-logo-small.png'))
+$small = [System.Drawing.Image]::FromFile((Join-Path $PSScriptRoot 'assets\package-logo-small.png'))
 
 function New-Canvas([int]$w, [int]$h) {
     $bmp = [System.Drawing.Bitmap]::new($w, $h, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)

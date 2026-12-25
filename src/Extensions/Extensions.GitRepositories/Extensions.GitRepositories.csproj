@@ -8,7 +8,7 @@
     <InternalsVisibleTo Include="WinProvision.Platform.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\WinProvision.Contracts\WinProvision.Contracts.csproj" />
-    <ProjectReference Include="..\..\WinProvision.Core\WinProvision.Core.csproj" />
+    <ProjectReference Include="..\..\Foundation\WinProvision.Contracts\WinProvision.Contracts.csproj" />
+    <ProjectReference Include="..\..\Foundation\WinProvision.Core\WinProvision.Core.csproj" />
   </ItemGroup>
 </Project>

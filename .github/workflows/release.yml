@@ -54,7 +54,7 @@ jobs:
           }
 
       - name: Verificar repositório
-        run: .\scripts\Check-Repository.ps1
+        run: .\scripts\ci\Check-Repository.ps1
 
       - name: Restore
         run: dotnet restore WinProvision.Next.slnx
@@ -65,7 +65,7 @@ jobs:
       - name: Gerar bundle de release (MSI + SHA-256 + release.json)
         env:
           RELEASE_VERSION: ${{ inputs.version }}
-        run: .\scripts\New-ReleaseBundle.ps1 -Version $env:RELEASE_VERSION
+        run: .\scripts\release\New-ReleaseBundle.ps1 -Version $env:RELEASE_VERSION
 
       - name: Conferir integridade do bundle
         env:
@@ -105,7 +105,7 @@ jobs:
         run: |
           if ($env:RELEASE_VERSION -notmatch '-') {
             $msiPath = "artifacts\release\WinProvision.Store-$($env:RELEASE_VERSION)-x64.msi"
-            .\scripts\New-WingetManifest.ps1 -Version $env:RELEASE_VERSION -InstallerPath $msiPath -SkipValidate
+            .\scripts\release\New-WingetManifest.ps1 -Version $env:RELEASE_VERSION -InstallerPath $msiPath -SkipValidate
             "generated=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding ascii
           } else {
             Write-Host "Versão de pré-lançamento ($($env:RELEASE_VERSION)): manifesto WinGet ignorado."

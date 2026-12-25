@@ -86,9 +86,9 @@ jobs:
         run: |
           $msiPath = "artifacts\published-release\WinProvision.Store-$($env:RELEASE_VERSION)-x64.msi"
           if ($env:SHOULD_SUBMIT -eq 'true') {
-            .\scripts\New-WingetManifest.ps1 -Version $env:RELEASE_VERSION -InstallerPath $msiPath -Submit
+            .\scripts\release\New-WingetManifest.ps1 -Version $env:RELEASE_VERSION -InstallerPath $msiPath -Submit
           } else {
-            .\scripts\New-WingetManifest.ps1 -Version $env:RELEASE_VERSION -InstallerPath $msiPath
+            .\scripts\release\New-WingetManifest.ps1 -Version $env:RELEASE_VERSION -InstallerPath $msiPath
           }
 
       - name: Enviar manifestos WinGet

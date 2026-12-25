@@ -19,7 +19,7 @@ public sealed class LocalizationCoverageTests
 
     private static string LanguagesRoot => Path.Combine(RepoRoot, "src", "Languages");
 
-    private static string GuiRoot => Path.Combine(RepoRoot, "src", "WinProvision.Gui");
+    private static string GuiRoot => Path.Combine(RepoRoot, "src", "Apps", "WinProvision.Gui");
 
     private static Dictionary<string, HashSet<string>> ReadLocales()
     {

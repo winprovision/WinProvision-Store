@@ -5,9 +5,9 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\..\WinProvision.Contracts\WinProvision.Contracts.csproj" />
-    <ProjectReference Include="..\..\..\WinProvision.Core\WinProvision.Core.csproj" />
-    <ProjectReference Include="..\..\..\WinProvision.Engine.Base\WinProvision.Engine.Base.csproj" />
+    <ProjectReference Include="..\..\..\Foundation\WinProvision.Contracts\WinProvision.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\Foundation\WinProvision.Core\WinProvision.Core.csproj" />
+    <ProjectReference Include="..\..\..\Foundation\WinProvision.Engine.Base\WinProvision.Engine.Base.csproj" />
     <ProjectReference Include="..\InstallerPackages.Interop\InstallerPackages.Interop.csproj" />
     <ProjectReference Include="..\InstallerPackages.Catalog\InstallerPackages.Catalog.csproj" />
     <ProjectReference Include="..\InstallerPackages.Inventory\InstallerPackages.Inventory.csproj" />

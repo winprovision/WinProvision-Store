@@ -17,7 +17,7 @@
     <Content Include="$(MSBuildThisFileDirectory)..\..\..\..\Tools\winget-com\win-x64\Microsoft.Management.Deployment.winmd" Link="Microsoft.Management.Deployment.winmd" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\..\WinProvision.Contracts\WinProvision.Contracts.csproj" />
-    <ProjectReference Include="..\..\..\WinProvision.Core\WinProvision.Core.csproj" />
+    <ProjectReference Include="..\..\..\Foundation\WinProvision.Contracts\WinProvision.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\Foundation\WinProvision.Core\WinProvision.Core.csproj" />
   </ItemGroup>
 </Project>

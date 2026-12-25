@@ -37,4 +37,4 @@ Cada serviço externo recebe os dados técnicos inerentes à conexão HTTP/HTTPS
 
 ## Contato e segurança
 
-Para questões sensíveis ou relato privado de vulnerabilidades, siga as instruções em [SECURITY.md](SECURITY.md).
+Para questões sensíveis ou relato privado de vulnerabilidades, siga as instruções em [SECURITY.md](.github/SECURITY.md).

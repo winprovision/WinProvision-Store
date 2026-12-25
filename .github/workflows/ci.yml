@@ -34,7 +34,7 @@ jobs:
           global-json-file: global.json
 
       - name: Verificar repositório
-        run: .\scripts\Check-Repository.ps1
+        run: .\scripts\ci\Check-Repository.ps1
 
       - name: Restore
         run: dotnet restore WinProvision.Next.slnx
@@ -46,7 +46,7 @@ jobs:
       - name: Publish NativeAOT (GUI + CLI)
         run: |
           $env:PATH += ";${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
-          dotnet publish src\WinProvision.Gui\WinProvision.Gui.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained -o artifacts\ci\publish\win-x64
+          dotnet publish src\Apps\WinProvision.Gui\WinProvision.Gui.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained -o artifacts\ci\publish\win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Smoke test CLI e footprint
@@ -59,7 +59,7 @@ jobs:
           & $cli comando-invalido
           if ($LASTEXITCODE -ne 2) { throw "Esperado exit code 2 para comando inválido, obtido $LASTEXITCODE." }
           $global:LASTEXITCODE = 0
-          .\scripts\Measure-Footprint.ps1 -Exe $cli -Runs 5 -MaxStartupMs 1000 -JsonOut artifacts\ci\footprint.json
+          .\scripts\ci\Measure-Footprint.ps1 -Exe $cli -Runs 5 -MaxStartupMs 1000 -JsonOut artifacts\ci\footprint.json
 
       - name: Publicar footprint da CLI
         if: always()

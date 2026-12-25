@@ -9,8 +9,8 @@
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\WinProvision.Contracts\WinProvision.Contracts.csproj" />
-    <ProjectReference Include="..\..\src\WinProvision.Core\WinProvision.Core.csproj" />
+    <ProjectReference Include="..\..\src\Foundation\WinProvision.Contracts\WinProvision.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Foundation\WinProvision.Core\WinProvision.Core.csproj" />
     <ProjectReference Include="..\..\src\Extensions\Extensions.OfflinePackage\Extensions.OfflinePackage.csproj" />
     <ProjectReference Include="..\..\src\Providers\WinGet\WinGet.Interop\WinGet.Interop.csproj" />
     <ProjectReference Include="..\..\src\Providers\WinGet\WinGet.Bootstrap\WinGet.Bootstrap.csproj" />
@@ -56,7 +56,7 @@
     <ProjectReference Include="..\..\src\Extensions\Provisioning\Provisioning.AppxCleanup\Provisioning.AppxCleanup.csproj" />
     <ProjectReference Include="..\..\src\Extensions\Provisioning\Provisioning.Office\Provisioning.Office.csproj" />
     <ProjectReference Include="..\..\src\Extensions\Provisioning\Provisioning.Orchestrator\Provisioning.Orchestrator.csproj" />
-    <ProjectReference Include="..\..\src\WinProvision.Orchestration\WinProvision.Orchestration.csproj" />
+    <ProjectReference Include="..\..\src\Foundation\WinProvision.Orchestration\WinProvision.Orchestration.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Fixtures\CatalogV3\**\*">

@@ -179,7 +179,7 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
     [Fact]
     public void ProvisioningPageSourcesDoNotMentionGist()
     {
-        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "WinProvision.Gui", "Features", "Provisioning"));
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Apps", "WinProvision.Gui", "Features", "Provisioning"));
         var offenders = Directory.EnumerateFiles(root, "*.axaml")
             .Where(file => File.ReadAllText(file).Contains("gist", StringComparison.OrdinalIgnoreCase))
             .Select(Path.GetFileName)

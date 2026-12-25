@@ -10,12 +10,12 @@ Todo código adaptado de projetos da comunidade sob licença permissiva e todos 
   - Origem: https://github.com/Devolutions/UniGetUI/blob/main/LICENSE
   - Escopo de reuso autorizado: parsers de saída de CLI (`store.exe`, `winget.exe`, `choco.exe`), detecção de lock `Global\_MSIExecute` (`WindowsInstallerLock`), reconciliação ARP (`Uninstall` registry), cliente NuGet V3/V2 e fluxos de reparo de gerenciadores. Todo arquivo C# que portar ou adaptar algoritmos do UniGetUI DEVE manter cabeçalho de atribuição ao autor original.
 
-  - **Ícones das listas (BLOCO-193)**: `src/WinProvision.Gui/Shared/Models/PackageIcons.cs` ← carregamento preguiçoso e LRU de `UniGetUI.Avalonia/Models/PackageCollections.cs`, com cabeçalho de atribuição.
+  - **Ícones das listas (BLOCO-193)**: `src/Apps/WinProvision.Gui/Shared/Models/PackageIcons.cs` ← carregamento preguiçoso e LRU de `UniGetUI.Avalonia/Models/PackageCollections.cs`, com cabeçalho de atribuição.
 
   - **Extensões (BLOCO-63)**, com cabeçalho de atribuição no topo de cada arquivo:
     - `src/Extensions/Extensions.GitRepositories/{GitError.cs,Services/GitRunner.cs,Operations/GitRepositoryService.cs}` ← `UniGetUI.Extensions.GitRepositories/`.
-    - `src/WinProvision.Contracts/Extensions/GitContracts.cs` ← `UniGetUI.Extensions.GitRepositories/GitModels.cs`.
-    - `src/WinProvision.Core/WindowsUpdate/WindowsUpdateAgent.cs`, `src/WinProvision.Contracts/Extensions/WindowsUpdateContracts.cs` e `src/Extensions/Extensions.Drivers/` ← `UniGetUI.Extensions.Drivers/` (scripts WUA e modelos).
+    - `src/Foundation/WinProvision.Contracts/Extensions/GitContracts.cs` ← `UniGetUI.Extensions.GitRepositories/GitModels.cs`.
+    - `src/Foundation/WinProvision.Core/WindowsUpdate/WindowsUpdateAgent.cs`, `src/Foundation/WinProvision.Contracts/Extensions/WindowsUpdateContracts.cs` e `src/Extensions/Extensions.Drivers/` ← `UniGetUI.Extensions.Drivers/` (scripts WUA e modelos).
 
   - **Agent Skills (BLOCO-64)**:
     - `src/Vendor/Devolutions.AgentSkills/` ← `UniGetUI.AgentSkills` (`0.1.0`, `Devolutions/UniGetUI`, MIT), sem alterações; preserva **`Copyright (c) 2026 Vercel, Inc.`** (MIT) conforme o arquivo `LICENSE` interno da pasta.
@@ -24,25 +24,25 @@ Todo código adaptado de projetos da comunidade sob licença permissiva e todos 
   - **Ativação de extensões (BLOCO-65)**: `Features/Settings/Pages/ExtensionsPage.axaml` e a barra lateral seguem `ExtensionsHomepage`/`AppExtensions` do UniGetUI.
   - **Página "Mais" (BLOCO-67)**: `Features/More/MoreView.axaml(.cs)` ← `Views/Pages/MorePage`; `Shell/Navigation/NavigationDrag.cs` ← `Infrastructure/DragGhost.cs`, `EdgeAutoScroller.cs` e `NavigationDropTargets.cs`; o arraste da `SidebarView` e as regras de `NavigationPageOrder` foram adaptados em `Shell/`.
 
-  - **Download de instaladores (BLOCO-116)**: `src/WinProvision.Core/Download/InstallerFileNaming.cs` ← `UniGetUI.Core.Tools/InstallerFileNaming.cs` e `src/WinProvision.Core/Download/InstallerDownloadPolicy.cs` ← `UniGetUI.Core.Tools/InstallerDownloadLocation.cs`, com cabeçalho de atribuição.
+  - **Download de instaladores (BLOCO-116)**: `src/Foundation/WinProvision.Core/Download/InstallerFileNaming.cs` ← `UniGetUI.Core.Tools/InstallerFileNaming.cs` e `src/Foundation/WinProvision.Core/Download/InstallerDownloadPolicy.cs` ← `UniGetUI.Core.Tools/InstallerDownloadLocation.cs`, com cabeçalho de atribuição.
 
   - **Variáveis de ambiente nas opções de instalação (BLOCO-118)**: `src/Platform/Platform.InstallOptions/EnvironmentVariableExpander.cs` ← `InstallOptionsFactory._expandEnvironmentVariables` do UniGetUI, com cabeçalho de atribuição.
 
-  - **Gerenciar atalhos (BLOCO-119)**: `src/WinProvision.Gui/Features/Shortcuts/{ShortcutVerdictStore,ShortcutManager,ManageShortcutsDialog}.cs` e a regra de `ShortcutWatcher.Decide` ← `DesktopShortcutsDatabase`, `StartMenuShortcutsDatabase` e `ManageShortcutsViewModel` do UniGetUI (veredito manter/excluir), com cabeçalho de atribuição.
-  - **Pastas do Menu Iniciar (BLOCO-120)**: `src/WinProvision.Gui/Features/Shortcuts/{StartMenuFolderStore,StartMenuRelocator}.cs` ← `StartMenuShortcutsDatabase` do UniGetUI (regras pacote→pasta, correspondência atalho↔pacote, mover sem sobrescrever, limpar na desinstalação), com cabeçalho de atribuição. Fora do porte: fila de pendentes e renomear atalhos.
+  - **Gerenciar atalhos (BLOCO-119)**: `src/Apps/WinProvision.Gui/Features/Shortcuts/{ShortcutVerdictStore,ShortcutManager,ManageShortcutsDialog}.cs` e a regra de `ShortcutWatcher.Decide` ← `DesktopShortcutsDatabase`, `StartMenuShortcutsDatabase` e `ManageShortcutsViewModel` do UniGetUI (veredito manter/excluir), com cabeçalho de atribuição.
+  - **Pastas do Menu Iniciar (BLOCO-120)**: `src/Apps/WinProvision.Gui/Features/Shortcuts/{StartMenuFolderStore,StartMenuRelocator}.cs` ← `StartMenuShortcutsDatabase` do UniGetUI (regras pacote→pasta, correspondência atalho↔pacote, mover sem sobrescrever, limpar na desinstalação), com cabeçalho de atribuição. Fora do porte: fila de pendentes e renomear atalhos.
 
   - **Arquivos portados (BLOCO-01)**, com cabeçalho de atribuição no topo de cada arquivo:
-    - `src/WinProvision.Core/WindowsApi/WindowsInstallerLock.cs` ← `UniGetUI.PackageEngine.Managers.WinGet/Helpers/WindowsInstallerLock.cs`.
-    - `src/WinProvision.Core/Storage/ArpRegistryReader.cs` ← `UniGetUI.PackageEngine.PackageManagerClasses/Manager/Helpers/ArpRegistryHelper.cs`.
+    - `src/Foundation/WinProvision.Core/WindowsApi/WindowsInstallerLock.cs` ← `UniGetUI.PackageEngine.Managers.WinGet/Helpers/WindowsInstallerLock.cs`.
+    - `src/Foundation/WinProvision.Core/Storage/ArpRegistryReader.cs` ← `UniGetUI.PackageEngine.PackageManagerClasses/Manager/Helpers/ArpRegistryHelper.cs`.
 
   - **Arquivos portados (BLOCO-03)**, com cabeçalho de atribuição no topo de cada arquivo:
-    - `src/WinProvision.Engine.Base/Parsing/ProgressLineCollapser.cs` ← `UniGetUI.PackageOperations/ProgressLineCollapser.cs` (lógica de dobragem de linhas de progresso; tipo de linha próprio).
+    - `src/Foundation/WinProvision.Engine.Base/Parsing/ProgressLineCollapser.cs` ← `UniGetUI.PackageOperations/ProgressLineCollapser.cs` (lógica de dobragem de linhas de progresso; tipo de linha próprio).
 
   - **Arquivos portados (BLOCO-04)**, com cabeçalho de atribuição no topo de cada arquivo:
     - `src/Providers/WinGet/WinGet.Bootstrap/WinGetBootstrap.cs` ← `UniGetUI.PackageEngine.Managers.WinGet/WinGetRepair.cs` (sequência de reparo: atualização de sources com reset condicional, reinstalação via `Microsoft.WinGet.Client` / `Repair-WinGetPackageManager` e `Reset-AppxPackage`; adaptada para `-EncodedCommand` com re-verificação).
 
   - **Arquivos portados (BLOCO-07)**, com cabeçalho de atribuição no topo de cada arquivo:
-    - `src/WinProvision.Engine.Base/Parsing/BoxDrawingTableParser.cs` ← `UniGetUI.PackageEngine.Managers.MicrosoftStore/MicrosoftStoreOutput.cs` (`ParseBoxTable` e helpers de tabela com caixa, fusão de células quebradas).
+    - `src/Foundation/WinProvision.Engine.Base/Parsing/BoxDrawingTableParser.cs` ← `UniGetUI.PackageEngine.Managers.MicrosoftStore/MicrosoftStoreOutput.cs` (`ParseBoxTable` e helpers de tabela com caixa, fusão de células quebradas).
     - `src/Providers/MicrosoftStore/MicrosoftStore.Catalog/StoreCatalog.cs` ← `MicrosoftStoreOutput.cs` (`ParseShow`, `ParseKeyValues`, seções de `store show`).
     - `src/Providers/MicrosoftStore/MicrosoftStore.Catalog/StoreProductIdLookup.cs` ← `UniGetUI.PackageEngine.Managers.MicrosoftStore/Internal/MicrosoftStoreCatalog.cs` (`LookupProductId`, `BuildFamilyLookupUrl`, `ParseFamilyLookupResponse`, `DownloadString`; versão assíncrona sem o cache genérico).
     - `src/Providers/MicrosoftStore/MicrosoftStore.Inventory/StoreInventory.cs` ← `MicrosoftStoreOutput.cs` (`ParseInstalled`, `ParseUpdates`).
@@ -55,83 +55,83 @@ Todo código adaptado de projetos da comunidade sob licença permissiva e todos 
     - Não é porte: `WinRtAppxPackageRemover.cs` usa a API WinRT `PackageManager.RemovePackageAsync` conforme a especificação do BLOCO-08. O UniGetUI remove o pacote com `Remove-AppxPackage`, e essa diferença é deliberada.
 
   - **Formatos de bundle (BLOCO-10)**, com cabeçalho de atribuição no topo do arquivo:
-    - `src/WinProvision.Engine.Base/Bundles/PackageBundleCodec.cs` ← formato `.ubundle` de `UniGetUI.PackageEngine.Serializable/SerializableBundle.cs` e `SerializablePackage.cs` (esquema JSON, `export_version` 3, campos `Id`/`Name`/`Version`/`Source`/`ManagerName`). Apenas o formato de dados foi reproduzido; nenhum código foi copiado.
+    - `src/Foundation/WinProvision.Engine.Base/Bundles/PackageBundleCodec.cs` ← formato `.ubundle` de `UniGetUI.PackageEngine.Serializable/SerializableBundle.cs` e `SerializablePackage.cs` (esquema JSON, `export_version` 3, campos `Id`/`Name`/`Version`/`Source`/`ManagerName`). Apenas o formato de dados foi reproduzido; nenhum código foi copiado.
 
   - **Arquivos portados (BLOCO-19)**, com cabeçalho de atribuição no topo do arquivo:
-    - `src/WinProvision.Core/WindowsApi/RestartManagerLockDetector.cs` ← `UniGetUI.PackageEngine.Operations/LockedFiles/RestartManager.cs` (fluxo `RmStartSession` → `RmRegisterResources` → `RmGetList` com `ERROR_MORE_DATA` → `RmEndSession`). Reimplementado com CsWin32 em vez de `DllImport` manual.
+    - `src/Foundation/WinProvision.Core/WindowsApi/RestartManagerLockDetector.cs` ← `UniGetUI.PackageEngine.Operations/LockedFiles/RestartManager.cs` (fluxo `RmStartSession` → `RmRegisterResources` → `RmGetList` com `ERROR_MORE_DATA` → `RmEndSession`). Reimplementado com CsWin32 em vez de `DllImport` manual.
 
   - **Referência de desenho (BLOCO-25)**: `src/Platform/Platform.CloudBackup/` foi escrito do zero, inspirado nos conceitos de `GitHubCloudBackupService` e `LocalBackupManager` do UniGetUI (MIT — Copyright (c) 2025 Martí Climent). Nenhum código-fonte foi copiado. O pacote de programas usa o `PackageBundleCodec` já portado no BLOCO-10.
 
   - **Interface gráfica — UniGetUI.Avalonia (BLOCO-31)**, MIT — Copyright (c) 2025 Martí Climent. Origem: `src/UniGetUI.Avalonia/` do repositório `Devolutions/UniGetUI`. Portes literais com adaptações mínimas (`UniGetUI`/`Devolutions` → `WinProvision Store`, remoção de código exclusivo de macOS/Linux, sem serviços do `UniGetUI.Core`). Cada arquivo traz cabeçalho de atribuição:
-    - `src/WinProvision.Gui/Shared/Styles/Styles.Common.axaml` ← `Assets/Styles/Styles.Common.axaml`.
-    - `src/WinProvision.Gui/Shared/Styles/Styles.ScrollBars.axaml` (+ `.axaml.cs`) ← `Assets/Styles/Styles.ScrollBars.axaml`.
-    - `src/WinProvision.Gui/Shared/Styles/Styles.WindowsMica.axaml` (+ `.axaml.cs`) ← `Assets/Styles/Styles.WindowsMica.axaml`; aplicado somente no Windows 11.
-    - `src/WinProvision.Gui/Shared/Controls/SvgIcon.cs` e `StatusBadge.cs` ← controles base de `Views/Controls/`.
-    - `src/WinProvision.Gui/Shared/Controls/Settings/SettingsCard.cs` ← `Views/Controls/Settings/SettingsCard.cs`. Remoção da lógica de cantos do macOS (`MacGlassWindowHelper`); textos traduzíveis trocados por literais em pt-BR.
-    - `src/WinProvision.Gui/Shell/MainWindow.axaml` ← `Views/MainWindow.axaml`. Sem o estilo de vidro do macOS, sem `NavFlyout`, camada modal, toasts, popup de sugestões, `GridSplitter` e extensões `t:Translate`. Navegação e barra de operações ligadas ao `MainWindowViewModel`.
-    - `src/WinProvision.Gui/Shell/MainWindow.axaml.cs` ← `Views/MainWindow.axaml.cs` (reescrito; o original depende do `UniGetUI.Core`).
-    - `src/WinProvision.Gui/Shell/SidebarView.axaml` (+ `.axaml.cs`) e `NavItem.cs` ← estrutura do rail lateral de `MainWindow.axaml`, consolidada em um único controle.
-    - `src/WinProvision.Gui/App.axaml`, `App.axaml.cs`, `Program.cs` e `app.manifest` ← inspirados em `App.axaml`, `App.axaml.cs`, `Program.cs` e `app.manifest` do `UniGetUI.Avalonia`.
+    - `src/Apps/WinProvision.Gui/Shared/Styles/Styles.Common.axaml` ← `Assets/Styles/Styles.Common.axaml`.
+    - `src/Apps/WinProvision.Gui/Shared/Styles/Styles.ScrollBars.axaml` (+ `.axaml.cs`) ← `Assets/Styles/Styles.ScrollBars.axaml`.
+    - `src/Apps/WinProvision.Gui/Shared/Styles/Styles.WindowsMica.axaml` (+ `.axaml.cs`) ← `Assets/Styles/Styles.WindowsMica.axaml`; aplicado somente no Windows 11.
+    - `src/Apps/WinProvision.Gui/Shared/Controls/SvgIcon.cs` e `StatusBadge.cs` ← controles base de `Views/Controls/`.
+    - `src/Apps/WinProvision.Gui/Shared/Controls/Settings/SettingsCard.cs` ← `Views/Controls/Settings/SettingsCard.cs`. Remoção da lógica de cantos do macOS (`MacGlassWindowHelper`); textos traduzíveis trocados por literais em pt-BR.
+    - `src/Apps/WinProvision.Gui/Shell/MainWindow.axaml` ← `Views/MainWindow.axaml`. Sem o estilo de vidro do macOS, sem `NavFlyout`, camada modal, toasts, popup de sugestões, `GridSplitter` e extensões `t:Translate`. Navegação e barra de operações ligadas ao `MainWindowViewModel`.
+    - `src/Apps/WinProvision.Gui/Shell/MainWindow.axaml.cs` ← `Views/MainWindow.axaml.cs` (reescrito; o original depende do `UniGetUI.Core`).
+    - `src/Apps/WinProvision.Gui/Shell/SidebarView.axaml` (+ `.axaml.cs`) e `NavItem.cs` ← estrutura do rail lateral de `MainWindow.axaml`, consolidada em um único controle.
+    - `src/Apps/WinProvision.Gui/App.axaml`, `App.axaml.cs`, `Program.cs` e `app.manifest` ← inspirados em `App.axaml`, `App.axaml.cs`, `Program.cs` e `app.manifest` do `UniGetUI.Avalonia`.
     - Aviso: o `MainWindowViewModel` e o `OperationItemViewModel` são escritos do zero sobre o histórico do `WinProvision.Orchestration`; não copiam código do ViewModel original do UniGetUI.
 
     - **Infraestrutura da página de pacotes (BLOCO-32a)**, MIT — Copyright (c) 2025 Martí Climent. Cada arquivo traz cabeçalho de atribuição:
-      - `src/WinProvision.Gui/Shared/ViewModels/PackagesPageViewModel.cs` ← `ViewModels/SoftwarePages/PackagesPageViewModel.cs` (membros públicos de contrato com o XAML; carregamento, filtro, ordenação, seleção e árvore de fontes reescritos sobre `PackageRow`; sem ícones remotos, preferências persistidas nem preloads).
-      - `src/WinProvision.Gui/Shared/Models/PackageRow.cs` ← `PackageWrapper` (placeholders de colunas ainda não ligadas ao motor).
-      - `src/WinProvision.Gui/Shared/Models/ObservablePackageCollection.cs` ← `ObservablePackageCollection` (ordenação e estado geral da seleção).
-      - `src/WinProvision.Gui/Shared/Models/PageModels.cs` ← `ToolbarEntry`, `SourceTreeNode`, `PackagesPageData`, `SearchMode`, `PackageViewMode`, `SubtitleSegment`.
-      - `src/WinProvision.Gui/Shared/MarkupExtensions/TranslateExtension.cs` ← `MarkupExtensions/TranslateExtension.cs` (tradução estática pt-BR).
-      - `src/WinProvision.Gui/Shared/Converters/ScaleClampConverter.cs` ← `Converters/ScaleClampConverter.cs`.
+      - `src/Apps/WinProvision.Gui/Shared/ViewModels/PackagesPageViewModel.cs` ← `ViewModels/SoftwarePages/PackagesPageViewModel.cs` (membros públicos de contrato com o XAML; carregamento, filtro, ordenação, seleção e árvore de fontes reescritos sobre `PackageRow`; sem ícones remotos, preferências persistidas nem preloads).
+      - `src/Apps/WinProvision.Gui/Shared/Models/PackageRow.cs` ← `PackageWrapper` (placeholders de colunas ainda não ligadas ao motor).
+      - `src/Apps/WinProvision.Gui/Shared/Models/ObservablePackageCollection.cs` ← `ObservablePackageCollection` (ordenação e estado geral da seleção).
+      - `src/Apps/WinProvision.Gui/Shared/Models/PageModels.cs` ← `ToolbarEntry`, `SourceTreeNode`, `PackagesPageData`, `SearchMode`, `PackageViewMode`, `SubtitleSegment`.
+      - `src/Apps/WinProvision.Gui/Shared/MarkupExtensions/TranslateExtension.cs` ← `MarkupExtensions/TranslateExtension.cs` (tradução estática pt-BR).
+      - `src/Apps/WinProvision.Gui/Shared/Converters/ScaleClampConverter.cs` ← `Converters/ScaleClampConverter.cs`.
     - **AbstractPackagesPage (BLOCO-32b)**, MIT — Copyright (c) 2025 Martí Climent:
-      - `src/WinProvision.Gui/Shared/AbstractPackagesPage.axaml` ← `Views/SoftwarePages/AbstractPackagesPage.axaml` (ícones trocados por Microsoft Fluent, MIT; `t:Translate` mantido).
-      - `src/WinProvision.Gui/Shared/Controls/FilterPane.axaml` ← painel de filtros do mesmo `AbstractPackagesPage.axaml`, extraído em controle próprio (BLOCO-69).
-      - `src/WinProvision.Gui/Shared/Controls/PageToolbar.axaml` ← barra superior do mesmo `AbstractPackagesPage.axaml`, extraída em controle próprio (BLOCO-70).
-      - `src/WinProvision.Gui/Shared/AbstractPackagesPage.axaml.cs` ← `AbstractPackagesPage.axaml.cs` e `src/WinProvision.Gui/Shared/AbstractPackagesPage.DetailsPane.cs` ← `AbstractPackagesPage.DetailsPane.cs` (sem MainWindow, Settings, exportação CSV, copiar link e PackageDetailsWindow).
-      - `src/WinProvision.Gui/Shared/Interfaces/PageInterfaces.cs`: interfaces de atalhos, ciclo de vida e busca (reescritas; contrato mínimo).
-      - `src/WinProvision.Gui/Shared/Controls/ToolbarOverflowPanel.cs` e `PackageRowControls.cs`: controles usados pelo XAML, reescritos (overflow de barra; marcadores de carregamento de ícone/valor ainda sem comportamento).
-      - `src/WinProvision.Gui/Shared/Extensions/ObservableActionExtensions.cs`: adaptador de `IObservable<T>` para delegado.
+      - `src/Apps/WinProvision.Gui/Shared/AbstractPackagesPage.axaml` ← `Views/SoftwarePages/AbstractPackagesPage.axaml` (ícones trocados por Microsoft Fluent, MIT; `t:Translate` mantido).
+      - `src/Apps/WinProvision.Gui/Shared/Controls/FilterPane.axaml` ← painel de filtros do mesmo `AbstractPackagesPage.axaml`, extraído em controle próprio (BLOCO-69).
+      - `src/Apps/WinProvision.Gui/Shared/Controls/PageToolbar.axaml` ← barra superior do mesmo `AbstractPackagesPage.axaml`, extraída em controle próprio (BLOCO-70).
+      - `src/Apps/WinProvision.Gui/Shared/AbstractPackagesPage.axaml.cs` ← `AbstractPackagesPage.axaml.cs` e `src/Apps/WinProvision.Gui/Shared/AbstractPackagesPage.DetailsPane.cs` ← `AbstractPackagesPage.DetailsPane.cs` (sem MainWindow, Settings, exportação CSV, copiar link e PackageDetailsWindow).
+      - `src/Apps/WinProvision.Gui/Shared/Interfaces/PageInterfaces.cs`: interfaces de atalhos, ciclo de vida e busca (reescritas; contrato mínimo).
+      - `src/Apps/WinProvision.Gui/Shared/Controls/ToolbarOverflowPanel.cs` e `PackageRowControls.cs`: controles usados pelo XAML, reescritos (overflow de barra; marcadores de carregamento de ícone/valor ainda sem comportamento).
+      - `src/Apps/WinProvision.Gui/Shared/Extensions/ObservableActionExtensions.cs`: adaptador de `IObservable<T>` para delegado.
     - **DiscoverSoftwarePage (BLOCO-32c)**, MIT — Copyright (c) 2025 Martí Climent:
-      - `src/WinProvision.Gui/Features/Discover/DiscoverSoftwarePage.cs` ← `Views/SoftwarePages/DiscoverSoftwarePage.cs` (sem categorias nem catálogo; busca, recarregar e instalar seleção ligados ao `MultiProviderOrchestrator`; detalhes e opções de instalação adiados para o BLOCO-34).
-      - `src/WinProvision.Gui/Features/Discover/DiscoverPackagesService.cs`: escrito para o WinProvision (sem equivalente no UniGetUI); busca, instalação e caminho de ícone do `BoundedIconCache`.
-      - `src/WinProvision.Gui/Shell/MainWindowViewModel.cs` e `MainWindow.axaml(.cs)`: busca global (Enter e botão) enviada à página Descobrir; a janela hospeda a página.
+      - `src/Apps/WinProvision.Gui/Features/Discover/DiscoverSoftwarePage.cs` ← `Views/SoftwarePages/DiscoverSoftwarePage.cs` (sem categorias nem catálogo; busca, recarregar e instalar seleção ligados ao `MultiProviderOrchestrator`; detalhes e opções de instalação adiados para o BLOCO-34).
+      - `src/Apps/WinProvision.Gui/Features/Discover/DiscoverPackagesService.cs`: escrito para o WinProvision (sem equivalente no UniGetUI); busca, instalação e caminho de ícone do `BoundedIconCache`.
+      - `src/Apps/WinProvision.Gui/Shell/MainWindowViewModel.cs` e `MainWindow.axaml(.cs)`: busca global (Enter e botão) enviada à página Descobrir; a janela hospeda a página.
       - Ícones: Microsoft Fluent UI System Icons (MIT), mesma origem dos ícones já listados (`Platform.Icons`).
-    - **Provedores na GUI (BLOCO-32c)**: `src/WinProvision.Orchestration/DefaultProviderRegistry.cs` espelha a parte de provedores de `WinProvision.Cli/Runtime/CliComposition.cs`, sem LAN. Escrito para o WinProvision.
+    - **Provedores na GUI (BLOCO-32c)**: `src/Foundation/WinProvision.Orchestration/DefaultProviderRegistry.cs` espelha a parte de provedores de `WinProvision.Cli/Runtime/CliComposition.cs`, sem LAN. Escrito para o WinProvision.
     - **Páginas Atualizações e Instalados (BLOCO-33)**, inspiradas no UniGetUI (MIT — Copyright (c) 2025 Martí Climent):
-      - `src/WinProvision.Gui/Features/Updates/UpdatesSoftwarePage.cs`: estrutura inspirada em `Views/SoftwarePages/SoftwareUpdatesPage.cs` (atualizar seleção, atualizar tudo com confirmação, ignorar seleção); código escrito para o WinProvision. Detalhes e opções adiados para o BLOCO-34.
-      - `src/WinProvision.Gui/Features/Updates/UpdatesPackagesService.cs`, `IgnoredUpdatesStore.cs`: escritos para o WinProvision. Ignorar grava a versão nova em `ignored-updates.json` (JSON com source generator).
-          - `src/WinProvision.Gui/Features/Installed/InstalledSoftwarePage.cs`: estrutura inspirada em `Views/SoftwarePages/InstalledPackagesPage.cs` (desinstalar seleção com confirmação e exportar CSV); código escrito para o WinProvision. Detalhes e opções adiados para o BLOCO-34.
-      - `src/WinProvision.Gui/Features/Installed/InstalledPackagesService.cs`, `src/WinProvision.Gui/Shared/Models/PackageCsvWriter.cs`: escritos para o WinProvision.
-    - **Diálogos e operações (BLOCO-33)**: `src/WinProvision.Gui/Shared/Dialogs/MessageDialog.cs` e `Shared/Models/PackageOperationOutcome.cs` escritos para o WinProvision (sem equivalente direto no UniGetUI).
+      - `src/Apps/WinProvision.Gui/Features/Updates/UpdatesSoftwarePage.cs`: estrutura inspirada em `Views/SoftwarePages/SoftwareUpdatesPage.cs` (atualizar seleção, atualizar tudo com confirmação, ignorar seleção); código escrito para o WinProvision. Detalhes e opções adiados para o BLOCO-34.
+      - `src/Apps/WinProvision.Gui/Features/Updates/UpdatesPackagesService.cs`, `IgnoredUpdatesStore.cs`: escritos para o WinProvision. Ignorar grava a versão nova em `ignored-updates.json` (JSON com source generator).
+          - `src/Apps/WinProvision.Gui/Features/Installed/InstalledSoftwarePage.cs`: estrutura inspirada em `Views/SoftwarePages/InstalledPackagesPage.cs` (desinstalar seleção com confirmação e exportar CSV); código escrito para o WinProvision. Detalhes e opções adiados para o BLOCO-34.
+      - `src/Apps/WinProvision.Gui/Features/Installed/InstalledPackagesService.cs`, `src/Apps/WinProvision.Gui/Shared/Models/PackageCsvWriter.cs`: escritos para o WinProvision.
+    - **Diálogos e operações (BLOCO-33)**: `src/Apps/WinProvision.Gui/Shared/Dialogs/MessageDialog.cs` e `Shared/Models/PackageOperationOutcome.cs` escritos para o WinProvision (sem equivalente direto no UniGetUI).
     - **Coleções, detalhes e opções (BLOCO-34)**, inspirados no UniGetUI (MIT — Copyright (c) 2025 Martí Climent):
-      - `src/WinProvision.Gui/Features/Bundles/BundlesSoftwarePage.cs` ← estrutura de `Views/SoftwarePages/PackageBundlesPage.cs`: abrir, salvar (.ubundle ou JSON do winget), carregar instalados e instalar em lote, com confirmação e limite de 16 MB por arquivo.
-      - `src/WinProvision.Gui/Shared/Dialogs/PackageDetailsDialog.cs` ← finalidade de `Views/DialogPages/PackageDetailsWindow`; `Shared/Dialogs/InstallOptionsDialog.cs` ← finalidade de `Views/DialogPages/InstallOptionsWindow` (versão exata, escopo, silencioso, forçar, argumentos). Código escrito para o WinProvision, em código (sem XAML).
-      - `src/WinProvision.Gui/Features/Bundles/BundlesService.cs`, `src/WinProvision.Orchestration/Bundles/BundleDocuments.cs`, `Shared/Models/PackageInstallOptions.cs`: escritos para o WinProvision. O codec de bundles já vinha de `WinProvision.Engine.Base` (BLOCO-14/15).
+      - `src/Apps/WinProvision.Gui/Features/Bundles/BundlesSoftwarePage.cs` ← estrutura de `Views/SoftwarePages/PackageBundlesPage.cs`: abrir, salvar (.ubundle ou JSON do winget), carregar instalados e instalar em lote, com confirmação e limite de 16 MB por arquivo.
+      - `src/Apps/WinProvision.Gui/Shared/Dialogs/PackageDetailsDialog.cs` ← finalidade de `Views/DialogPages/PackageDetailsWindow`; `Shared/Dialogs/InstallOptionsDialog.cs` ← finalidade de `Views/DialogPages/InstallOptionsWindow` (versão exata, escopo, silencioso, forçar, argumentos). Código escrito para o WinProvision, em código (sem XAML).
+      - `src/Apps/WinProvision.Gui/Features/Bundles/BundlesService.cs`, `src/Foundation/WinProvision.Orchestration/Bundles/BundleDocuments.cs`, `Shared/Models/PackageInstallOptions.cs`: escritos para o WinProvision. O codec de bundles já vinha de `WinProvision.Engine.Base` (BLOCO-14/15).
     - **Barra lateral (BLOCO-33)**: `Shell/NavItem.cs` (badge numérico) e `SidebarView.axaml` (exibição do badge) escritos para o WinProvision; a barra lateral base já vinha do BLOCO-31.
     - **Janela de detalhes do pacote (BLOCO-34-DETAILS)**, porte de `src/UniGetUI.Avalonia/Views/DialogPages/PackageDetailsWindow.axaml` e `.axaml.cs` e de `ViewModels/DialogPages/PackageDetailsViewModel.cs` (MIT — Copyright (c) 2025 Martí Climent):
-      - `src/WinProvision.Gui/Shared/Dialogs/PackageDetailsView.axaml` ← `PackageDetailsWindow.axaml` (duas colunas, cabeçalho com ícone, ação dividida, opções, carrossel de capturas e detalhes; o mesmo controle serve o diálogo e o painel lateral; marca, textos em pt-BR e ícones Fluent adaptados).
-      - `src/WinProvision.Gui/Shared/Dialogs/PackageDetailsView.axaml.cs` ← `PackageDetailsWindow.axaml.cs` (layout responsivo, texto rico, menu do botão de ação, download do instalador; carrossel simplificado, sem a física de touchpad e sem telemetria).
-      - `src/WinProvision.Gui/Shared/Models/InstallOptionsStore.cs` ← persistência por pacote inspirada em `InstallOptionsFactory`.
+      - `src/Apps/WinProvision.Gui/Shared/Dialogs/PackageDetailsView.axaml` ← `PackageDetailsWindow.axaml` (duas colunas, cabeçalho com ícone, ação dividida, opções, carrossel de capturas e detalhes; o mesmo controle serve o diálogo e o painel lateral; marca, textos em pt-BR e ícones Fluent adaptados).
+      - `src/Apps/WinProvision.Gui/Shared/Dialogs/PackageDetailsView.axaml.cs` ← `PackageDetailsWindow.axaml.cs` (layout responsivo, texto rico, menu do botão de ação, download do instalador; carrossel simplificado, sem a física de touchpad e sem telemetria).
+      - `src/Apps/WinProvision.Gui/Shared/Models/InstallOptionsStore.cs` ← persistência por pacote inspirada em `InstallOptionsFactory`.
       - `src/Platform/Platform.Icons/PackageMediaDatabase.cs` ← `UniGetUI.Core.IconStore/IconDatabase.cs` e ids de `Package.GenerateIconId`. Lê o formato `screenshot-database-v2.json` do UniGetUI, mas não usa a base dele: nenhuma fonte está configurada.
-      - `src/WinProvision.Gui/Shell/MainWindow.Modal.cs` e o `ModalLayer` de `MainWindow.axaml` ← camada modal de `Views/MainWindow` e `Views/DialogPages/ImmersiveDialog.cs`.
-      - `src/WinProvision.Gui/Shared/Dialogs/PackageDetailsViewModel.cs` ← `PackageDetailsViewModel.cs` (reescrito sobre `PackageRow` e `PackageDetails`; sem `IPackage` do `UniGetUI.Core`; rótulos na ordem do original, em pt-BR).
-      - `src/WinProvision.Gui/Shared/Controls/LinkTextBlock.cs` ← `Views/Controls/LinkTextBlock.cs` (versão enxuta: links clicáveis num bloco selecionável, dica de ferramenta e menu de cópia; sem navegação por teclado nem pares de automação).
-      - `src/WinProvision.Gui/Shared/Dialogs/InstallOptionsControl.axaml(.cs)` e `InstallOptionsViewModel.cs` ← `InstallOptionsControl.axaml(.cs)` e `InstallOptionsViewModel.cs` (painel completo, em pt-BR; sem avisos do agente Devolutions, seção Python e troca de sintaxe de variáveis). `Assets/Symbols/open_folder.svg`, `clipboard_list.svg` copiados do original (o antigo `Assets/package_color.png` foi substituído por `Assets/Acessorios/caixa-generica.svg`, arte própria; o logo do instalador ficou em `installer/package-logo.png`).
-    - **Páginas exclusivas do WinProvision (BLOCO-35)**: escritas para o WinProvision; nenhum código foi copiado do UniGetUI (ele não tem equivalentes para Provisionamento e LAN). `Features/Managers/ManagersViewModel.cs` + `ManagersView.axaml` (saúde, reparo e fontes via `IEngineManagement`); `Features/Lan/LanViewModel.cs` + `LanView.axaml` (LocalSend v2 via `Platform.LanDistribution`); `Features/Provisioning/ProvisioningViewModel.cs` + `ProvisioningView.axaml` (perfil JSON via `ProvisioningProfileCodec`); `Features/Logs/` (já existente, agora compilado). Composição: `src/WinProvision.Composition/GuiComposition.cs` e `src/WinProvision.Orchestration/EngineManagement.cs`, escritos para o WinProvision.
+      - `src/Apps/WinProvision.Gui/Shell/MainWindow.Modal.cs` e o `ModalLayer` de `MainWindow.axaml` ← camada modal de `Views/MainWindow` e `Views/DialogPages/ImmersiveDialog.cs`.
+      - `src/Apps/WinProvision.Gui/Shared/Dialogs/PackageDetailsViewModel.cs` ← `PackageDetailsViewModel.cs` (reescrito sobre `PackageRow` e `PackageDetails`; sem `IPackage` do `UniGetUI.Core`; rótulos na ordem do original, em pt-BR).
+      - `src/Apps/WinProvision.Gui/Shared/Controls/LinkTextBlock.cs` ← `Views/Controls/LinkTextBlock.cs` (versão enxuta: links clicáveis num bloco selecionável, dica de ferramenta e menu de cópia; sem navegação por teclado nem pares de automação).
+      - `src/Apps/WinProvision.Gui/Shared/Dialogs/InstallOptionsControl.axaml(.cs)` e `InstallOptionsViewModel.cs` ← `InstallOptionsControl.axaml(.cs)` e `InstallOptionsViewModel.cs` (painel completo, em pt-BR; sem avisos do agente Devolutions, seção Python e troca de sintaxe de variáveis). `Assets/Symbols/open_folder.svg`, `clipboard_list.svg` copiados do original (o antigo `Assets/package_color.png` foi substituído por `Assets/Acessorios/caixa-generica.svg`, arte própria; o logo do instalador ficou em `installer/assets/package-logo.png`).
+    - **Páginas exclusivas do WinProvision (BLOCO-35)**: escritas para o WinProvision; nenhum código foi copiado do UniGetUI (ele não tem equivalentes para Provisionamento e LAN). `Features/Managers/ManagersViewModel.cs` + `ManagersView.axaml` (saúde, reparo e fontes via `IEngineManagement`); `Features/Lan/LanViewModel.cs` + `LanView.axaml` (LocalSend v2 via `Platform.LanDistribution`); `Features/Provisioning/ProvisioningViewModel.cs` + `ProvisioningView.axaml` (perfil JSON via `ProvisioningProfileCodec`); `Features/Logs/` (já existente, agora compilado). Composição: `src/Apps/WinProvision.Composition/GuiComposition.cs` e `src/Foundation/WinProvision.Orchestration/EngineManagement.cs`, escritos para o WinProvision.
     - **Página Configurações (BLOCO-36)**, inspirada em `Views/Pages/SettingsPages/` (General, Notifications, Scheduler, Updates, Internet e Backup) do UniGetUI (MIT — Copyright (c) 2025 Martí Climent):
-      - `src/WinProvision.Gui/Features/Settings/SettingsView.axaml` e `SettingsView.axaml.cs`: seções em cartões (`SettingsCardBackground` de `Shared/Styles`) numa única página com rolagem. Não é cópia literal: a pilha de navegação e os controles `ButtonCard`/`ComboboxCard` do UniGetUI dependem de serviços do UniGetUI.Core e não foram portados.
-      - `src/WinProvision.Gui/Features/Settings/SettingsViewModel.cs`: escrito para o WinProvision sobre `ISettingsStore` (valida antes de gravar), `ISchedulerService` (tarefas do Agendador) e `IBackupService`, `IGitHubAuthService` (Device Flow) e `IGistBackupService`. Nenhum código do UniGetUI foi copiado.
-      - `src/WinProvision.Composition/GuiComposition.cs`: compõe `JsonSettingsStore`, `SchedulerService` (sem runners: a GUI só registra e remove tarefas) e `BackupService` com a mesma fiação da CLI. `src/WinProvision.Composition/GuiPackageBackupSource.cs` é a ponte de inventário, equivalente a `CliPackageBackupSource`.
+      - `src/Apps/WinProvision.Gui/Features/Settings/SettingsView.axaml` e `SettingsView.axaml.cs`: seções em cartões (`SettingsCardBackground` de `Shared/Styles`) numa única página com rolagem. Não é cópia literal: a pilha de navegação e os controles `ButtonCard`/`ComboboxCard` do UniGetUI dependem de serviços do UniGetUI.Core e não foram portados.
+      - `src/Apps/WinProvision.Gui/Features/Settings/SettingsViewModel.cs`: escrito para o WinProvision sobre `ISettingsStore` (valida antes de gravar), `ISchedulerService` (tarefas do Agendador) e `IBackupService`, `IGitHubAuthService` (Device Flow) e `IGistBackupService`. Nenhum código do UniGetUI foi copiado.
+      - `src/Apps/WinProvision.Composition/GuiComposition.cs`: compõe `JsonSettingsStore`, `SchedulerService` (sem runners: a GUI só registra e remove tarefas) e `BackupService` com a mesma fiação da CLI. `src/Apps/WinProvision.Composition/GuiPackageBackupSource.cs` é a ponte de inventário, equivalente a `CliPackageBackupSource`.
       - Testes: `tests/WinProvision.Gui.Tests/SettingsViewModelTests.cs` (fakes de backup e agendador; `JsonSettingsStore` real para validação).
       - Ícones: Microsoft Fluent UI System Icons (MIT), já listados acima; a página não adiciona ícones novos.
     - **Operações concluídas (BLOCO-38)**, portadas do UniGetUI (MIT — Copyright (c) 2025 Martí Climent):
       - Painel: `Shell/OperationItemViewModel.cs`, `MainWindowViewModel.cs` e `MainWindow.axaml(.cs)` ← `ViewModels/OperationViewModel`, `Infrastructure/AvaloniaOperationRegistry.cs` e o painel de `Views/MainWindow.axaml`.
       - Histórico: `Features/History/` ← `Views/Pages/LogPages/OperationHistoryPage.axaml(.cs)`, `ViewModels/Pages/LogPages/OperationHistory*.cs`, `Infrastructure/OperationHistoryActionService.cs` e `OperationHistoryLogDialog.cs`.
-      - Motor: `src/WinProvision.Orchestration/OperationRun.cs` e `OperationHistory.cs` (persistência) ← `UniGetUI.PackageOperations.AbstractOperation` e `OperationHistoryStore`.
+      - Motor: `src/Foundation/WinProvision.Orchestration/OperationRun.cs` e `OperationHistory.cs` (persistência) ← `UniGetUI.PackageOperations.AbstractOperation` e `OperationHistoryStore`.
       - Não portados (o motor não tem o recurso): reordenar a fila, repetir como administrador ou sem verificação de integridade, desligar ao concluir.
     - Ícones: Microsoft Fluent UI System Icons (MIT), mesma origem dos ícones já listados (`Platform.Icons`).
 
 - **Microsoft.Windows.CsWin32 (`0.3.183`)** (`microsoft/CsWin32`)
-  - Copyright (c) Microsoft Corporation — **MIT License**. Origem: https://github.com/microsoft/CsWin32. Dependência de build (gerador de código-fonte, `PrivateAssets="all"`) em `WinProvision.Core`; não é redistribuída como binário. Declarações nativas restritas a `src/WinProvision.Core/NativeMethods.txt` (Restart Manager, `InternetGetConnectedState` e `SHQueryUserNotificationState`, BLOCO-22).
-  - **Exceção documentada (BLOCO-22)**: `Shell_NotifyIconW` e `NOTIFYICONDATAW` são declarados manualmente com `LibraryImport` em `src/WinProvision.Core/WindowsApi/ShellNotificationSink.cs`, porque o CsWin32 não gera essas APIs para AnyCPU (PInvoke005). O layout segue `shellapi.h` (976 bytes em 64 bits) e é coberto por teste. Nenhum código de terceiros foi copiado.
+  - Copyright (c) Microsoft Corporation — **MIT License**. Origem: https://github.com/microsoft/CsWin32. Dependência de build (gerador de código-fonte, `PrivateAssets="all"`) em `WinProvision.Core`; não é redistribuída como binário. Declarações nativas restritas a `src/Foundation/WinProvision.Core/NativeMethods.txt` (Restart Manager, `InternetGetConnectedState` e `SHQueryUserNotificationState`, BLOCO-22).
+  - **Exceção documentada (BLOCO-22)**: `Shell_NotifyIconW` e `NOTIFYICONDATAW` são declarados manualmente com `LibraryImport` em `src/Foundation/WinProvision.Core/WindowsApi/ShellNotificationSink.cs`, porque o CsWin32 não gera essas APIs para AnyCPU (PInvoke005). O layout segue `shellapi.h` (976 bytes em 64 bits) e é coberto por teste. Nenhum código de terceiros foi copiado.
 
 - **Windows Package Manager (`microsoft/winget-cli`)**
   - Copyright (c) Microsoft Corporation — **MIT License**.
@@ -143,7 +143,7 @@ Todo código adaptado de projetos da comunidade sob licença permissiva e todos 
   - **Arquivos portados (BLOCO-04)**:
     - `src/Providers/WinGet/WinGet.Interop/WinGetReturnCodes.cs` ← tabela `returnCodes.md` do winget-cli (commit `000f6b55151cb0f1afd2933bb54c62a4724b9ca8`), 202 códigos `APPINSTALLER_CLI_ERROR_*`, com cabeçalho de atribuição.
   - **Rótulos traduzidos (BLOCO-432)**: `src/Providers/WinGet/WinGet.Catalog/WinGetShowLabels.cs` ← textos `ShowLabel*` de `Localization/Resources/<idioma>/winget.resw` e `src/AppInstallerCLIPackage/Shared/Strings/en-us/winget.resw`, com cabeçalho de atribuição.
-  - **Formato `winget export` 2.0 (BLOCO-10)**: `src/WinProvision.Engine.Base/Bundles/PackageBundleCodec.cs` reproduz o esquema JSON público (`https://aka.ms/winget-packages.schema.2.0.json`) para leitura e escrita. Sem código copiado.
+  - **Formato `winget export` 2.0 (BLOCO-10)**: `src/Foundation/WinProvision.Engine.Base/Bundles/PackageBundleCodec.cs` reproduz o esquema JSON público (`https://aka.ms/winget-packages.schema.2.0.json`) para leitura e escrita. Sem código copiado.
   - **Catálogo próprio v3 — regras de seleção e instalação (BLOCO-410 e BLOCO-411)**, referência `microsoft/winget-cli` (MIT, commit `3cd30920bb9b603bf350f92ec8578a9be9d68543`), com cabeçalho de atribuição no topo dos arquivos:
     - `src/Providers/WinProvisionCatalog/WinProvisionCatalog.Installer/CatalogInstallerSelector.cs` ← compatibilidade de arquitetura e idioma de `src/AppInstallerCommonCore/Manifest/ManifestComparator.cpp` e `src/AppInstallerCommonCore/Architecture.cpp` (BLOCO-410).
     - `src/Providers/WinProvisionCatalog/WinProvisionCatalog.Installer/CatalogPackageInstaller.cs` ← códigos de retorno padrão (`GetDefaultKnownReturnCodes`) de `src/AppInstallerCommonCore/Manifest/ManifestCommon.cpp` e semântica de `AlreadyInstalled`/reinício de `src/AppInstallerCLICore/Workflows/InstallFlow.cpp` (BLOCO-411).
@@ -162,8 +162,8 @@ Todo código adaptado de projetos da comunidade sob licença permissiva e todos 
   - **Ativos migrados (BLOCO-28)**: `src/Platform/Platform.Icons/Assets/Icons/fluent/` (SVGs de `mcp/`, com `source-manifest.json` e SHA-256 por arquivo, e de `owner/`, com ícones monocromáticos de `currentColor`; os multicoloridos foram removidos e substituídos pelas variantes MCP), além de `icons.json`, `icons.schema.json`, `icon-sources.json` e o `icon-manifest.json` gerado.
   - Os SVGs são carregados por caminho relativo a partir do manifesto em tempo de execução; nenhum path data foi copiado para código C#.
   - Marcas de produto do legado (`chocolatey.svg`, `winget.svg`, `microsoft-store.svg` etc.) **não** foram migradas.
-  - **Uso na interface gráfica (BLOCO-31)**: `src/WinProvision.Gui/WinProvision.Gui.csproj` embute os SVGs de `Platform.Icons/Assets/Icons/**` como `AvaloniaResource` (`avares://WinProvision.Gui/Assets/Icons/fluent/...`) para a navegação e os ícones da barra de operações.
-  - **Tela Descobrir igual ao UniGetUI (BLOCO-40)**: SVGs adicionais do mesmo pacote e versão em `src/WinProvision.Gui/Assets/Symbols/` (com `LICENSE`). Também portados do `UniGetUI` (MIT, Copyright (c) 2025 Martí Climent): menu de contexto de `DiscoverSoftwarePage`, painel de navegação recolhido/ancorado de `SidebarViewModel`/`SidebarView`, botão Voltar e `SetupTitleBarSearchLayout` de `MainWindow`.
+  - **Uso na interface gráfica (BLOCO-31)**: `src/Apps/WinProvision.Gui/WinProvision.Gui.csproj` embute os SVGs de `Platform.Icons/Assets/Icons/**` como `AvaloniaResource` (`avares://WinProvision.Gui/Assets/Icons/fluent/...`) para a navegação e os ícones da barra de operações.
+  - **Tela Descobrir igual ao UniGetUI (BLOCO-40)**: SVGs adicionais do mesmo pacote e versão em `src/Apps/WinProvision.Gui/Assets/Symbols/` (com `LICENSE`). Também portados do `UniGetUI` (MIT, Copyright (c) 2025 Martí Climent): menu de contexto de `DiscoverSoftwarePage`, painel de navegação recolhido/ancorado de `SidebarViewModel`/`SidebarView`, botão Voltar e `SetupTitleBarSearchLayout` de `MainWindow`.
   - **Atualizações de Software (BLOCO-41)**, portadas do `UniGetUI` (MIT, Copyright (c) 2025 Martí Climent): `Features/Updates/UpdatesSoftwarePage.cs` (barra de ferramentas e menus de `SoftwareUpdatesPage`), `IgnoredUpdatesStore.cs` (`IgnoredUpdatesDatabase`), `ManageIgnoredUpdatesDialog.cs` (`ManageIgnoredUpdatesWindow`), `UpdatesAutoInstaller.cs` (`WhenPackagesLoaded`) e `Shared/Dialogs/PackageFileActions.cs`. Ícones: Microsoft Fluent (MIT).
   - **BLOCO-41-FIX1**: o armazenamento de regras ignoradas passou para `WinProvision.Core/Storage/IgnoredUpdatesStore.cs` (mesma origem MIT); selos "na fila/atualizando" em `PackageRow.cs` e verificação periódica em `App.axaml.cs` seguem o comportamento do `UniGetUI`.
 
@@ -173,7 +173,7 @@ Gerenciadas centralmente em `Directory.Packages.props` (exceto pacotes exclusivo
 
 - **`Avalonia`**, **`Avalonia.Desktop`**, **`Avalonia.Themes.Fluent`** (`12.2.1`) — **MIT License** — AvaloniaUI — https://github.com/AvaloniaUI/Avalonia
 - **`Avalonia.Controls.DataGrid`** (`12.1.2`) — **MIT License** — AvaloniaUI — https://github.com/AvaloniaUI/Avalonia.Controls.DataGrid
-  - *Nota*: `src/WinProvision.Gui/WinProvision.Gui.csproj` suprime `IL2104;IL3053` via `NoWarn` porque o pacote emite esses avisos de trimming/AOT durante a análise de terceiros; o risco é verificado na execução do binário NativeAOT.
+  - *Nota*: `src/Apps/WinProvision.Gui/WinProvision.Gui.csproj` suprime `IL2104;IL3053` via `NoWarn` porque o pacote emite esses avisos de trimming/AOT durante a análise de terceiros; o risco é verificado na execução do binário NativeAOT.
 - **`CommunityToolkit.Mvvm`** (`8.4.2`) — **MIT License** — .NET Foundation / Microsoft — https://github.com/CommunityToolkit/dotnet
 - **`YamlDotNet`** (`18.1.2`) — **MIT License** — Copyright (c) Antoine Aubry e colaboradores — https://github.com/aaubry/YamlDotNet
 - **`Microsoft.Windows.CsWin32`** (`0.3.183`, build-time) — **MIT License** — Copyright (c) Microsoft Corporation — https://github.com/microsoft/CsWin32
@@ -185,7 +185,7 @@ Cada utilitário de terceiro reside exclusivamente em `Tools/<NomeDaFerramenta>/
 - **`Tools/gsudo/`** — `WinProvision Elevator.exe` v`2.6.1.2`, fork `https://github.com/winprovision-services/gsudo` baseado no upstream `gerardog/gsudo` v2.6.1 (Gerardo Grignoli), **MIT License**. SHA-256 `806c1160adcc50f168dd9037880a593d12aace9601206368368b8288689238e0` declarado em `Tools/gsudo/tool.json` (BLOCO-15), conferido contra o binário.
 - **`Tools/winget-com/`** — `Microsoft.Management.Deployment.InProc.dll` e `WindowsPackageManager.dll` (`Microsoft.WindowsPackageManager.InProcCom` `1.29.380`), **MIT License**. Origem: https://www.nuget.org/packages/Microsoft.WindowsPackageManager.InProcCom/1.29.380. Avisos em `Tools/winget-com/NOTICE.txt`.
 - **`Tools/winget-interop/`** — `winrtact.dll` (`Microsoft.WinGet.Client` `1.29.380`), **MIT License**. Origem: https://www.powershellgallery.com/packages/Microsoft.WinGet.Client/1.29.380. Avisos de terceiros incorporados pela Microsoft registrados em `Tools/winget-interop/NOTICE.txt`.
-- **`Tools/pinget/`** — `Devolutions/pinget` v0.15.0 (`pinget.exe` x64 e ARM64, assets oficiais `pinget-windows-x64.zip` e `pinget-windows-arm64.zip`), **MIT License**. `LICENSE.txt` original e SHA-256 registrados pelo `scripts/Sync-Tools.ps1` (BLOCO-15).
+- **`Tools/pinget/`** — `Devolutions/pinget` v0.15.0 (`pinget.exe` x64 e ARM64, assets oficiais `pinget-windows-x64.zip` e `pinget-windows-arm64.zip`), **MIT License**. `LICENSE.txt` original e SHA-256 registrados pelo `scripts/dev/Sync-Tools.ps1` (BLOCO-15).
 - **`Tools/aria2/`** — `aria2c.exe` 1.37.0 (`aria2/aria2`, release https://github.com/aria2/aria2/releases/tag/release-1.37.0, asset oficial `aria2-1.37.0-win-64bit-build1.zip`), **GPL-2.0-or-later**. `LICENSE.txt` (GPL-2.0 integral) e SHA-256 registrados em BLOCO-15.
   - *Nota de Conformidade MIT + GPLv2*: O `aria2c.exe` NUNCA é linkado estática ou dinamicamente ao código do WinProvision. É distribuído sem modificações em subpasta isolada como *mera agregação* e invocado exclusivamente fora de processo (CLI / stdio / JSON-RPC), acompanhado da licença GPL-2.0 integral e referência oficial ao código-fonte da versão exata em `Tools/aria2/tool.json`.
 - **`Tools/7zip-extra/`** — `7zr.exe` `24.09` (Igor Pavlov / 7-Zip Extra), **Domínio Público / BSD / LGPL-2.1+** (executável standalone não modificado invocado fora de processo). Origem: https://www.7-zip.org/download.html; binário baixado de `https://www.7-zip.org/a/7zr.exe`; licença `license.txt` oficial registrada em `Tools/7zip-extra/LICENSE.txt` (BLOCO-15).
@@ -199,22 +199,22 @@ Cada utilitário de terceiro reside exclusivamente em `Tools/<NomeDaFerramenta>/
 
 - **Pacotes Instalados (BLOCO-42)**, portados do `UniGetUI` (MIT, Copyright (c) 2025 Martí Climent): `Features/Installed/InstalledSoftwarePage.cs` (barra de ferramentas, menu do botão e menu de contexto de `Views/SoftwarePages/InstalledPackagesPage.cs`) e `InstalledPackagesService.cs` (reinstalar, desinstalar e reinstalar). Ícones: Microsoft Fluent (MIT).
 - **Coleções de Pacotes (BLOCO-43)**, porte do UniGetUI (MIT — Copyright (c) 2025 Martí Climent):
-  - `src/WinProvision.Gui/Features/Bundles/BundlesSoftwarePage.cs` e `BundlesService.cs` ← `Views/SoftwarePages/PackageBundlesPage.cs` e `PackageBundlesLoader.cs`.
+  - `src/Apps/WinProvision.Gui/Features/Bundles/BundlesSoftwarePage.cs` e `BundlesService.cs` ← `Views/SoftwarePages/PackageBundlesPage.cs` e `PackageBundlesLoader.cs`.
   - `BundleImportFilter.cs` ← `BundleImportFilter.cs`; `BundleSecurityReportDialog.cs` ← `BundleSecurityReportDialog`; `BundleInstallScript.cs` ← `BundleInstallScript.cs` e o modelo de script da página.
-  - `src/WinProvision.Engine.Base/Bundles/` preserva `InstallationOptions`, `Updates` e `incompatible_packages` do formato .ubundle.
+  - `src/Foundation/WinProvision.Engine.Base/Bundles/` preserva `InstallationOptions`, `Updates` e `incompatible_packages` do formato .ubundle.
   - Ícones: Microsoft Fluent UI System Icons (MIT), já listados.
 
 ## BLOCO-44 — Configurações do UniGetUI
 
 Portado de `UniGetUI.Avalonia` (MIT, Copyright (c) 2025 Martí Climent): a estrutura de `Views/Pages/SettingsPages/`
 (página inicial, subpáginas, cabeçalho com voltar e aviso de reinício) e os cartões de `Views/Controls/Settings/`,
-em `src/WinProvision.Gui/Features/Settings/` e `src/WinProvision.Gui/Shared/Controls/Settings/SettingsCards.cs`.
+em `src/Apps/WinProvision.Gui/Features/Settings/` e `src/Apps/WinProvision.Gui/Shared/Controls/Settings/SettingsCards.cs`.
 Ícones: Microsoft Fluent UI System Icons (MIT).
 
 ## UniGetUI — Gerenciadores (BLOCO-45)
 
 Porte adaptado de `ManagersHomepage`, `PackageManagerPage` e `SourceManagerCard` — Copyright (c) 2025 Martí Climent — MIT License.
-Arquivos: `src/WinProvision.Gui/Features/Managers/`, `src/WinProvision.Gui/Shared/Models/ManagerPreferencesStore.cs`.
+Arquivos: `src/Apps/WinProvision.Gui/Features/Managers/`, `src/Apps/WinProvision.Gui/Shared/Models/ManagerPreferencesStore.cs`.
 Ícones: Microsoft Fluent UI System Icons (MIT).
 
 ## BLOCO-46 — WinProvision Elevator (módulos de elevação)
@@ -222,13 +222,13 @@ Arquivos: `src/WinProvision.Gui/Features/Managers/`, `src/WinProvision.Gui/Share
 Comportamento adaptado de **UniGetUI** (MIT) — Copyright (c) 2025 Martí Climent: cache de permissão do elevador
 (`UniGetUI.Core.Tools/Tools.cs`), modo "piped" quando o Windows recusa a troca de token
 (`ElevatorTokenSwitchFallback.cs`), proibição de elevação e tela "Direitos de administrador".
-Arquivos: `src/WinProvision.Core/Elevation/**`. O binário é o fork MIT do **gsudo** (Gerardo Grignoli) em `Tools/gsudo`.
+Arquivos: `src/Foundation/WinProvision.Core/Elevation/**`. O binário é o fork MIT do **gsudo** (Gerardo Grignoli) em `Tools/gsudo`.
 
 ## UniGetUI — Operações manuais (BLOCO-47)
 
 Porte adaptado de `ManualInstallHelper` (terminal com o comando pré-digitado), `StandaloneCommand` e da prévia de linha de
 comando de `InstallOptionsControl` — Copyright (c) 2025 Martí Climent — MIT License.
-Arquivos: `src/WinProvision.Gui/Features/Manual/`, `src/WinProvision.Gui/Shared/Dialogs/InstallOptionsControl.axaml`.
+Arquivos: `src/Apps/WinProvision.Gui/Features/Manual/`, `src/Apps/WinProvision.Gui/Shared/Dialogs/InstallOptionsControl.axaml`.
 
 ## BLOCO-52 — Sistema de logs padronizado
 
@@ -278,14 +278,14 @@ instaladores WinGet/Chocolatey, `PowerShellModuleOrchestrator`, `InstallOptionsF
 ## BLOCO-75 — Manutenção agendada do UniGetUI
 
 Portado de `UniGetUI.Avalonia` (MIT, Copyright (c) 2025 Martí Climent): `Views/Pages/SettingsPages/Scheduler.axaml` em
-`src/WinProvision.Gui/Features/Settings/Pages/SchedulerPage.axaml` e `ViewModels/Pages/SettingsPages/ScheduledTaskViewModel.cs`
-em `src/WinProvision.Gui/Features/Settings/ScheduledTaskViewModel.cs` (sobre o Agendador de Tarefas do Windows).
+`src/Apps/WinProvision.Gui/Features/Settings/Pages/SchedulerPage.axaml` e `ViewModels/Pages/SettingsPages/ScheduledTaskViewModel.cs`
+em `src/Apps/WinProvision.Gui/Features/Settings/ScheduledTaskViewModel.cs` (sobre o Agendador de Tarefas do Windows).
 
 ## BLOCO-76 — Manutenção agendada completa
 
 Adaptados de `UniGetUI.Avalonia` (MIT, Copyright (c) 2025 Martí Climent): `Infrastructure/QuitAfterAutomaticUpdates.cs` em
-`src/WinProvision.Gui/Features/Updates/AutomaticQuit.cs` e `ManageAutoUpdatesWindow` em
-`src/WinProvision.Gui/Features/Settings/ManageAutoUpdatesDialog.cs`.
+`src/Apps/WinProvision.Gui/Features/Updates/AutomaticQuit.cs` e `ManageAutoUpdatesWindow` em
+`src/Apps/WinProvision.Gui/Features/Settings/ManageAutoUpdatesDialog.cs`.
 
 ## BLOCO-78 — Operações de pacotes (conclusão)
 
@@ -311,11 +311,11 @@ Adaptado de UniGetUI (MIT, Copyright (c) 2025 Martí Climent): `ISearchBoxPage` 
 ## Layout padrão de diálogos (BLOCO-89)
 
 Portado de UniGetUI (MIT, Copyright (c) 2025 Martí Climent): ImmersiveDialog, ImmersiveConfirmationDialog, InstallOptionsWindow e InstallOptionsControl, em `Shared/Dialogs/{ModalDialog,OptionsSheet,OptionsTabControl}.cs`, `Shared/Styles/Styles.Options.axaml` e `Shell/ModalLayer.cs`.
-    - **Renderização por software (BLOCO-112)**, MIT — Copyright (c) 2025 Martí Climent: `src/WinProvision.Gui/Shell/RenderingPolicy.cs` ← `Infrastructure/WindowsAvaloniaRenderingPolicy.cs` (detecção de GPU de hardware por DXGI; preferência lida do `settings.json` do WinProvision, sem o `Logger` do UniGetUI).
-    - **Segundo plano e bandeja (BLOCO-113)**, inspirados no UniGetUI (MIT — Copyright (c) 2025 Martí Climent): `src/WinProvision.Gui/Shell/BackgroundHost.cs` e `BackgroundMode.cs` seguem `Infrastructure/TrayService.cs` e a regra de fechamento de `Views/MainWindow.axaml.cs`; código escrito para o WinProvision.
-    - **Espera pela Internet (BLOCO-134)**, MIT — Copyright (c) 2025 Martí Climent: `src/WinProvision.Core/Network/InternetConnectivity.cs` ← `UniGetUI.Core.Tools/Tools.cs` (`WaitForInternetConnection`, `HttpConnectivityCheck`: sistema reporta rede, depois página de teste da Microsoft com o corpo conferido, prazo de 30 s). Sem o `TaskRecycler`; a espera compartilhada é feita com uma `Task` única.
-    - **Proxy personalizado (BLOCO-135)**, inspirado no UniGetUI (MIT — Copyright (c) 2025 Martí Climent): `src/WinProvision.Core/Network/ProxyRuntime.cs` segue `SettingsEngine_Extras.GetProxyUrl/GetProxyCredentials` e `ProcessEnvironmentConfigurator.ApplyProxySettingsToProcess` (HTTP_PROXY com usuário e senha codificados). Código escrito para o WinProvision: proxy instalado como `HttpClient.DefaultProxy`, senha no cofre DPAPI, rede local fora do proxy.
-    - **Links de pacotes (BLOCO-428)**, MIT — Copyright (c) 2025 Martí Climent: `src/WinProvision.Gui/Shared/Models/PackageLink.cs`, `Features/Discover/PackageLinkOpener.cs` e os casos de `PackageLinkTests.cs` ← `Infrastructure/PackageLink.cs`, `PackageLinkHandler.cs` e `UniGetUI.Tests/PackageLinkTests.cs`.
+    - **Renderização por software (BLOCO-112)**, MIT — Copyright (c) 2025 Martí Climent: `src/Apps/WinProvision.Gui/Shell/RenderingPolicy.cs` ← `Infrastructure/WindowsAvaloniaRenderingPolicy.cs` (detecção de GPU de hardware por DXGI; preferência lida do `settings.json` do WinProvision, sem o `Logger` do UniGetUI).
+    - **Segundo plano e bandeja (BLOCO-113)**, inspirados no UniGetUI (MIT — Copyright (c) 2025 Martí Climent): `src/Apps/WinProvision.Gui/Shell/BackgroundHost.cs` e `BackgroundMode.cs` seguem `Infrastructure/TrayService.cs` e a regra de fechamento de `Views/MainWindow.axaml.cs`; código escrito para o WinProvision.
+    - **Espera pela Internet (BLOCO-134)**, MIT — Copyright (c) 2025 Martí Climent: `src/Foundation/WinProvision.Core/Network/InternetConnectivity.cs` ← `UniGetUI.Core.Tools/Tools.cs` (`WaitForInternetConnection`, `HttpConnectivityCheck`: sistema reporta rede, depois página de teste da Microsoft com o corpo conferido, prazo de 30 s). Sem o `TaskRecycler`; a espera compartilhada é feita com uma `Task` única.
+    - **Proxy personalizado (BLOCO-135)**, inspirado no UniGetUI (MIT — Copyright (c) 2025 Martí Climent): `src/Foundation/WinProvision.Core/Network/ProxyRuntime.cs` segue `SettingsEngine_Extras.GetProxyUrl/GetProxyCredentials` e `ProcessEnvironmentConfigurator.ApplyProxySettingsToProcess` (HTTP_PROXY com usuário e senha codificados). Código escrito para o WinProvision: proxy instalado como `HttpClient.DefaultProxy`, senha no cofre DPAPI, rede local fora do proxy.
+    - **Links de pacotes (BLOCO-428)**, MIT — Copyright (c) 2025 Martí Climent: `src/Apps/WinProvision.Gui/Shared/Models/PackageLink.cs`, `Features/Discover/PackageLinkOpener.cs` e os casos de `PackageLinkTests.cs` ← `Infrastructure/PackageLink.cs`, `PackageLinkHandler.cs` e `UniGetUI.Tests/PackageLinkTests.cs`.
 
 ## WiX Toolset (BLOCO-104a)
 

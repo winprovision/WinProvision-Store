@@ -34,7 +34,7 @@ Saída em `installer/artifacts/`: o MSI, o `.sha256` e o `WinProvision.wsb`.
 
 ## Smoke test automático
 
-Abra `installer/artifacts/WinProvision.SmokeTest.wsb` (gerado pelo `build-msi.ps1`; o arquivo em `installer/`
+Abra `installer/artifacts/WinProvision.SmokeTest.wsb` (gerado pelo `build-msi.ps1`; o arquivo em `installer/sandbox/`
 é só o modelo). O Sandbox instala, verifica e desinstala o MSI sozinho, e grava `result.json`, `summary.txt`
 e os logs em `installer/artifacts/wsb-results/`. Os resultados sobrevivem a um novo build do MSI.
 

@@ -11,7 +11,7 @@ public sealed class ModularBoundaryTests
     [Fact]
     public void ContractsMustHaveZeroProjectReferences()
     {
-        var csproj = Path.Combine(SrcRoot, "WinProvision.Contracts", "WinProvision.Contracts.csproj");
+        var csproj = Path.Combine(SrcRoot, "Foundation", "WinProvision.Contracts", "WinProvision.Contracts.csproj");
         var refs = GetProjectReferences(csproj);
         Assert.Empty(refs);
     }
@@ -19,7 +19,7 @@ public sealed class ModularBoundaryTests
     [Fact]
     public void CoreMayOnlyReferenceContracts()
     {
-        var csproj = Path.Combine(SrcRoot, "WinProvision.Core", "WinProvision.Core.csproj");
+        var csproj = Path.Combine(SrcRoot, "Foundation", "WinProvision.Core", "WinProvision.Core.csproj");
         var refs = GetProjectReferences(csproj);
         Assert.All(refs, r => Assert.Equal("WinProvision.Contracts", Path.GetFileNameWithoutExtension(r)));
     }
@@ -27,7 +27,7 @@ public sealed class ModularBoundaryTests
     [Fact]
     public void EngineBaseMayOnlyReferenceContractsAndCore()
     {
-        var csproj = Path.Combine(SrcRoot, "WinProvision.Engine.Base", "WinProvision.Engine.Base.csproj");
+        var csproj = Path.Combine(SrcRoot, "Foundation", "WinProvision.Engine.Base", "WinProvision.Engine.Base.csproj");
         if (!File.Exists(csproj))
             return;
 
@@ -87,7 +87,7 @@ public sealed class ModularBoundaryTests
     [Fact]
     public void OrchestrationMayOnlyReferenceProviderOrchestratorsAndBaseLayers()
     {
-        var csproj = Path.Combine(SrcRoot, "WinProvision.Orchestration", "WinProvision.Orchestration.csproj");
+        var csproj = Path.Combine(SrcRoot, "Foundation", "WinProvision.Orchestration", "WinProvision.Orchestration.csproj");
         if (!File.Exists(csproj))
             return;
 
@@ -138,7 +138,7 @@ public sealed class ModularBoundaryTests
     [Fact]
     public void CliMustNeverReferenceGuiOrWindowsAppSdk()
     {
-        var cliCsproj = Path.Combine(SrcRoot, "WinProvision.Cli", "WinProvision.Cli.csproj");
+        var cliCsproj = Path.Combine(SrcRoot, "Apps", "WinProvision.Cli", "WinProvision.Cli.csproj");
         if (!File.Exists(cliCsproj))
             return;
 
@@ -160,7 +160,7 @@ public sealed class ModularBoundaryTests
     [Fact]
     public void GuiMustOnlyReachEngineThroughOrchestration()
     {
-        var guiCsproj = Path.Combine(SrcRoot, "WinProvision.Gui", "WinProvision.Gui.csproj");
+        var guiCsproj = Path.Combine(SrcRoot, "Apps", "WinProvision.Gui", "WinProvision.Gui.csproj");
         if (!File.Exists(guiCsproj))
             return;
 

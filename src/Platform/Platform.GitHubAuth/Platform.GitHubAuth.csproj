@@ -5,7 +5,7 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\WinProvision.Contracts\WinProvision.Contracts.csproj" />
+    <ProjectReference Include="..\..\Foundation\WinProvision.Contracts\WinProvision.Contracts.csproj" />
   </ItemGroup>
   <!-- client_id público do OAuth App (Device Flow), embutido no build. Não existe client_secret. -->
   <Target Name="WinProvisionGenerateOAuthClientId" BeforeTargets="CoreCompile">

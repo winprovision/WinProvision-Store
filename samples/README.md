@@ -2,7 +2,7 @@
 
 ## `workstation-profile.json`
 
-Perfil de provisionamento de uma estação de trabalho, usado pelo harness `scripts/Test-ProvisioningPhases.ps1`.
+Perfil de provisionamento de uma estação de trabalho, usado pelo harness `scripts/dev/Test-ProvisioningPhases.ps1`.
 Este arquivo é **JSON puro** (sem comentários): a explicação de cada campo está aqui.
 
 | Campo | Significado |
@@ -33,5 +33,5 @@ Este arquivo é **JSON puro** (sem comentários): a explicação de cada campo e
 Para simular o ciclo completo em uma máquina de teste (VM descartável, como Administrador), use:
 
 ```powershell
-pwsh -File scripts/Test-ProvisioningPhases.ps1 -Live
+pwsh -File scripts/dev/Test-ProvisioningPhases.ps1 -Live
 ```

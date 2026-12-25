@@ -31,7 +31,7 @@ public sealed partial class AboutDialogComponentsTests
 
     private static string ReadComponentsBlock()
     {
-        string path = Path.Combine(RepoRoot, "src", "WinProvision.Gui", "Features", "More", "AboutDialog.cs");
+        string path = Path.Combine(RepoRoot, "src", "Apps", "WinProvision.Gui", "Features", "More", "AboutDialog.cs");
         string source = File.ReadAllText(path);
 
         int start = source.IndexOf("Components =", StringComparison.Ordinal);
