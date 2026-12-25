@@ -6,7 +6,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\WinProvision.Contracts\WinProvision.Contracts.csproj" />
+    <ProjectReference Include="..\..\Foundation\WinProvision.Contracts\WinProvision.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">

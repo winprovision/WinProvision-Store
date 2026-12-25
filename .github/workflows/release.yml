@@ -54,7 +54,7 @@ jobs:
           }
 
       - name: Verificar repositório
-        run: .\scripts\Check-Repository.ps1
+        run: .\scripts\ci\Check-Repository.ps1
 
       - name: Restore
         run: dotnet restore WinProvision.Next.slnx
@@ -62,10 +62,10 @@ jobs:
       - name: Test
         run: dotnet test WinProvision.Next.slnx -c Release --no-restore --verbosity minimal
 
-      - name: Gerar bundle de release (MSI + SHA-256 + release.json)
+      - name: Gerar bundle de release (MSI + Setup.exe + SHA-256 + release.json)
         env:
           RELEASE_VERSION: ${{ inputs.version }}
-        run: .\scripts\New-ReleaseBundle.ps1 -Version $env:RELEASE_VERSION
+        run: .\scripts\release\New-ReleaseBundle.ps1 -Version $env:RELEASE_VERSION
 
       - name: Conferir integridade do bundle
         env:
@@ -96,6 +96,15 @@ jobs:
             throw "SHA-256 do arquivo .sha256 diverge de release.json."
           }
 
+          $setupName = "WinProvision.Store-$version-x64-Setup.exe"
+          $setupPath = Join-Path 'artifacts\release' $setupName
+          $setupHash = (Get-FileHash -LiteralPath $setupPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $setupSha = ((Get-Content -LiteralPath "$setupPath.sha256" -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
+          $setupEntry = @($release.files | Where-Object { $_.name -eq $setupName })[0]
+          if ($setupHash -ne $setupSha -or $null -eq $setupEntry -or $setupEntry.sha256.ToLowerInvariant() -ne $setupHash) {
+            throw "SHA-256 do Setup.exe diverge do .sha256 ou de release.json."
+          }
+
           Write-Host "Integridade confirmada para $msiName ($actualHash)."
 
       - name: Gerar manifesto WinGet (somente versão estável)
@@ -105,7 +114,7 @@ jobs:
         run: |
           if ($env:RELEASE_VERSION -notmatch '-') {
             $msiPath = "artifacts\release\WinProvision.Store-$($env:RELEASE_VERSION)-x64.msi"
-            .\scripts\New-WingetManifest.ps1 -Version $env:RELEASE_VERSION -InstallerPath $msiPath -SkipValidate
+            .\scripts\release\New-WingetManifest.ps1 -Version $env:RELEASE_VERSION -InstallerPath $msiPath -SkipValidate
             "generated=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding ascii
           } else {
             Write-Host "Versão de pré-lançamento ($($env:RELEASE_VERSION)): manifesto WinGet ignorado."
@@ -177,6 +186,15 @@ jobs:
             throw "SHA-256 do arquivo .sha256 diverge de release.json."
           }
 
+          $setupName = "WinProvision.Store-$version-x64-Setup.exe"
+          $setupPath = Join-Path 'artifacts\release' $setupName
+          $setupHash = (Get-FileHash -LiteralPath $setupPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $setupSha = ((Get-Content -LiteralPath "$setupPath.sha256" -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
+          $setupEntry = @($release.files | Where-Object { $_.name -eq $setupName })[0]
+          if ($setupHash -ne $setupSha -or $null -eq $setupEntry -or $setupEntry.sha256.ToLowerInvariant() -ne $setupHash) {
+            throw "SHA-256 do Setup.exe diverge do .sha256 ou de release.json."
+          }
+
           Write-Host "Integridade revalidada para $msiName ($actualHash)."
 
       - name: Criar e publicar GitHub Release
@@ -193,8 +211,9 @@ jobs:
           $msiPath = "artifacts\release\WinProvision.Store-$version-x64.msi"
           $shaPath = "$msiPath.sha256"
           $jsonPath = 'artifacts\release\release.json'
+          $setupPath = "artifacts\release\WinProvision.Store-$version-x64-Setup.exe"
 
-          gh release create $tag $msiPath $shaPath $jsonPath --draft --title "WinProvision Store $version" --generate-notes
+          gh release create $tag $msiPath $shaPath $setupPath "$setupPath.sha256" $jsonPath --draft --title "WinProvision Store $version" --generate-notes
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           gh release edit $tag --draft=false --prerelease=$prereleaseArg --latest=$latestArg

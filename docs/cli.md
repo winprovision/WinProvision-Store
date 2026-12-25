@@ -1,0 +1,382 @@
+# Referência da CLI (`winprovision`)
+
+O **`winprovision.exe`** é a interface de linha de comando do **WinProvision Store** (versão `2.0.0`), compilada com **NativeAOT** em .NET 10 para inicialização rápida e baixo consumo de memória.
+
+Ela permite pesquisar, instalar, atualizar e desinstalar pacotes em múltiplos provedores, gerenciar fontes, coleções e pacotes offline, configurar o aplicativo, agendar tarefas de manutenção, realizar backups locais e em Gists secretos do GitHub, distribuir instaladores na rede local via protocolo LocalSend v2, implantar o Microsoft Office (ODT), gerar arquivos `autounattend.xml` e aplicar perfis de provisionamento.
+
+> Para automação de instalação do Windows e perfis declarativos, consulte [provisionamento-e-unattend.md](provisionamento-e-unattend.md). Para implantação do Office, consulte [office.md](office.md). Para fontes próprias e pacotes sem internet, consulte [installer-packages-e-offline.md](installer-packages-e-offline.md). Para backup, agendador, LAN e extensões, consulte [plataforma-e-extensoes.md](plataforma-e-extensoes.md).
+
+---
+
+## Visão geral e convenções
+
+- **Executável**: `winprovision.exe` (instalado em `%ProgramFiles%\WinProvision Store` e registrado automaticamente no `PATH` do sistema).
+- **Sintaxe de opções**: aceita tanto `--opcao valor` quanto `--opcao=valor`. Flags booleanas não recebem valor.
+- **Fonte padrão**: em `install`, `upgrade` e `uninstall`, quando `--source` é omitido, o provedor padrão é `winget`.
+- **Ajuda contextual**:
+  - `winprovision --help` ou `-h`: exibe a ajuda geral.
+  - `winprovision <comando> --help`: exibe apenas a ajuda do comando informado (também aceita `winprovision --help <comando>`).
+- **Versão**: `winprovision --version` ou `winprovision -v` (aceita `--json`).
+- **Saída estruturada (`--json`)**: grava um envelope JSON em uma única linha com os campos `command`, `exitCode`, `status`, `message` (quando presente), `items` e `failures` (em `camelCase`, omitindo campos nulos). Adequado para scripts e integração com pipelines.
+- **Cancelamento gracioso**: o primeiro `Ctrl+C` solicita o cancelamento cooperativo da operação atual e informa no `stderr`; o segundo `Ctrl+C` encerra imediatamente com código de saída `130`.
+- **Autocompletar no PowerShell**: gera um script `Register-ArgumentCompleter` a partir das tabelas do próprio parser:
+
+```powershell
+winprovision completion powershell | Out-String | Invoke-Expression
+```
+
+Para habilitar em todas as sessões, adicione a linha acima ao seu `$PROFILE`.
+
+---
+
+## Saída em texto
+
+Sem `--json`, a saída usa colunas alinhadas. `search`, `list` e `updates` avisam o que estão consultando, mostram um pacote por linha (id, nome, versões e provedor) e terminam com o resumo:
+
+```text
+→ Verificando atualizações em todos os provedores...
+7zip.7zip  7-Zip  24.08 → 24.09    winget
+Git.Git    Git    2.47.0 → 2.47.1  winget
+Resumo: 2 pacotes · Exit code: 0
+```
+
+`install`, `upgrade` e `uninstall` escrevem uma linha por pacote (antes da operação, completada com o resultado) e um resumo:
+
+```text
+→ Verificando atualizações em todos os provedores...
+  2 pacotes elegíveis · 0 bloqueados por política
+[1/2] 7zip.7zip  24.08 → 24.09   [OK]
+[2/2] Git.Git    2.47.0 → 2.47.1 [OK]
+Resumo: 2 atualizados, 0 falhas · Exit code: 0
+```
+
+- O resultado é `[OK]`, `[FALHA]`, `[REINICIAR]` ou `[CANCELADO]`; o motivo de cada falha vai para o `stderr`.
+- "Bloqueados por política" são as atualizações retidas por repetirem sem avançar a versão; `upgrade --all` não as instala, com ou sem `--source`.
+- As mensagens intermediárias de progresso desses três comandos não são exibidas.
+- Versões aparecem quando conhecidas: `upgrade --all` mostra atual e nova; `install --version` mostra a pedida.
+
+---
+
+## Valores aceitos para fontes, provedores e logs
+
+| Opção | Valores aceitos | Observações |
+| --- | --- | --- |
+| `--source` (comandos de pacotes e `export`) | `winget`, `msstore`, `choco`, `winps`, `pwsh`, `installer`, `all` | `install`, `uninstall` e `upgrade <id>` exigem uma fonte específica (não aceitam `all`). |
+| `--provider` (`source list\|add\|remove\|reset`) | `winget`, `choco`, `winps`, `pwsh`, `installer` | Identifica o gerenciador alvo da operação de fonte. |
+| `--source` (`logs tail` e `logs clear`) | `app`, `interactive`, `setup-complete`, `first-logon`, `scheduler`, `winget`, `msstore`, `chocolatey`, `winps`, `pwsh`, `installer`, `download` | Nome do arquivo `<fonte>.log` em `%ProgramData%\WinProvision\Logs`. |
+| `--scope` | `user`, `machine` | Escopo de instalação ou desinstalação. |
+| `--phase` | `setup-complete`, `first-logon`, `interactive` | Fase de execução para receitas `apply --phase` e `offline install`. |
+| `--level` (`logs tail`) | `debug`, `info`, `warning`, `error` | Severidade mínima das entradas exibidas. |
+
+---
+
+## Pacotes
+
+Gerenciamento de catálogo, inventário, atualizações e ciclo de vida de aplicativos.
+
+```text
+winprovision search <consulta> [--source winget|msstore|choco|winps|pwsh|installer|all] [--exact] [--limit <n>] [--json]
+winprovision show <id> [--source <src>] [--versions] [--json]
+winprovision list [--source <src>] [--query <filtro>] [--json]          (alias: installed)
+winprovision updates [--source <src>] [--include-suppressed] [--json]
+winprovision install <id> [--source <src>] [--version <v>] [--scope user|machine]
+             [--silent|--interactive] [--override <args>] [--force] [--json]
+winprovision upgrade [<id>|--all] [--source <src>] [--include-unknown] [--silent] [--json]   (alias: update)
+winprovision uninstall <id> [--source <src>] [--scope user|machine] [--silent]
+                        [--leftovers list|remove] [--json]
+```
+
+**Regras e opções relevantes:**
+
+- `--limit <n>` aceita inteiros entre `1` e `1000`.
+- `--silent` e `--interactive` são mutuamente exclusivos.
+- Em `updates`, `--include-suppressed` exibe também atualizações ignoradas, pausadas ou filtradas pelas políticas de idade mínima.
+- Em `upgrade`, informe exatamente `<id>` **ou** `--all` (não ambos).
+- Em `uninstall`, `--leftovers list` lista sobras detectadas (pastas, atalhos e registros associados) sem removê-las; `--leftovers remove` realiza a limpeza.
+
+**Exemplos:**
+
+```powershell
+winprovision search "7-zip" --source winget --limit 5 --json
+winprovision install 7zip.7zip --source winget --scope machine --silent
+winprovision updates --source all --include-suppressed
+winprovision upgrade --all --silent
+winprovision uninstall 7zip.7zip --source winget --leftovers list
+```
+
+---
+
+## Fontes, coleções e pacotes offline
+
+Gerenciamento de repositórios de pacotes, indexação de fontes locais/HTTPS (`installer`), exportação/importação de coleções (`.ubundle` e JSON do `winget`) e empacotamento para ambientes sem internet. Consulte [installer-packages-e-offline.md](installer-packages-e-offline.md) para detalhes do formato de manifesto e validação de integridade.
+
+```text
+winprovision source list [--provider winget|choco|winps|pwsh|installer] [--json]
+winprovision source add --name <nome> --url <url> [--provider winget|choco|winps|pwsh|installer]
+winprovision source add --provider installer --name <nome> --url <pasta|https://...> [--allow-unsigned]
+winprovision source remove --name <nome> [--provider winget|choco|winps|pwsh|installer]
+winprovision source reset [--provider winget|choco|winps|pwsh|installer] [--force]
+winprovision pkg-index <pasta> [--json]
+winprovision export <caminho.json|.ubundle> [--source <src>] [--include-versions]
+winprovision import <caminho.json|.ubundle> [--ignore-unavailable] [--ignore-versions]
+winprovision offline export <colecao.ubundle> <saida.zip> [--json]
+winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--phase setup-complete|first-logon] [--json]
+```
+
+**Observações:**
+
+- `--allow-unsigned` em `source add` é permitido exclusivamente com `--provider installer`.
+- `pkg-index <pasta>` gera o arquivo `index.json` com metadados e hashes SHA-256 para publicar uma pasta de instaladores via HTTPS.
+- `offline export` empacota os instaladores de uma coleção `.ubundle` em um arquivo `.zip` autossuficiente para instalação sem acesso à internet.
+- `offline install` aceita `.zip` ou pasta já extraída; `--yes`, `--allow-unsigned` e `--phase` aplicam-se apenas à instalação offline.
+
+**Exemplos:**
+
+```powershell
+winprovision source add --provider installer --name internos --url https://intranet.exemplo.com/pacotes
+winprovision pkg-index .\pacotes-internos --json
+winprovision export .\estacao.ubundle --include-versions
+winprovision offline export .\estacao.ubundle .\estacao-offline.zip
+winprovision offline install .\estacao-offline.zip --yes
+```
+
+---
+
+## Configuração, agendamento e atualização
+
+As configurações são persistidas em `settings.json` dentro de `%LOCALAPPDATA%\WinProvision`. As tarefas agendadas usam o **Agendador de Tarefas do Windows**, sem manter processos residentes.
+
+### Configuração
+
+```text
+winprovision config list [--json]
+winprovision config get <chave> [--json]
+winprovision config set <chave> <valor>
+winprovision config reset
+winprovision config export <caminho.json>
+winprovision config import <caminho.json>
+```
+
+### Agendamento
+
+```text
+winprovision schedule list [--json]
+winprovision schedule enable <tarefa> [--interval <horas>] [--json]
+winprovision schedule disable <tarefa> [--json]
+winprovision schedule status [<tarefa>] [--json]
+winprovision schedule run <tarefa> [--background] [--json]
+```
+
+- **Tarefas válidas**: `CheckUpdates`, `AutoUpdatePackages`, `SelfUpdate`, `CloudBackup`, `CleanupCache`, `LocalBackup`.
+- `--interval <horas>` aplica-se apenas a `schedule enable` e aceita valores entre `1` e `720`.
+- `--background` aplica-se apenas a `schedule run`.
+
+### Autoatualização
+
+```text
+winprovision self-update [--check|--apply] [--json]
+```
+
+Consulta o endpoint configurado em `WINPROVISION_RELEASE_API` ou na chave `update.releaseApiUrl`. A verificação de hash **SHA-256** do instalador é obrigatória antes da aplicação. `--check` e `--apply` são mutuamente exclusivos.
+
+**Exemplos:**
+
+```powershell
+winprovision config set lan.enabled true
+winprovision schedule enable CheckUpdates --interval 6
+winprovision schedule status CheckUpdates --json
+winprovision self-update --check --json
+```
+
+---
+
+## Backup
+
+Suporte a backup local e em até **3 Gists secretos** no GitHub. A sessão OAuth do GitHub é armazenada localmente com proteção **Windows DPAPI**. Consulte [plataforma-e-extensoes.md](plataforma-e-extensoes.md) para detalhes do fluxo de conta e retenção.
+
+```text
+winprovision backup local push|list|status [--json]
+winprovision backup gist login|logout|list|status [--json]
+winprovision backup gist push [--slot <1-3> | --name <nome>] [--json]
+winprovision backup gist pull|delete --slot <1-3> [--json]
+```
+
+- `backup gist login` inicia o fluxo OAuth do GitHub no navegador.
+- Em `backup gist push`, `--name` cria um novo backup e `--slot` (`1`, `2` ou `3`) atualiza um slot existente (são mutuamente exclusivos).
+- `backup gist pull` e `backup gist delete` exigem `--slot <1-3>`.
+
+**Exemplos:**
+
+```powershell
+winprovision backup local push --json
+winprovision backup gist login
+winprovision backup gist push --name "estacao-principal"
+winprovision backup gist pull --slot 1
+```
+
+---
+
+## Distribuição LAN
+
+Descoberta de pares e transferência de instaladores na rede local via protocolo **LocalSend v2**, com validação obrigatória de integridade por **SHA-256**.
+
+```text
+winprovision lan peers [--json]
+winprovision lan serve [--dir <pasta>] [--port 53317] [--pin <pin>]
+winprovision lan send <arquivo|pasta> --to <peer|ip[:porta]> [--pin <pin>] [--json]
+winprovision lan pull <arquivo|sha256> --from <peer|ip[:porta]> [--out <pasta>] [--pin <pin>] [--json]
+```
+
+- `lan peers` realiza descoberta na rede local por cerca de 3 segundos.
+- `lan serve` mantém o servidor ativo até `Ctrl+C`. `--port` aceita `1` a `65535` (padrão `53317`).
+- `--pin` aceita de `4` a `16` caracteres (não se aplica a `lan peers`).
+- Para consultar o cache LAN antes da internet durante downloads, ative: `winprovision config set lan.enabled true` (desativado por padrão).
+
+**Exemplos:**
+
+```powershell
+winprovision lan peers --json
+winprovision lan serve --dir .\cache-instaladores --port 53317 --pin 4821
+winprovision lan send .\estacao-offline.zip --to 192.168.1.25 --pin 4821
+winprovision lan pull estacao-offline.zip --from 192.168.1.10 --out .\downloads
+```
+
+---
+
+## Microsoft Office (ODT)
+
+Implantação, download offline, geração de `configuration.xml` e remoção completa do Microsoft Office utilizando o **Office Deployment Tool (ODT)** oficial da Microsoft. Para opções avançadas e catálogo completo, consulte [office.md](office.md).
+
+```text
+winprovision office install --product <id> [opções] [--json]
+winprovision office install --config <arquivo.xml> [--json]
+winprovision office download --product <id> --out <pasta> [opções] [--json]
+winprovision office download --config <arquivo.xml> [--out <pasta>] [--json]
+winprovision office export-xml --product <id> --out <arquivo.xml> [opções]
+winprovision office uninstall [--aggressive] [--json]
+winprovision office odt status|install [--json]
+```
+
+**Opções de plano** (válidas com `--product <id>`; não podem ser combinadas com `--config`):
+
+| Opção | Descrição |
+| --- | --- |
+| `--arch 64\|32` | Arquitetura da instalação. |
+| `--channel <canal>` | Canal de atualização (ex.: `Current`, `MonthlyEnterprise`, `PerpetualVL2024`). |
+| `--lang <lista>` | Idiomas separados por vírgula (ex.: `pt-br,en-us,MatchOS`). |
+| `--exclude <apps>` | Aplicativos excluídos separados por vírgula: `Word`, `Excel`, `PowerPoint`, `Outlook`, `OneNote`, `Access`, `Publisher`, `Teams`, `OneDrive`. |
+| `--add-product <ids>` | Produtos adicionais separados por vírgula. |
+| `--version 16.0.x.y` | Fixa a versão específica de implantação. |
+| `--remove-msi` | Remove versões MSI anteriores antes de instalar. |
+| `--no-updates` | Desativa atualizações automáticas do Office. |
+| `--migrate-arch` | Migra a arquitetura de uma instalação existente. |
+| `--display none\|full` | Nível de exibição da interface do instalador. |
+| `--force-shutdown` | Encerra aplicativos abertos automaticamente. |
+| `--pin-taskbar` | Fixa aplicativos na barra de tarefas. |
+| `--logging standard\|off` | Modo de registro de log do ODT. |
+| `--log-path <pasta>` | Pasta de destino dos logs (exige `--logging`). |
+| `--shared-licensing` | Ativa licenciamento de computador compartilhado. |
+| `--auto-activate` | Habilita ativação automática. |
+| `--update-path <caminho>` | Origem alternativa de atualizações. |
+| `--target-version 16.0.x.y` | Define a versão alvo para atualizações. |
+
+**Origem do ODT:** `install` e `download` utilizam o ODT já instalado ou o instalam via WinGet. É possível fixar a origem e o hash com `--odt-url <https> --odt-sha256 <hash>` (ou pelas variáveis de ambiente `WINPROVISION_ODT_*`). Em `export-xml`, essas flags não são aceitas.
+
+**Produtos suportados diretamente:** `O365ProPlusRetail`, `ProPlus2024Volume`, `ProPlus2021Volume`, `HomeBusiness2024Retail`, `VisioPro2024Volume`, `ProjectPro2024Volume`.
+
+**Remoção:** `office uninstall --aggressive` executa a limpeza completa com o `GetHelpCmd` oficial da Microsoft.
+
+**Exemplos:**
+
+```powershell
+winprovision office export-xml --product O365ProPlusRetail --arch 64 --lang pt-br,MatchOS --exclude Access,Publisher --out .\office.xml
+winprovision office download --product ProPlus2024Volume --arch 64 --lang pt-br --out .\office-offline
+winprovision office install --config .\office.xml --json
+winprovision office odt status --json
+```
+
+---
+
+## Windows Unattend (`autounattend.xml`)
+
+Geração de planos, arquivos de resposta `autounattend.xml` e pacotes de implantação prontos para mídia de instalação do Windows. Consulte [provisionamento-e-unattend.md](provisionamento-e-unattend.md) para detalhes completos dos presets e do fluxo de provisionamento.
+
+```text
+winprovision unattend presets [--json]
+winprovision unattend plan <origem> --out <plano.json> [sobrescritas] [--json]
+winprovision unattend generate <origem> --out <pasta|arquivo.xml> [sobrescritas] [--not-autounattend] [--json]
+winprovision unattend bundle <origem> --out <pasta> [sobrescritas] [--profile <json>] [--msi <msi>] [--drivers <pasta>] [--not-autounattend] [--json]
+winprovision unattend validate <arquivo.xml> [--json]
+```
+
+- **Origem** (informe exatamente uma): `--preset <default|clean|corporate|vm>`, `--plan <plano.json>` ou `--from-xml <autounattend.xml>`.
+- **Sobrescritas**: `--edition <id>`, `--computer-name <nome>`, `--language <pt-BR>`, `--bypass-win11`, `--ask-disk`.
+- `--not-autounattend`: gera o arquivo sem o nome automático `autounattend.xml` quando desejado.
+
+**Exemplos:**
+
+```powershell
+winprovision unattend presets --json
+winprovision unattend generate --preset clean --language pt-BR --computer-name ESTACAO-01 --out .\unattend
+winprovision unattend bundle --preset corporate --profile .\perfil.json --msi .\WinProvision.Store-2.0.0-x64.msi --drivers .\drivers --out .\bundle
+winprovision unattend validate .\unattend\autounattend.xml --json
+```
+
+---
+
+## Provisionamento e diagnóstico
+
+Execução de receitas e perfis declarativos, verificação de saúde dos motores, comunicação com o aplicativo aberto, gerenciamento de logs e decodificação de erros.
+
+```text
+winprovision apply <perfil.json> --phase setup-complete|first-logon|interactive [--continue-on-error] [--json]
+winprovision apply <arquivo.json|pasta|gist:ID|URL do Gist> [--dry-run] [--json]
+winprovision profile validate <arquivo.json> [--json]
+
+winprovision doctor [--json]
+winprovision health [--check] [--json]
+winprovision app status|updates|show [--json]
+winprovision logs list [--json]
+winprovision logs tail [--source <log>] [--level debug|info|warning|error] [--lines <n>] [--json]
+winprovision logs clear [--source <log>]
+winprovision logs export <caminho.zip> [--json]
+winprovision bootstrap [all|winget|msstore|choco|winps|pwsh|tools] [--force]
+winprovision error <código-hex-ou-decimal>
+```
+
+**Detalhes operacionais:**
+
+- **`apply` (receita v1)**: exige `--phase` e aceita `--continue-on-error` (não aceita `--dry-run`).
+- **`apply` (perfil declarativo v2)**: sem `--phase`, aplica tema, papel de parede, ajustes do sistema e pacotes a partir de arquivo local, pasta, `gist:ID` ou URL do Gist. Aceita `--dry-run` (simulação sem alterações; não aceita `--continue-on-error`).
+- **`app status|updates|show`**: consulta o **WinProvision Store** aberto por meio de canal local (named pipe) restrito ao próprio usuário. Exige a API em segundo plano ativada em **Configurações → Experimentais** (ou `winprovision config set interface.backgroundApi true`, reabrindo o aplicativo).
+- **`logs export <caminho.zip>`**: exporta os logs em arquivo `.zip` sem aceitar `--source`, `--level` ou `--lines`.
+- **`error`**: traduz códigos de erro hexadecimais ou decimais comuns de instaladores e motores (ex.: `0x80070005`, `1603`, `3010`).
+
+**Exemplos:**
+
+```powershell
+winprovision profile validate .\perfil.json --json
+winprovision apply .\perfil.json --dry-run --json
+winprovision apply gist:0123456789abcdef0123456789abcdef
+winprovision doctor --json
+winprovision app status --json
+winprovision logs tail --source winget --level warning --lines 50
+winprovision logs export .\diagnostico.zip
+winprovision error 0x80070005
+```
+
+---
+
+## Códigos de saída
+
+Em operações que combinam múltiplos pacotes ou tarefas, prevalece o código de maior severidade na ordem: `0` < `4` < `3010` < `1` < `2` < `5` < `130`.
+
+| Código | Significado |
+| --- | --- |
+| `0` | Sucesso total, ou operação idempotente (pacote já instalado/atualizado). |
+| `1` | Falha operacional em pacote, tarefa ou comunicação com o aplicativo. |
+| `2` | Erro de sintaxe, opção inválida, argumento ausente ou perfil malformado. |
+| `4` | Aplicação parcial de perfil: não houve falhas, mas há itens pulados ou com aviso (`apply`). |
+| `5` | Permissão insuficiente (`ERROR_ACCESS_DENIED` / elevação necessária). |
+| `130` | Operação cancelada pelo usuário (`Ctrl+C`). |
+| `3010` | Sucesso, porém reinicialização do Windows necessária (`ERROR_SUCCESS_REBOOT_REQUIRED`). |

@@ -24,7 +24,7 @@ public sealed class DiagnosticsBundleTests : IDisposable
     {
         Directory.CreateDirectory(LogDir);
         File.WriteAllText(Path.Combine(LogDir, "interactive.log.1"),
-            "2026-12-15T10:00:01.0000000Z [Error] [gist] token=supersecretvalue C:\\Users\\Gabriel\\a.txt" + Environment.NewLine);
+            "2026-12-15T10:00:01.0000000Z [Error] [gist] token=supersecretvalue C:\\Users\\Fulano\\a.txt" + Environment.NewLine);
         File.WriteAllText(Path.Combine(LogDir, "interactive.log"),
             "2026-12-15T10:00:02.0000000Z [Info] [app] tudo certo" + Environment.NewLine);
 
@@ -35,7 +35,7 @@ public sealed class DiagnosticsBundleTests : IDisposable
         var exporter = new DiagnosticsBundleExporter(LogDir, ToolsDir);
 
         var result = await exporter.ExportAsync(destination,
-            _ => Task.FromResult("{\"status\":\"ok\",\"path\":\"C:\\\\Users\\\\Gabriel\\\\tools\"}"));
+            _ => Task.FromResult("{\"status\":\"ok\",\"path\":\"C:\\\\Users\\\\Fulano\\\\tools\"}"));
 
         Assert.True(result.IsSuccess, result.Message);
         Assert.Equal(2, result.Value!.LogFiles);
@@ -52,7 +52,7 @@ public sealed class DiagnosticsBundleTests : IDisposable
 
         var everything = string.Join('\n', zip.Entries.Select(ReadText));
         Assert.DoesNotContain("supersecretvalue", everything);
-        Assert.DoesNotContain("Gabriel", everything);
+        Assert.DoesNotContain("Fulano", everything);
         Assert.Contains("%USERPROFILE%", everything);
         Assert.Contains("aria2c.exe", ReadText(zip.GetEntry("tools/manifest.txt")!));
     }

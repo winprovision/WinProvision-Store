@@ -4,97 +4,53 @@ Todas as mudanças relevantes do **WinProvision Store** são documentadas neste 
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
-## [Não publicado]
+## [2.0.0] — Não publicada
+
+Versão principal do **WinProvision Store** para Windows 10 (1809+) e Windows 11 (`x64` e `ARM64`), licenciada sob **MIT**.
 
 ### Adicionado
 
-- **Installer packages**: novo gerenciador para instaladores `.exe` e `.msi` próprios, publicados numa pasta (local ou de rede) ou num servidor https. Pesquisa, instala, atualiza e desinstala como os demais; exige assinatura digital válida, salvo na fonte em que você permitir o contrário. `winprovision pkg-index <pasta>` gera o índice para publicar por https. Detalhes em `docs/45-INSTALLER-PACKAGES.md`.
-
-- **Links de pacotes**: "Copiar link" gera `winprovision://package?...`; abrir o link mostra os detalhes do pacote no app, sem instalar nada. O protocolo é registrado pelo instalador MSI.
-
-- **API em segundo plano** (Configurações → Experimentais, desligada por padrão): `winprovision app status|updates|show` consulta o app aberto por um canal local restrito ao mesmo usuário, sem abrir porta de rede.
-
-- **Opções do WinGet**: em Gerenciadores → WinGet, passam a funcionar "forçar a pasta de instalação nas atualizações", "baixar o manifesto completo junto com o instalador" e o número de tentativas até parar de oferecer uma atualização que nunca se aplica. Sem a primeira opção, a pasta padrão do gerenciador só vale em instalações novas; pacotes portáteis sempre são atualizados na pasta em que estão.
-
-- **Códigos de saída**: cancelamento, versão já instalada, instalador que recusa administrador e falhas conhecidas passam a ter resultado e mensagem próprios, na CLI do WinGet, na API COM e no desinstalador local.
-
-- **Sobras**: depois de desinstalar pela página Instalados, o app lista pastas, atalhos, serviços e tarefas que restaram e remove só o que você marcar (CLI: `uninstall --leftovers list|remove`).
-
-- **Desinstalação**: reconhece NSIS, InstallShield, Wise e Squirrel; usa o desinstalador registrado quando o do WinGet falha; e só informa sucesso quando o programa sai do registro.
-
-- **Menos pedidos do UAC**: por padrão, um único pedido vale para as operações seguidas (expira após 5 minutos parado); e instaladores que exigem administrador, segundo o manifesto do WinGet, já começam pelo WinProvision Elevator.
-
-- **API COM do WinGet**: no modo Padrão, a listagem de instalados e atualizações e as operações usam a API COM e recorrem ao WinGet CLI em caso de falha; pacotes que exigem administrador são instalados por um processo elevado pelo WinProvision Elevator. Pode ser desativada em Gerenciadores → WinGet.
-
-- **Governança e templates do repositório**: `CHANGELOG.md`, `SECURITY.md`, `PRIVACY.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `.github/CODEOWNERS`, `.github/dependabot.yml`, `.github/PULL_REQUEST_TEMPLATE.md` e formulários de issues em `.github/ISSUE_TEMPLATE/`.
+- **Interface gráfica em Avalonia 12:** telas para descoberta, atualizações, pacotes instalados, coleções (`.ubundle` e JSON do `winget`), gerenciadores, integridade dos gerenciadores, histórico/logs, provisionamento, Microsoft Office, rede LAN, conta GitHub, extensões e configurações, com temas claro/escuro e localização `pt-BR` e `en`.
+- **Arquitetura modular compatível com NativeAOT:** bibliotecas isoladas por camada (`Contracts`, `Core`, `Engine.Base`, `Orchestration`, `Composition`, `Providers`, `Platform`, `Extensions`, `Cli` e `Gui`), serialização JSON via source generators (`JsonSerializerContext`), streaming de processos e testes de fronteira em `WinProvision.Architecture.Tests`.
+- **Provedores de pacotes e catálogo próprio:** suporte a **WinGet**, **Microsoft Store**, **Chocolatey**, **PowerShell 5.1**, **PowerShell 7**, **Installer Packages** e **Catálogo WinProvision** (`https://cdn.winprovisionstore.com.br/v3/winget/`), além da reconciliação local de aplicativos Windows (ARP/MSIX).
+- **Installer Packages e modo offline:** gerenciador para instaladores `.exe` e `.msi` próprios publicados em pasta local/rede ou servidor HTTPS, com verificação de assinatura digital (exceção opcional por fonte), geração de índice via `winprovision pkg-index <pasta>` e pacotes ZIP offline (`winprovision offline export|install`). Detalhes em [docs/installer-packages-e-offline.md](docs/installer-packages-e-offline.md).
+- **API COM do WinGet:** no modo padrão, listagem de instalados, atualizações e operações usam a API COM com fallback automático para o WinGet CLI em caso de falha; pacotes que exigem administrador são instalados por processo elevado via `WinProvision Elevator`. Pode ser desativada em Gerenciadores → WinGet.
+- **Opções avançadas do WinGet:** suporte a "forçar a pasta de instalação nas atualizações", "baixar o manifesto completo junto com o instalador" e limite de tentativas antes de suprimir atualizações persistentes; pacotes portáteis sempre atualizam na pasta original.
+- **Links de pacotes (`winprovision://`):** a ação "Copiar link" gera `winprovision://package?...`, abrindo os detalhes do pacote diretamente no aplicativo sem iniciar instalação. O protocolo é registrado pelo instalador MSI.
+- **API local em segundo plano:** opção desligada por padrão em Configurações → Experimentais; `winprovision app status|updates|show` consulta o aplicativo aberto por canal local restrito ao mesmo usuário, sem abrir porta de rede.
+- **Detecção e remoção de sobras:** após desinstalar pela página Instalados, o aplicativo lista pastas, atalhos, serviços e tarefas remanescentes e remove apenas os itens marcados (`uninstall --leftovers list|remove` na CLI).
+- **Desinstalação ampliada:** reconhecimento de NSIS, InstallShield, Wise e Squirrel, fallback para o desinstalador registrado quando o do WinGet falha e confirmação de remoção no registro antes de reportar sucesso.
+- **Saída da CLI:** colunas alinhadas; buscar, listar, instalar, atualizar e desinstalar mostram uma linha por pacote e um resumo com o código de saída. `upgrade --all --source` também retém as atualizações persistentes suprimidas.
+- **Códigos de saída e diagnóstico:** tratamento específico para cancelamento, versão já instalada, instalador que recusa administrador e falhas conhecidas na CLI do WinGet, na API COM e no desinstalador local.
+- **Menos pedidos do UAC:** um único pedido de elevação vale para operações sequenciais (expira após 5 minutos ocioso), e instaladores que exigem administrador segundo o manifesto do WinGet já iniciam pelo `WinProvision Elevator`.
+- **Provisionamento unificado em 7 etapas:** perfil declarativo e geração de `autounattend.xml` com suporte a WinPE, limpeza de pacotes Appx, ajustes de sistema (`Machine`/`User`), `SetupComplete` e `FirstLogon`.
+- **Microsoft Office via ODT:** instalação configurável, download offline, exportação de `configuration.xml`, detecção de produtos instalados e remoção completa com o Office Deployment Tool oficial.
+- **Distribuição LAN P2P (LocalSend v2):** descoberta multicast e transferência local de pacotes e instaladores (desativada por padrão e restrita à rede local).
+- **Conta GitHub e sincronização opcional:** autenticação via GitHub OAuth Device Flow com tokens protegidos por Windows DPAPI, backup local e em até 3 Gists secretos (`Platform.CloudBackup`) e sincronização opcional em repositório privado `winprovision-data` (`Platform.CloudSync`).
+- **Extensões integradas:** **Drivers**, **Windows Update**, **Repositórios Git** (`Extensions.GitRepositories`) e **Agent Skills** (`Extensions.AgentSkills`).
+- **Plataforma e segurança:** elevação centralizada via `WinProvision Elevator` (`IElevationService`), verificação obrigatória de SHA-256 para ferramentas em `Tools/` (`ToolPins.cs` + `tool.json`), self-update MSI com SHA-256 obrigatório, redação automática de segredos em logs (`LogSanitizer`), agendador de tarefas, notificações nativas e modo de eficiência em segundo plano.
+- **Instalador com interface própria:** `WinProvision.Store-<versão>-x64-Setup.exe` (WiX Burn e Avalonia, em `pt-BR` e `en`) instala, atualiza, repara e desinstala o mesmo MSI, sem criar uma segunda entrada em "Aplicativos instalados".
+- **Instalador WiX MSI e CLI no `PATH`:** empacotamento WiX Toolset 5 (`installer/build-msi.ps1`) com a CLI `winprovision` registrada no `PATH` do sistema e governança completa do repositório (`SECURITY.md`, `PRIVACY.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `.github/CODEOWNERS`, `.github/dependabot.yml`, template de PR e formulários de issue).
 
 ### Corrigido
 
-- **Provisionamento, depois de formatar**: o `autounattend.xml` e a ISO levam o perfil dentro deles, em vez de apontar para uma pasta do computador que os gerou; exportar o XML não estraga mais o pendrive preparado em seguida; e o app avisa quando falta o instalador do WinProvision na mídia.
-
-- **Provisionamento, ao aplicar**: um perfil em andamento pode ser cancelado; programas já instalados são pulados, sem rodar o instalador de novo; e uma falha de rede não fica valendo até reabrir o app.
-
-- **Provisionamento, instalação do Windows**: idioma, contas, disco e as demais escolhas ficam salvas ao fechar o app, cifradas para o seu usuário; o nome do computador digitado em Instalação vale também para o perfil; ao preparar o pendrive, o app pede o instalador que faltar; e, sem internet no primeiro logon, os programas são instalados quando a rede conectar.
-
-- **Memória**: abrir uma página ou rolar uma lista não deixa mais memória ocupada: ela é devolvida de 10 a 20 segundos depois do último clique, tecla ou rolagem. As listas de pacotes também não criam mais células para colunas ocultas.
-
-- **Colunas das listas**: "Host do instalador", "Tamanho do download" e "Data de lançamento" aparecem ao serem marcadas, ficam salvas e são preenchidas conforme a lista é rolada.
-
-- **Chocolatey**: preparar o gerenciador faz um só pedido ao repositório dele, em vez de seis, que já bastavam para bloquear a rede por uma hora (HTTP 429). Se o bloqueio acontecer, o app explica o motivo e não insiste.
-
-- **Provisionamento, perfis**: cada perfil tem um botão para excluir, que manda os arquivos para a Lixeira; "Ver histórico" abre direto na aba Provisionamento, com as execuções mais recentes.
-
-- **Provisionamento, na tela**: pacotes do Chocolatey são aceitos; um Office que falhou aparece como aviso, não como sucesso; o nome do computador não passa de um perfil para outro; o `configuration.xml` do Office acompanha o perfil exportado e importado; e dados inválidos são apontados antes de preparar o pendrive.
-
-- **`winprovision show` com apps da Microsoft Store**: com `--source msstore`, encontra o app pelo ID do produto em vez de responder que ele não existe.
-
-- **"Selecionar tudo"**: a marca sai quando os itens marcados deixam a lista, e programas que aparecem depois não chegam mais marcados.
-
-- **Reinstalar sem trocar o escopo**: desinstalar e instalar de novo um programa que é só seu não o transforma mais em instalação para todos os usuários, que pedia administrador.
-
-- **Pacotes instalados sempre em dia**: a página recarrega quando termina uma instalação, atualização ou remoção feita em outra página.
-
-- **Contador de selecionados**: o número muda na hora ao marcar ou desmarcar pacotes, inclusive com "Selecionar tudo".
-
-- **Desinstalação sem UAC desnecessário**: o escopo padrão do gerenciador ("todos os usuários") vale só para instalar; programas instalados apenas para você saem sem pedir administrador. E recusar o UAC não faz mais o pedido aparecer de novo.
-
-- **Várias operações ao mesmo tempo**: instalar, atualizar, desinstalar ou baixar uma seleção põe todos os pacotes na fila de uma vez, respeitando o número de operações paralelas escolhido; cada um pode ser cancelado ou reordenado antes de começar.
-
-- **Cancelamentos**: cancelar uma operação não mostra mais o aviso de falha; se o programa já tinha sido removido para ser reinstalado, o app avisa que ele não está mais instalado.
-
-- **Busca no WinGet**: pesquisas com muitos resultados voltam em cerca de 1 segundo, e não mais 30. A busca usa o WinGet CLI, com a API COM de reserva.
-
-- **Ícones de pacotes**: um ícone usado por vários pacotes não falha mais ao ser gravado enquanto está aberto, e aparece também nos detalhes abertos por link.
-
-- **Datas** das listas de pacotes, dos repositórios do Git e dos backups no Gist seguem o idioma do app (24/12/2026, e não 12/24/2026).
-
-- **Leitor de tela**: os itens do menu lateral são anunciados pelo nome da página.
-
-- **Reinstalar** volta a instalar o pacote que já está presente (WinGet, Chocolatey e Microsoft Store); antes informava sucesso sem fazer nada.
-
-- **API COM do WinGet travada**: a consulta passa para o WinGet CLI em 30 segundos, em vez de terminar por tempo esgotado.
-
-- **Atualizações**: o app reaproveita os detalhes de cada versão do WinGet e as datas de lançamento, abrindo bem menos processos `winget`.
-
-- **Descobrir**: a busca consulta todos os gerenciadores ao mesmo tempo; um gerenciador lento não atrasa mais os outros.
-
-- **Detalhes do WinGet**: passam a funcionar com o Windows em qualquer idioma do WinGet (antes, só inglês e português).
-
-- **WinGet CLI**: a listagem não perde mais o pacote cujos textos ocupam toda a largura das colunas.
-
-## [2.0.0] — Em preparação
-
-Reconstrução modular do **WinProvision Store** para Windows (x64 e ARM64), licenciada sob MIT.
-
-### Adicionado
-
-- **Interface gráfica em Avalonia 12**: telas para descoberta, atualizações, pacotes instalados, coleções (`.ubundle` e JSON do `winget`), gerenciadores, histórico/logs, provisionamento, Office, rede LAN, conta GitHub, extensões e configurações, com temas claro/escuro e localização `pt-BR` e `en`.
-- **Arquitetura modular compatível com NativeAOT**: bibliotecas isoladas por camada (`Contracts`, `Core`, `Engine.Base`, `Orchestration`, `Composition`, `Providers`, `Platform`, `Extensions`, `Cli`, `Gui`), serialização JSON via source generators (`JsonSerializerContext`), streaming de processos e testes de fronteira em `WinProvision.Architecture.Tests`.
-- **Provedores de pacotes e fonte local**: suporte a **WinGet**, **Microsoft Store**, **Chocolatey**, **PowerShell 5.1** e **PowerShell 7**, além da reconciliação local de aplicativos Windows (ARP/MSIX).
-- **Provisionamento unificado em 7 etapas**: geração de perfil declarativo e `autounattend.xml` com suporte a WinPE, limpeza de pacotes Appx, ajustes de sistema (`Machine`/`User`), `SetupComplete` e `FirstLogon`.
-- **Microsoft Office via ODT**: instalação configurável com Office Deployment Tool oficial, detecção de produtos instalados e remoção completa.
-- **Distribuição LAN P2P (LocalSend v2)**: descoberta multicast e transferência local de pacotes/instaladores (desativada por padrão e restrita à rede local).
-- **Conta GitHub e sincronização opcional**: autenticação por GitHub OAuth Device Flow com tokens protegidos por Windows DPAPI, backup em Gist secreto (`Platform.CloudBackup`) e sincronização opcional em repositório privado `winprovision-data` (`Platform.CloudSync`).
-- **Extensões**: **Drivers**, **Windows Update**, **Repositórios Git** (`Extensions.GitRepositories`) e **Agent Skills** (`Extensions.AgentSkills`).
-- **Plataforma e segurança**: elevação centralizada exclusivamente via `WinProvision Elevator` (`IElevationService`), verificação obrigatória de SHA-256 para ferramentas em `Tools/` (`ToolPins.cs` + `tool.json`), self-update via MSI com conferência de SHA-256, redação automática de segredos em logs (`LogSanitizer`), agendador de tarefas, notificações nativas e modo de eficiência em segundo plano.
-- **Instalador WiX MSI e CLI no `PATH`**: empacotamento WiX Toolset 5 (`installer/build-msi.ps1`) com a CLI `winprovision` registrada no `PATH`.
+- **Provisionamento após formatação:** o `autounattend.xml` e a ISO embutem o perfil em vez de apontar para pastas da máquina de origem; exportar o XML não afeta a preparação do pendrive; e há aviso quando falta o instalador do WinProvision na mídia.
+- **Execução de provisionamento:** suporte a cancelamento de perfil em andamento; programas já instalados são pulados sem reinstalação; e falhas temporárias de rede não ficam em cache até reiniciar o aplicativo.
+- **Instalação do Windows e persistência:** idioma, contas, disco e demais opções ficam salvos e cifrados para o usuário; o nome do computador definido em Instalação vale também para o perfil; ao preparar o pendrive, o app solicita o instalador ausente; e, sem internet no primeiro logon, os programas são instalados quando a rede conectar.
+- **Perfis e interface de provisionamento:** botão de exclusão envia arquivos para a Lixeira; "Ver histórico" abre diretamente a aba Provisionamento com as execuções recentes; suporte a pacotes do Chocolatey; falha no Office é exibida como aviso em vez de sucesso; o nome do computador não vaza entre perfis; o `configuration.xml` do Office acompanha exportação/importação; e dados inválidos são sinalizados antes de preparar o pendrive.
+- **Uso de memória:** a memória ociosa após navegar ou rolar listas é liberada entre 10 e 20 segundos após a última interação; listas de pacotes não materializam células para colunas ocultas.
+- **Colunas das listas:** "Host do instalador", "Tamanho do download" e "Data de lançamento" aparecem ao serem habilitadas, persistem entre sessões e são preenchidas sob demanda durante a rolagem.
+- **Chocolatey:** o preparo do gerenciador faz apenas uma requisição ao repositório (evitando bloqueio HTTP 429) e informa claramente quando ocorre limitação de taxa.
+- **`winprovision show` na Microsoft Store:** com `--source msstore`, resolve o aplicativo pelo ID do produto.
+- **Seleção e contador nas listas:** "Selecionar tudo" limpa a marcação quando os itens deixam a lista, itens carregados depois não entram pré-selecionados e o contador atualiza imediatamente.
+- **Escopo de reinstalação e desinstalação:** reinstalar um aplicativo de usuário mantém seu escopo sem pedir administrador; o escopo padrão de instalação não força elevação ao desinstalar aplicativos do usuário; e recusar o UAC não reabre o prompt em seguida.
+- **Fila e paralelismo:** selecionar vários pacotes para instalar, atualizar, desinstalar ou baixar envia todos para a fila de uma vez respeitando o limite paralelo, com cancelamento e reordenação antes do início.
+- **Cancelamentos:** cancelar uma operação não dispara alerta de falha; se o programa já havia sido removido para reinstalação, o aplicativo informa que ele não está mais instalado.
+- **Desempenho de busca e atualizações:** a busca no WinGet consulta o CLI com fallback para COM (retornando em cerca de 1 segundo mesmo com muitos resultados); a busca em Descobrir consulta todos os gerenciadores em paralelo; detalhes e datas de lançamento são reaproveitados entre verificações de atualização.
+- **API COM do WinGet travada:** consultas que não respondem fazem fallback para o WinGet CLI em 30 segundos.
+- **Detalhes e listagem do WinGet:** detalhes funcionam independentemente do idioma do Windows/WinGet, e a listagem do CLI preserva pacotes cujos textos ocupam toda a largura das colunas.
+- **Atualização automática da página Instalados:** recarrega automaticamente após instalar, atualizar ou remover pacotes em outras páginas.
+- **Reinstalar pacotes existentes:** volta a reinstalar corretamente pacotes já presentes no WinGet, Chocolatey e Microsoft Store.
+- **Ícones de pacotes:** compartilhamento seguro evita erro de escrita concorrente e exibe ícones corretamente também ao abrir detalhes por link.
+- **Datas localizadas:** listas de pacotes, repositórios Git e backups no Gist seguem o idioma configurado no aplicativo.
+- **Acessibilidade:** itens do menu lateral são anunciados pelo nome da página para leitores de tela.

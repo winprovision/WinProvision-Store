@@ -9,10 +9,10 @@
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\WinProvision.Cli\WinProvision.Cli.csproj" />
-    <ProjectReference Include="..\..\src\WinProvision.Contracts\WinProvision.Contracts.csproj" />
-    <ProjectReference Include="..\..\src\WinProvision.Core\WinProvision.Core.csproj" />
-    <ProjectReference Include="..\..\src\WinProvision.Orchestration\WinProvision.Orchestration.csproj" />
+    <ProjectReference Include="..\..\src\Apps\WinProvision.Cli\WinProvision.Cli.csproj" />
+    <ProjectReference Include="..\..\src\Foundation\WinProvision.Contracts\WinProvision.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Foundation\WinProvision.Core\WinProvision.Core.csproj" />
+    <ProjectReference Include="..\..\src\Foundation\WinProvision.Orchestration\WinProvision.Orchestration.csproj" />
     <ProjectReference Include="..\..\src\Providers\WinProvisionCatalog\WinProvisionCatalog.Catalog\WinProvisionCatalog.Catalog.csproj" />
   </ItemGroup>
 </Project>

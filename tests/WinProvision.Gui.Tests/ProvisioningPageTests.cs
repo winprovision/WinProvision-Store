@@ -268,7 +268,7 @@ public sealed class ProvisioningPageTests : IDisposable
     public void ProvisioningInterfaceNeverMentionsGSudo()
     {
         var folder = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
-            "src", "WinProvision.Gui", "Features", "Provisioning"));
+            "src", "Apps", "WinProvision.Gui", "Features", "Provisioning"));
         var files = Directory.GetFiles(folder);
 
         Assert.NotEmpty(files);

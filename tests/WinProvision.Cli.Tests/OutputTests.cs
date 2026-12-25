@@ -86,7 +86,7 @@ public sealed class OutputTests
     }
 
     [Fact]
-    public void RendererWritesPackageTableWithHeader()
+    public void RendererWritesPackageListWithSummary()
     {
         var output = new StringWriter();
         var error = new StringWriter();
@@ -100,9 +100,24 @@ public sealed class OutputTests
 
         CliConsoleRenderer.Write(output, error, envelope);
 
-        var text = output.ToString();
-        Assert.StartsWith("Provedor", text);
-        Assert.Contains("Git.Git", text);
+        var text = output.ToString().ReplaceLineEndings("\n");
+        Assert.Equal("Git.Git  Git  2.45.0 → 2.46.0  winget\nResumo: 1 pacote · Exit code: 0\n", text);
         Assert.Equal(string.Empty, error.ToString());
+    }
+
+    [Fact]
+    public void RendererAlignsOtherItemsAndSkipsEmptyColumns()
+    {
+        var output = new StringWriter();
+        var envelope = new CliEnvelope("doctor", ExitCodes.Success, "success", null,
+            [
+                new CliItem("check", null, "admin", null, null, null, "ok", "sim"),
+                new CliItem("check", null, "catalog-v3", null, null, null, "ready", "válido"),
+            ],
+            []);
+
+        CliConsoleRenderer.Write(output, new StringWriter(), envelope);
+
+        Assert.Equal("admin       ok     sim\ncatalog-v3  ready  válido\n", output.ToString().ReplaceLineEndings("\n"));
     }
 }

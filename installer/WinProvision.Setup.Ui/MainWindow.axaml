@@ -1,0 +1,353 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:WinProvision.Setup.Ui"
+        x:Class="WinProvision.Setup.Ui.MainWindow"
+        x:DataType="ui:SetupViewModel"
+        Title="{Binding Text.WindowTitle}"
+        Icon="avares://WinProvision.Setup.Ui/Assets/winprovision.ico"
+        Width="660"
+        Height="430"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="BorderOnly"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="-1"
+        TransparencyLevelHint="Mica,AcrylicBlur,None"
+        Background="{DynamicResource WindowSurfaceBrush}">
+
+    <Grid RowDefinitions="40,*,Auto">
+        <!-- Barra de título própria (sem sobrepor o título nativo do Windows) -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="16,0,0,0"
+              Background="Transparent" PointerPressed="OnTitleBarPointerPressed">
+            <Image Grid.Column="0"
+                   Source="avares://WinProvision.Setup.Ui/Assets/winprovision.ico"
+                   Width="16" Height="16"
+                   VerticalAlignment="Center"
+                   Margin="0,0,8,0" />
+            <TextBlock Grid.Column="1"
+                       Text="{Binding Text.WindowTitle}"
+                       FontSize="12"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       VerticalAlignment="Center" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Stretch">
+                <Button Width="44" Height="36"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        CornerRadius="0"
+                        VerticalAlignment="Top"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        Click="OnMinimizeClick"
+                        ToolTip.Tip="{Binding Text.Minimize}">
+                    <Rectangle Width="10" Height="1"
+                               Fill="{DynamicResource TextPrimaryBrush}" />
+                </Button>
+                <Button Width="46" Height="36"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        CornerRadius="0"
+                        VerticalAlignment="Top"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        Command="{Binding CloseCommand}"
+                        ToolTip.Tip="{Binding Text.Close}">
+                    <Path Data="M 0,0 L 10,10 M 10,0 L 0,10"
+                          Stroke="{DynamicResource TextPrimaryBrush}"
+                          StrokeThickness="1.2"
+                          Width="10" Height="10" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Conteúdo principal -->
+        <Panel Grid.Row="1" Margin="32,12,32,20">
+
+            <!-- ETAPA 1: Boas-vindas e opções essenciais -->
+            <StackPanel IsVisible="{Binding IsWelcome}" Spacing="20" VerticalAlignment="Center">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <Border Grid.Column="0"
+                            Width="60" Height="60"
+                            CornerRadius="14"
+                            ClipToBounds="True"
+                            VerticalAlignment="Center">
+                        <Image Source="avares://WinProvision.Setup.Ui/Assets/package-logo.png"
+                               Stretch="UniformToFill" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="WinProvision Store"
+                                       FontSize="24"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <Border Background="{DynamicResource BadgeBackgroundBrush}"
+                                    CornerRadius="10"
+                                    Padding="8,2"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="{Binding VersionText}"
+                                           FontSize="11"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource BadgeForegroundBrush}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Text.Tagline}"
+                                   FontSize="13"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Pasta de instalação -->
+                <Border Classes="setup-card" Padding="14,12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Text.InstallFolderLabel}"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="{Binding InstallFolder}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <Button Grid.Column="1"
+                                Content="{Binding Text.Browse}"
+                                Command="{Binding BrowseFolderCommand}"
+                                VerticalAlignment="Center"
+                                CornerRadius="6"
+                                Padding="14,6" />
+                    </Grid>
+                </Border>
+
+                <!-- Apenas as duas opções pedidas, ambas marcadas por padrão -->
+                <Border Classes="setup-card">
+                    <StackPanel>
+                        <CheckBox IsChecked="{Binding AddToPath}"
+                                  Margin="14,12,14,10"
+                                  HorizontalAlignment="Stretch">
+                            <StackPanel Spacing="1">
+                                <TextBlock Text="{Binding Text.AddToPathTitle}"
+                                           FontSize="13"
+                                           FontWeight="Medium"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="{Binding Text.AddToPathDescription}"
+                                           FontSize="11.5"
+                                           Foreground="{DynamicResource TextTertiaryBrush}" />
+                            </StackPanel>
+                        </CheckBox>
+                        <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="14,0" />
+                        <CheckBox IsChecked="{Binding CreateDesktopShortcut}"
+                                  Margin="14,10,14,12"
+                                  HorizontalAlignment="Stretch">
+                            <StackPanel Spacing="1">
+                                <TextBlock Text="{Binding Text.DesktopShortcutTitle}"
+                                           FontSize="13"
+                                           FontWeight="Medium"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="{Binding Text.DesktopShortcutDescription}"
+                                           FontSize="11.5"
+                                           Foreground="{DynamicResource TextTertiaryBrush}" />
+                            </StackPanel>
+                        </CheckBox>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- MODO MANUTENÇÃO (quando já está instalado) -->
+            <StackPanel IsVisible="{Binding IsMaintenance}" Spacing="20" VerticalAlignment="Center">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <Border Grid.Column="0"
+                            Width="60" Height="60"
+                            CornerRadius="14"
+                            ClipToBounds="True"
+                            VerticalAlignment="Center">
+                        <Image Source="avares://WinProvision.Setup.Ui/Assets/package-logo.png"
+                               Stretch="UniformToFill" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                        <TextBlock Text="{Binding Text.AlreadyInstalledTitle}"
+                                   FontSize="22"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding Text.AlreadyInstalledSubtitle}"
+                                   FontSize="13"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Spacing="10">
+                    <Button Classes="setup-action-card" Command="{Binding RepairCommand}">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{Binding Text.Repair}"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="{Binding Text.RepairDescription}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="setup-action-card" Command="{Binding UninstallCommand}">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{Binding Text.Uninstall}"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ErrorFgBrush}" />
+                            <TextBlock Text="{Binding Text.UninstallDescription}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- ETAPA 2: Progresso (sem logs técnicos na tela) -->
+            <StackPanel IsVisible="{Binding IsApplying}" Spacing="22" VerticalAlignment="Center" Margin="20,0">
+                <Border Width="64" Height="64"
+                        CornerRadius="16"
+                        ClipToBounds="True"
+                        HorizontalAlignment="Center">
+                    <Image Source="avares://WinProvision.Setup.Ui/Assets/package-logo.png"
+                           Stretch="UniformToFill" />
+                </Border>
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <TextBlock Text="{Binding ProgressTitle}"
+                               FontSize="21"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Center"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="{Binding ProgressSubtitle}"
+                               FontSize="13"
+                               HorizontalAlignment="Center"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+                <StackPanel Spacing="8" MaxWidth="460" HorizontalAlignment="Stretch">
+                    <ProgressBar Minimum="0"
+                                 Maximum="100"
+                                 Value="{Binding ProgressPercent}"
+                                 Height="8"
+                                 CornerRadius="4"
+                                 Foreground="{DynamicResource AccentBrush}" />
+                    <TextBlock Text="{Binding ProgressPercent, StringFormat='{}{0}%'}"
+                               FontSize="12"
+                               HorizontalAlignment="Right"
+                               Foreground="{DynamicResource TextTertiaryBrush}" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- ETAPA 3: Concluído (sem abrir app nem redirecionamentos) -->
+            <StackPanel IsVisible="{Binding IsComplete}" Spacing="18" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Border Width="68" Height="68"
+                        CornerRadius="34"
+                        Background="{DynamicResource SuccessBgBrush}"
+                        HorizontalAlignment="Center">
+                    <Path Data="M 18 35 L 29 46 L 50 23"
+                          Stroke="{DynamicResource SuccessFgBrush}"
+                          StrokeThickness="4.5"
+                          StrokeLineCap="Round"
+                          StrokeJoin="Round" />
+                </Border>
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <TextBlock Text="{Binding CompleteTitle}"
+                               FontSize="22"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Center"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="{Binding CompleteSubtitle}"
+                               FontSize="13"
+                               HorizontalAlignment="Center"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center"
+                               MaxWidth="440"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- ETAPA DE ERRO (mensagem amigável, sem stack trace) -->
+            <StackPanel IsVisible="{Binding IsError}" Spacing="18" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Border Width="68" Height="68"
+                        CornerRadius="34"
+                        Background="{DynamicResource ErrorBgBrush}"
+                        HorizontalAlignment="Center">
+                    <TextBlock Text="!"
+                               FontSize="34"
+                               FontWeight="Bold"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource ErrorFgBrush}" />
+                </Border>
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <TextBlock Text="{Binding Text.ErrorTitle}"
+                               FontSize="22"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Center"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="{Binding ErrorMessage}"
+                               FontSize="13"
+                               HorizontalAlignment="Center"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center"
+                               MaxWidth="440"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+            </StackPanel>
+        </Panel>
+
+        <!-- Rodapé fixo e limpo -->
+        <Border Grid.Row="2"
+                Background="{DynamicResource FooterSurfaceBrush}"
+                BorderBrush="{DynamicResource DividerBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="24,14">
+            <Grid>
+                <!-- Rodapé: Boas-vindas -->
+                <StackPanel IsVisible="{Binding IsWelcome}"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            Spacing="10">
+                    <Button Classes="footer-btn"
+                            Content="{Binding Text.Cancel}"
+                            Command="{Binding CancelCommand}" />
+                    <Button Classes="footer-btn accent"
+                            Content="{Binding PrimaryActionLabel}"
+                            Command="{Binding InstallCommand}" />
+                </StackPanel>
+
+                <!-- Rodapé: Manutenção -->
+                <StackPanel IsVisible="{Binding IsMaintenance}"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right">
+                    <Button Classes="footer-btn"
+                            Content="{Binding Text.Cancel}"
+                            Command="{Binding CancelCommand}" />
+                </StackPanel>
+
+                <!-- Rodapé: Progresso -->
+                <StackPanel IsVisible="{Binding IsApplying}"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right">
+                    <Button Classes="footer-btn"
+                            Content="{Binding Text.Cancel}"
+                            IsEnabled="{Binding CanCancel}"
+                            Command="{Binding CancelCommand}" />
+                </StackPanel>
+
+                <!-- Rodapé: Concluído -->
+                <StackPanel IsVisible="{Binding IsComplete}"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right">
+                    <Button Classes="footer-btn accent"
+                            Content="{Binding Text.Close}"
+                            Command="{Binding CloseCommand}" />
+                </StackPanel>
+
+                <!-- Rodapé: Erro -->
+                <StackPanel IsVisible="{Binding IsError}"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right">
+                    <Button Classes="footer-btn accent"
+                            Content="{Binding Text.Close}"
+                            Command="{Binding CloseCommand}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

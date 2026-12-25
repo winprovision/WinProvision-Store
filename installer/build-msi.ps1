@@ -23,7 +23,7 @@ $env:PATH += ";${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
 if (Test-Path $artifacts) { Get-ChildItem $artifacts -Exclude 'wsb-results' | Remove-Item -Recurse -Force }
 
 # O publish da GUI também publica a CLI na mesma pasta (alvo WinProvisionPublishCliBesideGui).
-dotnet publish (Join-Path $root 'src\WinProvision.Gui\WinProvision.Gui.csproj') -c Release -r win-x64 -p:Platform=x64 --self-contained -p:Version=$Version -o $publish
+dotnet publish (Join-Path $root 'src\Apps\WinProvision.Gui\WinProvision.Gui.csproj') -c Release -r win-x64 -p:Platform=x64 --self-contained -p:Version=$Version -o $publish
 if ($LASTEXITCODE) { throw 'Falha ao publicar o aplicativo.' }
 foreach ($exe in 'WinProvision.Gui.exe', 'winprovision.exe') {
     if (-not (Test-Path (Join-Path $publish $exe))) { throw "O publish não gerou $exe." }
@@ -52,13 +52,13 @@ Set-Content "$($msi.FullName).sha256" "$hash  $($msi.Name)" -Encoding ascii
 # O Windows Sandbox exige caminho absoluto: gera uma cópia do .wsb apontando para a pasta deste MSI.
 $wsb = Join-Path $artifacts 'WinProvision.wsb'
 $folder = [System.Security.SecurityElement]::Escape($msi.DirectoryName)
-(Get-Content (Join-Path $PSScriptRoot 'WinProvision.wsb') -Raw).Replace('C:\WinProvisionMsi', $folder) |
+(Get-Content (Join-Path $PSScriptRoot 'sandbox\WinProvision.wsb') -Raw).Replace('C:\WinProvisionMsi', $folder) |
     Set-Content $wsb -Encoding utf8
 
 # Mesmo processo para o smoke test automático. A pasta de resultados precisa existir antes de abrir o Sandbox.
 New-Item -ItemType Directory -Force (Join-Path $artifacts 'wsb-results') | Out-Null
 foreach ($name in 'WinProvision.SmokeTest.wsb', 'WinProvision.CliTest.wsb') {
-    (Get-Content (Join-Path $PSScriptRoot $name) -Raw).
+    (Get-Content (Join-Path $PSScriptRoot "sandbox\$name") -Raw).
         Replace('C:\CaminhoDoRepo\installer', [System.Security.SecurityElement]::Escape($PSScriptRoot)) |
         Set-Content (Join-Path $artifacts $name) -Encoding utf8
 }

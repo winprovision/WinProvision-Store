@@ -4,7 +4,7 @@ labels: []
 body:
   - type: markdown
     attributes:
-      value: Para vulnerabilidades de segurança, siga [SECURITY.md](https://github.com/winprovision/WinProvision-Store/blob/main/SECURITY.md). Não publique tokens, dados pessoais ou arquivos maliciosos.
+      value: Para vulnerabilidades de segurança, siga [SECURITY.md](https://github.com/winprovision/WinProvision-Store/blob/main/.github/SECURITY.md). Não publique tokens, dados pessoais ou arquivos maliciosos.
   - type: dropdown
     id: component
     attributes:

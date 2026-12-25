@@ -9,7 +9,7 @@
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\WinProvision.Contracts\WinProvision.Contracts.csproj" />
-    <ProjectReference Include="..\..\src\WinProvision.Core\WinProvision.Core.csproj" />
+    <ProjectReference Include="..\..\src\Foundation\WinProvision.Contracts\WinProvision.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Foundation\WinProvision.Core\WinProvision.Core.csproj" />
   </ItemGroup>
 </Project>

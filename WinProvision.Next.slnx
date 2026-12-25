@@ -1,12 +1,12 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/WinProvision.Contracts/WinProvision.Contracts.csproj" />
-    <Project Path="src/WinProvision.Core/WinProvision.Core.csproj" />
-    <Project Path="src/WinProvision.Engine.Base/WinProvision.Engine.Base.csproj" />
-    <Project Path="src/WinProvision.Orchestration/WinProvision.Orchestration.csproj" />
-    <Project Path="src/WinProvision.Cli/WinProvision.Cli.csproj" />
-    <Project Path="src/WinProvision.Composition/WinProvision.Composition.csproj" />
-    <Project Path="src/WinProvision.Gui/WinProvision.Gui.csproj" />
+    <Project Path="src/Foundation/WinProvision.Contracts/WinProvision.Contracts.csproj" />
+    <Project Path="src/Foundation/WinProvision.Core/WinProvision.Core.csproj" />
+    <Project Path="src/Foundation/WinProvision.Engine.Base/WinProvision.Engine.Base.csproj" />
+    <Project Path="src/Foundation/WinProvision.Orchestration/WinProvision.Orchestration.csproj" />
+    <Project Path="src/Apps/WinProvision.Cli/WinProvision.Cli.csproj" />
+    <Project Path="src/Apps/WinProvision.Composition/WinProvision.Composition.csproj" />
+    <Project Path="src/Apps/WinProvision.Gui/WinProvision.Gui.csproj" />
   </Folder>
   <Folder Name="/src/Extensions/">
     <Project Path="src/Extensions/Extensions.AgentSkills/Extensions.AgentSkills.csproj" />
@@ -105,6 +105,7 @@
     <Project Path="tests/WinProvision.Core.Tests/WinProvision.Core.Tests.csproj" />
     <Project Path="tests/WinProvision.Engine.Tests/WinProvision.Engine.Tests.csproj" />
     <Project Path="tests/WinProvision.Providers.Tests/WinProvision.Providers.Tests.csproj" />
+    <Project Path="tests/WinProvision.Setup.Tests/WinProvision.Setup.Tests.csproj" />
     <Project Path="tests/WinProvision.Cli.Tests/WinProvision.Cli.Tests.csproj" />
     <Project Path="tests/WinProvision.Platform.Tests/WinProvision.Platform.Tests.csproj" />
     <Project Path="tests/WinProvision.Gui.Tests/WinProvision.Gui.Tests.csproj" />

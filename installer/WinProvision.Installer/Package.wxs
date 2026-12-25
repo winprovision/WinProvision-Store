@@ -1,13 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
   <!-- O UpgradeCode identifica o produto entre versões: nunca mude. -->
   <Package Name="WinProvision Store" Manufacturer="WinProvision" Version="$(ProductVersion)"
            UpgradeCode="8E1B7C52-3A4F-4D9E-9B61-2F7A5C0D4E13" Scope="perMachine" Language="1046" Codepage="1252">
-    <MajorUpgrade DowngradeErrorMessage="!(loc.DowngradeError)" />
+    <MajorUpgrade DowngradeErrorMessage="!(loc.DowngradeError)" Schedule="afterInstallInitialize"
+                  MigrateFeatures="yes" AllowSameVersionUpgrades="yes" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <Icon Id="AppIcon.ico" SourceFile="..\assets\winprovision.ico" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://winprovisionstore.com.br" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/winprovision/WinProvision-Store/issues" />
+    <Property Id="ARPURLUPDATEINFO" Value="https://github.com/winprovision/WinProvision-Store/releases" />
+    <Property Id="ARPCOMMENTS" Value="!(loc.ArpComments)" />
+
+    <!-- Encerra WinProvision.Gui.exe (inclusive minimizado na bandeja) sem exigir reinício em atualizações ou desinstalação. -->
+    <util:CloseApplication Id="CloseWinProvisionGui"
+                           Target="WinProvision.Gui.exe"
+                           CloseMessage="yes"
+                           EndSessionMessage="yes"
+                           ElevatedEndSessionMessage="yes"
+                           RebootPrompt="no" />
 
     <!-- FeatureTree: é o conjunto padrão que oferece o atalho opcional e a troca de pasta. -->
     <ui:WixUI Id="WixUI_FeatureTree" />
@@ -15,8 +30,38 @@
     <WixVariable Id="WixUIDialogBmp" Value="..\assets\dialog.bmp" />
     <WixVariable Id="WixUIBannerBmp" Value="..\assets\banner.bmp" />
 
+    <!-- Preserva pasta personalizada e opção de PATH em atualizações/reparos, respeitando valores explícitos da linha de comando. -->
+    <Property Id="SAVED_INSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="FindSavedInstallFolder" Root="HKLM" Key="Software\WinProvision\Installer"
+                      Name="InstallFolder" Type="raw" />
+    </Property>
+    <Property Id="SAVED_ADDTOPATH" Secure="yes">
+      <RegistrySearch Id="FindSavedAddToPath" Root="HKLM" Key="Software\WinProvision\Installer"
+                      Name="AddToPath" Type="raw" />
+    </Property>
+    <Property Id="CMDLINE_INSTALLFOLDER" Secure="yes" />
+    <Property Id="ADDTOPATH" Secure="yes" />
+
+    <SetProperty Id="CMDLINE_INSTALLFOLDER" Value="[INSTALLFOLDER]" Action="CaptureCmdlineInstallFolder"
+                 Before="AppSearch" Condition="INSTALLFOLDER" Sequence="both" />
+    <SetDirectory Id="INSTALLFOLDER" Value="[SAVED_INSTALLFOLDER]" Action="RestoreSavedInstallFolder"
+                  Condition="SAVED_INSTALLFOLDER AND NOT CMDLINE_INSTALLFOLDER" Sequence="both" />
+    <SetProperty Id="ADDTOPATH" Value="[SAVED_ADDTOPATH]" Action="RestoreSavedAddToPath"
+                 After="AppSearch" Condition="NOT ADDTOPATH AND SAVED_ADDTOPATH" Sequence="both" />
+    <SetProperty Id="ADDTOPATH" Value="1" Action="DefaultAddToPath"
+                 After="RestoreSavedAddToPath" Condition="NOT ADDTOPATH" Sequence="both" />
+
+    <!-- Metadados persistidos na máquina para manter preferências entre atualizações e reparos. -->
+    <Component Id="InstallMetadataComponent" Directory="INSTALLFOLDER" Guid="7A2E9C41-3B8D-4F12-9E65-1C4A8D2F0B39">
+      <RegistryValue Root="HKLM" Key="Software\WinProvision\Installer" Name="InstallFolder"
+                     Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+      <RegistryValue Root="HKLM" Key="Software\WinProvision\Installer" Name="AddToPath"
+                     Type="string" Value="[ADDTOPATH]" />
+    </Component>
+
     <!-- winprovision.exe fica em INSTALLFOLDER, ao lado da GUI. Sai do PATH na desinstalação. -->
-    <Component Id="CliPathComponent" Directory="INSTALLFOLDER" Guid="C2A5D9E4-1F3B-4A77-8C60-5E9B2D4F6A18">
+    <Component Id="CliPathComponent" Directory="INSTALLFOLDER" Guid="C2A5D9E4-1F3B-4A77-8C60-5E9B2D4F6A18"
+               Condition="ADDTOPATH = &quot;1&quot;">
       <RegistryValue Root="HKLM" Key="Software\WinProvision\Installer" Name="CliPath"
                      Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
       <Environment Id="AddCliToPath" Name="PATH" Value="[INSTALLFOLDER]" Permanent="no" Part="last"
@@ -26,6 +71,7 @@
     <Feature Id="Main" Title="WinProvision Store" Description="!(loc.MainDescription)" AllowAbsent="no"
              ConfigurableDirectory="INSTALLFOLDER">
       <ComponentGroupRef Id="AppShortcuts" />
+      <ComponentRef Id="InstallMetadataComponent" />
       <ComponentRef Id="CliPathComponent" />
       <Files Include="$(PublishDir)\**" Directory="INSTALLFOLDER">
         <Exclude Files="$(PublishDir)\WinProvision.Gui.exe" />
