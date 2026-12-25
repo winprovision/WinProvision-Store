@@ -68,4 +68,4 @@ Em implantações automatizadas do Windows, a instalação offline separa itens 
 - [Installer Packages](installer-packages.md)
 - [Motores e Tools](motores-e-tools.md)
 - [Referência da CLI](../../uso/cli/referencia-cli.md)
-- [Provisionamento e `autounattend.xml`](../../provisionamento-e-unattend.md)
+- [Provisionamento e `autounattend.xml`](../provisionamento/unattend-e-midia.md)

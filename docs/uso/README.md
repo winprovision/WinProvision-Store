@@ -13,6 +13,13 @@ Documentação voltada a quem usa o **WinProvision Store** pela interface gráfi
 | [pacotes/gerenciadores-e-fontes.md](pacotes/gerenciadores-e-fontes.md) | Gerenciar motores, integridade, fontes e instaladores próprios. |
 | [pacotes/pacotes-offline.md](pacotes/pacotes-offline.md) | Exportar e instalar programas sem internet usando arquivos `.zip`. |
 
+## Provisionamento
+
+| Guia | Descrição |
+| --- | --- |
+| [provisionamento/perfis-de-provisionamento.md](provisionamento/perfis-de-provisionamento.md) | Assistente em 7 etapas, aplicar e simular perfis e receitas por fase. |
+| [provisionamento/instalacao-automatizada-windows.md](provisionamento/instalacao-automatizada-windows.md) | Gerar `autounattend.xml`, presets, pasta *zero-touch* e ISO. |
+
 ## Linha de comando
 
 | Guia | Descrição |

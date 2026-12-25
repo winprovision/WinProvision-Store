@@ -176,7 +176,7 @@ Mudou comportamento, comando, opção, estrutura ou dependência? A documentaç�
 | Motores e `Tools/` | [docs/desenvolvimento/pacotes/motores-e-tools.md](docs/desenvolvimento/pacotes/motores-e-tools.md) |
 | CLI | [docs/uso/cli/referencia-cli.md](docs/uso/cli/referencia-cli.md) e o texto de ajuda em `CliHelp.cs` |
 | Interface | [docs/interface-grafica.md](docs/interface-grafica.md) |
-| Provisionamento e unattend | [docs/provisionamento-e-unattend.md](docs/provisionamento-e-unattend.md) |
+| Provisionamento e unattend | [docs/uso/provisionamento/perfis-de-provisionamento.md](docs/uso/provisionamento/perfis-de-provisionamento.md), [docs/uso/provisionamento/instalacao-automatizada-windows.md](docs/uso/provisionamento/instalacao-automatizada-windows.md), [docs/desenvolvimento/provisionamento/perfis-e-fases.md](docs/desenvolvimento/provisionamento/perfis-e-fases.md) e [docs/desenvolvimento/provisionamento/unattend-e-midia.md](docs/desenvolvimento/provisionamento/unattend-e-midia.md) |
 | Office | [docs/office.md](docs/office.md) |
 | Plataforma e extensões | [docs/plataforma-e-extensoes.md](docs/plataforma-e-extensoes.md) |
 | Installer Packages e offline | [docs/uso/pacotes/gerenciadores-e-fontes.md](docs/uso/pacotes/gerenciadores-e-fontes.md), [docs/uso/pacotes/pacotes-offline.md](docs/uso/pacotes/pacotes-offline.md), [docs/desenvolvimento/pacotes/installer-packages.md](docs/desenvolvimento/pacotes/installer-packages.md) e [docs/desenvolvimento/pacotes/pacotes-offline.md](docs/desenvolvimento/pacotes/pacotes-offline.md) |

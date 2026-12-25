@@ -38,4 +38,4 @@ Para simular o ciclo completo em uma VM descartável (como Administrador), execu
 pwsh -File scripts/dev/Test-ProvisioningPhases.ps1 -Live
 ```
 
-Para detalhes do **perfil declarativo v2** (tema, papel de parede, pacotes, Office e geração de `autounattend.xml`), consulte [docs/provisionamento-e-unattend.md](../docs/provisionamento-e-unattend.md).
+Para detalhes do **perfil declarativo v2** (tema, papel de parede, pacotes, Office e geração de `autounattend.xml`), consulte [docs/uso/provisionamento/perfis-de-provisionamento.md](../docs/uso/provisionamento/perfis-de-provisionamento.md).

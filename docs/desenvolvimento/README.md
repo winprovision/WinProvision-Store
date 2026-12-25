@@ -20,4 +20,11 @@ Para regras de contribuição e validação antes de abrir pull request, consult
 | [pacotes/installer-packages.md](pacotes/installer-packages.md) | Feeds locais/UNC/HTTPS, `FeedIndexWriter`, manifesto lateral `.json` e política em 4 níveis. |
 | [pacotes/pacotes-offline.md](pacotes/pacotes-offline.md) | Estrutura interna do `.zip` offline, validação SHA-256, dependências e fases. |
 
+## Provisionamento
+
+| Documento | Conteúdo |
+| --- | --- |
+| [provisionamento/perfis-e-fases.md](provisionamento/perfis-e-fases.md) | `Provisioning.Profile` (schema v2, validação estrita, checkpoints), `SystemTweaks` e `AppxCleanup` (receitas v1). |
+| [provisionamento/unattend-e-midia.md](provisionamento/unattend-e-midia.md) | `Provisioning.Unattend` (passes, `LabConfig`, `pe.cmd`/WinPE, anti-XXE, mídia e `UnattendIsoWriter`). |
+
 Para o índice geral da documentação (incluindo guias de uso), volte para [docs/README.md](../README.md).
