@@ -31,7 +31,16 @@ Para habilitar em todas as sessões, adicione a linha acima ao seu `$PROFILE`.
 
 ## Saída em texto
 
-Sem `--json`, `install`, `upgrade` e `uninstall` escrevem uma linha por pacote (antes da operação, completada com o resultado) e um resumo:
+Sem `--json`, a saída usa colunas alinhadas. `search`, `list` e `updates` avisam o que estão consultando, mostram um pacote por linha (id, nome, versões e provedor) e terminam com o resumo:
+
+```text
+→ Verificando atualizações em todos os provedores...
+7zip.7zip  7-Zip  24.08 → 24.09    winget
+Git.Git    Git    2.47.0 → 2.47.1  winget
+Resumo: 2 pacotes · Exit code: 0
+```
+
+`install`, `upgrade` e `uninstall` escrevem uma linha por pacote (antes da operação, completada com o resultado) e um resumo:
 
 ```text
 → Verificando atualizações em todos os provedores...

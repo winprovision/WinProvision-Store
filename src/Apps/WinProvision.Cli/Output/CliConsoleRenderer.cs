@@ -1,61 +1,66 @@
 namespace WinProvision.Cli.Output;
 
-/// <summary>Saída humana: tabela para pacotes, linhas curtas para o resto. Texto puro, sem ANSI.</summary>
+/// <summary>Saída humana: colunas alinhadas e, nas listagens de pacotes, um resumo no fim. Texto puro, sem ANSI.</summary>
 public static class CliConsoleRenderer
 {
-    private static readonly string[] PackageHeaders = ["Provedor", "Id", "Nome", "Versão", "Disponível"];
-
     public static void Write(TextWriter output, TextWriter error, CliEnvelope envelope)
     {
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(error);
         ArgumentNullException.ThrowIfNull(envelope);
 
-        var packages = envelope.Items.Where(item => item.Kind == "package").ToList();
-        if (packages.Count > 0)
-            WritePackageTable(output, packages);
-
-        foreach (var item in envelope.Items.Where(item => item.Kind != "package"))
-            output.WriteLine(Line(item));
-
+        var listing = envelope.Command is "search" or "list" or "updates";
         var succeeded = envelope.ExitCode == ExitCodes.Success;
+
+        // Agrupa por tipo: itens de formatos diferentes não dividem as mesmas larguras.
+        foreach (var group in envelope.Items.GroupBy(item => item.Kind))
+            WriteColumns(output, group.Select(item => group.Key == "package" ? PackageCells(item) : ItemCells(item)).ToList());
+
         if (envelope.Message is { Length: > 0 } message)
             (succeeded ? output : error).WriteLine(message);
 
         var label = succeeded ? "aviso" : "erro";
         foreach (var failure in envelope.Failures)
             error.WriteLine($"{label}: {failure.Provider}: {failure.Message} ({failure.ErrorCode})");
-    }
 
-    private static void WritePackageTable(TextWriter output, List<CliItem> packages)
-    {
-        var rows = packages
-            .Select(item => new[] { item.Provider ?? string.Empty, item.Id ?? string.Empty, item.Name ?? string.Empty, item.Version ?? string.Empty, item.Available ?? string.Empty })
-            .ToList();
-
-        var widths = new int[PackageHeaders.Length];
-        for (var column = 0; column < PackageHeaders.Length; column++)
+        if (listing)
         {
-            var longest = rows.Count == 0 ? 0 : rows.Max(row => row[column].Length);
-            widths[column] = Math.Max(PackageHeaders[column].Length, longest);
+            var count = envelope.Items.Count(item => item.Kind == "package");
+            output.WriteLine(CliOperationReport.Summary(
+                CliOperationReport.Count(count, "pacote", "pacotes"), envelope.ExitCode));
         }
-
-        output.WriteLine(FormatRow(PackageHeaders, widths));
-        foreach (var row in rows)
-            output.WriteLine(FormatRow(row, widths));
     }
 
-    private static string FormatRow(string[] cells, int[] widths)
+    private static string[] PackageCells(CliItem item) =>
+    [
+        item.Id ?? string.Empty,
+        item.Name ?? string.Empty,
+        CliOperationReport.Versions(new CliOperationTarget(item.Id ?? string.Empty, item.Version, item.Available)),
+        item.Provider ?? string.Empty,
+    ];
+
+    private static string[] ItemCells(CliItem item) =>
+    [
+        item.Id ?? string.Empty,
+        item.Name ?? string.Empty,
+        item.Version ?? string.Empty,
+        item.Available ?? string.Empty,
+        item.Status ?? string.Empty,
+        item.Detail ?? string.Empty,
+    ];
+
+    /// <summary>Alinha as linhas, omitindo as colunas vazias em todas elas. A última coluna não é preenchida.</summary>
+    private static void WriteColumns(TextWriter output, List<string[]> rows)
     {
-        var last = cells.Length - 1;
-        var parts = new string[cells.Length];
-        for (var column = 0; column < cells.Length; column++)
-            parts[column] = column == last ? cells[column] : cells[column].PadRight(widths[column]);
+        var columns = Enumerable.Range(0, rows[0].Length)
+            .Where(column => rows.Any(row => row[column].Length > 0))
+            .ToList();
+        var widths = columns.Select(column => rows.Max(row => row[column].Length)).ToList();
 
-        return string.Join("  ", parts).TrimEnd();
+        foreach (var row in rows)
+        {
+            var cells = columns.Select((column, index) => row[column].PadRight(widths[index]));
+            output.WriteLine(string.Join("  ", cells).TrimEnd());
+        }
     }
-
-    private static string Line(CliItem item) =>
-        string.Join("  ", new[] { item.Id, item.Name, item.Version, item.Available, item.Status, item.Detail }
-            .Where(value => !string.IsNullOrEmpty(value)));
 }

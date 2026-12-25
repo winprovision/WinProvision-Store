@@ -26,6 +26,7 @@ internal sealed class PackageCommands(CliContext context)
     {
         var query = cli.Positional(0)!;
         var limit = LimitOf(cli);
+        Announce(cli, $"Buscando '{query}'");
         var result = await context.QueryAsync<PackageSearchResult>(
             cli.Value("source"),
             orchestrator => orchestrator.SearchAsync(query, limit, null, ct),
@@ -123,6 +124,7 @@ internal sealed class PackageCommands(CliContext context)
     public async Task<int> ListAsync(CliArguments cli, CancellationToken ct)
     {
         var filter = cli.Value("query");
+        Announce(cli, "Listando pacotes instalados");
         var result = await context.QueryAsync<InstalledPackage>(
             cli.Value("source"),
             orchestrator => orchestrator.GetInstalledAsync(null, ct),
@@ -141,6 +143,7 @@ internal sealed class PackageCommands(CliContext context)
     public async Task<int> UpdatesAsync(CliArguments cli, CancellationToken ct)
     {
         var includeSuppressed = cli.Has("include-suppressed");
+        Announce(cli, "Verificando atualizações");
         var result = await context.QueryAsync<InstalledPackage>(
             cli.Value("source"),
             orchestrator => orchestrator.GetUpgradesAsync(
@@ -222,11 +225,7 @@ internal sealed class PackageCommands(CliContext context)
     {
         var json = cli.Has("json");
         var includeUnknown = cli.Has("include-unknown");
-        if (!json)
-        {
-            var where = ProviderIdFor(cli.Value("source")) is { } chosen ? $"no provedor {chosen}" : "em todos os provedores";
-            context.Stdout.WriteLine($"→ Verificando atualizações {where}...");
-        }
+        Announce(cli, "Verificando atualizações");
 
         var upgrades = await context.QueryAsync<InstalledPackage>(
             cli.Value("source"),
@@ -294,6 +293,16 @@ internal sealed class PackageCommands(CliContext context)
             $"{CliOperationReport.Count(succeeded, "atualizado", "atualizados")}, {CliOperationReport.Count(failed, "falha", "falhas")}",
             code));
         return code;
+    }
+
+    /// <summary>Diz o que será consultado antes da consulta, que pode demorar. Não escreve nada com <c>--json</c>.</summary>
+    private void Announce(CliArguments cli, string action)
+    {
+        if (cli.Has("json"))
+            return;
+
+        var where = ProviderIdFor(cli.Value("source")) is { } chosen ? $"no provedor {chosen}" : "em todos os provedores";
+        context.Stdout.WriteLine($"→ {action} {where}...");
     }
 
     private static async Task<OperationResult> ReportAsync(

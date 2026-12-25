@@ -20,7 +20,7 @@ Versão principal do **WinProvision Store** para Windows 10 (1809+) e Windows 11
 - **API local em segundo plano:** opção desligada por padrão em Configurações → Experimentais; `winprovision app status|updates|show` consulta o aplicativo aberto por canal local restrito ao mesmo usuário, sem abrir porta de rede.
 - **Detecção e remoção de sobras:** após desinstalar pela página Instalados, o aplicativo lista pastas, atalhos, serviços e tarefas remanescentes e remove apenas os itens marcados (`uninstall --leftovers list|remove` na CLI).
 - **Desinstalação ampliada:** reconhecimento de NSIS, InstallShield, Wise e Squirrel, fallback para o desinstalador registrado quando o do WinGet falha e confirmação de remoção no registro antes de reportar sucesso.
-- **Saída da CLI:** instalar, atualizar e desinstalar mostram uma linha alinhada por pacote, com o resultado, e um resumo com o código de saída.
+- **Saída da CLI:** colunas alinhadas; buscar, listar, instalar, atualizar e desinstalar mostram uma linha por pacote e um resumo com o código de saída.
 - **Códigos de saída e diagnóstico:** tratamento específico para cancelamento, versão já instalada, instalador que recusa administrador e falhas conhecidas na CLI do WinGet, na API COM e no desinstalador local.
 - **Menos pedidos do UAC:** um único pedido de elevação vale para operações sequenciais (expira após 5 minutos ocioso), e instaladores que exigem administrador segundo o manifesto do WinGet já iniciam pelo `WinProvision Elevator`.
 - **Provisionamento unificado em 7 etapas:** perfil declarativo e geração de `autounattend.xml` com suporte a WinPE, limpeza de pacotes Appx, ajustes de sistema (`Machine`/`User`), `SetupComplete` e `FirstLogon`.
