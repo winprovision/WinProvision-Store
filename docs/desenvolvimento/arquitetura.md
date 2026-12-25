@@ -1,6 +1,6 @@
 # Arquitetura
 
-O **WinProvision Store** (versão `2.0.0`, licença MIT) é construído sobre **.NET 10** e **C# 14**, com suporte a **Windows 10 (1809 / build 17763) ou superior** e **Windows 11**, nas arquiteturas **x64** e **ARM64** (`win-x64` e `win-arm64`). Todas as camadas são projetadas para compatibilidade com **NativeAOT**, tipagem forte sem reflexão dinâmica em tempo de execução e fronteiras modulares verificadas automaticamente por testes de arquitetura.
+O **WinProvision Store** (versão `2.0.0`, ainda não publicada; licença MIT) é construído sobre **.NET 10** e **C# 14**, com suporte a **Windows 10 (1809 / build 17763) ou superior** e **Windows 11**, nas arquiteturas **x64** e **ARM64** (`win-x64` e `win-arm64`). Todas as camadas são projetadas para compatibilidade com **NativeAOT**, tipagem forte sem reflexão dinâmica em tempo de execução e fronteiras modulares verificadas automaticamente por testes de arquitetura.
 
 ## Princípios de Design
 
@@ -39,7 +39,7 @@ flowchart TD
 
 ## Estrutura da Solução
 
-A solução reúne **82 projetos `.csproj`** distribuídos em camadas funcionais, além de **1 projeto de instalador WiX (`.wixproj`)** em `installer/`.
+A solução reúne **83 projetos `.csproj`** (73 em `src/` e 10 em `tests/`), além de **1 projeto `.csproj` fora da solução** (`installer/WinProvision.Setup.Ui/WinProvision.Setup.Ui.csproj`, totalizando 84 `.csproj` no repositório) e **2 projetos de instalador WiX (`.wixproj`)** em `installer/`.
 
 ### `src/Foundation/` (4 projetos)
 
@@ -100,11 +100,13 @@ Serviços de suporte desacoplados, cada um em seu próprio projeto:
 | `WinProvision.Composition` | Biblioteca | Raiz de composição (`GuiComposition`) que conecta provedores, serviços de plataforma e extensões à interface gráfica. |
 | `WinProvision.Gui` | `WinProvision.Gui.exe` | Interface desktop em **Avalonia 12** com compiled bindings e publicação NativeAOT conjunta com a CLI. |
 
-### `installer/` (1 projeto `.wixproj`)
+### `installer/` (2 projetos `.wixproj` e 1 `.csproj`)
 
 - `installer/WinProvision.Installer/WinProvision.Installer.wixproj`: gera o instalador MSI (`WinProvision.Store-2.0.0-x64.msi`) com **WiX Toolset 5.0.2** a partir dos artefatos publicados.
+- `installer/WinProvision.Bundle/WinProvision.Bundle.wixproj`: gera o bundle WiX Burn (`WinProvision.Store-2.0.0-x64-Setup.exe`) com interface própria em Avalonia.
+- `installer/WinProvision.Setup.Ui/WinProvision.Setup.Ui.csproj`: interface gráfica Avalonia 12 do instalador `Setup.exe` (fora da solução principal).
 
-### `tests/` (9 projetos)
+### `tests/` (10 projetos)
 
 - `WinProvision.Architecture.Tests` — verificação automática das fronteiras modulares e de elevação.
 - `WinProvision.Core.Tests` — processos, locks, registro, elevação, downloads e utilitários base.
@@ -142,8 +144,8 @@ As fronteiras entre camadas são validadas continuamente pelo comando `dotnet te
 
 ## Documentação Relacionada
 
-- [Motores e Tools](motores-e-tools.md)
+- [Motores e Tools](../motores-e-tools.md)
 - [Desempenho e Recursos](desempenho-e-recursos.md)
-- [Referência da CLI](cli.md)
-- [Interface Gráfica](interface-grafica.md)
+- [Referência da CLI](../cli.md)
+- [Interface Gráfica](../interface-grafica.md)
 - [Compilação e Distribuição](compilacao-e-distribuicao.md)

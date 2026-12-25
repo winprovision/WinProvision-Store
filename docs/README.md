@@ -1,6 +1,6 @@
 # Documentação — WinProvision Store
 
-Índice central da documentação técnica e de uso do **WinProvision Store** (versão `2.0.0`, licença **MIT**).
+Índice central da documentação técnica e de uso do **WinProvision Store** (versão `2.0.0`, ainda não publicada; licença **MIT**).
 
 ## Guias Técnicos e de Produto (`docs/`)
 
@@ -8,8 +8,9 @@
 
 | Documento | Descrição |
 | --- | --- |
-| [arquitetura.md](arquitetura.md) | Camadas da solução, projetos por domínio, regras de isolamento modular, contratos padrão, elevação centralizada e localização. |
-| [desempenho-e-recursos.md](desempenho-e-recursos.md) | Compilação NativeAOT, streaming de processos, caches limitados, locks determinísticos, eficiência em ociosidade e medição de footprint. |
+| [desenvolvimento/README.md](desenvolvimento/README.md) | Índice da documentação técnica e de desenvolvimento. |
+| [desenvolvimento/arquitetura.md](desenvolvimento/arquitetura.md) | Camadas da solução, projetos por domínio, regras de isolamento modular, contratos padrão, elevação centralizada e localização. |
+| [desenvolvimento/desempenho-e-recursos.md](desenvolvimento/desempenho-e-recursos.md) | Compilação NativeAOT, streaming de processos, caches limitados, locks determinísticos, eficiência em ociosidade e medição de footprint. |
 | [motores-e-tools.md](motores-e-tools.md) | Os 7 motores de pacotes (WinGet, Microsoft Store, Chocolatey, PowerShell 5.1/7, Installer Packages e Catálogo WinProvision), reparo, desinstalação inteligente, limpeza de sobras e pasta `Tools/`. |
 
 ### Interface e Linha de Comando
@@ -27,7 +28,7 @@
 | [office.md](office.md) | Implantação do Microsoft Office via Office Deployment Tool (ODT), geração de `configuration.xml`, detecção Click-to-Run e remoção em duas camadas. |
 | [installer-packages-e-offline.md](installer-packages-e-offline.md) | Fontes próprias `.exe`/`.msi` (pasta local, UNC e HTTPS), política para instaladores não reconhecidos e pacotes offline autônomos em `.zip`. |
 | [plataforma-e-extensoes.md](plataforma-e-extensoes.md) | Configurações/DPAPI, logs sanitizados, notificações, agendador sem daemon, autoatualização, conta GitHub, backup/sincronização, LAN (LocalSend v2), Repositórios Git, Agent Skills, Windows Update e Drivers. |
-| [compilacao-e-distribuicao.md](compilacao-e-distribuicao.md) | Pré-requisitos, build, testes, auditoria do repositório, publicação NativeAOT, instalador MSI (WiX 5), Windows Sandbox e fluxos de release/WinGet. |
+| [desenvolvimento/compilacao-e-distribuicao.md](desenvolvimento/compilacao-e-distribuicao.md) | Pré-requisitos, build, testes, auditoria do repositório, publicação NativeAOT, instalador MSI (WiX 5), Windows Sandbox e fluxos de release/WinGet. |
 
 ## Documentos do Repositório e Referências Auxiliares
 

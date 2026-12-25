@@ -153,7 +153,7 @@ Se a sua mudança "precisa" quebrar uma fronteira, o desenho está errado: coloq
 - **NativeAOT:** sem reflexão dinâmica. JSON sempre com `JsonSerializerContext` gerado. Bibliotecas mantêm `<IsAotCompatible>true</IsAotCompatible>`. Não silencie avisos de trim/AOT.
 - **Elevação:** só por `IElevationService`. Nada de `runas`, `gsudo` ou `sudo` avulsos.
 - **Processos externos:** use `ProcessRunner`, lendo a saída em streaming. Argumentos em lista, nunca concatenados a partir de entrada do usuário.
-- **Desempenho:** sem serviço ou processo residente novo; respeite [docs/desempenho-e-recursos.md](docs/desempenho-e-recursos.md).
+- **Desempenho:** sem serviço ou processo residente novo; respeite [docs/desenvolvimento/desempenho-e-recursos.md](docs/desenvolvimento/desempenho-e-recursos.md).
 - **Texto na interface:** toda string em `pt-BR` e `en`, sem chave faltando.
 - **Segurança:** sem segredos no código ou em log (`LogSanitizer`); credenciais com DPAPI.
 - **`Tools/`:** todo binário tem a licença integral, `tool.json` e o SHA-256 fixado em `src/Foundation/WinProvision.Core/Tools/ToolPins.cs`. Trocar um binário exige atualizar os três e [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Ferramenta copyleft fica isolada, sem modificação e invocada só fora do processo.
@@ -171,8 +171,8 @@ Mudou comportamento, comando, opção, estrutura ou dependência? A documentaç�
 | Assunto | Guia |
 | --- | --- |
 | Índice | [docs/README.md](docs/README.md) |
-| Camadas e contratos | [docs/arquitetura.md](docs/arquitetura.md) |
-| CPU, RAM e disco | [docs/desempenho-e-recursos.md](docs/desempenho-e-recursos.md) |
+| Camadas e contratos | [docs/desenvolvimento/arquitetura.md](docs/desenvolvimento/arquitetura.md) |
+| CPU, RAM e disco | [docs/desenvolvimento/desempenho-e-recursos.md](docs/desenvolvimento/desempenho-e-recursos.md) |
 | Motores e `Tools/` | [docs/motores-e-tools.md](docs/motores-e-tools.md) |
 | CLI | [docs/cli.md](docs/cli.md) e o texto de ajuda em `CliHelp.cs` |
 | Interface | [docs/interface-grafica.md](docs/interface-grafica.md) |
@@ -180,7 +180,7 @@ Mudou comportamento, comando, opção, estrutura ou dependência? A documentaç�
 | Office | [docs/office.md](docs/office.md) |
 | Plataforma e extensões | [docs/plataforma-e-extensoes.md](docs/plataforma-e-extensoes.md) |
 | Installer Packages e offline | [docs/installer-packages-e-offline.md](docs/installer-packages-e-offline.md) |
-| Build e release | [docs/compilacao-e-distribuicao.md](docs/compilacao-e-distribuicao.md) |
+| Build e release | [docs/desenvolvimento/compilacao-e-distribuicao.md](docs/desenvolvimento/compilacao-e-distribuicao.md) |
 
 Também: mudança visível ao usuário entra em [CHANGELOG.md](CHANGELOG.md); recurso ou requisito principal, em [README.md](README.md).
 

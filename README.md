@@ -141,8 +141,8 @@ pwsh -File scripts/ci/Check-Repository.ps1
 ### Documentação e governança
 
 - **[docs/README.md](docs/README.md)** — Índice completo da documentação técnica.
-- **[docs/compilacao-e-distribuicao.md](docs/compilacao-e-distribuicao.md)** — Build, publicação NativeAOT, medição de footprint, instaladores MSI/Burn e release.
-- **[docs/arquitetura.md](docs/arquitetura.md)** e **[docs/desempenho-e-recursos.md](docs/desempenho-e-recursos.md)** — Camadas, isolamento modular e metas de desempenho.
+- **[docs/desenvolvimento/compilacao-e-distribuicao.md](docs/desenvolvimento/compilacao-e-distribuicao.md)** — Build, publicação NativeAOT, medição de footprint, instaladores MSI/Burn e release.
+- **[docs/desenvolvimento/arquitetura.md](docs/desenvolvimento/arquitetura.md)** e **[docs/desenvolvimento/desempenho-e-recursos.md](docs/desenvolvimento/desempenho-e-recursos.md)** — Camadas, isolamento modular e metas de desempenho.
 - **[docs/motores-e-tools.md](docs/motores-e-tools.md)**, **[docs/cli.md](docs/cli.md)** e **[docs/interface-grafica.md](docs/interface-grafica.md)** — Provedores, linha de comando e interface Avalonia 12.
 - **[docs/provisionamento-e-unattend.md](docs/provisionamento-e-unattend.md)**, **[docs/office.md](docs/office.md)**, **[docs/installer-packages-e-offline.md](docs/installer-packages-e-offline.md)** e **[docs/plataforma-e-extensoes.md](docs/plataforma-e-extensoes.md)** — Provisionamento, Office, pacotes offline, backup, LAN e extensões.
 - **[.github/CONTRIBUTING.md](.github/CONTRIBUTING.md)** e **[AGENTS.md](AGENTS.md)** — Como contribuir e regras de engenharia do repositório.

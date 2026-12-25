@@ -102,4 +102,4 @@ Utilitários nativos e bibliotecas auxiliares de terceiros residem em `Tools/<fe
 - [Documentação de Tools/](../Tools/README.md)
 - [Avisos e Licenças de Terceiros](../THIRD-PARTY-NOTICES.md)
 - [Installer Packages e Offline](installer-packages-e-offline.md)
-- [Arquitetura](arquitetura.md)
+- [Arquitetura](desenvolvimento/arquitetura.md)

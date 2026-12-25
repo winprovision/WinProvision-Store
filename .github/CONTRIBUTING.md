@@ -42,7 +42,7 @@ Para validação de repositório e links de documentação, execute também:
 pwsh -File scripts/ci/Check-Repository.ps1
 ```
 
-Quando a alteração afetar interoperabilidade, empacotamento ou distribuição, valide a publicação NativeAOT descrita em [README.md](../README.md).
+Quando a alteração afetar interoperabilidade, empacotamento ou distribuição, valide a publicação NativeAOT descrita em [docs/desenvolvimento/compilacao-e-distribuicao.md](../docs/desenvolvimento/compilacao-e-distribuicao.md).
 
 ## Envio da alteração
 
