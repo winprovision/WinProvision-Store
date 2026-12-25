@@ -131,10 +131,9 @@ public sealed class LeftoverRemover(LeftoverScanner scanner, ILeftoverSystem sys
         if (code == 0)
             return new(item, true);
 
-        var lockers = LeftoverErrors.IsPathTooLong(code)
-            ? [] : await system.LockersAsync(item.Target, cancellationToken).ConfigureAwait(false);
-        var cause = LeftoverErrors.Describe(code);
-        return new(item, false, lockers.Count == 0 ? cause : $"{cause} Em uso por: {string.Join(", ", lockers)}.");
+        var held = LeftoverErrors.IsPathTooLong(code)
+            ? null : await system.FindLockAsync(item.Target, cancellationToken).ConfigureAwait(false);
+        return new(item, false, LeftoverErrors.Describe(code, held, item.Target));
     }
 
     /// <summary>Saída do PowerShell quando o próprio script falha.</summary>

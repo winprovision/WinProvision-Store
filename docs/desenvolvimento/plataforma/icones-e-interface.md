@@ -29,7 +29,7 @@ A pasta de instalação vem do registro pela entrada única com o nome do pacote
 Na remoção (`LeftoverRemover`):
 
 - **Idempotência:** item que já não existe conta como removido, inclusive serviço marcado para exclusão (1072).
-- **Item preso:** até cinco tentativas, com esperas de 250 ms, 500 ms, 1 s e 2 s. Persistindo, o erro traz o código do Windows e os programas que seguram o item (`LockingProcessFinder`).
+- **Item preso:** até cinco tentativas, com esperas de 250 ms, 500 ms, 1 s e 2 s. Persistindo, o erro traz o código do Windows, o arquivo preso, de qualquer tipo, e os programas que o seguram (`FindLockAsync`).
 - **Elevação:** fora do perfil do usuário, a falha por permissão é repetida em um único processo elevado por `IElevationService`, sem caixas de erro e com limite de 5 minutos.
 - **Serviços:** são parados antes de apagar, com espera de até 30 segundos. Se não pararem, não são apagados.
 - **Limite:** a Lixeira (`SHFileOperation`) não aceita caminhos acima de 260 caracteres; o erro informa isso e não há nova tentativa.

@@ -71,14 +71,45 @@ public sealed class LeftoverTests : IDisposable
     {
         var world = new World(_root);
         world.System.AlwaysFailsWith = 32;
-        world.System.Lockers = ["App.exe"];
+        world.System.Held = new LeftoverLock(Path.Combine(_root, "pf", "App", "notas.txt"), ["App.exe"]);
 
         var result = await world.RemoveAsync(LeftoverKind.Folder);
 
         Assert.False(result.Removed);
-        Assert.Equal("O item ou a Lixeira está em uso. (código 32) Em uso por: App.exe.", result.Error);
+        Assert.Equal("Arquivo em uso: notas.txt. Aberto por: App.exe. (código 32)", result.Error);
         Assert.Equal(5, world.System.Recycled.Count);
         Assert.Empty(world.Runner.Commands);
+    }
+
+    [Theory]
+    [InlineData(32, "O item ou a Lixeira está em uso. (código 32)")]
+    [InlineData(124, "A Lixeira recusou o item. (código 124)")]
+    public async Task ReportsTheCodeWhenNothingHoldsTheItem(int code, string expected)
+    {
+        var world = new World(_root);
+        world.System.AlwaysFailsWith = code;
+
+        Assert.Equal(expected, (await world.RemoveAsync(LeftoverKind.Shortcut)).Error);
+    }
+
+    // Encontrado no Windows Sandbox: o arquivo preso não era .exe nem .dll, e o erro não dizia qual era.
+    [Fact]
+    public async Task WindowsFindsWhoHoldsAnyKindOfFile()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_root, "App", "sub")).FullName;
+        File.WriteAllText(Path.Combine(folder, "livre.txt"), "x");
+        var path = Path.Combine(folder, "preso.txt");
+        var system = new WindowsLeftoverSystem(new FakeRunner());
+        using (new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+        {
+            var held = await system.FindLockAsync(Path.Combine(_root, "App"), CancellationToken.None);
+
+            Assert.Equal(path, held?.File);
+            Assert.NotEmpty(held!.Programs);
+            Assert.Equal(path, (await system.FindLockAsync(path, CancellationToken.None))?.File);
+        }
+
+        Assert.Null(await system.FindLockAsync(Path.Combine(_root, "App"), CancellationToken.None));
     }
 
     // O nome no registro traz a versão ("LocalSend versão 1.19.1"), mas o pacote se chama só "LocalSend".
@@ -292,7 +323,7 @@ public sealed class LeftoverTests : IDisposable
         public List<string> Recycled { get; } = [];
         public Queue<int> RecycleCodes { get; } = new();
         public int AlwaysFailsWith { get; set; }
-        public IReadOnlyList<string> Lockers { get; set; } = [];
+        public LeftoverLock? Held { get; set; }
         public (string Name, string Command)? Service { get; set; }
         public IReadOnlyList<(string Name, string Command)> Tasks { get; set; } = [];
         public LeftoverServiceState State { get; set; }
@@ -316,7 +347,7 @@ public sealed class LeftoverTests : IDisposable
             return State;
         }
 
-        public Task<IReadOnlyList<string>> LockersAsync(string path, CancellationToken cancellationToken) => Task.FromResult(Lockers);
+        public Task<LeftoverLock?> FindLockAsync(string path, CancellationToken cancellationToken) => Task.FromResult(Held);
 
         public int Recycle(string path)
         {

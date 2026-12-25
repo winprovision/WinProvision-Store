@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Xml;
@@ -34,9 +35,12 @@ public interface ILeftoverSystem
 
     LeftoverServiceState ServiceState(string name);
 
-    /// <summary>Nomes dos programas que seguram o arquivo ou a pasta.</summary>
-    Task<IReadOnlyList<string>> LockersAsync(string path, CancellationToken cancellationToken);
+    /// <summary>O que segura o arquivo ou a pasta; nulo quando nada foi encontrado.</summary>
+    Task<LeftoverLock?> FindLockAsync(string path, CancellationToken cancellationToken);
 }
+
+/// <param name="File">Primeiro arquivo preso; nulo quando só o programa é conhecido.</param>
+public sealed record LeftoverLock(string? File, IReadOnlyList<string> Programs);
 
 public enum LeftoverServiceState
 {
@@ -50,6 +54,8 @@ public enum LeftoverServiceState
 
 public sealed partial class WindowsLeftoverSystem(IProcessRunner runner) : ILeftoverSystem
 {
+    private const int MaxLockedFiles = 16;
+    private static readonly TimeSpan LockScanBudget = TimeSpan.FromSeconds(2);
     private const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
 
     private static string Folder(Environment.SpecialFolder folder) => Environment.GetFolderPath(folder);
@@ -216,12 +222,57 @@ public sealed partial class WindowsLeftoverSystem(IProcessRunner runner) : ILeft
         }
     }
 
-    public async Task<IReadOnlyList<string>> LockersAsync(string path, CancellationToken cancellationToken)
+    public async Task<LeftoverLock?> FindLockAsync(string path, CancellationToken cancellationToken)
     {
-        var processes = Directory.Exists(path)
-            ? await LockingProcessFinder.FindInFolderAsync(path, cancellationToken).ConfigureAwait(false)
-            : (await new RestartManagerLockDetector().DetectAsync([path], cancellationToken).ConfigureAwait(false)).Value ?? [];
-        return [.. processes.Select(process => process.DisplayName).Distinct(StringComparer.OrdinalIgnoreCase)];
+        var locked = LockedFiles(path);
+        var holders = (await new RestartManagerLockDetector().DetectAsync(locked, cancellationToken).ConfigureAwait(false)).Value ?? [];
+        // Programa em execução não prende o arquivo para leitura: a busca por .exe e .dll o encontra.
+        var running = await LockingProcessFinder.FindInFolderAsync(path, cancellationToken).ConfigureAwait(false);
+        var programs = holders.Concat(running).Select(process => process.DisplayName)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return locked.Count == 0 && programs.Count == 0 ? null : new LeftoverLock(locked.FirstOrDefault(), programs);
+    }
+
+    /// <summary>Arquivos de qualquer tipo que outro programa mantém abertos. Só tenta abrir para leitura; nada é alterado.</summary>
+    private static List<string> LockedFiles(string path)
+    {
+        const int sharingViolation = unchecked((int)0x80070020), lockViolation = unchecked((int)0x80070021);
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = true,
+            // Abrir um arquivo só da nuvem o baixaria.
+            AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Offline
+        };
+        var locked = new List<string>();
+        var clock = Stopwatch.StartNew();
+        try
+        {
+            foreach (var file in Directory.Exists(path) ? Directory.EnumerateFiles(path, "*", options) : [path])
+            {
+                if (locked.Count == MaxLockedFiles || clock.Elapsed > LockScanBudget)
+                    break;
+
+                try
+                {
+                    using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None);
+                }
+                catch (IOException ex) when (ex.HResult is sharingViolation or lockViolation)
+                {
+                    locked.Add(file);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // Sumiu ou não deixa ler: não prova que está em uso.
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A pasta mudou durante a leitura: vale o que já foi encontrado.
+        }
+
+        return locked;
     }
 
     internal static string SystemTool(string name) => Path.Combine(Folder(Environment.SpecialFolder.System), name);

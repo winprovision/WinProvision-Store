@@ -32,10 +32,22 @@ internal static class LeftoverErrors
             // O código não diz se quem está ocupado é o item ou a própria Lixeira.
             _ when IsInUse(code) => "O item ou a Lixeira está em uso.",
             Interrupted => "O Windows interrompeu o envio para a Lixeira.",
-            0x7C => "O Windows não aceitou o caminho.",
+            // Inclui 124 (DE_INVALIDFILES), que o Windows também devolve quando há um arquivo preso dentro da pasta.
             (>= 0x71 and <= 0x88) or 0x402 or >= 0x10000 => "A Lixeira recusou o item.",
             _ => new Win32Exception(code).Message
         };
         return $"{cause} (código {code})";
+    }
+
+    public static string Describe(int code, LeftoverLock? held, string target)
+    {
+        if (held is null)
+            return Describe(code);
+
+        var file = held.File is null || held.File.Equals(target, StringComparison.OrdinalIgnoreCase)
+            ? "Em uso" : $"Arquivo em uso: {Path.GetRelativePath(target, held.File)}";
+        return held.Programs.Count == 0
+            ? $"{file}. (código {code})"
+            : $"{file}. Aberto por: {string.Join(", ", held.Programs)}. (código {code})";
     }
 }
