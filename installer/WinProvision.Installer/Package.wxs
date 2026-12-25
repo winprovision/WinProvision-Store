@@ -15,8 +15,12 @@
     <WixVariable Id="WixUIDialogBmp" Value="..\assets\dialog.bmp" />
     <WixVariable Id="WixUIBannerBmp" Value="..\assets\banner.bmp" />
 
+    <!-- Controla se winprovision.exe entra no PATH do sistema. Padrão 1 para manter o comportamento silencioso atual. -->
+    <Property Id="ADDTOPATH" Value="1" />
+
     <!-- winprovision.exe fica em INSTALLFOLDER, ao lado da GUI. Sai do PATH na desinstalação. -->
-    <Component Id="CliPathComponent" Directory="INSTALLFOLDER" Guid="C2A5D9E4-1F3B-4A77-8C60-5E9B2D4F6A18">
+    <Component Id="CliPathComponent" Directory="INSTALLFOLDER" Guid="C2A5D9E4-1F3B-4A77-8C60-5E9B2D4F6A18"
+               Condition="ADDTOPATH = &quot;1&quot;">
       <RegistryValue Root="HKLM" Key="Software\WinProvision\Installer" Name="CliPath"
                      Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
       <Environment Id="AddCliToPath" Name="PATH" Value="[INSTALLFOLDER]" Permanent="no" Part="last"
