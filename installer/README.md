@@ -27,6 +27,22 @@ pwsh -File installer/build-msi.ps1 -Version 2.0.0
 
 Saída em `installer/artifacts/`: o instalador `.msi`, o arquivo `.sha256` e o `WinProvision.wsb`.
 
+## Gerar o instalador WiX Burn (interface Avalonia)
+
+O projeto `WinProvision.Bundle/` empacota o MSI e a interface Avalonia (`WinProvision.Setup.Ui/`) em um único executável `WinProvision.Store-<versão>-x64-Setup.exe`, sem exibir logs técnicos na tela e sem abrir o aplicativo ao concluir. As opções **Adicionar ao PATH do sistema** (`ADDTOPATH`) e **Criar ícone na Área de Trabalho** (`DesktopShortcutFeature`) vêm marcadas por padrão.
+
+```powershell
+pwsh -File installer/build-bundle.ps1 -Version 2.0.0
+```
+
+Para reaproveitar um MSI já gerado em `installer/artifacts/` ao iterar na interface:
+
+```powershell
+pwsh -File installer/build-bundle.ps1 -Version 2.0.0 -SkipMsiBuild
+```
+
+Saída em `installer/artifacts/`: `WinProvision.Store-<versão>-x64-Setup.exe` e o arquivo `.sha256`.
+
 ## Smoke test automático
 
 Abra `installer/artifacts/WinProvision.SmokeTest.wsb` (gerado pelo `build-msi.ps1`; o arquivo em `installer/sandbox/` é apenas o modelo). O Windows Sandbox instala, valida e desinstala o MSI automaticamente e grava `result.json`, `summary.txt` e os logs em `installer/artifacts/wsb-results/`. Os resultados são preservados entre builds do MSI.

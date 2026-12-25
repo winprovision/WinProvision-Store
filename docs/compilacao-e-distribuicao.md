@@ -124,12 +124,22 @@ Saídas geradas em `installer/artifacts/`:
 ### Comportamento do MSI
 
 - **Instalação por máquina** (`Scope="perMachine"`, cultura `pt-BR`, `UpgradeCode` fixo `{8E1B7C52-3A4F-4D9E-9B61-2F7A5C0D4E13}`) em `%ProgramFiles%\WinProvision Store`, contendo GUI, CLI, `Tools/`, `Assets/Icons/` e `Languages/`.
-- **CLI no `PATH` do sistema**: registrada via `<Environment>` com `Permanent="no"` — atualizações não duplicam a entrada e a desinstalação a remove automaticamente.
+- **CLI no `PATH` do sistema**: registrada via `<Environment>` com `Permanent="no"` e controlada pela propriedade `ADDTOPATH` (padrão `1` para manter o comportamento silencioso atual) — atualizações não duplicam a entrada e a desinstalação a remove automaticamente.
 - **Atalho no Menu Iniciar**: criado sempre na feature principal (`WinProvision Store`).
 - **Atalho opcional na Área de Trabalho**: oferecido em feature separada (`DesktopShortcutFeature`, `Level="2"`), desligada por padrão para não recriar atalhos em atualizações silenciosas.
 - **Protocolo `winprovision://`**: registrado em `HKLM\Software\Classes\winprovision` apontando para `WinProvision.Gui.exe "%1"`.
 - **Opção de abrir ao concluir**: checkbox na tela final de instalação interativa nova.
 - **Limpeza de tarefas agendadas na desinstalação**: remove as tarefas `\WinProvision\CheckUpdates`, `\WinProvision\AutoUpdatePackages`, `\WinProvision\SelfUpdate`, `\WinProvision\CloudBackup`, `\WinProvision\CleanupCache` e `\WinProvision\LocalBackup` (apenas em desinstalação real, nunca em upgrade).
+
+### Instalador WiX Burn com interface Avalonia
+
+Além do MSI, o repositório oferece um bundle WiX Burn em `installer/WinProvision.Bundle/` com interface gráfica própria em Avalonia 12 (`installer/WinProvision.Setup.Ui/`, fora da solução principal):
+
+```powershell
+pwsh -File installer/build-bundle.ps1 -Version 2.0.0
+```
+
+O script gera o MSI (ou reaproveita o existente com `-SkipMsiBuild`), publica a interface Avalonia (`win-x64`, self-contained) e produz `WinProvision.Store-<versão>-x64-Setup.exe` e o `.sha256` em `installer/artifacts/`. A interface usa o ícone do aplicativo, tema Fluent com Mica no Windows 11, não exibe logs técnicos na tela, não abre o aplicativo automaticamente ao concluir e oferece **Adicionar ao PATH do sistema** e **Criar ícone na Área de Trabalho** marcados por padrão (além dos modos de atualização, reparo e desinstalação).
 
 ### Testes em Windows Sandbox
 
