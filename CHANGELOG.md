@@ -34,6 +34,7 @@ Primeira versão estável do **WinProvision Store** para Windows 10 (1809+) e Wi
 
 ### Corrigido
 
+- **CLI em português:** estados, diagnósticos e a saída de `unattend` deixam de aparecer em inglês. A saída `--json` não muda.
 - **Mensagens de erro da CLI:** títulos e conselhos passam a condizer com o problema (aplicativo fechado, perfil ou arquivo de resposta com erro, servidor indisponível, valor inválido), a dica de ajuda não se repete e `error` aceita decimal negativo.
 - **`updates --include-unknown`:** a CLI passa a aceitar a opção, para listar o que `upgrade --all --include-unknown` atualizaria.
 - **Consulta que falha na CLI:** `list` e `updates` não afirmam mais que não há pacotes ou atualizações quando um gerenciador não respondeu.

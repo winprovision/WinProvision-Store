@@ -149,11 +149,18 @@ internal sealed class OfficeCommands(CliContext context)
 
         var message = odt is null
             ? "Office Deployment Tool não encontrado. Use 'winprovision office odt install'."
-            : $"Office Deployment Tool disponível em '{odt.SetupPath}' (origem: {odt.Origin}).";
+            : $"Office Deployment Tool disponível em '{odt.SetupPath}' (origem: {(cli.Has("json") ? odt.Origin.ToString() : OriginName(odt.Origin))}).";
         var item = new CliItem("check", "office", subject, "Office Deployment Tool", null, null,
             odt is null ? "missing" : "available", odt?.SetupPath);
         return context.Emit(cli, command, ExitCodes.Success, "Succeeded", message, [item]);
     }
+
+    private static string OriginName(OdtOrigin origin) => origin switch
+    {
+        OdtOrigin.WinGet => "pacote do WinGet",
+        OdtOrigin.Tools => "pasta Tools",
+        _ => "download oficial da Microsoft",
+    };
 
     private int Unavailable(CliArguments cli, string command, string subject) => context.EmitOperation(cli, command, subject,
         OperationResult.Fail(OperationErrorCode.NotSupported, "O motor do Office não está disponível."));

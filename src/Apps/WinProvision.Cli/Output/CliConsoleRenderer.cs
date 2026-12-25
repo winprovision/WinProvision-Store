@@ -60,7 +60,7 @@ public static class CliConsoleRenderer
         item.Version ?? string.Empty,
         item.Available ?? string.Empty,
         HumanStatus(item.Status),
-        item.Detail ?? string.Empty,
+        CliTranslations.Detail(item.Kind, item.Detail ?? string.Empty),
     ];
 
     private static string? SectionTitle(string command) => command switch
@@ -98,6 +98,25 @@ public static class CliConsoleRenderer
         "stopped" => "parado",
         "seed" => "compartilhando",
         "receive" => "recebendo",
+        "present" => "presente",
+        "absent" => "ausente",
+        "available" => "disponível",
+        "logged-in" => "conectado",
+        "logged-out" => "desconectado",
+        "directory" => "pasta",
+        "saved" => "salvo",
+        "remote" => "na nuvem",
+        "enabled" => "ativado",
+        "leftover" => "sobra",
+        "suggestion" => "sugestão",
+        "removed" => "removido",
+        "update-available" => "atualização disponível",
+        "up-to-date" => "atualizado",
+        "needs_attention" => "atenção",
+        "Applied" => "aplicado",
+        "Skipped" => "ignorado",
+        "Failed" => "falha",
+        "Warning" => "aviso",
         _ => status,
     };
 
