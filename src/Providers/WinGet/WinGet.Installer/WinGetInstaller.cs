@@ -151,7 +151,8 @@ public sealed class WinGetInstaller
         string arpId,
         UninstallRequest request,
         IProgress<OperationProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string message = "WinGet não conseguiu remover o pacote; executando o desinstalador registrado no Windows...")
     {
         ArgumentNullException.ThrowIfNull(request);
         var info = _readArpUninstall(arpId);
@@ -159,7 +160,7 @@ public sealed class WinGetInstaller
         if (plan is null)
             return null;
 
-        progress?.Report(new OperationProgress(Stage, Message: "WinGet não conseguiu remover o pacote; executando o desinstalador registrado no Windows..."));
+        progress?.Report(new OperationProgress(Stage, Message: message));
         return await _localUninstaller
             .UninstallAsync(plan, arpId, request.RunElevated, progress, cancellationToken)
             .ConfigureAwait(false);

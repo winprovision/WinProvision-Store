@@ -34,7 +34,7 @@ Primeira versão estável do **WinProvision Store** para Windows 10 (1809+) e Wi
 
 ### Corrigido
 
-- **Desinstalação que exige administrador:** programas instalados só para o usuário agora pedem a permissão pelo `WinProvision Elevator` em vez de falhar, e a recusa aparece como falta de permissão.
+- **Desinstalação que exige administrador:** programas instalados só para o usuário agora pedem a permissão pelo `WinProvision Elevator`, em vez de falhar ou abrir um UAC próprio, e a recusa aparece como falta de permissão.
 - **Instalação do Chocolatey e do PowerShell 7:** sem privilégios de administrador, o reparo agora pede a confirmação do UAC em vez de falhar; e o estado dos gerenciadores PowerShell informa o que falta em vez de um código interno.
 - **Provisionamento após formatação:** o `autounattend.xml` e a ISO embutem o perfil em vez de apontar para pastas da máquina de origem; exportar o XML não afeta a preparação do pendrive; e há aviso quando falta o instalador do WinProvision na mídia.
 - **Execução de provisionamento:** suporte a cancelamento de perfil em andamento; programas já instalados são pulados sem reinstalação; e falhas temporárias de rede não ficam em cache até reiniciar o aplicativo.
