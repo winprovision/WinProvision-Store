@@ -45,3 +45,7 @@ O `bundle-manifest.json` registra o caminho relativo, o tamanho em bytes e o has
 - [Perfis declarativos e receitas por fase](perfis-e-fases.md)
 - [Referência da CLI](../../uso/cli/referencia-cli.md)
 - [Pacotes offline](../pacotes/pacotes-offline.md)
+
+## Mídia WinPE própria
+
+`UnattendWinPeMedia` entrega o `pe.cmd`, que vai dentro do `boot.wim`, e um `autounattend.xml` sem comandos no `windowsPE`: o `wpeinit` lê o arquivo e executaria o script uma segunda vez.

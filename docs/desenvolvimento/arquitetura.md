@@ -88,7 +88,7 @@ Serviços de suporte desacoplados, cada um em seu próprio projeto:
 - **Distribuição LAN** (`src/Extensions/Lan/Platform.LanDistribution`): descoberta e transferência de pacotes e perfis na rede local usando o protocolo LocalSend v2.
 - **Pacotes Offline** (`Extensions.OfflinePackage`): empacotamento e instalação sem acesso à internet.
 - **Windows Update** (`Extensions.WindowsUpdate`): consulta e gerenciamento de atualizações do sistema operacional.
-- **WinPE** (`Extensions.WinPe`): detecção e instalação de pré-requisitos do Windows ADK (`10.1.26100.9457`), complemento Windows PE e `oscdimg`, e criação do diretório de trabalho com `copype` e inclusão do `pe.cmd` no `boot.wim` com DISM e geração da ISO com `MakeWinPEMedia` e leitura do catálogo oficial de imagens ESD do Windows 11 e download com `aria2c` (SHA-1 do catálogo, único hash publicado pela Microsoft).
+- **WinPE** (`Extensions.WinPe`): detecção e instalação de pré-requisitos do Windows ADK (`10.1.26100.9457`), complemento Windows PE e `oscdimg`, e criação do diretório de trabalho com `copype` e inclusão do `pe.cmd` no `boot.wim` com DISM e geração da ISO com `MakeWinPEMedia` e leitura do catálogo oficial de imagens ESD do Windows 11 download com `aria2c` (SHA-1 do catálogo, único hash publicado pela Microsoft) e cópia da imagem e do answer file para a mídia.
 - **Drivers** (`Extensions.Drivers`): inventário e atualização de drivers de hardware.
 - **Repositórios Git** (`Extensions.GitRepositories`): gerenciamento de repositórios Git locais e remotos.
 - **Agent Skills** (`Extensions.AgentSkills`): gerenciamento e distribuição de skills de agentes, apoiado na biblioteca base em `src/Vendor/Devolutions.AgentSkills`.
