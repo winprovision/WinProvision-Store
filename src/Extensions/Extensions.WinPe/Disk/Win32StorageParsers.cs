@@ -12,7 +12,13 @@ internal readonly record struct StorageDeviceDescriptorData(
 
 internal readonly record struct DriveLayoutData(
     WinPeDiskPartitionStyle PartitionStyle,
-    int PartitionCount);
+    int PartitionCount,
+    IReadOnlyList<WinPeDiskPartitionEntry> Partitions);
+
+internal readonly record struct VolumeDiskExtentData(
+    int DiskNumber,
+    long StartingOffsetBytes,
+    long ExtentLengthBytes);
 
 internal readonly record struct DiskAttributesData(
     bool IsOffline,
@@ -26,11 +32,15 @@ internal static class Win32StorageParsers
 
     // Layout x64 de DRIVE_LAYOUT_INFORMATION_EX (winioctl.h):
     // 0: PartitionStyle (4), 4: PartitionCount (4), 8: Union MBR/GPT (40), 48: PartitionEntry[n] (144 bytes cada).
-    private const int DriveLayoutHeaderSize = 48;
-    private const int PartitionEntrySize = 144;
+    internal const int DriveLayoutHeaderSize = 48;
+    internal const int PartitionEntrySize = 144;
+    private const int PartitionEntryStartingOffset = 8;
     private const int PartitionEntryLengthOffset = 16;
     private const int PartitionEntryNumberOffset = 24;
+    private const int PartitionEntryRewriteOffset = 28;
     private const int PartitionEntryMbrTypeOffset = 32;
+    private const int PartitionEntryGptTypeOffset = 32;
+    private const int PartitionEntryGptIdOffset = 48;
 
     // Layout x64 de VOLUME_DISK_EXTENTS (winioctl.h):
     // 0: NumberOfDiskExtents (4), 4: padding (4), 8: Extents[n] (24 bytes cada: DiskNumber + pad + Offset + Length).
@@ -127,20 +137,23 @@ internal static class Win32StorageParsers
 
         if (style == WinPeDiskPartitionStyle.Raw || rawCount == 0)
         {
-            result = new DriveLayoutData(style, 0);
+            result = new DriveLayoutData(style, 0, []);
             return true;
         }
 
         var maxEntriesInBuffer = (buffer.Length - DriveLayoutHeaderSize) / PartitionEntrySize;
         var entriesToInspect = (int)Math.Min(rawCount, (uint)maxEntriesInBuffer);
         var activePartitions = 0;
+        var partitions = new List<WinPeDiskPartitionEntry>(entriesToInspect);
 
         for (var i = 0; i < entriesToInspect; i++)
         {
             var entryOffset = DriveLayoutHeaderSize + (i * PartitionEntrySize);
+            var startingOffset = BinaryPrimitives.ReadInt64LittleEndian(
+                buffer.Slice(entryOffset + PartitionEntryStartingOffset, 8));
             var partitionLength = BinaryPrimitives.ReadInt64LittleEndian(
                 buffer.Slice(entryOffset + PartitionEntryLengthOffset, 8));
-            var partitionNumber = BinaryPrimitives.ReadUInt32LittleEndian(
+            var partitionNumber = (int)BinaryPrimitives.ReadUInt32LittleEndian(
                 buffer.Slice(entryOffset + PartitionEntryNumberOffset, 4));
 
             if (style == WinPeDiskPartitionStyle.Mbr)
@@ -148,7 +161,30 @@ internal static class Win32StorageParsers
                 // MBR sempre retorna múltiplos de 4 entradas; slots vazios têm PartitionType == 0 e Length == 0.
                 var mbrType = buffer[entryOffset + PartitionEntryMbrTypeOffset];
                 if (partitionLength > 0 && mbrType != 0)
+                {
                     activePartitions++;
+                    partitions.Add(new WinPeDiskPartitionEntry(
+                        PartitionNumber: partitionNumber,
+                        PartitionId: Guid.Empty,
+                        PartitionType: Guid.Empty,
+                        StartingOffsetBytes: startingOffset,
+                        LengthBytes: partitionLength));
+                }
+            }
+            else if (style == WinPeDiskPartitionStyle.Gpt)
+            {
+                var partitionType = new Guid(buffer.Slice(entryOffset + PartitionEntryGptTypeOffset, 16));
+                var partitionId = new Guid(buffer.Slice(entryOffset + PartitionEntryGptIdOffset, 16));
+                if (partitionLength > 0 || partitionNumber > 0 || partitionId != Guid.Empty)
+                {
+                    activePartitions++;
+                    partitions.Add(new WinPeDiskPartitionEntry(
+                        PartitionNumber: partitionNumber,
+                        PartitionId: partitionId,
+                        PartitionType: partitionType,
+                        StartingOffsetBytes: startingOffset,
+                        LengthBytes: partitionLength));
+                }
             }
             else if (partitionLength > 0 || partitionNumber > 0)
             {
@@ -156,7 +192,71 @@ internal static class Win32StorageParsers
             }
         }
 
-        result = new DriveLayoutData(style, activePartitions);
+        result = new DriveLayoutData(style, activePartitions, partitions);
+        return true;
+    }
+
+    /// <summary>
+    /// Reconstrói um buffer <c>DRIVE_LAYOUT_INFORMATION_EX</c> GPT preservando exclusivamente as partições cujos
+    /// <c>PartitionId</c> estão em <paramref name="keepPartitionIds"/>, pronto para <c>IOCTL_DISK_SET_DRIVE_LAYOUT_EX</c>.
+    /// </summary>
+    public static bool TryBuildFilteredGptDriveLayoutEx(
+        ReadOnlySpan<byte> rawLayout,
+        IReadOnlySet<Guid> keepPartitionIds,
+        out byte[] filteredLayout,
+        out IReadOnlyList<Guid> allCurrentPartitionIds)
+    {
+        filteredLayout = [];
+        allCurrentPartitionIds = [];
+
+        if (rawLayout.Length < DriveLayoutHeaderSize)
+            return false;
+
+        var rawStyle = BinaryPrimitives.ReadUInt32LittleEndian(rawLayout.Slice(0, 4));
+        if (rawStyle != 1) // 1 == PARTITION_STYLE_GPT
+            return false;
+
+        var rawCount = BinaryPrimitives.ReadUInt32LittleEndian(rawLayout.Slice(4, 4));
+        var maxEntriesInBuffer = (rawLayout.Length - DriveLayoutHeaderSize) / PartitionEntrySize;
+        var entriesToInspect = (int)Math.Min(rawCount, (uint)maxEntriesInBuffer);
+
+        var currentIds = new List<Guid>(entriesToInspect);
+        var keptOffsets = new List<int>(keepPartitionIds.Count);
+
+        for (var i = 0; i < entriesToInspect; i++)
+        {
+            var entryOffset = DriveLayoutHeaderSize + (i * PartitionEntrySize);
+            var partitionLength = BinaryPrimitives.ReadInt64LittleEndian(
+                rawLayout.Slice(entryOffset + PartitionEntryLengthOffset, 8));
+            var partitionId = new Guid(rawLayout.Slice(entryOffset + PartitionEntryGptIdOffset, 16));
+
+            if (partitionLength <= 0 && partitionId == Guid.Empty)
+                continue;
+
+            currentIds.Add(partitionId);
+            if (partitionId != Guid.Empty && keepPartitionIds.Contains(partitionId))
+                keptOffsets.Add(entryOffset);
+        }
+
+        allCurrentPartitionIds = currentIds;
+        if (keptOffsets.Count != keepPartitionIds.Count)
+            return false;
+
+        var newBuffer = new byte[DriveLayoutHeaderSize + (keptOffsets.Count * PartitionEntrySize)];
+        rawLayout.Slice(0, DriveLayoutHeaderSize).CopyTo(newBuffer);
+        BinaryPrimitives.WriteUInt32LittleEndian(newBuffer.AsSpan(0, 4), 1u);
+        BinaryPrimitives.WriteUInt32LittleEndian(newBuffer.AsSpan(4, 4), (uint)keptOffsets.Count);
+
+        for (var i = 0; i < keptOffsets.Count; i++)
+        {
+            var srcOffset = keptOffsets[i];
+            var dstOffset = DriveLayoutHeaderSize + (i * PartitionEntrySize);
+            rawLayout.Slice(srcOffset, PartitionEntrySize).CopyTo(newBuffer.AsSpan(dstOffset, PartitionEntrySize));
+            // Marca RewritePartition = TRUE para IOCTL_DISK_SET_DRIVE_LAYOUT_EX aplicar a entrada.
+            newBuffer[dstOffset + PartitionEntryRewriteOffset] = 1;
+        }
+
+        filteredLayout = newBuffer;
         return true;
     }
 
@@ -178,37 +278,59 @@ internal static class Win32StorageParsers
 
     public static bool TryParseVolumeDiskExtents(ReadOnlySpan<byte> buffer, out IReadOnlyList<int> diskNumbers)
     {
-        if (buffer.Length < VolumeExtentsHeaderSize)
+        if (!TryParseVolumeDiskExtentDetails(buffer, out var extents))
         {
             diskNumbers = [];
+            return false;
+        }
+
+        var list = new List<int>(extents.Count);
+        foreach (var extent in extents)
+        {
+            if (!list.Contains(extent.DiskNumber))
+                list.Add(extent.DiskNumber);
+        }
+
+        list.Sort();
+        diskNumbers = list;
+        return true;
+    }
+
+    public static bool TryParseVolumeDiskExtentDetails(
+        ReadOnlySpan<byte> buffer,
+        out IReadOnlyList<VolumeDiskExtentData> extents)
+    {
+        if (buffer.Length < VolumeExtentsHeaderSize)
+        {
+            extents = [];
             return false;
         }
 
         var count = BinaryPrimitives.ReadUInt32LittleEndian(buffer.Slice(0, 4));
         if (count == 0)
         {
-            diskNumbers = [];
+            extents = [];
             return true;
         }
 
         var requiredBytes = VolumeExtentsHeaderSize + ((long)count * DiskExtentSize);
         if (buffer.Length < requiredBytes)
         {
-            diskNumbers = [];
+            extents = [];
             return false;
         }
 
-        var list = new List<int>((int)count);
+        var list = new List<VolumeDiskExtentData>((int)count);
         for (var i = 0; i < count; i++)
         {
             var offset = VolumeExtentsHeaderSize + (i * DiskExtentSize);
             var diskNumber = (int)BinaryPrimitives.ReadUInt32LittleEndian(buffer.Slice(offset, 4));
-            if (!list.Contains(diskNumber))
-                list.Add(diskNumber);
+            var startingOffset = BinaryPrimitives.ReadInt64LittleEndian(buffer.Slice(offset + 8, 8));
+            var extentLength = BinaryPrimitives.ReadInt64LittleEndian(buffer.Slice(offset + 16, 8));
+            list.Add(new VolumeDiskExtentData(diskNumber, startingOffset, extentLength));
         }
 
-        list.Sort();
-        diskNumbers = list;
+        extents = list;
         return true;
     }
 

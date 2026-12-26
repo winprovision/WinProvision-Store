@@ -16,6 +16,7 @@ namespace WinProvision.Extensions.WinPe;
 [JsonSerializable(typeof(WinPeAutonomousConfig))]
 [JsonSerializable(typeof(WinPeManifest))]
 [JsonSerializable(typeof(WinPeMediaStamp))]
+[JsonSerializable(typeof(WinPeStageState))]
 public sealed partial class WinPeConfigJsonContext : JsonSerializerContext
 {
 }
@@ -103,6 +104,33 @@ public static class WinPeConfigSerializer
         catch (JsonException ex)
         {
             return Invalid<WinPeMediaStamp>($"JSON inválido ou com campo desconhecido em '{ex.Path}' (linha {ex.LineNumber + 1}).");
+        }
+    }
+
+    public static string SerializeStageState(WinPeStageState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return JsonSerializer.Serialize(state, WinPeConfigJsonContext.Default.WinPeStageState);
+    }
+
+    public static OperationResult<WinPeStageState> DeserializeStageState(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        if (json.Length > MaxBytes)
+            return Invalid<WinPeStageState>("O arquivo stage-state.json excede o tamanho máximo permitido.");
+
+        try
+        {
+            var state = JsonSerializer.Deserialize(
+                json.TrimStart('\uFEFF'),
+                WinPeConfigJsonContext.Default.WinPeStageState);
+            return state is null
+                ? Invalid<WinPeStageState>("O arquivo stage-state.json está vazio.")
+                : OperationResults.Ok(state);
+        }
+        catch (JsonException ex)
+        {
+            return Invalid<WinPeStageState>($"JSON inválido ou com campo desconhecido em '{ex.Path}' (linha {ex.LineNumber + 1}).");
         }
     }
 

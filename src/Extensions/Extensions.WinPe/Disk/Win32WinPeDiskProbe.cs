@@ -67,7 +67,7 @@ public sealed partial class Win32WinPeDiskProbe : IWinPeDiskProbe
             var bootRamdiskSourceDrive = NormalizeOptionalDriveRoot(
                 _registry.GetString(RegistryHive.LocalMachine, ControlRegistryKey, PeBootRamdiskSourceDriveValueName));
 
-            var volumes = ProbeVolumes(cancellationToken);
+            var (volumes, volumeExtentsByDisk) = ProbeVolumes(cancellationToken);
             var diskNumbers = EnumeratePhysicalDriveNumbers();
             var disks = new List<WinPeDiskInfo>(diskNumbers.Count);
 
@@ -80,7 +80,8 @@ public sealed partial class Win32WinPeDiskProbe : IWinPeDiskProbe
                     .OrderBy(r => r, StringComparer.OrdinalIgnoreCase)
                     .ToList();
 
-                disks.Add(ProbePhysicalDrive(diskNumber, volumeRoots));
+                volumeExtentsByDisk.TryGetValue(diskNumber, out var diskVolumeExtents);
+                disks.Add(ProbePhysicalDrive(diskNumber, volumeRoots, diskVolumeExtents));
             }
 
             var snapshot = new WinPeDiskProbeSnapshot(
@@ -117,9 +118,10 @@ public sealed partial class Win32WinPeDiskProbe : IWinPeDiskProbe
         };
     }
 
-    private static List<WinPeVolumeInfo> ProbeVolumes(CancellationToken cancellationToken)
+    private static (List<WinPeVolumeInfo> Volumes, Dictionary<int, List<(long StartingOffset, string RootPath)>> ExtentsByDisk) ProbeVolumes(CancellationToken cancellationToken)
     {
         var results = new List<WinPeVolumeInfo>();
+        var extentsByDisk = new Dictionary<int, List<(long StartingOffset, string RootPath)>>();
         foreach (var root in EnumerateLogicalDriveRoots())
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -163,9 +165,20 @@ public sealed partial class Win32WinPeDiskProbe : IWinPeDiskProbe
                 continue;
             }
 
-            if (TryGetVolumeDiskExtents(handle, out var diskNumbers, out var ioctlError))
+            if (TryGetVolumeDiskExtentDetails(handle, out var extents, out var ioctlError))
             {
+                var diskNumbers = extents.Select(e => e.DiskNumber).Distinct().OrderBy(n => n).ToList();
                 results.Add(new WinPeVolumeInfo(normalizedRoot, diskNumbers));
+                foreach (var extent in extents)
+                {
+                    if (!extentsByDisk.TryGetValue(extent.DiskNumber, out var list))
+                    {
+                        list = [];
+                        extentsByDisk[extent.DiskNumber] = list;
+                    }
+
+                    list.Add((extent.StartingOffsetBytes, normalizedRoot));
+                }
             }
             else if (driveType == DriveRemovable && ioctlError is ErrorNotReady or ErrorInvalidFunction or ErrorNotSupported)
             {
@@ -180,10 +193,13 @@ public sealed partial class Win32WinPeDiskProbe : IWinPeDiskProbe
             }
         }
 
-        return results;
+        return (results, extentsByDisk);
     }
 
-    private static WinPeDiskInfo ProbePhysicalDrive(int diskNumber, IReadOnlyList<string> volumeRoots)
+    private static WinPeDiskInfo ProbePhysicalDrive(
+        int diskNumber,
+        IReadOnlyList<string> volumeRoots,
+        IReadOnlyList<(long StartingOffset, string RootPath)>? diskVolumeExtents)
     {
         var devicePath = $@"\\.\PhysicalDrive{diskNumber}";
         using var handle = OpenDeviceHandle(devicePath, out var openError);
@@ -270,12 +286,14 @@ public sealed partial class Win32WinPeDiskProbe : IWinPeDiskProbe
 
         var partitionStyle = WinPeDiskPartitionStyle.Unknown;
         var partitionCount = 0;
+        IReadOnlyList<WinPeDiskPartitionEntry> partitions = [];
         if (!isOffline)
         {
             if (TryQueryDriveLayoutEx(handle, out var layout, out var layoutError))
             {
                 partitionStyle = layout.PartitionStyle;
                 partitionCount = layout.PartitionCount;
+                partitions = AttachVolumeRootsToPartitions(layout.Partitions, diskVolumeExtents);
             }
             else if (!isRemovableOrExternal)
             {
@@ -299,7 +317,34 @@ public sealed partial class Win32WinPeDiskProbe : IWinPeDiskProbe
             PartitionStyle: partitionStyle,
             PartitionCount: partitionCount,
             VolumeRoots: volumeRoots,
-            ProbeError: probeError);
+            ProbeError: probeError,
+            Partitions: partitions);
+    }
+
+    private static IReadOnlyList<WinPeDiskPartitionEntry> AttachVolumeRootsToPartitions(
+        IReadOnlyList<WinPeDiskPartitionEntry> partitions,
+        IReadOnlyList<(long StartingOffset, string RootPath)>? diskVolumeExtents)
+    {
+        if (partitions.Count == 0 || diskVolumeExtents is null || diskVolumeExtents.Count == 0)
+            return partitions;
+
+        var matched = new List<WinPeDiskPartitionEntry>(partitions.Count);
+        foreach (var part in partitions)
+        {
+            string? root = null;
+            foreach (var extent in diskVolumeExtents)
+            {
+                if (extent.StartingOffset == part.StartingOffsetBytes)
+                {
+                    root = extent.RootPath;
+                    break;
+                }
+            }
+
+            matched.Add(root is null ? part : part with { VolumeRoot = root });
+        }
+
+        return matched;
     }
 
     private static SafeFileHandle OpenDeviceHandle(string devicePath, out int lastError)
@@ -419,18 +464,18 @@ public sealed partial class Win32WinPeDiskProbe : IWinPeDiskProbe
         return error == ErrorWriteProtect;
     }
 
-    private static bool TryGetVolumeDiskExtents(
+    private static bool TryGetVolumeDiskExtentDetails(
         SafeFileHandle handle,
-        out IReadOnlyList<int> diskNumbers,
+        out IReadOnlyList<VolumeDiskExtentData> extents,
         out int error)
     {
         if (TryDeviceIoControlDynamic(handle, IoctlVolumeGetVolumeDiskExtents, ReadOnlySpan<byte>.Empty, 256, 65536, out var output, out var returned, out error)
-            && Win32StorageParsers.TryParseVolumeDiskExtents(output.AsSpan(0, (int)returned), out diskNumbers))
+            && Win32StorageParsers.TryParseVolumeDiskExtentDetails(output.AsSpan(0, (int)returned), out extents))
         {
             return true;
         }
 
-        diskNumbers = [];
+        extents = [];
         return false;
     }
 

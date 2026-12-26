@@ -84,6 +84,15 @@ public sealed record WinPeVolumeInfo(
     public bool SpansMultipleDisks => DiskNumbers.Count > 1;
 }
 
+/// <summary>Partição GPT/MBR individual sondada via <c>IOCTL_DISK_GET_DRIVE_LAYOUT_EX</c>.</summary>
+public sealed record WinPeDiskPartitionEntry(
+    int PartitionNumber,
+    Guid PartitionId,
+    Guid PartitionType,
+    long StartingOffsetBytes,
+    long LengthBytes,
+    string? VolumeRoot = null);
+
 /// <summary>Informações de um disco físico sondado via Win32 IOCTL.</summary>
 public sealed record WinPeDiskInfo(
     int DiskNumber,
@@ -99,7 +108,8 @@ public sealed record WinPeDiskInfo(
     WinPeDiskPartitionStyle PartitionStyle,
     int PartitionCount,
     IReadOnlyList<string> VolumeRoots,
-    string? ProbeError = null)
+    string? ProbeError = null,
+    IReadOnlyList<WinPeDiskPartitionEntry>? Partitions = null)
 {
     public bool HasProbeError => !string.IsNullOrWhiteSpace(ProbeError);
 
