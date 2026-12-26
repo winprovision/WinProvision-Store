@@ -15,6 +15,9 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // Um erro dentro de um evento da janela derruba o processo sem passar pelo catch abaixo.
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => LogFailure(e.ExceptionObject.ToString());
+
         var dryRun = args.Contains("--dry-run");
         var controller = new PeUiController(new WinPeAgentOptions(DryRun: dryRun));
         App.ShellFactory = () => controller.Shell;
@@ -29,11 +32,24 @@ internal static class Program
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"A interface gráfica falhou: {ex.Message}");
+            LogFailure(ex.ToString());
             return 1;
         }
 
         return controller.ExitCode;
+    }
+
+    private static void LogFailure(string? details)
+    {
+        Console.Error.WriteLine($"A interface gráfica falhou: {details}");
+        try
+        {
+            File.AppendAllText(@"X:\winprovision-ui-error.log", $"{DateTime.Now:O} {details}{Environment.NewLine}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Não foi possível gravar o log da interface: {ex.Message}");
+        }
     }
 
     private static void Attach(IClassicDesktopStyleApplicationLifetime lifetime, PeUiController controller)

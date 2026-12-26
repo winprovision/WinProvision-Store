@@ -234,6 +234,20 @@ public sealed class ModularBoundaryTests
         }
     }
 
+    [Theory]
+    [InlineData("WinProvision.PeUi")]
+    [InlineData("WinProvision.PeAgent")]
+    public void WinPeAppsDoNotAskForNamedCultures(string app)
+    {
+        // Publicados com InvariantGlobalization: pedir "en-US" derruba o programa dentro do WinPE.
+        var offenders = Directory.EnumerateFiles(Path.Combine(SrcRoot, "Apps", app), "*.cs", SearchOption.AllDirectories)
+            .Where(f => File.ReadAllText(f) is var text
+                && (text.Contains("GetCultureInfo(", StringComparison.Ordinal) || text.Contains("new CultureInfo(", StringComparison.Ordinal)))
+            .ToList();
+
+        Assert.Empty(offenders);
+    }
+
     [Fact]
     public void PeUiMayOnlyReferenceContractsCoreAndWinPeExtension()
     {

@@ -17,8 +17,6 @@ namespace WinProvision.PeUi;
 /// </summary>
 internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdownGuard, IWinPeConsole
 {
-    private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("en-US");
-
     private readonly WinPeAgentOptions _options;
     private readonly CancellationTokenSource _cts = new();
     private readonly ProgressPageViewModel _progress = new();
@@ -245,7 +243,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
         if (speed <= 0)
             return;
 
-        item.DetailCenter = $"{(speed / 1048576).ToString("0.0", Culture).Replace('.', ',')} MB/s";
+        item.DetailCenter = $"{(speed / 1048576).ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',')} MB/s";
         item.DetailRight = $"Tempo restante: {TimeSpan.FromSeconds((total - done) / speed):mm\\:ss}";
     }
 
@@ -642,7 +640,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
     private static string Size(long bytes)
     {
         var gib = bytes / (double)WinPeDiskSelector.BytesPerGiB;
-        return (gib >= 1024 ? $"{(gib / 1024).ToString("0.##", Culture)} TB" : $"{gib.ToString("0.##", Culture)} GB").Replace('.', ',');
+        return (gib >= 1024 ? $"{(gib / 1024).ToString("0.##", CultureInfo.InvariantCulture)} TB" : $"{gib.ToString("0.##", CultureInfo.InvariantCulture)} GB").Replace('.', ',');
     }
 
     private static string ReleaseName(WinPeAutonomousConfig? config) =>
