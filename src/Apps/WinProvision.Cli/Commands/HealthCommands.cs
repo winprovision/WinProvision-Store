@@ -21,9 +21,12 @@ internal sealed class HealthCommands(CliContext context)
 
         if (cli.Has("check"))
         {
-            // As listagens registram o próprio desfecho no histórico.
-            await services.Packages.GetInstalledAsync(cancellationToken: ct);
-            await services.Packages.GetUpgradesAsync(cancellationToken: ct);
+            using (context.StartActivity(cli, "Verificando saúde dos gerenciadores"))
+            {
+                // As listagens registram o próprio desfecho no histórico.
+                await services.Packages.GetInstalledAsync(cancellationToken: ct);
+                await services.Packages.GetUpgradesAsync(cancellationToken: ct);
+            }
         }
 
         var reports = services.Packages.EnabledProviderIds().Select(id => health.Evaluate(id)).ToList();

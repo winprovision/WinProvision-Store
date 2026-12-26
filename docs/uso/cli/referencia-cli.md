@@ -12,7 +12,8 @@ Ela permite pesquisar, instalar, atualizar e desinstalar pacotes em múltiplos p
 
 - **Executável**: `winprovision.exe` (instalado em `%ProgramFiles%\WinProvision Store` e registrado automaticamente no `PATH` do sistema).
 - **Sintaxe de opções**: aceita tanto `--opcao valor` quanto `--opcao=valor`. Flags booleanas não recebem valor.
-- **Fonte padrão**: em `install`, `upgrade` e `uninstall`, quando `--source` é omitido, o provedor padrão é `winget`.
+- **Consulta incompleta**: se `list` ou `updates` não têm o que mostrar porque algum gerenciador falhou, o resultado é uma falha (código `1`), não uma lista vazia.
+- **Fonte padrão**: sem `--source`, `install` e `upgrade` usam a configuração `packages.defaultSource` (padrão: `winget`); `uninstall` usa `winget`. Sem `--scope`, `install` usa `packages.defaultScope` (padrão: `default`).
 - **Ajuda contextual**:
   - `winprovision --help` ou `-h`: exibe a ajuda geral.
   - `winprovision <comando> --help`: exibe apenas a ajuda do comando informado (também aceita `winprovision --help <comando>`).
@@ -31,28 +32,45 @@ Para habilitar em todas as sessões, adicione a linha acima ao seu `$PROFILE`.
 
 ## Saída em texto
 
-Sem `--json`, a saída usa colunas alinhadas. `search`, `list` e `updates` avisam o que estão consultando, mostram um pacote por linha (id, nome, versões e provedor) e terminam com o resumo:
+Sem `--json`, a saída separa **resultado** (`stdout`) de **progresso, avisos e erros** (`stderr`):
+
+- **Cores e símbolos:** em terminal interativo com suporte a ANSI (Windows 10 1809+), usa verde para sucesso, amarelo para aviso, vermelho para erro e cinza para texto secundário. Sem Unicode, usa `OK`, `X`, `#`, `-` e `->`. A variável `NO_COLOR` com valor não vazio desativa cores.
+- **Redirecionamento:** quando `stdout` ou `stderr` é redirecionado, cada fluxo é avaliado em separado — sem cores, sem `\r` e sem animação no fluxo redirecionado.
+- **Progresso:** em terminal interativo, operações e consultas mostram uma única linha animada no `stderr` (barra com porcentagem e bytes quando o provedor informa, ou indicador giratório com a etapa atual). Quando redirecionado, uma linha simples é emitida apenas na mudança de etapa. Linhas brutas de ferramentas externas são descartadas (o log em arquivo mantém os detalhes completos).
+
+`search`, `list` e `updates` mostram um pacote por linha (id, nome, versões e identificador de `--source`) e terminam com a contagem simples:
 
 ```text
-→ Verificando atualizações em todos os provedores...
 7zip.7zip  7-Zip  24.08 → 24.09    winget
 Git.Git    Git    2.47.0 → 2.47.1  winget
-Resumo: 2 pacotes · Exit code: 0
+2 pacotes.
 ```
 
-`install`, `upgrade` e `uninstall` escrevem uma linha por pacote (antes da operação, completada com o resultado) e um resumo:
+`install`, `upgrade` e `uninstall` exibem um título, animam o progresso do pacote atual no `stderr` (com posição `N de M` em lotes) e gravam uma linha fixa no `stdout` somente depois que cada pacote conclui:
 
 ```text
-→ Verificando atualizações em todos os provedores...
-  2 pacotes elegíveis · 0 bloqueados por política
-[1/2] 7zip.7zip  24.08 → 24.09   [OK]
-[2/2] Git.Git    2.47.0 → 2.47.1 [OK]
-Resumo: 2 atualizados, 0 falhas · Exit code: 0
+Atualizando 2 pacotes
+
+  ✓ 7zip.7zip   24.08 → 24.09
+  ✓ Git.Git     2.47.0 → 2.47.1
+
+2 atualizados.
 ```
 
-- O resultado é `[OK]`, `[FALHA]`, `[REINICIAR]` ou `[CANCELADO]`; o motivo de cada falha vai para o `stderr`.
-- "Bloqueados por política" são as atualizações retidas por repetirem sem avançar a versão; `upgrade --all` não as instala, com ou sem `--source`.
-- As mensagens intermediárias de progresso desses três comandos não são exibidas.
+Em falha, o motivo e a ação sugerida vão para o `stderr` sem códigos internos nem `Exit code:` (o código de saída continua sendo devolvido pelo processo):
+
+```text
+  ✗ Git.Git   Falhou
+
+Erro: Git.Git (WinGet) falhou.
+  Motivo: Sem conexão com a internet.
+  O que fazer: Verifique a rede e tente de novo.
+  Detalhes: winprovision logs tail --level error
+
+1 falha.
+```
+
+- Atualizações retidas por repetirem sem avanço de versão são informadas como aviso no `stderr`; `upgrade --all` não as instala, com ou sem `--source`.
 - Versões aparecem quando conhecidas: `upgrade --all` mostra atual e nova; `install --version` mostra a pedida.
 
 ---
@@ -78,7 +96,7 @@ Gerenciamento de catálogo, inventário, atualizações e ciclo de vida de aplic
 winprovision search <consulta> [--source winget|msstore|choco|winps|pwsh|installer|all] [--exact] [--limit <n>] [--json]
 winprovision show <id> [--source <src>] [--versions] [--json]
 winprovision list [--source <src>] [--query <filtro>] [--json]          (alias: installed)
-winprovision updates [--source <src>] [--include-suppressed] [--json]
+winprovision updates [--source <src>] [--include-unknown] [--include-suppressed] [--json]
 winprovision install <id> [--source <src>] [--version <v>] [--scope user|machine]
              [--silent|--interactive] [--override <args>] [--force] [--json]
 winprovision upgrade [<id>|--all] [--source <src>] [--include-unknown] [--silent] [--json]   (alias: update)
@@ -88,7 +106,7 @@ winprovision uninstall <id> [--source <src>] [--scope user|machine] [--silent]
 
 **Regras e opções relevantes:**
 
-- `--limit <n>` aceita inteiros entre `1` e `1000`.
+- `--limit <n>` aceita inteiros entre `1` e `1000` e vale **por gerenciador** (padrão: `25` por gerenciador consultado).
 - `--silent` e `--interactive` são mutuamente exclusivos.
 - Em `updates`, `--include-suppressed` exibe também atualizações ignoradas, pausadas ou filtradas pelas políticas de idade mínima.
 - Em `upgrade`, informe exatamente `<id>` **ou** `--all` (não ambos).

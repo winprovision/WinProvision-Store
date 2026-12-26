@@ -21,12 +21,18 @@ public static class ErrorCodeCatalog
         [(uint)WinGetHResult.NoManifestFound] = new(nameof(WinGetHResult.NoManifestFound), "Nenhum manifesto encontrado para o pacote solicitado."),
     };
 
-    /// <summary>Aceita decimal (<c>3010</c>) ou hexadecimal com prefixo (<c>0x8A150014</c>).</summary>
+    /// <summary>Aceita decimal (<c>3010</c>, ou negativo como o de um HRESULT) ou hexadecimal com prefixo (<c>0x8A150014</c>).</summary>
     public static bool TryParse(string raw, out uint value)
     {
         var text = raw.Trim();
         if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
             return uint.TryParse(text[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out value);
+
+        if (int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var signed))
+        {
+            value = unchecked((uint)signed);
+            return true;
+        }
 
         return uint.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value);
     }

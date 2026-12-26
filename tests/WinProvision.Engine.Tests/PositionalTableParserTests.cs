@@ -87,4 +87,49 @@ public sealed class PositionalTableParserTests
         Assert.Single(table.Rows);
         Assert.Equal(["Git", "Git.Git", "2.47.1"], table.Rows[0]);
     }
+
+    [Fact]
+    public void SingleSpaceInHeaderSplitsColumnsWhenTheRowsConfirmIt()
+    {
+        // Saída real do "winget search": o nome mais longo é menor que o cabeçalho "Nome".
+        const string output = """
+            Nome ID      Versão   Origem
+            -----------------------------
+            Git  Git.Git 2.56.1.2 winget
+            """;
+
+        var table = PositionalTableParser.Parse(output);
+
+        Assert.Equal(["Nome", "ID", "Versão", "Origem"], table.Headers);
+        Assert.Equal(["Git", "Git.Git", "2.56.1.2", "winget"], Assert.Single(table.Rows));
+    }
+
+    [Fact]
+    public void RowWithOnlySingleSpacesIsKeptWhenHeaderColumnsTouch()
+    {
+        const string output = """
+            Nome ID      Versão Origem
+            --------------------------
+            Gitx Git.Git 2.47.1 winget
+            """;
+
+        var table = PositionalTableParser.Parse(output);
+
+        Assert.Equal(["Gitx", "Git.Git", "2.47.1", "winget"], Assert.Single(table.Rows));
+    }
+
+    [Fact]
+    public void HeaderWithTwoWordsStaysOneColumn()
+    {
+        const string output = """
+            Name    Latest Version  Source
+            ------------------------------
+            Git     2.47.1          winget
+            Code    1.0             winget
+            """;
+
+        var table = PositionalTableParser.Parse(output);
+
+        Assert.Equal(["Name", "Latest Version", "Source"], table.Headers);
+    }
 }

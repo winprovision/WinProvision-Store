@@ -35,7 +35,7 @@ internal sealed class UnattendCommands(CliContext context)
     private int Presets(CliArguments cli, string command)
     {
         var items = UnattendPresets.All
-            .Select(p => new CliItem("preset", Source, p.Id, p.Name, null, null, null, p.Description))
+            .Select(p => new CliItem("preset", Source, p.Id, Localized(cli, p.Name), null, null, null, Localized(cli, p.Description)))
             .ToList();
         return context.Emit(cli, command, ExitCodes.Success, "Success", $"{items.Count} predefinições.", items);
     }
@@ -54,10 +54,10 @@ internal sealed class UnattendCommands(CliContext context)
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await File.WriteAllTextAsync(path, UnattendPlanStore.ToEditableJson(plan), new UTF8Encoding(false), ct);
 
-        var items = Summary(plan).Concat(source.Warnings.Select(Warning)).ToList();
+        var items = Summary(cli, plan).Concat(source.Warnings.Select(w => Warning(cli, w))).ToList();
         if (UnattendPlanStore.HasSecrets(plan))
         {
-            items.Add(Warning(new("plan.secrets",
+            items.Add(Warning(cli, new("plan.secrets",
                 "The product key, passwords and Wi-Fi profile XML were not written; add them to the plan before generating.")));
         }
 
@@ -91,7 +91,8 @@ internal sealed class UnattendCommands(CliContext context)
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await File.WriteAllBytesAsync(path, content, ct);
 
-        var warnings = Summary(plan).Concat(source.Warnings.Concat(UnattendValidator.Validate(plan).Warnings).Select(Warning)).ToList();
+        var warnings = Summary(cli, plan)
+            .Concat(source.Warnings.Concat(UnattendValidator.Validate(plan).Warnings).Select(w => Warning(cli, w))).ToList();
         return context.Emit(cli, command, ExitCodes.Success, "Success", $"Arquivo de resposta gravado em '{path}'.", warnings);
     }
 
@@ -160,8 +161,8 @@ internal sealed class UnattendCommands(CliContext context)
 
         var items = result.Files
             .Select(f => new CliItem("file", Source, f.RelativePath, f.RelativePath, null, null, null, $"{f.SizeBytes} bytes • sha256:{f.Sha256}"))
-            .Concat(Summary(plan))
-            .Concat(source.Warnings.Concat(result.Warnings).Select(Warning))
+            .Concat(Summary(cli, plan))
+            .Concat(source.Warnings.Concat(result.Warnings).Select(w => Warning(cli, w)))
             .ToList();
         return context.Emit(cli, command, ExitCodes.Success, "Success",
             $"Mídia zero-touch preparada em '{result.TargetDirectory}' ({result.Files.Count} arquivo(s)).", items);
@@ -274,19 +275,22 @@ internal sealed class UnattendCommands(CliContext context)
             return Fail(cli, command, ExitCodes.Usage, "xml", ex.Message);
         }
 
-        var warnings = result.Warnings.Select(Warning).ToList();
+        var warnings = result.Warnings.Select(w => Warning(cli, w)).ToList();
         return result.IsValid
             ? context.Emit(cli, command, ExitCodes.Success, "Success", $"XML válido: '{path}'.", warnings)
             : context.Emit(cli, command, ExitCodes.Usage, "Failed", $"XML inválido: '{path}'.", warnings,
-                [.. result.Errors.Select(e => new CliFailure(Source, e.Code, e.Message))]);
+                [.. result.Errors.Select(e => new CliFailure(Source, e.Code, cli.Has("json") ? e.Message : CliTranslations.Text(e)))]);
     }
 
-    private static IEnumerable<CliItem> Summary(UnattendPlan plan) =>
-        UnattendPlanSummary.Describe(plan).Select((line, i) =>
-            new CliItem("summary", Source, $"{i + 1}", line.ToString(), null, null, null, null));
+    private static string Localized(CliArguments cli, string text) => cli.Has("json") ? text : CliTranslations.Text(text);
 
-    private static CliItem Warning(UnattendIssue issue) =>
-        new("warning", Source, issue.Code, issue.Field ?? issue.Code, null, null, "Warning", issue.Message);
+    private static IEnumerable<CliItem> Summary(CliArguments cli, UnattendPlan plan) =>
+        UnattendPlanSummary.Describe(plan).Select((line, i) => new CliItem("summary", Source, $"{i + 1}",
+            cli.Has("json") ? line.ToString() : CliTranslations.Text(line), null, null, null, null));
+
+    private static CliItem Warning(CliArguments cli, UnattendIssue issue) =>
+        new("warning", Source, issue.Code, issue.Field ?? issue.Code, null, null, "Warning",
+            cli.Has("json") ? issue.Message : CliTranslations.Text(issue));
 
     private int Fail(CliArguments cli, string command, int exitCode, string code, string message) =>
         context.Emit(cli, command, exitCode, "Failed", null, null, [new CliFailure(Source, code, message)]);

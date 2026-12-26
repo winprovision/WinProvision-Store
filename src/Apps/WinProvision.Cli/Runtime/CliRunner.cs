@@ -12,9 +12,18 @@ namespace WinProvision.Cli.Runtime;
 /// Executa um comando já analisado. Não conhece especialistas: fala só com <see cref="MultiProviderOrchestrator"/>,
 /// <see cref="ICliEngines"/> e <see cref="ProvisioningOrchestrator"/>.
 /// </summary>
-public sealed class CliRunner(CliServices services, TextWriter stdout, TextWriter stderr)
+public sealed class CliRunner(
+    CliServices services,
+    TextWriter stdout,
+    TextWriter stderr,
+    TerminalCapabilities capabilities)
 {
-    private readonly CliContext context = new(services, stdout, stderr);
+    public CliRunner(CliServices services, TextWriter stdout, TextWriter stderr)
+        : this(services, stdout, stderr, TerminalCapabilities.Plain)
+    {
+    }
+
+    private readonly CliContext context = new(services, stdout, stderr, capabilities);
 
     public async Task<int> RunAsync(IReadOnlyList<string> args, CancellationToken cancellationToken = default)
     {
@@ -28,8 +37,8 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
             if (args.Contains("--json"))
                 return EmitUsageError(args, ex.Message);
 
-            stderr.WriteLine($"erro de sintaxe: {ex.Message}");
-            stderr.WriteLine("Use 'winprovision --help' para ver a sintaxe.");
+            context.Writer.Error(ex.Message);
+            context.Writer.ErrorDetail("O que fazer", "Use 'winprovision --help' para ver a sintaxe.");
             return ExitCodes.Usage;
         }
 
@@ -91,8 +100,13 @@ public sealed class CliRunner(CliServices services, TextWriter stdout, TextWrite
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            stderr.WriteLine("Operação cancelada.");
+            context.StopProgress();
+            context.Writer.Warning("Operação cancelada.");
             return ExitCodes.Cancelled;
+        }
+        finally
+        {
+            context.StopProgress();
         }
     }
 

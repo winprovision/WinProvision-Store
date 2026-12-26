@@ -63,14 +63,18 @@ internal sealed class OfficeCommands(CliContext context)
         if (services.Provisioning is not { } provisioning)
             return Unavailable(cli, command, product);
 
-        var progress = context.ProgressFor(cli);
-        var result = (cli.Subcommand, plan) switch
+        OperationResult result;
+        using (var progress = context.ProgressFor(cli, product))
         {
-            ("download", null) => await provisioning.DownloadOfficeFromConfigAsync(tool, configPath!, outputPath, progress, ct),
-            ("download", _) => await provisioning.DownloadOfficeAsync(tool, plan, outputPath!, progress, ct),
-            (_, null) => await provisioning.InstallOfficeFromConfigAsync(tool, configPath!, progress, ct),
-            _ => await provisioning.InstallOfficeAsync(tool, plan, progress, ct),
-        };
+            result = (cli.Subcommand, plan) switch
+            {
+                ("download", null) => await provisioning.DownloadOfficeFromConfigAsync(tool, configPath!, outputPath, progress, ct),
+                ("download", _) => await provisioning.DownloadOfficeAsync(tool, plan, outputPath!, progress, ct),
+                (_, null) => await provisioning.InstallOfficeFromConfigAsync(tool, configPath!, progress, ct),
+                _ => await provisioning.InstallOfficeAsync(tool, plan, progress, ct),
+            };
+        }
+
         return context.EmitOperation(cli, command, product, result);
     }
 
@@ -113,7 +117,9 @@ internal sealed class OfficeCommands(CliContext context)
             $"{product.Architecture} bits, {product.Language}"
             + (product.ExcludedApps.Count > 0 ? $", sem {string.Join(", ", product.ExcludedApps)}" : "")))];
 
-        var result = await provisioning.UninstallOfficeAsync(cli.Has("aggressive"), context.ProgressFor(cli), ct);
+        OperationResult result;
+        using (var progress = context.ProgressFor(cli, subject))
+            result = await provisioning.UninstallOfficeAsync(cli.Has("aggressive"), progress, ct);
         return result.IsSuccess
             ? context.Emit(cli, command, ExitCodes.Success, "Succeeded", result.Message!, items)
             : context.EmitOperation(cli, command, subject, result);
@@ -128,7 +134,9 @@ internal sealed class OfficeCommands(CliContext context)
         OdtInstallation? odt;
         if (cli.Subcommand == "odt install")
         {
-            var provisioned = await provisioning.ProvisionOdtAsync(context.ProgressFor(cli), ct);
+            OperationResult<OdtInstallation> provisioned;
+            using (var progress = context.ProgressFor(cli, subject))
+                provisioned = await provisioning.ProvisionOdtAsync(progress, ct);
             if (provisioned.Value is null)
                 return context.EmitOperation(cli, command, subject,
                     OperationResult.Fail(provisioned.ErrorCode, provisioned.Message ?? "Office Deployment Tool indisponível."));
@@ -141,11 +149,18 @@ internal sealed class OfficeCommands(CliContext context)
 
         var message = odt is null
             ? "Office Deployment Tool não encontrado. Use 'winprovision office odt install'."
-            : $"Office Deployment Tool disponível em '{odt.SetupPath}' (origem: {odt.Origin}).";
+            : $"Office Deployment Tool disponível em '{odt.SetupPath}' (origem: {(cli.Has("json") ? odt.Origin.ToString() : OriginName(odt.Origin))}).";
         var item = new CliItem("check", "office", subject, "Office Deployment Tool", null, null,
             odt is null ? "missing" : "available", odt?.SetupPath);
         return context.Emit(cli, command, ExitCodes.Success, "Succeeded", message, [item]);
     }
+
+    private static string OriginName(OdtOrigin origin) => origin switch
+    {
+        OdtOrigin.WinGet => "pacote do WinGet",
+        OdtOrigin.Tools => "pasta Tools",
+        _ => "download oficial da Microsoft",
+    };
 
     private int Unavailable(CliArguments cli, string command, string subject) => context.EmitOperation(cli, command, subject,
         OperationResult.Fail(OperationErrorCode.NotSupported, "O motor do Office não está disponível."));

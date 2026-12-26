@@ -11,13 +11,28 @@ using static WinProvision.Cli.Runtime.CliRunner;
 namespace WinProvision.Cli.Commands;
 
 /// <summary>O que os handlers compartilham: serviços, saída, consulta a provedores e montagem do envelope.</summary>
-internal sealed class CliContext(CliServices services, TextWriter stdout, TextWriter stderr)
+internal sealed class CliContext(
+    CliServices services,
+    TextWriter stdout,
+    TextWriter stderr,
+    TerminalCapabilities capabilities)
 {
+    private Action? stopActiveProgress;
+
+    public CliContext(CliServices services, TextWriter stdout, TextWriter stderr)
+        : this(services, stdout, stderr, TerminalCapabilities.Plain)
+    {
+    }
+
     public CliServices Services { get; } = services;
 
     public TextWriter Stdout { get; } = stdout;
 
     public TextWriter Stderr { get; } = stderr;
+
+    public TerminalCapabilities Capabilities { get; } = capabilities;
+
+    public CliWriter Writer { get; } = new(stdout, stderr, capabilities);
 
     public async Task<AggregatedResult<T>> QueryAsync<T>(
         string? source,
@@ -55,10 +70,12 @@ internal sealed class CliContext(CliServices services, TextWriter stdout, TextWr
         var code = ExitCodes.From(result);
         if (result.IsSuccess)
         {
-            var message = result.Status == OperationStatus.NeedsReboot
-                ? $"{command} concluído: {subject}. Reinicialização necessária."
-                : $"{command} concluído: {subject}.";
-            return Emit(cli, command, code, StatusName(result.Status), message);
+            var jsonMessage = CliMessages.JsonOperationMessage(command, subject, result);
+            if (cli.Has("json"))
+                return Emit(cli, command, code, StatusName(result.Status), jsonMessage);
+
+            var humanMessage = CliMessages.HumanOperationMessage(command, subject, result);
+            return Emit(cli, command, code, StatusName(result.Status), humanMessage);
         }
 
         return Emit(cli, command, code, StatusName(result.Status), null, null, [FailureOf(subject, result)]);
@@ -73,18 +90,42 @@ internal sealed class CliContext(CliServices services, TextWriter stdout, TextWr
         List<CliItem>? items = null,
         List<CliFailure>? failures = null)
     {
+        StopProgress();
         var envelope = new CliEnvelope(command, exitCode, status, message,
             items ?? new List<CliItem>(), failures ?? new List<CliFailure>());
         if (cli.Has("json"))
             Stdout.WriteLine(JsonSerializer.Serialize(envelope, CliJsonContext.Default.CliEnvelope));
         else
-            CliConsoleRenderer.Write(Stdout, Stderr, envelope);
+            CliConsoleRenderer.Write(Writer, envelope);
 
         return exitCode;
     }
 
-    public ConsoleProgress? ProgressFor(CliArguments cli) =>
-        cli.Has("json") ? null : new ConsoleProgress(Stderr);
+    public CliProgressRenderer? ProgressFor(CliArguments cli, string? label = null)
+    {
+        if (cli.Has("json"))
+            return null;
+
+        StopProgress();
+        var renderer = new CliProgressRenderer(Writer, label);
+        stopActiveProgress = renderer.Dispose;
+        return renderer;
+    }
+
+    public CliProgressRenderer? StartActivity(CliArguments cli, string message)
+    {
+        var progress = ProgressFor(cli);
+        progress?.Report(new OperationProgress(CliProgressRenderer.StatusStage, Message: message));
+        return progress;
+    }
+
+    public async Task<T> RunActivityAsync<T>(CliArguments cli, string message, Func<Task<T>> action)
+    {
+        using var _ = StartActivity(cli, message);
+        return await action();
+    }
+
+    public void StopProgress() => Interlocked.Exchange(ref stopActiveProgress, null)?.Invoke();
 
     public static CliItem PackageItem(PackageIdentity identity, string name, string version, string? available) =>
         new("package", identity.ProviderId, identity.PackageId, name, version, available, null, null);
@@ -118,14 +159,4 @@ internal sealed class CliContext(CliServices services, TextWriter stdout, TextWr
         OperationStatus.Failed => "failed",
         _ => "unknown",
     };
-
-    /// <summary>Progresso em linhas curtas no Stderr. Não acumula nada na memória.</summary>
-    public sealed class ConsoleProgress(TextWriter writer) : IProgress<OperationProgress>
-    {
-        public void Report(OperationProgress value)
-        {
-            if (value.Message is { Length: > 0 } message)
-                writer.WriteLine($"[{value.Stage}] {message}");
-        }
-    }
 }

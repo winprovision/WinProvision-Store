@@ -20,7 +20,7 @@ Primeira versão estável do **WinProvision Store** para Windows 10 (1809+) e Wi
 - **API local em segundo plano:** opção desligada por padrão em Configurações → Experimentais; `winprovision app status|updates|show` consulta o aplicativo aberto por canal local restrito ao mesmo usuário, sem abrir porta de rede.
 - **Detecção e remoção de sobras:** após desinstalar pelas páginas Instalados, Atualizações ou Histórico, o aplicativo lista pastas, atalhos, serviços e tarefas remanescentes e remove apenas os itens marcados. Com reinício pendente, a lista aparece depois de reiniciar; se o aplicativo fechar antes, a limpeza continua na próxima abertura (`uninstall --leftovers list|remove` na CLI, com código de saída `1` quando uma sobra não pôde ser removida).
 - **Desinstalação ampliada:** reconhecimento de NSIS, InstallShield, Wise e Squirrel, fallback para o desinstalador registrado quando o do WinGet falha e confirmação de remoção no registro antes de reportar sucesso.
-- **Saída da CLI:** colunas alinhadas; buscar, listar, instalar, atualizar e desinstalar mostram uma linha por pacote e um resumo com o código de saída. `upgrade --all --source` também retém as atualizações persistentes suprimidas.
+- **Saída da CLI:** detecção de capacidades do terminal (cores ANSI no Windows 10 1809+, `NO_COLOR`, fallback ASCII e redirecionamento separado de `stdout`/`stderr`), progresso síncrono e thread-safe no `stderr` (barra com porcentagem/bytes ou indicador por etapa), erros em linguagem simples com motivo e ação sugerida, linhas fixas por pacote concluído, resumos sem `Exit code` e ajuda curta com detalhes por comando em `winprovision <comando> --help`. A saída `--json` permanece inalterada. `upgrade --all --source` também retém as atualizações persistentes suprimidas.
 - **Códigos de saída e diagnóstico:** tratamento específico para cancelamento, versão já instalada, instalador que recusa administrador e falhas conhecidas na CLI do WinGet, na API COM e no desinstalador local.
 - **Menos pedidos do UAC:** um único pedido de elevação vale para operações sequenciais (expira após 5 minutos ocioso), e instaladores que exigem administrador segundo o manifesto do WinGet já iniciam pelo `WinProvision Elevator`.
 - **Provisionamento unificado em 7 etapas:** perfil declarativo e geração de `autounattend.xml` com suporte a WinPE, limpeza de pacotes Appx, ajustes de sistema (`Machine`/`User`), `SetupComplete` e `FirstLogon`.
@@ -34,6 +34,13 @@ Primeira versão estável do **WinProvision Store** para Windows 10 (1809+) e Wi
 
 ### Corrigido
 
+- **`show` na CLI:** passa a mostrar editor, licença, site e descrição quando o gerenciador os informa.
+- **CLI em português:** estados, diagnósticos e a saída de `unattend` deixam de aparecer em inglês. A saída `--json` não muda.
+- **Mensagens de erro da CLI:** títulos e conselhos passam a condizer com o problema (aplicativo fechado, perfil ou arquivo de resposta com erro, servidor indisponível, valor inválido), a dica de ajuda não se repete e `error` aceita decimal negativo.
+- **`updates --include-unknown`:** a CLI passa a aceitar a opção, para listar o que `upgrade --all --include-unknown` atualizaria.
+- **Consulta que falha na CLI:** `list` e `updates` não afirmam mais que não há pacotes ou atualizações quando um gerenciador não respondeu.
+- **Fonte e escopo padrão na CLI:** `install` e `upgrade` passam a respeitar `packages.defaultSource`, e `install` respeita `packages.defaultScope`.
+- **Busca do WinGet:** quando todos os nomes ou versões eram curtos, as colunas saíam trocadas e o ID do pacote vinha errado.
 - **Desinstalação que exige administrador:** programas instalados só para o usuário agora pedem a permissão pelo `WinProvision Elevator`, em vez de falhar ou abrir um UAC próprio, e a recusa aparece como falta de permissão.
 - **Remoção de sobras:** programas registrados com a versão no nome agora têm as sobras detectadas, itens presos são tentados de novo, serviços são parados antes de apagar, itens já removidos não geram erro e a falha mostra a causa, o arquivo preso e o programa que o usa.
 - **Instalação do Chocolatey e do PowerShell 7:** sem privilégios de administrador, o reparo agora pede a confirmação do UAC em vez de falhar; e o estado dos gerenciadores PowerShell informa o que falta em vez de um código interno.

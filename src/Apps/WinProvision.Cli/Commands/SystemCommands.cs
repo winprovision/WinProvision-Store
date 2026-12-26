@@ -34,33 +34,36 @@ internal sealed class SystemCommands(CliContext context)
         var environment = services.Environment.GetCurrent();
         var healthy = true;
 
-        items.Add(new CliItem("check", null, "privilégios", null, null, null,
-            environment.Privilege == PrivilegeLevel.StandardUser ? "info" : "ok", environment.Privilege.ToString()));
-        items.Add(new CliItem("check", null, "arquitetura", null, null, null, "info", environment.Architecture));
-
-        var toolsPresent = Directory.Exists(services.ToolsRoot);
-        items.Add(new CliItem("check", null, "tools", null, null, null, toolsPresent ? "ok" : "missing", services.ToolsRoot));
-        healthy &= await CheckToolsAsync(items, ct);
-
-        foreach (var providerId in services.Registry.ProviderIds)
+        using (context.StartActivity(cli, "Diagnosticando ambiente"))
         {
-            var resolved = services.Registry.Resolve(providerId);
-            if (!resolved.IsSuccess || resolved.Value is null)
+            items.Add(new CliItem("check", null, "privilégios", null, null, null,
+                environment.Privilege == PrivilegeLevel.StandardUser ? "info" : "ok", environment.Privilege.ToString()));
+            items.Add(new CliItem("check", null, "arquitetura", null, null, null, "info", environment.Architecture));
+
+            var toolsPresent = Directory.Exists(services.ToolsRoot);
+            items.Add(new CliItem("check", null, "tools", null, null, null, toolsPresent ? "ok" : "missing", services.ToolsRoot));
+            healthy &= await CheckToolsAsync(items, ct);
+
+            foreach (var providerId in services.Registry.ProviderIds)
             {
-                items.Add(new CliItem("engine", null, providerId, null, null, null, "unavailable", resolved.Message));
-                healthy = false;
-                continue;
+                var resolved = services.Registry.Resolve(providerId);
+                if (!resolved.IsSuccess || resolved.Value is null)
+                {
+                    items.Add(new CliItem("engine", null, providerId, null, null, null, "unavailable", resolved.Message));
+                    healthy = false;
+                    continue;
+                }
+
+                var health = await resolved.Value.CheckHealthAsync(ct);
+                var ready = health.IsSuccess && health.Value is true;
+                items.Add(new CliItem("engine", null, providerId, null, null, null,
+                    ready ? "ok" : "fail", health.Message ?? (ready ? "pronto" : "indisponível")));
+                healthy &= ready;
             }
 
-            var health = await resolved.Value.CheckHealthAsync(ct);
-            var ready = health.IsSuccess && health.Value is true;
-            items.Add(new CliItem("engine", null, providerId, null, null, null,
-                ready ? "ok" : "fail", health.Message ?? (ready ? "pronto" : "indisponível")));
-            healthy &= ready;
+            var now = (services.Clock ?? TimeProvider.System).GetUtcNow();
+            items.Add(BuildCatalogDoctorItem(services.CatalogStatus?.Invoke(), now));
         }
-
-        var now = (services.Clock ?? TimeProvider.System).GetUtcNow();
-        items.Add(BuildCatalogDoctorItem(services.CatalogStatus?.Invoke(), now));
 
         var code = healthy ? ExitCodes.Success : ExitCodes.Failure;
         return context.Emit(cli, "doctor", code, StatusFor(code), null, items);
@@ -211,7 +214,9 @@ internal sealed class SystemCommands(CliContext context)
                 continue;
             }
 
-            var result = await services.Engines.ProvisionAsync(engineId, context.ProgressFor(cli), ct);
+            OperationResult result;
+            using (var progress = context.ProgressFor(cli, CliMessages.ProviderDisplayName(engineId)))
+                result = await services.Engines.ProvisionAsync(engineId, progress, ct);
             code = ExitCodes.Combine(code, ExitCodes.From(result));
             items.Add(new CliItem("engine", null, engineId, null, null, null, StatusName(result.Status), result.Message));
             if (!result.IsSuccess)
@@ -236,6 +241,12 @@ internal sealed class SystemCommands(CliContext context)
         var entry = ErrorCodeCatalog.Find(code);
         if (entry is null)
         {
+            if (!cli.Has("json"))
+            {
+                context.Writer.Error($"Código 0x{code:X8} não reconhecido.");
+                return ExitCodes.Failure;
+            }
+
             return context.Emit(cli, "error", ExitCodes.Failure, "failed", null, null,
                 [new CliFailure($"0x{code:X8}", nameof(OperationErrorCode.Unknown), "código não reconhecido.")]);
         }
@@ -283,14 +294,17 @@ internal sealed class SystemCommands(CliContext context)
         using var log = await OpenPhaseLog(phase);
         log?.Log(LogLevel.Info, "apply", $"Início da fase {phase} com o perfil {fullPath}.");
 
-        var consoleProgress = context.ProgressFor(cli);
-        IProgress<OperationProgress>? progress = log is null
-            ? consoleProgress
-            : new PhaseLogProgress(log, consoleProgress);
+        OperationResult result;
+        using (var consoleProgress = context.ProgressFor(cli))
+        {
+            var progress = log is null
+                ? (IProgress<OperationProgress>?)consoleProgress
+                : new PhaseLogProgress(log, consoleProgress);
 
-        using var _ = CliComposition.EnterApplyPhase(phase);
-        var result = await services.Provisioning.ApplyAsync(
-            parsed.Value, phase, resumeCommand, implicitPhase || cli.Has("continue-on-error"), progress, ct);
+            using var _ = CliComposition.EnterApplyPhase(phase);
+            result = await services.Provisioning.ApplyAsync(
+                parsed.Value, phase, resumeCommand, implicitPhase || cli.Has("continue-on-error"), progress, ct);
+        }
         var partial = result.Status == OperationStatus.PartialSuccess;
         log?.Log(!result.IsSuccess ? LogLevel.Error : partial ? LogLevel.Warning : LogLevel.Info, "apply",
             $"Fim da fase {phase}: {StatusName(result.Status)} {result.Message}".TrimEnd());
@@ -499,9 +513,10 @@ internal sealed class SystemCommands(CliContext context)
         }
 
         if (cli.Has("apply"))
-            return context.EmitOperation(cli, command, "WinProvision", await updater.ApplyAsync(ct));
+            return context.EmitOperation(cli, command, "WinProvision",
+                await context.RunActivityAsync(cli, "Atualizando WinProvision", () => updater.ApplyAsync(ct)));
 
-        var check = await updater.CheckAsync(ct);
+        var check = await context.RunActivityAsync(cli, "Verificando atualizações do WinProvision", () => updater.CheckAsync(ct));
         if (!check.IsSuccess || check.Value is null)
             return context.EmitOperation(cli, command, "WinProvision", check);
 
