@@ -50,9 +50,6 @@ public static partial class WinPeConfigValidator
 
         if (!Enum.IsDefined(config.Mode))
             Error("mode.invalid", "Modo de execução inválido.");
-        else if (config.Mode == WinPeExecutionMode.Interactive)
-            // O agente só sabe instalar sozinho: aceitar "interativo" formataria o disco sem perguntar.
-            Error("mode.interactiveUnavailable", "O modo interativo ainda não está disponível. Use o modo autônomo.");
 
         if (config.MediaId == Guid.Empty)
             Error("mediaId.empty", "O identificador da mídia (mediaId) não pode ser vazio.");

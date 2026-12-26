@@ -184,6 +184,68 @@ public sealed class WinPeAgentOrchestratorTests
     }
 
     [Fact]
+    public async Task InteractiveModeAppliesOnlyAfterTypedConfirmation()
+    {
+        var session = new FakeInteractiveSession();
+        var harness = new TestHarness(MakeValidConfig() with { Mode = WinPeExecutionMode.Interactive }, isWinPe: true, session);
+
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.True(session.Confirmed);
+        Assert.True(harness.ApplyImageCalled);
+        Assert.Equal([0], session.Question!.Disks.Where(d => d.Selectable).Select(d => d.Disk.DiskNumber));
+    }
+
+    [Fact]
+    public async Task InteractiveModeWithoutConfirmationTouchesNothing()
+    {
+        var session = new FakeInteractiveSession { Confirm = false };
+        var harness = new TestHarness(MakeValidConfig() with { Mode = WinPeExecutionMode.Interactive }, isWinPe: true, session);
+
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(130, result.ExitCode);
+        Assert.False(harness.ApplyImageCalled);
+        Assert.False(harness.PowerActionCalled);
+        Assert.DoesNotContain("execute", harness.ExecutedStages);
+    }
+
+    [Fact]
+    public async Task InteractiveModeWithoutSessionIsRefused()
+    {
+        var harness = new TestHarness(MakeValidConfig() with { Mode = WinPeExecutionMode.Interactive }, isWinPe: true);
+
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
+
+        Assert.Equal(3, result.ExitCode);
+        Assert.False(harness.ProbeCalled);
+    }
+
+    private sealed class FakeInteractiveSession : IWinPeInteractiveSession
+    {
+        public bool Confirm { get; init; } = true;
+        public bool Confirmed { get; private set; }
+        public WinPeDiskQuestion? Question { get; private set; }
+
+        public Task<OperationResult<string>> AskEditionAsync(string defaultEditionId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Ok(defaultEditionId));
+
+        public Task<OperationResult<WinPeDiskAnswer>> AskDiskAsync(WinPeDiskQuestion question, CancellationToken cancellationToken = default)
+        {
+            Question = question;
+            return Task.FromResult(OperationResults.Ok(new WinPeDiskAnswer(0, WinPeWipeScope.OsDiskOnly)));
+        }
+
+        public Task<OperationResult> ConfirmEraseAsync(WinPePartitionPlan plan, CancellationToken cancellationToken = default)
+        {
+            Confirmed = Confirm;
+            return Task.FromResult(Confirm ? OperationResult.Ok() : OperationResult.CancelledResult("Sem confirmação."));
+        }
+    }
+
+    [Fact]
     public async Task ConsoleCountdownGuardCancelsImmediatelyWhenEscapeKeyPressed()
     {
         var console = new FakeConsole(keysToPress: [new ConsoleKeyInfo('\x1b', ConsoleKey.Escape, false, false, false)]);
@@ -211,7 +273,7 @@ public sealed class WinPeAgentOrchestratorTests
         public string? NetworkErrorMessage { get; set; }
         public WinPeAgentOrchestrator Orchestrator { get; }
 
-        public TestHarness(WinPeAutonomousConfig? config, bool isWinPe)
+        public TestHarness(WinPeAutonomousConfig? config, bool isWinPe, IWinPeInteractiveSession? session = null)
         {
             var configFs = new FakeConfigFileSystem();
             if (config is not null)
@@ -283,6 +345,7 @@ public sealed class WinPeAgentOrchestratorTests
                 downloaderFactory: _ => null,
                 localImageLocator: new WinPeLocalImageLocator(localFs),
                 console: console,
+                interactiveSession: session,
                 onStageStarted: stage => ExecutedStages.Add(stage));
         }
     }

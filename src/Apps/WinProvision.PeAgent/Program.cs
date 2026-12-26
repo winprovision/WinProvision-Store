@@ -97,7 +97,8 @@ internal static class Program
                 httpClient,
                 cfg.Network.Proxy,
                 Path.Combine(options.LogDirectory ?? environment.DefaultLogDirectory, "temp")),
-            console: SystemWinPeConsole.Instance);
+            console: SystemWinPeConsole.Instance,
+            interactiveSession: new ConsoleWinPeInteractiveSession(SystemWinPeConsole.Instance));
 
         var result = await orchestrator.RunAsync(options, cts.Token).ConfigureAwait(false);
         if (!result.Succeeded)

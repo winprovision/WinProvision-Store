@@ -225,6 +225,11 @@
               </StackPanel>
             </UniformGrid>
 
+            <Border Classes="winpe-info" IsVisible="{Binding Config.IsInteractiveMode}">
+              <TextBlock TextWrapping="Wrap" FontSize="12"
+                         Text="{t:Translate 'In WinPE you will be asked for the edition (if downloading the image), the Windows disk, and what to erase, and you must type APAGAR; everything else comes from this configuration.'}"/>
+            </Border>
+
             <UniformGrid Columns="3">
               <StackPanel Spacing="4" Margin="0,0,10,0">
                 <TextBlock Classes="winpe-label" Text="{t:Translate WinPE language}"/>
@@ -854,7 +859,7 @@
         <!-- Validação e Geração -->
         <Border Classes="winpe-card">
           <StackPanel Spacing="12">
-            <TextBlock Text="{t:Translate Generate autonomous WinPE media}" FontSize="16" FontWeight="SemiBold"/>
+            <TextBlock Text="{t:Translate Generate WinPE media}" FontSize="16" FontWeight="SemiBold"/>
 
             <!-- Erros de validação -->
             <Border Classes="winpe-error" IsVisible="{Binding HasValidationErrors}">

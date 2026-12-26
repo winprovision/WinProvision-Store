@@ -167,14 +167,14 @@ public static class WinPeDiskSelector
                     $"o que é incompatível com wipeScope '{config.WipeScope}'.");
             }
 
-            if (!config.AllowUnknownMediaType)
+            if (context.ChosenOsDiskNumber is null && !config.AllowUnknownMediaType)
             {
                 return Fail(
                     $"Abortado: existe disco interno com tipo de mídia desconhecido ({FormatDiskList(unknownDisks)}) " +
                     "e 'allowUnknownMediaType' está desativado.");
             }
 
-            if (config.OsDisk != WinPeOsDiskPolicy.PreferNvmeThenSataSsdThenHdd)
+            if (context.ChosenOsDiskNumber is null && config.OsDisk != WinPeOsDiskPolicy.PreferNvmeThenSataSsdThenHdd)
             {
                 return Fail(
                     $"Abortado: existe disco interno com tipo de mídia desconhecido ({FormatDiskList(unknownDisks)}) " +
@@ -183,7 +183,15 @@ public static class WinPeDiskSelector
         }
 
         // 6. Escolher o disco do Windows.
-        var osDiskResult = SelectOsDisk(eligibleDisks, config);
+        // Escolha manual (modo interativo) substitui a política, nunca as proteções acima.
+        var osDiskResult = context.ChosenOsDiskNumber is { } chosen
+            ? eligibleDisks.FirstOrDefault(d => d.DiskNumber == chosen) is { } picked
+                ? OperationResults.Ok(picked)
+                : OperationResults.Fail<WinPeDiskInfo>(
+                    OperationErrorCode.InvalidArgument,
+                    protectedDisks.FirstOrDefault(p => p.Disk.DiskNumber == chosen)?.Summary
+                        ?? $"O disco {chosen} não pode receber o Windows.")
+            : SelectOsDisk(eligibleDisks, config);
         if (!osDiskResult.IsSuccess)
             return Fail(osDiskResult.Message!);
 

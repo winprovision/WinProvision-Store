@@ -22,6 +22,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         ExecutionModes =
         [
             new(WinPeExecutionMode.Autonomous, Localizer.T("Autonomous (unattended)")),
+            new(WinPeExecutionMode.Interactive, Localizer.T("Interactive")),
         ];
         ImageSources =
         [
@@ -180,10 +181,14 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     public ObservableCollection<WinPeOptionalComponentItem> OptionalComponents { get; } = [];
 
     // ---- Modo e localidade ----
-    [ObservableProperty] private WinPeChoice<WinPeExecutionMode> _executionMode;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInteractiveMode))]
+    private WinPeChoice<WinPeExecutionMode> _executionMode;
     [ObservableProperty] private string _localeLanguage = "pt-BR";
     [ObservableProperty] private string _localeKeyboard = "0416:00010416";
     [ObservableProperty] private string _localeTimeZone = "E. South America Standard Time";
+
+    public bool IsInteractiveMode => ExecutionMode.Value == WinPeExecutionMode.Interactive;
 
     // ---- 1. Imagem ----
     [ObservableProperty]

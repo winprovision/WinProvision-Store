@@ -165,7 +165,8 @@ public sealed record WinPeDiskProbeSnapshot(
 public sealed record WinPeDiskSelectionContext(
     string? ConfigMediaRoot = null,
     string? LocalImageSourceRoot = null,
-    string? FfuDestinationRoot = null);
+    string? FfuDestinationRoot = null,
+    int? ChosenOsDiskNumber = null);
 
 /// <summary>Identidade imutável de um disco alvo para revalidação imediatamente antes de apagar.</summary>
 public sealed record WinPeDiskIdentity(

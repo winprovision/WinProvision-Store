@@ -38,6 +38,7 @@ public sealed class WinPeAgentOrchestrator
     private readonly WinPeLocalImageLocator _localImageLocator;
     private readonly IWinPeGptLayoutEditor? _gptLayoutEditor;
     private readonly Action<string>? _onStageStarted;
+    private readonly IWinPeInteractiveSession? _interactive;
 
     public WinPeAgentOrchestrator(
         IWinPeRuntimeEnvironment environment,
@@ -59,7 +60,8 @@ public sealed class WinPeAgentOrchestrator
         IWinPeGptLayoutEditor? gptLayoutEditor = null,
         IWinPeConsole? console = null,
         TimeProvider? timeProvider = null,
-        Action<string>? onStageStarted = null)
+        Action<string>? onStageStarted = null,
+        IWinPeInteractiveSession? interactiveSession = null)
     {
         _environment = environment ?? throw new ArgumentNullException(nameof(environment));
         _configLoader = configLoader ?? throw new ArgumentNullException(nameof(configLoader));
@@ -81,6 +83,7 @@ public sealed class WinPeAgentOrchestrator
         _console = console ?? SystemWinPeConsole.Instance;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _onStageStarted = onStageStarted;
+        _interactive = interactiveSession;
     }
 
     public async Task<WinPeAgentRunResult> RunAsync(
@@ -146,7 +149,7 @@ public sealed class WinPeAgentOrchestrator
         {
             logger.Info("agent.start", options.DryRun
                 ? "WinProvision PE Agent iniciado em modo --dry-run (somente validação; nenhuma alteração será feita)."
-                : "WinProvision PE Agent iniciado em modo autônomo.");
+                : "WinProvision PE Agent iniciado.");
 
             // 0. Trava contra execução acidental fora do Windows PE (no Windows normal).
             if (!options.DryRun && !_environment.IsWinPe)
@@ -199,6 +202,15 @@ public sealed class WinPeAgentOrchestrator
             if (!earlyRepeatCheck.IsSuccess)
                 return await FailAsync("guard.repeat", earlyRepeatCheck.Message!, exitCode: 4).ConfigureAwait(false);
 
+            var interactive = config.Mode == WinPeExecutionMode.Interactive && !options.DryRun;
+            if (interactive && _interactive is null)
+            {
+                return await FailAsync(
+                    "interactive",
+                    "Modo interativo sem um console para perguntar. Nenhuma ação foi executada.",
+                    exitCode: 3).ConfigureAwait(false);
+            }
+
             if (!options.DryRun)
             {
                 await PrepareWinPeSessionAsync(config, loadedConfig.MediaRoot, logger, warnings, cancellationToken).ConfigureAwait(false);
@@ -246,18 +258,37 @@ public sealed class WinPeAgentOrchestrator
 
             if (config.Image.Source == WinPeImageSource.DownloadEsd)
             {
-                logger.Info("image.catalog", $"Consultando catálogo oficial para {config.Image.Download.Release} ({config.Image.Download.LanguageCode}/{config.Image.Download.EditionId})...");
-                var imgResult = await _downloadImageIdentifier(config, cancellationToken).ConfigureAwait(false);
-                if (!imgResult.IsSuccess || imgResult.Value is null)
+                while (true)
                 {
-                    return await FailAsync(
-                        "image.catalog",
-                        imgResult.Message ?? "Não foi possível identificar a imagem do Windows no catálogo.",
-                        exitCode: 6).ConfigureAwait(false);
-                }
+                    if (interactive)
+                    {
+                        var edition = await _interactive!.AskEditionAsync(config.Image.Download.EditionId, cancellationToken).ConfigureAwait(false);
+                        if (!edition.IsSuccess || edition.Value is null)
+                            return await FailAsync("interactive.edition", edition.Message ?? "Instalação cancelada pelo usuário.", exitCode: 130).ConfigureAwait(false);
 
-                downloadImage = imgResult.Value;
-                logger.Info("image.catalog", $"Imagem identificada: {downloadImage.FileName} ({FormatGiB(downloadImage.SizeBytes)}).");
+                        config = config with { Image = config.Image with { Download = config.Image.Download with { EditionId = edition.Value } } };
+                    }
+
+                    logger.Info("image.catalog", $"Consultando catálogo oficial para {config.Image.Download.Release} ({config.Image.Download.LanguageCode}/{config.Image.Download.EditionId})...");
+                    var imgResult = await _downloadImageIdentifier(config, cancellationToken).ConfigureAwait(false);
+                    if (!imgResult.IsSuccess || imgResult.Value is null)
+                    {
+                        if (interactive)
+                        {
+                            logger.Warn("image.catalog", imgResult.Message ?? "Edição não encontrada no catálogo. Escolha outra.");
+                            continue;
+                        }
+
+                        return await FailAsync(
+                            "image.catalog",
+                            imgResult.Message ?? "Não foi possível identificar a imagem do Windows no catálogo.",
+                            exitCode: 6).ConfigureAwait(false);
+                    }
+
+                    downloadImage = imgResult.Value;
+                    logger.Info("image.catalog", $"Imagem identificada: {downloadImage.FileName} ({FormatGiB(downloadImage.SizeBytes)}).");
+                    break;
+                }
             }
             else
             {
@@ -301,6 +332,32 @@ public sealed class WinPeAgentOrchestrator
                 FfuDestinationRoot: ffuDestRoot);
 
             var selectResult = WinPeDiskSelector.Select(snapshot, config.Disk, selectionContext);
+            if (interactive)
+            {
+                var diskOptions = DescribeDisks(snapshot, config.Disk, selectionContext);
+                if (!diskOptions.Any(o => o.Selectable))
+                    return await FailAsync("disk.select", "Nenhum disco pode receber o Windows neste computador.", exitCode: 8).ConfigureAwait(false);
+
+                while (true)
+                {
+                    var answer = await _interactive!.AskDiskAsync(new WinPeDiskQuestion(diskOptions, config.Disk.WipeScope), cancellationToken).ConfigureAwait(false);
+                    if (!answer.IsSuccess || answer.Value is null)
+                        return await FailAsync("interactive.disk", answer.Message ?? "Instalação cancelada pelo usuário.", exitCode: 130).ConfigureAwait(false);
+
+                    var chosenDisk = config.Disk with { WipeScope = answer.Value.WipeScope };
+                    var chosenContext = selectionContext with { ChosenOsDiskNumber = answer.Value.OsDiskNumber };
+                    selectResult = WinPeDiskSelector.Select(snapshot, chosenDisk, chosenContext);
+                    if (selectResult.IsSuccess)
+                    {
+                        config = config with { Disk = chosenDisk };
+                        selectionContext = chosenContext;
+                        break;
+                    }
+
+                    logger.Warn("disk.select", selectResult.Message ?? "Escolha recusada.");
+                }
+            }
+
             if (!selectResult.IsSuccess || selectResult.Value is null)
             {
                 return await FailAsync(
@@ -408,6 +465,10 @@ public sealed class WinPeAgentOrchestrator
 
             // 8. Planejar particionamento e aplicação.
             MarkStage("plan");
+            // No modo interativo a confirmação digitada substitui a contagem regressiva.
+            if (interactive)
+                config = config with { Safety = config.Safety with { CountdownSeconds = 0 } };
+
             var planningContext = new WinPePartitionPlanningContext(
                 SelectionContext: selectionContext,
                 NetworkVerified: networkVerified,
@@ -451,6 +512,13 @@ public sealed class WinPeAgentOrchestrator
                     FfuResult: ffuResult,
                     Warnings: warnings,
                     LogFilePath: logger.TextLogPath);
+            }
+
+            if (interactive)
+            {
+                var confirm = await _interactive!.ConfirmEraseAsync(partitionPlan, cancellationToken).ConfigureAwait(false);
+                if (!confirm.IsSuccess)
+                    return await FailAsync("interactive.confirm", confirm.Message ?? "Instalação cancelada pelo usuário.", exitCode: 130).ConfigureAwait(false);
             }
 
             // 9 & 10. Contagem regressiva cancelável + Executar plano (particionamento, download, DISM Apply-Image e finalização).
@@ -569,6 +637,23 @@ public sealed class WinPeAgentOrchestrator
             return await FailAsync("agent.exception", $"Erro inesperado: {ex.Message}", exitCode: 1).ConfigureAwait(false);
         }
     }
+
+    /// <summary>Quais discos a escolha manual aceitaria, com o motivo dos recusados.</summary>
+    private static List<WinPeDiskOption> DescribeDisks(
+        WinPeDiskProbeSnapshot snapshot,
+        WinPeDiskConfig disk,
+        WinPeDiskSelectionContext context) =>
+        snapshot.Disks
+            .OrderBy(d => d.DiskNumber)
+            .Select(d =>
+            {
+                var result = WinPeDiskSelector.Select(
+                    snapshot,
+                    disk with { WipeScope = WinPeWipeScope.OsDiskOnly },
+                    context with { ChosenOsDiskNumber = d.DiskNumber });
+                return new WinPeDiskOption(d, result.IsSuccess, result.IsSuccess ? null : result.Message);
+            })
+            .ToList();
 
     private OperationResult CheckRepeatInstallOnVolumes(
         IReadOnlyList<string> mountedRoots,
