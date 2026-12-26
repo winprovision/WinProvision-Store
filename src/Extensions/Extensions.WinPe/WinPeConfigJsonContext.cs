@@ -17,6 +17,7 @@ namespace WinProvision.Extensions.WinPe;
 [JsonSerializable(typeof(WinPeManifest))]
 [JsonSerializable(typeof(WinPeMediaStamp))]
 [JsonSerializable(typeof(WinPeStageState))]
+[JsonSerializable(typeof(WinPeFfuBackupManifest))]
 public sealed partial class WinPeConfigJsonContext : JsonSerializerContext
 {
 }
@@ -131,6 +132,33 @@ public static class WinPeConfigSerializer
         catch (JsonException ex)
         {
             return Invalid<WinPeStageState>($"JSON inválido ou com campo desconhecido em '{ex.Path}' (linha {ex.LineNumber + 1}).");
+        }
+    }
+
+    public static string SerializeFfuBackupManifest(WinPeFfuBackupManifest manifest)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        return JsonSerializer.Serialize(manifest, WinPeConfigJsonContext.Default.WinPeFfuBackupManifest);
+    }
+
+    public static OperationResult<WinPeFfuBackupManifest> DeserializeFfuBackupManifest(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        if (json.Length > MaxBytes)
+            return Invalid<WinPeFfuBackupManifest>("O arquivo backup-manifest.json excede o tamanho máximo permitido.");
+
+        try
+        {
+            var manifest = JsonSerializer.Deserialize(
+                json.TrimStart('\uFEFF'),
+                WinPeConfigJsonContext.Default.WinPeFfuBackupManifest);
+            return manifest is null
+                ? Invalid<WinPeFfuBackupManifest>("O arquivo backup-manifest.json está vazio.")
+                : OperationResults.Ok(manifest);
+        }
+        catch (JsonException ex)
+        {
+            return Invalid<WinPeFfuBackupManifest>($"JSON inválido ou com campo desconhecido em '{ex.Path}' (linha {ex.LineNumber + 1}).");
         }
     }
 
