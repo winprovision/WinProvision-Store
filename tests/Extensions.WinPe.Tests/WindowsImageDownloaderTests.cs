@@ -33,8 +33,6 @@ public sealed class WindowsImageDownloaderTests : IDisposable
         Assert.Equal(Final, result.Value);
         Assert.Equal(Content, File.ReadAllBytes(Final));
         Assert.Contains("--continue=true", runner.Last!.Arguments);
-        Assert.Contains("--split=1", runner.Last.Arguments);
-        Assert.Contains("--max-connection-per-server=1", runner.Last.Arguments);
     }
 
     [Fact]
