@@ -781,7 +781,9 @@ public sealed class WinPePartitionExecutor
             return OperationResult.Fail(OperationErrorCode.InvalidArgument, "Parâmetros incompletos para ApplyImage.");
 
         var windowsRoot = $"{step.WindowsVolumeLetter.Value}:\\";
-        var scratchDir = Path.Combine(windowsRoot, "Windows", "Temp");
+        // Antes de aplicar, o volume está vazio: o ScratchDir precisa ser criado, fora de \Windows.
+        var scratchDir = Path.Combine(windowsRoot, "_WinProvisionScratch");
+        _fileSystem.CreateDirectory(scratchDir);
         var editionId = config.Image.Source == WinPeImageSource.LocalMedia
             ? config.Image.Local.EditionId
             : config.Image.Download.EditionId;
@@ -801,6 +803,15 @@ public sealed class WinPePartitionExecutor
         var result = await _imageApplier.ApplyAsync(request, progress, cancellationToken).ConfigureAwait(false);
         if (!result.IsSuccess)
             return result;
+
+        try
+        {
+            _fileSystem.DeleteDirectory(scratchDir, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Sobra de pasta temporária não invalida a imagem já aplicada.
+        }
 
         if (step.DiskNumber.HasValue)
             diskStates[step.DiskNumber.Value] = WinPeDiskExecutionState.ImageApplied;
