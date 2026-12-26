@@ -37,6 +37,8 @@ using WinProvision.Platform.LanDistribution;
 using WinProvision.Platform.Logs;
 using WinProvision.Platform.AutoUpdate;
 using WinProvision.Contracts.Updates;
+using WinProvision.Contracts.WinPe;
+using WinProvision.Extensions.WinPe;
 using WinProvision.Platform.Notifications;
 using WinProvision.Platform.Scheduler;
 using WinProvision.Platform.InstallOptions;
@@ -121,6 +123,8 @@ public sealed record GuiServices(
     ICloudSyncService CloudSync,
     string ProfilesDirectory,
     IManagerHealthService ManagerHealth,
+    IWinPeEnvironmentDetector WinPeDetector,
+    IWinPePrerequisiteInstaller WinPeInstaller,
     ILeftoverService? Leftovers = null);
 
 /// <summary>
@@ -371,6 +375,11 @@ public static class GuiComposition
                 cloudSync.NotifyChanged();
         };
 
+        var winPeDetector = new WinPeEnvironmentDetector(registryService);
+        // Criação preguiçosa: mantém o WinGetOrchestrator sem instanciar até que o usuário instale ou repare o WinPE.
+        var winPeInstaller = new WinPePrerequisiteInstaller(
+            new LazyWinPePackageInstaller(() => new WinPeWinGetPackageInstaller(winGet.Value)));
+
         return new GuiServices(
             packages,
             engines,
@@ -425,7 +434,9 @@ public static class GuiComposition
             profilesDirectory,
             Leftovers: new LeftoverService(processRunner, elevation, Path.Combine(userData, "Backup", "Leftovers"),
                 new PendingLeftoverStore(Path.Combine(userData, "pending-leftovers.json"))),
-            ManagerHealth: managerHealth);
+            ManagerHealth: managerHealth,
+            WinPeDetector: winPeDetector,
+            WinPeInstaller: winPeInstaller);
     }
 
     /// <summary>"Executar agora": a tarefa roda no processo da CLI, o mesmo que o agendador dispara.</summary>
@@ -451,6 +462,19 @@ public static class GuiComposition
         var power = new SystemPowerStatusProbe();
         return preferences.IsBlocked(power.Query() is { IsSuccess: true, Value: PowerSource.Battery },
             power.IsBatterySaverOn(), SystemPowerStatusProbe.IsNetworkMetered());
+    }
+
+    private sealed class LazyWinPePackageInstaller(Func<IWinPePackageInstaller> factory) : IWinPePackageInstaller
+    {
+        private readonly Lazy<IWinPePackageInstaller> _inner = new(factory);
+
+        public Task<OperationResult> InstallPackageAsync(
+            string packageId,
+            string version,
+            string? overrideArguments = null,
+            IProgress<OperationProgress>? progress = null,
+            CancellationToken cancellationToken = default) =>
+            _inner.Value.InstallPackageAsync(packageId, version, overrideArguments, progress, cancellationToken);
     }
 
 }

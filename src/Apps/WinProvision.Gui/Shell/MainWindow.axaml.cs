@@ -40,6 +40,7 @@ using WinProvision.Gui.Features.Managers;
 using WinProvision.Gui.Features.Provisioning;
 using WinProvision.Gui.Features.Settings;
 using WinProvision.Gui.Features.Updates;
+using WinProvision.Gui.Features.WinPe;
 
 namespace WinProvision.Gui.Shell;
 
@@ -62,7 +63,8 @@ public partial class MainWindow : Window
         AgentSkillsView agentSkillsPage,
         MoreView morePage,
         OfficeView officePage,
-        AccountView accountPage)
+        AccountView accountPage,
+        WinPeView winPePage)
     {
         InitializeComponent();
         Taskbar.TaskbarProgressPresenter.Attach(this);
@@ -78,6 +80,7 @@ public partial class MainWindow : Window
             [NavKeys.Updates] = (UpdatesPageHost, updatesPage),
             [NavKeys.Installed] = (InstalledPageHost, installedPage),
             [NavKeys.Bundles] = (BundlesPageHost, bundlesPage),
+            [NavKeys.WinPe] = (WinPePageHost, winPePage),
             [NavKeys.Provisioning] = (ProvisioningPageHost, provisioningPage),
             [NavKeys.Managers] = (ManagersPageHost, managersPage),
             [NavKeys.Lan] = (LanPageHost, lanPage),

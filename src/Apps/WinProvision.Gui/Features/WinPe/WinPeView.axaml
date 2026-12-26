@@ -1,0 +1,146 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:automation="clr-namespace:Avalonia.Automation;assembly=Avalonia.Controls"
+             xmlns:c="using:WinProvision.Gui.Shared.Controls"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:vm="using:WinProvision.Gui.Features.WinPe"
+             x:Class="WinProvision.Gui.Features.WinPe.WinPeView"
+             x:DataType="vm:WinPeViewModel">
+
+  <UserControl.Styles>
+    <Style Selector="Border.winpe-card">
+      <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="20,16"/>
+    </Style>
+    <Style Selector="Border.winpe-error">
+      <Setter Property="Background" Value="{DynamicResource StatusErrorBackground}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource StatusErrorBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="16,12"/>
+    </Style>
+    <Style Selector="Button.winpe-action">
+      <Setter Property="MinHeight" Value="34"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*" Margin="24,16,24,8">
+    <!-- Cabeçalho -->
+    <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Margin="0,0,0,12">
+      <Button Command="{Binding BackCommand}" Background="Transparent" BorderThickness="0"
+              ToolTip.Tip="{t:Translate Back}"
+              automation:AutomationProperties.Name="{t:Translate Back}">
+        <c:SvgIcon Path="icon:action.chevron-left" Width="16" Height="16"/>
+      </Button>
+      <TextBlock Grid.Column="1" Text="WinPE" FontSize="26" FontWeight="Bold" VerticalAlignment="Center"/>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Button Classes="winpe-action" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:SvgIcon Path="icon:action.dismiss" Width="16" Height="16"/>
+            <TextBlock Text="{t:Translate Cancel}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        <Button Classes="winpe-action" Command="{Binding CheckCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:SvgIcon Path="icon:action.refresh" Width="16" Height="16"/>
+            <TextBlock Text="{t:Translate Check again}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        <Button Classes="winpe-action accent" Command="{Binding InstallOrRepairCommand}"
+                IsVisible="{Binding CanShowInstallAction}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:SvgIcon Path="icon:action.repair" Width="16" Height="16"
+                       Foreground="{Binding $parent[Button].Foreground}"/>
+            <TextBlock Text="{t:Translate Install or repair WinPE}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Grid>
+
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="12" MaxWidth="960" HorizontalAlignment="Stretch" Margin="0,0,0,16">
+        <!-- Estado geral -->
+        <Border Classes="winpe-card">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="{t:Translate WinPE environment}" FontSize="16" FontWeight="SemiBold"/>
+                <TextBlock Text="{t:Translate Windows ADK and the WinPE add-on status on this computer.}"
+                           FontSize="12" Opacity="0.7" TextWrapping="Wrap"/>
+              </StackPanel>
+              <c:StatusBadge Grid.Column="1" Text="{Binding HealthText}" Severity="{Binding HealthTone}"/>
+            </Grid>
+
+            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+              <TextBlock Text="{t:Translate Required version:}" FontSize="12" Opacity="0.7"/>
+              <SelectableTextBlock Grid.Column="1" Text="{Binding RequiredVersion}"
+                                   FontFamily="Cascadia Mono,Consolas" FontSize="12"/>
+              <TextBlock Grid.Row="1" Text="{t:Translate Kits root:}" FontSize="12" Opacity="0.7"
+                         IsVisible="{Binding HasKitsRoot}"/>
+              <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding KitsRoot}"
+                                   FontFamily="Cascadia Mono,Consolas" FontSize="12" TextWrapping="Wrap"
+                                   IsVisible="{Binding HasKitsRoot}"/>
+            </Grid>
+
+            <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Opacity="0.85"
+                       IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          </StackPanel>
+        </Border>
+
+        <!-- Progresso -->
+        <Border Classes="winpe-card" IsVisible="{Binding ShowProgress}">
+          <StackPanel Spacing="8">
+            <TextBlock Text="{Binding ProgressMessage}" TextWrapping="Wrap" FontSize="13"/>
+            <ProgressBar IsIndeterminate="{Binding IsProgressIndeterminate}"
+                         Value="{Binding ProgressValue}" Minimum="0" Maximum="100"
+                         MinHeight="4" Height="4"/>
+          </StackPanel>
+        </Border>
+
+        <!-- Erro -->
+        <Border Classes="winpe-error" IsVisible="{Binding HasError}">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <c:SvgIcon Path="icon:status.error" Width="18" Height="18" VerticalAlignment="Top" Margin="0,2,0,0"
+                       Foreground="{DynamicResource StatusErrorForeground}"/>
+            <SelectableTextBlock Grid.Column="1" Text="{Binding ErrorMessage}" TextWrapping="Wrap"
+                                 VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
+
+        <!-- Componentes -->
+        <ItemsControl ItemsSource="{Binding Components}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="8"/>
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:WinPeComponentRow">
+              <Border Classes="winpe-card">
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <c:StatusBadge Grid.Column="1" Text="{Binding StateText}" Severity="{Binding StateTone}"/>
+                  </Grid>
+                  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+                    <TextBlock Text="{t:Translate Component version:}" FontSize="12" Opacity="0.7"/>
+                    <SelectableTextBlock Grid.Column="1" Text="{Binding VersionText}"
+                                         FontFamily="Cascadia Mono,Consolas" FontSize="12"/>
+                    <TextBlock Grid.Row="1" Text="{t:Translate Component path:}" FontSize="12" Opacity="0.7"/>
+                    <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding PathText}"
+                                         FontFamily="Cascadia Mono,Consolas" FontSize="12" TextWrapping="Wrap"/>
+                  </Grid>
+                  <TextBlock Text="{Binding Detail}" FontSize="12" Opacity="0.7" TextWrapping="Wrap"
+                             IsVisible="{Binding HasDetail}"/>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

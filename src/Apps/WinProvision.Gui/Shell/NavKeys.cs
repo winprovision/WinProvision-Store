@@ -7,6 +7,7 @@ public static class NavKeys
     public const string Updates = "Updates";
     public const string Installed = "Installed";
     public const string Bundles = "Bundles";
+    public const string WinPe = "WinPe";
     public const string Provisioning = "Provisioning";
     public const string Managers = "Managers";
     public const string More = "More";

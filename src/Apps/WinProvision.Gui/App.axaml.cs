@@ -34,6 +34,7 @@ using WinProvision.Gui.Features.Managers;
 using WinProvision.Gui.Features.Provisioning;
 using WinProvision.Gui.Features.Settings;
 using WinProvision.Gui.Features.Updates;
+using WinProvision.Gui.Features.WinPe;
 using WinProvision.Gui.Shared;
 using WinProvision.Gui.Shared.Dialogs;
 using WinProvision.Gui.Shared.Models;
@@ -467,6 +468,13 @@ public partial class App : Application
             {
                 GoBack = () => viewModel.NavigateBackCommand.Execute(null),
             };
+            var winPeModel = new WinPeViewModel(
+                services.WinPeDetector,
+                services.WinPeInstaller,
+                action => Dispatcher.UIThread.Post(action))
+            {
+                GoBack = () => viewModel.NavigateBackCommand.Execute(null),
+            };
 
             accountModel.SessionChanged += () => _ = settingsModel.RefreshCloudStatusAsync();
             // Conta conectada: restaura o que está no repositório e depois envia o que é só deste PC.
@@ -512,7 +520,8 @@ public partial class App : Application
                     skillsView,
                     new MoreView { DataContext = viewModel },
                     officeView,
-                    new AccountView { DataContext = accountModel })
+                    new AccountView { DataContext = accountModel },
+                    new WinPeView { DataContext = winPeModel })
             { DataContext = viewModel };
 
             // BLOCO-53: consumo só durante o processamento (memória liberada ao terminar, EcoQoS se minimizado).
@@ -537,6 +546,7 @@ public partial class App : Application
             governor.Watch(managersModel, () => managersModel.IsBusy);
             governor.Watch(officeView.Model, () => officeView.Model.IsBusy);
             governor.Watch(provisioningModel, () => provisioningModel.IsBusy);
+            governor.Watch(winPeModel, () => winPeModel.IsBusy);
             governor.Watch(settingsModel, () => settingsModel.IsBusy);
             governor.Watch(() => viewModel.Operations.Any(item => !item.Run.IsFinished) || updatesService.IsBusy);
             orchestrator.OperationStarted += run =>
@@ -584,6 +594,9 @@ public partial class App : Application
                         break;
                     case NavKeys.Account:
                         _ = accountModel.RefreshAsync();
+                        break;
+                    case NavKeys.WinPe:
+                        _ = winPeModel.OnEnterAsync();
                         break;
                     case NavKeys.Settings:
                         settingsView.Reset();
