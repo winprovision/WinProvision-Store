@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>winpe-agent</AssemblyName>
+    <RootNamespace>WinProvision.PeAgent</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <IsAotCompatible>true</IsAotCompatible>
+    <PublishAot>true</PublishAot>
+    <IlcTreatWarningsAsErrors>true</IlcTreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Foundation\WinProvision.Contracts\WinProvision.Contracts.csproj" />
+    <ProjectReference Include="..\..\Foundation\WinProvision.Core\WinProvision.Core.csproj" />
+    <ProjectReference Include="..\..\Extensions\Extensions.WinPe\Extensions.WinPe.csproj" />
+  </ItemGroup>
+</Project>

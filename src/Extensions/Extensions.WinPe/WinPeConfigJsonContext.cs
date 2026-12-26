@@ -18,6 +18,7 @@ namespace WinProvision.Extensions.WinPe;
 [JsonSerializable(typeof(WinPeMediaStamp))]
 [JsonSerializable(typeof(WinPeStageState))]
 [JsonSerializable(typeof(WinPeFfuBackupManifest))]
+[JsonSerializable(typeof(WinPeAgentLogRecord))]
 public sealed partial class WinPeConfigJsonContext : JsonSerializerContext
 {
 }
@@ -139,6 +140,12 @@ public static class WinPeConfigSerializer
     {
         ArgumentNullException.ThrowIfNull(manifest);
         return JsonSerializer.Serialize(manifest, WinPeConfigJsonContext.Default.WinPeFfuBackupManifest);
+    }
+
+    public static string SerializeAgentLogRecord(WinPeAgentLogRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        return JsonSerializer.Serialize(record, WinPeConfigJsonContext.Default.WinPeAgentLogRecord);
     }
 
     public static OperationResult<WinPeFfuBackupManifest> DeserializeFfuBackupManifest(string json)

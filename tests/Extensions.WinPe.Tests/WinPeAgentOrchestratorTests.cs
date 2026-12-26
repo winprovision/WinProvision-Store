@@ -1,0 +1,416 @@
+using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.WinPe;
+using WinProvision.Core.Process;
+using WinProvision.Extensions.WinPe;
+using WinProvision.Extensions.WinPe.Agent;
+using WinProvision.Extensions.WinPe.Disk;
+using WinProvision.Extensions.WinPe.Network;
+using Xunit;
+
+namespace Extensions.WinPe.Tests;
+
+public sealed class WinPeAgentOrchestratorTests
+{
+    private const long GiB = WinPeDiskSelector.BytesPerGiB;
+    private const long MiB = WinPePartitionPlanner.BytesPerMiB;
+    private static readonly Guid TestMediaId = Guid.Parse("77777777-8888-9999-aaaa-bbbbbbbbbbbb");
+    private static readonly Guid PartWinId = Guid.Parse("00000003-0000-0000-0000-000000000003");
+    private static readonly string ValidSha256 = new('a', 64);
+
+    private static WinPeAutonomousConfig MakeValidConfig(
+        bool ffuEnabled = false,
+        WinPePostInstallAction postAction = WinPePostInstallAction.Reboot,
+        string? proxyPassword = null) =>
+        new()
+        {
+            MediaId = TestMediaId,
+            Image = new WinPeImageConfig
+            {
+                Source = WinPeImageSource.LocalMedia,
+                Local = new WinPeLocalImageConfig
+                {
+                    EditionId = "Professional",
+                    SearchDirs = ["sources"],
+                },
+            },
+            Disk = new WinPeDiskConfig
+            {
+                WipeScope = WinPeWipeScope.OsDiskOnly,
+                Recovery = WinPeRecoveryMode.Partition,
+            },
+            Network = new WinPeNetworkConfig
+            {
+                TestBeforeFormat = true,
+                Proxy = new WinPeProxyConfig
+                {
+                    Enabled = proxyPassword is not null,
+                    Url = proxyPassword is not null ? "http://proxy.local:8080" : null,
+                    Username = proxyPassword is not null ? "user" : null,
+                    Password = proxyPassword,
+                },
+            },
+            Ffu = new WinPeFfuConfig
+            {
+                Enabled = ffuEnabled,
+                Destination = new WinPeFfuDestinationConfig
+                {
+                    Mode = WinPeFfuDestinationMode.ExternalDrive,
+                    RelativePath = "Backups",
+                },
+            },
+            AnswerFile = new WinPeAnswerFileConfig { Mode = WinPeAnswerFileMode.None },
+            Safety = new WinPeSafetyConfig { CountdownSeconds = 5, BlockRepeatInstall = true },
+            Behavior = new WinPeBehaviorConfig { PostInstallAction = postAction, RebootCountdownSeconds = 0 },
+        };
+
+    private static WinPeDiskInfo MakeOsDisk() =>
+        new(
+            0, "NVMe OS", "SER-OS", 256 * GiB, WinPeStorageBusType.Nvme, false, false, true, false, false,
+            WinPeDiskPartitionStyle.Gpt, 1, ["C:\\"],
+            Partitions: [new WinPeDiskPartitionEntry(1, PartWinId, Guid.Empty, 1 * MiB, 200 * GiB, "C:\\")]);
+
+    [Fact]
+    public async Task RefusesToRunOutsideWinPeUnlessDryRun()
+    {
+        var harness = new TestHarness(MakeValidConfig(), isWinPe: false);
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(2, result.ExitCode);
+        Assert.Contains("Windows PE", result.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.False(harness.PowerActionCalled);
+        Assert.Empty(harness.ExecutedStages);
+    }
+
+    [Fact]
+    public async Task WithoutValidConfigNothingHappensAndDoesNotReboot()
+    {
+        var harness = new TestHarness(config: null, isWinPe: true);
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(3, result.ExitCode);
+        Assert.False(harness.NetworkCalled);
+        Assert.False(harness.ProbeCalled);
+        Assert.False(harness.PowerActionCalled);
+    }
+
+    [Fact]
+    public async Task RepeatInstallGuardBlocksBeforeNetworkImageFfuOrDiskExecution()
+    {
+        var harness = new TestHarness(MakeValidConfig(ffuEnabled: true), isWinPe: true);
+        var existingStamp = WinPeRepeatInstallGuard.CreateStamp(TestMediaId, MakeOsDisk(), DateTimeOffset.UtcNow);
+        harness.PartitionFs.AddFile(@"C:\Windows\Panther\winprovision-media-stamp.json", WinPeConfigSerializer.SerializeMediaStamp(existingStamp));
+
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(4, result.ExitCode);
+        Assert.Contains("Reinstalação bloqueada", result.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.False(harness.NetworkCalled);
+        Assert.False(harness.FfuCalled);
+        Assert.False(harness.PowerActionCalled);
+    }
+
+    [Fact]
+    public async Task DryRunReadsAndPrintsPlanWithoutModifyingDisksFfuPostApplyOrRebooting()
+    {
+        var harness = new TestHarness(MakeValidConfig(ffuEnabled: true), isWinPe: true);
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: true, LogDirectory: @"X:\Logs"));
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.True(result.DryRun);
+        Assert.Equal(0, result.ExitCode);
+        Assert.NotNull(result.PartitionPlan);
+        Assert.False(harness.FfuCalled);
+        Assert.False(harness.ApplyImageCalled);
+        Assert.False(harness.PostApplyCalled);
+        Assert.False(harness.PowerActionCalled);
+        Assert.DoesNotContain("execute", harness.ExecutedStages);
+    }
+
+    [Fact]
+    public async Task FullFlowRunsInExactRequiredOrderCopiesLogsAndReboots()
+    {
+        var harness = new TestHarness(MakeValidConfig(ffuEnabled: true, postAction: WinPePostInstallAction.Reboot), isWinPe: true);
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(
+            [
+                "repeat-install-guard",
+                "load-config",
+                "network-and-clock",
+                "identify-image",
+                "probe-and-select-disks",
+                "collect-os-partitions",
+                "detect-stage-recovery",
+                "ffu-backup",
+                "plan",
+                "execute",
+                "post-apply",
+                "power-action",
+            ],
+            harness.ExecutedStages);
+
+        Assert.True(harness.FfuCalled);
+        Assert.True(harness.ApplyImageCalled);
+        Assert.True(harness.PostApplyCalled);
+        Assert.True(harness.PowerActionCalled);
+        Assert.Equal(WinPePostInstallAction.Reboot, result.ExecutedPowerAction);
+        Assert.Equal(@"W:\Windows\Panther\winprovision-pe.log", result.CopiedWindowsLogPath);
+        Assert.True(harness.PartitionFs.FileExists(@"W:\Windows\Panther\winprovision-pe.log"));
+    }
+
+    [Fact]
+    public async Task ErrorRedactsSecretsInLogAndNeverRebootsAutomatically()
+    {
+        const string secret = "ProxySecretUltra99!";
+        var harness = new TestHarness(MakeValidConfig(proxyPassword: secret), isWinPe: true)
+        {
+            NetworkErrorMessage = $"Falha no proxy com senha {secret}",
+        };
+
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
+
+        Assert.False(result.Succeeded);
+        Assert.False(harness.PowerActionCalled);
+        Assert.DoesNotContain(secret, result.Message, StringComparison.Ordinal);
+
+        var logContent = harness.PartitionFs.ReadAllText(@"X:\Logs\winprovision-pe.log");
+        Assert.NotNull(logContent);
+        Assert.DoesNotContain(secret, logContent!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ConsoleCountdownGuardCancelsImmediatelyWhenEscapeKeyPressed()
+    {
+        var console = new FakeConsole(keysToPress: [new ConsoleKeyInfo('\x1b', ConsoleKey.Escape, false, false, false)]);
+        var guard = new ConsoleWinPeCountdownGuard(console, (_, _) => Task.CompletedTask);
+        var osDisk = MakeOsDisk();
+        var plan = new WinPePartitionPlan(
+            WinPePartitionStrategyResolved.LocalMedia, osDisk, [], WinPePartitionLayout.Gpt, 0, [], []);
+
+        var res = await guard.WaitAsync(30, plan);
+
+        Assert.Equal(OperationStatus.Cancelled, res.Status);
+        Assert.Contains(console.Lines, l => l.Contains("Cancelado pelo usuário", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private sealed class TestHarness
+    {
+        public WinPePartitionPlannerTests.FakePartitionFileSystem PartitionFs { get; } = new();
+        public List<string> ExecutedStages { get; } = [];
+        public bool NetworkCalled { get; private set; }
+        public bool ProbeCalled { get; private set; }
+        public bool FfuCalled { get; private set; }
+        public bool ApplyImageCalled { get; private set; }
+        public bool PostApplyCalled { get; private set; }
+        public bool PowerActionCalled { get; private set; }
+        public string? NetworkErrorMessage { get; set; }
+        public WinPeAgentOrchestrator Orchestrator { get; }
+
+        public TestHarness(WinPeAutonomousConfig? config, bool isWinPe)
+        {
+            var configFs = new FakeConfigFileSystem();
+            if (config is not null)
+                configFs.AddFile(@"M:\WinProvision\winpe-config.json", WinPeConfigSerializer.SerializeConfig(config));
+
+            var localFs = new FakeLocalImageFileSystem();
+            localFs.AddFile(@"M:\sources\install.esd", 4 * GiB);
+            PartitionFs.AddBinaryFile(@"M:\sources\install.esd", 4 * GiB, ValidSha256);
+
+            var osDisk = MakeOsDisk();
+            var mediaUsb = new WinPeDiskInfo(
+                1, "USB Media", "USB-1", 64 * GiB, WinPeStorageBusType.Usb, true, null, null, false, false,
+                WinPeDiskPartitionStyle.Gpt, 1, ["M:\\"]);
+            var currentSnapshot = new WinPeDiskProbeSnapshot(
+                WinPeFirmwareType.Uefi,
+                null,
+                [osDisk, mediaUsb],
+                [new WinPeVolumeInfo("C:\\", [0]), new WinPeVolumeInfo("M:\\", [1])]);
+
+            var runner = new FakeProcessRunner(options =>
+            {
+                if (options.FileName.EndsWith("diskpart.exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    currentSnapshot = new WinPeDiskProbeSnapshot(
+                        WinPeFirmwareType.Uefi,
+                        null,
+                        [osDisk with { PartitionCount = 4, VolumeRoots = ["S:\\", "W:\\", "R:\\"] }, mediaUsb],
+                        [
+                            new WinPeVolumeInfo("M:\\", [1]),
+                            new WinPeVolumeInfo("S:\\", [0]),
+                            new WinPeVolumeInfo("W:\\", [0]),
+                            new WinPeVolumeInfo("R:\\", [0]),
+                        ]);
+                    PartitionFs.CreateDirectory(@"W:\Windows\Panther");
+                }
+
+                return new ProcessRunResult(0, string.Empty, string.Empty, false);
+            });
+
+            var env = new FakeRuntimeEnvironment(isWinPe, ["C:\\", "M:\\"]);
+            var console = new FakeConsole();
+
+            Orchestrator = new WinPeAgentOrchestrator(
+                environment: env,
+                configLoader: new WinPeConfigLoader(configFs),
+                diskProbe: new FakeDiskProbe(() =>
+                {
+                    ProbeCalled = true;
+                    return currentSnapshot;
+                }),
+                partitionCollector: new FakeOsPartitionCollector(),
+                stageRecoveryDetector: new WinPeStageRecoveryDetector(PartitionFs),
+                ffuBackupService: new FakeFfuService(() => FfuCalled = true),
+                imageApplier: new FakeImageApplier(() => ApplyImageCalled = true),
+                countdownGuard: new FakeCountdownGuard(),
+                postApplyService: new FakePostApplyService(() => PostApplyCalled = true),
+                powerActionService: new FakePowerActionService(() => PowerActionCalled = true),
+                processRunner: runner,
+                partitionFileSystem: PartitionFs,
+                networkVerifier: (_, _) =>
+                {
+                    NetworkCalled = true;
+                    if (NetworkErrorMessage is not null)
+                        return Task.FromResult(OperationResults.Fail<WinPeNetworkCheckResult>(OperationErrorCode.NetworkUnavailable, NetworkErrorMessage));
+
+                    return Task.FromResult(OperationResults.Ok(new WinPeNetworkCheckResult(["https://download.microsoft.com"], TimeSpan.FromSeconds(1))));
+                },
+                downloadImageIdentifier: (_, _) => Task.FromResult(OperationResults.Fail<WindowsImage>(OperationErrorCode.NotSupported, "not used")),
+                downloaderFactory: _ => null,
+                localImageLocator: new WinPeLocalImageLocator(localFs),
+                console: console,
+                onStageStarted: stage => ExecutedStages.Add(stage));
+        }
+    }
+
+    private sealed class FakeRuntimeEnvironment(bool isWinPe, IReadOnlyList<string> roots) : IWinPeRuntimeEnvironment
+    {
+        public bool IsWinPe => isWinPe;
+        public bool? IsOnBattery => false;
+        public string SystemDirectory => @"X:\Windows\System32";
+        public string DefaultLogDirectory => @"X:\Logs";
+        public string? DismLogPath => null;
+        public IReadOnlyList<string> GetMountedVolumeRoots() => roots;
+    }
+
+    private sealed class FakeConfigFileSystem : IWinPeConfigFileSystem
+    {
+        private readonly Dictionary<string, string> _files = new(StringComparer.OrdinalIgnoreCase);
+        public void AddFile(string path, string content) => _files[path] = content;
+        public bool FileExists(string path) => _files.ContainsKey(path);
+        public long GetFileLength(string path) => _files[path].Length;
+        public string ReadAllText(string path) => _files[path];
+        public Task<string> ComputeSha256HexAsync(string path, CancellationToken cancellationToken = default) => Task.FromResult(ValidSha256);
+    }
+
+    private sealed class FakeLocalImageFileSystem : IWinPeLocalImageFileSystem
+    {
+        private readonly Dictionary<string, long> _files = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _dirs = new(StringComparer.OrdinalIgnoreCase);
+
+        public void AddFile(string path, long size)
+        {
+            _files[path] = size;
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir))
+                _dirs.Add(dir);
+        }
+
+        public bool DirectoryExists(string path) => _dirs.Contains(path);
+        public bool FileExists(string path) => _files.ContainsKey(path);
+        public IReadOnlyList<string> EnumerateFiles(string directoryPath) =>
+            _files.Keys.Where(k => string.Equals(Path.GetDirectoryName(k), directoryPath, StringComparison.OrdinalIgnoreCase)).ToList();
+        public long GetFileLength(string path) => _files[path];
+        public Stream OpenRead(string path) => new MemoryStream();
+    }
+
+    private sealed class FakeDiskProbe(Func<WinPeDiskProbeSnapshot> provider) : IWinPeDiskProbe
+    {
+        public Task<OperationResult<WinPeDiskProbeSnapshot>> ProbeAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Ok(provider()));
+    }
+
+    private sealed class FakeOsPartitionCollector : IWinPeOsPartitionCollector
+    {
+        public Task<OperationResult<WinPeOsPartitionsSnapshot>> CollectAsync(WinPeDiskInfo osDisk, CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Ok(new WinPeOsPartitionsSnapshot(
+                [new WinPeExistingPartitionInfo(PartWinId, 200 * GiB, "C:\\", "NTFS", "Windows", false, 50000, 100 * GiB)],
+                HasBitLockerOnOsDisk: false,
+                Warnings: [])));
+    }
+
+    private sealed class FakeFfuService(Action onCalled) : IWinPeFfuBackupService
+    {
+        public Task<OperationResult<WinPeFfuBackupResult>> CaptureAsync(
+            WinPeFfuBackupRequest request,
+            IProgress<OperationProgress>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            onCalled();
+            return Task.FromResult(OperationResults.Ok(new WinPeFfuBackupResult(
+                WinPeFfuBackupOutcome.Captured, true, false, [@"M:\Backups\backup.ffu"], [])));
+        }
+    }
+
+    private sealed class FakeImageApplier(Action onCalled) : IWinPeImageApplier
+    {
+        public Task<OperationResult> ApplyAsync(WinPeImageApplyRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
+        {
+            onCalled();
+            return Task.FromResult(OperationResult.Ok());
+        }
+    }
+
+    private sealed class FakeCountdownGuard : IWinPeCountdownGuard
+    {
+        public Task<OperationResult> WaitAsync(int seconds, WinPePartitionPlan plan, CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResult.Ok());
+    }
+
+    private sealed class FakePostApplyService(Action onCalled) : IWinPePostApplyService
+    {
+        public Task<OperationResult<WinPePostApplyResult>> ApplyAsync(
+            WinPePostApplyRequest request,
+            IProgress<OperationProgress>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            onCalled();
+            return Task.FromResult(OperationResults.Ok(new WinPePostApplyResult(
+                true, true, [@"W:\Windows\Panther\unattend.xml"], true, @"W:\Windows\Panther\winprovision-media-stamp.json", [])));
+        }
+    }
+
+    private sealed class FakePowerActionService(Action onCalled) : IWinPePowerActionService
+    {
+        public Task<OperationResult> ExecuteAsync(
+            WinPePostInstallAction action,
+            int countdownSeconds,
+            bool pauseBeforeReboot,
+            CancellationToken cancellationToken = default)
+        {
+            onCalled();
+            return Task.FromResult(OperationResult.Ok());
+        }
+    }
+
+    private sealed class FakeProcessRunner(Func<ProcessRunOptions, ProcessRunResult> handler) : IProcessRunner
+    {
+        public Task<ProcessRunResult> RunAsync(ProcessRunOptions options, CancellationToken cancellationToken = default) =>
+            Task.FromResult(handler(options));
+    }
+
+    private sealed class FakeConsole(IEnumerable<ConsoleKeyInfo>? keysToPress = null) : IWinPeConsole
+    {
+        private readonly Queue<ConsoleKeyInfo> _keys = new(keysToPress ?? []);
+        public List<string> Lines { get; } = [];
+        public void WriteLine(string message) => Lines.Add(message);
+        public void Write(string message) => Lines.Add(message);
+        public bool IsInputRedirected => false;
+        public bool KeyAvailable => _keys.Count > 0;
+        public ConsoleKeyInfo ReadKey(bool intercept) => _keys.Dequeue();
+    }
+}

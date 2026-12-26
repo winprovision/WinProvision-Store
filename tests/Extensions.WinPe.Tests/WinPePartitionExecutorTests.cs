@@ -502,6 +502,127 @@ public sealed class WinPePartitionExecutorTests
         Assert.Equal(WinPeDiskExecutionState.OsLayoutCreated, result.Value.FinalOsDiskState);
     }
 
+    [Fact]
+    public async Task FinalizeRemoveStageRefusesDeletionWhenLetterDoesNotMatchStageGuid()
+    {
+        // Pendência do Bloco 5: se T:\ apontar para outro GUID (não o PartStageId planejado), recusa apagar WP_STAGE.
+        var config = MakeConfig();
+        var image = MakeImage();
+        var osDisk = MakeDisk(0, volumeRoots: ["C:\\"], partitionEntries: InitialOsPartitions());
+        var initialSnapshot = new WinPeDiskProbeSnapshot(
+            WinPeFirmwareType.Uefi,
+            null,
+            [osDisk],
+            [new WinPeVolumeInfo("M:\\", []), new WinPeVolumeInfo("C:\\", [0])]);
+
+        var diskPlan = WinPeDiskSelector.Select(initialSnapshot, config.Disk, new WinPeDiskSelectionContext("M:\\")).Value!;
+        var plan = WinPePartitionPlanner.Plan(
+            initialSnapshot,
+            diskPlan,
+            config,
+            new WinPePartitionPlanningContext(
+                SelectionContext: new WinPeDiskSelectionContext("M:\\"),
+                NetworkVerified: true,
+                DownloadImage: image,
+                OsDiskExistingPartitions:
+                [
+                    new WinPeExistingPartitionInfo(PartEfiId, 300 * MiB),
+                    new WinPeExistingPartitionInfo(PartMsrId, 16 * MiB),
+                    new WinPeExistingPartitionInfo(PartWinId, 200 * GiB, "C:\\", "NTFS", "Windows", MaxShrinkableMb: 20000, AvailableFreeBytes: 40 * GiB),
+                ])).Value!;
+
+        var fs = new WinPePartitionPlannerTests.FakePartitionFileSystem();
+        var currentSnapshot = initialSnapshot;
+        var deleteStageScriptRan = false;
+
+        var runner = new FakeProcessRunner((options, _) =>
+        {
+            var script = fs.ReadAllText(options.Arguments[1])!;
+            if (script.Contains("DELETE PARTITION OVERRIDE", StringComparison.OrdinalIgnoreCase))
+            {
+                deleteStageScriptRan = true;
+                return new ProcessRunResult(0, string.Empty, string.Empty, false);
+            }
+
+            if (script.Contains("LABEL=\"WP_STAGE\"", StringComparison.Ordinal))
+            {
+                currentSnapshot = new WinPeDiskProbeSnapshot(
+                    WinPeFirmwareType.Uefi,
+                    null,
+                    [osDisk with
+                    {
+                        PartitionCount = 4,
+                        VolumeRoots = ["C:\\", "T:\\"],
+                        Partitions =
+                        [
+                            .. InitialOsPartitions(),
+                            new WinPeDiskPartitionEntry(4, PartStageId, Guid.Empty, 201 * GiB, 5 * GiB, "T:\\"),
+                        ],
+                    }],
+                    [new WinPeVolumeInfo("M:\\", []), new WinPeVolumeInfo("C:\\", [0]), new WinPeVolumeInfo("T:\\", [0])]);
+            }
+            else if (script.Contains("LABEL=\"Windows\"", StringComparison.Ordinal))
+            {
+                // Simula que após criar o layout, T:\ acabou associado a outro GUID (PartUnexpectedId) em vez de PartStageId.
+                currentSnapshot = new WinPeDiskProbeSnapshot(
+                    WinPeFirmwareType.Uefi,
+                    null,
+                    [osDisk with
+                    {
+                        PartitionCount = 4,
+                        VolumeRoots = ["S:\\", "W:\\", "T:\\"],
+                        Partitions =
+                        [
+                            new(1, NewEfiId, Guid.Empty, 1 * MiB, 300 * MiB, "S:\\"),
+                            new(2, NewMsrId, Guid.Empty, 301 * MiB, 16 * MiB),
+                            new(3, NewWinId, Guid.Empty, 317 * MiB, 190 * GiB, "W:\\"),
+                            new(4, PartUnexpectedId, Guid.Empty, 201 * GiB, 5 * GiB, "T:\\"),
+                        ],
+                    }],
+                    [new WinPeVolumeInfo("M:\\", []), new WinPeVolumeInfo("S:\\", [0]), new WinPeVolumeInfo("W:\\", [0]), new WinPeVolumeInfo("T:\\", [0])]);
+            }
+
+            return new ProcessRunResult(0, string.Empty, string.Empty, false);
+        });
+
+        var gptEditor = new FakeGptLayoutEditor(_ =>
+        {
+            currentSnapshot = new WinPeDiskProbeSnapshot(
+                WinPeFirmwareType.Uefi,
+                null,
+                [osDisk with
+                {
+                    PartitionCount = 1,
+                    VolumeRoots = ["T:\\"],
+                    Partitions = [new WinPeDiskPartitionEntry(1, PartStageId, Guid.Empty, 201 * GiB, 5 * GiB, "T:\\")],
+                }],
+                [new WinPeVolumeInfo("M:\\", []), new WinPeVolumeInfo("T:\\", [0])]);
+            return OperationResult.Ok();
+        });
+
+        var executor = new WinPePartitionExecutor(
+            runner,
+            new FakeDiskProbe(() => currentSnapshot),
+            fs,
+            new FakeCountdownGuard(() => OperationResult.Ok()),
+            new FakeImageApplier(_ => OperationResult.Ok()),
+            new FakeDownloader((img, dir) =>
+            {
+                var path = Path.Combine(dir, img.FileName);
+                fs.AddBinaryFile(path, img.SizeBytes, img.Hash);
+                return OperationResults.Ok(path);
+            }),
+            gptEditor,
+            scriptTempDirectory: @"X:\Temp");
+
+        var result = await executor.ExecuteAsync(plan, config);
+
+        Assert.False(result.IsSuccess);
+        Assert.False(deleteStageScriptRan);
+        Assert.Equal(WinPePartitionStepKind.FinalizeRemoveStageAndExtend, result.Value!.FailedStep);
+        Assert.Contains("não foi confirmado como a WP_STAGE", result.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     private sealed class FakeProcessRunner(Func<ProcessRunOptions, CancellationToken, ProcessRunResult> handler) : IProcessRunner
     {
         public Task<ProcessRunResult> RunAsync(ProcessRunOptions options, CancellationToken cancellationToken = default)
