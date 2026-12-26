@@ -1,4 +1,3 @@
-using System.Buffers;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Core.Diagnostics;
@@ -12,8 +11,6 @@ namespace WinProvision.Extensions.WinPe;
 /// </summary>
 public sealed class WinPeWorkspaceBuilder : IWinPeWorkspaceBuilder
 {
-    // O caminho atravessa o cmd.exe: estes caracteres mudariam o comando mesmo vindo como argumento separado.
-    private static readonly SearchValues<char> CmdMetacharacters = SearchValues.Create("&|<>^%!\"");
 
     private static readonly TimeSpan CopypeTimeout = TimeSpan.FromMinutes(10);
 
@@ -39,9 +36,7 @@ public sealed class WinPeWorkspaceBuilder : IWinPeWorkspaceBuilder
         if (!status.IsReady || string.IsNullOrWhiteSpace(status.KitsRoot))
             return Fail(OperationErrorCode.InvalidArgument, status.Message ?? "O ambiente ADK/WinPE não está pronto.");
 
-        if (string.IsNullOrWhiteSpace(workDirectory)
-            || !Path.IsPathFullyQualified(workDirectory)
-            || workDirectory.AsSpan().ContainsAny(CmdMetacharacters))
+        if (!WinPeCommandPath.IsSafe(workDirectory))
             return Fail(OperationErrorCode.InvalidArgument, "Informe um caminho absoluto sem os caracteres & | < > ^ % ! \".");
 
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(workDirectory));
