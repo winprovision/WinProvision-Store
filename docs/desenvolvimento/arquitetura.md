@@ -88,7 +88,7 @@ Serviços de suporte desacoplados, cada um em seu próprio projeto:
 - **Distribuição LAN** (`src/Extensions/Lan/Platform.LanDistribution`): descoberta e transferência de pacotes e perfis na rede local usando o protocolo LocalSend v2.
 - **Pacotes Offline** (`Extensions.OfflinePackage`): empacotamento e instalação sem acesso à internet.
 - **Windows Update** (`Extensions.WindowsUpdate`): consulta e gerenciamento de atualizações do sistema operacional.
-- **WinPE** (`Extensions.WinPe`): detecção e instalação de pré-requisitos do Windows ADK (`10.1.26100.9457`), complemento Windows PE e `oscdimg`.
+- **WinPE** (`Extensions.WinPe`): detecção e instalação de pré-requisitos do Windows ADK (`10.1.26100.9457`), complemento Windows PE e `oscdimg`, e criação do diretório de trabalho com `copype`.
 - **Drivers** (`Extensions.Drivers`): inventário e atualização de drivers de hardware.
 - **Repositórios Git** (`Extensions.GitRepositories`): gerenciamento de repositórios Git locais e remotos.
 - **Agent Skills** (`Extensions.AgentSkills`): gerenciamento e distribuição de skills de agentes, apoiado na biblioteca base em `src/Vendor/Devolutions.AgentSkills`.
@@ -118,7 +118,7 @@ Serviços de suporte desacoplados, cada um em seu próprio projeto:
 - `WinProvision.Gui.Tests` — view models, políticas de renderização, gerenciamento de ociosidade e fluxos da interface.
 - `Provisioning.Profile.Tests` — validação e aplicação de perfis de provisionamento.
 - `Provisioning.Unattend.Tests` — geração e validação de arquivos `autounattend.xml`.
-- `Extensions.WinPe.Tests` — detecção e instalação de pré-requisitos do ambiente ADK/WinPE.
+- `Extensions.WinPe.Tests` — detecção, instalação de pré-requisitos e diretório de trabalho do ADK/WinPE.
 - `WinProvision.Setup.Tests` — lógica e textos da interface do instalador (`installer/WinProvision.Setup.Ui/`), compilados a partir das fontes.
 
 ## Regras de Isolamento Modular
