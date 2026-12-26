@@ -1,4 +1,8 @@
+using System.Net;
 using System.Text;
+using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.WinPe;
+using WinProvision.Core.Process;
 using WinProvision.Extensions.WinPe;
 using Xunit;
 
@@ -47,5 +51,80 @@ public sealed class WindowsImageCatalogTests
         var result = WindowsImageCatalog.Parse(Xml(Entry("Core", url, name, sha1)));
 
         Assert.False(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task GetImagesAsyncUsesExpandExeFor24H2Cab()
+    {
+        var xmlText = $"<MCT><Files>{Entry("Professional")}</Files></MCT>";
+        var runner = new FakeCatalogRunner(xmlText);
+        using var http = new HttpClient(new FakeCatalogHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3]) }));
+
+        var result = await new WindowsImageCatalog(runner, http).GetImagesAsync(WindowsRelease.Windows11Version24H2);
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.NotNull(runner.Last);
+        Assert.EndsWith("expand.exe", runner.Last!.FileName, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("tar.exe", runner.Last.FileName, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("-F:products.xml", runner.Last.Arguments);
+        Assert.Single(result.Value!);
+    }
+
+    [Fact]
+    public async Task GetImagesAsyncDownloadsXmlDirectlyFor25H2WithoutProcess()
+    {
+        var xmlText = $"<MCT><Files>{Entry("Core")}</Files></MCT>";
+        var runner = new FakeCatalogRunner(xmlText);
+        using var http = new HttpClient(new FakeCatalogHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(xmlText, Encoding.UTF8, "application/xml") }));
+
+        var result = await new WindowsImageCatalog(runner, http).GetImagesAsync(WindowsRelease.Windows11Version25H2);
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Null(runner.Last);
+        Assert.Single(result.Value!);
+    }
+
+    [Fact]
+    public void NormalizeEditionIdAndSelectImageResolveEditionsAndRejectAmbiguity()
+    {
+        Assert.Equal("Professional", WindowsImageCatalog.NormalizeEditionId("Windows 11 Pro"));
+        Assert.Equal("Core", WindowsImageCatalog.NormalizeEditionId("Home"));
+        Assert.Equal("CoreSingleLanguage", WindowsImageCatalog.NormalizeEditionId("Home Single Language"));
+        Assert.Equal("Education", WindowsImageCatalog.NormalizeEditionId("Windows 11 Education"));
+        Assert.Equal("Enterprise", WindowsImageCatalog.NormalizeEditionId("Enterprise"));
+
+        var first = new WindowsImage("a.esd", "pt-br", "x64", ["Professional", "Core"], 100, Sha1, new Uri(Url));
+        var second = new WindowsImage("b.esd", "pt-br", "x64", ["Professional"], 100, Sha1, new Uri(Url + "2"));
+
+        var single = WindowsImageCatalog.SelectImage([first], "pt-br", "x64", "Windows 11 Pro");
+        Assert.True(single.IsSuccess, single.Message);
+        Assert.Equal("a.esd", single.Value!.FileName);
+
+        var missing = WindowsImageCatalog.SelectImage([first], "en-us", "x64", "Professional");
+        Assert.Equal(OperationErrorCode.PackageNotFound, missing.ErrorCode);
+
+        var ambiguous = WindowsImageCatalog.SelectImage([first, second], "pt-br", "x64", "Professional");
+        Assert.Equal(OperationErrorCode.InvalidArgument, ambiguous.ErrorCode);
+    }
+
+    private sealed class FakeCatalogHandler(Func<HttpRequestMessage, HttpResponseMessage> handler) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(handler(request));
+    }
+
+    private sealed class FakeCatalogRunner(string xmlContent) : IProcessRunner
+    {
+        public ProcessRunOptions? Last { get; private set; }
+
+        public Task<ProcessRunResult> RunAsync(ProcessRunOptions options, CancellationToken cancellationToken = default)
+        {
+            Last = options;
+            var workDir = options.Arguments[^1];
+            File.WriteAllText(Path.Combine(workDir, "products.xml"), xmlContent, Encoding.UTF8);
+            return Task.FromResult(new ProcessRunResult(0, string.Empty, string.Empty, false));
+        }
     }
 }

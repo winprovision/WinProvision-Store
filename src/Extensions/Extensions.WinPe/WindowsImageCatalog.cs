@@ -3,6 +3,7 @@ using System.Xml;
 using System.Xml.Linq;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.WinPe;
+using WinProvision.Core.Diagnostics;
 using WinProvision.Core.Process;
 
 namespace WinProvision.Extensions.WinPe;
@@ -57,10 +58,11 @@ public sealed class WindowsImageCatalog : IWindowsImageCatalog
             var xml = Path.Combine(work, "products.xml");
             if (isCab)
             {
+                // O WinPE 26100 não inclui tar.exe; a extração do products.cab (24H2) usa expand.exe.
                 var run = await _runner.RunAsync(
                     new ProcessRunOptions(
-                        Path.Combine(Environment.SystemDirectory, "tar.exe"),
-                        ["-xf", download, "-C", work, "products.xml"],
+                        Path.Combine(Environment.SystemDirectory, "expand.exe"),
+                        [download, "-F:products.xml", work],
                         Timeout: TimeSpan.FromMinutes(2),
                         CloseStandardInput: true),
                     cancellationToken).ConfigureAwait(false);
@@ -74,7 +76,7 @@ public sealed class WindowsImageCatalog : IWindowsImageCatalog
         }
         catch (HttpRequestException ex)
         {
-            return Fail(OperationErrorCode.NetworkUnavailable, $"Falha de rede: {ex.Message}");
+            return Fail(OperationErrorCode.NetworkUnavailable, $"Falha de rede: {LogSanitizer.Sanitize(ex.Message)}");
         }
         catch (XmlException ex)
         {
@@ -120,6 +122,75 @@ public sealed class WindowsImageCatalog : IWindowsImageCatalog
                 .Select(g => g.First().Image with { Editions = [.. g.Select(e => e.Edition).Distinct(StringComparer.OrdinalIgnoreCase)] })
         ];
         return OperationResults.Ok(images);
+    }
+
+    /// <summary>
+    /// Normaliza nomes comuns ou localizados para o <c>EditionId</c> canônico do catálogo da Microsoft
+    /// (ex.: <c>Core</c>, <c>CoreSingleLanguage</c>, <c>Professional</c>, <c>Education</c>, <c>Enterprise</c>).
+    /// </summary>
+    public static string NormalizeEditionId(string? edition)
+    {
+        if (string.IsNullOrWhiteSpace(edition))
+            return string.Empty;
+
+        var trimmed = edition.Trim();
+        return trimmed.ToUpperInvariant() switch
+        {
+            "HOME" or "WINDOWS 11 HOME" or "WINDOWS 10 HOME" or "CORE" => "Core",
+            "HOME SINGLE LANGUAGE" or "WINDOWS 11 HOME SINGLE LANGUAGE" or "WINDOWS 10 HOME SINGLE LANGUAGE" or "CORESINGLELANGUAGE" => "CoreSingleLanguage",
+            "PRO" or "WINDOWS 11 PRO" or "WINDOWS 10 PRO" or "PROFESSIONAL" => "Professional",
+            "PRO EDUCATION" or "WINDOWS 11 PRO EDUCATION" or "PROFESSIONALEDUCATION" => "ProfessionalEducation",
+            "PRO FOR WORKSTATIONS" or "WINDOWS 11 PRO FOR WORKSTATIONS" or "PROFESSIONALWORKSTATION" => "ProfessionalWorkstation",
+            "EDUCATION" or "WINDOWS 11 EDUCATION" or "WINDOWS 10 EDUCATION" => "Education",
+            "ENTERPRISE" or "WINDOWS 11 ENTERPRISE" or "WINDOWS 10 ENTERPRISE" => "Enterprise",
+            _ => trimmed,
+        };
+    }
+
+    /// <summary>
+    /// Seleciona exatamente uma imagem do catálogo para o trio (<paramref name="languageCode"/>,
+    /// <paramref name="architecture"/>, <paramref name="editionId"/>). Zero ou mais de uma aborta.
+    /// </summary>
+    public static OperationResult<WindowsImage> SelectImage(
+        IReadOnlyList<WindowsImage> images,
+        string languageCode,
+        string architecture,
+        string editionId)
+    {
+        ArgumentNullException.ThrowIfNull(images);
+
+        if (string.IsNullOrWhiteSpace(languageCode))
+            return OperationResults.Fail<WindowsImage>(OperationErrorCode.InvalidArgument, "Informe o código de idioma da imagem.");
+        if (string.IsNullOrWhiteSpace(architecture))
+            return OperationResults.Fail<WindowsImage>(OperationErrorCode.InvalidArgument, "Informe a arquitetura da imagem.");
+
+        var normalizedEdition = NormalizeEditionId(editionId);
+        if (string.IsNullOrEmpty(normalizedEdition))
+            return OperationResults.Fail<WindowsImage>(OperationErrorCode.InvalidArgument, "Informe o EditionId da imagem.");
+
+        var matches = images
+            .Where(img =>
+                string.Equals(img.LanguageCode, languageCode.Trim(), StringComparison.OrdinalIgnoreCase)
+                && string.Equals(img.Architecture, architecture.Trim(), StringComparison.OrdinalIgnoreCase)
+                && img.Editions.Any(ed => string.Equals(NormalizeEditionId(ed), normalizedEdition, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+
+        if (matches.Count == 0)
+        {
+            return OperationResults.Fail<WindowsImage>(
+                OperationErrorCode.PackageNotFound,
+                $"Nenhuma imagem encontrada no catálogo para idioma='{languageCode}', arquitetura='{architecture}', edição='{normalizedEdition}'.");
+        }
+
+        if (matches.Count > 1)
+        {
+            var names = string.Join(", ", matches.Select(m => m.FileName));
+            return OperationResults.Fail<WindowsImage>(
+                OperationErrorCode.InvalidArgument,
+                $"Mais de uma imagem encontrada no catálogo para '{languageCode}/{architecture}/{normalizedEdition}': {names}.");
+        }
+
+        return OperationResults.Ok(matches[0]);
     }
 
     private static OperationResult<IReadOnlyList<WindowsImage>> Fail(OperationErrorCode code, string message) =>
