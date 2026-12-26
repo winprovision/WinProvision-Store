@@ -22,7 +22,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         ExecutionModes =
         [
             new(WinPeExecutionMode.Autonomous, Localizer.T("Autonomous (unattended)")),
-            new(WinPeExecutionMode.Interactive, Localizer.T("Interactive")),
         ];
         ImageSources =
         [
