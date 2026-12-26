@@ -15,6 +15,7 @@ namespace WinProvision.Extensions.WinPe;
     WriteIndented = true)]
 [JsonSerializable(typeof(WinPeAutonomousConfig))]
 [JsonSerializable(typeof(WinPeManifest))]
+[JsonSerializable(typeof(WinPeMediaStamp))]
 public sealed partial class WinPeConfigJsonContext : JsonSerializerContext
 {
 }
@@ -75,6 +76,33 @@ public static class WinPeConfigSerializer
         catch (JsonException ex)
         {
             return Invalid<WinPeManifest>($"JSON inválido ou com campo desconhecido em '{ex.Path}' (linha {ex.LineNumber + 1}).");
+        }
+    }
+
+    public static string SerializeMediaStamp(WinPeMediaStamp stamp)
+    {
+        ArgumentNullException.ThrowIfNull(stamp);
+        return JsonSerializer.Serialize(stamp, WinPeConfigJsonContext.Default.WinPeMediaStamp);
+    }
+
+    public static OperationResult<WinPeMediaStamp> DeserializeMediaStamp(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        if (json.Length > MaxBytes)
+            return Invalid<WinPeMediaStamp>("O arquivo winprovision-media-stamp.json excede o tamanho máximo permitido.");
+
+        try
+        {
+            var stamp = JsonSerializer.Deserialize(
+                json.TrimStart('\uFEFF'),
+                WinPeConfigJsonContext.Default.WinPeMediaStamp);
+            return stamp is null
+                ? Invalid<WinPeMediaStamp>("O arquivo winprovision-media-stamp.json está vazio.")
+                : OperationResults.Ok(stamp);
+        }
+        catch (JsonException ex)
+        {
+            return Invalid<WinPeMediaStamp>($"JSON inválido ou com campo desconhecido em '{ex.Path}' (linha {ex.LineNumber + 1}).");
         }
     }
 
