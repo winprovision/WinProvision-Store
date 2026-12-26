@@ -2,7 +2,7 @@
 
 O **WinProvision Store** funciona no **Windows 10 (1809 ou superior)** e no **Windows 11** (`x64`).
 
-> **Aviso sobre a versão `2.0.0`:** a versão `2.0.0` será a primeira publicação estável na página de [Releases no GitHub](https://github.com/winprovision/WinProvision-Store/releases) e ainda **não foi publicada**.
+Baixe o instalador na página de [Releases no GitHub](https://github.com/winprovision/WinProvision-Store/releases/latest). Os arquivos ainda não têm assinatura digital, então o Windows pode avisar que o editor é desconhecido; confira o SHA-256 pelo arquivo `.sha256` publicado ao lado de cada instalador.
 
 ## Instalar
 

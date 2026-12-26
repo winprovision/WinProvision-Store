@@ -108,7 +108,7 @@ Regras de Git:
 
 Tecnologia: .NET 10, C# 14, NativeAOT, Avalonia 12, CommunityToolkit.Mvvm, xUnit, WiX 5. Solução: `WinProvision.Next.slnx`.
 
-A primeira versão publicada será a `2.0.0` estável, sem pré-release antes (substitui a `1.0.18`, sem instalador-ponte nem migração). Ela **ainda não foi publicada**: não a descreva como lançada enquanto não for.
+A primeira versão publicada é a `2.0.0` estável (substitui a `1.0.18`, sem instalador-ponte nem migração). Não descreva uma versão como lançada enquanto ela não estiver nos Releases do GitHub.
 
 ### 4.1 Estrutura
 

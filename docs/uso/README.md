@@ -1,6 +1,6 @@
 # Guia de uso — WinProvision Store
 
-Documentação voltada a quem usa o **WinProvision Store** pela interface gráfica ou pela linha de comando (versão `2.0.0`, ainda não publicada).
+Documentação voltada a quem usa o **WinProvision Store** pela interface gráfica ou pela linha de comando (versão `2.0.0`).
 
 ## Primeiros passos
 
