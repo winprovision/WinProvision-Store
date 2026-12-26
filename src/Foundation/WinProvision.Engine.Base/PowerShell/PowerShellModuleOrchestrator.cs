@@ -104,7 +104,7 @@ public abstract class PowerShellModuleOrchestrator : PackageProviderBase, IPacka
     {
         ArgumentNullException.ThrowIfNull(request);
         return ChangeAsync(PowerShellModuleAction.Upgrade, request.Identity, request.Scope, request.RunElevated,
-            request.CustomArguments, OptionArguments(PowerShellModuleAction.Upgrade, request), progress, cancellationToken);
+            request.CustomArguments, OptionArguments(PowerShellModuleAction.Upgrade, request), progress, cancellationToken, request.Version);
     }
 
     public async Task<OperationResult> UninstallAsync(UninstallRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
@@ -196,7 +196,7 @@ public abstract class PowerShellModuleOrchestrator : PackageProviderBase, IPacka
     {
         ArgumentNullException.ThrowIfNull(request);
         return Manual(update ? PowerShellModuleAction.Upgrade : PowerShellModuleAction.Install, request.Identity,
-            ScopeFor(request.Scope, request.RunElevated, null), update ? null : request.Version, request.CustomArguments, request.Force,
+            ScopeFor(request.Scope, request.RunElevated, null), request.Version, request.CustomArguments, request.Force,
             OptionArguments(update ? PowerShellModuleAction.Upgrade : PowerShellModuleAction.Install, request));
     }
 

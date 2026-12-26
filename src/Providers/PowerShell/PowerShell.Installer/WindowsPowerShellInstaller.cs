@@ -24,6 +24,8 @@ public sealed class WindowsPowerShellInstaller(WindowsPowerShellHost host, IElev
                     arguments.AddRange(["-RequiredVersion", version]);
                 return ("Install-Module", arguments);
             case PowerShellModuleAction.Upgrade:
+                if (version is not null)
+                    arguments.AddRange(["-RequiredVersion", version]);
                 return ("Update-Module", arguments);
             default:
                 if (version is null)

@@ -18,6 +18,7 @@ namespace WinProvision.Providers.MicrosoftStore.Orchestrator;
 /// <list type="bullet">
 /// <item>Store operations run only in a user session. Under <c>NT AUTHORITY\SYSTEM</c> they fail with
 /// <see cref="OperationErrorCode.SessionNotInteractive"/> so the caller defers them to FirstLogon.</item>
+/// <item>Install and update restore a missing <c>store.exe</c> through the Bootstrap before running.</item>
 /// <item>Uninstall removes the app's MSIX package through the Installer, using the package family learned by the identity map or the AppX index.</item>
 /// </list>
 /// Installed-package listings are cached in the shared snapshot and invalidated after every mutation.
@@ -242,10 +243,12 @@ public sealed class StoreOrchestrator : PackageProviderBase, IPackageProvider, I
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (Guard(request.Identity, requiresCli: true) is { } blocked)
+        if (Guard(request.Identity) is { } blocked)
             return blocked;
         if (RejectUnsupportedOptions(request.Scope, request.Version) is { } unsupported)
             return unsupported;
+        if (await EnsureAvailableAsync(progress, cancellationToken).ConfigureAwait(false) is { IsSuccess: false } unavailable)
+            return unavailable;
 
         // A failed listing must not block the install; the Store CLI may be slow or unavailable for the listing alone.
         if (!request.Force && await IsInstalledAsync(request.Identity, cancellationToken).ConfigureAwait(false))
@@ -260,10 +263,12 @@ public sealed class StoreOrchestrator : PackageProviderBase, IPackageProvider, I
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (Guard(request.Identity, requiresCli: true) is { } blocked)
+        if (Guard(request.Identity) is { } blocked)
             return blocked;
         if (RejectUnsupportedOptions(request.Scope, request.Version) is { } unsupported)
             return unsupported;
+        if (await EnsureAvailableAsync(progress, cancellationToken).ConfigureAwait(false) is { IsSuccess: false } unavailable)
+            return unavailable;
 
         var target = await ResolveUpdateTargetAsync(request.Identity.PackageId.Trim(), cancellationToken).ConfigureAwait(false);
         return Complete(await _installer.UpdateAsync(target, progress, cancellationToken).ConfigureAwait(false));
@@ -297,7 +302,7 @@ public sealed class StoreOrchestrator : PackageProviderBase, IPackageProvider, I
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (Guard(request.Identity, requiresCli: false) is { } blocked)
+        if (Guard(request.Identity) is { } blocked)
             return blocked;
 
         var productId = request.Identity.PackageId.Trim();
@@ -316,8 +321,14 @@ public sealed class StoreOrchestrator : PackageProviderBase, IPackageProvider, I
         return Complete(result);
     }
 
-    /// <summary>Checks what every mutating call needs before it starts: the right provider, a user session, and the Store CLI when required.</summary>
-    private OperationResult? Guard(PackageIdentity identity, bool requiresCli)
+    /// <summary>Installing and updating need <c>store.exe</c>: a missing Store is restored through the Bootstrap first.</summary>
+    private async Task<OperationResult> EnsureAvailableAsync(IProgress<OperationProgress>? progress, CancellationToken cancellationToken) =>
+        _client.ResolveStoreExecutable() is not null
+            ? OperationResult.Ok()
+            : await ProvisionAsync(progress, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>Checks what every mutating call needs before it starts: the right provider and a user session.</summary>
+    private OperationResult? Guard(PackageIdentity identity)
     {
         ArgumentNullException.ThrowIfNull(identity);
         if (!IsStore(identity))
@@ -328,13 +339,6 @@ public sealed class StoreOrchestrator : PackageProviderBase, IPackageProvider, I
             return OperationResult.Fail(
                 OperationErrorCode.SessionNotInteractive,
                 "A Microsoft Store exige sessão de usuário (SYSTEM/Session 0 não licencia apps); a operação deve ser diferida para FirstLogon.");
-        }
-
-        if (requiresCli && _client.ResolveStoreExecutable() is null)
-        {
-            return OperationResult.Fail(
-                OperationErrorCode.ProviderUnavailable,
-                "store.exe não está registrado para este usuário; execute ProvisionAsync primeiro.");
         }
 
         return null;

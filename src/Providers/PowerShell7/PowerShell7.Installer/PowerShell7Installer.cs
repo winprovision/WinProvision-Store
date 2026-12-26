@@ -26,6 +26,8 @@ public sealed class PowerShell7Installer(PowerShell7Host host, IElevationService
         arguments.AddRange(["-Repository", repository, "-TrustRepository", "-AcceptLicense"]);
         if (action == PowerShellModuleAction.Upgrade)
         {
+            if (version is not null)
+                arguments.AddRange(["-Version", version]);
             arguments.Add("-Force");
             return ("Update-PSResource", arguments);
         }
