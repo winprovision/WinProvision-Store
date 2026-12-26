@@ -33,6 +33,13 @@ public sealed class WinPePrerequisiteInstaller : IWinPePrerequisiteInstaller
                 status.Message ?? "Versões divergentes entre o Windows ADK e o complemento WinPE.");
         }
 
+        if (status.Health == WinPeEnvironmentHealth.UnsupportedLine)
+        {
+            return OperationResult.Fail(
+                OperationErrorCode.InvalidArgument,
+                status.Message ?? $"Linha do Windows ADK instalada não é suportada; exigida linha compatível com {status.RequiredVersion}.");
+        }
+
         var requiredVersion = status.RequiredVersion;
         if (string.IsNullOrWhiteSpace(requiredVersion))
             requiredVersion = WinPeRequiredVersions.AdkAndWinPeVersion;
@@ -77,12 +84,6 @@ public sealed class WinPePrerequisiteInstaller : IWinPePrerequisiteInstaller
             return true;
 
         var current = WinPeEnvironmentDetector.NormalizeVersion(component.Version);
-        if (string.IsNullOrWhiteSpace(current))
-            return true;
-
-        if (Version.TryParse(current, out var vCurrent) && Version.TryParse(requiredVersion, out var vRequired))
-            return vCurrent < vRequired;
-
-        return !string.Equals(current, requiredVersion, StringComparison.OrdinalIgnoreCase);
+        return !WinPeEnvironmentDetector.IsSatisfiedByVersion(current, requiredVersion);
     }
 }

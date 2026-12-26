@@ -6,12 +6,19 @@ namespace WinProvision.Extensions.WinPe;
 
 /// <summary>
 /// Detecta Windows ADK (Deployment Tools), complemento Windows PE (conferindo <c>winpe.wim</c>) e <c>oscdimg.exe</c>.
-/// A presença de <c>KitsRoot10</c> no registro não basta, pois o Windows SDK também grava essa chave.
+/// As versões vêm das entradas <c>Uninstall\*</c> (<c>DisplayVersion</c>), pois <c>winpe.wim</c> não possui
+/// <c>FileVersionInfo</c> e <c>dism.exe</c> usa numeração <c>10.0.x</c> em vez de <c>10.1.x</c>.
+/// Os arquivos no disco provam apenas presença.
 /// </summary>
 public sealed class WinPeEnvironmentDetector : IWinPeEnvironmentDetector
 {
     public const string InstalledRootsKey = @"SOFTWARE\WOW6432Node\Microsoft\Windows Kits\Installed Roots";
     public const string KitsRootValueName = "KitsRoot10";
+    public const string UninstallKey64 = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+    public const string UninstallKey32 = @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
+
+    private const string AdkDisplayNameToken = "Windows Assessment and Deployment Kit";
+    private const string WinPeDisplayNameToken = "Preinstallation Environment";
 
     private readonly IRegistryService _registry;
     private readonly IWinPeFileSystem _fileSystem;
@@ -55,29 +62,27 @@ public sealed class WinPeEnvironmentDetector : IWinPeEnvironmentDetector
                        && _fileSystem.FileExists(makeWinPeMediaPath)
                        && _fileSystem.FileExists(winpeWimPath);
 
-        var dismVersion = hasDism ? NormalizeVersion(_fileSystem.GetFileVersion(dismPath)) : null;
-        var oscdimgVersion = hasOscdimg ? NormalizeVersion(_fileSystem.GetFileVersion(oscdimgPath)) : null;
-        var winpeVersion = hasWinPe ? NormalizeVersion(_fileSystem.GetFileVersion(winpeWimPath)) : null;
+        var (adkVersion, winPeVersion) = ReadInstalledVersions();
 
         var deploymentTools = new WinPeComponentStatus(
             WinPeComponentKind.DeploymentTools,
             hasDism,
             hasDism ? dismPath : null,
-            dismVersion,
+            hasDism ? adkVersion : null,
             hasDism ? null : "dism.exe não encontrado em Deployment Tools.");
 
         var winPeAddon = new WinPeComponentStatus(
             WinPeComponentKind.WinPeAddon,
             hasWinPe,
             hasWinPe ? winpeWimPath : null,
-            winpeVersion,
+            hasWinPe ? winPeVersion : null,
             hasWinPe ? null : "Complemento WinPE incompleto (copype.cmd, MakeWinPEMedia.cmd ou winpe.wim ausente).");
 
         var oscdimg = new WinPeComponentStatus(
             WinPeComponentKind.Oscdimg,
             hasOscdimg,
             hasOscdimg ? oscdimgPath : null,
-            oscdimgVersion,
+            hasOscdimg ? adkVersion : null,
             hasOscdimg ? null : "oscdimg.exe não encontrado.");
 
         if (!hasDism && !hasWinPe && !hasOscdimg)
@@ -93,7 +98,7 @@ public sealed class WinPeEnvironmentDetector : IWinPeEnvironmentDetector
                 _requiredVersion,
                 "Instalação parcial do Windows ADK / complemento WinPE."));
 
-        if (!AreVersionsEqual(dismVersion, winpeVersion))
+        if (!AreVersionsEqual(adkVersion, winPeVersion))
         {
             return Task.FromResult(new WinPeEnvironmentStatus(
                 WinPeEnvironmentHealth.VersionMismatch,
@@ -102,28 +107,97 @@ public sealed class WinPeEnvironmentDetector : IWinPeEnvironmentDetector
                 winPeAddon,
                 oscdimg,
                 _requiredVersion,
-                $"Versão divergente entre ADK ({dismVersion ?? "desconhecida"}) e complemento WinPE ({winpeVersion ?? "desconhecida"})."));
+                $"Versão divergente entre ADK ({adkVersion ?? "desconhecida"}) e complemento WinPE ({winPeVersion ?? "desconhecida"})."));
         }
 
-        if (IsOlderThanRequired(dismVersion, _requiredVersion) || IsOlderThanRequired(winpeVersion, _requiredVersion))
+        if (Version.TryParse(adkVersion, out var currentParsed) && Version.TryParse(_requiredVersion, out var requiredParsed))
         {
+            if (currentParsed.Major != requiredParsed.Major
+                || currentParsed.Minor != requiredParsed.Minor
+                || currentParsed.Build != requiredParsed.Build)
+            {
+                var line = $"{requiredParsed.Major}.{requiredParsed.Minor}.{requiredParsed.Build}";
+                return Task.FromResult(new WinPeEnvironmentStatus(
+                    WinPeEnvironmentHealth.UnsupportedLine,
+                    root,
+                    deploymentTools,
+                    winPeAddon,
+                    oscdimg,
+                    _requiredVersion,
+                    $"Versão instalada ({adkVersion}) está fora da linha suportada ({line}.*)."));
+            }
+
+            if (currentParsed.Revision < requiredParsed.Revision)
+            {
+                return Task.FromResult(new WinPeEnvironmentStatus(
+                    WinPeEnvironmentHealth.Outdated,
+                    root,
+                    deploymentTools,
+                    winPeAddon,
+                    oscdimg,
+                    _requiredVersion,
+                    $"Versão instalada ({adkVersion}) é inferior à exigida ({_requiredVersion})."));
+            }
+
             return Task.FromResult(new WinPeEnvironmentStatus(
-                WinPeEnvironmentHealth.Outdated,
+                WinPeEnvironmentHealth.Ready,
                 root,
                 deploymentTools,
                 winPeAddon,
                 oscdimg,
-                _requiredVersion,
-                $"Versão instalada ({dismVersion ?? winpeVersion ?? "desconhecida"}) é inferior à exigida ({_requiredVersion})."));
+                _requiredVersion));
         }
 
         return Task.FromResult(new WinPeEnvironmentStatus(
-            WinPeEnvironmentHealth.Ready,
+            WinPeEnvironmentHealth.VersionMismatch,
             root,
             deploymentTools,
             winPeAddon,
             oscdimg,
-            _requiredVersion));
+            _requiredVersion,
+            $"Versão instalada ({adkVersion ?? "desconhecida"}) não pôde ser comparada com a exigida ({_requiredVersion})."));
+    }
+
+    private (string? AdkVersion, string? WinPeVersion) ReadInstalledVersions()
+    {
+        string? adkVersion = null;
+        string? winPeVersion = null;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        (string Key, RegistryView View)[] sources =
+        [
+            (UninstallKey64, RegistryView.Registry64),
+            (UninstallKey32, RegistryView.Registry32),
+        ];
+
+        foreach (var (uninstallKey, view) in sources)
+        {
+            foreach (var subKeyName in _registry.GetSubKeyNames(RegistryHive.LocalMachine, uninstallKey, view))
+            {
+                if (!seen.Add($"{uninstallKey}\\{subKeyName}"))
+                    continue;
+
+                var fullKey = $@"{uninstallKey}\{subKeyName}";
+                var displayName = _registry.GetString(RegistryHive.LocalMachine, fullKey, "DisplayName", view);
+                if (string.IsNullOrWhiteSpace(displayName)
+                    || !displayName.Contains(AdkDisplayNameToken, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var version = NormalizeVersion(_registry.GetString(RegistryHive.LocalMachine, fullKey, "DisplayVersion", view));
+                if (string.IsNullOrWhiteSpace(version))
+                    continue;
+
+                if (displayName.Contains(WinPeDisplayNameToken, StringComparison.OrdinalIgnoreCase))
+                    winPeVersion ??= version;
+                else
+                    adkVersion ??= version;
+
+                if (adkVersion is not null && winPeVersion is not null)
+                    return (adkVersion, winPeVersion);
+            }
+        }
+
+        return (adkVersion, winPeVersion);
     }
 
     private WinPeEnvironmentStatus BuildMissingStatus(string? kitsRoot, string message) =>
@@ -151,6 +225,20 @@ public sealed class WinPeEnvironmentDetector : IWinPeEnvironmentDetector
             : trimmed;
     }
 
+    internal static bool IsSatisfiedByVersion(string? current, string required)
+    {
+        if (string.IsNullOrWhiteSpace(current))
+            return false;
+
+        if (!Version.TryParse(current, out var vCurrent) || !Version.TryParse(required, out var vRequired))
+            return false;
+
+        return vCurrent.Major == vRequired.Major
+               && vCurrent.Minor == vRequired.Minor
+               && vCurrent.Build == vRequired.Build
+               && vCurrent.Revision >= vRequired.Revision;
+    }
+
     private static bool AreVersionsEqual(string? left, string? right)
     {
         if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right))
@@ -160,16 +248,5 @@ public sealed class WinPeEnvironmentDetector : IWinPeEnvironmentDetector
             return vLeft == vRight;
 
         return string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static bool IsOlderThanRequired(string? current, string required)
-    {
-        if (string.IsNullOrWhiteSpace(current))
-            return true;
-
-        if (Version.TryParse(current, out var vCurrent) && Version.TryParse(required, out var vRequired))
-            return vCurrent < vRequired;
-
-        return !string.Equals(current, required, StringComparison.OrdinalIgnoreCase);
     }
 }

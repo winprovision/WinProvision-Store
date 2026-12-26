@@ -14,6 +14,7 @@ public enum WinPeEnvironmentHealth
     Partial = 2,
     VersionMismatch = 3,
     Outdated = 4,
+    UnsupportedLine = 5,
 }
 
 /// <summary>Estado de um componente individual do ambiente ADK/WinPE.</summary>

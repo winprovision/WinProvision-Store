@@ -43,6 +43,41 @@ public sealed class WinPePrerequisiteInstallerTests
     }
 
     [Fact]
+    public async Task InstallOrRepairAsyncRefusesUnsupportedLine()
+    {
+        var fake = new FakePackageInstaller();
+        var installer = new WinPePrerequisiteInstaller(fake);
+        var status = BuildStatus(
+            WinPeEnvironmentHealth.UnsupportedLine,
+            true,
+            true,
+            true,
+            "10.1.28000.1",
+            "10.1.28000.1",
+            "Versão fora da linha suportada (10.1.26100.*).");
+
+        var result = await installer.InstallOrRepairAsync(status);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(OperationErrorCode.InvalidArgument, result.ErrorCode);
+        Assert.Contains("10.1.26100", result.Message);
+        Assert.Empty(fake.Calls);
+    }
+
+    [Fact]
+    public async Task InstallOrRepairAsyncDoesNothingWhenReadyWithHigherRevisionIn26100Line()
+    {
+        var fake = new FakePackageInstaller();
+        var installer = new WinPePrerequisiteInstaller(fake);
+        var status = BuildStatus(WinPeEnvironmentHealth.Ready, true, true, true, "10.1.26100.9999", "10.1.26100.9999");
+
+        var result = await installer.InstallOrRepairAsync(status);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(fake.Calls);
+    }
+
+    [Fact]
     public async Task InstallOrRepairAsyncInstallsAdkWithOverrideAndWinPeWithoutFeaturesOverride()
     {
         var fake = new FakePackageInstaller();
