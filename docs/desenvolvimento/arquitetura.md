@@ -39,7 +39,7 @@ flowchart TD
 
 ## Estrutura da Solução
 
-A solução reúne **83 projetos `.csproj`** (73 em `src/` e 10 em `tests/`), além de **1 projeto `.csproj` fora da solução** (`installer/WinProvision.Setup.Ui/WinProvision.Setup.Ui.csproj`, totalizando 84 `.csproj` no repositório) e **2 projetos de instalador WiX (`.wixproj`)** em `installer/`.
+A solução reúne **85 projetos `.csproj`** (74 em `src/` e 11 em `tests/`), além de **1 projeto `.csproj` fora da solução** (`installer/WinProvision.Setup.Ui/WinProvision.Setup.Ui.csproj`, totalizando 86 `.csproj` no repositório) e **2 projetos de instalador WiX (`.wixproj`)** em `installer/`.
 
 ### `src/Foundation/` (4 projetos)
 
@@ -82,12 +82,13 @@ Serviços de suporte desacoplados, cada um em seu próprio projeto:
 - `Platform.Localization` — carregamento dos arquivos de idioma (`en` e `pt-BR`).
 - `Platform.InstallOptions` — opções granulares de instalação por pacote e por motor.
 
-### `src/Extensions/` (12 projetos) e `src/Vendor/` (1 projeto)
+### `src/Extensions/` (13 projetos) e `src/Vendor/` (1 projeto)
 
 - **Provisioning** (6 projetos em `src/Extensions/Provisioning/`): `Provisioning.SystemTweaks`, `Provisioning.AppxCleanup`, `Provisioning.Office` (Microsoft Office Deployment Tool — ODT), `Provisioning.Profile`, `Provisioning.Unattend` e `Provisioning.Orchestrator`.
 - **Distribuição LAN** (`src/Extensions/Lan/Platform.LanDistribution`): descoberta e transferência de pacotes e perfis na rede local usando o protocolo LocalSend v2.
 - **Pacotes Offline** (`Extensions.OfflinePackage`): empacotamento e instalação sem acesso à internet.
 - **Windows Update** (`Extensions.WindowsUpdate`): consulta e gerenciamento de atualizações do sistema operacional.
+- **WinPE** (`Extensions.WinPe`): detecção e instalação de pré-requisitos do Windows ADK (`10.1.26100.9457`), complemento Windows PE e `oscdimg`.
 - **Drivers** (`Extensions.Drivers`): inventário e atualização de drivers de hardware.
 - **Repositórios Git** (`Extensions.GitRepositories`): gerenciamento de repositórios Git locais e remotos.
 - **Agent Skills** (`Extensions.AgentSkills`): gerenciamento e distribuição de skills de agentes, apoiado na biblioteca base em `src/Vendor/Devolutions.AgentSkills`.
@@ -106,7 +107,7 @@ Serviços de suporte desacoplados, cada um em seu próprio projeto:
 - `installer/WinProvision.Bundle/WinProvision.Bundle.wixproj`: gera o bundle WiX Burn (`WinProvision.Store-2.0.0-x64-Setup.exe`) com interface própria em Avalonia.
 - `installer/WinProvision.Setup.Ui/WinProvision.Setup.Ui.csproj`: interface gráfica Avalonia 12 do instalador `Setup.exe` (fora da solução principal).
 
-### `tests/` (10 projetos)
+### `tests/` (11 projetos)
 
 - `WinProvision.Architecture.Tests` — verificação automática das fronteiras modulares e de elevação.
 - `WinProvision.Core.Tests` — processos, locks, registro, elevação, downloads e utilitários base.
@@ -117,6 +118,7 @@ Serviços de suporte desacoplados, cada um em seu próprio projeto:
 - `WinProvision.Gui.Tests` — view models, políticas de renderização, gerenciamento de ociosidade e fluxos da interface.
 - `Provisioning.Profile.Tests` — validação e aplicação de perfis de provisionamento.
 - `Provisioning.Unattend.Tests` — geração e validação de arquivos `autounattend.xml`.
+- `Extensions.WinPe.Tests` — detecção e instalação de pré-requisitos do ambiente ADK/WinPE.
 - `WinProvision.Setup.Tests` — lógica e textos da interface do instalador (`installer/WinProvision.Setup.Ui/`), compilados a partir das fontes.
 
 ## Regras de Isolamento Modular
