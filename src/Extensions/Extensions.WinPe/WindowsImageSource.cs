@@ -15,5 +15,6 @@ internal static class WindowsImageSource
         name.EndsWith(".esd", StringComparison.OrdinalIgnoreCase)
         && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
 
-    public static bool IsSha1(string hash) => hash.Length == 40 && hash.All(char.IsAsciiHexDigit);
+    /// <summary>SHA-1 (40) ou SHA-256 (64), em hexadecimal.</summary>
+    public static bool IsHash(string hash) => hash.Length is 40 or 64 && hash.All(char.IsAsciiHexDigit);
 }

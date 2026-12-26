@@ -27,6 +27,15 @@ public sealed class WindowsImageCatalogTests
         Assert.Equal("x64", image.Architecture);
     }
 
+    [Fact]
+    public void ParsePrefersSha256()
+    {
+        var sha256 = new string('a', 64);
+        var entry = Entry("Core").Replace("<Sha1>", $"<Sha256>{sha256}</Sha256><Sha1>", StringComparison.Ordinal);
+
+        Assert.Equal(sha256, Assert.Single(WindowsImageCatalog.Parse(Xml(entry)).Value!).Hash);
+    }
+
     [Theory]
     [InlineData("http://example.com/a.esd", "win.esd", Sha1)]
     [InlineData("http://dl.delivery.mp.microsoft.com.example.com/a.esd", "win.esd", Sha1)]

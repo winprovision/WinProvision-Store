@@ -17,6 +17,16 @@ public sealed class WindowsImageDownloaderTests : IDisposable
 
     private string Final => Path.Combine(_dir, "win.esd");
 
+    [Fact]
+    public async Task DownloadAsyncVerifiesSha256()
+    {
+        var image = Image() with { Hash = Convert.ToHexString(SHA256.HashData(Content)) };
+
+        var result = await new WindowsImageDownloader(new Tools(), new Runner(Content)).DownloadAsync(image, _dir);
+
+        Assert.True(result.IsSuccess);
+    }
+
     private static WindowsImage Image(string url = "http://dl.delivery.mp.microsoft.com/f/win.esd") =>
 #pragma warning disable CA5350
         new("win.esd", "pt-br", "x64", ["Core"], Content.Length, Convert.ToHexString(SHA1.HashData(Content)), new Uri(url));

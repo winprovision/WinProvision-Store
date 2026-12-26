@@ -9,10 +9,10 @@ using WinProvision.Core.Tools;
 namespace WinProvision.Extensions.WinPe;
 
 /// <summary>
-/// Baixa o ESD com o <c>aria2c</c> verificado e confere o SHA-1 do catálogo.
+/// Baixa o ESD com o <c>aria2c</c> verificado e confere o hash do catálogo.
 /// </summary>
 /// <remarks>
-/// Não usa o <c>IDownloadService</c>, que exige HTTPS e SHA-256: a Microsoft só publica SHA-1 e entrega por HTTP.
+/// Não usa o <c>IDownloadService</c>, que exige HTTPS e SHA-256: a Microsoft entrega o ESD por HTTP e, na 24H2, só publica SHA-1.
 /// </remarks>
 public sealed partial class WindowsImageDownloader : IWindowsImageDownloader
 {
@@ -38,7 +38,7 @@ public sealed partial class WindowsImageDownloader : IWindowsImageDownloader
 
         if (!WindowsImageSource.IsTrusted(image.Source)
             || !WindowsImageSource.IsSafeFileName(image.FileName)
-            || !WindowsImageSource.IsSha1(image.Sha1))
+            || !WindowsImageSource.IsHash(image.Hash))
             return Fail(OperationErrorCode.InvalidArgument, "A imagem não veio de um catálogo válido da Microsoft.");
         if (string.IsNullOrWhiteSpace(directory) || !Path.IsPathFullyQualified(directory))
             return Fail(OperationErrorCode.InvalidArgument, "Informe o caminho absoluto do diretório de destino.");
@@ -98,7 +98,7 @@ public sealed partial class WindowsImageDownloader : IWindowsImageDownloader
             if (run.ExitCode != 0 || !File.Exists(partial))
                 return Fail(OperationErrorCode.ProcessNonZeroExit, $"aria2c terminou com código {run.ExitCode}.", run.ExitCode);
 
-            progress?.Report(new OperationProgress("esd.verify", null, "Conferindo o SHA-1..."));
+            progress?.Report(new OperationProgress("esd.verify", null, "Conferindo a integridade..."));
             if (!await MatchesAsync(partial, image, cancellationToken).ConfigureAwait(false))
             {
                 File.Delete(partial);
@@ -122,10 +122,12 @@ public sealed partial class WindowsImageDownloader : IWindowsImageDownloader
 
         await using var stream = new FileStream(
             path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.Asynchronous | FileOptions.SequentialScan);
-#pragma warning disable CA5350 // SHA-1 é o único hash que o catálogo da Microsoft publica.
-        var hash = await SHA1.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
+#pragma warning disable CA5350 // O catálogo da 24H2 só publica SHA-1.
+        var hash = image.Hash.Length == 64
+            ? await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false)
+            : await SHA1.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
 #pragma warning restore CA5350
-        return Convert.ToHexString(hash).Equals(image.Sha1, StringComparison.OrdinalIgnoreCase);
+        return Convert.ToHexString(hash).Equals(image.Hash, StringComparison.OrdinalIgnoreCase);
     }
 
     private static void Report(string line, long total, IProgress<OperationProgress>? progress)
