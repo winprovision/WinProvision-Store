@@ -121,7 +121,7 @@ public sealed class ConsoleWinPeCountdownGuard : IWinPeCountdownGuard
     private void PrintPlanHeader(WinPePartitionPlan plan)
     {
         _console.WriteLine("========================================================================");
-        _console.WriteLine($" WinProvision WinPE Autônomo — Estratégia: {plan.Strategy}");
+        _console.WriteLine($" WinProvision WinPE — Estratégia: {plan.Strategy}");
         _console.WriteLine("========================================================================");
         _console.WriteLine($" Disco do Windows (SO): {FormatDiskLine(plan.OsDisk)}");
         if (plan.SecondaryDisks.Count > 0)

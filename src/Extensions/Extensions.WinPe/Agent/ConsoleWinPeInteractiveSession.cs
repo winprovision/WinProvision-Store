@@ -115,7 +115,7 @@ public sealed class ConsoleWinPeInteractiveSession(IWinPeConsole console) : IWin
                 var reason = string.IsNullOrWhiteSpace(option.BlockedReason)
                     ? "não elegível"
                     : option.BlockedReason.Trim();
-                _console.WriteLine($"  {line} [PROTEGIDO: {reason}]");
+                _console.WriteLine($"  {line} [INDISPONÍVEL: {reason}]");
             }
         }
 
@@ -156,7 +156,7 @@ public sealed class ConsoleWinPeInteractiveSession(IWinPeConsole console) : IWin
                 var reason = string.IsNullOrWhiteSpace(candidate.BlockedReason)
                     ? "não elegível"
                     : candidate.BlockedReason.Trim();
-                _console.WriteLine($"Disco {diskNumber} está protegido e não pode ser escolhido: {reason}");
+                _console.WriteLine($"Disco {diskNumber} não pode ser escolhido: {reason}");
                 continue;
             }
 

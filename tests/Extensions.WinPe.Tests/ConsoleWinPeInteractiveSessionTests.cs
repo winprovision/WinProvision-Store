@@ -148,9 +148,9 @@ public sealed class ConsoleWinPeInteractiveSessionTests
         Assert.NotNull(result.Value);
         Assert.Equal(1, result.Value!.OsDiskNumber);
         Assert.Equal(WinPeWipeScope.AllSsd, result.Value.WipeScope);
-        Assert.Contains("[PROTEGIDO: Mídia de instalação WinPE]", console.Output);
+        Assert.Contains("[INDISPONÍVEL: Mídia de instalação WinPE]", console.Output);
         Assert.Contains("Não há disco padrão", console.Output);
-        Assert.Contains("protegido", console.Output, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("não pode ser escolhido", console.Output, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
