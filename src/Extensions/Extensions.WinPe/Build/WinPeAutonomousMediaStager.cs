@@ -146,7 +146,14 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
             return Fail(OperationErrorCode.InvalidArgument, $"Pasta de bootstrap WinProvision de origem não encontrada: '{request.BootstrapSourceDirectory}'.");
         }
 
-        // 6. Segurança da pasta de saída: nunca apagar pasta que não criamos; recusar pasta não vazia sem nosso marcador.
+        // 6. Segurança da pasta de saída: nunca seguir reparse point e nunca apagar pasta que não criamos.
+        if (_fileSystem.IsReparsePoint(outputDir))
+        {
+            return Fail(
+                OperationErrorCode.InvalidArgument,
+                $"A pasta de saída '{outputDir}' é uma junção ou link simbólico (reparse point) e foi recusada por segurança.");
+        }
+
         if (_fileSystem.FileExists(outputDir))
             return Fail(OperationErrorCode.InvalidArgument, $"O destino '{outputDir}' já existe como arquivo.");
 
@@ -223,7 +230,7 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
             if (targetOem is null)
                 return Fail(OperationErrorCode.InvalidArgument, $"Caminho '$OEM$' inseguro: '{request.Config.Oem.RelativePath}'.");
 
-            await CopyDirectoryContentsAsync(request.OemSourceDirectory, targetOem, cancellationToken: cancellationToken).ConfigureAwait(false);
+            await CopyDirectoryContentsAsync(request.OemSourceDirectory, targetOem, warnings: warnings, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
         if (!string.IsNullOrWhiteSpace(request.DriversSourceDirectory) && !string.IsNullOrWhiteSpace(request.Config.Drivers.RelativePath))
@@ -232,7 +239,7 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
             if (targetDrivers is null)
                 return Fail(OperationErrorCode.InvalidArgument, $"Caminho de drivers inseguro: '{request.Config.Drivers.RelativePath}'.");
 
-            await CopyDirectoryContentsAsync(request.DriversSourceDirectory, targetDrivers, cancellationToken: cancellationToken).ConfigureAwait(false);
+            await CopyDirectoryContentsAsync(request.DriversSourceDirectory, targetDrivers, warnings: warnings, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
         if (!string.IsNullOrWhiteSpace(request.PackagesSourceDirectory) && !string.IsNullOrWhiteSpace(request.Config.Packages.MsuRelativePath))
@@ -241,7 +248,7 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
             if (targetPackages is null)
                 return Fail(OperationErrorCode.InvalidArgument, $"Caminho de pacotes MSU inseguro: '{request.Config.Packages.MsuRelativePath}'.");
 
-            await CopyDirectoryContentsAsync(request.PackagesSourceDirectory, targetPackages, cancellationToken: cancellationToken).ConfigureAwait(false);
+            await CopyDirectoryContentsAsync(request.PackagesSourceDirectory, targetPackages, warnings: warnings, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
         var winProvisionDir = Path.Combine(outputDir, WinPeConfigLoader.WinProvisionFolderName);
@@ -253,6 +260,7 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
                 request.BootstrapSourceDirectory,
                 winProvisionDir,
                 skipFileNames: [WinPeAutonomousConfig.DefaultFileName, WinPeManifest.DefaultFileName],
+                warnings: warnings,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
@@ -512,31 +520,68 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
         string destinationDirectory,
         IReadOnlyCollection<string>? skipFileNames = null,
         ISet<string>? recordedRelativePaths = null,
+        IList<string>? warnings = null,
         CancellationToken cancellationToken = default)
     {
         var fullSource = NormalizeDirectoryPath(sourceDirectory);
+        if (_fileSystem.IsReparsePoint(fullSource))
+        {
+            warnings?.Add($"Pasta de origem ignorada por ser junção ou link simbólico: '{fullSource}'.");
+            return;
+        }
+
         _fileSystem.CreateDirectory(destinationDirectory);
 
-        foreach (var file in _fileSystem.EnumerateFiles(fullSource, recursive: true))
+        var pendingDirs = new Queue<string>();
+        pendingDirs.Enqueue(fullSource);
+
+        while (pendingDirs.Count > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var relative = Path.GetRelativePath(fullSource, file);
-            if (skipFileNames is not null
-                && !relative.Contains(Path.DirectorySeparatorChar)
-                && !relative.Contains(Path.AltDirectorySeparatorChar)
-                && skipFileNames.Contains(relative, StringComparer.OrdinalIgnoreCase))
+            var currentDir = pendingDirs.Dequeue();
+
+            foreach (var file in _fileSystem.EnumerateFiles(currentDir, recursive: false))
             {
-                continue;
+                cancellationToken.ThrowIfCancellationRequested();
+                if (_fileSystem.IsReparsePoint(file))
+                {
+                    warnings?.Add($"Link simbólico de arquivo ignorado ao copiar: '{file}'.");
+                    continue;
+                }
+
+                var relative = Path.GetRelativePath(fullSource, file);
+                if (skipFileNames is not null
+                    && !relative.Contains(Path.DirectorySeparatorChar)
+                    && !relative.Contains(Path.AltDirectorySeparatorChar)
+                    && skipFileNames.Contains(relative, StringComparer.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var target = Path.Combine(destinationDirectory, relative);
+                await _fileSystem.CopyFileAsync(file, target, overwrite: true, cancellationToken).ConfigureAwait(false);
+                recordedRelativePaths?.Add(relative.Replace('\\', '/'));
             }
 
-            var target = Path.Combine(destinationDirectory, relative);
-            await _fileSystem.CopyFileAsync(file, target, overwrite: true, cancellationToken).ConfigureAwait(false);
-            recordedRelativePaths?.Add(relative.Replace('\\', '/'));
+            foreach (var subDir in _fileSystem.EnumerateDirectories(currentDir))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (_fileSystem.IsReparsePoint(subDir))
+                {
+                    warnings?.Add($"Junção ou link simbólico de diretório ignorado ao copiar: '{subDir}'.");
+                    continue;
+                }
+
+                pendingDirs.Enqueue(subDir);
+            }
         }
     }
 
     private void ClearOwnedDirectoryContents(string ownedDirectory)
     {
+        if (_fileSystem.IsReparsePoint(ownedDirectory))
+            throw new IOException($"A pasta '{ownedDirectory}' é um reparse point e não pode ser limpa recursivamente.");
+
         foreach (var file in _fileSystem.EnumerateFiles(ownedDirectory, recursive: false))
         {
             if (string.Equals(Path.GetFileName(file), MediaMarkerFileName, StringComparison.OrdinalIgnoreCase))
@@ -546,7 +591,11 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
         }
 
         foreach (var dir in _fileSystem.EnumerateDirectories(ownedDirectory))
-            _fileSystem.DeleteDirectory(dir, recursive: true);
+        {
+            // Em junções/symlinks, remove apenas o link (recursive: false), nunca o diretório alvo.
+            var isLink = _fileSystem.IsReparsePoint(dir);
+            _fileSystem.DeleteDirectory(dir, recursive: !isLink);
+        }
     }
 
     private void TryDeleteFile(string path)

@@ -11,7 +11,26 @@ internal sealed class FakeBuildFileSystem : IWinPeBuildFileSystem, IWinPeConfigF
     public Dictionary<string, byte[]> Files { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, long> FileLengthOverrides { get; } = new(StringComparer.OrdinalIgnoreCase);
     public HashSet<string> Directories { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public HashSet<string> ReparsePoints { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> DirectoryLinks { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Action<string, string>? OnAfterCopy { get; set; }
+
+    public void AddDirectoryReparsePoint(string linkPath, string targetDirectoryPath)
+    {
+        var link = NormalizeDir(linkPath);
+        var target = NormalizeDir(targetDirectoryPath);
+        CreateDirectory(link);
+        CreateDirectory(target);
+        ReparsePoints.Add(link);
+        DirectoryLinks[link] = target;
+    }
+
+    public void AddFileReparsePoint(string linkPath, byte[]? content = null)
+    {
+        var full = Path.GetFullPath(linkPath);
+        AddFile(full, content ?? [1]);
+        ReparsePoints.Add(full);
+    }
 
     public void AddFile(string path, byte[] content)
     {
@@ -28,6 +47,8 @@ internal sealed class FakeBuildFileSystem : IWinPeBuildFileSystem, IWinPeConfigF
     public bool FileExists(string path) => Files.ContainsKey(Path.GetFullPath(path));
 
     public bool DirectoryExists(string path) => Directories.Contains(NormalizeDir(path));
+
+    public bool IsReparsePoint(string path) => ReparsePoints.Contains(NormalizeDir(path));
 
     public bool IsDirectoryEmpty(string path)
     {
@@ -61,13 +82,26 @@ internal sealed class FakeBuildFileSystem : IWinPeBuildFileSystem, IWinPeConfigF
     public void DeleteDirectory(string path, bool recursive)
     {
         var target = NormalizeDir(path);
+        if (ReparsePoints.Contains(target))
+        {
+            // Apaga apenas o link/junção, sem tocar no diretório alvo nem nos arquivos do alvo.
+            ReparsePoints.Remove(target);
+            DirectoryLinks.Remove(target);
+            Directories.Remove(target);
+            return;
+        }
+
         var prefix = target + Path.DirectorySeparatorChar;
         if (recursive)
         {
             foreach (var f in Files.Keys.Where(f => f.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList())
                 Files.Remove(f);
             foreach (var d in Directories.Where(d => d.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList())
+            {
+                ReparsePoints.Remove(d);
+                DirectoryLinks.Remove(d);
                 Directories.Remove(d);
+            }
         }
 
         Directories.Remove(target);

@@ -23,6 +23,7 @@
     <ProjectReference Include="..\..\Foundation\WinProvision.Core\WinProvision.Core.csproj" />
     <ProjectReference Include="..\..\Foundation\WinProvision.Engine.Base\WinProvision.Engine.Base.csproj" />
     <ProjectReference Include="..\..\Extensions\Extensions.OfflinePackage\Extensions.OfflinePackage.csproj" />
+    <ProjectReference Include="..\..\Extensions\Extensions.WinPe\Extensions.WinPe.csproj" />
     <ProjectReference Include="..\..\Foundation\WinProvision.Orchestration\WinProvision.Orchestration.csproj" />
     <ProjectReference Include="..\..\Platform\Platform.Settings\Platform.Settings.csproj" />
     <ProjectReference Include="..\..\Platform\Platform.InstallOptions\Platform.InstallOptions.csproj" />
@@ -120,5 +121,28 @@
     <Copy SourceFiles="@(_WinProvisionIconAssetFiles)"
           DestinationFiles="@(_WinProvisionIconAssetFiles->'$(PublishDir)Assets\Icons\%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
+  </Target>
+
+  <!-- Publica winpe-agent.exe ao lado de winprovision.exe (e da GUI, que co-publica a CLI na mesma pasta). -->
+  <Target Name="WinProvisionPublishPeAgentBesideCli" AfterTargets="Publish" Condition="'$(PublishDir)' != ''">
+    <Error Condition="'$(RuntimeIdentifier)' == ''"
+           Text="publish sem RuntimeIdentifier; informe -r win-x64 para publicar winpe-agent.exe." />
+    <MSBuild Projects="..\WinProvision.PeAgent\WinProvision.PeAgent.csproj"
+             Targets="Publish"
+             Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);PublishDir=$(PublishDir);SelfContained=$(SelfContained);PublishAot=true" />
+  </Target>
+
+  <!-- No build local sem RID, copia winpe-agent.* ao lado de winprovision.exe. -->
+  <Target Name="WinProvisionBuildPeAgentBesideCli" AfterTargets="Build" Condition="'$(RuntimeIdentifier)' == ''">
+    <MSBuild Projects="..\WinProvision.PeAgent\WinProvision.PeAgent.csproj" Targets="Build" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_WinProvisionPeAgentAssembly" />
+    </MSBuild>
+    <PropertyGroup>
+      <_WinProvisionPeAgentDir>@(_WinProvisionPeAgentAssembly->'%(RootDir)%(Directory)')</_WinProvisionPeAgentDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_WinProvisionPeAgentFiles Include="$(_WinProvisionPeAgentDir)winpe-agent.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_WinProvisionPeAgentFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
 </Project>

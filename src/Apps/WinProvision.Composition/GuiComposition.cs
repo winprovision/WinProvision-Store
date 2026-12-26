@@ -39,6 +39,8 @@ using WinProvision.Platform.AutoUpdate;
 using WinProvision.Contracts.Updates;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Extensions.WinPe;
+using WinProvision.Extensions.WinPe.Build;
+using WinProvision.Providers.Provisioning.Unattend;
 using WinProvision.Platform.Notifications;
 using WinProvision.Platform.Scheduler;
 using WinProvision.Platform.InstallOptions;
@@ -125,7 +127,9 @@ public sealed record GuiServices(
     IManagerHealthService ManagerHealth,
     IWinPeEnvironmentDetector WinPeDetector,
     IWinPePrerequisiteInstaller WinPeInstaller,
-    ILeftoverService? Leftovers = null);
+    ILeftoverService? Leftovers = null,
+    IWinPeAutonomousMediaClient? WinPeMediaClient = null,
+    IWinPeProvisioningAnswerFileService? WinPeAnswerFileService = null);
 
 /// <summary>
 /// Raiz de composição da GUI. Espelha <c>CliComposition</c>: cada motor é criado sob demanda (<see cref="Lazy{T}"/>), e o
@@ -379,6 +383,14 @@ public static class GuiComposition
         // Criação preguiçosa: mantém o WinGetOrchestrator sem instanciar até que o usuário instale ou repare o WinPE.
         var winPeInstaller = new WinPePrerequisiteInstaller(
             new LazyWinPePackageInstaller(() => new WinPeWinGetPackageInstaller(winGet.Value)));
+        var winPeMediaClient = new WinPeElevatedMediaClient(
+            elevation,
+            processRunner,
+            () => File.Exists(cliExecutable) ? cliExecutable : null,
+            Path.Combine(userData, "winpe-ipc"));
+        var winPeAnswerFileService = new WinPeProvisioningAnswerFileService(
+            Path.Combine(userData, "unattend-plan.dat"),
+            new DpapiDataProtector());
 
         return new GuiServices(
             packages,
@@ -436,7 +448,9 @@ public static class GuiComposition
                 new PendingLeftoverStore(Path.Combine(userData, "pending-leftovers.json"))),
             ManagerHealth: managerHealth,
             WinPeDetector: winPeDetector,
-            WinPeInstaller: winPeInstaller);
+            WinPeInstaller: winPeInstaller,
+            WinPeMediaClient: winPeMediaClient,
+            WinPeAnswerFileService: winPeAnswerFileService);
     }
 
     /// <summary>"Executar agora": a tarefa roda no processo da CLI, o mesmo que o agendador dispara.</summary>

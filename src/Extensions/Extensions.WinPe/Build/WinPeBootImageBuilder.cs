@@ -72,6 +72,13 @@ public sealed class WinPeBootImageBuilder : IWinPeBootImageBuilder
             return Fail<IReadOnlyList<string>>(OperationErrorCode.InvalidArgument, "Informe um caminho absoluto para a pasta de trabalho.");
 
         var normalizedWork = NormalizeDirectoryPath(workDirectory);
+        if (_fileSystem.IsReparsePoint(normalizedWork))
+        {
+            return Fail<IReadOnlyList<string>>(
+                OperationErrorCode.InvalidArgument,
+                $"A pasta de trabalho '{normalizedWork}' é uma junção ou link simbólico (reparse point) e foi recusada por segurança.");
+        }
+
         if (!_fileSystem.DirectoryExists(normalizedWork))
             return OperationResults.Ok<IReadOnlyList<string>>([]);
 
@@ -203,7 +210,14 @@ public sealed class WinPeBootImageBuilder : IWinPeBootImageBuilder
 
         var verifiedAria2 = aria2Resolution.Value;
 
-        // 5. Validar pasta de trabalho com marcador próprio (nunca apagar pasta que não criamos).
+        // 5. Validar pasta de trabalho com marcador próprio (nunca apagar pasta que não criamos nem seguir reparse point).
+        if (_fileSystem.IsReparsePoint(workDir))
+        {
+            return Fail<WinPeBootImageBuildResult>(
+                OperationErrorCode.InvalidArgument,
+                $"A pasta de trabalho '{workDir}' é uma junção ou link simbólico (reparse point) e foi recusada por segurança.");
+        }
+
         if (_fileSystem.FileExists(workDir))
             return Fail<WinPeBootImageBuildResult>(OperationErrorCode.InvalidArgument, $"O caminho de trabalho '{workDir}' já existe como arquivo.");
 
@@ -238,6 +252,13 @@ public sealed class WinPeBootImageBuilder : IWinPeBootImageBuilder
             .ConfigureAwait(false);
 
         var mountDir = Path.Combine(workDir, "mount");
+        if (_fileSystem.IsReparsePoint(mountDir))
+        {
+            return Fail<WinPeBootImageBuildResult>(
+                OperationErrorCode.InvalidArgument,
+                $"A pasta de montagem '{mountDir}' é uma junção ou link simbólico (reparse point) e foi recusada por segurança.");
+        }
+
         if (_fileSystem.DirectoryExists(mountDir) && !_fileSystem.IsDirectoryEmpty(mountDir))
         {
             return Fail<WinPeBootImageBuildResult>(
@@ -258,13 +279,17 @@ public sealed class WinPeBootImageBuilder : IWinPeBootImageBuilder
             if (!Path.IsPathFullyQualified(request.TemplateCacheDirectory))
                 return Fail<WinPeBootImageBuildResult>(OperationErrorCode.InvalidArgument, "O diretório de cache de template deve ser um caminho absoluto.");
 
+            var normalizedCacheDir = NormalizeDirectoryPath(request.TemplateCacheDirectory);
+            if (_fileSystem.IsReparsePoint(normalizedCacheDir))
+                return Fail<WinPeBootImageBuildResult>(OperationErrorCode.InvalidArgument, $"O diretório de cache de template '{normalizedCacheDir}' é um reparse point e foi recusado por segurança.");
+
             var cacheKey = ComputeTemplateCacheKey(
                 env.WinPeAddon.Version ?? env.RequiredVersion,
                 orderedOcs,
                 request.Config.WinPe.IncludePortugueseLangPack,
                 request.Config.Locale,
                 request.Config.WinPe.ScratchSpaceMb);
-            templateCachePath = Path.Combine(NormalizeDirectoryPath(request.TemplateCacheDirectory), $"winpe-template-{cacheKey}.wim");
+            templateCachePath = Path.Combine(normalizedCacheDir, $"winpe-template-{cacheKey}.wim");
         }
 
         progress?.Report(new OperationProgress("winpe.copy", 5, "Copiando imagem base do WinPE para a pasta de trabalho..."));

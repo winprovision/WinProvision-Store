@@ -60,6 +60,8 @@ jobs:
       - name: Smoke test CLI e footprint
         run: |
           $cli = 'artifacts\ci\publish\win-x64\winprovision.exe'
+          $peAgent = 'artifacts\ci\publish\win-x64\winpe-agent.exe'
+          if (-not (Test-Path -LiteralPath $peAgent -PathType Leaf)) { throw "winpe-agent.exe não foi publicado em $peAgent." }
           & $cli --version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $cli --help

@@ -25,78 +25,81 @@ public enum UnattendStickyKeys { Default, Disabled, Custom }
 public enum UnattendScriptStage { System, DefaultUser, FirstLogon, UserOnce }
 public enum UnattendScriptType { Ps1, Cmd }
 
+// Usa 'set' em vez de 'init' nas propriedades com padrão: com 'init', o source generator de System.Text.Json
+// zera os padrões de campos ausentes (especialmente em itens de listas como Accounts ou desserialização direta).
+
 public sealed record UnattendPlan
 {
-    public UnattendGeneralSection General { get; init; } = new();
-    public UnattendDiskSection DiskAndPe { get; init; } = new();
-    public UnattendAccountsSection AccountsAndNetwork { get; init; } = new();
-    public UnattendAppearanceSection Appearance { get; init; } = new();
-    public UnattendSystemSection System { get; init; } = new();
-    public UnattendAppsSection AppsAndScripts { get; init; } = new();
-    public UnattendOutputOptions OutputOptions { get; init; } = new();
+    public UnattendGeneralSection General { get; set; } = new();
+    public UnattendDiskSection DiskAndPe { get; set; } = new();
+    public UnattendAccountsSection AccountsAndNetwork { get; set; } = new();
+    public UnattendAppearanceSection Appearance { get; set; } = new();
+    public UnattendSystemSection System { get; set; } = new();
+    public UnattendAppsSection AppsAndScripts { get; set; } = new();
+    public UnattendOutputOptions OutputOptions { get; set; } = new();
 }
 
 public sealed record UnattendGeneralSection
 {
     /// <summary>Idioma de exibição (ex.: pt-BR). Vazio deixa o Setup perguntar.</summary>
-    public string DisplayLanguage { get; init; } = "pt-BR";
+    public string DisplayLanguage { get; set; } = "pt-BR";
 
     /// <summary>Layouts no formato <c>LCID:KLID</c> (ex.: 0416:00010416); o primeiro é o principal.</summary>
-    public IReadOnlyList<string> Keyboards { get; init; } = ["0416:00010416"];
+    public IReadOnlyList<string> Keyboards { get; set; } = ["0416:00010416"];
 
-    public string TimeZone { get; init; } = "E. South America Standard Time";
-    public UnattendArchitecture Architecture { get; init; } = UnattendArchitecture.Amd64;
+    public string TimeZone { get; set; } = "E. South America Standard Time";
+    public UnattendArchitecture Architecture { get; set; } = UnattendArchitecture.Amd64;
 
     /// <summary>Id de <see cref="UnattendCatalogs.Editions"/>.</summary>
-    public string Edition { get; init; } = "pro";
+    public string Edition { get; set; } = "pro";
 
     /// <summary>Vazio gera nome aleatório.</summary>
-    public string ComputerName { get; init; } = "";
+    public string ComputerName { get; set; } = "";
 
-    public string ProductKey { get; init; } = "";
-    public bool BypassWindows11Requirements { get; init; }
-    public bool BypassNetworkRequirement { get; init; }
-    public bool HidePowerShellWindows { get; init; } = true;
-    public bool UseDistributionShare { get; init; }
+    public string ProductKey { get; set; } = "";
+    public bool BypassWindows11Requirements { get; set; }
+    public bool BypassNetworkRequirement { get; set; }
+    public bool HidePowerShellWindows { get; set; } = true;
+    public bool UseDistributionShare { get; set; }
 }
 
 public sealed record UnattendDiskSection
 {
-    public UnattendPeMode PeMode { get; init; } = UnattendPeMode.GeneratedScript;
-    public string CustomPeScript { get; init; } = "";
-    public bool CompactOs { get; init; }
-    public bool Disable8Dot3Names { get; init; }
-    public bool PauseBeforePartitioning { get; init; }
-    public bool PauseBeforeReboot { get; init; }
-    public UnattendPartitionLayout Layout { get; init; } = UnattendPartitionLayout.Gpt;
-    public int DiskIndex { get; init; }
+    public UnattendPeMode PeMode { get; set; } = UnattendPeMode.GeneratedScript;
+    public string CustomPeScript { get; set; } = "";
+    public bool CompactOs { get; set; }
+    public bool Disable8Dot3Names { get; set; }
+    public bool PauseBeforePartitioning { get; set; }
+    public bool PauseBeforeReboot { get; set; }
+    public UnattendPartitionLayout Layout { get; set; } = UnattendPartitionLayout.Gpt;
+    public int DiskIndex { get; set; }
 
     /// <summary>
     /// No script gerado, o PE lista os discos, pede o número e a confirmação antes de apagar;
     /// <see cref="DiskIndex"/> e <see cref="RequireEmptyDisk"/> ficam sem efeito.
     /// </summary>
-    public bool AskTargetDisk { get; init; }
-    public int SystemPartitionMb { get; init; } = 300;
-    public UnattendRecoveryMode Recovery { get; init; } = UnattendRecoveryMode.Partition;
-    public int RecoveryPartitionMb { get; init; } = 1000;
-    public bool RequireEmptyDisk { get; init; } = true;
-    public bool OnlySataNvmeScsi { get; init; }
-    public bool OnlyFixedDisk { get; init; }
-    public string CustomDiskpartScript { get; init; } = "";
-    public UnattendPagingFileMode PagingFile { get; init; } = UnattendPagingFileMode.Automatic;
-    public int PagingInitialMb { get; init; } = 4096;
-    public int PagingMaximumMb { get; init; } = 8192;
+    public bool AskTargetDisk { get; set; }
+    public int SystemPartitionMb { get; set; } = 300;
+    public UnattendRecoveryMode Recovery { get; set; } = UnattendRecoveryMode.Partition;
+    public int RecoveryPartitionMb { get; set; } = 1000;
+    public bool RequireEmptyDisk { get; set; } = true;
+    public bool OnlySataNvmeScsi { get; set; }
+    public bool OnlyFixedDisk { get; set; }
+    public string CustomDiskpartScript { get; set; } = "";
+    public UnattendPagingFileMode PagingFile { get; set; } = UnattendPagingFileMode.Automatic;
+    public int PagingInitialMb { get; set; } = 4096;
+    public int PagingMaximumMb { get; set; } = 8192;
 
     /// <summary>Caminhos extras de drivers carregados no WinPE (ex.: Intel VMD/IRST, VirtIO).</summary>
-    public IReadOnlyList<string> DriverPaths { get; init; } = [];
+    public IReadOnlyList<string> DriverPaths { get; set; } = [];
 }
 
 public sealed record UnattendAccount
 {
-    public string Name { get; init; } = "";
-    public string DisplayName { get; init; } = "";
-    public string Password { get; init; } = "";
-    public bool Administrator { get; init; } = true;
+    public string Name { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public string Password { get; set; } = "";
+    public bool Administrator { get; set; } = true;
 
     /// <summary>A senha nunca entra em logs nem em mensagens.</summary>
     public override string ToString() => $"UnattendAccount {{ Name = {Name}, Administrator = {Administrator} }}";
@@ -104,81 +107,81 @@ public sealed record UnattendAccount
 
 public sealed record UnattendWifi
 {
-    public UnattendWifiMode Mode { get; init; } = UnattendWifiMode.Interactive;
-    public string Ssid { get; init; } = "";
-    public UnattendWifiAuthentication Authentication { get; init; } = UnattendWifiAuthentication.Wpa2;
-    public string Password { get; init; } = "";
-    public bool Hidden { get; init; }
-    public bool ConnectAutomatically { get; init; } = true;
-    public string ProfileXml { get; init; } = "";
+    public UnattendWifiMode Mode { get; set; } = UnattendWifiMode.Interactive;
+    public string Ssid { get; set; } = "";
+    public UnattendWifiAuthentication Authentication { get; set; } = UnattendWifiAuthentication.Wpa2;
+    public string Password { get; set; } = "";
+    public bool Hidden { get; set; }
+    public bool ConnectAutomatically { get; set; } = true;
+    public string ProfileXml { get; set; } = "";
 
     public override string ToString() => $"UnattendWifi {{ Mode = {Mode}, Ssid = {Ssid} }}";
 }
 
 public sealed record UnattendAccountsSection
 {
-    public UnattendAccountMode Mode { get; init; } = UnattendAccountMode.InteractiveMicrosoft;
-    public IReadOnlyList<UnattendAccount> Accounts { get; init; } = [];
-    public UnattendAutoLogonMode AutoLogon { get; init; } = UnattendAutoLogonMode.FirstAdministrator;
-    public string BuiltinAdministratorPassword { get; init; } = "";
-    public bool ObscurePasswords { get; init; } = true;
-    public UnattendPasswordExpiration PasswordExpiration { get; init; } = UnattendPasswordExpiration.Never;
-    public int PasswordMaxAgeDays { get; init; } = 42;
-    public UnattendLockoutMode Lockout { get; init; } = UnattendLockoutMode.Default;
-    public int LockoutThreshold { get; init; } = 10;
-    public int LockoutDurationMinutes { get; init; } = 10;
-    public int LockoutWindowMinutes { get; init; } = 10;
-    public UnattendWifi Wifi { get; init; } = new();
-    public bool VirtualBoxGuestAdditions { get; init; }
-    public bool VmwareTools { get; init; }
-    public bool VirtIoGuestTools { get; init; }
-    public bool ParallelsTools { get; init; }
-    public bool DisableCoreIsolation { get; init; }
+    public UnattendAccountMode Mode { get; set; } = UnattendAccountMode.InteractiveMicrosoft;
+    public IReadOnlyList<UnattendAccount> Accounts { get; set; } = [];
+    public UnattendAutoLogonMode AutoLogon { get; set; } = UnattendAutoLogonMode.FirstAdministrator;
+    public string BuiltinAdministratorPassword { get; set; } = "";
+    public bool ObscurePasswords { get; set; } = true;
+    public UnattendPasswordExpiration PasswordExpiration { get; set; } = UnattendPasswordExpiration.Never;
+    public int PasswordMaxAgeDays { get; set; } = 42;
+    public UnattendLockoutMode Lockout { get; set; } = UnattendLockoutMode.Default;
+    public int LockoutThreshold { get; set; } = 10;
+    public int LockoutDurationMinutes { get; set; } = 10;
+    public int LockoutWindowMinutes { get; set; } = 10;
+    public UnattendWifi Wifi { get; set; } = new();
+    public bool VirtualBoxGuestAdditions { get; set; }
+    public bool VmwareTools { get; set; }
+    public bool VirtIoGuestTools { get; set; }
+    public bool ParallelsTools { get; set; }
+    public bool DisableCoreIsolation { get; set; }
 
     public override string ToString() => $"UnattendAccountsSection {{ Mode = {Mode}, Accounts = {Accounts.Count} }}";
 }
 
 public sealed record UnattendAppearanceSection
 {
-    public UnattendHiddenFiles HiddenFiles { get; init; }
-    public bool ShowFileExtensions { get; init; }
+    public UnattendHiddenFiles HiddenFiles { get; set; }
+    public bool ShowFileExtensions { get; set; }
     /// <summary>Mantido apenas para compatibilidade de planos antigos; ignorado em atualizações recentes do Windows 11.</summary>
-    public bool ClassicContextMenu { get; init; }
-    public bool LaunchToThisPc { get; init; }
-    public bool ShowEndTask { get; init; }
-    public UnattendSearchMode TaskbarSearch { get; init; } = UnattendSearchMode.Box;
-    public UnattendPinMode TaskbarIcons { get; init; }
-    public UnattendPinMode StartPins { get; init; }
-    public bool DisableWidgets { get; init; }
-    public bool HideTaskViewButton { get; init; }
-    public bool LeftTaskbar { get; init; }
-    public bool DisableBingResults { get; init; }
-    public UnattendTheme Theme { get; init; }
-    public UnattendVisualEffects VisualEffects { get; init; }
+    public bool ClassicContextMenu { get; set; }
+    public bool LaunchToThisPc { get; set; }
+    public bool ShowEndTask { get; set; }
+    public UnattendSearchMode TaskbarSearch { get; set; } = UnattendSearchMode.Box;
+    public UnattendPinMode TaskbarIcons { get; set; }
+    public UnattendPinMode StartPins { get; set; }
+    public bool DisableWidgets { get; set; }
+    public bool HideTaskViewButton { get; set; }
+    public bool LeftTaskbar { get; set; }
+    public bool DisableBingResults { get; set; }
+    public UnattendTheme Theme { get; set; }
+    public UnattendVisualEffects VisualEffects { get; set; }
 
     /// <summary>Efeitos ligados quando <see cref="VisualEffects"/> é Custom.</summary>
-    public IReadOnlyList<string> CustomEffects { get; init; } = [];
+    public IReadOnlyList<string> CustomEffects { get; set; } = [];
 
-    public bool CustomizeDesktopIcons { get; init; }
-    public IReadOnlyList<string> DesktopIcons { get; init; } = [];
-    public bool CustomizeStartFolders { get; init; }
-    public IReadOnlyList<string> StartFolders { get; init; } = [];
+    public bool CustomizeDesktopIcons { get; set; }
+    public IReadOnlyList<string> DesktopIcons { get; set; } = [];
+    public bool CustomizeStartFolders { get; set; }
+    public IReadOnlyList<string> StartFolders { get; set; } = [];
 }
 
 public sealed record UnattendSystemSection
 {
-    public UnattendExpressSettings ExpressSettings { get; init; } = UnattendExpressSettings.DisableAll;
+    public UnattendExpressSettings ExpressSettings { get; set; } = UnattendExpressSettings.DisableAll;
 
     /// <summary>Ids de <see cref="UnattendCatalogs.Tweaks"/>.</summary>
-    public IReadOnlyList<string> Tweaks { get; init; } = [];
+    public IReadOnlyList<string> Tweaks { get; set; } = [];
 
-    public UnattendLockKey NumLock { get; init; }
-    public UnattendLockKey CapsLock { get; init; }
-    public UnattendLockKey ScrollLock { get; init; }
-    public UnattendStickyKeys StickyKeys { get; init; }
+    public UnattendLockKey NumLock { get; set; }
+    public UnattendLockKey CapsLock { get; set; }
+    public UnattendLockKey ScrollLock { get; set; }
+    public UnattendStickyKeys StickyKeys { get; set; }
 
     /// <summary>Subconjunto de <see cref="UnattendCatalogs.StickyKeyFlags"/>.</summary>
-    public IReadOnlyList<string> StickyKeyFlags { get; init; } = [];
+    public IReadOnlyList<string> StickyKeyFlags { get; set; } = [];
 }
 
 public sealed record UnattendScript(UnattendScriptStage Stage, UnattendScriptType Type, string Content);
@@ -188,17 +191,17 @@ public sealed record UnattendComponent(string Name, string Pass, string Xml);
 public sealed record UnattendAppsSection
 {
     /// <summary>Ids de <see cref="UnattendAppCatalog.Bloatware"/>.</summary>
-    public IReadOnlyList<string> RemovedApps { get; init; } = [];
+    public IReadOnlyList<string> RemovedApps { get; set; } = [];
 
-    public IReadOnlyList<UnattendScript> Scripts { get; init; } = [];
-    public bool RestartExplorer { get; init; }
-    public string AppLockerPolicyXml { get; init; } = "";
-    public IReadOnlyList<UnattendComponent> ExtraComponents { get; init; } = [];
+    public IReadOnlyList<UnattendScript> Scripts { get; set; } = [];
+    public bool RestartExplorer { get; set; }
+    public string AppLockerPolicyXml { get; set; } = "";
+    public IReadOnlyList<UnattendComponent> ExtraComponents { get; set; } = [];
 }
 
 public sealed record UnattendOutputOptions
 {
-    public bool UseNotAutounattendName { get; init; }
+    public bool UseNotAutounattendName { get; set; }
 
     public string FileName => UseNotAutounattendName ? "notautounattend.xml" : "autounattend.xml";
 }

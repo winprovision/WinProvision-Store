@@ -4,7 +4,10 @@ using System.Xml.Linq;
 namespace WinProvision.Providers.Provisioning.Unattend;
 
 /// <summary>Opções extras para montagem do pass <c>windowsPE</c>.</summary>
-internal sealed record UnattendWinPeBuildOptions(string? ExternalPeScriptFileName = null, bool ScriptStartedByImage = false);
+internal sealed record UnattendWinPeBuildOptions(
+    string? ExternalPeScriptFileName = null,
+    bool ScriptStartedByImage = false,
+    bool OmitWindowsPePass = false);
 
 /// <summary>
 /// Especialista responsável por montar os componentes do pass <c>windowsPE</c> conforme a
@@ -33,6 +36,9 @@ internal static class UnattendWinPeBuilder
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(componentFactory);
+
+        if (options?.OmitWindowsPePass == true)
+            return [];
 
         var disk = plan.DiskAndPe;
         if (disk.PeMode is UnattendPeMode.GeneratedScript or UnattendPeMode.CustomScript)
