@@ -22,6 +22,7 @@ namespace WinProvision.Extensions.WinPe.Build;
 public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
 {
     public const string MediaMarkerFileName = ".winprovision-media-staging";
+    public const string BootFilesListFileName = ".winprovision-boot-files";
 
     private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
@@ -175,14 +176,25 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
 
         var warnings = validation.Warnings.Select(w => $"[{w.Code}] {w.Message}").ToList();
 
-        // 7. Copiar estrutura UEFI e arquivos BIOS do ADK como estão.
+        // 7. Copiar estrutura UEFI e arquivos BIOS do ADK como estão e registrar o boot set.
         progress?.Report(new OperationProgress("media.adk", 10, "Copiando arquivos de boot UEFI e BIOS do ADK..."));
-        await CopyDirectoryContentsAsync(adkMediaDir, outputDir, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var bootRelativeFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await CopyDirectoryContentsAsync(
+            adkMediaDir,
+            outputDir,
+            recordedRelativePaths: bootRelativeFiles,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        // 8. Copiar sources\boot.wim.
+        // 8. Copiar sources\boot.wim e gravar a lista explícita do boot set na raiz do staging.
         progress?.Report(new OperationProgress("media.bootwim", 30, "Copiando sources\\boot.wim..."));
         var targetBootWim = Path.Combine(outputDir, "sources", "boot.wim");
         await _fileSystem.CopyFileAsync(request.BootWimPath, targetBootWim, overwrite: true, cancellationToken).ConfigureAwait(false);
+        bootRelativeFiles.Add("sources/boot.wim");
+
+        var bootFilesListPath = Path.Combine(outputDir, BootFilesListFileName);
+        var bootFilesContent = string.Join('\n', bootRelativeFiles.OrderBy(p => p, StringComparer.OrdinalIgnoreCase)) + "\n";
+        await _fileSystem.WriteAllTextAsync(bootFilesListPath, bootFilesContent, Utf8NoBom, cancellationToken)
+            .ConfigureAwait(false);
 
         // 9. Gravar arquivo de resposta (se habilitado) e atualizar SHA-256 na configuração.
         var effectiveConfig = request.Config;
@@ -499,6 +511,7 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
         string sourceDirectory,
         string destinationDirectory,
         IReadOnlyCollection<string>? skipFileNames = null,
+        ISet<string>? recordedRelativePaths = null,
         CancellationToken cancellationToken = default)
     {
         var fullSource = NormalizeDirectoryPath(sourceDirectory);
@@ -518,6 +531,7 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
 
             var target = Path.Combine(destinationDirectory, relative);
             await _fileSystem.CopyFileAsync(file, target, overwrite: true, cancellationToken).ConfigureAwait(false);
+            recordedRelativePaths?.Add(relative.Replace('\\', '/'));
         }
     }
 

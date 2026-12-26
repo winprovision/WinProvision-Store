@@ -63,8 +63,16 @@ public sealed class WinPeAutonomousMediaStagerTests
         Assert.True(fs.FileExists($@"{OutputDir}\bootmgr"));
         Assert.True(fs.FileExists($@"{OutputDir}\bootmgr.efi"));
 
-        // Marcador nosso + boot.wim + unattend + extras:
+        // Marcador nosso + lista do boot set + boot.wim + unattend + extras:
         Assert.True(fs.FileExists($@"{OutputDir}\{WinPeAutonomousMediaStager.MediaMarkerFileName}"));
+        var bootListPath = $@"{OutputDir}\{WinPeAutonomousMediaStager.BootFilesListFileName}";
+        Assert.True(fs.FileExists(bootListPath));
+        var bootListLines = fs.ReadAllText(bootListPath)
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        Assert.Contains("EFI/Boot/bootx64.efi", bootListLines, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("sources/boot.wim", bootListLines, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("bootmgr", bootListLines, StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain(bootListLines, l => l.StartsWith("WinProvision/", StringComparison.OrdinalIgnoreCase));
         Assert.True(fs.FileExists($@"{OutputDir}\sources\boot.wim"));
         Assert.True(fs.FileExists($@"{OutputDir}\autounattend.xml"));
         Assert.True(fs.FileExists($@"{OutputDir}\$OEM$\$$\System32\custom.txt"));

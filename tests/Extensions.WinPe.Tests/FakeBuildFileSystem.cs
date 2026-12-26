@@ -9,7 +9,9 @@ namespace Extensions.WinPe.Tests;
 internal sealed class FakeBuildFileSystem : IWinPeBuildFileSystem, IWinPeConfigFileSystem
 {
     public Dictionary<string, byte[]> Files { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, long> FileLengthOverrides { get; } = new(StringComparer.OrdinalIgnoreCase);
     public HashSet<string> Directories { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Action<string, string>? OnAfterCopy { get; set; }
 
     public void AddFile(string path, byte[] content)
     {
@@ -34,7 +36,11 @@ internal sealed class FakeBuildFileSystem : IWinPeBuildFileSystem, IWinPeConfigF
             && !Directories.Any(d => d.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
     }
 
-    public long GetFileLength(string path) => Files[Path.GetFullPath(path)].Length;
+    public long GetFileLength(string path)
+    {
+        var full = Path.GetFullPath(path);
+        return FileLengthOverrides.TryGetValue(full, out var overridden) ? overridden : Files[full].Length;
+    }
 
     public string ReadAllText(string path) =>
         Encoding.UTF8.GetString(Files[Path.GetFullPath(path)]);
@@ -113,6 +119,9 @@ internal sealed class FakeBuildFileSystem : IWinPeBuildFileSystem, IWinPeConfigF
         if (!overwrite && Files.ContainsKey(dst))
             throw new IOException($"Arquivo já existe: '{dst}'.");
         AddFile(dst, data.ToArray());
+        if (FileLengthOverrides.TryGetValue(src, out var overridden))
+            FileLengthOverrides[dst] = overridden;
+        OnAfterCopy?.Invoke(src, dst);
         return Task.CompletedTask;
     }
 
