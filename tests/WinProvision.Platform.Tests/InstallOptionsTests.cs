@@ -225,6 +225,25 @@ public sealed class InstallOptionsTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true, OperationStatus.Success)]
+    [InlineData(false, OperationStatus.Failed)]
+    public async Task UninstallBeforeUpdateAcceptsTheVersionListWhenThereAreNoDetails(bool published, OperationStatus expected)
+    {
+        var provider = new VersionsOnly(published);
+        var registry = new ProviderRegistry();
+        registry.Register("fake", () => provider);
+        using var orchestrator = new MultiProviderOrchestrator(registry) { InstallOptions = Pipeline(new InstallOptionsSettings()) };
+
+        var result = await orchestrator.UpgradeAsync(new InstallRequest(new PackageIdentity("fake", "a"))
+        {
+            Options = new InstallOptions { UninstallBeforeUpdate = true },
+        });
+
+        Assert.Equal(expected, result.Status);
+        Assert.Equal(published, provider.Uninstalled is not null);
+    }
+
+    [Theory]
     [InlineData(PackageScope.User, PackageScope.Default)]
     [InlineData(PackageScope.Machine, PackageScope.Machine)]
     [InlineData(PackageScope.Default, PackageScope.Machine)]
@@ -340,6 +359,46 @@ public sealed class InstallOptionsTests : IDisposable
             Task.FromResult(OperationResults.Ok<IReadOnlyList<InstalledPackage>>(Uninstalled is null
                 ? [new InstalledPackage(new PackageIdentity("fake", "a"), "App", "1.0", Scope: installed)]
                 : []));
+
+        public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetUpgradesAsync(bool includeUnknown = false,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
+    /// <summary>Como o Chocolatey: não informa detalhes, só as versões publicadas.</summary>
+    private sealed class VersionsOnly(bool published) : IPackageProvider, IPackageDetailsProvider
+    {
+        public string ProviderId => "fake";
+
+        public UninstallRequest? Uninstalled { get; private set; }
+
+        public Task<OperationResult<PackageDetails>> GetDetailsAsync(PackageIdentity identity, CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Fail<PackageDetails>(OperationErrorCode.NotSupported, "sem detalhes"));
+
+        public Task<OperationResult<IReadOnlyList<string>>> ListVersionsAsync(PackageIdentity identity, CancellationToken cancellationToken = default) =>
+            Task.FromResult(published
+                ? OperationResults.Ok<IReadOnlyList<string>>(["2.0"])
+                : OperationResults.Fail<IReadOnlyList<string>>(OperationErrorCode.PackageNotFound, "não encontrado"));
+
+        public Task<OperationResult> InstallAsync(InstallRequest request, IProgress<OperationProgress>? progress = null,
+            CancellationToken cancellationToken = default) => Task.FromResult(OperationResult.Ok());
+
+        public Task<OperationResult> UninstallAsync(UninstallRequest request, IProgress<OperationProgress>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            Uninstalled = request;
+            return Task.FromResult(OperationResult.Ok());
+        }
+
+        public Task<OperationResult> UpgradeAsync(InstallRequest request, IProgress<OperationProgress>? progress = null,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<OperationResult<bool>> CheckHealthAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<OperationResult<IReadOnlyList<PackageSearchResult>>> SearchAsync(string query, int limit = 25,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetInstalledAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Ok<IReadOnlyList<InstalledPackage>>([]));
 
         public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetUpgradesAsync(bool includeUnknown = false,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();

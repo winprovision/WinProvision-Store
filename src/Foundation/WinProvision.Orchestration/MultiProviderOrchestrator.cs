@@ -528,7 +528,7 @@ public sealed class MultiProviderOrchestrator : IDisposable
             // Como no UniGetUI: desinstala e instala a versão nova; se não desinstalar, nada é instalado.
             // Antes de remover, confirma que o provedor ainda consegue fornecer o pacote.
             if (provider is IPackageDetailsProvider catalog
-                && await catalog.GetDetailsAsync(resolved.Identity, cancellationToken).ConfigureAwait(false) is { IsSuccess: false } missing)
+                && await ConfirmAvailableAsync(catalog, resolved.Identity, cancellationToken).ConfigureAwait(false) is { IsSuccess: false } missing)
             {
                 return OperationResult.Fail(missing.ErrorCode,
                     $"{name} não foi desinstalado: não foi possível confirmar que ele pode ser instalado de novo. {missing.Message}");
@@ -569,6 +569,18 @@ public sealed class MultiProviderOrchestrator : IDisposable
         if (result.IsSuccess)
             await pipeline.RunAfterAsync(options, kind, progress, cancellationToken).ConfigureAwait(false);
         return result;
+    }
+
+    // Gerenciador sem detalhes (Chocolatey) prova pela lista de versões que o pacote ainda pode ser instalado.
+    private static async Task<OperationResult> ConfirmAvailableAsync(IPackageDetailsProvider catalog, PackageIdentity identity,
+        CancellationToken cancellationToken)
+    {
+        var details = await catalog.GetDetailsAsync(identity, cancellationToken).ConfigureAwait(false);
+        if (details.ErrorCode != OperationErrorCode.NotSupported)
+            return details;
+
+        var versions = await catalog.ListVersionsAsync(identity, cancellationToken).ConfigureAwait(false);
+        return versions.IsSuccess && versions.Value is not { Count: > 0 } ? details : versions;
     }
 
     // WinGet já recebe --uninstall-previous e o Chocolatey substitui a versão; só os módulos PowerShell acumulam.

@@ -62,6 +62,7 @@ Primeira versão estável do **WinProvision Store** para Windows 10 (1809+) e Wi
 - **API COM do WinGet travada:** consultas que não respondem fazem fallback para o WinGet CLI em 30 segundos.
 - **Detalhes e listagem do WinGet:** detalhes funcionam independentemente do idioma do Windows/WinGet, e a listagem do CLI preserva pacotes cujos textos ocupam toda a largura das colunas.
 - **Atualização automática da página Instalados:** recarrega automaticamente após instalar, atualizar ou remover pacotes em outras páginas.
+- **Desinstalar e reinstalar ao atualizar no Chocolatey:** a atualização parava antes de começar; agora a lista de versões confirma que o pacote pode ser instalado de novo.
 - **Reinstalar pacotes existentes:** volta a reinstalar corretamente pacotes já presentes no WinGet, Chocolatey e Microsoft Store.
 - **Ícones de pacotes:** compartilhamento seguro evita erro de escrita concorrente e exibe ícones corretamente também ao abrir detalhes por link.
 - **Datas localizadas:** listas de pacotes, repositórios Git e backups no Gist seguem o idioma configurado no aplicativo.
