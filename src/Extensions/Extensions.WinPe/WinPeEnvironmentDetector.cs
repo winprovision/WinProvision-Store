@@ -17,8 +17,8 @@ public sealed class WinPeEnvironmentDetector : IWinPeEnvironmentDetector
     public const string UninstallKey64 = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
     public const string UninstallKey32 = @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
 
-    private const string AdkDisplayNameToken = "Windows Assessment and Deployment Kit";
-    private const string WinPeDisplayNameToken = "Preinstallation Environment";
+    private const string AdkSetupFileName = "adksetup.exe";
+    private const string WinPeSetupFileName = "adkwinpesetup.exe";
 
     private readonly IRegistryService _registry;
     private readonly IWinPeFileSystem _fileSystem;
@@ -178,16 +178,18 @@ public sealed class WinPeEnvironmentDetector : IWinPeEnvironmentDetector
                     continue;
 
                 var fullKey = $@"{uninstallKey}\{subKeyName}";
-                var displayName = _registry.GetString(RegistryHive.LocalMachine, fullKey, "DisplayName", view);
-                if (string.IsNullOrWhiteSpace(displayName)
-                    || !displayName.Contains(AdkDisplayNameToken, StringComparison.OrdinalIgnoreCase))
+                // O DisplayName é traduzido conforme o idioma do Windows; o executável do bundle não.
+                var setupFile = Path.GetFileName(
+                    _registry.GetString(RegistryHive.LocalMachine, fullKey, "BundleCachePath", view));
+                var isWinPe = string.Equals(setupFile, WinPeSetupFileName, StringComparison.OrdinalIgnoreCase);
+                if (!isWinPe && !string.Equals(setupFile, AdkSetupFileName, StringComparison.OrdinalIgnoreCase))
                     continue;
 
                 var version = NormalizeVersion(_registry.GetString(RegistryHive.LocalMachine, fullKey, "DisplayVersion", view));
                 if (string.IsNullOrWhiteSpace(version))
                     continue;
 
-                if (displayName.Contains(WinPeDisplayNameToken, StringComparison.OrdinalIgnoreCase))
+                if (isWinPe)
                     winPeVersion ??= version;
                 else
                     adkVersion ??= version;
