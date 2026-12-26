@@ -1,0 +1,83 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.WinPe;
+
+namespace WinProvision.Extensions.WinPe;
+
+/// <summary>Contexto source-generated (NativeAOT, sem reflexão) para <c>winpe-config.json</c> e <c>winpe-manifest.json</c>.</summary>
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    PropertyNameCaseInsensitive = true,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    UseStringEnumConverter = true,
+    UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+    WriteIndented = true)]
+[JsonSerializable(typeof(WinPeAutonomousConfig))]
+[JsonSerializable(typeof(WinPeManifest))]
+public sealed partial class WinPeConfigJsonContext : JsonSerializerContext
+{
+}
+
+/// <summary>Serialização e leitura segura (sem reflexão) de <c>winpe-config.json</c> e <c>winpe-manifest.json</c>.</summary>
+public static class WinPeConfigSerializer
+{
+    public const int MaxBytes = 1024 * 1024;
+
+    public static string SerializeConfig(WinPeAutonomousConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        return JsonSerializer.Serialize(config, WinPeConfigJsonContext.Default.WinPeAutonomousConfig);
+    }
+
+    public static OperationResult<WinPeAutonomousConfig> DeserializeConfig(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        if (json.Length > MaxBytes)
+            return Invalid<WinPeAutonomousConfig>("O arquivo winpe-config.json excede o tamanho máximo permitido.");
+
+        try
+        {
+            var config = JsonSerializer.Deserialize(
+                json.TrimStart('\uFEFF'),
+                WinPeConfigJsonContext.Default.WinPeAutonomousConfig);
+            return config is null
+                ? Invalid<WinPeAutonomousConfig>("O arquivo winpe-config.json está vazio.")
+                : OperationResults.Ok(config);
+        }
+        catch (JsonException ex)
+        {
+            return Invalid<WinPeAutonomousConfig>($"JSON inválido ou com campo desconhecido em '{ex.Path}' (linha {ex.LineNumber + 1}).");
+        }
+    }
+
+    public static string SerializeManifest(WinPeManifest manifest)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        return JsonSerializer.Serialize(manifest, WinPeConfigJsonContext.Default.WinPeManifest);
+    }
+
+    public static OperationResult<WinPeManifest> DeserializeManifest(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        if (json.Length > MaxBytes)
+            return Invalid<WinPeManifest>("O arquivo winpe-manifest.json excede o tamanho máximo permitido.");
+
+        try
+        {
+            var manifest = JsonSerializer.Deserialize(
+                json.TrimStart('\uFEFF'),
+                WinPeConfigJsonContext.Default.WinPeManifest);
+            return manifest is null
+                ? Invalid<WinPeManifest>("O arquivo winpe-manifest.json está vazio.")
+                : OperationResults.Ok(manifest);
+        }
+        catch (JsonException ex)
+        {
+            return Invalid<WinPeManifest>($"JSON inválido ou com campo desconhecido em '{ex.Path}' (linha {ex.LineNumber + 1}).");
+        }
+    }
+
+    private static OperationResult<T> Invalid<T>(string message) =>
+        OperationResults.Fail<T>(OperationErrorCode.InvalidArgument, message);
+}
