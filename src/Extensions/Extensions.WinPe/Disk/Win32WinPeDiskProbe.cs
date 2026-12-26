@@ -245,15 +245,10 @@ public sealed partial class Win32WinPeDiskProbe : IWinPeDiskProbe
         var isRemovableOrExternal = descriptor.IsRemovableMedia
             || descriptor.BusType is WinPeStorageBusType.Usb or WinPeStorageBusType.Sd or WinPeStorageBusType.Mmc;
 
+        // Sem resposta (discos virtuais, alguns controladores), o tipo fica desconhecido; quem decide é o seletor.
         bool? incursSeekPenalty = null;
-        if (TryQuerySeekPenalty(handle, out var seekPenalty, out var seekError))
-        {
+        if (TryQuerySeekPenalty(handle, out var seekPenalty, out _))
             incursSeekPenalty = seekPenalty;
-        }
-        else if (!IsUnsupportedIoctlError(seekError) && !isRemovableOrExternal)
-        {
-            probeErrors.Add($"SeekPenalty falhou (Win32 {seekError})");
-        }
 
         bool? trimEnabled = null;
         if (TryQueryTrimEnabled(handle, out var trim, out _))
