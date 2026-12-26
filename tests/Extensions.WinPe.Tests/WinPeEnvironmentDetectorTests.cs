@@ -252,5 +252,7 @@ public sealed class WinPeEnvironmentDetectorTests
         public bool DirectoryExists(string path) => false;
 
         public void DeleteDirectory(string path) => throw new NotSupportedException();
+
+        public void DeleteFile(string path) => throw new NotSupportedException();
     }
 }

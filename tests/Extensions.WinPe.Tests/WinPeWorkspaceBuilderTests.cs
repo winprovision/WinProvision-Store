@@ -99,6 +99,7 @@ public sealed class WinPeWorkspaceBuilderTests
         public bool FileExists(string path) => Files.Contains(path);
         public bool DirectoryExists(string path) => Directories.Contains(path);
         public void DeleteDirectory(string path) => Deleted.Add(path);
+        public void DeleteFile(string path) => Deleted.Add(path);
     }
 
     private sealed class Runner(Disk disk, int exitCode, string? creates) : IProcessRunner
