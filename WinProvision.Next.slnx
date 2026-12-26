@@ -8,6 +8,7 @@
     <Project Path="src/Apps/WinProvision.Composition/WinProvision.Composition.csproj" />
     <Project Path="src/Apps/WinProvision.Gui/WinProvision.Gui.csproj" />
     <Project Path="src/Apps/WinProvision.PeAgent/WinProvision.PeAgent.csproj" />
+    <Project Path="src/Apps/WinProvision.PeUi/WinProvision.PeUi.csproj" />
   </Folder>
   <Folder Name="/src/Extensions/">
     <Project Path="src/Extensions/Extensions.AgentSkills/Extensions.AgentSkills.csproj" />

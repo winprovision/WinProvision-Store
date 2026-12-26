@@ -39,6 +39,7 @@ public sealed class WinPeAgentOrchestrator
     private readonly IWinPeGptLayoutEditor? _gptLayoutEditor;
     private readonly Action<string>? _onStageStarted;
     private readonly IWinPeInteractiveSession? _interactive;
+    private readonly WinPeAgentObserver? _observer;
 
     public WinPeAgentOrchestrator(
         IWinPeRuntimeEnvironment environment,
@@ -61,7 +62,8 @@ public sealed class WinPeAgentOrchestrator
         IWinPeConsole? console = null,
         TimeProvider? timeProvider = null,
         Action<string>? onStageStarted = null,
-        IWinPeInteractiveSession? interactiveSession = null)
+        IWinPeInteractiveSession? interactiveSession = null,
+        WinPeAgentObserver? observer = null)
     {
         _environment = environment ?? throw new ArgumentNullException(nameof(environment));
         _configLoader = configLoader ?? throw new ArgumentNullException(nameof(configLoader));
@@ -84,6 +86,7 @@ public sealed class WinPeAgentOrchestrator
         _timeProvider = timeProvider ?? TimeProvider.System;
         _onStageStarted = onStageStarted;
         _interactive = interactiveSession;
+        _observer = observer;
     }
 
     public async Task<WinPeAgentRunResult> RunAsync(
@@ -189,6 +192,7 @@ public sealed class WinPeAgentOrchestrator
             loadedConfig = configResult.Value;
             var config = loadedConfig.Config;
             logger.RegisterConfigSecrets(config);
+            _observer?.ConfigLoaded?.Invoke(config);
             foreach (var w in loadedConfig.Warnings)
             {
                 warnings.Add(w);
@@ -438,6 +442,7 @@ public sealed class WinPeAgentOrchestrator
 
                     var ffuProgress = new Progress<OperationProgress>(p =>
                     {
+                        _observer?.Progress?.Invoke(p);
                         if (!string.IsNullOrWhiteSpace(p.Message))
                             logger.Info(p.Stage, p.Message);
                     });
@@ -495,6 +500,7 @@ public sealed class WinPeAgentOrchestrator
             }
 
             PrintResolvedPlan(partitionPlan, diskPlan, config, loadedConfig, warnings, logger);
+            _observer?.PlanReady?.Invoke(new WinPeReadyPlan(config, diskPlan, partitionPlan));
 
             // Modo --dry-run encerra aqui sem alterar nenhum disco, registro ou relógio.
             if (options.DryRun)
@@ -538,6 +544,7 @@ public sealed class WinPeAgentOrchestrator
 
             var execProgress = new Progress<OperationProgress>(p =>
             {
+                _observer?.Progress?.Invoke(p);
                 if (!string.IsNullOrWhiteSpace(p.Message))
                     logger.Info(p.Stage, p.Message);
             });

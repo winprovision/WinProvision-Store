@@ -32,7 +32,7 @@ public static class AboutDialog
         ("Devolutions.AgentSkills (UniGetUI.AgentSkills 0.1.0)", "MIT — Vercel, Inc. / Devolutions", "https://github.com/Devolutions/UniGetUI"),
 
         // Bibliotecas NuGet
-        ("Avalonia (Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent 12.2.1)", "MIT — AvaloniaUI", "https://github.com/AvaloniaUI/Avalonia"),
+        ("Avalonia (Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Fonts.Inter 12.2.2)", "MIT — AvaloniaUI", "https://github.com/AvaloniaUI/Avalonia"),
         ("Avalonia.Controls.DataGrid (12.1.2)", "MIT — AvaloniaUI", "https://github.com/AvaloniaUI/Avalonia.Controls.DataGrid"),
         ("CommunityToolkit.Mvvm (8.4.2)", "MIT — .NET Foundation / Microsoft", "https://github.com/CommunityToolkit/dotnet"),
         ("YamlDotNet (18.1.2)", "MIT — Antoine Aubry e colaboradores", "https://github.com/aaubry/YamlDotNet"),

@@ -1,0 +1,77 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:WinProvision.PeUi"
+             x:Class="WinProvision.PeUi.Views.SystemPage"
+             x:DataType="local:SystemPageViewModel">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="26,22" Spacing="16" MaxWidth="920" HorizontalAlignment="Stretch">
+            <Border Classes="pe-card">
+                <StackPanel Spacing="14">
+                    <TextBlock Text="Sistema"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PeTextPrimary}" />
+
+                    <!-- Chips de resumo -->
+                    <ItemsControl ItemsSource="{Binding Chips}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Border Classes="pe-chip" Margin="0,0,8,6">
+                                    <TextBlock Text="{Binding}"
+                                               FontSize="12.5"
+                                               Foreground="{StaticResource PeTextChip}" />
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="Edição do Windows"
+                               FontSize="12.5"
+                               Foreground="{StaticResource PeTextMuted}"
+                               Margin="0,4,0,0" />
+
+                    <!-- Lista de edições (opção única) -->
+                    <ItemsControl ItemsSource="{Binding Editions}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:OptionItem">
+                                <Button Classes="pe-option-card"
+                                        Classes.selected="{Binding IsSelected}"
+                                        Command="{Binding SelectCommand}"
+                                        Margin="0,0,0,8">
+                                    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                        <!-- Indicador radio -->
+                                        <Grid Width="18" Height="18" VerticalAlignment="Center">
+                                            <Ellipse Stroke="#6E6E6E"
+                                                     StrokeThickness="1.6"
+                                                     IsVisible="{Binding !IsSelected}" />
+                                            <Ellipse Stroke="{StaticResource PeAccent}"
+                                                     StrokeThickness="1.8"
+                                                     IsVisible="{Binding IsSelected}" />
+                                            <Ellipse Width="8" Height="8"
+                                                     Fill="{StaticResource PeAccent}"
+                                                     HorizontalAlignment="Center"
+                                                     VerticalAlignment="Center"
+                                                     IsVisible="{Binding IsSelected}" />
+                                        </Grid>
+
+                                        <TextBlock Text="{Binding Label}"
+                                                   FontSize="14"
+                                                   FontWeight="Medium"
+                                                   Foreground="{StaticResource PeTextPrimary}"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

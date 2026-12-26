@@ -1,0 +1,266 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="WinProvision.PeUi.App"
+             Name="WinProvision"
+             RequestedThemeVariant="Dark">
+
+    <Application.Resources>
+        <!-- Paleta principal -->
+        <SolidColorBrush x:Key="PeBgWindow" Color="#141414" />
+        <SolidColorBrush x:Key="PeBgChrome" Color="#1B1B1B" />
+        <SolidColorBrush x:Key="PeBgSidebar" Color="#171717" />
+        <SolidColorBrush x:Key="PeBgCard" Color="#1E1E1E" />
+        <SolidColorBrush x:Key="PeBgItem" Color="#252525" />
+        <SolidColorBrush x:Key="PeBgItemHover" Color="#2D2D2D" />
+        <SolidColorBrush x:Key="PeBgChip" Color="#2B2B2B" />
+        <SolidColorBrush x:Key="PeBgTag" Color="#363636" />
+        <SolidColorBrush x:Key="PeBgSelected" Color="#1C2C3A" />
+        <SolidColorBrush x:Key="PeBgBadgeMode" Color="#1C2A38" />
+        <SolidColorBrush x:Key="PeBgBlocked" Color="#332917" />
+        <SolidColorBrush x:Key="PeBgBlockedBadge" Color="#473619" />
+        <SolidColorBrush x:Key="PeBgDangerSurface" Color="#361E1E" />
+        <SolidColorBrush x:Key="PeBgDangerDisabled" Color="#4D2B2A" />
+        <SolidColorBrush x:Key="PeBgDangerButton" Color="#C43E37" />
+        <SolidColorBrush x:Key="PeBgDangerButtonHover" Color="#D64C45" />
+        <SolidColorBrush x:Key="PeBgCancelSurface" Color="#2E1E1E" />
+        <SolidColorBrush x:Key="PeBgCancelSurfaceHover" Color="#3D2424" />
+        <SolidColorBrush x:Key="PeBgProgressTrack" Color="#323B44" />
+
+        <!-- Bordas -->
+        <SolidColorBrush x:Key="PeBorderSubtle" Color="#2A2A2A" />
+        <SolidColorBrush x:Key="PeBorderCard" Color="#303030" />
+        <SolidColorBrush x:Key="PeBorderItem" Color="#3A3A3A" />
+        <SolidColorBrush x:Key="PeBorderItemHover" Color="#4B4B4B" />
+        <SolidColorBrush x:Key="PeBorderBadgeMode" Color="#2E4760" />
+        <SolidColorBrush x:Key="PeBorderBlocked" Color="#6E5422" />
+        <SolidColorBrush x:Key="PeBorderDanger" Color="#662E2E" />
+        <SolidColorBrush x:Key="PeBorderDangerDisabled" Color="#6B3635" />
+
+        <!-- Acentos e estados -->
+        <SolidColorBrush x:Key="PeAccent" Color="#2E9DF5" />
+        <SolidColorBrush x:Key="PeAccentHover" Color="#47AAFA" />
+        <SolidColorBrush x:Key="PeAccentPressed" Color="#1F82D4" />
+        <SolidColorBrush x:Key="PeFocusRing" Color="#6CB8FF" />
+        <SolidColorBrush x:Key="PeSuccess" Color="#3EC97A" />
+        <SolidColorBrush x:Key="PeWarning" Color="#F0B948" />
+        <SolidColorBrush x:Key="PeWarningIcon" Color="#E6A832" />
+        <SolidColorBrush x:Key="PeDanger" Color="#EE5B52" />
+        <SolidColorBrush x:Key="PeDangerText" Color="#EE6D65" />
+
+        <!-- Tipografia -->
+        <SolidColorBrush x:Key="PeTextPrimary" Color="#F2F2F2" />
+        <SolidColorBrush x:Key="PeTextSecondary" Color="#BDBDBD" />
+        <SolidColorBrush x:Key="PeTextMuted" Color="#8E8E8E" />
+        <SolidColorBrush x:Key="PeTextMode" Color="#82BFF2" />
+        <SolidColorBrush x:Key="PeTextChip" Color="#D2D2D2" />
+        <SolidColorBrush x:Key="PeTextDangerDisabled" Color="#A38B8A" />
+    </Application.Resources>
+
+    <Application.Styles>
+        <FluentTheme />
+
+        <!-- Cartão de seção -->
+        <Style Selector="Border.pe-card">
+            <Setter Property="Background" Value="{StaticResource PeBgCard}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PeBorderCard}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="18,16" />
+        </Style>
+
+        <!-- Chip de resumo -->
+        <Style Selector="Border.pe-chip">
+            <Setter Property="Background" Value="{StaticResource PeBgChip}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PeBorderItem}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="10,4" />
+        </Style>
+
+        <!-- Botão secundário (rodapé) -->
+        <Style Selector="Button.pe-btn-secondary">
+            <Setter Property="Background" Value="#2A2A2A" />
+            <Setter Property="BorderBrush" Value="#3E3E3E" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource PeTextPrimary}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.pe-btn-secondary:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#343434" />
+            <Setter Property="BorderBrush" Value="#4D4D4D" />
+            <Setter Property="Foreground" Value="{StaticResource PeTextPrimary}" />
+        </Style>
+        <Style Selector="Button.pe-btn-secondary:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="#242424" />
+            <Setter Property="BorderBrush" Value="#454545" />
+        </Style>
+        <Style Selector="Button.pe-btn-secondary:focus-visible /template/ ContentPresenter">
+            <Setter Property="BorderBrush" Value="{StaticResource PeFocusRing}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+
+        <!-- Botão primário (rodapé) -->
+        <Style Selector="Button.pe-btn-primary">
+            <Setter Property="Background" Value="{StaticResource PeAccent}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PeAccent}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="18,7" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.pe-btn-primary:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource PeAccentHover}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PeAccentHover}" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+        <Style Selector="Button.pe-btn-primary:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource PeAccentPressed}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PeAccentPressed}" />
+        </Style>
+        <Style Selector="Button.pe-btn-primary:disabled /template/ ContentPresenter">
+            <Setter Property="Background" Value="#234866" />
+            <Setter Property="BorderBrush" Value="#2C5678" />
+            <Setter Property="Foreground" Value="#9AB4CA" />
+        </Style>
+        <Style Selector="Button.pe-btn-primary:focus-visible /template/ ContentPresenter">
+            <Setter Property="BorderBrush" Value="#FFFFFF" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+
+        <!-- Botão primário de perigo ("Instalar") -->
+        <Style Selector="Button.pe-btn-primary.danger">
+            <Setter Property="Background" Value="{StaticResource PeBgDangerButton}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PeBgDangerButton}" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+        <Style Selector="Button.pe-btn-primary.danger:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource PeBgDangerButtonHover}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PeBgDangerButtonHover}" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+        <Style Selector="Button.pe-btn-primary.danger:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="#A8322C" />
+            <Setter Property="BorderBrush" Value="#A8322C" />
+        </Style>
+        <Style Selector="Button.pe-btn-primary.danger:disabled /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource PeBgDangerDisabled}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PeBorderDangerDisabled}" />
+            <Setter Property="Foreground" Value="{StaticResource PeTextDangerDisabled}" />
+        </Style>
+
+        <!-- Botão cancelar na contagem regressiva -->
+        <Style Selector="Button.pe-btn-cancel-countdown">
+            <Setter Property="Background" Value="{StaticResource PeBgCancelSurface}" />
+            <Setter Property="BorderBrush" Value="#6B3535" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource PeTextPrimary}" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Padding" Value="16,11" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.pe-btn-cancel-countdown:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource PeBgCancelSurfaceHover}" />
+            <Setter Property="BorderBrush" Value="#8E4444" />
+            <Setter Property="Foreground" Value="{StaticResource PeTextPrimary}" />
+        </Style>
+        <Style Selector="Button.pe-btn-cancel-countdown:focus-visible /template/ ContentPresenter">
+            <Setter Property="BorderBrush" Value="{StaticResource PeFocusRing}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+
+        <!-- Cartão clicável (disco / opção) -->
+        <Style Selector="Button.pe-option-card">
+            <Setter Property="Background" Value="{StaticResource PeBgItem}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PeBorderItem}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14,12" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.pe-option-card:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource PeBgItemHover}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PeBorderItemHover}" />
+        </Style>
+        <Style Selector="Button.pe-option-card:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="#242A30" />
+        </Style>
+        <Style Selector="Button.pe-option-card.selected">
+            <Setter Property="Background" Value="{StaticResource PeBgSelected}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PeAccent}" />
+            <Setter Property="BorderThickness" Value="1.5" />
+        </Style>
+        <Style Selector="Button.pe-option-card.selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource PeBgSelected}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PeAccent}" />
+            <Setter Property="BorderThickness" Value="1.5" />
+        </Style>
+        <Style Selector="Button.pe-option-card.selected:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#213445" />
+            <Setter Property="BorderBrush" Value="{StaticResource PeAccentHover}" />
+        </Style>
+        <Style Selector="Button.pe-option-card:focus-visible /template/ ContentPresenter">
+            <Setter Property="BorderBrush" Value="{StaticResource PeFocusRing}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+
+        <!-- Disco bloqueado (âmbar, não clicável) -->
+        <Style Selector="Button.pe-option-card.blocked">
+            <Setter Property="Background" Value="{StaticResource PeBgBlocked}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PeBorderBlocked}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Arrow" />
+        </Style>
+        <Style Selector="Button.pe-option-card.blocked:disabled /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource PeBgBlocked}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PeBorderBlocked}" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+
+        <!-- Campo de texto escuro -->
+        <Style Selector="TextBox.pe-input">
+            <Setter Property="Background" Value="#262626" />
+            <Setter Property="BorderBrush" Value="#3D3D3D" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource PeTextPrimary}" />
+            <Setter Property="CaretBrush" Value="{StaticResource PeTextPrimary}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style Selector="TextBox.pe-input:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="#2B2B2B" />
+            <Setter Property="BorderBrush" Value="#505050" />
+        </Style>
+        <Style Selector="TextBox.pe-input:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="#282828" />
+            <Setter Property="BorderBrush" Value="{StaticResource PeAccent}" />
+            <Setter Property="BorderThickness" Value="1.5" />
+        </Style>
+
+        <!-- Barra de progresso -->
+        <Style Selector="ProgressBar.pe-progress">
+            <Setter Property="Background" Value="{StaticResource PeBgProgressTrack}" />
+            <Setter Property="Foreground" Value="{StaticResource PeAccent}" />
+            <Setter Property="Height" Value="6" />
+            <Setter Property="CornerRadius" Value="3" />
+        </Style>
+    </Application.Styles>
+</Application>

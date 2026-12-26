@@ -24,3 +24,15 @@ public interface IWinPeInteractiveSession
     /// <summary>Última barreira antes de apagar: só devolve sucesso com confirmação digitada.</summary>
     Task<OperationResult> ConfirmEraseAsync(WinPePartitionPlan plan, CancellationToken cancellationToken = default);
 }
+
+/// <summary>Plano já resolvido, com a configuração efetiva (inclui as escolhas do modo interativo).</summary>
+public sealed record WinPeReadyPlan(
+    WinPeAutonomousConfig Config,
+    WinPeDiskSelectionPlan DiskPlan,
+    WinPePartitionPlan Plan);
+
+/// <summary>Ganchos opcionais para uma interface acompanhar o agente. Podem ser chamados de qualquer thread.</summary>
+public sealed record WinPeAgentObserver(
+    Action<WinPeAutonomousConfig>? ConfigLoaded = null,
+    Action<WinPeReadyPlan>? PlanReady = null,
+    Action<OperationProgress>? Progress = null);

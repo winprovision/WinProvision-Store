@@ -130,6 +130,10 @@
     <MSBuild Projects="..\WinProvision.PeAgent\WinProvision.PeAgent.csproj"
              Targets="Publish"
              Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);PublishDir=$(PublishDir);SelfContained=$(SelfContained);PublishAot=true" />
+    <!-- Interface gráfica do WinPE; o boot.wim a inclui quando está ao lado do agente. -->
+    <MSBuild Projects="..\WinProvision.PeUi\WinProvision.PeUi.csproj"
+             Targets="Publish"
+             Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);PublishDir=$(PublishDir);SelfContained=$(SelfContained);PublishAot=true" />
   </Target>
 
   <!-- No build local sem RID, copia winpe-agent.* ao lado de winprovision.exe. -->

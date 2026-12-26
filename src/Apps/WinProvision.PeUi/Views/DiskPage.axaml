@@ -1,0 +1,256 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:WinProvision.PeUi"
+             x:Class="WinProvision.PeUi.Views.DiskPage"
+             x:DataType="local:DiskPageViewModel">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="26,20" Spacing="14" MaxWidth="980" HorizontalAlignment="Stretch">
+            <!-- Cartão Sistema -->
+            <Border Classes="pe-card" Padding="18,14">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Sistema"
+                               FontSize="15.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PeTextPrimary}" />
+                    <ItemsControl ItemsSource="{Binding Chips}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Border Classes="pe-chip" Margin="0,0,8,4">
+                                    <TextBlock Text="{Binding}"
+                                               FontSize="12.5"
+                                               Foreground="{StaticResource PeTextChip}" />
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- Cartão Disco do Windows -->
+            <Border Classes="pe-card" Padding="18,14">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Disco do Windows"
+                               FontSize="15.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PeTextPrimary}"
+                               Margin="0,0,0,2" />
+
+                    <ItemsControl ItemsSource="{Binding Disks}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:DiskItem">
+                                <Button Classes="pe-option-card"
+                                        Classes.selected="{Binding IsSelected}"
+                                        Classes.blocked="{Binding IsBlocked}"
+                                        IsEnabled="{Binding !IsBlocked}"
+                                        Command="{Binding SelectCommand}"
+                                        Padding="14,11"
+                                        Margin="0,0,0,8">
+                                    <Grid ColumnDefinitions="Auto, *, Auto">
+                                        <!-- Indicador à esquerda: radio, check azul ou cadeado âmbar -->
+                                        <Grid Grid.Column="0"
+                                              Width="20"
+                                              Height="20"
+                                              Margin="0,0,14,0"
+                                              VerticalAlignment="Center">
+                                            <!-- Não selecionado (normal) -->
+                                            <Ellipse Width="18"
+                                                     Height="18"
+                                                     Stroke="#6A6A6A"
+                                                     StrokeThickness="1.6"
+                                                     HorizontalAlignment="Center"
+                                                     VerticalAlignment="Center">
+                                                <Ellipse.IsVisible>
+                                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                        <Binding Path="!IsSelected" />
+                                                        <Binding Path="!IsBlocked" />
+                                                    </MultiBinding>
+                                                </Ellipse.IsVisible>
+                                            </Ellipse>
+
+                                            <!-- Selecionado: círculo azul com check branco -->
+                                            <Border Width="18"
+                                                    Height="18"
+                                                    CornerRadius="9"
+                                                    Background="{StaticResource PeAccent}"
+                                                    IsVisible="{Binding IsSelected}"
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center">
+                                                <Path Width="10"
+                                                      Height="10"
+                                                      Stretch="Uniform"
+                                                      Stroke="#FFFFFF"
+                                                      StrokeThickness="2.4"
+                                                      StrokeLineCap="Round"
+                                                      StrokeJoin="Round"
+                                                      Data="M4,12 L9.5,17.5 L20,6.5"
+                                                      HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center" />
+                                            </Border>
+
+                                            <!-- Bloqueado: cadeado âmbar -->
+                                            <Path Width="16"
+                                                  Height="16"
+                                                  Stretch="Uniform"
+                                                  Stroke="{StaticResource PeWarningIcon}"
+                                                  StrokeThickness="2"
+                                                  StrokeLineCap="Round"
+                                                  StrokeJoin="Round"
+                                                  Data="M6,11 V7.5 A6,6 0 0 1 18,7.5 V11 M4,11 H20 V21 H4 Z"
+                                                  IsVisible="{Binding IsBlocked}"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center" />
+                                        </Grid>
+
+                                        <!-- Título + Tag + Serial -->
+                                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}"
+                                                           FontSize="14"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource PeTextPrimary}"
+                                                           VerticalAlignment="Center" />
+                                                <Border Background="{StaticResource PeBgTag}"
+                                                        CornerRadius="4"
+                                                        Padding="7,2"
+                                                        VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding TypeTag}"
+                                                               FontSize="11"
+                                                               FontWeight="Medium"
+                                                               Foreground="#CACACA" />
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Serial}"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource PeTextMuted}" />
+                                        </StackPanel>
+
+                                        <!-- Tamanho + Partições (ou motivo do bloqueio) -->
+                                        <StackPanel Grid.Column="2"
+                                                    Spacing="3"
+                                                    VerticalAlignment="Center"
+                                                    HorizontalAlignment="Right"
+                                                    Margin="12,0,0,0">
+                                            <TextBlock Text="{Binding Size}"
+                                                       FontSize="14"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource PeTextPrimary}"
+                                                       HorizontalAlignment="Right" />
+
+                                            <TextBlock Text="{Binding Partitions}"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource PeTextMuted}"
+                                                       HorizontalAlignment="Right"
+                                                       IsVisible="{Binding !IsBlocked}" />
+
+                                            <Border Background="{StaticResource PeBgBlockedBadge}"
+                                                    BorderBrush="{StaticResource PeBorderBlocked}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="4"
+                                                    Padding="7,2"
+                                                    HorizontalAlignment="Right"
+                                                    IsVisible="{Binding IsBlocked}">
+                                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                                    <Path Width="11"
+                                                          Height="11"
+                                                          Stretch="Uniform"
+                                                          Fill="{StaticResource PeWarning}"
+                                                          Data="M12,2 L22,20 H2 Z M11,9 H13 V14 H11 Z M11,16 H13 V18 H11 Z"
+                                                          VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding BlockedReason}"
+                                                               TextWrapping="Wrap"
+                                                               MaxWidth="360"
+                                                               FontSize="11.5"
+                                                               FontWeight="Medium"
+                                                               Foreground="{StaticResource PeWarning}"
+                                                               VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Erro de validação -->
+                    <Border Background="{StaticResource PeBgDangerSurface}"
+                            BorderBrush="{StaticResource PeBorderDanger}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12,9"
+                            IsVisible="{Binding Error, Converter={x:Static local:PeUiConverters.HasText}}">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Path Width="15"
+                                  Height="15"
+                                  Stretch="Uniform"
+                                  Fill="{StaticResource PeDanger}"
+                                  Data="M12,2 L22,20 H2 Z M11,9 H13 V14 H11 Z M11,16 H13 V18 H11 Z"
+                                  VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Error}"
+                                       FontSize="12.5"
+                                       Foreground="{StaticResource PeDangerText}"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Cartão O que apagar -->
+            <Border Classes="pe-card" Padding="18,14">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="O que apagar"
+                               FontSize="15.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PeTextPrimary}" />
+
+                    <ItemsControl ItemsSource="{Binding WipeOptions}" Margin="0,0,-8,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Rows="1" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:OptionItem">
+                                <Button Classes="pe-option-card"
+                                        Classes.selected="{Binding IsSelected}"
+                                        Command="{Binding SelectCommand}"
+                                        Padding="12,11"
+                                        Margin="0,0,8,0">
+                                    <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                                        <Grid Width="16" Height="16" VerticalAlignment="Center">
+                                            <Ellipse Stroke="#6E6E6E"
+                                                     StrokeThickness="1.5"
+                                                     IsVisible="{Binding !IsSelected}" />
+                                            <Ellipse Stroke="{StaticResource PeAccent}"
+                                                     StrokeThickness="1.8"
+                                                     IsVisible="{Binding IsSelected}" />
+                                            <Ellipse Width="7"
+                                                     Height="7"
+                                                     Fill="{StaticResource PeAccent}"
+                                                     HorizontalAlignment="Center"
+                                                     VerticalAlignment="Center"
+                                                     IsVisible="{Binding IsSelected}" />
+                                        </Grid>
+                                        <TextBlock Text="{Binding Label}"
+                                                   FontSize="13"
+                                                   FontWeight="Medium"
+                                                   Foreground="{StaticResource PeTextPrimary}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

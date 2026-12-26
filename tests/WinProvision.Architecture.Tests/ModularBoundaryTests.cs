@@ -235,6 +235,19 @@ public sealed class ModularBoundaryTests
     }
 
     [Fact]
+    public void PeUiMayOnlyReferenceContractsCoreAndWinPeExtension()
+    {
+        var csproj = Path.Combine(SrcRoot, "Apps", "WinProvision.PeUi", "WinProvision.PeUi.csproj");
+        if (!File.Exists(csproj))
+            return;
+
+        var refs = GetProjectReferences(csproj).Select(Path.GetFileNameWithoutExtension).ToList();
+        Assert.All(refs, r => Assert.True(
+            r is "WinProvision.Contracts" or "WinProvision.Core" or "Extensions.WinPe",
+            $"WinProvision.PeUi cannot reference '{r}'."));
+    }
+
+    [Fact]
     public void PeAgentMayOnlyReferenceContractsCoreAndWinPeExtension()
     {
         var csproj = Path.Combine(SrcRoot, "Apps", "WinProvision.PeAgent", "WinProvision.PeAgent.csproj");

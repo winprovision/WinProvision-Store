@@ -651,6 +651,20 @@ public sealed class WinPeBootImageBuilder : IWinPeBootImageBuilder
             overwrite: true,
             cancellationToken).ConfigureAwait(false);
 
+        // Interface gráfica: só entra se publicada ao lado do agente; sem ela o WinPE usa o modo texto.
+        var agentDir = Path.GetDirectoryName(peAgentExecutablePath)!;
+        if (_fileSystem.FileExists(Path.Combine(agentDir, "winpe-ui.exe")))
+        {
+            foreach (var name in new[] { "winpe-ui.exe", "av_libglesv2.dll", "libHarfBuzzSharp.dll", "libSkiaSharp.dll" })
+            {
+                await _fileSystem.CopyFileAsync(
+                    Path.Combine(agentDir, name),
+                    Path.Combine(winProvisionDir, name),
+                    overwrite: true,
+                    cancellationToken).ConfigureAwait(false);
+            }
+        }
+
         var aria2TargetDir = Path.Combine(winProvisionDir, "Tools", Aria2ToolName);
         var aria2BinDir = Path.Combine(aria2TargetDir, "win-x64");
         _fileSystem.CreateDirectory(aria2BinDir);
@@ -693,10 +707,17 @@ public sealed class WinPeBootImageBuilder : IWinPeBootImageBuilder
         var sb = new StringBuilder();
         sb.Append("@echo off\r\n");
         sb.Append("wpeinit\r\n");
+        // Interface gráfica quando presente. O agente de texto só assume se ela falhar antes de começar.
+        sb.Append("if not exist X:\\WinProvision\\winpe-ui.exe goto agent\r\n");
+        sb.Append("X:\\WinProvision\\winpe-ui.exe\r\n");
+        sb.Append("if \"%errorlevel%\"==\"0\" goto ok\r\n");
+        sb.Append("if exist X:\\winprovision-ui.started goto failed\r\n");
+        sb.Append(":agent\r\n");
         sb.Append("X:\\WinProvision\\winpe-agent.exe\r\n");
         // Comparação textual: "if errorlevel 1" não pega códigos negativos (queda do processo).
         sb.Append("if \"%errorlevel%\"==\"0\" goto ok\r\n");
-        sb.Append("echo [WinProvision] winpe-agent.exe terminou com erro %errorlevel%.\r\n");
+        sb.Append(":failed\r\n");
+        sb.Append("echo [WinProvision] a instalacao terminou com erro %errorlevel%.\r\n");
         switch (fatalErrorShell)
         {
             case WinPeFatalErrorShell.PowerShell when hasPowerShell:
