@@ -226,6 +226,68 @@ public sealed class PowerShellTests
         }
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("5.7.1")]
+    public async Task UpdatingAModuleKeepsTheRequestedVersion(string? version)
+    {
+        var root = Directory.CreateTempSubdirectory("wp-winps-").FullName;
+        try
+        {
+            foreach (var module in new[] { "PowerShellGet", "PackageManagement" })
+                File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(root, module, "9.9.9")).FullName, module + ".psd1"), "");
+            var provider = Directory.CreateDirectory(Path.Combine(root, "nuget", "2.8.5.208")).FullName;
+            File.WriteAllText(Path.Combine(provider, "Microsoft.PackageManagement.NuGetProvider.dll"), "");
+
+            var runner = new FakeProcessRunner(_ => new ProcessRunResult(0, "", "", false));
+            var host = new WindowsPowerShellHost(runner);
+            var nuget = new NuGetLiteClient(new HttpClient(new Pages(EmptyFeed)));
+            var orchestrator = new WinProvision.Providers.PowerShell.Orchestrator.WindowsPowerShellOrchestrator(
+                new WindowsPowerShellBootstrap(host, new FakeExecutionEnvironment(PrivilegeLevel.StandardUser), new HttpClient(), () => [root], () => [root]),
+                host,
+                new WinProvision.Providers.PowerShell.Catalog.WindowsPowerShellCatalog(host, nuget),
+                new WinProvision.Providers.PowerShell.Inventory.WindowsPowerShellInventory(host, nuget),
+                new WindowsPowerShellInstaller(host, new NoElevation()));
+            var request = new InstallRequest(Module, version);
+
+            var result = await orchestrator.UpgradeAsync(request);
+
+            Assert.True(result.IsSuccess, result.Message);
+            var script = Encoding.Unicode.GetString(Convert.FromBase64String(
+                runner.Calls.Single(call => Script(call).Contains("Update-Module", StringComparison.Ordinal)).Arguments[^1]));
+            var manual = orchestrator.BuildInstallCommand(request, update: true).Value!;
+            if (version is null)
+            {
+                Assert.DoesNotContain("-RequiredVersion", script, StringComparison.Ordinal);
+                Assert.DoesNotContain("-RequiredVersion", manual, StringComparison.Ordinal);
+            }
+            else
+            {
+                // No script o valor é um literal; no comando manual, aspas só quando necessárias.
+                Assert.Contains("-RequiredVersion '5.7.1'", script, StringComparison.Ordinal);
+                Assert.Contains("-RequiredVersion 5.7.1", manual, StringComparison.Ordinal);
+            }
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void PowerShell7UpdateKeepsTheRequestedVersion()
+    {
+        var core = new PowerShell7Installer(new PowerShell7Host(new NoProcess()), new NoElevation());
+
+        var update = core.Plan(PowerShellModuleAction.Upgrade, Module, PackageScope.User, "5.7.1").Value;
+
+        Assert.Equal("Update-PSResource", update.Cmdlet);
+        Assert.Contains("-Version 5.7.1", string.Join(' ', update.Arguments), StringComparison.Ordinal);
+    }
+
+    private static string Script(ProcessRunOptions options) =>
+        Encoding.Unicode.GetString(Convert.FromBase64String(options.Arguments[^1]));
+
     [Fact]
     public void PinnedInstallerHasAWellFormedHash()
     {
