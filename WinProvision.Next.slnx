@@ -14,6 +14,7 @@
     <Project Path="src/Extensions/Extensions.OfflinePackage/Extensions.OfflinePackage.csproj" />
     <Project Path="src/Extensions/Extensions.GitRepositories/Extensions.GitRepositories.csproj" />
     <Project Path="src/Extensions/Extensions.WindowsUpdate/Extensions.WindowsUpdate.csproj" />
+    <Project Path="src/Extensions/Extensions.WinPe/Extensions.WinPe.csproj" />
   </Folder>
   <Folder Name="/src/Vendor/">
     <Project Path="src/Vendor/Devolutions.AgentSkills/Devolutions.AgentSkills.csproj" />
@@ -109,5 +110,6 @@
     <Project Path="tests/WinProvision.Cli.Tests/WinProvision.Cli.Tests.csproj" />
     <Project Path="tests/WinProvision.Platform.Tests/WinProvision.Platform.Tests.csproj" />
     <Project Path="tests/WinProvision.Gui.Tests/WinProvision.Gui.Tests.csproj" />
+    <Project Path="tests/Extensions.WinPe.Tests/Extensions.WinPe.Tests.csproj" />
   </Folder>
 </Solution>
