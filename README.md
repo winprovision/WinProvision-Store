@@ -49,14 +49,14 @@ Instale, atualize e configure aplicativos no Windows em um só lugar — pela in
 
 **Requisitos:** Windows 10 (1809 ou superior) ou Windows 11 (`x64`).
 
-> **Aviso sobre a versão `2.0.0`:** a versão `2.0.0` será a primeira publicação estável na página de [Releases no GitHub](https://github.com/winprovision/WinProvision-Store/releases) e ainda **não foi publicada**.
+Baixe o instalador na página de [Releases no GitHub](https://github.com/winprovision/WinProvision-Store/releases/latest). Os arquivos ainda não têm assinatura digital, então o Windows pode avisar que o editor é desconhecido; confira o SHA-256 pelo arquivo `.sha256` publicado ao lado de cada instalador.
 
-Ao instalar por um pacote oficial ou gerado localmente, há duas opções:
+Há duas opções de instalador:
 
 - **Instalador assistido (`Setup.exe`):** interface guiada em português e inglês; instala em `%ProgramFiles%\WinProvision Store`, cria o atalho no Menu Iniciar e permite marcar o ícone na Área de Trabalho e a inclusão do comando `winprovision` no `PATH`.
 - **Pacote MSI (`WinProvision.Store-<versão>-x64.msi`):** indicado para instalação silenciosa ou implantação corporativa (`msiexec /i WinProvision.Store-<versão>-x64.msi /qn /norestart`).
 
-Para testar a versão `2.0.0` a partir do código-fonte antes da publicação, gere o instalador localmente:
+Para gerar o instalador a partir do código-fonte:
 
 ```powershell
 pwsh -File installer/build-bundle.ps1 -Version 2.0.0

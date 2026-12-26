@@ -4,7 +4,7 @@ Todas as mudanças relevantes do **WinProvision Store** são documentadas neste 
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
-## [2.0.0] — Não publicada
+## [2.0.0] — 2026-12-25
 
 Primeira versão estável do **WinProvision Store** para Windows 10 (1809+) e Windows 11 (`x64`), licenciada sob **MIT**.
 

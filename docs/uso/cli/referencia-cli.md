@@ -1,6 +1,6 @@
 # Referência da CLI (`winprovision`)
 
-O **`winprovision.exe`** é a interface de linha de comando do **WinProvision Store** (versão `2.0.0`, ainda não publicada), compilada com **NativeAOT** em .NET 10 para inicialização rápida e baixo consumo de memória.
+O **`winprovision.exe`** é a interface de linha de comando do **WinProvision Store** (versão `2.0.0`), compilada com **NativeAOT** em .NET 10 para inicialização rápida e baixo consumo de memória.
 
 Ela permite pesquisar, instalar, atualizar e desinstalar pacotes em múltiplos provedores, gerenciar fontes, coleções e pacotes offline, configurar o aplicativo, agendar tarefas de manutenção, realizar backups locais e em Gists secretos do GitHub, distribuir instaladores na rede local via protocolo LocalSend v2, implantar o Microsoft Office (ODT), gerar arquivos `autounattend.xml` e aplicar perfis de provisionamento.
 

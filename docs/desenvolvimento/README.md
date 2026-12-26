@@ -1,6 +1,6 @@
 # Documentação de desenvolvimento — WinProvision Store
 
-Guias técnicos para quem mantém, audita ou contribui com o código do **WinProvision Store** (versão `2.0.0`, ainda não publicada; licença **MIT**).
+Guias técnicos para quem mantém, audita ou contribui com o código do **WinProvision Store** (versão `2.0.0`; licença **MIT**).
 
 Para regras de contribuição e validação antes de abrir pull request, consulte [.github/CONTRIBUTING.md](../../.github/CONTRIBUTING.md) e [AGENTS.md](../../AGENTS.md).
 

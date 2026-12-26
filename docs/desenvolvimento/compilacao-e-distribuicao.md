@@ -1,6 +1,6 @@
 # Compilação, Testes e Distribuição
 
-Este guia documenta os pré-requisitos, comandos de compilação e teste, auditorias de integridade, publicação **NativeAOT**, geração do instalador **MSI** com **WiX Toolset 5.0.2** e os fluxos automatizados de CI e release do **WinProvision Store** (`2.0.0`, ainda não publicada).
+Este guia documenta os pré-requisitos, comandos de compilação e teste, auditorias de integridade, publicação **NativeAOT**, geração do instalador **MSI** com **WiX Toolset 5.0.2** e os fluxos automatizados de CI e release do **WinProvision Store** (`2.0.0`).
 
 ---
 
