@@ -22,7 +22,7 @@ O provedor **WinGet** adota uma arquitetura de transporte híbrido para equilibr
 
 O provedor **Microsoft Store** gerencia aplicativos da Store e pacotes MSIX/Appx:
 
-- **Operações via `store.exe`** com resolução de *Product IDs*.
+- **Operações via `store.exe`** com resolução de *Product IDs*. Se o `store.exe` faltar, instalar ou atualizar tenta restaurá-lo com `wsreset -i` antes (só em sessão de usuário).
 - **Índice local (`InstalledAppxIndex`)**: mapeamento rápido de pacotes AppModel/Appx instalados para cruzar estados sem enumerações custosas.
 - **Vigilância de travamento (`StoreStallWatch`)**: cancela automaticamente operações que permaneçam repetindo um estágio de espera sem progresso real após o tempo limite configurado.
 - **Desinstalação nativa**: remoção direta pela API WinRT `PackageManager.RemovePackageAsync`.

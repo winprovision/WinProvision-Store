@@ -217,13 +217,19 @@ public sealed class MicrosoftStoreOrchestratorTests
         bool storePresent = true,
         IReadOnlyList<InstalledAppxPackage>? appxPackages = null,
         Func<string, OperationResult>? remove = null,
-        StoreProductIdLookup? productIds = null)
+        StoreProductIdLookup? productIds = null,
+        bool restoreBringsStore = false)
     {
         var files = new FakeStoreFiles();
         if (storePresent)
             files.ExistingFiles.Add(files.StoreAlias);
 
-        var runner = new FakeProcessRunner(_ => new ProcessRunResult(0, string.Empty, string.Empty, false));
+        var runner = new FakeProcessRunner(options =>
+        {
+            if (restoreBringsStore && options.Arguments is ["-i"])
+                files.ExistingFiles.Add(files.StoreAlias);
+            return new ProcessRunResult(0, string.Empty, string.Empty, false);
+        });
         var client = new StoreClient(runner, files);
         var environment = new FakeExecutionEnvironment(privilege);
         var identities = new StoreIdentityMap();
@@ -303,14 +309,31 @@ public sealed class MicrosoftStoreOrchestratorTests
     }
 
     [Fact]
-    public async Task InstallWithoutStoreCliIsProviderUnavailable()
+    public async Task InstallWithoutStoreCliIsProviderUnavailableWhenTheRestoreDoesNotBringItBack()
     {
         var harness = Build(storePresent: false);
 
         var result = await harness.Orchestrator.InstallAsync(new InstallRequest(Store(VsCodeProductId)));
 
         Assert.Equal(OperationErrorCode.ProviderUnavailable, result.ErrorCode);
-        Assert.Empty(harness.Runner.Calls);
+        Assert.Equal(["-i"], Assert.Single(harness.Runner.Calls).Arguments);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MissingStoreCliIsRestoredBeforeInstallingOrUpdating(bool update)
+    {
+        var harness = Build(storePresent: false, restoreBringsStore: true);
+        var request = new InstallRequest(Store(VsCodeProductId));
+
+        var result = update
+            ? await harness.Orchestrator.UpgradeAsync(request)
+            : await harness.Orchestrator.InstallAsync(request);
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Equal(["-i"], harness.Runner.Calls[0].Arguments);
+        Assert.Contains(harness.Runner.Calls, call => call.Arguments[0] == (update ? "update" : "install"));
     }
 
     [Fact]
