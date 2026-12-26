@@ -1,0 +1,826 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using WinProvision.Contracts.WinPe;
+using WinProvision.Extensions.WinPe;
+using WinProvision.Platform.Localization;
+
+namespace WinProvision.Gui.Features.WinPe;
+
+/// <summary>
+/// Estado editável de todas as opções de <see cref="WinPeAutonomousConfig"/> e dos caminhos de entrada/saída
+/// da página WinPE, sem dependência de Avalonia.
+/// </summary>
+public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
+{
+    private Guid _mediaId = Guid.NewGuid();
+    private bool _suppressComponentPresetSwitch;
+    private bool _suppressChangedEvent;
+
+    public WinPeAutonomousConfigViewModel()
+    {
+        ExecutionModes =
+        [
+            new(WinPeExecutionMode.Autonomous, Localizer.T("Autonomous (unattended)")),
+            new(WinPeExecutionMode.Interactive, Localizer.T("Interactive")),
+        ];
+        ImageSources =
+        [
+            new(WinPeImageSource.DownloadEsd, Localizer.T("Download official ESD in WinPE")),
+            new(WinPeImageSource.LocalMedia, Localizer.T("Local image file (ESD / WIM / SWM)")),
+        ];
+        WindowsReleases =
+        [
+            new(WindowsRelease.Windows11Version24H2, "Windows 11 24H2"),
+            new(WindowsRelease.Windows11Version25H2, "Windows 11 25H2"),
+            new(WindowsRelease.Windows11Version26H2, "Windows 11 26H2"),
+        ];
+        DownloadStrategies =
+        [
+            new(WinPeDownloadStrategy.StageOnTargetDisk, Localizer.T("Download to target disk before wiping (safer)")),
+            new(WinPeDownloadStrategy.WipeThenDownload, Localizer.T("Wipe disk first, then download")),
+        ];
+        WipeScopes =
+        [
+            new(WinPeWipeScope.OsDiskOnly, Localizer.T("Windows disk only (default)")),
+            new(WinPeWipeScope.AllSsd, Localizer.T("All internal SSDs")),
+            new(WinPeWipeScope.AllHdd, Localizer.T("All internal HDDs")),
+            new(WinPeWipeScope.AllInternal, Localizer.T("All internal disks")),
+        ];
+        OsDiskPolicies =
+        [
+            new(WinPeOsDiskPolicy.PreferNvmeThenSataSsdThenHdd, Localizer.T("Prefer NVMe, then SATA SSD, then HDD")),
+            new(WinPeOsDiskPolicy.Nvme, Localizer.T("NVMe SSD only")),
+            new(WinPeOsDiskPolicy.SataSsd, Localizer.T("SATA SSD only")),
+            new(WinPeOsDiskPolicy.Hdd, Localizer.T("HDD only")),
+        ];
+        OsDiskTieBreakers =
+        [
+            new(WinPeOsDiskTieBreaker.AbortIfMultiple, Localizer.T("Abort if multiple disks match")),
+            new(WinPeOsDiskTieBreaker.Largest, Localizer.T("Pick largest disk")),
+            new(WinPeOsDiskTieBreaker.Smallest, Localizer.T("Pick smallest disk")),
+        ];
+        PartitionLayouts =
+        [
+            new(WinPePartitionLayout.Automatic, Localizer.T("Automatic")),
+            new(WinPePartitionLayout.Gpt, "GPT (UEFI)"),
+            new(WinPePartitionLayout.Mbr, "MBR (BIOS)"),
+        ];
+        RecoveryModes =
+        [
+            new(WinPeRecoveryMode.Partition, Localizer.T("Create recovery partition (WinRE)")),
+            new(WinPeRecoveryMode.None, Localizer.T("No recovery partition")),
+        ];
+        PagingModes =
+        [
+            new(WinPePagingFileMode.Automatic, Localizer.T("Managed by Windows")),
+            new(WinPePagingFileMode.Custom, Localizer.T("Custom size")),
+            new(WinPePagingFileMode.None, Localizer.T("No paging file")),
+        ];
+        FfuDestinationModes =
+        [
+            new(WinPeFfuDestinationMode.ExternalDrive, Localizer.T("External drive")),
+            new(WinPeFfuDestinationMode.NetworkShare, Localizer.T("Network share (SMB)")),
+        ];
+        FfuCompressions =
+        [
+            new(WinPeFfuCompression.Default, Localizer.T("Default (compressed)")),
+            new(WinPeFfuCompression.None, Localizer.T("None (required for splitting)")),
+        ];
+        AnswerFileModes =
+        [
+            new(WinPeAnswerFileMode.FromProvisioning, Localizer.T("From Provisioning saved plan")),
+            new(WinPeAnswerFileMode.ImportedFile, Localizer.T("Imported XML file")),
+            new(WinPeAnswerFileMode.None, Localizer.T("None")),
+        ];
+        PostInstallActions =
+        [
+            new(WinPePostInstallAction.Reboot, Localizer.T("Reboot")),
+            new(WinPePostInstallAction.Shutdown, Localizer.T("Shut down")),
+            new(WinPePostInstallAction.StayInWinPe, Localizer.T("Stay in WinPE")),
+        ];
+        FatalErrorShells =
+        [
+            new(WinPeFatalErrorShell.PowerShell, "PowerShell"),
+            new(WinPeFatalErrorShell.Cmd, "CMD"),
+            new(WinPeFatalErrorShell.None, Localizer.T("None")),
+        ];
+        ProfilePresets =
+        [
+            new(WinPeProfilePreset.Complete, Localizer.T("Complete (recommended)")),
+            new(WinPeProfilePreset.Minimal, Localizer.T("Minimal")),
+            new(WinPeProfilePreset.Custom, Localizer.T("Custom")),
+        ];
+        ScratchSpaceOptions =
+        [
+            new(32, "32 MB"),
+            new(64, "64 MB"),
+            new(128, "128 MB"),
+            new(256, "256 MB"),
+            new(512, "512 MB"),
+        ];
+        OutputTargets =
+        [
+            new(WinPeOutputTarget.UsbDualPartition, Localizer.T("USB flash drive (FAT32 + NTFS)")),
+            new(WinPeOutputTarget.Iso, Localizer.T("ISO image (.iso)")),
+            new(WinPeOutputTarget.Folder, Localizer.T("Local folder")),
+        ];
+
+        _executionMode = ExecutionModes[0];
+        _imageSource = ImageSources[0];
+        _downloadRelease = WindowsReleases[1];
+        _downloadStrategy = DownloadStrategies[0];
+        _wipeScope = WipeScopes[0];
+        _osDiskPolicy = OsDiskPolicies[0];
+        _osDiskTieBreaker = OsDiskTieBreakers[0];
+        _partitionLayout = PartitionLayouts[0];
+        _recoveryMode = RecoveryModes[0];
+        _pagingFileMode = PagingModes[0];
+        _ffuDestinationMode = FfuDestinationModes[0];
+        _ffuCompression = FfuCompressions[0];
+        _answerFileMode = AnswerFileModes[0];
+        _postInstallAction = PostInstallActions[0];
+        _fatalErrorShell = FatalErrorShells[0];
+        _profilePreset = ProfilePresets[0];
+        _scratchSpace = ScratchSpaceOptions[^1];
+        _outputTarget = OutputTargets[0];
+
+        foreach (var component in WinPeOptionalComponentsCatalog.All)
+        {
+            OptionalComponents.Add(new WinPeOptionalComponentItem(
+                component,
+                component.EnabledByDefault,
+                OnOptionalComponentToggled));
+        }
+
+        ApplyConfig(new WinPeAutonomousConfig());
+    }
+
+    public event Action? ConfigChanged;
+
+    // ---- Listas de opções ----
+    public IReadOnlyList<WinPeChoice<WinPeExecutionMode>> ExecutionModes { get; }
+    public IReadOnlyList<WinPeChoice<WinPeImageSource>> ImageSources { get; }
+    public IReadOnlyList<WinPeChoice<WindowsRelease>> WindowsReleases { get; }
+    public IReadOnlyList<WinPeChoice<WinPeDownloadStrategy>> DownloadStrategies { get; }
+    public IReadOnlyList<WinPeChoice<WinPeWipeScope>> WipeScopes { get; }
+    public IReadOnlyList<WinPeChoice<WinPeOsDiskPolicy>> OsDiskPolicies { get; }
+    public IReadOnlyList<WinPeChoice<WinPeOsDiskTieBreaker>> OsDiskTieBreakers { get; }
+    public IReadOnlyList<WinPeChoice<WinPePartitionLayout>> PartitionLayouts { get; }
+    public IReadOnlyList<WinPeChoice<WinPeRecoveryMode>> RecoveryModes { get; }
+    public IReadOnlyList<WinPeChoice<WinPePagingFileMode>> PagingModes { get; }
+    public IReadOnlyList<WinPeChoice<WinPeFfuDestinationMode>> FfuDestinationModes { get; }
+    public IReadOnlyList<WinPeChoice<WinPeFfuCompression>> FfuCompressions { get; }
+    public IReadOnlyList<WinPeChoice<WinPeAnswerFileMode>> AnswerFileModes { get; }
+    public IReadOnlyList<WinPeChoice<WinPePostInstallAction>> PostInstallActions { get; }
+    public IReadOnlyList<WinPeChoice<WinPeFatalErrorShell>> FatalErrorShells { get; }
+    public IReadOnlyList<WinPeChoice<WinPeProfilePreset>> ProfilePresets { get; }
+    public IReadOnlyList<WinPeChoice<int>> ScratchSpaceOptions { get; }
+    public IReadOnlyList<WinPeChoice<WinPeOutputTarget>> OutputTargets { get; }
+
+    public ObservableCollection<WinPeOptionalComponentItem> OptionalComponents { get; } = [];
+
+    // ---- Modo e localidade ----
+    [ObservableProperty] private WinPeChoice<WinPeExecutionMode> _executionMode;
+    [ObservableProperty] private string _localeLanguage = "pt-BR";
+    [ObservableProperty] private string _localeKeyboard = "0416:00010416";
+    [ObservableProperty] private string _localeTimeZone = "E. South America Standard Time";
+
+    // ---- 1. Imagem ----
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDownloadImage))]
+    [NotifyPropertyChangedFor(nameof(IsLocalImage))]
+    private WinPeChoice<WinPeImageSource> _imageSource;
+
+    [ObservableProperty] private WinPeChoice<WindowsRelease> _downloadRelease;
+    [ObservableProperty] private string _downloadLanguageCode = "pt-br";
+    [ObservableProperty] private string _downloadArchitecture = "x64";
+    [ObservableProperty] private string _downloadEditionId = "Professional";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDestructiveDiskWarning))]
+    private WinPeChoice<WinPeDownloadStrategy> _downloadStrategy;
+    [ObservableProperty] private bool _allowFallbackToWipe;
+    [ObservableProperty] private bool _reuseExistingLocalEsd = true;
+    [ObservableProperty] private bool _deleteCacheAfterApply = true;
+
+    [ObservableProperty] private string _localImageSourcePath = string.Empty;
+    [ObservableProperty] private string _localImageFileName = string.Empty;
+    [ObservableProperty] private string _localSearchDirsText = "sources\nWinProvision\\Images";
+    [ObservableProperty] private string _localEditionId = "Professional";
+    [ObservableProperty] private string _localEditionIndexText = string.Empty;
+    [ObservableProperty] private string _localExpectedSha256 = string.Empty;
+
+    public bool IsDownloadImage => ImageSource.Value == WinPeImageSource.DownloadEsd;
+    public bool IsLocalImage => ImageSource.Value == WinPeImageSource.LocalMedia;
+
+    // ---- 2. Disco ----
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMultiDiskWipe))]
+    [NotifyPropertyChangedFor(nameof(HasDestructiveDiskWarning))]
+    private WinPeChoice<WinPeWipeScope> _wipeScope;
+
+    [ObservableProperty] private WinPeChoice<WinPeOsDiskPolicy> _osDiskPolicy;
+    [ObservableProperty] private WinPeChoice<WinPeOsDiskTieBreaker> _osDiskTieBreaker;
+    [ObservableProperty] private string _secondaryDataLabelPrefix = "Data";
+    [ObservableProperty] private WinPeChoice<WinPePartitionLayout> _partitionLayout;
+    [ObservableProperty] private decimal? _systemPartitionMb = 300;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRecoveryPartition))]
+    private WinPeChoice<WinPeRecoveryMode> _recoveryMode;
+    [ObservableProperty] private decimal? _recoveryPartitionMb = 1000;
+    [ObservableProperty] private decimal? _minimumOsDiskGb = 64;
+    [ObservableProperty] private bool _requireEmptyDisk;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDestructiveDiskWarning))]
+    private bool _allowUnknownMediaType;
+    [ObservableProperty] private bool _compactOs;
+    [ObservableProperty] private bool _disable8Dot3Names;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCustomPagingFile))]
+    private WinPeChoice<WinPePagingFileMode> _pagingFileMode;
+    [ObservableProperty] private decimal? _pagingInitialMb = 4096;
+    [ObservableProperty] private decimal? _pagingMaximumMb = 8192;
+
+    public bool IsMultiDiskWipe => WipeScope.Value != WinPeWipeScope.OsDiskOnly;
+    public bool HasRecoveryPartition => RecoveryMode.Value == WinPeRecoveryMode.Partition;
+    public bool IsCustomPagingFile => PagingFileMode.Value == WinPePagingFileMode.Custom;
+    public bool HasDestructiveDiskWarning =>
+        WipeScope.Value != WinPeWipeScope.OsDiskOnly
+        || AllowUnknownMediaType
+        || (IsDownloadImage && DownloadStrategy.Value == WinPeDownloadStrategy.WipeThenDownload);
+
+    // ---- 3. Rede ----
+    [ObservableProperty] private bool _testNetworkBeforeFormat = true;
+    [ObservableProperty] private decimal? _networkWaitTimeoutSeconds = 120;
+    [ObservableProperty] private string _networkTestEndpointsText = "https://download.microsoft.com\nhttps://go.microsoft.com";
+    [ObservableProperty] private bool _proxyEnabled;
+    [ObservableProperty] private string _proxyUrl = string.Empty;
+    [ObservableProperty] private string _proxyUsername = string.Empty;
+    [ObservableProperty] private string _proxyPassword = string.Empty;
+    [ObservableProperty] private bool _ntpEnabled = true;
+    [ObservableProperty] private string _ntpServersText = "time.windows.com\npool.ntp.org";
+    [ObservableProperty] private decimal? _ntpMaxDriftMinutes = 5;
+    [ObservableProperty] private bool _ntpFallbackHttpDate = true;
+
+    // ---- 4. Arquivo de resposta, $OEM$, drivers, pacotes e WinProvision ----
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAnswerFromProvisioning))]
+    [NotifyPropertyChangedFor(nameof(IsAnswerImportedFile))]
+    [NotifyPropertyChangedFor(nameof(HasAnswerFile))]
+    private WinPeChoice<WinPeAnswerFileMode> _answerFileMode;
+    [ObservableProperty] private string _answerFileSourcePath = string.Empty;
+    [ObservableProperty] private string _answerFileRelativePath = "autounattend.xml";
+    [ObservableProperty] private string _answerFileSha256 = string.Empty;
+
+    [ObservableProperty] private bool _oemEnabled = true;
+    [ObservableProperty] private string _oemSourceDirectory = string.Empty;
+    [ObservableProperty] private string _oemRelativePath = "$OEM$";
+    [ObservableProperty] private bool _oemFailOnError;
+
+    [ObservableProperty] private string _driversSourceDirectory = string.Empty;
+    [ObservableProperty] private string _driversRelativePath = "$WinPEDriver$";
+
+    [ObservableProperty] private string _packagesSourceDirectory = string.Empty;
+    [ObservableProperty] private string _packagesRelativePath = "$WinPEPackage$";
+
+    [ObservableProperty] private bool _includeWinProvision = true;
+    [ObservableProperty] private string _bootstrapSourceDirectory = string.Empty;
+
+    public bool IsAnswerFromProvisioning => AnswerFileMode.Value == WinPeAnswerFileMode.FromProvisioning;
+    public bool IsAnswerImportedFile => AnswerFileMode.Value == WinPeAnswerFileMode.ImportedFile;
+    public bool HasAnswerFile => AnswerFileMode.Value != WinPeAnswerFileMode.None;
+
+    // ---- 5. Backup FFU ----
+    [ObservableProperty] private bool _ffuEnabled;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFfuExternalDrive))]
+    [NotifyPropertyChangedFor(nameof(IsFfuNetworkShare))]
+    private WinPeChoice<WinPeFfuDestinationMode> _ffuDestinationMode;
+    [ObservableProperty] private string _ffuRelativePath = "Backups";
+    [ObservableProperty] private string _ffuUncPath = string.Empty;
+    [ObservableProperty] private string _ffuUsername = string.Empty;
+    [ObservableProperty] private string _ffuPassword = string.Empty;
+    [ObservableProperty] private WinPeChoice<WinPeFfuCompression> _ffuCompression;
+    [ObservableProperty] private string _ffuSplitSizeMbText = string.Empty;
+    [ObservableProperty] private bool _ffuAbortOnFailure = true;
+    [ObservableProperty] private bool _ffuVerifySha256 = true;
+
+    public bool IsFfuExternalDrive => FfuDestinationMode.Value == WinPeFfuDestinationMode.ExternalDrive;
+    public bool IsFfuNetworkShare => FfuDestinationMode.Value == WinPeFfuDestinationMode.NetworkShare;
+
+    // ---- 6. Proteções e comportamento ----
+    [ObservableProperty] private decimal? _safetyCountdownSeconds = 30;
+    [ObservableProperty] private bool _blockRepeatInstall = true;
+    [ObservableProperty] private bool _warnOnBattery = true;
+    [ObservableProperty] private bool _blockOnBattery;
+
+    [ObservableProperty] private bool _highPerformancePowerPlan = true;
+    [ObservableProperty] private bool _logToMedia = true;
+    [ObservableProperty] private bool _pauseBeforeWipe;
+    [ObservableProperty] private bool _pauseBeforeReboot;
+    [ObservableProperty] private WinPeChoice<WinPePostInstallAction> _postInstallAction;
+    [ObservableProperty] private decimal? _rebootCountdownSeconds = 10;
+    [ObservableProperty] private WinPeChoice<WinPeFatalErrorShell> _fatalErrorShell;
+
+    // ---- 7. WinPE ----
+    [ObservableProperty] private WinPeChoice<WinPeProfilePreset> _profilePreset;
+    [ObservableProperty] private bool _includePortugueseLangPack = true;
+    [ObservableProperty] private WinPeChoice<int> _scratchSpace;
+    [ObservableProperty] private bool _exportCompactBootWim = true;
+    [ObservableProperty] private bool _injectDriversIntoBootWim = true;
+
+    // ---- 8. Saída ----
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsUsbOutput))]
+    [NotifyPropertyChangedFor(nameof(IsIsoOutput))]
+    [NotifyPropertyChangedFor(nameof(IsFolderOutput))]
+    private WinPeChoice<WinPeOutputTarget> _outputTarget;
+
+    [ObservableProperty] private string _isoOutputPath = string.Empty;
+    [ObservableProperty] private bool _isoBootWithoutPrompt;
+    [ObservableProperty] private string _folderOutputPath = string.Empty;
+
+    public bool IsUsbOutput => OutputTarget.Value == WinPeOutputTarget.UsbDualPartition;
+    public bool IsIsoOutput => OutputTarget.Value == WinPeOutputTarget.Iso;
+    public bool IsFolderOutput => OutputTarget.Value == WinPeOutputTarget.Folder;
+
+    partial void OnProfilePresetChanged(WinPeChoice<WinPeProfilePreset> value)
+    {
+        if (_suppressComponentPresetSwitch)
+            return;
+
+        if (value.Value == WinPeProfilePreset.Complete)
+            SetSelectedOptionalComponents(WinPeOptionalComponentIds.DefaultEnabled);
+        else if (value.Value == WinPeProfilePreset.Minimal)
+            SetSelectedOptionalComponents([]);
+
+        NotifyConfigChanged();
+    }
+
+    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (!_suppressChangedEvent)
+            ConfigChanged?.Invoke();
+    }
+
+    /// <summary>Monta o objeto <see cref="WinPeAutonomousConfig"/> atual (incluindo senhas em memória para envio ao worker).</summary>
+    public WinPeAutonomousConfig BuildConfig()
+    {
+        var selectedIds = OptionalComponents
+            .Where(c => c.IsSelected)
+            .Select(c => c.Id)
+            .ToList();
+
+        var resolvedOrder = WinPeOptionalComponentsCatalog.ResolveInstallOrder(selectedIds);
+        var normalizedComponents = resolvedOrder.IsSuccess && resolvedOrder.Value is not null
+            ? resolvedOrder.Value.Select(c => c.Id).ToList()
+            : selectedIds;
+
+        return new WinPeAutonomousConfig
+        {
+            SchemaVersion = WinPeAutonomousConfig.CurrentSchemaVersion,
+            Mode = ExecutionMode.Value,
+            MediaId = _mediaId == Guid.Empty ? Guid.NewGuid() : _mediaId,
+            Locale = new WinPeLocaleConfig
+            {
+                Language = LocaleLanguage.Trim(),
+                Keyboard = LocaleKeyboard.Trim(),
+                TimeZone = LocaleTimeZone.Trim(),
+            },
+            Image = new WinPeImageConfig
+            {
+                Source = ImageSource.Value,
+                Download = new WinPeDownloadImageConfig
+                {
+                    Release = DownloadRelease.Value,
+                    LanguageCode = DownloadLanguageCode.Trim(),
+                    Architecture = DownloadArchitecture.Trim(),
+                    EditionId = DownloadEditionId.Trim(),
+                    Strategy = DownloadStrategy.Value,
+                    AllowFallbackToWipe = AllowFallbackToWipe,
+                    ReuseExistingLocalEsd = ReuseExistingLocalEsd,
+                    DeleteCacheAfterApply = DeleteCacheAfterApply,
+                },
+                Local = new WinPeLocalImageConfig
+                {
+                    FileName = NullIfWhiteSpace(LocalImageFileName),
+                    SearchDirs = SplitLines(LocalSearchDirsText),
+                    EditionId = NullIfWhiteSpace(LocalEditionId),
+                    EditionIndex = TryParseNullableInt(LocalEditionIndexText, out var parsedEditionIndex) ? parsedEditionIndex : -1,
+                    ExpectedSha256 = NullIfWhiteSpace(LocalExpectedSha256),
+                },
+            },
+            Disk = new WinPeDiskConfig
+            {
+                WipeScope = WipeScope.Value,
+                OsDisk = OsDiskPolicy.Value,
+                OsDiskTieBreaker = OsDiskTieBreaker.Value,
+                SecondaryDataLabelPrefix = SecondaryDataLabelPrefix.Trim(),
+                Layout = PartitionLayout.Value,
+                SystemPartitionMb = ToInt(SystemPartitionMb, 300),
+                Recovery = RecoveryMode.Value,
+                RecoveryPartitionMb = ToInt(RecoveryPartitionMb, 1000),
+                MinimumOsDiskGb = ToInt(MinimumOsDiskGb, 64),
+                RequireEmptyDisk = RequireEmptyDisk,
+                AllowUnknownMediaType = AllowUnknownMediaType,
+                CompactOs = CompactOs,
+                Disable8Dot3Names = Disable8Dot3Names,
+                PagingFile = new WinPePagingFileConfig
+                {
+                    Mode = PagingFileMode.Value,
+                    InitialMb = ToInt(PagingInitialMb, 4096),
+                    MaximumMb = ToInt(PagingMaximumMb, 8192),
+                },
+            },
+            Network = new WinPeNetworkConfig
+            {
+                TestBeforeFormat = TestNetworkBeforeFormat,
+                WaitTimeoutSeconds = ToInt(NetworkWaitTimeoutSeconds, 120),
+                TestEndpoints = SplitLines(NetworkTestEndpointsText),
+                Proxy = new WinPeProxyConfig
+                {
+                    Enabled = ProxyEnabled,
+                    Url = NullIfWhiteSpace(ProxyUrl),
+                    Username = NullIfWhiteSpace(ProxyUsername),
+                    Password = string.IsNullOrEmpty(ProxyPassword) ? null : ProxyPassword,
+                },
+                Ntp = new WinPeNtpConfig
+                {
+                    Enabled = NtpEnabled,
+                    Servers = SplitLines(NtpServersText),
+                    MaxDriftMinutes = ToInt(NtpMaxDriftMinutes, 5),
+                    FallbackHttpDate = NtpFallbackHttpDate,
+                },
+            },
+            Ffu = new WinPeFfuConfig
+            {
+                Enabled = FfuEnabled,
+                Destination = new WinPeFfuDestinationConfig
+                {
+                    Mode = FfuDestinationMode.Value,
+                    RelativePath = NullIfWhiteSpace(FfuRelativePath),
+                    UncPath = NullIfWhiteSpace(FfuUncPath),
+                    Username = NullIfWhiteSpace(FfuUsername),
+                    Password = string.IsNullOrEmpty(FfuPassword) ? null : FfuPassword,
+                },
+                Compress = FfuCompression.Value,
+                SplitSizeMb = TryParseNullableInt(FfuSplitSizeMbText, out var parsedSplit) ? parsedSplit : -1,
+                AbortOnFailure = FfuAbortOnFailure,
+                VerifySha256 = FfuVerifySha256,
+            },
+            AnswerFile = new WinPeAnswerFileConfig
+            {
+                Mode = AnswerFileMode.Value,
+                RelativePath = AnswerFileRelativePath.Trim(),
+                Sha256 = NullIfWhiteSpace(AnswerFileSha256),
+            },
+            Drivers = new WinPeDriversConfig
+            {
+                RelativePath = DriversRelativePath.Trim(),
+            },
+            Packages = new WinPePackagesConfig
+            {
+                MsuRelativePath = NullIfWhiteSpace(PackagesRelativePath),
+            },
+            Oem = new WinPeOemConfig
+            {
+                Enabled = OemEnabled,
+                RelativePath = OemRelativePath.Trim(),
+                FailOnError = OemFailOnError,
+            },
+            Bootstrap = new WinPeBootstrapConfig
+            {
+                IncludeWinProvision = IncludeWinProvision,
+            },
+            Safety = new WinPeSafetyConfig
+            {
+                CountdownSeconds = ToInt(SafetyCountdownSeconds, 30),
+                BlockRepeatInstall = BlockRepeatInstall,
+                WarnOnBattery = WarnOnBattery,
+                BlockOnBattery = BlockOnBattery,
+            },
+            Behavior = new WinPeBehaviorConfig
+            {
+                HighPerformancePowerPlan = HighPerformancePowerPlan,
+                LogToMedia = LogToMedia,
+                PauseBeforeWipe = PauseBeforeWipe,
+                PauseBeforeReboot = PauseBeforeReboot,
+                PostInstallAction = PostInstallAction.Value,
+                RebootCountdownSeconds = ToInt(RebootCountdownSeconds, 10),
+                OpenShellOnFatalError = FatalErrorShell.Value,
+            },
+            WinPe = new WinPeImageBuildConfig
+            {
+                ProfilePreset = ProfilePreset.Value,
+                OptionalComponents = normalizedComponents,
+                IncludePortugueseLangPack = IncludePortugueseLangPack,
+                ScratchSpaceMb = ScratchSpace.Value,
+                ExportCompactBootWim = ExportCompactBootWim,
+                InjectDriversIntoBootWim = InjectDriversIntoBootWim,
+                OutputTarget = OutputTarget.Value,
+            },
+        };
+    }
+
+    /// <summary>
+    /// Monta a configuração pronta para salvar em arquivo JSON: NUNCA inclui senhas de proxy nem de compartilhamento SMB.
+    /// </summary>
+    public WinPeAutonomousConfig BuildSanitizedConfigForSave()
+    {
+        var config = BuildConfig();
+        return config with
+        {
+            Network = config.Network with
+            {
+                Proxy = config.Network.Proxy with { Password = null },
+            },
+            Ffu = config.Ffu with
+            {
+                Destination = config.Ffu.Destination with { Password = null },
+            },
+        };
+    }
+
+    /// <summary>Aplica uma configuração carregada do JSON nos campos da interface.</summary>
+    public void ApplyConfig(WinPeAutonomousConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+
+        _suppressChangedEvent = true;
+        _suppressComponentPresetSwitch = true;
+        try
+        {
+            _mediaId = config.MediaId == Guid.Empty ? Guid.NewGuid() : config.MediaId;
+            ExecutionMode = Find(ExecutionModes, config.Mode);
+            LocaleLanguage = config.Locale.Language;
+            LocaleKeyboard = config.Locale.Keyboard;
+            LocaleTimeZone = config.Locale.TimeZone;
+
+            ImageSource = Find(ImageSources, config.Image.Source);
+            DownloadRelease = Find(WindowsReleases, config.Image.Download.Release);
+            DownloadLanguageCode = config.Image.Download.LanguageCode;
+            DownloadArchitecture = config.Image.Download.Architecture;
+            DownloadEditionId = config.Image.Download.EditionId;
+            DownloadStrategy = Find(DownloadStrategies, config.Image.Download.Strategy);
+            AllowFallbackToWipe = config.Image.Download.AllowFallbackToWipe;
+            ReuseExistingLocalEsd = config.Image.Download.ReuseExistingLocalEsd;
+            DeleteCacheAfterApply = config.Image.Download.DeleteCacheAfterApply;
+
+            LocalImageFileName = config.Image.Local.FileName ?? string.Empty;
+            LocalSearchDirsText = string.Join(Environment.NewLine, config.Image.Local.SearchDirs ?? []);
+            LocalEditionId = config.Image.Local.EditionId ?? string.Empty;
+            LocalEditionIndexText = config.Image.Local.EditionIndex?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+            LocalExpectedSha256 = config.Image.Local.ExpectedSha256 ?? string.Empty;
+
+            WipeScope = Find(WipeScopes, config.Disk.WipeScope);
+            OsDiskPolicy = Find(OsDiskPolicies, config.Disk.OsDisk);
+            OsDiskTieBreaker = Find(OsDiskTieBreakers, config.Disk.OsDiskTieBreaker);
+            SecondaryDataLabelPrefix = config.Disk.SecondaryDataLabelPrefix;
+            PartitionLayout = Find(PartitionLayouts, config.Disk.Layout);
+            SystemPartitionMb = config.Disk.SystemPartitionMb;
+            RecoveryMode = Find(RecoveryModes, config.Disk.Recovery);
+            RecoveryPartitionMb = config.Disk.RecoveryPartitionMb;
+            MinimumOsDiskGb = config.Disk.MinimumOsDiskGb;
+            RequireEmptyDisk = config.Disk.RequireEmptyDisk;
+            AllowUnknownMediaType = config.Disk.AllowUnknownMediaType;
+            CompactOs = config.Disk.CompactOs;
+            Disable8Dot3Names = config.Disk.Disable8Dot3Names;
+            PagingFileMode = Find(PagingModes, config.Disk.PagingFile.Mode);
+            PagingInitialMb = config.Disk.PagingFile.InitialMb;
+            PagingMaximumMb = config.Disk.PagingFile.MaximumMb;
+
+            TestNetworkBeforeFormat = config.Network.TestBeforeFormat;
+            NetworkWaitTimeoutSeconds = config.Network.WaitTimeoutSeconds;
+            NetworkTestEndpointsText = string.Join(Environment.NewLine, config.Network.TestEndpoints ?? []);
+            ProxyEnabled = config.Network.Proxy.Enabled;
+            ProxyUrl = config.Network.Proxy.Url ?? string.Empty;
+            ProxyUsername = config.Network.Proxy.Username ?? string.Empty;
+            ProxyPassword = string.Empty;
+            NtpEnabled = config.Network.Ntp.Enabled;
+            NtpServersText = string.Join(Environment.NewLine, config.Network.Ntp.Servers ?? []);
+            NtpMaxDriftMinutes = config.Network.Ntp.MaxDriftMinutes;
+            NtpFallbackHttpDate = config.Network.Ntp.FallbackHttpDate;
+
+            AnswerFileMode = Find(AnswerFileModes, config.AnswerFile.Mode);
+            AnswerFileRelativePath = config.AnswerFile.RelativePath;
+            AnswerFileSha256 = config.AnswerFile.Sha256 ?? string.Empty;
+            DriversRelativePath = config.Drivers.RelativePath;
+            PackagesRelativePath = config.Packages.MsuRelativePath ?? string.Empty;
+            OemEnabled = config.Oem.Enabled;
+            OemRelativePath = config.Oem.RelativePath;
+            OemFailOnError = config.Oem.FailOnError;
+            IncludeWinProvision = config.Bootstrap.IncludeWinProvision;
+
+            FfuEnabled = config.Ffu.Enabled;
+            FfuDestinationMode = Find(FfuDestinationModes, config.Ffu.Destination.Mode);
+            FfuRelativePath = config.Ffu.Destination.RelativePath ?? string.Empty;
+            FfuUncPath = config.Ffu.Destination.UncPath ?? string.Empty;
+            FfuUsername = config.Ffu.Destination.Username ?? string.Empty;
+            FfuPassword = string.Empty;
+            FfuCompression = Find(FfuCompressions, config.Ffu.Compress);
+            FfuSplitSizeMbText = config.Ffu.SplitSizeMb?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+            FfuAbortOnFailure = config.Ffu.AbortOnFailure;
+            FfuVerifySha256 = config.Ffu.VerifySha256;
+
+            SafetyCountdownSeconds = config.Safety.CountdownSeconds;
+            BlockRepeatInstall = config.Safety.BlockRepeatInstall;
+            WarnOnBattery = config.Safety.WarnOnBattery;
+            BlockOnBattery = config.Safety.BlockOnBattery;
+
+            HighPerformancePowerPlan = config.Behavior.HighPerformancePowerPlan;
+            LogToMedia = config.Behavior.LogToMedia;
+            PauseBeforeWipe = config.Behavior.PauseBeforeWipe;
+            PauseBeforeReboot = config.Behavior.PauseBeforeReboot;
+            PostInstallAction = Find(PostInstallActions, config.Behavior.PostInstallAction);
+            RebootCountdownSeconds = config.Behavior.RebootCountdownSeconds;
+            FatalErrorShell = Find(FatalErrorShells, config.Behavior.OpenShellOnFatalError);
+
+            ProfilePreset = Find(ProfilePresets, config.WinPe.ProfilePreset);
+            SetSelectedOptionalComponents(config.WinPe.OptionalComponents ?? []);
+            IncludePortugueseLangPack = config.WinPe.IncludePortugueseLangPack;
+            ScratchSpace = Find(ScratchSpaceOptions, config.WinPe.ScratchSpaceMb);
+            ExportCompactBootWim = config.WinPe.ExportCompactBootWim;
+            InjectDriversIntoBootWim = config.WinPe.InjectDriversIntoBootWim;
+            OutputTarget = Find(OutputTargets, config.WinPe.OutputTarget);
+        }
+        finally
+        {
+            _suppressComponentPresetSwitch = false;
+            _suppressChangedEvent = false;
+        }
+
+        NotifyConfigChanged();
+    }
+
+    /// <summary>Executa <see cref="WinPeConfigValidator"/> e valida os requisitos adicionais da UI (ADK, entradas e destino).</summary>
+    public (IReadOnlyList<WinPeValidationMessage> Errors, IReadOnlyList<WinPeValidationMessage> Warnings) Validate(
+        bool isEnvironmentReady,
+        WinPeUsbCandidateItem? selectedUsb)
+    {
+        var config = BuildConfig();
+        var result = WinPeConfigValidator.Validate(config);
+
+        var errors = result.Errors
+            .Select(e => new WinPeValidationMessage(e.Code, e.Message))
+            .ToList();
+        var warnings = result.Warnings
+            .Select(w => new WinPeValidationMessage(w.Code, w.Message))
+            .ToList();
+
+        if (!isEnvironmentReady)
+        {
+            errors.Add(new("winpe.adk.notReady", Localizer.T("Windows ADK and WinPE add-on must be installed and ready before generating media.")));
+        }
+
+        if (config.Image.Source == WinPeImageSource.LocalMedia && string.IsNullOrWhiteSpace(LocalImageSourcePath))
+        {
+            errors.Add(new("ui.localImage.required", Localizer.T("Select a local Windows image file (.esd, .wim or .swm).")));
+        }
+
+        if (config.AnswerFile.Mode == WinPeAnswerFileMode.ImportedFile && string.IsNullOrWhiteSpace(AnswerFileSourcePath))
+        {
+            errors.Add(new("ui.answerFile.required", Localizer.T("Select an imported autounattend.xml file.")));
+        }
+
+        switch (config.WinPe.OutputTarget)
+        {
+            case WinPeOutputTarget.Iso:
+                if (string.IsNullOrWhiteSpace(IsoOutputPath))
+                    errors.Add(new("ui.iso.required", Localizer.T("Choose a destination .iso file path.")));
+                else if (!IsoOutputPath.Trim().EndsWith(".iso", StringComparison.OrdinalIgnoreCase))
+                    errors.Add(new("ui.iso.extension", Localizer.T("The ISO output path must end with '.iso'.")));
+                break;
+
+            case WinPeOutputTarget.Folder:
+                if (string.IsNullOrWhiteSpace(FolderOutputPath))
+                    errors.Add(new("ui.folder.required", Localizer.T("Choose an output folder for the WinPE media.")));
+                break;
+
+            case WinPeOutputTarget.UsbDualPartition:
+                if (selectedUsb is null || !selectedUsb.IsEligible)
+                    errors.Add(new("ui.usb.required", Localizer.T("Select an eligible USB flash drive from the list.")));
+                break;
+        }
+
+        return (errors, warnings);
+    }
+
+    private void OnOptionalComponentToggled(WinPeOptionalComponentItem item, bool isSelected)
+    {
+        if (isSelected)
+        {
+            // Seleciona automaticamente todas as dependências transitivas exigidas pelo catálogo.
+            var resolved = WinPeOptionalComponentsCatalog.ResolveInstallOrder([item.Id]);
+            if (resolved.IsSuccess && resolved.Value is not null)
+            {
+                var required = new HashSet<string>(resolved.Value.Select(c => c.Id), StringComparer.OrdinalIgnoreCase);
+                foreach (var candidate in OptionalComponents)
+                {
+                    if (required.Contains(candidate.Id))
+                        candidate.SetSelectedSilently(true);
+                }
+            }
+        }
+        else
+        {
+            // Ao desmarcar uma dependência, desmarca também os componentes que dependem dela.
+            var removed = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { item.Id };
+            bool changed;
+            do
+            {
+                changed = false;
+                foreach (var candidate in OptionalComponents)
+                {
+                    if (candidate.IsSelected && candidate.Dependencies.Any(d => removed.Contains(d)))
+                    {
+                        candidate.SetSelectedSilently(false);
+                        removed.Add(candidate.Id);
+                        changed = true;
+                    }
+                }
+            }
+            while (changed);
+        }
+
+        if (!_suppressComponentPresetSwitch && ProfilePreset.Value != WinPeProfilePreset.Custom)
+        {
+            _suppressComponentPresetSwitch = true;
+            try
+            {
+                ProfilePreset = Find(ProfilePresets, WinPeProfilePreset.Custom);
+            }
+            finally
+            {
+                _suppressComponentPresetSwitch = false;
+            }
+        }
+
+        NotifyConfigChanged();
+    }
+
+    private void SetSelectedOptionalComponents(IEnumerable<string> ids)
+    {
+        var selected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var resolved = WinPeOptionalComponentsCatalog.ResolveInstallOrder(ids);
+        if (resolved.IsSuccess && resolved.Value is not null)
+        {
+            foreach (var c in resolved.Value)
+                selected.Add(c.Id);
+        }
+        else
+        {
+            foreach (var id in ids)
+                selected.Add(id);
+        }
+
+        foreach (var item in OptionalComponents)
+            item.SetSelectedSilently(selected.Contains(item.Id));
+    }
+
+    private void NotifyConfigChanged()
+    {
+        if (!_suppressChangedEvent)
+            ConfigChanged?.Invoke();
+    }
+
+    private static WinPeChoice<T> Find<T>(IReadOnlyList<WinPeChoice<T>> list, T value) where T : notnull =>
+        list.FirstOrDefault(c => EqualityComparer<T>.Default.Equals(c.Value, value)) ?? list[0];
+
+    private static int ToInt(decimal? value, int fallback) =>
+        value.HasValue ? (int)Math.Round(value.Value, MidpointRounding.AwayFromZero) : fallback;
+
+    private static string? NullIfWhiteSpace(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static IReadOnlyList<string> SplitLines(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return [];
+
+        return text
+            .Split(["\r\n", "\n", "\r"], StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0)
+            .ToList();
+    }
+
+    private static bool TryParseNullableInt(string? text, out int? value)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            value = null;
+            return true;
+        }
+
+        if (int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+        {
+            value = parsed;
+            return true;
+        }
+
+        value = null;
+        return false;
+    }
+}

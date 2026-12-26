@@ -471,7 +471,10 @@ public partial class App : Application
             var winPeModel = new WinPeViewModel(
                 services.WinPeDetector,
                 services.WinPeInstaller,
-                action => Dispatcher.UIThread.Post(action))
+                action => Dispatcher.UIThread.Post(action),
+                mediaClient: services.WinPeMediaClient,
+                answerFileService: services.WinPeAnswerFileService,
+                usbMediaCreator: services.WinPeUsbMediaCreator)
             {
                 GoBack = () => viewModel.NavigateBackCommand.Execute(null),
             };

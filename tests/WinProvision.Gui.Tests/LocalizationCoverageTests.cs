@@ -61,7 +61,7 @@ public sealed class LocalizationCoverageTests
 
             string text = File.ReadAllText(file);
             string rel = Path.GetRelativePath(RepoRoot, file).Replace('\\', '/');
-            var matches = XamlKey.Matches(text).Select(m => m.Groups[1].Value.Trim())
+            var matches = XamlKey.Matches(text).Select(m => Unquote(m.Groups[1].Value.Trim()))
                 .Concat(CodeKey.Matches(text).Select(m => Regex.Unescape(m.Groups[1].Value)));
             foreach (string key in matches.Where(k => k.Length > 0))
             {
@@ -71,6 +71,10 @@ public sealed class LocalizationCoverageTests
         }
         return used;
     }
+
+    // {t:Translate 'texto, com vírgula'}: o Avalonia remove as aspas antes de traduzir.
+    private static string Unquote(string key) =>
+        key.Length >= 2 && key[0] == '\'' && key[^1] == '\'' ? key[1..^1].Replace("\\'", "'") : key;
 
     [Fact]
     public void EveryKeyUsedInUiExistsInEnglish()

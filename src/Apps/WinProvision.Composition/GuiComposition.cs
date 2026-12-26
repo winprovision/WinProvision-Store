@@ -40,6 +40,7 @@ using WinProvision.Contracts.Updates;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Extensions.WinPe;
 using WinProvision.Extensions.WinPe.Build;
+using WinProvision.Extensions.WinPe.Disk;
 using WinProvision.Providers.Provisioning.Unattend;
 using WinProvision.Platform.Notifications;
 using WinProvision.Platform.Scheduler;
@@ -129,7 +130,8 @@ public sealed record GuiServices(
     IWinPePrerequisiteInstaller WinPeInstaller,
     ILeftoverService? Leftovers = null,
     IWinPeAutonomousMediaClient? WinPeMediaClient = null,
-    IWinPeProvisioningAnswerFileService? WinPeAnswerFileService = null);
+    IWinPeProvisioningAnswerFileService? WinPeAnswerFileService = null,
+    IWinPeUsbMediaCreator? WinPeUsbMediaCreator = null);
 
 /// <summary>
 /// Raiz de composição da GUI. Espelha <c>CliComposition</c>: cada motor é criado sob demanda (<see cref="Lazy{T}"/>), e o
@@ -391,6 +393,12 @@ public static class GuiComposition
         var winPeAnswerFileService = new WinPeProvisioningAnswerFileService(
             Path.Combine(userData, "unattend-plan.dat"),
             new DpapiDataProtector());
+        var winPeUsbMediaCreator = new WinPeUsbMediaCreator(
+            processRunner,
+            environment,
+            new Win32WinPeDiskProbe(),
+            RealWinPeBuildFileSystem.Instance,
+            new RealWinPeUsbHostContext(registryService));
 
         return new GuiServices(
             packages,
@@ -450,7 +458,8 @@ public static class GuiComposition
             WinPeDetector: winPeDetector,
             WinPeInstaller: winPeInstaller,
             WinPeMediaClient: winPeMediaClient,
-            WinPeAnswerFileService: winPeAnswerFileService);
+            WinPeAnswerFileService: winPeAnswerFileService,
+            WinPeUsbMediaCreator: winPeUsbMediaCreator);
     }
 
     /// <summary>"Executar agora": a tarefa roda no processo da CLI, o mesmo que o agendador dispara.</summary>
