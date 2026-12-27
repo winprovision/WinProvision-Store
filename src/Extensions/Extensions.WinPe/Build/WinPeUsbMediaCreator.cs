@@ -37,6 +37,7 @@ public sealed class WinPeUsbMediaCreator : IWinPeUsbMediaCreator
     private readonly IProcessRunner _processRunner;
     private readonly IExecutionEnvironment _executionEnvironment;
     private readonly IWinPeDiskProbe _diskProbe;
+    private readonly TimeSpan _settleDelay;
     private readonly IWinPeBuildFileSystem _fileSystem;
     private readonly IWinPeUsbHostContext _hostContext;
     private readonly string _diskpartPath;
@@ -47,8 +48,10 @@ public sealed class WinPeUsbMediaCreator : IWinPeUsbMediaCreator
         IWinPeDiskProbe diskProbe,
         IWinPeBuildFileSystem? fileSystem = null,
         IWinPeUsbHostContext? hostContext = null,
-        string? diskpartPath = null)
+        string? diskpartPath = null,
+        TimeSpan? settleDelay = null)
     {
+        _settleDelay = settleDelay ?? WinPeDiskSettle.DefaultDelay;
         _processRunner = processRunner ?? throw new ArgumentNullException(nameof(processRunner));
         _executionEnvironment = executionEnvironment ?? throw new ArgumentNullException(nameof(executionEnvironment));
         _diskProbe = diskProbe ?? throw new ArgumentNullException(nameof(diskProbe));
@@ -183,15 +186,11 @@ public sealed class WinPeUsbMediaCreator : IWinPeUsbMediaCreator
 
         // 7. Reler o disco após o diskpart e confirmar que as duas letras pertencem a partições do disco N.
         progress?.Report(new OperationProgress("usb.verify-layout", 40, "Verificando partições e letras atribuídas após o diskpart..."));
-        var postProbe = await _diskProbe.ProbeAsync(CancellationToken.None).ConfigureAwait(false);
-        if (!postProbe.IsSuccess || postProbe.Value is null)
-        {
-            return Fail<WinPeUsbMediaCreationResult>(
-                postProbe.ErrorCode == OperationErrorCode.None ? OperationErrorCode.Unknown : postProbe.ErrorCode,
-                $"diskpart.exe retornou 0, mas falhou ao reler o disco {request.DiskNumber}: {postProbe.Message}");
-        }
-
-        var postCheck = VerifyPostDiskpartLayout(postProbe.Value, request, fat32Root, ntfsRoot);
+        var postCheck = await WinPeDiskSettle.WaitAsync(
+            _diskProbe,
+            snapshot => VerifyPostDiskpartLayout(snapshot, request, fat32Root, ntfsRoot),
+            _settleDelay,
+            TimeProvider.System).ConfigureAwait(false);
         if (!postCheck.IsSuccess)
             return Fail<WinPeUsbMediaCreationResult>(postCheck.ErrorCode, postCheck.Message!);
 

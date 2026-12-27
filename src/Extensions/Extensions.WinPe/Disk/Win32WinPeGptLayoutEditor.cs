@@ -30,6 +30,9 @@ public sealed partial class Win32WinPeGptLayoutEditor : IWinPeGptLayoutEditor
     private const int ErrorInsufficientBuffer = 122;
     private const int ErrorMoreData = 234;
 
+    private const int LockAttempts = 10;
+    private static readonly TimeSpan LockRetryDelay = TimeSpan.FromMilliseconds(500);
+
     private readonly IWinPeDiskProbe _diskProbe;
 
     public Win32WinPeGptLayoutEditor(IWinPeDiskProbe? diskProbe = null)
@@ -86,7 +89,17 @@ public sealed partial class Win32WinPeGptLayoutEditor : IWinPeGptLayoutEditor
 
                 lockedVolumeHandles.Add(volHandle);
 
-                if (!TryDeviceIoControl(volHandle, FsctlLockVolume, ReadOnlySpan<byte>.Empty, Span<byte>.Empty, out _, out var lockErr))
+                // O bloqueio falha enquanto houver arquivo aberto no volume; no WinPE isso costuma ser passageiro.
+                var locked = false;
+                var lockErr = 0;
+                for (var attempt = 1; !locked && attempt <= LockAttempts; attempt++)
+                {
+                    if (attempt > 1)
+                        await Task.Delay(LockRetryDelay).ConfigureAwait(false);
+                    locked = TryDeviceIoControl(volHandle, FsctlLockVolume, ReadOnlySpan<byte>.Empty, Span<byte>.Empty, out _, out lockErr);
+                }
+
+                if (!locked)
                 {
                     return OperationResult.Fail(
                         OperationErrorCode.Unknown,
@@ -164,15 +177,11 @@ public sealed partial class Win32WinPeGptLayoutEditor : IWinPeGptLayoutEditor
         }
 
         // 5. Reler o snapshot após a escrita e confirmar que SOMENTE WP_STAGE restou.
-        var postProbe = await _diskProbe.ProbeAsync(CancellationToken.None).ConfigureAwait(false);
-        if (!postProbe.IsSuccess || postProbe.Value is null)
-        {
-            return OperationResult.Fail(
-                postProbe.ErrorCode,
-                $"Layout GPT escrito, mas falhou ao reler snapshot para confirmação: {postProbe.Message}");
-        }
-
-        return VerifyOnlyPreservedPartitionRemains(postProbe.Value, request.DiskNumber, request.PreservePartitionId, preserveLetter);
+        return await WinPeDiskSettle.WaitAsync(
+            _diskProbe,
+            snapshot => VerifyOnlyPreservedPartitionRemains(snapshot, request.DiskNumber, request.PreservePartitionId, preserveLetter),
+            WinPeDiskSettle.DefaultDelay,
+            TimeProvider.System).ConfigureAwait(false);
     }
 
     internal static OperationResult ValidateExactPartitionSet(

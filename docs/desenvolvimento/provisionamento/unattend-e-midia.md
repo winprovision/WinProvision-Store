@@ -74,6 +74,8 @@ No modo interativo, a primeira tela abre enquanto os drivers da mídia carregam;
 
 O andamento segue a ordem do plano. Enquanto as partições são alteradas, a instalação não pode ser cancelada. Numa falha, a tela mostra o motivo e o que aconteceu com o disco, guarda a mensagem completa em "Detalhes técnicos" e copia os registros para o volume escolhido, em `WinProvision\Logs`.
 
+Depois de cada alteração no disco, o motor relê os discos até confirmar as partições e as letras esperadas, inclusive a partição EFI, por até 10 tentativas com intervalo de 1 segundo, porque o Windows monta os volumes de forma assíncrona. O bloqueio dos volumes antigos antes da exclusão seletiva também é repetido, 10 vezes a cada 500 ms. A criação do pendrive usa a mesma espera.
+
 A interface gráfica (`winpe-ui`) lê o arquivo opcional `WinProvision\pe-ui-profile.json` da mídia. Ele muda só o que aparece: nomes das etapas, edições oferecidas (entre as que o catálogo ou a imagem têm) e campos da revisão. O que faltar usa o padrão; um arquivo inválido ou com campo desconhecido é ignorado com aviso. `OsDisk` e `WipedDisks` precisam aparecer sempre.
 
 ```json

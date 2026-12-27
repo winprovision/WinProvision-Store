@@ -2,6 +2,7 @@ using System.Text;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Core.Process;
+using WinProvision.Extensions.WinPe.Agent;
 
 namespace WinProvision.Extensions.WinPe.Disk;
 
@@ -26,6 +27,7 @@ public sealed class WinPePartitionExecutor
     private readonly Action<WinPePartitionLogEntry>? _onLog;
     private readonly string _diskpartPath;
     private readonly string _scriptTempDirectory;
+    private readonly TimeSpan _settleDelay;
 
     public WinPePartitionExecutor(
         IProcessRunner processRunner,
@@ -38,7 +40,8 @@ public sealed class WinPePartitionExecutor
         TimeProvider? timeProvider = null,
         Action<WinPePartitionLogEntry>? onLog = null,
         string? diskpartPath = null,
-        string? scriptTempDirectory = null)
+        string? scriptTempDirectory = null,
+        TimeSpan? settleDelay = null)
     {
         _processRunner = processRunner ?? throw new ArgumentNullException(nameof(processRunner));
         _diskProbe = diskProbe ?? throw new ArgumentNullException(nameof(diskProbe));
@@ -55,6 +58,7 @@ public sealed class WinPePartitionExecutor
         _scriptTempDirectory = string.IsNullOrWhiteSpace(scriptTempDirectory)
             ? Path.GetTempPath()
             : scriptTempDirectory;
+        _settleDelay = settleDelay ?? WinPeDiskSettle.DefaultDelay;
     }
 
     public async Task<OperationResult<WinPePartitionExecutionResult>> ExecuteAsync(
@@ -652,19 +656,15 @@ public sealed class WinPePartitionExecutor
             return deleteResult;
 
         // 3. Reler o snapshot e confirmar que SOMENTE WP_STAGE restou no disco.
-        var afterDeleteProbe = await _diskProbe.ProbeAsync(CancellationToken.None).ConfigureAwait(false);
-        if (!afterDeleteProbe.IsSuccess || afterDeleteProbe.Value is null)
-        {
-            return OperationResult.Fail(
-                afterDeleteProbe.ErrorCode,
-                $"Exclusão seletiva terminou, mas falhou ao reler o layout: {afterDeleteProbe.Message}");
-        }
-
-        var onlyStageCheck = Win32WinPeGptLayoutEditor.VerifyOnlyPreservedPartitionRemains(
-            afterDeleteProbe.Value,
-            step.DiskNumber.Value,
-            preserveId.Value,
-            char.ToUpperInvariant(step.StageVolumeLetter.Value));
+        var onlyStageCheck = await WinPeDiskSettle.WaitAsync(
+            _diskProbe,
+            snapshot => Win32WinPeGptLayoutEditor.VerifyOnlyPreservedPartitionRemains(
+                snapshot,
+                step.DiskNumber.Value,
+                preserveId.Value,
+                char.ToUpperInvariant(step.StageVolumeLetter.Value)),
+            _settleDelay,
+            _timeProvider).ConfigureAwait(false);
         if (!onlyStageCheck.IsSuccess)
             return onlyStageCheck;
 
@@ -679,6 +679,7 @@ public sealed class WinPePartitionExecutor
 
         var requiredVolumes = new[]
         {
+            $"{step.SystemVolumeLetter.Value}:\\",
             $"{step.WindowsVolumeLetter.Value}:\\",
             $"{step.StageVolumeLetter.Value}:\\",
         };
@@ -727,7 +728,11 @@ public sealed class WinPePartitionExecutor
 
         diskStates[step.DiskNumber.Value] = targetState;
 
-        var requiredVolumes = new List<string> { $"{step.WindowsVolumeLetter.Value}:\\" };
+        var requiredVolumes = new List<string>
+        {
+            $"{step.SystemVolumeLetter.Value}:\\",
+            $"{step.WindowsVolumeLetter.Value}:\\",
+        };
         if (step.RecoveryPartitionMb.HasValue && step.RecoveryVolumeLetter.HasValue)
             requiredVolumes.Add($"{step.RecoveryVolumeLetter.Value}:\\");
 
@@ -884,9 +889,7 @@ public sealed class WinPePartitionExecutor
     }
 
     /// <summary>
-    /// Grava o script em arquivo temporário via <see cref="IWinPePartitionFileSystem"/>, executa
-    /// <c>diskpart.exe /s &lt;arquivo&gt;</c> sem repassar <see cref="CancellationToken"/> (para não corromper a tabela no meio),
-    /// apaga o arquivo temporário e relê o snapshot para confirmar o estado resultante.
+    /// Executa o script e relê os discos até confirmar o estado resultante.
     /// </summary>
     private async Task<OperationResult<WinPeDiskProbeSnapshot>> RunDiskpartAndVerifySnapshotAsync(
         string script,
@@ -894,14 +897,43 @@ public sealed class WinPePartitionExecutor
         int? expectedMinPartitions,
         IReadOnlyList<string> requiredVolumesOnDisk)
     {
+        var run = await RunDiskpartAsync(script).ConfigureAwait(false);
+        if (run.TimedOut)
+        {
+            return OperationResults.Fail<WinPeDiskProbeSnapshot>(
+                OperationErrorCode.Timeout,
+                $"diskpart.exe excedeu o tempo limite no disco {diskNumber}.");
+        }
+
+        if (run.ExitCode != 0)
+        {
+            return OperationResults.Fail<WinPeDiskProbeSnapshot>(
+                OperationErrorCode.ProcessNonZeroExit,
+                $"diskpart.exe falhou no disco {diskNumber} (código {run.ExitCode}): {WinPeToolOutput.Summarize(run)}",
+                run.ExitCode);
+        }
+
+        return await WinPeDiskSettle.WaitAsync(
+            _diskProbe,
+            snapshot => VerifyDiskpartResult(snapshot, diskNumber, expectedMinPartitions, requiredVolumesOnDisk),
+            _settleDelay,
+            _timeProvider).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Grava o script em arquivo temporário via <see cref="IWinPePartitionFileSystem"/>, executa
+    /// <c>diskpart.exe /s &lt;arquivo&gt;</c> sem repassar <see cref="CancellationToken"/> (para não corromper a tabela no meio)
+    /// e apaga o arquivo temporário.
+    /// </summary>
+    private async Task<ProcessRunResult> RunDiskpartAsync(string script)
+    {
         var scriptPath = Path.Combine(_scriptTempDirectory, $"winpe-diskpart-{Guid.NewGuid():N}.txt");
         _fileSystem.CreateDirectory(_scriptTempDirectory);
         _fileSystem.WriteAllText(scriptPath, script);
 
-        ProcessRunResult run;
         try
         {
-            run = await _processRunner.RunAsync(
+            return await _processRunner.RunAsync(
                 new ProcessRunOptions(
                     FileName: _diskpartPath,
                     Arguments: ["/s", scriptPath],
@@ -919,55 +951,39 @@ public sealed class WinPePartitionExecutor
             {
             }
         }
+    }
 
-        if (run.TimedOut)
-        {
-            return OperationResults.Fail<WinPeDiskProbeSnapshot>(
-                OperationErrorCode.Timeout,
-                $"diskpart.exe excedeu o tempo limite no disco {diskNumber}.");
-        }
-
-        if (run.ExitCode != 0)
-        {
-            return OperationResults.Fail<WinPeDiskProbeSnapshot>(
-                OperationErrorCode.ProcessNonZeroExit,
-                $"diskpart.exe falhou no disco {diskNumber} (código {run.ExitCode}).",
-                run.ExitCode);
-        }
-
-        var postProbe = await _diskProbe.ProbeAsync(CancellationToken.None).ConfigureAwait(false);
-        if (!postProbe.IsSuccess || postProbe.Value is null)
-        {
-            return OperationResults.Fail<WinPeDiskProbeSnapshot>(
-                postProbe.ErrorCode,
-                $"diskpart.exe retornou 0, mas falhou ao reler o snapshot do disco {diskNumber}: {postProbe.Message}");
-        }
-
-        var disk = postProbe.Value.Disks.FirstOrDefault(d => d.DiskNumber == diskNumber);
+    private static OperationResult VerifyDiskpartResult(
+        WinPeDiskProbeSnapshot snapshot,
+        int diskNumber,
+        int? expectedMinPartitions,
+        IReadOnlyList<string> requiredVolumesOnDisk)
+    {
+        var disk = snapshot.Disks.FirstOrDefault(d => d.DiskNumber == diskNumber);
         if (disk is null)
         {
-            return OperationResults.Fail<WinPeDiskProbeSnapshot>(
+            return OperationResult.Fail(
                 OperationErrorCode.Unknown,
                 $"diskpart.exe retornou 0, mas o disco {diskNumber} não apareceu no snapshot pós-execução.");
         }
 
         if (disk.HasProbeError)
         {
-            return OperationResults.Fail<WinPeDiskProbeSnapshot>(
+            return OperationResult.Fail(
                 OperationErrorCode.Unknown,
                 $"diskpart.exe retornou 0, mas a releitura do disco {diskNumber} reportou erro: {disk.ProbeError}");
         }
 
         if (disk.PartitionStyle != WinPeDiskPartitionStyle.Gpt)
         {
-            return OperationResults.Fail<WinPeDiskProbeSnapshot>(
+            return OperationResult.Fail(
                 OperationErrorCode.Unknown,
                 $"diskpart.exe retornou 0, mas o disco {diskNumber} ficou em '{disk.PartitionStyle}' em vez de GPT.");
         }
 
         if (expectedMinPartitions.HasValue && disk.PartitionCount < expectedMinPartitions.Value)
         {
-            return OperationResults.Fail<WinPeDiskProbeSnapshot>(
+            return OperationResult.Fail(
                 OperationErrorCode.Unknown,
                 $"diskpart.exe retornou 0, mas o disco {diskNumber} possui {disk.PartitionCount} partição(ões) (esperado >= {expectedMinPartitions.Value}).");
         }
@@ -975,25 +991,23 @@ public sealed class WinPePartitionExecutor
         foreach (var requiredRoot in requiredVolumesOnDisk)
         {
             var normalized = WinPeDiskSelector.NormalizeVolumeRoot(requiredRoot);
-            if (normalized is null)
-                continue;
-
-            var presentOnDisk = disk.VolumeRoots.Any(r =>
-                    string.Equals(WinPeDiskSelector.NormalizeVolumeRoot(r), normalized, StringComparison.OrdinalIgnoreCase))
-                || postProbe.Value.Volumes.Any(v =>
-                    string.Equals(WinPeDiskSelector.NormalizeVolumeRoot(v.RootPath), normalized, StringComparison.OrdinalIgnoreCase)
-                    && v.DiskNumbers.Contains(diskNumber));
-
-            if (!presentOnDisk)
+            if (normalized is not null && !IsVolumeOnDisk(snapshot, disk, normalized))
             {
-                return OperationResults.Fail<WinPeDiskProbeSnapshot>(
+                return OperationResult.Fail(
                     OperationErrorCode.Unknown,
                     $"diskpart.exe retornou 0, mas o volume esperado '{normalized}' não foi confirmado no disco {diskNumber}.");
             }
         }
 
-        return OperationResults.Ok(postProbe.Value);
+        return OperationResult.Ok();
     }
+
+    private static bool IsVolumeOnDisk(WinPeDiskProbeSnapshot snapshot, WinPeDiskInfo disk, string normalizedRoot) =>
+        disk.VolumeRoots.Any(r =>
+            string.Equals(WinPeDiskSelector.NormalizeVolumeRoot(r), normalizedRoot, StringComparison.OrdinalIgnoreCase))
+        || snapshot.Volumes.Any(v =>
+            string.Equals(WinPeDiskSelector.NormalizeVolumeRoot(v.RootPath), normalizedRoot, StringComparison.OrdinalIgnoreCase)
+            && v.DiskNumbers.Contains(disk.DiskNumber));
 
     private static string BuildStateSummary(
         WinPePartitionPlan plan,

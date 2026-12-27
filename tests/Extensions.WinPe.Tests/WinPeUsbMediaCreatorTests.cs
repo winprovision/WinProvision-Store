@@ -520,6 +520,36 @@ public sealed class WinPeUsbMediaCreatorTests
     }
 
     [Fact]
+    public async Task CreateAsync_WhenVolumesMountLate_WaitsBeforeCopying()
+    {
+        var fs = await CreateStagedMediaAsync();
+        var usb = MakeUsbDisk(1, sizeBytes: 32 * GiB);
+        var formatted = false;
+        var readsAfterFormat = 0;
+
+        WinPeDiskProbeSnapshot Probe()
+        {
+            if (!formatted)
+                return CreateBaseSnapshot(extraDisks: [usb]);
+
+            string[] roots = ++readsAfterFormat < 4 ? ["Z:\\"] : ["Z:\\", "Y:\\"];
+            return CreateBaseSnapshot(
+                extraDisks: [usb with { PartitionCount = 2, VolumeRoots = roots }],
+                extraVolumes: [.. roots.Select(r => new WinPeVolumeInfo(r, [1]))]);
+        }
+
+        var runner = new FakeProcessRunner((_, _) =>
+        {
+            formatted = true;
+            return new ProcessRunResult(0, string.Empty, string.Empty, false);
+        });
+
+        var result = await CreateCreator(Probe, fs: fs, runner: runner).CreateAsync(MakeRequest(usb));
+
+        Assert.True(result.IsSuccess, result.Message);
+    }
+
+    [Fact]
     public async Task CreateAsync_WhenPostDiskpartLettersDoNotBelongToTargetDisk_CopiesNothing()
     {
         var fs = await CreateStagedMediaAsync();
@@ -691,7 +721,8 @@ public sealed class WinPeUsbMediaCreatorTests
             new FakeDiskProbe(snapshotFactory),
             fs ?? new FakeBuildFileSystem(),
             host ?? new FakeHostContext(),
-            diskpartPath: @"C:\Windows\System32\diskpart.exe");
+            diskpartPath: @"C:\Windows\System32\diskpart.exe",
+            settleDelay: TimeSpan.Zero);
 
     private static WinPeUsbMediaCreationRequest MakeRequest(
         WinPeDiskInfo usb,
