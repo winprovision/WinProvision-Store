@@ -154,6 +154,40 @@ public sealed class WinPeReparsePointSecurityTests
         Assert.False(fs.FileExists(planted));
     }
 
+    [Fact]
+    public void ProtectedWorkRoot_AllowsOnlyOneGenerationAtATime()
+    {
+        var programData = Directory.CreateTempSubdirectory("winpe-lock-").FullName;
+        try
+        {
+            var first = new WindowsWinPeProtectedWorkRoot(programData, protection: new RealFolderProtection());
+            var second = new WindowsWinPeProtectedWorkRoot(programData, protection: new RealFolderProtection());
+
+            var held = first.AcquireExclusiveUse();
+            Assert.True(held.IsSuccess, held.Message);
+            var refused = second.AcquireExclusiveUse();
+            Assert.False(refused.IsSuccess);
+            Assert.Contains("em andamento", refused.Message, StringComparison.Ordinal);
+
+            held.Value!.Dispose();
+            var again = second.AcquireExclusiveUse();
+            Assert.True(again.IsSuccess, again.Message);
+            again.Value!.Dispose();
+        }
+        finally
+        {
+            Directory.Delete(programData, recursive: true);
+        }
+    }
+
+    /// <summary>Pasta real sem ACL: o teste roda sem elevação.</summary>
+    private sealed class RealFolderProtection : IWinPeDirectoryProtection
+    {
+        public bool IsOwnedByAdministrators(string path) => Directory.Exists(path);
+
+        public void CreateProtected(string path) => Directory.CreateDirectory(path);
+    }
+
     private sealed class FakeProtection(FakeBuildFileSystem fs) : IWinPeDirectoryProtection
     {
         private readonly HashSet<string> _owned = new(StringComparer.OrdinalIgnoreCase);
