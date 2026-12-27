@@ -91,6 +91,18 @@ public sealed class DismWinPeImageApplierTests
         Assert.Equal(OperationErrorCode.PackageNotFound, notFound.ErrorCode);
     }
 
+    [Fact]
+    public void ToolOutputSummaryDropsProgressBarsAndBanner()
+    {
+        var output = "Deployment Image Servicing and Management tool\r\nVersion: 10.0.26100.1\r\n\r\nApplying image\r\n"
+            + "[==   4.0%   ]\r\n[===  6.0%   ]\r\n\r\nError: 433\r\n\r\nA device which does not exist was specified.\r\n\r\n"
+            + "The DISM log file can be found at X:\\windows\\Logs\\DISM\\dism.log\r\n";
+
+        var summary = WinPeToolOutput.Summarize(new ProcessRunResult(433, output, string.Empty, false));
+
+        Assert.Equal("Error: 433 A device which does not exist was specified.", summary);
+    }
+
     private sealed class FakeProcessRunner(Func<ProcessRunOptions, ProcessRunResult> handler) : IProcessRunner
     {
         public Task<ProcessRunResult> RunAsync(ProcessRunOptions options, CancellationToken cancellationToken = default)

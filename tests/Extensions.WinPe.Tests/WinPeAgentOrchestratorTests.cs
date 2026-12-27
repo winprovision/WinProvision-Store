@@ -141,6 +141,7 @@ public sealed class WinPeAgentOrchestratorTests
             [
                 "repeat-install-guard",
                 "load-config",
+                "prepare-session",
                 "network-and-clock",
                 "identify-image",
                 "probe-and-select-disks",
@@ -221,6 +222,33 @@ public sealed class WinPeAgentOrchestratorTests
 
         Assert.Equal(3, result.ExitCode);
         Assert.False(harness.ProbeCalled);
+    }
+
+    [Fact]
+    public async Task InteractiveModeIgnoresRequireEmptyDisk()
+    {
+        var config = MakeValidConfig() with { Mode = WinPeExecutionMode.Interactive };
+        config = config with { Disk = config.Disk with { RequireEmptyDisk = true } };
+        var session = new FakeInteractiveSession();
+        var harness = new TestHarness(config, isWinPe: true, session);
+
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.True(session.Confirmed);
+    }
+
+    [Fact]
+    public async Task AutonomousModeStillRefusesPartitionedDiskWithRequireEmptyDisk()
+    {
+        var config = MakeValidConfig();
+        config = config with { Disk = config.Disk with { RequireEmptyDisk = true } };
+        var harness = new TestHarness(config, isWinPe: true);
+
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
+
+        Assert.Equal(8, result.ExitCode);
+        Assert.False(harness.ApplyImageCalled);
     }
 
     private sealed class FakeInteractiveSession : IWinPeInteractiveSession
@@ -333,7 +361,7 @@ public sealed class WinPeAgentOrchestratorTests
                 powerActionService: new FakePowerActionService(() => PowerActionCalled = true),
                 processRunner: runner,
                 partitionFileSystem: PartitionFs,
-                networkVerifier: (_, _) =>
+                networkVerifier: (_, _, _) =>
                 {
                     NetworkCalled = true;
                     if (NetworkErrorMessage is not null)

@@ -152,7 +152,7 @@ public sealed class WinPeAgentLogger
     }
 
     /// <summary>Copia os logs para <c>&lt;mediaRoot&gt;\WinProvision\Logs\</c> quando a mídia é gravável.</summary>
-    public async Task CopyLogsToMediaAsync(string? mediaRoot, CancellationToken cancellationToken = default)
+    public async Task CopyLogsToMediaAsync(string? mediaRoot, string? dismLogPath, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(mediaRoot))
             return;
@@ -167,6 +167,8 @@ public sealed class WinPeAgentLogger
                 await _fileSystem.CopyFileAsync(TextLogPath, Path.Combine(logsDir, TextLogFileName), cancellationToken).ConfigureAwait(false);
             if (_fileSystem.FileExists(JsonlLogPath))
                 await _fileSystem.CopyFileAsync(JsonlLogPath, Path.Combine(logsDir, JsonlLogFileName), cancellationToken).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(dismLogPath) && _fileSystem.FileExists(dismLogPath))
+                await _fileSystem.CopyFileAsync(dismLogPath, Path.Combine(logsDir, "winprovision-dism.log"), cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

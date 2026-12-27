@@ -420,10 +420,9 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
         // Convenção oficial do robocopy: códigos 0..7 indicam sucesso; >= 8 indicam erro.
         if (run.ExitCode >= 8 || run.ExitCode < 0)
         {
-            var detail = string.IsNullOrWhiteSpace(run.StandardError) ? run.StandardOutput : run.StandardError;
             return OperationResult.Fail(
                 OperationErrorCode.ProcessNonZeroExit,
-                $"robocopy.exe retornou código {run.ExitCode} para '{source}': {detail.Trim()}",
+                $"robocopy.exe retornou código {run.ExitCode} para '{source}': {WinPeToolOutput.Summarize(run)}",
                 run.ExitCode);
         }
 
@@ -449,10 +448,9 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
 
         if (run.ExitCode != 0)
         {
-            var detail = string.IsNullOrWhiteSpace(run.StandardError) ? run.StandardOutput : run.StandardError;
             return OperationResult.Fail(
                 OperationErrorCode.ProcessNonZeroExit,
-                $"'{toolFileName}' retornou código {run.ExitCode}: {detail.Trim()}",
+                $"'{toolFileName}' retornou código {run.ExitCode}: {WinPeToolOutput.Summarize(run)}",
                 run.ExitCode);
         }
 

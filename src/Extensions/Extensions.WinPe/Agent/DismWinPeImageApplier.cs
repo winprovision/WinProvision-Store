@@ -104,7 +104,7 @@ public sealed partial class DismWinPeImageApplier : IWinPeImageApplier
 
         if (run.ExitCode != 0)
         {
-            var detail = ExtractError(run);
+            var detail = WinPeToolOutput.Summarize(run);
             return OperationResult.Fail(
                 OperationErrorCode.ProcessNonZeroExit,
                 $"DISM /Apply-Image falhou com código {run.ExitCode}: {detail}",
@@ -148,7 +148,7 @@ public sealed partial class DismWinPeImageApplier : IWinPeImageApplier
             {
                 return OperationResults.Fail<int>(
                     OperationErrorCode.PackageNotFound,
-                    $"Índice {explicitIndex} não encontrado na imagem '{request.ImagePath}': {ExtractError(check)}",
+                    $"Índice {explicitIndex} não encontrado na imagem '{request.ImagePath}': {WinPeToolOutput.Summarize(check)}",
                     check.ExitCode);
             }
 
@@ -178,7 +178,7 @@ public sealed partial class DismWinPeImageApplier : IWinPeImageApplier
         {
             return OperationResults.Fail<int>(
                 OperationErrorCode.ProcessNonZeroExit,
-                $"DISM /Get-WimInfo falhou ao ler '{request.ImagePath}' (código {listRun.ExitCode}): {ExtractError(listRun)}",
+                $"DISM /Get-WimInfo falhou ao ler '{request.ImagePath}' (código {listRun.ExitCode}): {WinPeToolOutput.Summarize(listRun)}",
                 listRun.ExitCode);
         }
 
@@ -336,12 +336,6 @@ public sealed partial class DismWinPeImageApplier : IWinPeImageApplier
         !string.IsNullOrWhiteSpace(value)
         && !value.Any(char.IsControl)
         && !value.Contains('"');
-
-    private static string ExtractError(ProcessRunResult run)
-    {
-        var raw = string.IsNullOrWhiteSpace(run.StandardError) ? run.StandardOutput : run.StandardError;
-        return string.IsNullOrWhiteSpace(raw) ? "sem detalhes na saída do DISM." : raw.Trim();
-    }
 
     [GeneratedRegex(@"^Index\s*:\s*(\d+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex IndexLinePattern();

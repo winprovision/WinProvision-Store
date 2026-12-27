@@ -182,6 +182,18 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
 
     private void Enter(WinPeUiStage? stage, string agentStage)
     {
+        if (agentStage switch
+            {
+                "prepare-session" => "Preparando o ambiente e carregando drivers...",
+                "network-and-clock" => "Verificando a rede e o relógio...",
+                "identify-image" => "Consultando o catálogo do Windows...",
+                "probe-and-select-disks" => "Procurando os discos...",
+                _ => null,
+            } is { } waiting)
+        {
+            UpdateWait(waiting);
+        }
+
         if (agentStage == "identify-image" && _stages[WinPeUiStage.Network].State == StageState.Running)
             Set(_stages[WinPeUiStage.Network], StageState.Done);
 
@@ -203,6 +215,12 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
 
     private void OnProgress(OperationProgress progress)
     {
+        if (progress.Stage.StartsWith("network.", StringComparison.Ordinal) && progress.Message is { } message)
+        {
+            UpdateWait(message);
+            return;
+        }
+
         if (progress.Stage == "partition.done")
         {
             Set(_stages[WinPeUiStage.Apply], StageState.Done);
@@ -582,6 +600,13 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
         Shell.Page = new WaitPageViewModel { Message = message };
         Shell.PrimaryText = null;
         Shell.SecondaryText = null;
+    }
+
+    /// <summary>Troca o texto só se a tela de espera ainda estiver aberta; nunca substitui uma pergunta.</summary>
+    private void UpdateWait(string message)
+    {
+        if (Shell.Page is WaitPageViewModel)
+            ShowWait(message);
     }
 
     private static OptionItem Option(IEnumerable<OptionItem> siblings, string label, string value)

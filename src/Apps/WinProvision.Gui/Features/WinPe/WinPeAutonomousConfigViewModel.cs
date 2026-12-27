@@ -255,7 +255,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         || (IsDownloadImage && DownloadStrategy.Value == WinPeDownloadStrategy.WipeThenDownload);
 
     // ---- 3. Rede ----
-    [ObservableProperty] private bool _testNetworkBeforeFormat = true;
+    [ObservableProperty] private bool _testNetworkBeforeFormat;
     [ObservableProperty] private decimal? _networkWaitTimeoutSeconds = 120;
     [ObservableProperty] private string _networkTestEndpointsText = "https://download.microsoft.com\nhttps://go.microsoft.com";
     [ObservableProperty] private bool _proxyEnabled;
@@ -440,7 +440,10 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             },
             Network = new WinPeNetworkConfig
             {
-                TestBeforeFormat = TestNetworkBeforeFormat,
+                // Download e backup em rede exigem o teste; com imagem local ele é opcional e desligado por padrão.
+                TestBeforeFormat = TestNetworkBeforeFormat
+                    || IsDownloadImage
+                    || (FfuEnabled && IsFfuNetworkShare),
                 WaitTimeoutSeconds = ToInt(NetworkWaitTimeoutSeconds, 120),
                 TestEndpoints = SplitLines(NetworkTestEndpointsText),
                 Proxy = new WinPeProxyConfig

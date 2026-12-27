@@ -151,7 +151,7 @@
   "Minimum Windows disk size (GB)": "Minimum Windows disk size (GB)",
   "Recovery partition": "Recovery partition",
   "Recovery partition size (MB)": "Recovery partition size (MB)",
-  "Require empty disk": "Require empty disk",
+  "Only install on a disk without partitions (autonomous mode)": "Only install on a disk without partitions (autonomous mode)",
   "Allow unknown media type (SSD/HDD)": "Allow unknown media type (SSD/HDD)",
   "Disable 8.3 short file names": "Disable 8.3 short file names",
   "Paging file mode": "Paging file mode",

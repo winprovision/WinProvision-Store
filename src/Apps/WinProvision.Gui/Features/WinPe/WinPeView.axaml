@@ -387,7 +387,7 @@
             </UniformGrid>
 
             <WrapPanel Orientation="Horizontal">
-              <CheckBox Content="{t:Translate Require empty disk}" IsChecked="{Binding Config.RequireEmptyDisk}" Margin="0,0,16,6"/>
+              <CheckBox Content="{t:Translate Only install on a disk without partitions (autonomous mode)}" IsChecked="{Binding Config.RequireEmptyDisk}" Margin="0,0,16,6"/>
               <CheckBox Content="{t:Translate Allow unknown media type (SSD/HDD)}" IsChecked="{Binding Config.AllowUnknownMediaType}" Margin="0,0,16,6"/>
               <CheckBox Content="CompactOS" IsChecked="{Binding Config.CompactOs}" Margin="0,0,16,6"/>
               <CheckBox Content="{t:Translate Disable 8.3 short file names}" IsChecked="{Binding Config.Disable8Dot3Names}" Margin="0,0,16,6"/>

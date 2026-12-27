@@ -63,14 +63,14 @@ public sealed class WinPeAgentHost : IDisposable
             powerActionService: powerActionService,
             processRunner: processRunner,
             partitionFileSystem: fileSystem,
-            networkVerifier: (cfg, dryRun) =>
+            networkVerifier: (cfg, dryRun, progress) =>
             {
                 IWinPeSystemClock clock = dryRun
                     ? new ReadOnlyWinPeSystemClock()
                     : new WindowsWinPeSystemClock();
                 var sntp = new SntpClockSync(clock, new UdpSntpClient(), httpClient, proxy: cfg.Network.Proxy);
                 var initializer = new WinPeNetworkInitializer(processRunner, httpClient, clockSync: sntp);
-                return initializer.InitializeAndVerifyAsync(cfg.Network, cancellationToken: cancellationToken);
+                return initializer.InitializeAndVerifyAsync(cfg.Network, progress, cancellationToken);
             },
             downloadImageIdentifier: async (cfg, ct) =>
             {

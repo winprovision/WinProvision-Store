@@ -151,7 +151,7 @@
   "Minimum Windows disk size (GB)": "Tamanho mínimo do disco do Windows (GB)",
   "Recovery partition": "Partição de recuperação",
   "Recovery partition size (MB)": "Tamanho da partição de recuperação (MB)",
-  "Require empty disk": "Exigir disco vazio",
+  "Only install on a disk without partitions (autonomous mode)": "Só instalar em disco sem partições (modo autônomo)",
   "Allow unknown media type (SSD/HDD)": "Permitir tipo de mídia desconhecido (SSD/HDD)",
   "Disable 8.3 short file names": "Desativar nomes curtos 8.3",
   "Paging file mode": "Arquivo de paginação",

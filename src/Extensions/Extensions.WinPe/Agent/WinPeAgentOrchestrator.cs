@@ -32,7 +32,7 @@ public sealed class WinPeAgentOrchestrator
     private readonly IWinPePartitionFileSystem _partitionFileSystem;
     private readonly IWinPeConsole _console;
     private readonly TimeProvider _timeProvider;
-    private readonly Func<WinPeAutonomousConfig, bool, Task<OperationResult<WinPeNetworkCheckResult>>> _networkVerifier;
+    private readonly Func<WinPeAutonomousConfig, bool, IProgress<OperationProgress>, Task<OperationResult<WinPeNetworkCheckResult>>> _networkVerifier;
     private readonly Func<WinPeAutonomousConfig, CancellationToken, Task<OperationResult<WindowsImage>>> _downloadImageIdentifier;
     private readonly Func<WinPeAutonomousConfig, IWindowsImageDownloader?> _downloaderFactory;
     private readonly WinPeLocalImageLocator _localImageLocator;
@@ -54,7 +54,7 @@ public sealed class WinPeAgentOrchestrator
         IWinPePowerActionService powerActionService,
         IProcessRunner processRunner,
         IWinPePartitionFileSystem partitionFileSystem,
-        Func<WinPeAutonomousConfig, bool, Task<OperationResult<WinPeNetworkCheckResult>>> networkVerifier,
+        Func<WinPeAutonomousConfig, bool, IProgress<OperationProgress>, Task<OperationResult<WinPeNetworkCheckResult>>> networkVerifier,
         Func<WinPeAutonomousConfig, CancellationToken, Task<OperationResult<WindowsImage>>> downloadImageIdentifier,
         Func<WinPeAutonomousConfig, IWindowsImageDownloader?> downloaderFactory,
         WinPeLocalImageLocator? localImageLocator = null,
@@ -126,7 +126,7 @@ public sealed class WinPeAgentOrchestrator
 
             if (!options.DryRun && loadedConfig?.Config.Behavior.LogToMedia == true)
             {
-                await logger.CopyLogsToMediaAsync(loadedConfig.MediaRoot, CancellationToken.None).ConfigureAwait(false);
+                await logger.CopyLogsToMediaAsync(loadedConfig.MediaRoot, _environment.DismLogPath, CancellationToken.None).ConfigureAwait(false);
             }
 
             return new WinPeAgentRunResult(
@@ -215,8 +215,13 @@ public sealed class WinPeAgentOrchestrator
                     exitCode: 3).ConfigureAwait(false);
             }
 
+            // No interativo há uma pessoa decidindo e confirmando: a trava de disco vazio vale só para o autônomo.
+            if (interactive)
+                config = config with { Disk = config.Disk with { RequireEmptyDisk = false } };
+
             if (!options.DryRun)
             {
+                MarkStage("prepare-session");
                 await PrepareWinPeSessionAsync(config, loadedConfig.MediaRoot, logger, warnings, cancellationToken).ConfigureAwait(false);
             }
 
@@ -230,7 +235,13 @@ public sealed class WinPeAgentOrchestrator
             {
                 MarkStage("network-and-clock");
                 logger.Info("network", "Verificando rede e sincronizando relógio...");
-                var netResult = await _networkVerifier(config, options.DryRun).ConfigureAwait(false);
+                var netProgress = new Progress<OperationProgress>(p =>
+                {
+                    _observer?.Progress?.Invoke(p);
+                    if (!string.IsNullOrWhiteSpace(p.Message))
+                        logger.Info(p.Stage, p.Message);
+                });
+                var netResult = await _networkVerifier(config, options.DryRun, netProgress).ConfigureAwait(false);
                 if (!netResult.IsSuccess || netResult.Value is null)
                 {
                     return await FailAsync(
@@ -551,6 +562,9 @@ public sealed class WinPeAgentOrchestrator
 
             var execCall = await executor.ExecuteAsync(partitionPlan, config, execProgress, cancellationToken).ConfigureAwait(false);
             partitionExecResult = execCall.Value;
+            // Com o layout novo criado, W: é o volume deste plano: em caso de falha os logs podem ir para lá.
+            windowsVolumeReady = partitionExecResult?.FinalOsDiskState
+                is WinPeDiskExecutionState.OsLayoutCreated or WinPeDiskExecutionState.ImageApplied;
             if (!execCall.IsSuccess)
             {
                 var exitCode = execCall.Status == OperationStatus.Cancelled ? 130 : 12;
@@ -603,7 +617,7 @@ public sealed class WinPeAgentOrchestrator
                 cancellationToken).ConfigureAwait(false);
 
             if (config.Behavior.LogToMedia)
-                await logger.CopyLogsToMediaAsync(loadedConfig.MediaRoot, cancellationToken).ConfigureAwait(false);
+                await logger.CopyLogsToMediaAsync(loadedConfig.MediaRoot, _environment.DismLogPath, cancellationToken).ConfigureAwait(false);
 
             // 13. Reiniciar / desligar / permanecer conforme a configuração.
             MarkStage("power-action");
