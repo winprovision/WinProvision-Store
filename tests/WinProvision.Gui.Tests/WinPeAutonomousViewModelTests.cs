@@ -385,6 +385,45 @@ public sealed class WinPeAutonomousViewModelTests
     }
 
     [Fact]
+    public async Task LocalImagePathIsNotSentWhenImageIsDownloaded()
+    {
+        var mediaClient = new FakeMediaClient((_, _, _) =>
+            Task.FromResult(OperationResults.Ok(new WinPeAutonomousMediaGenerationResult())));
+        var vm = CreateViewModel(ReadyStatus(), mediaClient: mediaClient);
+        await vm.CheckAsync();
+        vm.Config.OutputTarget = vm.Config.OutputTargets.First(c => c.Value == WinPeOutputTarget.Folder);
+        vm.Config.FolderOutputPath = @"C:\Output\WinPE-Download";
+        vm.Config.AnswerFileMode = vm.Config.AnswerFileModes.First(c => c.Value == WinPeAnswerFileMode.None);
+        vm.Config.LocalImageSourcePath = @"D:\Images\install.esd";
+        vm.Config.ImageSource = vm.Config.ImageSources.First(c => c.Value == WinPeImageSource.DownloadEsd);
+
+        await vm.GenerateMediaAsync();
+
+        Assert.Equal(1, mediaClient.Calls);
+        Assert.Null(mediaClient.LastRequest!.LocalImageSourcePath);
+    }
+
+    [Fact]
+    public async Task LateCancelDoesNotHideFinishedMedia()
+    {
+        WinPeViewModel vm = null!;
+        var mediaClient = new FakeMediaClient((_, _, _) =>
+        {
+            vm.CancelCommand.Execute(null);
+            return Task.FromResult(OperationResults.Ok(new WinPeAutonomousMediaGenerationResult()));
+        });
+        vm = CreateViewModel(ReadyStatus(), mediaClient: mediaClient);
+        await vm.CheckAsync();
+        vm.Config.OutputTarget = vm.Config.OutputTargets.First(c => c.Value == WinPeOutputTarget.Folder);
+        vm.Config.FolderOutputPath = @"C:\Output\WinPE-LateCancel";
+        vm.Config.AnswerFileMode = vm.Config.AnswerFileModes.First(c => c.Value == WinPeAnswerFileMode.None);
+
+        await vm.GenerateMediaAsync();
+
+        Assert.True(vm.HasResult);
+    }
+
+    [Fact]
     public void OptionalComponentsCascadeDependenciesAndSwitchPresetToCustom()
     {
         var vm = CreateViewModel(ReadyStatus());

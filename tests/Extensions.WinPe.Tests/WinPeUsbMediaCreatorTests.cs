@@ -454,9 +454,13 @@ public sealed class WinPeUsbMediaCreatorTests
         });
 
         var creator = CreateCreator(() => currentSnapshot, fs: fs, host: host, runner: runner);
-        var result = await creator.CreateAsync(MakeRequest(usb));
+        var progress = new RecordingProgress();
+        var result = await creator.CreateAsync(MakeRequest(usb), progress);
 
         Assert.True(result.IsSuccess, result.Message);
+        var percentages = progress.Reported.Select(p => p.Percentage!.Value).ToList();
+        Assert.Equal(percentages.Order(), percentages);
+        Assert.Contains(progress.Reported, p => p.Message == "Copiando e verificando: sources/install.esd");
         Assert.NotNull(result.Value);
         Assert.Equal("W:\\", result.Value.Fat32VolumeRoot);
         Assert.Equal("V:\\", result.Value.NtfsVolumeRoot);
@@ -806,5 +810,12 @@ public sealed class WinPeUsbMediaCreatorTests
             Invocations.Add(options);
             return Task.FromResult(handler(options, cancellationToken));
         }
+    }
+
+    private sealed class RecordingProgress : IProgress<OperationProgress>
+    {
+        public List<OperationProgress> Reported { get; } = [];
+
+        public void Report(OperationProgress value) => Reported.Add(value);
     }
 }

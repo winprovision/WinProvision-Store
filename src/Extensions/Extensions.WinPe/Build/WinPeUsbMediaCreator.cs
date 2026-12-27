@@ -197,8 +197,12 @@ public sealed class WinPeUsbMediaCreator : IWinPeUsbMediaCreator
 
         // 8. Copiar boot set para FAT32 e todo o resto para NTFS, verificando tamanho e SHA-256 de cada arquivo.
         var totalFiles = stagingPlan.BootFiles.Count + stagingPlan.DataFiles.Count;
+        var totalBytes = stagingPlan.BootFiles.Concat(stagingPlan.DataFiles).Sum(f => f.SizeBytes);
         var processedFiles = 0;
         long totalBytesCopied = 0;
+
+        // Por bytes: uma imagem de vários GB pesa mais que as dezenas de arquivos pequenos de boot.
+        int CopyPercent() => 45 + (int)(totalBytesCopied * 50.0 / Math.Max(1, totalBytes));
 
         progress?.Report(new OperationProgress("usb.copy-boot", 45, $"Copiando arquivos de boot UEFI para {fat32Root}..."));
         foreach (var file in stagingPlan.BootFiles)
@@ -211,14 +215,14 @@ public sealed class WinPeUsbMediaCreator : IWinPeUsbMediaCreator
 
             processedFiles++;
             totalBytesCopied += file.SizeBytes;
-            var pct = 45 + (int)(processedFiles * 50.0 / Math.Max(1, totalFiles));
-            progress?.Report(new OperationProgress("usb.copy", pct, $"Verificado ({processedFiles}/{totalFiles}): {file.RelativePath}"));
+            progress?.Report(new OperationProgress("usb.copy", CopyPercent(), $"Verificado ({processedFiles}/{totalFiles}): {file.RelativePath}"));
         }
 
-        progress?.Report(new OperationProgress("usb.copy-data", 70, $"Copiando arquivos de dados para {ntfsRoot}..."));
+        progress?.Report(new OperationProgress("usb.copy-data", CopyPercent(), $"Copiando arquivos de dados para {ntfsRoot}..."));
         foreach (var file in stagingPlan.DataFiles)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            progress?.Report(new OperationProgress("usb.copy", CopyPercent(), $"Copiando e verificando: {file.RelativePath}"));
             var destPath = Path.Combine(ntfsRoot, file.RelativePath.Replace('/', '\\'));
             var copyResult = await CopyAndVerifyFileAsync(file, destPath, cancellationToken).ConfigureAwait(false);
             if (!copyResult.IsSuccess)
@@ -226,8 +230,7 @@ public sealed class WinPeUsbMediaCreator : IWinPeUsbMediaCreator
 
             processedFiles++;
             totalBytesCopied += file.SizeBytes;
-            var pct = 45 + (int)(processedFiles * 50.0 / Math.Max(1, totalFiles));
-            progress?.Report(new OperationProgress("usb.copy", pct, $"Verificado ({processedFiles}/{totalFiles}): {file.RelativePath}"));
+            progress?.Report(new OperationProgress("usb.copy", CopyPercent(), $"Verificado ({processedFiles}/{totalFiles}): {file.RelativePath}"));
         }
 
         progress?.Report(new OperationProgress("usb.done", 100, "Pendrive WinPE criado e verificado com sucesso."));

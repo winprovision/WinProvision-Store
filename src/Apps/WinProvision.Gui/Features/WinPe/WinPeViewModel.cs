@@ -586,7 +586,8 @@ public sealed partial class WinPeViewModel : ObservableObject
                 DriversSourceDirectory = NullIfWhiteSpace(Config.DriversSourceDirectory),
                 PackagesSourceDirectory = NullIfWhiteSpace(Config.PackagesSourceDirectory),
                 BootstrapSourceDirectory = config.Bootstrap.IncludeWinProvision ? NullIfWhiteSpace(Config.BootstrapSourceDirectory) : null,
-                LocalImageSourcePath = NullIfWhiteSpace(Config.LocalImageSourcePath),
+                // O campo some da tela ao escolher download: um caminho antigo levaria GBs à mídia sem aviso.
+                LocalImageSourcePath = Config.IsLocalImage ? NullIfWhiteSpace(Config.LocalImageSourcePath) : null,
                 Iso = config.WinPe.OutputTarget == WinPeOutputTarget.Iso
                     ? new WinPeIsoTarget
                     {
@@ -607,7 +608,8 @@ public sealed partial class WinPeViewModel : ObservableObject
             var progress = new DirectProgress(step => _dispatch(() => ApplyProgress(step)));
 
             var result = await Task.Run(() => _mediaClient.GenerateAsync(request, progress, cts.Token), cts.Token);
-            if (result.Status == OperationStatus.Cancelled || cts.IsCancellationRequested)
+            // Só o status conta: o cancelamento pode chegar depois de a mídia ficar pronta ou de uma falha real.
+            if (result.Status == OperationStatus.Cancelled)
             {
                 StatusMessage = string.IsNullOrWhiteSpace(result.Message)
                     ? Localizer.T("WinPE media generation cancelled.")
