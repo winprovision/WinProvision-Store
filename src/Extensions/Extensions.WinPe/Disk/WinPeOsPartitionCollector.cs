@@ -252,7 +252,8 @@ public sealed class WinPeOsPartitionCollector : IWinPeOsPartitionCollector
                     FileName: _diskpartPath,
                     Arguments: ["/s", scriptPath],
                     Timeout: CommandTimeout,
-                    CloseStandardInput: true),
+                    CloseStandardInput: true,
+                    OemOutput: true),
                 cancellationToken).ConfigureAwait(false);
 
             if (run.TimedOut)

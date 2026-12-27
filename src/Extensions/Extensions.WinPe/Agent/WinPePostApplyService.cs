@@ -180,7 +180,8 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
                 FileName: reagentc,
                 Arguments: ["/setreimage", "/path", targetWinReDir, "/target", windowsDir],
                 Timeout: ToolTimeout,
-                CloseStandardInput: true),
+                CloseStandardInput: true,
+                OemOutput: true),
             cancellationToken).ConfigureAwait(false);
         if (run.TimedOut || run.ExitCode != 0)
         {
@@ -440,7 +441,8 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
                 FileName: Path.Combine(_systemDirectory, toolFileName),
                 Arguments: arguments,
                 Timeout: timeout,
-                CloseStandardInput: true),
+                CloseStandardInput: true,
+                OemOutput: true),
             cancellationToken).ConfigureAwait(false);
 
         if (run.TimedOut)

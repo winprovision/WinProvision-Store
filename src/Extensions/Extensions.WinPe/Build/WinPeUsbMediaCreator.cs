@@ -767,7 +767,8 @@ public sealed class WinPeUsbMediaCreator : IWinPeUsbMediaCreator
                     FileName: _diskpartPath,
                     Arguments: ["/s", scriptPath],
                     Timeout: DiskpartTimeout,
-                    CloseStandardInput: true),
+                    CloseStandardInput: true,
+                    OemOutput: true),
                 CancellationToken.None).ConfigureAwait(false);
         }
         finally

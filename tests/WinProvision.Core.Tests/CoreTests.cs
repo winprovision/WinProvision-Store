@@ -21,6 +21,42 @@ public sealed class ProcessRunnerTests
     }
 
     [Fact]
+    public void OemEncodingDecodesAccentsWrittenByDiskpart()
+    {
+        // Bytes medidos na saída do diskpart em pt-BR.
+        byte[] partition = [0x70, 0x61, 0x72, 0x74, 0x69, 0x87, 0xC6, 0x6F];
+
+        Assert.Equal("partição", OemEncoding.Get(850).GetString(partition));
+        Assert.Equal(65001, OemEncoding.Get(65001).CodePage);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OemOutputChoosesHowTheToolOutputIsRead(bool oemOutput)
+    {
+        var folder = Directory.CreateTempSubdirectory("wp-oem");
+        try
+        {
+            var file = Path.Combine(folder.FullName, "saida.txt");
+            var expected = oemOutput ? OemEncoding.Current.GetString([0x87]) : "\uFFFD";
+            await File.WriteAllBytesAsync(file, [0x87, 0x0D, 0x0A]);
+
+            // O findstr repassa os bytes do arquivo sem convertê-los.
+            var result = await new ProcessRunner().RunAsync(new ProcessRunOptions(
+                "findstr.exe",
+                ["/R", "$", file],
+                OemOutput: oemOutput));
+
+            Assert.Equal(expected, result.StandardOutput.Trim());
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task RunAsyncWhenTimeoutExpiresMarksTimedOut()
     {
         var runner = new ProcessRunner();
