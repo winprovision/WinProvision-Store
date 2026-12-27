@@ -117,6 +117,26 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
                 return Fail(localValidation.ErrorCode, localValidation.Message!);
 
             localImageParts = localValidation.Value;
+
+            var namingValidation = WinPeLocalImageNaming.Validate(
+                request.Config.Image.Local,
+                localImageParts[0]);
+            if (!namingValidation.IsSuccess)
+                return Fail(namingValidation.ErrorCode, namingValidation.Message!);
+
+            var expectedSha256 = request.Config.Image.Local.ExpectedSha256;
+            if (!string.IsNullOrWhiteSpace(expectedSha256))
+            {
+                var actualSha256 = await _fileSystem
+                    .ComputeSha256HexAsync(localImageParts[0], cancellationToken)
+                    .ConfigureAwait(false);
+                if (!string.Equals(actualSha256, expectedSha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    return Fail(
+                        OperationErrorCode.HashMismatch,
+                        $"O SHA-256 da imagem local '{localImageParts[0]}' não confere (esperado {expectedSha256.ToLowerInvariant()}, obtido {actualSha256}).");
+                }
+            }
         }
 
         // 5. Validar pastas opcionais informadas.
@@ -291,11 +311,16 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
             }
             else
             {
-                foreach (var part in localImageParts)
+                var baseName = !string.IsNullOrWhiteSpace(request.Config.Image.Local.FileName)
+                    ? Path.GetFileNameWithoutExtension(request.Config.Image.Local.FileName)
+                    : "install";
+
+                for (var i = 0; i < localImageParts.Count; i++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var destination = Path.Combine(targetImageDir, Path.GetFileName(part));
-                    await _fileSystem.CopyFileAsync(part, destination, overwrite: true, cancellationToken).ConfigureAwait(false);
+                    var targetFileName = i == 0 ? $"{baseName}.swm" : $"{baseName}{i + 1}.swm";
+                    var destination = Path.Combine(targetImageDir, targetFileName);
+                    await _fileSystem.CopyFileAsync(localImageParts[i], destination, overwrite: true, cancellationToken).ConfigureAwait(false);
                     copiedLocalImages.Add(destination);
                 }
             }

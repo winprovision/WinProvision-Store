@@ -196,6 +196,30 @@ public sealed class WinPeAutonomousMediaGeneratorTests
     }
 
     [Fact]
+    public async Task GenerateAsync_WhenLocalImageWouldOverwriteBootWim_FailsBeforeBootImageBuild()
+    {
+        var fs = CreateBaseFs();
+        fs.AddFile(@"C:\Images\win11.wim", [1, 2, 3]);
+        var bootBuilder = new FakeBootImageBuilder(fs);
+        var generator = CreateGenerator(fs, bootBuilder, new FakeMediaStager(fs), new FakeIsoBuilder(), new FakeUsbCreator());
+        var request = CreateRequest(WinPeOutputTarget.Iso);
+        request.LocalImageSourcePath = @"C:\Images\win11.wim";
+        request.Config = request.Config with
+        {
+            Image = new WinPeImageConfig
+            {
+                Source = WinPeImageSource.LocalMedia,
+                Local = new WinPeLocalImageConfig { FileName = "boot.wim" },
+            },
+        };
+
+        var result = await generator.GenerateAsync(request);
+
+        Assert.Equal(OperationErrorCode.InvalidArgument, result.ErrorCode);
+        Assert.Equal(0, bootBuilder.Calls);
+    }
+
+    [Fact]
     public async Task GenerateAsync_CleansUpPreviousRunsIncludingOrphanDismMounts()
     {
         var fs = CreateBaseFs();

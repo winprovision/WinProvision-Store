@@ -56,6 +56,8 @@ O `boot.wim` já com componentes, idioma e fuso fica em cache quando não há dr
 
 `/Set-AllIntl` só é usado com `en-US` ou com `pt-BR` instalado na imagem; para outros idiomas mudam apenas os formatos regionais e o teclado. Uma montagem deixada por uma geração interrompida é descartada e, se estiver inacessível, remontada antes de nova tentativa.
 
+A imagem local vai para `sources` com o nome de `image.local.fileName` ou, sem ele, como `install` mais a extensão da origem. As partes de um `.swm` são renomeadas em sequência (`install.swm`, `install2.swm`...). São recusados, antes de construir o `boot.wim`, o nome `boot.wim`, uma extensão diferente da origem e `expectedSha256` com `.swm`. O `expectedSha256` de `.wim` e `.esd` é conferido antes da cópia.
+
 ### Modo interativo e perfil da interface
 
 Na página **WinPE** do app, o modo é a primeira escolha. No interativo, origem, versão, idioma, edição e escopo de limpeza são só valores iniciais, e as opções que o WinPE ignora (política e desempate de disco, mídia desconhecida, disco vazio, contagem e pausa antes de apagar) ficam ocultas e são gravadas com o padrão.

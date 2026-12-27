@@ -672,6 +672,10 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
 
             if (_fileSystem.GetFileLength(request.LocalImageSourcePath) <= 0)
                 return OperationResult.Fail(OperationErrorCode.InvalidArgument, $"A imagem local '{request.LocalImageSourcePath}' está vazia.");
+
+            var naming = WinPeLocalImageNaming.Validate(request.Config.Image.Local, request.LocalImageSourcePath);
+            if (!naming.IsSuccess)
+                return naming;
         }
 
         if (request.Config.Oem.Enabled

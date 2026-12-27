@@ -126,6 +126,206 @@ public sealed class WinPeAutonomousMediaStagerTests
     }
 
     [Fact]
+    public async Task StageAsync_LocalMediaWithCustomSwmNameAndEmptyFileName_RenamesPartsToInstallSequence()
+    {
+        var fs = CreateBaseFileSystem();
+        fs.AddFile(@"C:\Images\win11.swm", [1, 2]);
+        fs.AddFile(@"C:\Images\win112.swm", [3, 4]);
+        fs.AddFile(@"C:\Images\win113.swm", [5, 6]);
+
+        var config = new WinPeAutonomousConfig
+        {
+            Image = new WinPeImageConfig
+            {
+                Source = WinPeImageSource.LocalMedia,
+                Local = new WinPeLocalImageConfig { FileName = null },
+            },
+            AnswerFile = new WinPeAnswerFileConfig { Mode = WinPeAnswerFileMode.None },
+        };
+
+        var result = await new WinPeAutonomousMediaStager(fs).StageAsync(new WinPeAutonomousMediaStageRequest(
+            Environment: CreateReadyEnvironment(),
+            Config: config,
+            BootWimPath: BuiltBootWim,
+            OutputDirectory: OutputDir,
+            LocalImageSourcePath: @"C:\Images\win11.swm"));
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.NotNull(result.Value);
+        Assert.Equal(
+            new[]
+            {
+                $@"{OutputDir}\sources\install.swm",
+                $@"{OutputDir}\sources\install2.swm",
+                $@"{OutputDir}\sources\install3.swm",
+            },
+            result.Value.CopiedLocalImagePaths);
+        Assert.Equal(new byte[] { 1, 2 }, fs.Files[$@"{OutputDir}\sources\install.swm"]);
+        Assert.Equal(new byte[] { 3, 4 }, fs.Files[$@"{OutputDir}\sources\install2.swm"]);
+        Assert.Equal(new byte[] { 5, 6 }, fs.Files[$@"{OutputDir}\sources\install3.swm"]);
+        Assert.False(fs.FileExists($@"{OutputDir}\sources\win11.swm"));
+        Assert.False(fs.FileExists($@"{OutputDir}\sources\win112.swm"));
+        Assert.False(fs.FileExists($@"{OutputDir}\sources\win113.swm"));
+    }
+
+    [Fact]
+    public async Task StageAsync_LocalMediaWithCustomSwmNameAndExplicitFileName_RenamesPartsUsingFileNameBase()
+    {
+        var fs = CreateBaseFileSystem();
+        fs.AddFile(@"C:\Images\win11.swm", [10, 11]);
+        fs.AddFile(@"C:\Images\win112.swm", [12, 13]);
+        fs.AddFile(@"C:\Images\win113.swm", [14, 15]);
+
+        var config = new WinPeAutonomousConfig
+        {
+            Image = new WinPeImageConfig
+            {
+                Source = WinPeImageSource.LocalMedia,
+                Local = new WinPeLocalImageConfig { FileName = "win.swm" },
+            },
+            AnswerFile = new WinPeAnswerFileConfig { Mode = WinPeAnswerFileMode.None },
+        };
+
+        var result = await new WinPeAutonomousMediaStager(fs).StageAsync(new WinPeAutonomousMediaStageRequest(
+            Environment: CreateReadyEnvironment(),
+            Config: config,
+            BootWimPath: BuiltBootWim,
+            OutputDirectory: OutputDir,
+            LocalImageSourcePath: @"C:\Images\win11.swm"));
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.NotNull(result.Value);
+        Assert.Equal(
+            new[]
+            {
+                $@"{OutputDir}\sources\win.swm",
+                $@"{OutputDir}\sources\win2.swm",
+                $@"{OutputDir}\sources\win3.swm",
+            },
+            result.Value.CopiedLocalImagePaths);
+        Assert.Equal(new byte[] { 10, 11 }, fs.Files[$@"{OutputDir}\sources\win.swm"]);
+        Assert.Equal(new byte[] { 12, 13 }, fs.Files[$@"{OutputDir}\sources\win2.swm"]);
+        Assert.Equal(new byte[] { 14, 15 }, fs.Files[$@"{OutputDir}\sources\win3.swm"]);
+        Assert.False(fs.FileExists($@"{OutputDir}\sources\win11.swm"));
+        Assert.False(fs.FileExists($@"{OutputDir}\sources\install.swm"));
+    }
+
+    [Fact]
+    public async Task StageAsync_LocalMediaWithMismatchedFileNameExtension_FailsBeforeWritingOutput()
+    {
+        var fs = CreateBaseFileSystem();
+        fs.AddFile(@"C:\Images\install.wim", "windows-wim"u8.ToArray());
+
+        var config = new WinPeAutonomousConfig
+        {
+            Image = new WinPeImageConfig
+            {
+                Source = WinPeImageSource.LocalMedia,
+                Local = new WinPeLocalImageConfig { FileName = "x.swm" },
+            },
+            AnswerFile = new WinPeAnswerFileConfig { Mode = WinPeAnswerFileMode.None },
+        };
+
+        var result = await new WinPeAutonomousMediaStager(fs).StageAsync(new WinPeAutonomousMediaStageRequest(
+            Environment: CreateReadyEnvironment(),
+            Config: config,
+            BootWimPath: BuiltBootWim,
+            OutputDirectory: OutputDir,
+            LocalImageSourcePath: @"C:\Images\install.wim"));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(OperationErrorCode.InvalidArgument, result.ErrorCode);
+        Assert.False(fs.DirectoryExists(OutputDir));
+    }
+
+    [Theory]
+    [InlineData("boot.wim")]
+    [InlineData("BOOT.WIM")]
+    public async Task StageAsync_LocalMediaWithBootWimFileName_FailsBeforeWritingOutput(string fileName)
+    {
+        var fs = CreateBaseFileSystem();
+        fs.AddFile(@"C:\Images\install.wim", "windows-wim"u8.ToArray());
+
+        var config = new WinPeAutonomousConfig
+        {
+            Image = new WinPeImageConfig
+            {
+                Source = WinPeImageSource.LocalMedia,
+                Local = new WinPeLocalImageConfig { FileName = fileName },
+            },
+            AnswerFile = new WinPeAnswerFileConfig { Mode = WinPeAnswerFileMode.None },
+        };
+
+        var result = await new WinPeAutonomousMediaStager(fs).StageAsync(new WinPeAutonomousMediaStageRequest(
+            Environment: CreateReadyEnvironment(),
+            Config: config,
+            BootWimPath: BuiltBootWim,
+            OutputDirectory: OutputDir,
+            LocalImageSourcePath: @"C:\Images\install.wim"));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(OperationErrorCode.InvalidArgument, result.ErrorCode);
+        Assert.False(fs.DirectoryExists(OutputDir));
+    }
+
+    [Fact]
+    public async Task StageAsync_LocalMediaWithWrongExpectedSha256_FailsWithHashMismatchBeforeWritingOutput()
+    {
+        var fs = CreateBaseFileSystem();
+        fs.AddFile(@"C:\Images\install.wim", "windows-wim"u8.ToArray());
+
+        var config = new WinPeAutonomousConfig
+        {
+            Image = new WinPeImageConfig
+            {
+                Source = WinPeImageSource.LocalMedia,
+                Local = new WinPeLocalImageConfig { ExpectedSha256 = new string('0', 64) },
+            },
+            AnswerFile = new WinPeAnswerFileConfig { Mode = WinPeAnswerFileMode.None },
+        };
+
+        var result = await new WinPeAutonomousMediaStager(fs).StageAsync(new WinPeAutonomousMediaStageRequest(
+            Environment: CreateReadyEnvironment(),
+            Config: config,
+            BootWimPath: BuiltBootWim,
+            OutputDirectory: OutputDir,
+            LocalImageSourcePath: @"C:\Images\install.wim"));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(OperationErrorCode.HashMismatch, result.ErrorCode);
+        Assert.False(fs.DirectoryExists(OutputDir));
+    }
+
+    [Fact]
+    public async Task StageAsync_LocalMediaWithExpectedSha256ForSwm_FailsWithInvalidArgumentBeforeWritingOutput()
+    {
+        var fs = CreateBaseFileSystem();
+        fs.AddFile(@"C:\Images\win11.swm", [1, 2]);
+        fs.AddFile(@"C:\Images\win112.swm", [3, 4]);
+
+        var config = new WinPeAutonomousConfig
+        {
+            Image = new WinPeImageConfig
+            {
+                Source = WinPeImageSource.LocalMedia,
+                Local = new WinPeLocalImageConfig { ExpectedSha256 = new string('a', 64) },
+            },
+            AnswerFile = new WinPeAnswerFileConfig { Mode = WinPeAnswerFileMode.None },
+        };
+
+        var result = await new WinPeAutonomousMediaStager(fs).StageAsync(new WinPeAutonomousMediaStageRequest(
+            Environment: CreateReadyEnvironment(),
+            Config: config,
+            BootWimPath: BuiltBootWim,
+            OutputDirectory: OutputDir,
+            LocalImageSourcePath: @"C:\Images\win11.swm"));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(OperationErrorCode.InvalidArgument, result.ErrorCode);
+        Assert.False(fs.DirectoryExists(OutputDir));
+    }
+
+    [Fact]
     public async Task StageAsync_WhenOutputDirectoryIsNonEmptyWithoutMarker_RefusesWithoutDeletingAnything()
     {
         var fs = CreateBaseFileSystem();
