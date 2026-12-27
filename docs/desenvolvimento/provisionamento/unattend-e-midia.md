@@ -50,6 +50,12 @@ O `bundle-manifest.json` registra o caminho relativo, o tamanho em bytes e o has
 
 `UnattendWinPeMedia` entrega o `pe.cmd`, que vai dentro do `boot.wim`, e um `autounattend.xml` sem comandos no `windowsPE`: o `wpeinit` lê o arquivo e executaria o script uma segunda vez.
 
+### Geração da mídia
+
+O `boot.wim` já com componentes, idioma e fuso fica em cache quando não há drivers injetados. A chave inclui o SHA-256 do `winpe.wim` do ADK e se o pacote `pt-BR` está mesmo disponível, então reparar ou atualizar o ADK gera outro modelo. O arquivo só recebe o nome definitivo depois de copiado por inteiro; um modelo que não monta é descartado e refeito a partir do `winpe.wim`. Falha ao gravar o cache vira aviso.
+
+`/Set-AllIntl` só é usado com `en-US` ou com `pt-BR` instalado na imagem; para outros idiomas mudam apenas os formatos regionais e o teclado. Uma montagem deixada por uma geração interrompida é descartada e, se estiver inacessível, remontada antes de nova tentativa.
+
 ### Modo interativo e perfil da interface
 
 Na página **WinPE** do app, o modo é a primeira escolha. No interativo, origem, versão, idioma, edição e escopo de limpeza são só valores iniciais, e as opções que o WinPE ignora (política e desempate de disco, mídia desconhecida, disco vazio, contagem e pausa antes de apagar) ficam ocultas e são gravadas com o padrão.

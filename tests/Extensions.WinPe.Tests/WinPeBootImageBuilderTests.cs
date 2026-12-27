@@ -319,12 +319,14 @@ public sealed class WinPeBootImageBuilderTests
 
         var ordered = WinProvision.Extensions.WinPe.WinPeOptionalComponentsCatalog
             .ResolveInstallOrder(config.WinPe.OptionalComponents).Value!;
+        var baseWimHash = await fs.ComputeSha256HexAsync(WinPeWimPath);
         var key = WinPeBootImageBuilder.ComputeTemplateCacheKey(
             WinPeRequiredVersions.AdkAndWinPeVersion,
             ordered,
             config.WinPe.IncludePortugueseLangPack,
             config.Locale,
-            config.WinPe.ScratchSpaceMb);
+            config.WinPe.ScratchSpaceMb,
+            baseWimHash);
         fs.AddFile(Path.Combine(cacheDir, $"winpe-template-{key}.wim"), "cached-wim"u8.ToArray());
 
         var runner = new FakeProcessRunner(fs);
@@ -340,10 +342,570 @@ public sealed class WinPeBootImageBuilderTests
         Assert.True(result.IsSuccess, result.Message);
         Assert.NotNull(result.Value);
         Assert.True(result.Value.UsedTemplateCache);
+        Assert.Equal([WinPeOptionalComponentIds.Wmi], result.Value.InstalledComponents);
+        Assert.Empty(result.Value.Warnings);
         Assert.DoesNotContain(runner.Invocations, i => i.Arguments.Contains("/Add-Package"));
         Assert.DoesNotContain(runner.Invocations, i => i.Arguments.Contains("/Set-ScratchSpace:512"));
         Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Mount-Image"));
         Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Commit"));
+    }
+
+    [Fact]
+    public async Task BuildAsync_WhenTemplateCacheCopyIsCancelled_RemovesTempFileAndLeavesNoTemplate()
+    {
+        var (fs, aria2Hash) = CreateDefaultFileSystem();
+        var cacheDir = @"C:\Cache";
+        var config = CreateSimpleCacheConfig();
+        var cachePath = await ComputeExpectedCachePathAsync(fs, cacheDir, config, installPortugueseLangPack: true);
+        var cacheTmpPath = $"{cachePath}.tmp";
+
+        var cacheCopies = new List<string>();
+        using var cts = new CancellationTokenSource();
+        fs.OnAfterCopy = (_, dst) =>
+        {
+            if (dst.StartsWith(cacheDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                cacheCopies.Add(dst);
+                cts.Cancel();
+            }
+        };
+
+        var runner = new FakeProcessRunner(fs);
+        var builder = new WinPeBootImageBuilder(
+            runner,
+            new FakeExecutionEnvironment(PrivilegeLevel.Administrator),
+            new FakeToolLocator(Aria2ExePath, aria2Hash),
+            fs,
+            expectedAria2Sha256: aria2Hash);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => builder.BuildAsync(CreateRequest(config, templateCacheDir: cacheDir), cancellationToken: cts.Token));
+
+        Assert.Contains(cacheTmpPath, cacheCopies);
+        Assert.False(fs.FileExists(cachePath));
+        Assert.False(fs.FileExists(cacheTmpPath));
+    }
+
+    [Fact]
+    public async Task BuildAsync_WhenTemplateCacheCopyThrowsNonIoException_RemovesTempFileAndRethrows()
+    {
+        var (fs, aria2Hash) = CreateDefaultFileSystem();
+        var cacheDir = @"C:\Cache";
+        var config = CreateSimpleCacheConfig();
+        var cachePath = await ComputeExpectedCachePathAsync(fs, cacheDir, config, installPortugueseLangPack: true);
+        var cacheTmpPath = $"{cachePath}.tmp";
+
+        var cacheCopies = new List<string>();
+        fs.OnAfterCopy = (_, dst) =>
+        {
+            if (dst.StartsWith(cacheDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                cacheCopies.Add(dst);
+                throw new InvalidOperationException("Falha simulada na cópia do cache.");
+            }
+        };
+
+        var runner = new FakeProcessRunner(fs);
+        var builder = new WinPeBootImageBuilder(
+            runner,
+            new FakeExecutionEnvironment(PrivilegeLevel.Administrator),
+            new FakeToolLocator(Aria2ExePath, aria2Hash),
+            fs,
+            expectedAria2Sha256: aria2Hash);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => builder.BuildAsync(CreateRequest(config, templateCacheDir: cacheDir)));
+
+        Assert.Contains(cacheTmpPath, cacheCopies);
+        Assert.False(fs.FileExists(cachePath));
+        Assert.False(fs.FileExists(cacheTmpPath));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BuildAsync_WhenTemplateCacheWriteThrowsIoOrUnauthorized_AddsWarningRemovesTempAndSucceeds(bool unauthorized)
+    {
+        var (fs, aria2Hash) = CreateDefaultFileSystem();
+        var cacheDir = @"C:\Cache";
+        var config = CreateSimpleCacheConfig();
+        var cachePath = await ComputeExpectedCachePathAsync(fs, cacheDir, config, installPortugueseLangPack: true);
+        var cacheTmpPath = $"{cachePath}.tmp";
+
+        var cacheCopies = new List<string>();
+        fs.OnAfterCopy = (_, dst) =>
+        {
+            if (dst.StartsWith(cacheDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                cacheCopies.Add(dst);
+                throw unauthorized
+                    ? new UnauthorizedAccessException("Acesso negado ao cache.")
+                    : new IOException("Disco cheio no cache.");
+            }
+        };
+
+        var runner = new FakeProcessRunner(fs);
+        var builder = new WinPeBootImageBuilder(
+            runner,
+            new FakeExecutionEnvironment(PrivilegeLevel.Administrator),
+            new FakeToolLocator(Aria2ExePath, aria2Hash),
+            fs,
+            expectedAria2Sha256: aria2Hash);
+
+        var result = await builder.BuildAsync(CreateRequest(config, templateCacheDir: cacheDir));
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.NotNull(result.Value);
+        Assert.True(fs.FileExists(OutputBootWim));
+        Assert.Contains(cacheTmpPath, cacheCopies);
+        Assert.False(fs.FileExists(cachePath));
+        Assert.False(fs.FileExists(cacheTmpPath));
+        Assert.Contains(result.Value.Warnings, w => w.Contains("cache de template", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task BuildAsync_WhenCachedTemplateFailsToMount_DiscardsDeletesTemplateAndRebuildsFromBase()
+    {
+        var (fs, aria2Hash) = CreateDefaultFileSystem();
+        var cacheDir = @"C:\Cache";
+        var config = new WinPeAutonomousConfig
+        {
+            WinPe = new WinPeImageBuildConfig
+            {
+                OptionalComponents = [WinPeOptionalComponentIds.StorageWmi],
+                IncludePortugueseLangPack = true,
+                ScratchSpaceMb = 512,
+                ExportCompactBootWim = false,
+                InjectDriversIntoBootWim = false,
+            },
+        };
+
+        var cachePath = await ComputeExpectedCachePathAsync(fs, cacheDir, config, installPortugueseLangPack: true);
+        var corruptedBytes = "template-corrompido"u8.ToArray();
+        fs.AddFile(cachePath, corruptedBytes);
+
+        var copiedBaseOverWorkWim = false;
+        fs.OnAfterCopy = (src, dst) =>
+        {
+            if (string.Equals(src, Path.GetFullPath(WinPeWimPath), StringComparison.OrdinalIgnoreCase)
+                && string.Equals(dst, Path.GetFullPath(Path.Combine(WorkDir, "boot.wim")), StringComparison.OrdinalIgnoreCase))
+            {
+                copiedBaseOverWorkWim = true;
+            }
+        };
+
+        var mountCalls = 0;
+        var templateExistedOnSecondMount = true;
+        var runner = new FakeProcessRunner(fs)
+        {
+            CustomHandler = options =>
+            {
+                if (!options.Arguments.Contains("/Mount-Image"))
+                    return null;
+
+                mountCalls++;
+                if (mountCalls == 1)
+                    return new ProcessRunResult(1, string.Empty, "Imagem corrompida.", false);
+
+                templateExistedOnSecondMount = fs.FileExists(cachePath);
+                return new ProcessRunResult(0, "The operation completed successfully.", string.Empty, false);
+            },
+        };
+
+        var builder = new WinPeBootImageBuilder(
+            runner,
+            new FakeExecutionEnvironment(PrivilegeLevel.Administrator),
+            new FakeToolLocator(Aria2ExePath, aria2Hash),
+            fs,
+            expectedAria2Sha256: aria2Hash);
+
+        var result = await builder.BuildAsync(CreateRequest(config, templateCacheDir: cacheDir));
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.NotNull(result.Value);
+        Assert.False(result.Value.UsedTemplateCache);
+        Assert.Equal(
+            [
+                WinPeOptionalComponentIds.Wmi,
+                WinPeOptionalComponentIds.NetFx,
+                WinPeOptionalComponentIds.Scripting,
+                WinPeOptionalComponentIds.PowerShell,
+                WinPeOptionalComponentIds.StorageWmi,
+            ],
+            result.Value.InstalledComponents);
+        Assert.Contains(@"pt-br\lp.cab", result.Value.InstalledLanguagePackages);
+        Assert.Contains(result.Value.Warnings, w => w.Contains("falhou ao montar", StringComparison.OrdinalIgnoreCase));
+
+        Assert.Equal(2, mountCalls);
+        Assert.False(templateExistedOnSecondMount);
+        Assert.True(copiedBaseOverWorkWim);
+        Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Unmount-Image") && i.Arguments.Contains("/Discard"));
+        Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Add-Package"));
+        Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Set-ScratchSpace:512"));
+        Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Commit"));
+
+        Assert.True(fs.FileExists(cachePath));
+        Assert.False(fs.FileExists($"{cachePath}.tmp"));
+        Assert.NotEqual(corruptedBytes, fs.Files[Path.GetFullPath(cachePath)]);
+        Assert.Equal("winpe-base-wim"u8.ToArray(), fs.Files[Path.GetFullPath(cachePath)]);
+    }
+
+    [Fact]
+    public async Task BuildAsync_WhenCachedTemplateAndBaseBothFailToMount_RetriesAtMostOnceAndReturnsError()
+    {
+        var (fs, aria2Hash) = CreateDefaultFileSystem();
+        var cacheDir = @"C:\Cache";
+        var config = CreateSimpleCacheConfig();
+        var cachePath = await ComputeExpectedCachePathAsync(fs, cacheDir, config, installPortugueseLangPack: true);
+        fs.AddFile(cachePath, "template-corrompido"u8.ToArray());
+
+        var runner = new FakeProcessRunner(fs) { FailingArgument = "/Mount-Image" };
+        var builder = new WinPeBootImageBuilder(
+            runner,
+            new FakeExecutionEnvironment(PrivilegeLevel.Administrator),
+            new FakeToolLocator(Aria2ExePath, aria2Hash),
+            fs,
+            expectedAria2Sha256: aria2Hash);
+
+        var result = await builder.BuildAsync(CreateRequest(config, templateCacheDir: cacheDir));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(OperationErrorCode.ProcessNonZeroExit, result.ErrorCode);
+        Assert.Equal(2, runner.Invocations.Count(i => i.Arguments.Contains("/Mount-Image")));
+        Assert.False(fs.FileExists(cachePath));
+    }
+
+    [Fact]
+    public void ComputeTemplateCacheKey_UsesV2AndChangesWithBaseWimHashAndPtBrFlag()
+    {
+        var ordered = WinProvision.Extensions.WinPe.WinPeOptionalComponentsCatalog
+            .ResolveInstallOrder([WinPeOptionalComponentIds.Wmi]).Value!;
+        var locale = new WinPeLocaleConfig();
+        var hashA = new string('a', 64);
+        var hashB = new string('b', 64);
+
+        var expectedPayload =
+            $"v2|{WinPeRequiredVersions.AdkAndWinPeVersion}|wim={hashA}|{WinPeOptionalComponentIds.Wmi}|ptbr=True|lang={locale.Language}|kb={locale.Keyboard}|tz={locale.TimeZone}|scratch=512";
+        var expectedKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(expectedPayload)).AsSpan(0, 16)).ToLowerInvariant();
+
+        var keyWithPtBr = WinPeBootImageBuilder.ComputeTemplateCacheKey(
+            WinPeRequiredVersions.AdkAndWinPeVersion,
+            ordered,
+            installPortugueseLangPack: true,
+            locale,
+            scratchSpaceMb: 512,
+            hashA);
+        var keyWithUpperHash = WinPeBootImageBuilder.ComputeTemplateCacheKey(
+            WinPeRequiredVersions.AdkAndWinPeVersion,
+            ordered,
+            installPortugueseLangPack: true,
+            locale,
+            scratchSpaceMb: 512,
+            hashA.ToUpperInvariant());
+        var keyWithoutPtBr = WinPeBootImageBuilder.ComputeTemplateCacheKey(
+            WinPeRequiredVersions.AdkAndWinPeVersion,
+            ordered,
+            installPortugueseLangPack: false,
+            locale,
+            scratchSpaceMb: 512,
+            hashA);
+        var keyWithDifferentWim = WinPeBootImageBuilder.ComputeTemplateCacheKey(
+            WinPeRequiredVersions.AdkAndWinPeVersion,
+            ordered,
+            installPortugueseLangPack: true,
+            locale,
+            scratchSpaceMb: 512,
+            hashB);
+
+        Assert.Equal(expectedKey, keyWithPtBr);
+        Assert.Equal(keyWithPtBr, keyWithUpperHash);
+        Assert.NotEqual(keyWithPtBr, keyWithoutPtBr);
+        Assert.NotEqual(keyWithPtBr, keyWithDifferentWim);
+    }
+
+    [Fact]
+    public async Task BuildAsync_WhenTemplateCacheUsedWithoutPtBrLp_KeepsMissingLanguagePackWarningAndInvalidatesWhenLpAdded()
+    {
+        var (fs, aria2Hash) = CreateDefaultFileSystem();
+        var lpPath = $@"{OcsDir}\pt-br\lp.cab";
+        fs.DeleteFile(lpPath);
+
+        var cacheDir = @"C:\Cache";
+        var config = CreateSimpleCacheConfig();
+
+        var builder1 = new WinPeBootImageBuilder(
+            new FakeProcessRunner(fs) { EmptyMountDirOnUnmount = true },
+            new FakeExecutionEnvironment(PrivilegeLevel.Administrator),
+            new FakeToolLocator(Aria2ExePath, aria2Hash),
+            fs,
+            expectedAria2Sha256: aria2Hash);
+        var first = await builder1.BuildAsync(CreateRequest(config, templateCacheDir: cacheDir));
+        Assert.True(first.IsSuccess, first.Message);
+        Assert.False(first.Value!.UsedTemplateCache);
+        Assert.Contains(first.Value.Warnings, w => w.Contains("lp.cab", StringComparison.OrdinalIgnoreCase));
+
+        var runner2 = new FakeProcessRunner(fs) { EmptyMountDirOnUnmount = true };
+        var builder2 = new WinPeBootImageBuilder(
+            runner2,
+            new FakeExecutionEnvironment(PrivilegeLevel.Administrator),
+            new FakeToolLocator(Aria2ExePath, aria2Hash),
+            fs,
+            expectedAria2Sha256: aria2Hash);
+        var second = await builder2.BuildAsync(CreateRequest(config, templateCacheDir: cacheDir));
+        Assert.True(second.IsSuccess, second.Message);
+        Assert.True(second.Value!.UsedTemplateCache);
+        Assert.Contains(second.Value.Warnings, w => w.Contains("lp.cab", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(runner2.Invocations, i => i.Arguments.Contains("/Add-Package"));
+
+        fs.AddFile(lpPath, "lp"u8.ToArray());
+        var runner3 = new FakeProcessRunner(fs) { EmptyMountDirOnUnmount = true };
+        var builder3 = new WinPeBootImageBuilder(
+            runner3,
+            new FakeExecutionEnvironment(PrivilegeLevel.Administrator),
+            new FakeToolLocator(Aria2ExePath, aria2Hash),
+            fs,
+            expectedAria2Sha256: aria2Hash);
+        var third = await builder3.BuildAsync(CreateRequest(config, templateCacheDir: cacheDir));
+        Assert.True(third.IsSuccess, third.Message);
+        Assert.False(third.Value!.UsedTemplateCache);
+        Assert.Contains(@"pt-br\lp.cab", third.Value.InstalledLanguagePackages);
+        Assert.DoesNotContain(third.Value.Warnings, w => w.Contains("lp.cab", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(runner3.Invocations, i => i.Arguments.Contains("/Add-Package") && i.Arguments.Contains($"/PackagePath:{lpPath}"));
+    }
+
+    [Fact]
+    public async Task BuildAsync_WhenBaseWinPeWimChanges_InvalidatesTemplateCache()
+    {
+        var (fs, aria2Hash) = CreateDefaultFileSystem();
+        var cacheDir = @"C:\Cache";
+        var config = CreateSimpleCacheConfig();
+
+        var builder = new WinPeBootImageBuilder(
+            new FakeProcessRunner(fs) { EmptyMountDirOnUnmount = true },
+            new FakeExecutionEnvironment(PrivilegeLevel.Administrator),
+            new FakeToolLocator(Aria2ExePath, aria2Hash),
+            fs,
+            expectedAria2Sha256: aria2Hash);
+
+        var first = await builder.BuildAsync(CreateRequest(config, templateCacheDir: cacheDir));
+        Assert.True(first.IsSuccess, first.Message);
+        Assert.False(first.Value!.UsedTemplateCache);
+
+        var second = await builder.BuildAsync(CreateRequest(config, templateCacheDir: cacheDir));
+        Assert.True(second.IsSuccess, second.Message);
+        Assert.True(second.Value!.UsedTemplateCache);
+
+        fs.AddFile(WinPeWimPath, "winpe-base-wim-atualizado"u8.ToArray());
+        var third = await builder.BuildAsync(CreateRequest(config, templateCacheDir: cacheDir));
+        Assert.True(third.IsSuccess, third.Message);
+        Assert.False(third.Value!.UsedTemplateCache);
+    }
+
+    [Fact]
+    public async Task BuildAsync_WhenLanguageIsEsEsAndPtBrInstalled_UsesSysAndUserLocaleInsteadOfAllIntl()
+    {
+        var (fs, aria2Hash) = CreateDefaultFileSystem();
+        var runner = new FakeProcessRunner(fs);
+        var builder = new WinPeBootImageBuilder(
+            runner,
+            new FakeExecutionEnvironment(PrivilegeLevel.Administrator),
+            new FakeToolLocator(Aria2ExePath, aria2Hash),
+            fs,
+            expectedAria2Sha256: aria2Hash);
+
+        var config = new WinPeAutonomousConfig
+        {
+            Locale = new WinPeLocaleConfig
+            {
+                Language = "es-ES",
+                Keyboard = "0c0a:0000040a",
+                TimeZone = "Romance Standard Time",
+            },
+            WinPe = new WinPeImageBuildConfig
+            {
+                OptionalComponents = [WinPeOptionalComponentIds.Wmi],
+                IncludePortugueseLangPack = true,
+                ScratchSpaceMb = 512,
+                ExportCompactBootWim = false,
+                InjectDriversIntoBootWim = false,
+            },
+        };
+
+        var result = await builder.BuildAsync(CreateRequest(config));
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.NotNull(result.Value);
+        Assert.Contains(@"pt-br\lp.cab", result.Value.InstalledLanguagePackages);
+        Assert.DoesNotContain(runner.Invocations, i => i.Arguments.Any(a => a.StartsWith("/Set-AllIntl:", StringComparison.OrdinalIgnoreCase)));
+        Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Set-SysLocale:es-ES"));
+        Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Set-UserLocale:es-ES"));
+        Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Set-InputLocale:0c0a:0000040a"));
+        Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Set-TimeZone:Romance Standard Time"));
+    }
+
+    [Fact]
+    public async Task CleanupOrphanMountsAsync_WhenFirstDiscardFails_RemountsAndRetriesDiscardOnce()
+    {
+        var (fs, aria2Hash) = CreateDefaultFileSystem();
+        fs.AddTextFile(Path.Combine(WorkDir, WinPeBootImageBuilder.WorkMarkerFileName), "marker");
+
+        var discardAttempts = 0;
+        var runner = new FakeProcessRunner(fs)
+        {
+            MountedImageInfoOutput = $"""
+                Deployment Image Servicing and Management tool
+                Mounted images:
+
+                Mount Dir : C:\OtherTool\mount
+                Image File : C:\OtherTool\boot.wim
+                Image Index : 1
+                Status : Needs Remount
+
+                Mount Dir : {WorkDir}\mount
+                Image File : {WorkDir}\boot.wim
+                Image Index : 1
+                Status : Needs Remount
+                """,
+            CustomHandler = options =>
+            {
+                if (options.Arguments.Contains("/Discard"))
+                {
+                    discardAttempts++;
+                    if (discardAttempts == 1)
+                        return new ProcessRunResult(1, string.Empty, "mount inaccessible", false);
+                    return new ProcessRunResult(0, "The operation completed successfully.", string.Empty, false);
+                }
+
+                return null;
+            },
+        };
+
+        var builder = new WinPeBootImageBuilder(
+            runner,
+            new FakeExecutionEnvironment(PrivilegeLevel.Administrator),
+            new FakeToolLocator(Aria2ExePath, aria2Hash),
+            fs,
+            expectedAria2Sha256: aria2Hash);
+
+        var result = await builder.CleanupOrphanMountsAsync(CreateReadyEnvironment(), WorkDir);
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.NotNull(result.Value);
+        Assert.Equal([$@"{WorkDir}\mount"], result.Value);
+
+        var afterInfo = runner.Invocations.Skip(1).Select(i => i.Arguments).ToList();
+        Assert.Equal(3, afterInfo.Count);
+        Assert.Equal(["/English", "/Unmount-Image", $@"/MountDir:{WorkDir}\mount", "/Discard"], afterInfo[0]);
+        Assert.Equal(["/English", "/Remount-Image", $@"/MountDir:{WorkDir}\mount"], afterInfo[1]);
+        Assert.Equal(["/English", "/Unmount-Image", $@"/MountDir:{WorkDir}\mount", "/Discard"], afterInfo[2]);
+        Assert.DoesNotContain(runner.Invocations, i => i.Arguments.Contains("/Cleanup-Mountpoints"));
+        Assert.DoesNotContain(runner.Invocations, i => i.Arguments.Any(a => a.Contains(@"C:\OtherTool\mount", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public async Task CleanupOrphanMountsAsync_WhenDiscardStillFailsAfterRemount_ReturnsErrorWithoutLoop()
+    {
+        var (fs, aria2Hash) = CreateDefaultFileSystem();
+        fs.AddTextFile(Path.Combine(WorkDir, WinPeBootImageBuilder.WorkMarkerFileName), "marker");
+
+        var runner = new FakeProcessRunner(fs)
+        {
+            FailingArgument = "/Discard",
+            MountedImageInfoOutput = $"""
+                Mount Dir : {WorkDir}\mount
+                Image File : {WorkDir}\boot.wim
+                Image Index : 1
+                Status : Needs Remount
+                """,
+        };
+
+        var builder = new WinPeBootImageBuilder(
+            runner,
+            new FakeExecutionEnvironment(PrivilegeLevel.Administrator),
+            new FakeToolLocator(Aria2ExePath, aria2Hash),
+            fs,
+            expectedAria2Sha256: aria2Hash);
+
+        var result = await builder.CleanupOrphanMountsAsync(CreateReadyEnvironment(), WorkDir);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(OperationErrorCode.ProcessNonZeroExit, result.ErrorCode);
+        Assert.Equal(1, runner.Invocations.Count(i => i.Arguments.Contains("/Remount-Image")));
+        Assert.Equal(2, runner.Invocations.Count(i => i.Arguments.Contains("/Discard")));
+        Assert.DoesNotContain(runner.Invocations, i => i.Arguments.Contains("/Cleanup-Mountpoints"));
+    }
+
+    [Fact]
+    public async Task CleanupOrphanMountsAsync_WhenRemountFails_ReturnsErrorWithDiscardCode()
+    {
+        var (fs, aria2Hash) = CreateDefaultFileSystem();
+        fs.AddTextFile(Path.Combine(WorkDir, WinPeBootImageBuilder.WorkMarkerFileName), "marker");
+
+        var runner = new FakeProcessRunner(fs)
+        {
+            MountedImageInfoOutput = $"""
+                Mount Dir : {WorkDir}\mount
+                Image File : {WorkDir}\boot.wim
+                Image Index : 1
+                Status : Needs Remount
+                """,
+            CustomHandler = options =>
+            {
+                if (options.Arguments.Contains("/Discard"))
+                    return new ProcessRunResult(50, string.Empty, "discard failed", false);
+                if (options.Arguments.Contains("/Remount-Image"))
+                    return new ProcessRunResult(2, string.Empty, "remount failed", false);
+                return null;
+            },
+        };
+
+        var builder = new WinPeBootImageBuilder(
+            runner,
+            new FakeExecutionEnvironment(PrivilegeLevel.Administrator),
+            new FakeToolLocator(Aria2ExePath, aria2Hash),
+            fs,
+            expectedAria2Sha256: aria2Hash);
+
+        var result = await builder.CleanupOrphanMountsAsync(CreateReadyEnvironment(), WorkDir);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(OperationErrorCode.ProcessNonZeroExit, result.ErrorCode);
+        Assert.Equal(50, result.NativeExitCode);
+        Assert.Equal(1, runner.Invocations.Count(i => i.Arguments.Contains("/Remount-Image")));
+        Assert.Equal(1, runner.Invocations.Count(i => i.Arguments.Contains("/Discard")));
+        Assert.DoesNotContain(runner.Invocations, i => i.Arguments.Contains("/Cleanup-Mountpoints"));
+    }
+
+    private static WinPeAutonomousConfig CreateSimpleCacheConfig() =>
+        new()
+        {
+            WinPe = new WinPeImageBuildConfig
+            {
+                OptionalComponents = [WinPeOptionalComponentIds.Wmi],
+                IncludePortugueseLangPack = true,
+                ScratchSpaceMb = 512,
+                ExportCompactBootWim = false,
+                InjectDriversIntoBootWim = false,
+            },
+        };
+
+    private static async Task<string> ComputeExpectedCachePathAsync(
+        FakeBuildFileSystem fs,
+        string cacheDir,
+        WinPeAutonomousConfig config,
+        bool installPortugueseLangPack)
+    {
+        var ordered = WinProvision.Extensions.WinPe.WinPeOptionalComponentsCatalog
+            .ResolveInstallOrder(config.WinPe.OptionalComponents).Value!;
+        var baseWimHash = await fs.ComputeSha256HexAsync(WinPeWimPath);
+        var key = WinPeBootImageBuilder.ComputeTemplateCacheKey(
+            WinPeRequiredVersions.AdkAndWinPeVersion,
+            ordered,
+            installPortugueseLangPack,
+            config.Locale,
+            config.WinPe.ScratchSpaceMb,
+            baseWimHash);
+        return Path.Combine(cacheDir, $"winpe-template-{key}.wim");
     }
 
     private static (FakeBuildFileSystem Fs, string Aria2Hash) CreateDefaultFileSystem()
@@ -429,17 +991,33 @@ public sealed class WinPeBootImageBuilderTests
         public string? FailingArgument { get; init; }
         public string MountedImageInfoOutput { get; init; } = "No mounted images found.";
         public Action<IReadOnlyList<string>>? OnInvocation { get; init; }
+        public Func<ProcessRunOptions, ProcessRunResult?>? CustomHandler { get; init; }
+
+        /// <summary>Esvazia a pasta ao desmontar, como o DISM. Desligado por padrão: vários testes leem a montagem depois da geração.</summary>
+        public bool EmptyMountDirOnUnmount { get; init; }
 
         public Task<ProcessRunResult> RunAsync(ProcessRunOptions options, CancellationToken cancellationToken = default)
         {
             Invocations.Add(options);
             OnInvocation?.Invoke(options.Arguments);
 
+            if (CustomHandler?.Invoke(options) is { } customResult)
+                return Task.FromResult(customResult);
+
             if (options.Arguments.Contains("/Get-MountedImageInfo"))
                 return Task.FromResult(new ProcessRunResult(0, MountedImageInfoOutput, string.Empty, false));
 
             if (FailingArgument is not null && options.Arguments.Contains(FailingArgument))
                 return Task.FromResult(new ProcessRunResult(1, string.Empty, $"Erro simulado em {FailingArgument}", false));
+
+            if (EmptyMountDirOnUnmount && options.Arguments.Contains("/Unmount-Image"))
+            {
+                var mountDir = options.Arguments.Single(a => a.StartsWith("/MountDir:", StringComparison.Ordinal))["/MountDir:".Length..];
+                var prefix = mountDir + Path.DirectorySeparatorChar;
+                foreach (var file in fs.Files.Keys.Where(f => f.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList())
+                    fs.Files.Remove(file);
+                fs.Directories.RemoveWhere(d => d.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+            }
 
             // Simula criação do arquivo compactado pelo /Export-Image.
             var destArg = options.Arguments.FirstOrDefault(a => a.StartsWith("/DestinationImageFile:", StringComparison.Ordinal));
