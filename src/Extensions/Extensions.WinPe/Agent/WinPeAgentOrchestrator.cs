@@ -192,7 +192,7 @@ public sealed class WinPeAgentOrchestrator
             loadedConfig = configResult.Value;
             var config = loadedConfig.Config;
             logger.RegisterConfigSecrets(config);
-            _observer?.ConfigLoaded?.Invoke(config);
+            _observer?.ConfigLoaded?.Invoke(loadedConfig);
             foreach (var w in loadedConfig.Warnings)
             {
                 warnings.Add(w);

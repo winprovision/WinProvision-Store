@@ -59,6 +59,6 @@ public sealed record WinPeReadyPlan(
 
 /// <summary>Ganchos opcionais para uma interface acompanhar o agente. Podem ser chamados de qualquer thread.</summary>
 public sealed record WinPeAgentObserver(
-    Action<WinPeAutonomousConfig>? ConfigLoaded = null,
+    Action<WinPeLoadedMediaConfig>? ConfigLoaded = null,
     Action<WinPeReadyPlan>? PlanReady = null,
     Action<OperationProgress>? Progress = null);

@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.WinPe;
+using WinProvision.Extensions.WinPe;
 using WinProvision.Extensions.WinPe.Agent;
 using WinProvision.Extensions.WinPe.Disk;
 
@@ -30,6 +31,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
     private WinPeDiskAnswer? _lastDisk;
     private string? _lastEdition;
     private bool _skipFfu;
+    private WinPeUiProfile _profile = new();
     private IReadOnlyList<WinPeDiskOption> _diskOptions = [];
     private volatile bool _cancelReboot;
     private volatile bool _rebooting;
@@ -99,7 +101,17 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                 this,
                 onStageStarted: stage => Post(() => Enter(WinPeStageTracker.FromAgentStage(stage), stage)),
                 observer: new WinPeAgentObserver(
-                    ConfigLoaded: c => Post(() => OnConfig(c)),
+                    ConfigLoaded: loaded =>
+                    {
+                        var (profile, warning) = WinPeUiProfileLoader.LoadOrDefault(loaded.MediaRoot);
+                        if (warning is not null)
+                            WriteLine($"[WARN] {warning}");
+                        Post(() =>
+                        {
+                            _profile = profile;
+                            OnConfig(loaded.Config);
+                        });
+                    },
                     PlanReady: p =>
                     {
                         _plan = p;
@@ -185,7 +197,8 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             return;
         }
 
-        foreach (var (number, title) in new[] { (1, "Sistema"), (2, "Disco"), (3, "Revisão"), (4, "Instalação") })
+        var titles = _profile.Steps;
+        foreach (var (number, title) in new[] { (1, titles.System), (2, titles.Disk), (3, titles.Review), (4, titles.Install) })
             Shell.Steps.Add(new WizardStep { Number = number, Title = title });
         Shell.ShowSidebar = true;
         SetStep(1);
@@ -363,18 +376,8 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             {
                 Chips = [ReleaseName(_config), $"Idioma: {Language(_config)}"],
             };
-            foreach (var (id, label) in new[]
-            {
-                ("Core", "Home"),
-                ("CoreSingleLanguage", "Home Single Language"),
-                ("Professional", "Pro"),
-                ("ProfessionalEducation", "Pro Education"),
-                ("ProfessionalWorkstation", "Pro for Workstations"),
-                ("Education", "Education"),
-            })
-            {
-                page.Editions.Add(Option(page.Editions, label, id));
-            }
+            foreach (var edition in _profile.Editions)
+                page.Editions.Add(Option(page.Editions, edition.Label, edition.Id));
 
             var preferred = _lastEdition ?? defaultEditionId;
             var selected = page.Editions.FirstOrDefault(e => e.Value.Equals(preferred, StringComparison.OrdinalIgnoreCase));
@@ -480,27 +483,34 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                 .Select(d => $"Disco {d.DiskNumber} ({TypeTag(d)})")
                 .ToList();
 
+            Field Describe(WinPeUiReviewField field) => field switch
+            {
+                WinPeUiReviewField.System => new("Sistema", SystemName(config)),
+                WinPeUiReviewField.Language => new("Idioma", Language(config)),
+                WinPeUiReviewField.OsDisk => new("Disco do Windows", $"{DiskName(plan.OsDisk)} ({Size(plan.OsDisk.SizeBytes)})"),
+                WinPeUiReviewField.WipedDisks => new("Discos que serão apagados", string.Join(", ", wiped.Select(d => $"Disco {d.DiskNumber} ({TypeTag(d)}, {Size(d.SizeBytes)})")), IsDanger: true),
+                WinPeUiReviewField.KeptDisks => new("Discos preservados", kept.Count == 0 ? "Nenhum" : string.Join(", ", kept)),
+                WinPeUiReviewField.AnswerFile => new("Arquivo de resposta", AnswerName(config)),
+                WinPeUiReviewField.Oem => new("Pasta $OEM$", config.Oem.Enabled ? "Habilitada" : "Desativada"),
+                WinPeUiReviewField.Drivers => new("Drivers", config.Drivers.RelativePath ?? "Nenhum"),
+                WinPeUiReviewField.FfuBackup => new("Backup FFU", config.Ffu.Enabled ? "Ativado" : "Desativado"),
+                _ => new("Ação final", FinalAction(config)),
+            };
+
+            IEnumerable<Field> Column(IEnumerable<WinPeUiReviewEntry> entries) =>
+                entries.Where(e => WinPeUiProfileLoader.IsVisible(e.When, config)).Select(e => Describe(e.Field));
+
             var page = new ReviewPageViewModel
             {
                 LeftFields =
                 [
-                    new Field("Sistema", SystemName(config)),
-                    new Field("Idioma", Language(config)),
-                    new Field("Disco do Windows", $"{DiskName(plan.OsDisk)} ({Size(plan.OsDisk.SizeBytes)})"),
-                    new Field("Discos que serão apagados", string.Join(", ", wiped.Select(d => $"Disco {d.DiskNumber} ({TypeTag(d)}, {Size(d.SizeBytes)})")), IsDanger: true),
-                    new Field("Discos preservados", kept.Count == 0 ? "Nenhum" : string.Join(", ", kept)),
+                    .. Column(_profile.ReviewLeft),
+                    // Avisos do disco aparecem sempre, qualquer que seja o perfil.
                     .. _diskOptions
                         .Where(o => o.Warning is not null && wiped.Any(d => d.DiskNumber == o.Disk.DiskNumber))
                         .Select(o => new Field("Atenção", o.Warning!, IsDanger: true)),
                 ],
-                RightFields =
-                [
-                    new Field("Arquivo de resposta", AnswerName(config)),
-                    new Field("Pasta $OEM$", config.Oem.Enabled ? "Habilitada" : "Desativada"),
-                    new Field("Drivers", config.Drivers.RelativePath ?? "Nenhum"),
-                    new Field("Backup FFU", config.Ffu.Enabled ? "Ativado" : "Desativado"),
-                    new Field("Ação final", FinalAction(config)),
-                ],
+                RightFields = [.. Column(_profile.ReviewRight)],
             };
 
             var install = new RelayCommand(

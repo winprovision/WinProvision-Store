@@ -19,6 +19,7 @@ namespace WinProvision.Extensions.WinPe;
 [JsonSerializable(typeof(WinPeStageState))]
 [JsonSerializable(typeof(WinPeFfuBackupManifest))]
 [JsonSerializable(typeof(WinPeAgentLogRecord))]
+[JsonSerializable(typeof(WinPeUiProfile))]
 public sealed partial class WinPeConfigJsonContext : JsonSerializerContext
 {
 }

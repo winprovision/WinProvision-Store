@@ -49,3 +49,20 @@ O `bundle-manifest.json` registra o caminho relativo, o tamanho em bytes e o has
 ## Mídia WinPE própria
 
 `UnattendWinPeMedia` entrega o `pe.cmd`, que vai dentro do `boot.wim`, e um `autounattend.xml` sem comandos no `windowsPE`: o `wpeinit` lê o arquivo e executaria o script uma segunda vez.
+
+### Modo interativo e perfil da interface
+
+No modo interativo a pessoa escolhe edição, disco e o que apagar no WinPE, pode voltar e atualizar os discos até a revisão e só apaga depois de digitar `APAGAR`. As travas de reinstalação e de disco vazio valem para o modo autônomo; no interativo, a instalação anterior pela mesma mídia vira aviso no disco. Depois de uma falha, a interface permite tentar de novo: os discos são sondados outra vez, uma `WP_STAGE` válida é retomada e um backup FFU já feito não se repete.
+
+A interface gráfica (`winpe-ui`) lê o arquivo opcional `WinProvision\pe-ui-profile.json` da mídia. Ele muda só o que aparece: nomes das etapas, edições oferecidas e campos da revisão. O que faltar usa o padrão; um arquivo inválido ou com campo desconhecido é ignorado com aviso. `OsDisk` e `WipedDisks` precisam aparecer sempre.
+
+```json
+{
+  "schemaVersion": 1,
+  "steps": { "system": "Windows" },
+  "editions": [ { "id": "Professional", "label": "Pro" } ],
+  "reviewRight": [ { "field": "FfuBackup", "when": "FfuEnabled" }, { "field": "FinalAction" } ]
+}
+```
+
+Campos: `System`, `Language`, `OsDisk`, `WipedDisks`, `KeptDisks`, `AnswerFile`, `Oem`, `Drivers`, `FfuBackup` e `FinalAction`, em `reviewLeft` ou `reviewRight`. Condições (`when`): `Always`, `FfuEnabled`, `OemEnabled`, `DriversPresent` e `DownloadImage`.
