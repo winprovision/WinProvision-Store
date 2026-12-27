@@ -378,6 +378,64 @@ public sealed class WinPeAgentOrchestratorTests
     }
 
     [Fact]
+    public async Task FailureBeforeExecutionSaysNoDiskWasChanged()
+    {
+        var session = new FakeInteractiveSession { Confirm = false };
+        var harness = new TestHarness(MakeValidConfig() with { Mode = WinPeExecutionMode.Interactive }, isWinPe: true, session);
+
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
+
+        Assert.Equal("Esta tentativa não alterou nenhum disco.", result.DiskState);
+        Assert.Equal(result.Message, result.Reason);
+    }
+
+    [Fact]
+    public void StageOrderFollowsThePlanAndLeavesOutWhatIsOff()
+    {
+        var plan = new WinPePartitionPlan(
+            WinPePartitionStrategyResolved.LocalMedia, MakeOsDisk(), [], WinPePartitionLayout.Gpt, 0,
+            [
+                new WinPePartitionStep(WinPePartitionStepKind.DownloadImage, "Baixar", false),
+                new WinPePartitionStep(WinPePartitionStepKind.ShrinkAndCreateStagePartition, "Reservar", true),
+                new WinPePartitionStep(WinPePartitionStepKind.SelectiveDeleteAndCreateOsLayout, "Particionar", true),
+                new WinPePartitionStep(WinPePartitionStepKind.ApplyImage, "Aplicar", false),
+            ],
+            []);
+        var config = MakeValidConfig();
+        config = config with
+        {
+            AnswerFile = config.AnswerFile with { Mode = WinPeAnswerFileMode.None },
+            Oem = config.Oem with { Enabled = false },
+            Drivers = config.Drivers with { RelativePath = string.Empty },
+        };
+
+        Assert.Equal(
+            [WinPeUiStage.Network, WinPeUiStage.Download, WinPeUiStage.Disk, WinPeUiStage.Apply, WinPeUiStage.Boot, WinPeUiStage.Restart],
+            WinPeStageTracker.Order(config, plan, usesNetwork: true));
+    }
+
+    [Fact]
+    public void LogExportCopiesTheLogsThatExist()
+    {
+        var root = Directory.CreateTempSubdirectory("winpe-log-").FullName;
+        try
+        {
+            var log = Path.Combine(root, "winprovision-pe.log");
+            File.WriteAllText(log, "linha");
+            File.WriteAllText(Path.ChangeExtension(log, ".jsonl"), "{}");
+
+            var copied = WinPeLogExport.Copy(log, Path.Combine(root, "dism.log"), Path.Combine(root, "destino"), DateTimeOffset.UnixEpoch);
+
+            Assert.True(copied.IsSuccess, copied.Message);
+            Assert.Equal(2, Directory.GetFiles(copied.Value!).Length);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task RetrySkipsTheFfuBackupThatWasAlreadyCaptured()
     {
         var harness = new TestHarness(MakeValidConfig(ffuEnabled: true), isWinPe: true);

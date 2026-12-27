@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.WinPe;
+using WinProvision.Core.Process;
 using WinProvision.Extensions.WinPe;
 using WinProvision.Extensions.WinPe.Agent;
 using WinProvision.Extensions.WinPe.Disk;
@@ -18,6 +19,19 @@ namespace WinProvision.PeUi;
 /// </summary>
 internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdownGuard, IWinPeConsole
 {
+    private static readonly (WinPeUiStage Stage, string Title)[] DefaultStages =
+    [
+        (WinPeUiStage.Network, "Verificar rede"),
+        (WinPeUiStage.Backup, "Backup FFU (opcional)"),
+        (WinPeUiStage.Disk, "Preparar disco"),
+        (WinPeUiStage.Download, "Baixar imagem"),
+        (WinPeUiStage.Apply, "Aplicar Windows"),
+        (WinPeUiStage.Boot, "Configurar inicialização"),
+        (WinPeUiStage.Answer, "Arquivo de resposta e $OEM$"),
+        (WinPeUiStage.Drivers, "Drivers"),
+        (WinPeUiStage.Restart, "Reiniciar"),
+    ];
+
     private readonly WinPeAgentOptions _options;
     private CancellationTokenSource _cts = new();
     private readonly ProgressPageViewModel _progress = new();
@@ -31,6 +45,8 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
     private WinPeDiskAnswer? _lastDisk;
     private WinPeSystemChoice? _lastSystem;
     private bool _skipFfu;
+    private bool _uninterruptible;
+    private RelayCommand? _cancelCommand;
     private WinPeUiProfile _profile = new();
     private IReadOnlyList<WinPeDiskOption> _diskOptions = [];
     private volatile bool _cancelReboot;
@@ -46,18 +62,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             OpenPromptCommand = new RelayCommand(OpenPrompt),
         };
 
-        foreach (var (stage, title) in new[]
-        {
-            (WinPeUiStage.Network, "Verificar rede"),
-            (WinPeUiStage.Backup, "Backup FFU (opcional)"),
-            (WinPeUiStage.Disk, "Preparar disco"),
-            (WinPeUiStage.Download, "Baixar imagem"),
-            (WinPeUiStage.Apply, "Aplicar Windows"),
-            (WinPeUiStage.Boot, "Configurar inicialização"),
-            (WinPeUiStage.Answer, "Arquivo de resposta e $OEM$"),
-            (WinPeUiStage.Drivers, "Drivers"),
-            (WinPeUiStage.Restart, "Reiniciar"),
-        })
+        foreach (var (stage, title) in DefaultStages)
         {
             var item = new StageItem { Key = stage.ToString(), Title = title };
             _stages[stage] = item;
@@ -134,6 +139,8 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
     {
         IsBusy = false;
         ExitCode = result.ExitCode;
+        SetUninterruptible(false);
+        _cancelCommand = null;
 
         if (!result.Succeeded)
         {
@@ -141,15 +148,64 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                 Set(item, StageState.Failed);
         }
 
-        Shell.ShowSidebar = false;
-        Shell.ShowFooter = true;
-        Shell.Page = new ResultPageViewModel
+        var runtime = new WindowsWinPeRuntimeEnvironment();
+        var logVolumes = !string.IsNullOrWhiteSpace(result.LogFilePath)
+            ? GetLogTargetVolumes()
+            : [];
+
+        ResultPageViewModel? resultPage = null;
+        RelayCommand? saveLog = null;
+        if (!string.IsNullOrWhiteSpace(result.LogFilePath) && logVolumes.Count > 0)
+        {
+            var logFilePath = result.LogFilePath;
+            var dismLogPath = runtime.DismLogPath;
+            saveLog = new RelayCommand(
+                () =>
+                {
+                    if (resultPage?.SelectedLogVolume is not { } target)
+                        return;
+
+                    var copy = WinPeLogExport.Copy(logFilePath, dismLogPath, target.Root, DateTimeOffset.Now);
+                    if (copy.IsSuccess && copy.Value is not null)
+                    {
+                        resultPage.LogSaveIsError = false;
+                        resultPage.LogSaveMessage = $"Registro salvo em: {copy.Value}";
+                    }
+                    else
+                    {
+                        resultPage.LogSaveIsError = true;
+                        resultPage.LogSaveMessage = copy.Message ?? "Não foi possível salvar o registro.";
+                    }
+                },
+                () => resultPage?.SelectedLogVolume is not null);
+        }
+
+        resultPage = new ResultPageViewModel
         {
             Succeeded = result.Succeeded,
             Title = result.Succeeded ? "Instalação concluída" : "A instalação não foi concluída",
-            Message = result.Message,
+            Message = result.Succeeded ? result.Message : (result.Reason ?? result.Message),
+            TechnicalMessage = result.Message,
+            DiskState = !result.Succeeded && !string.IsNullOrWhiteSpace(result.DiskState) ? result.DiskState : null,
+            Warnings = result.Warnings ?? [],
             LogPath = result.LogFilePath,
+            LogVolumes = logVolumes,
+            SelectedLogVolume = logVolumes.Count > 0 ? logVolumes[0] : null,
+            SaveLogCommand = saveLog,
         };
+
+        if (saveLog is not null)
+        {
+            resultPage.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ResultPageViewModel.SelectedLogVolume))
+                    saveLog.NotifyCanExecuteChanged();
+            };
+        }
+
+        Shell.ShowSidebar = false;
+        Shell.ShowFooter = true;
+        Shell.Page = resultPage;
         _skipFfu |= result.FfuResult?.Outcome == WinPeFfuBackupOutcome.Captured;
         var close = new RelayCommand(() => CloseRequested?.Invoke());
         // Código 2: fora do WinPE, repetir não muda nada.
@@ -157,6 +213,47 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             Buttons("Fechar", close);
         else
             Buttons("Tentar de novo", new RelayCommand(Retry), "Fechar", close);
+
+        if (runtime.IsWinPe && !_options.DryRun && result.ExitCode != 2)
+        {
+            var rebooting = false;
+            RelayCommand? reboot = null;
+            reboot = new RelayCommand(
+                () =>
+                {
+                    if (rebooting)
+                        return;
+                    rebooting = true;
+                    reboot!.NotifyCanExecuteChanged();
+                    resultPage.ActionError = null;
+                    _ = Task.Run(async () =>
+                    {
+                        OperationResult powerResult;
+                        try
+                        {
+                            var power = new WinPePowerActionService(new ProcessRunner(), this);
+                            powerResult = await power.ExecuteAsync(WinPePostInstallAction.Reboot, 0, false).ConfigureAwait(false);
+                        }
+                        catch (Exception ex)
+                        {
+                            powerResult = OperationResult.Fail(OperationErrorCode.Unknown, ex.Message);
+                        }
+
+                        if (!powerResult.IsSuccess)
+                        {
+                            Post(() =>
+                            {
+                                rebooting = false;
+                                reboot?.NotifyCanExecuteChanged();
+                                resultPage.ActionError = powerResult.Message ?? "Não foi possível reiniciar o computador.";
+                            });
+                        }
+                    });
+                },
+                () => !rebooting);
+            Shell.BackText = "Reiniciar";
+            Shell.BackCommand = reboot;
+        }
     }
 
     /// <summary>Roda o agente de novo: ele sonda os discos outra vez e retoma a WP_STAGE, se houver.</summary>
@@ -169,15 +266,21 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
         _cts = new CancellationTokenSource();
         _cancelReboot = false;
         _rebooting = false;
+        _cancelCommand = null;
+        SetUninterruptible(false);
         _config = null;
         _plan = null;
         _speedClock.Reset();
         _warnings.Clear();
-        foreach (var item in _stages.Values)
+        _progress.Stages.Clear();
+        foreach (var (stage, title) in DefaultStages)
         {
+            var item = _stages[stage];
+            item.Title = title;
             Set(item, StageState.Pending);
             item.Percent = 0;
             item.DetailLeft = item.DetailCenter = item.DetailRight = null;
+            _progress.Stages.Add(item);
         }
 
         Shell.Steps.Clear();
@@ -247,6 +350,11 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             Set(network, StageState.Skipped);
         else if (network.State == StageState.Skipped)
             Set(network, StageState.Pending);
+
+        var order = WinPeStageTracker.Order(plan.Config, plan.Plan, usesNetwork);
+        _progress.Stages.Clear();
+        foreach (var stage in order)
+            _progress.Stages.Add(_stages[stage]);
     }
 
     private void Enter(WinPeUiStage? stage, string agentStage)
@@ -284,6 +392,8 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
 
     private void OnProgress(OperationProgress progress)
     {
+        SetUninterruptible(WinPeStageTracker.IsUninterruptible(progress.Stage));
+
         if (progress.Stage.StartsWith("network.", StringComparison.Ordinal) && progress.Message is { } message)
         {
             if (Shell.Page is SystemPageViewModel system && system.IsLoading)
@@ -361,26 +471,39 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             item.IsIndeterminate = false;
     }
 
+    private void SetUninterruptible(bool value)
+    {
+        if (_uninterruptible == value)
+            return;
+
+        _uninterruptible = value;
+        _progress.IsUninterruptible = value;
+        _cancelCommand?.NotifyCanExecuteChanged();
+    }
+
     private void ShowProgress()
     {
         Shell.Page = _progress;
         Shell.ShowFooter = true;
         var armed = false;
         RelayCommand? cancel = null;
-        cancel = new RelayCommand(() =>
-        {
-            // Cancelar no meio da gravação pede um segundo clique.
-            if (!armed)
+        cancel = new RelayCommand(
+            () =>
             {
-                armed = true;
-                Shell.SecondaryText = "Clique de novo para cancelar";
-                return;
-            }
+                // Cancelar no meio da gravação pede um segundo clique.
+                if (!armed)
+                {
+                    armed = true;
+                    Shell.SecondaryText = "Clique de novo para cancelar";
+                    return;
+                }
 
-            Shell.SecondaryText = "Cancelando...";
-            _cancelReboot = true;
-            _cts.Cancel();
-        });
+                Shell.SecondaryText = "Cancelando...";
+                _cancelReboot = true;
+                _cts.Cancel();
+            },
+            () => !_uninterruptible);
+        _cancelCommand = cancel;
         Shell.SecondaryText = "Cancelar";
         Shell.SecondaryCommand = cancel;
         Shell.PrimaryText = null;
@@ -1116,6 +1239,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                 || message.StartsWith("Desligando em", StringComparison.Ordinal))
             {
                 _rebooting = true;
+                _cancelCommand = null;
                 Shell.SecondaryText = "Não reiniciar";
                 Shell.SecondaryCommand = new RelayCommand(() => _cancelReboot = true);
             }
@@ -1158,6 +1282,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
 
     private void Buttons(string primary, IRelayCommand primaryCommand, string? secondary = null, IRelayCommand? secondaryCommand = null)
     {
+        _cancelCommand = null;
         Shell.ShowFooter = true;
         Shell.PrimaryIsDanger = false;
         Shell.PrimaryText = primary;
@@ -1175,10 +1300,57 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
 
     private void ShowWait(string message)
     {
+        _cancelCommand = null;
         Shell.Page = new WaitPageViewModel { Message = message };
         Shell.PrimaryText = null;
         Shell.SecondaryText = null;
         Shell.BackText = null;
+    }
+
+    private static IReadOnlyList<LogTargetVolume> GetLogTargetVolumes()
+    {
+        List<LogTargetVolume> volumes = [];
+        try
+        {
+            foreach (var drive in DriveInfo.GetDrives())
+            {
+                try
+                {
+                    if (!drive.IsReady || drive.DriveType is not (DriveType.Removable or DriveType.Fixed))
+                        continue;
+
+                    var root = drive.RootDirectory.FullName;
+                    if (string.Equals(WinPeDiskSelector.NormalizeVolumeRoot(root), @"X:\", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    var kind = drive.DriveType == DriveType.Removable ? "removível" : "fixo";
+                    string? volumeLabel = null;
+                    try
+                    {
+                        volumeLabel = drive.VolumeLabel;
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        volumeLabel = null;
+                    }
+
+                    var label = string.IsNullOrWhiteSpace(volumeLabel)
+                        ? $"{root} ({kind})"
+                        : $"{root} · {volumeLabel.Trim()} ({kind})";
+                    volumes.Add(new LogTargetVolume(root, label));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // Um volume inacessível não impede listar os demais.
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+
+        return volumes.OrderBy(v => v.Root, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     /// <summary>Troca o texto só se a tela de espera ainda estiver aberta; nunca substitui uma pergunta.</summary>

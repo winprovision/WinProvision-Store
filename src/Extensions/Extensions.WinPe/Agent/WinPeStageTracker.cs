@@ -47,6 +47,51 @@ public static class WinPeStageTracker
         };
     }
 
+    /// <summary>Etapas deste plano, na ordem em que vão acontecer.</summary>
+    /// <param name="usesNetwork">A rede é verificada nesta execução.</param>
+    public static IReadOnlyList<WinPeUiStage> Order(WinPeAutonomousConfig config, WinPePartitionPlan plan, bool usesNetwork)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        ArgumentNullException.ThrowIfNull(plan);
+
+        List<WinPeUiStage> order = [];
+        void Add(WinPeUiStage stage)
+        {
+            if (!order.Contains(stage))
+                order.Add(stage);
+        }
+
+        if (usesNetwork)
+            Add(WinPeUiStage.Network);
+        if (config.Ffu.Enabled)
+            Add(WinPeUiStage.Backup);
+
+        foreach (var step in plan.Steps)
+        {
+            if (FromPartitionStep($"partition.{step.Kind}") is { } stage)
+                Add(stage);
+        }
+
+        Add(WinPeUiStage.Boot);
+        if (config.AnswerFile.Mode != WinPeAnswerFileMode.None || config.Oem.Enabled)
+            Add(WinPeUiStage.Answer);
+        if (!string.IsNullOrEmpty(config.Drivers.RelativePath))
+            Add(WinPeUiStage.Drivers);
+        Add(WinPeUiStage.Restart);
+        return order;
+    }
+
+    /// <summary>Passos de disco que rodam até o fim: cancelar no meio deixaria a tabela de partições pela metade.</summary>
+    public static bool IsUninterruptible(string progressStage)
+    {
+        ArgumentNullException.ThrowIfNull(progressStage);
+        return progressStage is "partition.ShrinkAndCreateStagePartition"
+            or "partition.SelectiveDeleteAndCreateOsLayout"
+            or "partition.CleanAndCreateOsLayout"
+            or "partition.CleanAndCreateSecondaryDataDisk"
+            or "partition.FinalizeRemoveStageAndExtend";
+    }
+
     private static WinPeUiStage? FromPartitionStep(string progressStage)
     {
         const string prefix = "partition.";

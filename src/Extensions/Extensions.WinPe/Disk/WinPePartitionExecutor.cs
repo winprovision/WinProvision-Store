@@ -119,7 +119,8 @@ public sealed class WinPePartitionExecutor
                 FailedStep: failedStep,
                 StagePreserved: stagePreserved,
                 StateSummary: summary,
-                Logs: logs);
+                Logs: logs,
+                FailureReason: reason);
 
             return new OperationResult<WinPePartitionExecutionResult>(status, executionResult, code, summary, exitCode);
         }

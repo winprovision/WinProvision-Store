@@ -134,6 +134,32 @@ public sealed class WinPeAgentOrchestrator
             Behavior = config.Behavior with { PostInstallAction = choice.FinalAction },
         };
 
+    /// <summary>O que a pessoa precisa saber do disco depois de uma falha, em uma frase.</summary>
+    private static string DescribeDiskState(bool executionStarted, WinPePartitionExecutionResult? execution)
+    {
+        if (!executionStarted)
+            return "Esta tentativa não alterou nenhum disco.";
+        if (execution is null)
+            return "Não foi possível confirmar o estado do disco.";
+
+        var state = execution.FinalOsDiskState switch
+        {
+            WinPeDiskExecutionState.Intact => "O disco do Windows não foi alterado.",
+            WinPeDiskExecutionState.DownloadingToExistingVolume => "As partições não foram alteradas; a imagem estava sendo baixada no disco.",
+            WinPeDiskExecutionState.StagePartitionCreated or WinPeDiskExecutionState.StageImageVerified =>
+                "Uma partição temporária foi criada para a imagem; o sistema anterior ainda não foi apagado.",
+            WinPeDiskExecutionState.PartitionsWipedStagePreserved =>
+                "O disco foi apagado. A imagem baixada está preservada: tentar de novo não baixa outra vez.",
+            WinPeDiskExecutionState.OsLayoutCreated => "O disco foi apagado e particionado, mas o Windows não foi instalado.",
+            WinPeDiskExecutionState.WipedAwaitingDownload => "O disco foi apagado e a imagem ainda não foi baixada.",
+            _ => "O Windows foi copiado para o disco, mas a instalação não terminou: o computador pode não iniciar.",
+        };
+
+        return execution.DiskStates.Count > 1 && execution.DiskStates.Values.Count(s => s != WinPeDiskExecutionState.Intact) > 1
+            ? $"{state} Discos de dados também foram apagados."
+            : state;
+    }
+
     public async Task<WinPeAgentRunResult> RunAsync(
         WinPeAgentOptions options,
         CancellationToken cancellationToken = default)
@@ -152,6 +178,8 @@ public sealed class WinPeAgentOrchestrator
         WinPePartitionExecutionResult? partitionExecResult = null;
         WinPePostApplyResult? postApplyResult = null;
         var windowsVolumeReady = false;
+        var executionStarted = false;
+        string? failureReason = null;
 
         async Task<WinPeAgentRunResult> FailAsync(string stage, string message, int exitCode = 1)
         {
@@ -188,7 +216,9 @@ public sealed class WinPeAgentOrchestrator
                 ExecutedPowerAction: null,
                 Warnings: warnings,
                 LogFilePath: logger.TextLogPath,
-                CopiedWindowsLogPath: copiedWinLog);
+                CopiedWindowsLogPath: copiedWinLog,
+                Reason: failureReason ?? sanitized,
+                DiskState: options.DryRun ? null : DescribeDiskState(executionStarted, partitionExecResult));
         }
 
         void MarkStage(string stage) => _onStageStarted?.Invoke(stage);
@@ -792,6 +822,7 @@ public sealed class WinPeAgentOrchestrator
                     logger.Info(p.Stage, p.Message);
             });
 
+            executionStarted = true;
             var execCall = await executor.ExecuteAsync(partitionPlan, config, execProgress, cancellationToken).ConfigureAwait(false);
             partitionExecResult = execCall.Value;
             // Com o layout novo criado, W: é o volume deste plano: em caso de falha os logs podem ir para lá.
@@ -800,6 +831,7 @@ public sealed class WinPeAgentOrchestrator
             if (!execCall.IsSuccess)
             {
                 var exitCode = execCall.Status == OperationStatus.Cancelled ? 130 : 12;
+                failureReason = partitionExecResult?.FailureReason is { } reason ? logger.Sanitize(reason) : null;
                 return await FailAsync(
                     "execute",
                     execCall.Message ?? "Falha durante a execução do plano de particionamento/aplicação.",

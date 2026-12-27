@@ -204,6 +204,7 @@ public sealed partial class ProgressPageViewModel : ObservableObject
     public ObservableCollection<string> Log { get; } = [];     // linhas "19:23:12  Baixando..."
     [ObservableProperty] private bool _isLogExpanded = true;
     [ObservableProperty] private string _lastLogLine = "";
+    [ObservableProperty] private bool _isUninterruptible;
 }
 
 /// <summary>Contagem regressiva antes de apagar (autônomo).</summary>
@@ -218,11 +219,28 @@ public sealed partial class CountdownPageViewModel : ObservableObject
     [ObservableProperty] private double _sweepAngle = 360;  // graus do anel
 }
 
-/// <summary>Fim: sucesso ou erro, com o caminho do log.</summary>
+public sealed record LogTargetVolume(string Root, string Label);
+
+/// <summary>Fim: sucesso ou erro, com detalhes técnicos, estado do disco e exportação do log.</summary>
 public sealed partial class ResultPageViewModel : ObservableObject
 {
     public required bool Succeeded { get; init; }
     public required string Title { get; init; }
     public required string Message { get; init; }
+    public string? TechnicalMessage { get; init; }
+    public string? DiskState { get; init; }
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+    public string? WarningsText => Warnings.Count > 0 ? string.Join(Environment.NewLine, Warnings) : null;
     public string? LogPath { get; init; }
+    public bool HasTechnicalDetails =>
+        !string.IsNullOrWhiteSpace(TechnicalMessage)
+        || !string.IsNullOrWhiteSpace(WarningsText)
+        || !string.IsNullOrWhiteSpace(LogPath);
+    public IReadOnlyList<LogTargetVolume> LogVolumes { get; init; } = [];
+    public bool CanSaveLog => !string.IsNullOrWhiteSpace(LogPath) && LogVolumes.Count > 0;
+    public ICommand? SaveLogCommand { get; init; }
+    [ObservableProperty] private LogTargetVolume? _selectedLogVolume;
+    [ObservableProperty] private string? _logSaveMessage;
+    [ObservableProperty] private bool _logSaveIsError;
+    [ObservableProperty] private string? _actionError;
 }

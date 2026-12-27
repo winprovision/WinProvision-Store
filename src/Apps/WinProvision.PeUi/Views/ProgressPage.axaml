@@ -35,9 +35,36 @@
     </UserControl.Styles>
 
     <Grid Margin="26,20" ColumnDefinitions="2.4*, 20, *">
-        <!-- Coluna esquerda: lista de etapas + registro recolhível -->
-        <Grid Grid.Column="0" RowDefinitions="*, Auto">
-            <ScrollViewer Grid.Row="0"
+        <!-- Coluna esquerda: faixa de aviso + lista de etapas + registro recolhível -->
+        <Grid Grid.Column="0" RowDefinitions="Auto, *, Auto">
+            <Border Grid.Row="0"
+                    Background="{StaticResource PeBgBlocked}"
+                    BorderBrush="{StaticResource PeBorderBlocked}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="14,10"
+                    Margin="0,0,0,12"
+                    IsVisible="{Binding IsUninterruptible}">
+                <Grid ColumnDefinitions="Auto, *">
+                    <Path Grid.Column="0"
+                          Width="16"
+                          Height="16"
+                          Stretch="Uniform"
+                          Fill="{StaticResource PeWarning}"
+                          Data="M12,2 L22,20 H2 Z M11,9 H13 V14 H11 Z M11,16 H13 V18 H11 Z"
+                          Margin="0,0,10,0"
+                          VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1"
+                               Text="Alterando as partições do disco. Esta etapa não pode ser cancelada; não desligue o computador."
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PeWarning}"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Row="1"
                           VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled"
                           Margin="0,0,0,12">
@@ -160,7 +187,7 @@
             </ScrollViewer>
 
             <!-- Registro de atividades recolhível -->
-            <Border Grid.Row="1" Classes="pe-card" Padding="16,12">
+            <Border Grid.Row="2" Classes="pe-card" Padding="16,12">
                 <StackPanel Spacing="8">
                     <Button Classes="pe-log-toggle" Click="OnToggleLogClick">
                         <Grid ColumnDefinitions="*, Auto">

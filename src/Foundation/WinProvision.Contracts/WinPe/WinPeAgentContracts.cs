@@ -72,7 +72,10 @@ public sealed record WinPeAgentRunResult(
     WinPePostInstallAction? ExecutedPowerAction = null,
     IReadOnlyList<string>? Warnings = null,
     string? LogFilePath = null,
-    string? CopiedWindowsLogPath = null);
+    string? CopiedWindowsLogPath = null,
+    // Numa falha: o motivo sozinho e o que aconteceu com o disco nesta tentativa.
+    string? Reason = null,
+    string? DiskState = null);
 
 /// <summary>Abstração do ambiente de runtime WinPE para testes determinísticos com fakes.</summary>
 public interface IWinPeRuntimeEnvironment

@@ -171,7 +171,9 @@ public sealed record WinPePartitionExecutionResult(
     WinPePartitionStepKind? FailedStep,
     bool StagePreserved,
     string StateSummary,
-    IReadOnlyList<WinPePartitionLogEntry> Logs);
+    IReadOnlyList<WinPePartitionLogEntry> Logs,
+    // Só o motivo, sem o estado dos discos que o resumo traz junto.
+    string? FailureReason = null);
 
 /// <summary>Requisição para exclusão seletiva de partições GPT por GUID preservando apenas <see cref="PreservePartitionId"/>.</summary>
 public sealed record WinPeSelectiveDeleteGptRequest(

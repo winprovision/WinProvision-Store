@@ -100,6 +100,11 @@
             <Setter Property="Background" Value="#242424" />
             <Setter Property="BorderBrush" Value="#454545" />
         </Style>
+        <Style Selector="Button.pe-btn-secondary:disabled /template/ ContentPresenter">
+            <Setter Property="Background" Value="#222222" />
+            <Setter Property="BorderBrush" Value="#303030" />
+            <Setter Property="Foreground" Value="{StaticResource PeTextMuted}" />
+        </Style>
         <Style Selector="Button.pe-btn-secondary:focus-visible /template/ ContentPresenter">
             <Setter Property="BorderBrush" Value="{StaticResource PeFocusRing}" />
             <Setter Property="BorderThickness" Value="2" />
