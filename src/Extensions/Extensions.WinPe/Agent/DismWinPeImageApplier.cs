@@ -13,7 +13,8 @@ public sealed record WinPeImageIndexEntry(int Index, string Name, string? Editio
 /// <summary>
 /// Implementação real de <see cref="IWinPeImageApplier"/> usando <c>dism.exe</c>:
 /// resolve o índice pela edição (<c>/Get-WimInfo</c>) sem menu interativo e aplica com
-/// <c>/Apply-Image</c> (suportando <c>.swm</c> via <c>/SWMFile</c>, <c>/Compact</c>, <c>/CheckIntegrity</c> e <c>/ScratchDir</c>).
+/// <c>/Apply-Image</c> (suportando <c>.swm</c> via <c>/SWMFile</c>, <c>/Compact</c> e <c>/ScratchDir</c>).
+/// Sem <c>/CheckIntegrity</c>: a imagem baixada já tem o hash conferido no download e na cópia para a WP_STAGE.
 /// </summary>
 public sealed partial class DismWinPeImageApplier : IWinPeImageApplier
 {
@@ -81,7 +82,6 @@ public sealed partial class DismWinPeImageApplier : IWinPeImageApplier
         args.Add($"/ApplyDir:{request.ApplyDirectory}");
         if (request.CompactOs)
             args.Add("/Compact");
-        args.Add("/CheckIntegrity");
         args.Add($"/ScratchDir:{request.ScratchDirectory}");
 
         progress?.Report(new OperationProgress(

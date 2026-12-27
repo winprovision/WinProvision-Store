@@ -61,7 +61,7 @@ public sealed class DismWinPeImageApplierTests
         Assert.Contains("/Index:6", applyCall.Arguments);
         Assert.Contains(@"/ApplyDir:W:\", applyCall.Arguments);
         Assert.Contains("/Compact", applyCall.Arguments);
-        Assert.Contains("/CheckIntegrity", applyCall.Arguments);
+        Assert.DoesNotContain("/CheckIntegrity", applyCall.Arguments);
         Assert.Contains(@"/ScratchDir:W:\Windows\Temp", applyCall.Arguments);
         Assert.Contains(progress, p => p.Stage == "dism.apply" && p.Percentage == 50.0);
     }
