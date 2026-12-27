@@ -14,6 +14,7 @@ namespace WinProvision.Extensions.WinPe.Disk;
 /// </summary>
 public sealed class WinPePartitionExecutor
 {
+    private const int MaxWipeAttempts = 3;
     private static readonly TimeSpan DiskpartTimeout = TimeSpan.FromMinutes(10);
 
     private readonly IProcessRunner _processRunner;
@@ -28,6 +29,7 @@ public sealed class WinPePartitionExecutor
     private readonly string _diskpartPath;
     private readonly string _scriptTempDirectory;
     private readonly TimeSpan _settleDelay;
+    private Action<int, string>? _warn;
 
     public WinPePartitionExecutor(
         IProcessRunner processRunner,
@@ -102,6 +104,8 @@ public sealed class WinPePartitionExecutor
             logs.Add(entry);
             _onLog?.Invoke(entry);
         }
+
+        _warn = (diskNumber, message) => Log("WARN", null, diskNumber, message);
 
         OperationResult<WinPePartitionExecutionResult> BuildFailure(
             OperationStatus status,
@@ -257,7 +261,7 @@ public sealed class WinPePartitionExecutor
                         break;
 
                     case WinPePartitionStepKind.CleanAndCreateSecondaryDataDisk:
-                        stepResult = await ExecuteCleanSecondaryDiskAsync(step, diskStates).ConfigureAwait(false);
+                        stepResult = await ExecuteCleanSecondaryDiskAsync(step, plan, diskStates).ConfigureAwait(false);
                         break;
 
                     case WinPePartitionStepKind.ApplyImage:
@@ -740,7 +744,8 @@ public sealed class WinPePartitionExecutor
             script.Value,
             step.DiskNumber.Value,
             expectedMinPartitions: step.ExpectedMinimumPartitionsAfter,
-            requiredVolumesOnDisk: requiredVolumes).ConfigureAwait(false);
+            requiredVolumesOnDisk: requiredVolumes,
+            wipeTarget: WinPeDiskIdentity.FromDisk(plan.OsDisk)).ConfigureAwait(false);
 
         if (!runResult.IsSuccess)
             return runResult;
@@ -751,6 +756,7 @@ public sealed class WinPePartitionExecutor
 
     private async Task<OperationResult> ExecuteCleanSecondaryDiskAsync(
         WinPePartitionStep step,
+        WinPePartitionPlan plan,
         Dictionary<int, WinPeDiskExecutionState> diskStates)
     {
         if (!step.DiskNumber.HasValue || string.IsNullOrWhiteSpace(step.VolumeLabel))
@@ -767,7 +773,10 @@ public sealed class WinPePartitionExecutor
             script.Value,
             step.DiskNumber.Value,
             expectedMinPartitions: step.ExpectedMinimumPartitionsAfter ?? 1,
-            requiredVolumesOnDisk: []).ConfigureAwait(false);
+            requiredVolumesOnDisk: [],
+            wipeTarget: plan.SecondaryDisks.FirstOrDefault(d => d.DiskNumber == step.DiskNumber.Value) is { } secondary
+                ? WinPeDiskIdentity.FromDisk(secondary)
+                : null).ConfigureAwait(false);
 
         if (!runResult.IsSuccess)
             return runResult;
@@ -889,28 +898,45 @@ public sealed class WinPePartitionExecutor
     }
 
     /// <summary>
-    /// Executa o script e relê os discos até confirmar o estado resultante.
+    /// Executa o script e relê os discos até confirmar o estado resultante. Com <paramref name="wipeTarget"/> (script que
+    /// começa em <c>CLEAN</c> e por isso pode recomeçar do zero), uma falha do diskpart é repetida depois de confirmar
+    /// de novo a identidade do disco.
     /// </summary>
     private async Task<OperationResult<WinPeDiskProbeSnapshot>> RunDiskpartAndVerifySnapshotAsync(
         string script,
         int diskNumber,
         int? expectedMinPartitions,
-        IReadOnlyList<string> requiredVolumesOnDisk)
+        IReadOnlyList<string> requiredVolumesOnDisk,
+        WinPeDiskIdentity? wipeTarget = null)
     {
-        var run = await RunDiskpartAsync(script).ConfigureAwait(false);
-        if (run.TimedOut)
+        for (var attempt = 1; ; attempt++)
         {
-            return OperationResults.Fail<WinPeDiskProbeSnapshot>(
-                OperationErrorCode.Timeout,
-                $"diskpart.exe excedeu o tempo limite no disco {diskNumber}.");
-        }
+            var run = await RunDiskpartAsync(script).ConfigureAwait(false);
+            if (run.TimedOut)
+            {
+                return OperationResults.Fail<WinPeDiskProbeSnapshot>(
+                    OperationErrorCode.Timeout,
+                    $"diskpart.exe excedeu o tempo limite no disco {diskNumber}.");
+            }
 
-        if (run.ExitCode != 0)
-        {
-            return OperationResults.Fail<WinPeDiskProbeSnapshot>(
-                OperationErrorCode.ProcessNonZeroExit,
-                $"diskpart.exe falhou no disco {diskNumber} (código {run.ExitCode}): {WinPeToolOutput.Summarize(run)}",
-                run.ExitCode);
+            if (run.ExitCode == 0)
+                break;
+
+            var failure = $"diskpart.exe falhou no disco {diskNumber} (código {run.ExitCode}): {WinPeToolOutput.Summarize(run)}";
+            if (wipeTarget is null || attempt >= MaxWipeAttempts)
+                return OperationResults.Fail<WinPeDiskProbeSnapshot>(OperationErrorCode.ProcessNonZeroExit, failure, run.ExitCode);
+
+            _warn?.Invoke(diskNumber, $"{failure} Nova tentativa ({attempt + 1}/{MaxWipeAttempts}).");
+            await Task.Delay(_settleDelay, _timeProvider).ConfigureAwait(false);
+
+            // O número do disco pode ter mudado entre as tentativas: nunca repetir CLEAN sem conferir.
+            var target = await WinPeDiskSettle.WaitAsync(
+                _diskProbe,
+                snapshot => WinPeDiskSelector.RevalidateTargets([wipeTarget], snapshot),
+                _settleDelay,
+                _timeProvider).ConfigureAwait(false);
+            if (!target.IsSuccess)
+                return OperationResults.Fail<WinPeDiskProbeSnapshot>(target.ErrorCode, $"{failure} {target.Message}", run.ExitCode);
         }
 
         return await WinPeDiskSettle.WaitAsync(

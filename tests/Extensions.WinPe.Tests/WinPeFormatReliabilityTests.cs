@@ -58,6 +58,65 @@ public sealed class WinPeFormatReliabilityTests
         Assert.Contains("The device is not ready.", result.Value!.FailureReason, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task TransientDiskpartFailureRestartsTheCleanScript()
+    {
+        var rig = new WipeRig();
+        rig.OnClean = attempt =>
+        {
+            if (attempt < 3)
+                return DeviceError;
+
+            rig.Current = rig.Layout("S:\\", "W:\\", "R:\\");
+            return Success;
+        };
+
+        var result = await rig.RunAsync();
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Equal(3, rig.CleanCount);
+        Assert.Contains(result.Value!.Logs, l => l.Level == "WARN" && l.Message.Contains("2/3", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task PersistentDiskpartFailureStopsAfterThreeAttempts()
+    {
+        var rig = new WipeRig { OnClean = _ => DeviceError };
+
+        var result = await rig.RunAsync();
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(3, rig.CleanCount);
+    }
+
+    [Fact]
+    public async Task CleanIsNotRepeatedWhenTheDiskNumberNowBelongsToAnotherDisk()
+    {
+        var rig = new WipeRig();
+        rig.OnClean = _ =>
+        {
+            rig.Current = rig.OtherDisk();
+            return DeviceError;
+        };
+
+        var result = await rig.RunAsync();
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(1, rig.CleanCount);
+        Assert.Contains("número de série", result.Value!.FailureReason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DiskpartTimeoutIsNotRepeated()
+    {
+        var rig = new WipeRig { OnClean = _ => new ProcessRunResult(-1, string.Empty, string.Empty, true) };
+
+        var result = await rig.RunAsync();
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(1, rig.CleanCount);
+    }
+
     /// <summary>Disco simulado para a estratégia que limpa o disco e depois baixa a imagem.</summary>
     private sealed class WipeRig
     {
