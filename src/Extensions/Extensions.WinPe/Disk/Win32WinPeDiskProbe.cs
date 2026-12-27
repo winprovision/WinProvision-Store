@@ -255,7 +255,7 @@ public sealed partial class Win32WinPeDiskProbe : IWinPeDiskProbe
             trimEnabled = trim;
 
         long sizeBytes = 0;
-        if (TryQueryDriveGeometryEx(handle, out var geometrySize, out var geoError))
+        if (TryQueryDriveGeometryEx(handle, out var geometrySize, out var bytesPerSector, out var geoError))
         {
             sizeBytes = geometrySize;
         }
@@ -313,7 +313,8 @@ public sealed partial class Win32WinPeDiskProbe : IWinPeDiskProbe
             PartitionCount: partitionCount,
             VolumeRoots: volumeRoots,
             ProbeError: probeError,
-            Partitions: partitions);
+            Partitions: partitions,
+            BytesPerSector: bytesPerSector);
     }
 
     private static IReadOnlyList<WinPeDiskPartitionEntry> AttachVolumeRootsToPartitions(
@@ -413,16 +414,17 @@ public sealed partial class Win32WinPeDiskProbe : IWinPeDiskProbe
         return false;
     }
 
-    private static bool TryQueryDriveGeometryEx(SafeFileHandle handle, out long diskSizeBytes, out int error)
+    private static bool TryQueryDriveGeometryEx(SafeFileHandle handle, out long diskSizeBytes, out int bytesPerSector, out int error)
     {
         Span<byte> output = stackalloc byte[256];
         if (TryDeviceIoControl(handle, IoctlDiskGetDriveGeometryEx, ReadOnlySpan<byte>.Empty, output, out var returned, out error)
-            && Win32StorageParsers.TryParseDriveGeometryEx(output[..(int)returned], out diskSizeBytes))
+            && Win32StorageParsers.TryParseDriveGeometryEx(output[..(int)returned], out diskSizeBytes, out bytesPerSector))
         {
             return true;
         }
 
         diskSizeBytes = 0;
+        bytesPerSector = 0;
         return false;
     }
 

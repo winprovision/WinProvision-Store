@@ -103,15 +103,17 @@ internal static class Win32StorageParsers
         return true;
     }
 
-    public static bool TryParseDriveGeometryEx(ReadOnlySpan<byte> buffer, out long diskSizeBytes)
+    public static bool TryParseDriveGeometryEx(ReadOnlySpan<byte> buffer, out long diskSizeBytes, out int bytesPerSector)
     {
-        // DISK_GEOMETRY_EX: DISK_GEOMETRY (24 bytes) seguido de DiskSize (Int64, offset 24).
+        // DISK_GEOMETRY_EX: DISK_GEOMETRY (24 bytes, BytesPerSector no offset 20) seguido de DiskSize (Int64, offset 24).
         if (buffer.Length < 32)
         {
             diskSizeBytes = 0;
+            bytesPerSector = 0;
             return false;
         }
 
+        bytesPerSector = BinaryPrimitives.ReadInt32LittleEndian(buffer.Slice(20, 4));
         diskSizeBytes = BinaryPrimitives.ReadInt64LittleEndian(buffer.Slice(24, 8));
         return diskSizeBytes >= 0;
     }

@@ -80,6 +80,8 @@ Quando o `diskpart` falha em um script que começa em `CLEAN` (disco do Windows 
 
 Quando a mídia inicia de novo e encontra uma `WP_STAGE` íntegra, a instalação continua a partir dela, sem baixar a imagem outra vez. Isso vale também quando a energia caiu depois de apagar as partições antigas e antes de criar as novas, caso em que só a `WP_STAGE` resta no disco.
 
+O espaço antes da `WP_STAGE` precisa comportar EFI, MSR e 20 GiB para o Windows. O planejador descarta partições que não atendem e o motor confere a posição real antes de apagar qualquer partição. Em discos com setor nativo de 4 KB, a partição EFI tem no mínimo 300 MB: um valor menor é elevado e a revisão mostra um aviso.
+
 A interface gráfica (`winpe-ui`) lê o arquivo opcional `WinProvision\pe-ui-profile.json` da mídia. Ele muda só o que aparece: nomes das etapas, edições oferecidas (entre as que o catálogo ou a imagem têm) e campos da revisão. O que faltar usa o padrão; um arquivo inválido ou com campo desconhecido é ignorado com aviso. `OsDisk` e `WipedDisks` precisam aparecer sempre.
 
 ```json

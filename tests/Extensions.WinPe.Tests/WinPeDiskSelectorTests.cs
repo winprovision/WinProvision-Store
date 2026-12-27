@@ -683,9 +683,11 @@ public sealed class WinPeDiskSelectorTests
 
         // 3. DISK_GEOMETRY_EX.
         var geom = new byte[40];
+        BinaryPrimitives.WriteInt32LittleEndian(geom.AsSpan(20, 4), 4096);
         BinaryPrimitives.WriteInt64LittleEndian(geom.AsSpan(24, 8), 512L * GiB);
-        Assert.True(Win32StorageParsers.TryParseDriveGeometryEx(geom, out var parsedSize));
+        Assert.True(Win32StorageParsers.TryParseDriveGeometryEx(geom, out var parsedSize, out var parsedSector));
         Assert.Equal(512L * GiB, parsedSize);
+        Assert.Equal(4096, parsedSector);
 
         // 4. DRIVE_LAYOUT_INFORMATION_EX: MBR vazio com 4 slots zerados deve contar 0 partições.
         var emptyMbr = new byte[48 + (4 * 144)];

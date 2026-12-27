@@ -142,6 +142,79 @@ public sealed class WinPeFormatReliabilityTests
         Assert.Equal(1, rig.DeleteCount);
     }
 
+    [Fact]
+    public async Task NothingIsErasedWhenTheLayoutDoesNotFitBeforeTheStagePartition()
+    {
+        var rig = new ResumeRig(InitialOsPartitions(), stageOffsetBytes: 10 * GiB);
+
+        var result = await rig.RunAsync();
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(0, rig.DeleteCount);
+        Assert.Equal(WinPeDiskExecutionState.Intact, result.Value!.FinalOsDiskState);
+        Assert.Contains("antes de WP_STAGE", result.Value.FailureReason, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(20, false)]
+    [InlineData(60, true)]
+    public void ShrinkIsPlannedOnlyWhenTheNewLayoutFitsBeforeTheStagePartition(int windowsSizeGb, bool accepted)
+    {
+        var disk = MakeDisk(
+            0,
+            volumeRoots: ["C:\\"],
+            partitions: 1,
+            partitionEntries: [new(1, PartWinId, Guid.Empty, 1 * MiB, windowsSizeGb * GiB, "C:\\")]);
+
+        var plan = PlanSingleDisk(
+            disk,
+            MakeConfig(),
+            new WinPeExistingPartitionInfo(
+                PartWinId, windowsSizeGb * GiB, "C:\\", "NTFS", "Windows", MaxShrinkableMb: 15000, AvailableFreeBytes: 15 * GiB));
+
+        Assert.Equal(accepted, plan.IsSuccess);
+        if (!accepted)
+            Assert.Contains("antes de WP_STAGE", plan.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(4096, 200, 300)]
+    [InlineData(4096, 500, 500)]
+    [InlineData(512, 200, 200)]
+    public void EfiPartitionRespectsTheMinimumOf4KnDisks(int bytesPerSector, int configuredMb, int expectedMb)
+    {
+        var config = MakeConfig(strategy: WinPeDownloadStrategy.WipeThenDownload);
+        config = config with { Disk = config.Disk with { SystemPartitionMb = configuredMb } };
+
+        var plan = PlanSingleDisk(MakeDisk(0) with { BytesPerSector = bytesPerSector }, config);
+
+        Assert.True(plan.IsSuccess, plan.Message);
+        Assert.Equal(expectedMb, plan.Value!.Steps.Single(s => s.Kind == WinPePartitionStepKind.CleanAndCreateOsLayout).SystemPartitionMb);
+        Assert.Equal(expectedMb != configuredMb, plan.Value.Warnings.Any(w => w.Contains("setores de 4 KB", StringComparison.Ordinal)));
+    }
+
+    private static OperationResult<WinPePartitionPlan> PlanSingleDisk(
+        WinPeDiskInfo disk,
+        WinPeAutonomousConfig config,
+        params WinPeExistingPartitionInfo[] partitions)
+    {
+        var snapshot = new WinPeDiskProbeSnapshot(
+            WinPeFirmwareType.Uefi,
+            null,
+            [disk],
+            [new WinPeVolumeInfo("M:\\", []), .. disk.VolumeRoots.Select(r => new WinPeVolumeInfo(r, [0]))]);
+        var selection = new WinPeDiskSelectionContext("M:\\");
+        return WinPePartitionPlanner.Plan(
+            snapshot,
+            WinPeDiskSelector.Select(snapshot, config.Disk, selection).Value!,
+            config,
+            new WinPePartitionPlanningContext(
+                SelectionContext: selection,
+                NetworkVerified: true,
+                DownloadImage: MakeImage(),
+                OsDiskExistingPartitions: partitions));
+    }
+
     /// <summary>Disco simulado para a estratégia que limpa o disco e depois baixa a imagem.</summary>
     private sealed class WipeRig
     {
@@ -214,7 +287,6 @@ public sealed class WinPeFormatReliabilityTests
     /// <summary>Disco simulado para a retomada a partir de uma WP_STAGE já validada.</summary>
     private sealed class ResumeRig
     {
-        private static readonly WinPeDiskPartitionEntry Stage = new(9, PartStageId, Guid.Empty, 200 * GiB, 5 * GiB, "T:\\");
         private static readonly IReadOnlyList<WinPeDiskPartitionEntry> OsPartitions =
         [
             new(1, NewEfiId, Guid.Empty, 1 * MiB, 300 * MiB, "S:\\"),
@@ -222,11 +294,13 @@ public sealed class WinPeFormatReliabilityTests
             new(3, NewWinId, Guid.Empty, 317 * MiB, 190 * GiB, "W:\\"),
         ];
 
+        private readonly WinPeDiskPartitionEntry _stage;
         private readonly WinPeDiskProbeSnapshot _initial;
 
-        public ResumeRig(IReadOnlyList<WinPeDiskPartitionEntry> oldPartitions)
+        public ResumeRig(IReadOnlyList<WinPeDiskPartitionEntry> oldPartitions, long stageOffsetBytes = 200 * GiB)
         {
-            _initial = Snapshot([.. oldPartitions, Stage]);
+            _stage = new(9, PartStageId, Guid.Empty, stageOffsetBytes, 5 * GiB, "T:\\");
+            _initial = Snapshot([.. oldPartitions, _stage]);
             Current = _initial;
             OnFinalize = () =>
             {
@@ -235,7 +309,7 @@ public sealed class WinPeFormatReliabilityTests
             };
             OnDelete = () =>
             {
-                Current = Snapshot([Stage]);
+                Current = Snapshot([_stage]);
                 return OperationResult.Ok();
             };
         }
@@ -288,7 +362,7 @@ public sealed class WinPeFormatReliabilityTests
                     if (fs.ReadAllText(options.Arguments[1])!.Contains("DELETE PARTITION", StringComparison.Ordinal))
                         return OnFinalize();
 
-                    Current = Snapshot([.. OsPartitions, Stage]);
+                    Current = Snapshot([.. OsPartitions, _stage]);
                     return Success;
                 }),
                 new FakeDiskProbe(() => Current),

@@ -13,6 +13,8 @@ public static class WinPePartitionPlanner
     public const int StageSlackMb = 512;
     public const int DownloadFreeSpaceSlackMb = 256;
     public const int MinimumWindowsPartitionMb = 20 * 1024; // 20 GiB mínimos para o volume W:\
+    /// <summary>Mínimo da partição EFI em discos com setor nativo de 4 KB, segundo a documentação de particionamento UEFI/GPT da Microsoft.</summary>
+    public const int MinimumSystemPartitionMb4Kn = 300;
     public const string WipeCacheFolderName = "_WinProvisionCache";
 
     /// <summary>Calcula o tamanho da imagem arredondado para cima em MiB.</summary>
@@ -87,13 +89,31 @@ public static class WinPePartitionPlanner
             ? config.Disk.RecoveryPartitionMb
             : (int?)null;
 
-        return config.Image.Source switch
+        string? sectorWarning = null;
+        if (diskPlan.OsDisk.BytesPerSector >= 4096 && config.Disk.SystemPartitionMb < MinimumSystemPartitionMb4Kn)
+        {
+            sectorWarning =
+                $"O disco {diskPlan.OsDisk.DiskNumber} usa setores de 4 KB: a partição EFI passa de {config.Disk.SystemPartitionMb} MB para {MinimumSystemPartitionMb4Kn} MB.";
+            config = config with { Disk = config.Disk with { SystemPartitionMb = MinimumSystemPartitionMb4Kn } };
+        }
+
+        var plan = config.Image.Source switch
         {
             WinPeImageSource.LocalMedia => PlanLocalMedia(snapshot, diskPlan, config, context, recoveryMb, secondaryLabels),
             WinPeImageSource.DownloadEsd => PlanDownloadEsd(snapshot, diskPlan, config, context, recoveryMb, secondaryLabels),
             _ => Fail($"Origem de imagem não suportada: '{config.Image.Source}'."),
         };
+
+        return sectorWarning is not null && plan.IsSuccess && plan.Value is not null
+            ? OperationResults.Ok(plan.Value with { Warnings = [.. plan.Value.Warnings, sectorWarning] })
+            : plan;
     }
+
+    /// <summary>
+    /// Espaço exigido antes de WP_STAGE: EFI, MSR e Windows são criados ali e o Windows só é estendido depois que ela sai.
+    /// </summary>
+    internal static long RequiredBytesBeforeStage(int systemPartitionMb) =>
+        ((long)systemPartitionMb + WinPeDiskpartScriptBuilder.MsrPartitionMb + MinimumWindowsPartitionMb) * BytesPerMiB;
 
     /// <summary>
     /// Verifica se alguma letra de unidade necessária (S, W, T, R) está em uso por volume que não será liberado
@@ -349,7 +369,7 @@ public static class WinPePartitionPlanner
                 warnings: ["Disco alvo sem partições existentes; criando layout GPT diretamente para download em W:\\_WinProvisionStage."]);
         }
 
-        var shrinkAssessment = FindShrinkablePartition(diskPlan.OsDisk, context, image, requiredStageMb);
+        var shrinkAssessment = FindShrinkablePartition(diskPlan.OsDisk, context, image, requiredStageMb, config.Disk.SystemPartitionMb);
         if (!shrinkAssessment.IsSuccess || shrinkAssessment.Value is null)
         {
             var reason = shrinkAssessment.Message ?? "Não foi possível encolher a partição existente para criar WP_STAGE.";
@@ -725,7 +745,8 @@ public static class WinPePartitionPlanner
         WinPeDiskInfo osDisk,
         WinPePartitionPlanningContext context,
         WindowsImage image,
-        int requiredStageMb)
+        int requiredStageMb,
+        int systemPartitionMb)
     {
         if (osDisk.PartitionStyle != WinPeDiskPartitionStyle.Gpt)
         {
@@ -778,7 +799,20 @@ public static class WinPePartitionPlanner
                 "Nenhuma partição NTFS montada com PartitionId GPT válido foi encontrada no disco alvo para criar WP_STAGE.");
         }
 
-        var shrinkable = ntfsCandidates
+        // WP_STAGE nasce no fim da partição encolhida: o que vem antes dela precisa comportar o layout novo.
+        var requiredBeforeStage = RequiredBytesBeforeStage(systemPartitionMb);
+        var wellPlaced = ntfsCandidates
+            .Where(p => osDisk.Partitions?.FirstOrDefault(e => e.PartitionId == p.PartitionId) is not { } entry
+                || entry.StartingOffsetBytes + entry.LengthBytes - (requiredStageMb * BytesPerMiB) >= requiredBeforeStage)
+            .ToList();
+        if (wellPlaced.Count == 0)
+        {
+            return OperationResults.Fail<WinPeExistingPartitionInfo>(
+                OperationErrorCode.InvalidArgument,
+                $"Nenhuma partição NTFS deixaria {requiredBeforeStage / BytesPerMiB} MiB livres antes de WP_STAGE para criar EFI, MSR e Windows.");
+        }
+
+        var shrinkable = wellPlaced
             .Where(p => p.MaxShrinkableMb.HasValue
                 && p.MaxShrinkableMb.Value >= requiredShrinkableMb
                 && p.AvailableFreeBytes.HasValue

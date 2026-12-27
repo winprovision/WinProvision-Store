@@ -653,6 +653,19 @@ public sealed class WinPePartitionExecutor
         if (!preCheck.IsSuccess)
             return preCheck;
 
+        // Última conferência com o sistema antigo ainda intacto: o layout novo precisa caber antes de WP_STAGE.
+        var stageOffset = preProbe.Value.Disks
+            .First(d => d.DiskNumber == step.DiskNumber.Value).Partitions!
+            .First(p => p.PartitionId == preserveId.Value).StartingOffsetBytes;
+        var requiredBeforeStage = WinPePartitionPlanner.RequiredBytesBeforeStage(step.SystemPartitionMb.Value);
+        if (stageOffset < requiredBeforeStage)
+        {
+            return OperationResult.Fail(
+                OperationErrorCode.InvalidArgument,
+                $"Abortado antes de apagar: há {stageOffset / WinPePartitionPlanner.BytesPerMiB} MiB antes de WP_STAGE e o layout novo exige {requiredBeforeStage / WinPePartitionPlanner.BytesPerMiB} MiB. " +
+                "Use a estratégia de limpar o disco antes de baixar.");
+        }
+
         // 2. Excluir seletivamente por GUID via IWinPeGptLayoutEditor (sem CancellationToken). Na retomada de uma execução
         // interrompida logo após a exclusão, só resta WP_STAGE e não há o que apagar.
         diskStates[step.DiskNumber.Value] = WinPeDiskExecutionState.PartitionsWipedStagePreserved;
