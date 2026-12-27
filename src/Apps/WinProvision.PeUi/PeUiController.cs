@@ -1144,7 +1144,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                 WinPeUiReviewField.KeptDisks => new("Discos preservados", kept.Count == 0 ? "Nenhum" : string.Join(", ", kept)),
                 WinPeUiReviewField.AnswerFile => new("Arquivo de resposta", AnswerName(config)),
                 WinPeUiReviewField.Oem => new("Pasta $OEM$", config.Oem.Enabled ? "Habilitada" : "Desativada"),
-                WinPeUiReviewField.Drivers => new("Drivers", string.IsNullOrEmpty(config.Drivers.RelativePath) ? "Nenhum" : config.Drivers.RelativePath),
+                WinPeUiReviewField.Drivers => new("Drivers", string.IsNullOrEmpty(config.Drivers.RelativePath) ? "Nenhum" : "Da mídia"),
                 WinPeUiReviewField.FfuBackup => new("Backup FFU", config.Ffu.Enabled ? "Ativado" : "Desativado"),
                 _ => new("Ação final", FinalAction(config)),
             };

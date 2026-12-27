@@ -1100,7 +1100,9 @@ public sealed class WinPeAgentOrchestrator
                     if (run.TimedOut || run.ExitCode != 0)
                     {
                         failed = true;
-                        warnings.Add($"Aviso: drvload falhou para '{Path.GetFileName(inf)}' (código {run.ExitCode}).");
+                        var warning = $"Aviso: drvload falhou para '{Path.GetFileName(inf)}' (código {run.ExitCode}).";
+                        warnings.Add(warning);
+                        logger.Warn("drivers.pe", warning);
                     }
                 }
 
