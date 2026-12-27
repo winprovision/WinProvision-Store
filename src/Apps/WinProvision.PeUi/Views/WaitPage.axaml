@@ -12,24 +12,6 @@
                 MaxWidth="460"
                 Padding="36,30">
             <StackPanel Spacing="18" HorizontalAlignment="Center">
-                <Border Width="52"
-                        Height="52"
-                        CornerRadius="26"
-                        Background="{StaticResource PeBgBadgeMode}"
-                        BorderBrush="{StaticResource PeBorderBadgeMode}"
-                        BorderThickness="1"
-                        HorizontalAlignment="Center">
-                    <Path Width="24" Height="24"
-                          Stretch="Uniform"
-                          Stroke="{StaticResource PeAccent}"
-                          StrokeThickness="2"
-                          StrokeLineCap="Round"
-                          StrokeJoin="Round"
-                          Data="M12,3 A9,9 0 1 1 3,12"
-                          HorizontalAlignment="Center"
-                          VerticalAlignment="Center" />
-                </Border>
-
                 <TextBlock Text="{Binding Message}"
                            FontSize="16"
                            FontWeight="SemiBold"

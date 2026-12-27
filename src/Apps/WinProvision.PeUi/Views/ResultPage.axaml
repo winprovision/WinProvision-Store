@@ -12,68 +12,80 @@
                 MaxWidth="520"
                 Padding="36,32"
                 CornerRadius="12">
-            <StackPanel Spacing="16" HorizontalAlignment="Stretch">
-                <!-- Ícone de sucesso -->
-                <Border Width="64"
-                        Height="64"
-                        CornerRadius="32"
-                        Background="#1A3327"
-                        BorderBrush="#2E6B4D"
-                        BorderThickness="1.5"
-                        HorizontalAlignment="Center"
-                        IsVisible="{Binding Succeeded}">
-                    <Path Width="28"
-                          Height="28"
-                          Stretch="Uniform"
-                          Stroke="{StaticResource PeSuccess}"
-                          StrokeThickness="2.8"
-                          StrokeLineCap="Round"
-                          StrokeJoin="Round"
-                          Data="M4,12 L9.5,17.5 L20,6.5"
-                          HorizontalAlignment="Center"
-                          VerticalAlignment="Center" />
-                </Border>
+            <Grid RowDefinitions="Auto, Auto, *, Auto">
+                <Panel Grid.Row="0"
+                       HorizontalAlignment="Center"
+                       Margin="0,0,0,16">
+                    <!-- Ícone de sucesso -->
+                    <Border Width="64"
+                            Height="64"
+                            CornerRadius="32"
+                            Background="#1A3327"
+                            BorderBrush="#2E6B4D"
+                            BorderThickness="1.5"
+                            HorizontalAlignment="Center"
+                            IsVisible="{Binding Succeeded}">
+                        <Path Width="28"
+                              Height="28"
+                              Stretch="Uniform"
+                              Stroke="{StaticResource PeSuccess}"
+                              StrokeThickness="2.8"
+                              StrokeLineCap="Round"
+                              StrokeJoin="Round"
+                              Data="M4,12 L9.5,17.5 L20,6.5"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center" />
+                    </Border>
 
-                <!-- Ícone de erro -->
-                <Border Width="64"
-                        Height="64"
-                        CornerRadius="32"
-                        Background="{StaticResource PeBgDangerSurface}"
-                        BorderBrush="{StaticResource PeBorderDanger}"
-                        BorderThickness="1.5"
-                        HorizontalAlignment="Center"
-                        IsVisible="{Binding !Succeeded}">
-                    <Path Width="26"
-                          Height="26"
-                          Stretch="Uniform"
-                          Stroke="{StaticResource PeDanger}"
-                          StrokeThickness="2.8"
-                          StrokeLineCap="Round"
-                          Data="M6,6 L18,18 M18,6 L6,18"
-                          HorizontalAlignment="Center"
-                          VerticalAlignment="Center" />
-                </Border>
+                    <!-- Ícone de erro -->
+                    <Border Width="64"
+                            Height="64"
+                            CornerRadius="32"
+                            Background="{StaticResource PeBgDangerSurface}"
+                            BorderBrush="{StaticResource PeBorderDanger}"
+                            BorderThickness="1.5"
+                            HorizontalAlignment="Center"
+                            IsVisible="{Binding !Succeeded}">
+                        <Path Width="26"
+                              Height="26"
+                              Stretch="Uniform"
+                              Stroke="{StaticResource PeDanger}"
+                              StrokeThickness="2.8"
+                              StrokeLineCap="Round"
+                              Data="M6,6 L18,18 M18,6 L6,18"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center" />
+                    </Border>
+                </Panel>
 
-                <TextBlock Text="{Binding Title}"
+                <TextBlock Grid.Row="1"
+                           Text="{Binding Title}"
                            FontSize="22"
                            FontWeight="SemiBold"
                            Foreground="{StaticResource PeTextPrimary}"
                            TextAlignment="Center"
-                           TextWrapping="Wrap" />
+                           TextWrapping="Wrap"
+                           Margin="0,0,0,16" />
 
-                <TextBlock Text="{Binding Message}"
-                           FontSize="14"
-                           Foreground="{StaticResource PeTextSecondary}"
-                           TextAlignment="Center"
-                           TextWrapping="Wrap" />
+                <ScrollViewer Grid.Row="2"
+                              MaxHeight="220"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <SelectableTextBlock Text="{Binding Message}"
+                                         FontSize="14"
+                                         Foreground="{StaticResource PeTextSecondary}"
+                                         TextAlignment="Center"
+                                         TextWrapping="Wrap" />
+                </ScrollViewer>
 
                 <!-- Caminho do log -->
-                <Border Background="#252525"
+                <Border Grid.Row="3"
+                        Background="#252525"
                         BorderBrush="#353535"
                         BorderThickness="1"
                         CornerRadius="8"
                         Padding="14,10"
-                        Margin="0,4,0,0"
+                        Margin="0,20,0,0"
                         IsVisible="{Binding LogPath, Converter={x:Static local:PeUiConverters.HasText}}">
                     <StackPanel Spacing="3">
                         <TextBlock Text="Registro salvo em:"
@@ -86,7 +98,7 @@
                                              TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
-            </StackPanel>
+            </Grid>
         </Border>
     </Grid>
 </UserControl>

@@ -5,6 +5,7 @@
         x:Class="WinProvision.PeUi.Views.ShellWindow"
         x:DataType="local:ShellViewModel"
         Title="WinProvision"
+        Icon="/Assets/winprovision.ico"
         WindowState="FullScreen"
         WindowDecorations="None"
         Topmost="False"
@@ -71,27 +72,12 @@
             <Grid ColumnDefinitions="Auto, *, Auto">
                 <!-- Logo + Nome + Modo -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <!-- Logo geométrico azul (cubo isométrico WinProvision) -->
-                    <Viewbox Width="26" Height="26" VerticalAlignment="Center">
-                        <Canvas Width="32" Height="32">
-                            <!-- Faces do cubo isométrico -->
-                            <Path Data="M16,2 L28.5,9.2 L16,16.4 L3.5,9.2 Z"
-                                  Fill="#38A5FF" />
-                            <Path Data="M3.5,9.2 L16,16.4 L16,30 L3.5,22.8 Z"
-                                  Fill="#1565C0" />
-                            <Path Data="M28.5,9.2 L16,16.4 L16,30 L28.5,22.8 Z"
-                                  Fill="#1E88E5" />
-                            <!-- Recortes geométricos brancos/escuros no estilo caixa -->
-                            <Path Data="M16,7.2 L23.5,11.5 L20.8,13.1 L16,10.3 L11.2,13.1 L8.5,11.5 Z"
-                                  Fill="#1B1B1B" Opacity="0.72" />
-                            <Path Data="M16,16.4 L16,30 M3.5,9.2 L16,16.4 L28.5,9.2"
-                                  Stroke="#1B1B1B" StrokeThickness="1.2" Opacity="0.65" />
-                            <Path Data="M7.5,16.2 L12.5,19.1 L12.5,23.2 L7.5,20.3 Z"
-                                  Fill="#1B1B1B" Opacity="0.55" />
-                            <Path Data="M24.5,16.2 L19.5,19.1 L19.5,23.2 L24.5,20.3 Z"
-                                  Fill="#1B1B1B" Opacity="0.45" />
-                        </Canvas>
-                    </Viewbox>
+                    <Image Source="/Assets/package-logo.png"
+                           Width="26"
+                           Height="26"
+                           Stretch="Uniform"
+                           RenderOptions.BitmapInterpolationMode="HighQuality"
+                           VerticalAlignment="Center" />
 
                     <TextBlock Text="WinProvision"
                                FontSize="17"

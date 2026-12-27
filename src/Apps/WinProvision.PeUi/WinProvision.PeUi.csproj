@@ -22,6 +22,14 @@
     <ProjectReference Include="..\..\Extensions\Extensions.WinPe\Extensions.WinPe.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <AvaloniaResource Include="..\..\..\installer\assets\winprovision.ico">
+      <Link>Assets\winprovision.ico</Link>
+    </AvaloniaResource>
+    <AvaloniaResource Include="..\..\..\installer\assets\package-logo.png">
+      <Link>Assets\package-logo.png</Link>
+    </AvaloniaResource>
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="WinProvision.PeUi.Tests" />
   </ItemGroup>
 </Project>
