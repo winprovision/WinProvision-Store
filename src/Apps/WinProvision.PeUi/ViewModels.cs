@@ -11,6 +11,7 @@ public sealed partial class ShellViewModel : ObservableObject
 {
     [ObservableProperty] private string _modeLabel = "Modo autônomo";
     [ObservableProperty] private string _networkLabel = "Rede";
+    [ObservableProperty] private string? _driversLabel;
     [ObservableProperty] private string _firmwareLabel = "UEFI";
     [ObservableProperty] private string _powerLabel = "AC";
     [ObservableProperty] private string _clock = "";

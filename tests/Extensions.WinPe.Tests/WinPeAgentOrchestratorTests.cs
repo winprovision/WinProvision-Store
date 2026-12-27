@@ -436,6 +436,26 @@ public sealed class WinPeAgentOrchestratorTests
     }
 
     [Fact]
+    public async Task InteractiveModeAsksTheSystemWhileDriversLoadAndOnlyThenProbesDisks()
+    {
+        var gate = new TaskCompletionSource();
+        var session = new FakeInteractiveSession { Confirm = false };
+        var config = MakeValidConfig() with { Mode = WinPeExecutionMode.Interactive };
+        config = config with { Locale = config.Locale with { Keyboard = "0416:00010416" } };
+        var harness = new TestHarness(config, isWinPe: true, session) { HoldPreparation = gate.Task };
+
+        var run = harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
+
+        Assert.Single(session.SystemQuestions);
+        Assert.False(harness.ProbeCalled);
+
+        gate.SetResult();
+        await run;
+
+        Assert.True(harness.ProbeCalled);
+    }
+
+    [Fact]
     public async Task RetrySkipsTheFfuBackupThatWasAlreadyCaptured()
     {
         var harness = new TestHarness(MakeValidConfig(ffuEnabled: true), isWinPe: true);
@@ -527,6 +547,8 @@ public sealed class WinPeAgentOrchestratorTests
         public bool PostApplyCalled { get; private set; }
         public bool PowerActionCalled { get; private set; }
         public string? NetworkErrorMessage { get; set; }
+        /// <summary>Segura o wpeutil da preparação, como um driver demorado.</summary>
+        public Task? HoldPreparation { get; set; }
         public WindowsImage? DownloadImage { get; set; }
         public WinPeAgentOrchestrator Orchestrator { get; }
 
@@ -588,7 +610,7 @@ public sealed class WinPeAgentOrchestratorTests
                 countdownGuard: new FakeCountdownGuard(),
                 postApplyService: new FakePostApplyService(() => PostApplyCalled = true),
                 powerActionService: new FakePowerActionService(() => PowerActionCalled = true),
-                processRunner: runner,
+                processRunner: new HeldProcessRunner(runner, () => HoldPreparation),
                 partitionFileSystem: PartitionFs,
                 networkVerifier: (_, _, _) =>
                 {
@@ -726,6 +748,17 @@ public sealed class WinPeAgentOrchestratorTests
     {
         public Task<ProcessRunResult> RunAsync(ProcessRunOptions options, CancellationToken cancellationToken = default) =>
             Task.FromResult(handler(options));
+    }
+
+    private sealed class HeldProcessRunner(IProcessRunner inner, Func<Task?> hold) : IProcessRunner
+    {
+        public async Task<ProcessRunResult> RunAsync(ProcessRunOptions options, CancellationToken cancellationToken = default)
+        {
+            if (options.FileName.EndsWith("wpeutil.exe", StringComparison.OrdinalIgnoreCase) && hold() is { } pending)
+                await pending;
+
+            return await inner.RunAsync(options, cancellationToken);
+        }
     }
 
     private sealed class FakeConsole(IEnumerable<ConsoleKeyInfo>? keysToPress = null) : IWinPeConsole

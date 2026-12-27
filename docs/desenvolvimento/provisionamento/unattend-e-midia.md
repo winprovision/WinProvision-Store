@@ -58,6 +58,8 @@ No modo interativo a pessoa escolhe no WinPE o sistema (baixar ou imagem local, 
 
 Versão, idioma e edição do download vêm do catálogo oficial; a imagem local mostra as edições que ela contém. A rede só é testada quando o catálogo é consultado, então a imagem local continua disponível sem internet. Na tela de extras aparece só o que a mídia tem (backup FFU, arquivo de resposta, `$OEM$` e drivers para o Windows instalado), além da ação ao terminar. No assistente de terminal (`winpe-agent` sem a interface), só a edição do download é perguntada e os extras ficam como a mídia os definiu.
 
+No modo interativo, a primeira tela abre enquanto os drivers da mídia carregam; o topo mostra o estado deles e o da rede. A sondagem dos discos e o que usa a rede esperam os drivers terminarem. A rede só é testada de antemão quando a mídia está configurada para baixar a imagem.
+
 O andamento segue a ordem do plano. Enquanto as partições são alteradas, a instalação não pode ser cancelada. Numa falha, a tela mostra o motivo e o que aconteceu com o disco, guarda a mensagem completa em "Detalhes técnicos" e copia os registros para o volume escolhido, em `WinProvision\Logs`.
 
 A interface gráfica (`winpe-ui`) lê o arquivo opcional `WinProvision\pe-ui-profile.json` da mídia. Ele muda só o que aparece: nomes das etapas, edições oferecidas (entre as que o catálogo ou a imagem têm) e campos da revisão. O que faltar usa o padrão; um arquivo inválido ou com campo desconhecido é ignorado com aviso. `OsDisk` e `WipedDisks` precisam aparecer sempre.

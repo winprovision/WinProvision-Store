@@ -46,6 +46,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
     private WinPeSystemChoice? _lastSystem;
     private bool _skipFfu;
     private bool _uninterruptible;
+    private WinPeStartupState? _networkStatus;
     private RelayCommand? _cancelCommand;
     private WinPeUiProfile _profile = new();
     private IReadOnlyList<WinPeDiskOption> _diskOptions = [];
@@ -122,7 +123,8 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                         _plan = p;
                         Post(() => OnPlan(p));
                     },
-                    Progress: p => Post(() => OnProgress(p))),
+                    Progress: p => Post(() => OnProgress(p)),
+                    Startup: status => Post(() => OnStartup(status))),
                 cancellationToken: _cts.Token);
 
             result = await host.Orchestrator.RunAsync(options, _cts.Token).ConfigureAwait(false);
@@ -268,6 +270,8 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
         _rebooting = false;
         _cancelCommand = null;
         SetUninterruptible(false);
+        _networkStatus = null;
+        Shell.DriversLabel = null;
         _config = null;
         _plan = null;
         _speedClock.Reset();
@@ -390,9 +394,29 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
         }
     }
 
+    /// <summary>Mostra no topo o que o agente ainda está preparando.</summary>
+    private void OnStartup(WinPeStartupStatus status)
+    {
+        if (status.Part == WinPeStartupPart.Drivers)
+        {
+            Shell.DriversLabel = status.State switch
+            {
+                WinPeStartupState.Running => "Carregando drivers...",
+                WinPeStartupState.Failed => "Driver com falha",
+                _ => "Drivers carregados",
+            };
+            return;
+        }
+
+        _networkStatus = status.State;
+        Tick();
+    }
+
     private void OnProgress(OperationProgress progress)
     {
-        SetUninterruptible(WinPeStageTracker.IsUninterruptible(progress.Stage));
+        // A rede pode estar sendo testada em segundo plano enquanto o disco é alterado.
+        if (!progress.Stage.StartsWith("network.", StringComparison.Ordinal))
+            SetUninterruptible(WinPeStageTracker.IsUninterruptible(progress.Stage));
 
         if (progress.Stage.StartsWith("network.", StringComparison.Ordinal) && progress.Message is { } message)
         {
@@ -1400,7 +1424,14 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
     private bool Tick()
     {
         Shell.Clock = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
-        Shell.NetworkLabel = NetworkInterface.GetIsNetworkAvailable() ? "Rede" : "Sem rede";
+        // O resultado do teste do agente vale mais que "há um adaptador ligado".
+        Shell.NetworkLabel = _networkStatus switch
+        {
+            WinPeStartupState.Running => "Testando rede...",
+            WinPeStartupState.Failed => "Sem acesso à rede",
+            WinPeStartupState.Ready => "Rede",
+            _ => NetworkInterface.GetIsNetworkAvailable() ? "Rede" : "Sem rede",
+        };
         return true;
     }
 

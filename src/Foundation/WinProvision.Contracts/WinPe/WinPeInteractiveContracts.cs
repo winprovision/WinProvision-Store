@@ -107,8 +107,25 @@ public sealed record WinPeReadyPlan(
     WinPeDiskSelectionPlan DiskPlan,
     WinPePartitionPlan Plan);
 
+/// <summary>O que o agente prepara enquanto a primeira tela já está aberta.</summary>
+public enum WinPeStartupPart
+{
+    Drivers,
+    Network,
+}
+
+public enum WinPeStartupState
+{
+    Running,
+    Ready,
+    Failed,
+}
+
+public sealed record WinPeStartupStatus(WinPeStartupPart Part, WinPeStartupState State);
+
 /// <summary>Ganchos opcionais para uma interface acompanhar o agente. Podem ser chamados de qualquer thread.</summary>
 public sealed record WinPeAgentObserver(
     Action<WinPeLoadedMediaConfig>? ConfigLoaded = null,
     Action<WinPeReadyPlan>? PlanReady = null,
-    Action<OperationProgress>? Progress = null);
+    Action<OperationProgress>? Progress = null,
+    Action<WinPeStartupStatus>? Startup = null);

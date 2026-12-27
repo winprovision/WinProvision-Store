@@ -301,26 +301,64 @@ public sealed class WinPeAgentOrchestrator
             if (interactive)
                 config = config with { Disk = config.Disk with { RequireEmptyDisk = false } };
 
-            if (!options.DryRun)
+            // Drivers vêm antes da rede e da sondagem de discos; no interativo carregam enquanto a pessoa escolhe.
+            List<string> prepareWarnings = [];
+            var prepare = options.DryRun
+                ? Task.CompletedTask
+                : PrepareWinPeSessionAsync(config, loadedConfig.MediaRoot, logger, prepareWarnings, cancellationToken);
+
+            async Task AwaitSessionAsync()
+            {
+                await prepare.ConfigureAwait(false);
+                warnings.AddRange(prepareWarnings);
+                prepareWarnings.Clear();
+            }
+
+            if (!options.DryRun && !interactive)
             {
                 MarkStage("prepare-session");
-                await PrepareWinPeSessionAsync(config, loadedConfig.MediaRoot, logger, warnings, cancellationToken).ConfigureAwait(false);
+                await AwaitSessionAsync().ConfigureAwait(false);
             }
 
             // 2. Rede e relógio (antes de qualquer alteração em disco/partição).
             var networkVerified = false;
-            using var networkGate = new SemaphoreSlim(1, 1);
+            var networkMarked = false;
+            List<string> networkWarnings = [];
+            // Sem using: a verificação em segundo plano pode terminar depois do agente.
+            var networkGate = new SemaphoreSlim(1, 1);
 
-            // Uma vez só; a tela de sistema e o agente podem pedir ao mesmo tempo.
-            async Task<OperationResult> EnsureNetworkAsync()
+            // Uma vez só; a tela de sistema, o agente e o segundo plano podem pedir ao mesmo tempo.
+            async Task<OperationResult> EnsureNetworkAsync(bool background = false)
             {
+                if (background)
+                {
+                    await prepare.ConfigureAwait(false);
+                }
+                else
+                {
+                    await AwaitSessionAsync().ConfigureAwait(false);
+                    if (!networkVerified || !networkMarked)
+                    {
+                        networkMarked = true;
+                        MarkStage("network-and-clock");
+                    }
+                }
+
                 await networkGate.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try
                 {
                     if (networkVerified)
-                        return OperationResult.Ok();
+                    {
+                        if (!background)
+                        {
+                            warnings.AddRange(networkWarnings);
+                            networkWarnings.Clear();
+                        }
 
-                    MarkStage("network-and-clock");
+                        return OperationResult.Ok();
+                    }
+
+                    _observer?.Startup?.Invoke(new WinPeStartupStatus(WinPeStartupPart.Network, WinPeStartupState.Running));
                     logger.Info("network", "Verificando rede e sincronizando relógio...");
                     var netProgress = new Progress<OperationProgress>(p =>
                     {
@@ -331,6 +369,7 @@ public sealed class WinPeAgentOrchestrator
                     var netResult = await _networkVerifier(config, options.DryRun, netProgress).ConfigureAwait(false);
                     if (!netResult.IsSuccess || netResult.Value is null)
                     {
+                        _observer?.Startup?.Invoke(new WinPeStartupStatus(WinPeStartupPart.Network, WinPeStartupState.Failed));
                         return OperationResult.Fail(
                             OperationErrorCode.NetworkUnavailable,
                             netResult.Message ?? "Falha na verificação de rede antes da formatação.");
@@ -341,7 +380,7 @@ public sealed class WinPeAgentOrchestrator
                     {
                         foreach (var w in netResult.Value.Warnings)
                         {
-                            warnings.Add(w);
+                            networkWarnings.Add(w);
                             logger.Warn("network", w);
                         }
                     }
@@ -351,6 +390,13 @@ public sealed class WinPeAgentOrchestrator
                         logger.Info("clock", $"Relógio ajustado via {clk.Source} (desvio {clk.Drift}).");
                     }
 
+                    if (!background)
+                    {
+                        warnings.AddRange(networkWarnings);
+                        networkWarnings.Clear();
+                    }
+
+                    _observer?.Startup?.Invoke(new WinPeStartupStatus(WinPeStartupPart.Network, WinPeStartupState.Ready));
                     return OperationResult.Ok();
                 }
                 finally
@@ -365,6 +411,10 @@ public sealed class WinPeAgentOrchestrator
 
             if (needsNetwork && await EnsureNetworkAsync().ConfigureAwait(false) is { IsSuccess: false } networkFailure)
                 return await FailAsync("network", networkFailure.Message!, exitCode: 5).ConfigureAwait(false);
+
+            // Mídia de download vai precisar de rede; a de imagem local continua sem esperar por ela.
+            if (interactive && config.Image.Source == WinPeImageSource.DownloadEsd)
+                _ = EnsureNetworkAsync(background: true);
 
             // 3 a 8. Imagem, disco e plano. No interativo dá para voltar e atualizar os discos até a confirmação.
             WindowsImage? downloadImage = null;
@@ -557,7 +607,11 @@ public sealed class WinPeAgentOrchestrator
 
                 askSystem = false;
 
-                // 4. Sondar e selecionar discos.
+                // 4. Sondar e selecionar discos. Sem os drivers, um disco NVMe ou RAID não apareceria.
+                if (!prepare.IsCompleted)
+                    MarkStage("prepare-session");
+                await AwaitSessionAsync().ConfigureAwait(false);
+
                 MarkStage("probe-and-select-disks");
                 logger.Info("disk.probe", "Sondando discos físicos e volumes...");
                 var probeResult = await _diskProbe.ProbeAsync(cancellationToken).ConfigureAwait(false);
@@ -1024,6 +1078,8 @@ public sealed class WinPeAgentOrchestrator
             if (_partitionFileSystem.DirectoryExists(driversDir) && Directory.Exists(driversDir))
             {
                 var drvload = Path.Combine(_environment.SystemDirectory, "drvload.exe");
+                var failed = false;
+                _observer?.Startup?.Invoke(new WinPeStartupStatus(WinPeStartupPart.Drivers, WinPeStartupState.Running));
                 foreach (var inf in Directory.EnumerateFiles(driversDir, "*.inf", SearchOption.AllDirectories))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -1032,8 +1088,14 @@ public sealed class WinPeAgentOrchestrator
                         new ProcessRunOptions(drvload, [inf], Timeout: PeSetupToolTimeout, CloseStandardInput: true),
                         cancellationToken).ConfigureAwait(false);
                     if (run.TimedOut || run.ExitCode != 0)
+                    {
+                        failed = true;
                         warnings.Add($"Aviso: drvload falhou para '{Path.GetFileName(inf)}' (código {run.ExitCode}).");
+                    }
                 }
+
+                _observer?.Startup?.Invoke(new WinPeStartupStatus(
+                    WinPeStartupPart.Drivers, failed ? WinPeStartupState.Failed : WinPeStartupState.Ready));
             }
         }
     }

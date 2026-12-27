@@ -101,6 +101,13 @@
 
                 <!-- Indicadores de status à direita -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="18" VerticalAlignment="Center">
+                    <!-- Drivers, só quando a mídia traz algum -->
+                    <TextBlock Text="{Binding DriversLabel}"
+                               IsVisible="{Binding DriversLabel, Converter={x:Static local:PeUiConverters.HasText}}"
+                               FontSize="12.5"
+                               Foreground="{StaticResource PeTextSecondary}"
+                               VerticalAlignment="Center" />
+
                     <!-- Rede -->
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <Path Width="14" Height="14"
