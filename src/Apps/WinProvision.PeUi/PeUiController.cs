@@ -165,6 +165,13 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
         _progress.Summary.Add(new Field("Resposta", AnswerName(plan.Config)));
         _progress.Summary.Add(new Field("Ação final", FinalAction(plan.Config)));
 
+        _stages[WinPeUiStage.Restart].Title = plan.Config.Behavior.PostInstallAction switch
+        {
+            WinPePostInstallAction.Shutdown => "Desligar",
+            WinPePostInstallAction.StayInWinPe => "Finalizar",
+            _ => "Reiniciar",
+        };
+
         if (!plan.Config.Ffu.Enabled)
             Set(_stages[WinPeUiStage.Backup], StageState.Skipped);
         if (plan.Config.Image.Source != WinPeImageSource.DownloadEsd)
@@ -216,7 +223,9 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
         {
             item.IsIndeterminate = false;
             item.Percent = percent;
-            item.DetailRight = $"{percent:0}%";
+            // No download o canto direito mostra o tempo restante.
+            if (progress.Stage != "esd.download")
+                item.DetailRight = $"{percent:0}%";
         }
 
         if (progress.Stage == "esd.download" && progress.BytesProcessed is { } done && progress.TotalBytes is { } total)

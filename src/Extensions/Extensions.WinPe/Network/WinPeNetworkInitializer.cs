@@ -15,6 +15,7 @@ public sealed class WinPeNetworkInitializer
 {
     private static readonly TimeSpan DefaultPollInterval = TimeSpan.FromSeconds(2);
 
+    private static readonly TimeSpan HttpAttemptTimeout = TimeSpan.FromSeconds(20);
     private readonly IProcessRunner _runner;
     private readonly HttpClient _http;
     private readonly Func<string, CancellationToken, Task<IPAddress[]>> _dnsResolver;
@@ -280,7 +281,9 @@ public sealed class WinPeNetworkInitializer
 
                 try
                 {
-                    using var timeoutCts = new CancellationTokenSource(remaining, _timeProvider);
+                    // Uma conexão travada não pode consumir todo o prazo: corta a tentativa e tenta de novo.
+                    var attempt = remaining < HttpAttemptTimeout ? remaining : HttpAttemptTimeout;
+                    using var timeoutCts = new CancellationTokenSource(attempt, _timeProvider);
                     using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
 
                     using var request = new HttpRequestMessage(HttpMethod.Head, endpoint);
@@ -309,9 +312,7 @@ public sealed class WinPeNetworkInitializer
                 }
                 catch (OperationCanceledException)
                 {
-                    return OperationResult.Fail(
-                        OperationErrorCode.Timeout,
-                        $"Tempo limite esgotado no teste HTTPS de '{endpoint.AbsoluteUri}'. Nenhuma alteração foi feita em disco.");
+                    lastError = "o servidor não respondeu a tempo";
                 }
                 catch (HttpRequestException ex)
                 {

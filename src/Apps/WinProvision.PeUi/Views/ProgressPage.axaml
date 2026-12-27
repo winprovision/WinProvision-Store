@@ -205,6 +205,7 @@
 
                     <!-- Lista completa quando expandido -->
                     <ScrollViewer MaxHeight="110"
+                                  ScrollChanged="OnLogScrollChanged"
                                   VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Auto"
                                   IsVisible="{Binding IsLogExpanded}">

@@ -100,8 +100,10 @@ public enum StageState { Pending, Running, Done, Skipped, Failed }
 
 public sealed partial class StageItem : ObservableObject
 {
+    private string _title = "";
+
     public required string Key { get; init; }
-    public required string Title { get; init; }
+    public required string Title { get => _title; set => SetProperty(ref _title, value); }
     [ObservableProperty] private StageState _state;
     [ObservableProperty] private string _stateText = "Aguardando";
     [ObservableProperty] private double _percent;
