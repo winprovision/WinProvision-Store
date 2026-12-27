@@ -1264,7 +1264,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             {
                 _rebooting = true;
                 _cancelCommand = null;
-                Shell.SecondaryText = "Não reiniciar";
+                Shell.SecondaryText = message.StartsWith("Desligando", StringComparison.Ordinal) ? "Não desligar" : "Não reiniciar";
                 Shell.SecondaryCommand = new RelayCommand(() => _cancelReboot = true);
             }
         });
@@ -1429,7 +1429,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
         {
             WinPeStartupState.Running => "Testando rede...",
             WinPeStartupState.Failed => "Sem acesso à rede",
-            WinPeStartupState.Ready => "Rede",
+            // Depois do teste, o cabo ainda pode sair: vale o adaptador.
             _ => NetworkInterface.GetIsNetworkAvailable() ? "Rede" : "Sem rede",
         };
         return true;
@@ -1501,7 +1501,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
         : config?.Locale.Language ?? "pt-BR";
 
     private static string AnswerName(WinPeAutonomousConfig config) =>
-        config.AnswerFile.Mode == WinPeAnswerFileMode.None ? "Nenhum" : "unattend.xml";
+        config.AnswerFile.Mode == WinPeAnswerFileMode.None ? "Nenhum" : Path.GetFileName(config.AnswerFile.RelativePath);
 
     private static string FinalAction(WinPeAutonomousConfig config) => config.Behavior.PostInstallAction switch
     {

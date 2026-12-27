@@ -92,10 +92,16 @@ public static class WinPeRepeatInstallGuard
                     IsBlocked: true,
                     MatchedStampPath: stampPath,
                     ExistingStamp: parsed.Value,
-                    Reason: $"O disco {targetDisk.DiskNumber} já foi instalado por esta mídia (mediaId '{currentMediaId}') em {parsed.Value.InstalledAtUtc}."));
+                    Reason: $"O disco {targetDisk.DiskNumber} já foi instalado por esta mídia em {FormatInstalledAt(parsed.Value.InstalledAtUtc)}."));
             }
         }
 
         return OperationResults.Ok(new WinPeRepeatInstallCheckResult(IsBlocked: false));
     }
+
+    /// <summary>Data e hora locais, como a pessoa lê.</summary>
+    public static string FormatInstalledAt(string installedAtUtc) =>
+        DateTimeOffset.TryParse(installedAtUtc, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var installedAt)
+            ? installedAt.ToLocalTime().ToString("dd/MM/yyyy 'às' HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+            : installedAtUtc;
 }

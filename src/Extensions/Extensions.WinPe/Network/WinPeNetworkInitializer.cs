@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using WinProvision.Contracts.Operations;
@@ -177,7 +178,7 @@ public sealed class WinPeNetworkInitializer
 
             // 5. Verificar conectividade HTTPS em cada endpoint configurado.
             progress?.Report(new OperationProgress("network.https", null, "Verificando acesso HTTPS aos endpoints configurados..."));
-            var httpsResult = await WaitForHttpsAsync(endpoints, startedAt, totalTimeout, config.Proxy, cancellationToken).ConfigureAwait(false);
+            var httpsResult = await WaitForHttpsAsync(endpoints, startedAt, totalTimeout, config.Proxy, progress, cancellationToken).ConfigureAwait(false);
             if (!httpsResult.IsSuccess)
                 return Fail(httpsResult.ErrorCode, httpsResult.Message!);
 
@@ -262,11 +263,13 @@ public sealed class WinPeNetworkInitializer
         long startedAt,
         TimeSpan totalTimeout,
         WinPeProxyConfig? proxy,
+        IProgress<OperationProgress>? progress,
         CancellationToken cancellationToken)
     {
         foreach (var endpoint in endpoints)
         {
             string? lastError = null;
+            var endpointStartedAt = _timeProvider.GetTimestamp();
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -302,7 +305,13 @@ public sealed class WinPeNetworkInitializer
 
                     // Endpoints raiz da Microsoft (ex.: download.microsoft.com) podem responder 403/404 após handshake TLS válido.
                     if (code < 500)
+                    {
+                        // A duração fica no registro: é o que mostra onde a verificação demora.
+                        var seconds = _timeProvider.GetElapsedTime(endpointStartedAt).TotalSeconds;
+                        progress?.Report(new OperationProgress(
+                            "network.https", null, string.Create(CultureInfo.InvariantCulture, $"{endpoint.Host} respondeu em {seconds:0} s.")));
                         break;
+                    }
 
                     lastError = $"HTTP {code}";
                 }
@@ -319,6 +328,7 @@ public sealed class WinPeNetworkInitializer
                     lastError = WinPeProxyConfigurator.SanitizeText(ex.Message, proxy);
                 }
 
+                progress?.Report(new OperationProgress("network.https", null, $"{endpoint.Host}: {lastError}. Nova tentativa..."));
                 await DelayBoundedAsync(startedAt, totalTimeout, cancellationToken).ConfigureAwait(false);
             }
         }

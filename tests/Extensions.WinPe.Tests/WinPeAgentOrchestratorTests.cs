@@ -263,6 +263,8 @@ public sealed class WinPeAgentOrchestratorTests
 
         Assert.True(result.Succeeded, result.Message);
         Assert.Contains("já foi instalado", session.Question!.Disks.Single(d => d.Disk.DiskNumber == 0).Warning, StringComparison.Ordinal);
+        // No interativo a pessoa pode confirmar: nada de "bloqueada" nos avisos.
+        Assert.DoesNotContain(result.Warnings!, w => w.Contains("bloqueada", StringComparison.OrdinalIgnoreCase));
         Assert.True(session.Confirmed);
     }
 
@@ -283,6 +285,8 @@ public sealed class WinPeAgentOrchestratorTests
         Assert.Equal(3, session.DiskQuestions);
         Assert.Equal(2, session.Confirmations);
         Assert.Equal(3, session.ExtrasQuestions.Count);
+        // Replanejar ao voltar não repete avisos.
+        Assert.Equal(result.Warnings!.Distinct().Count(), result.Warnings!.Count);
         Assert.Single(harness.ExecutedStages, s => s == "identify-image");
         Assert.Single(harness.ExecutedStages, s => s == "ffu-backup");
     }

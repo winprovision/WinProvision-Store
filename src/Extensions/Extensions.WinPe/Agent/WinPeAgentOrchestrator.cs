@@ -291,7 +291,10 @@ public sealed class WinPeAgentOrchestrator
             if (!earlyRepeatCheck.IsSuccess)
             {
                 if (!interactive)
-                    return await FailAsync("guard.repeat", earlyRepeatCheck.Message!, exitCode: 4).ConfigureAwait(false);
+                    return await FailAsync(
+                        "guard.repeat",
+                        $"Reinstalação bloqueada: {earlyRepeatCheck.Message} Remova o pendrive e reinicie.",
+                        exitCode: 4).ConfigureAwait(false);
 
                 warnings.Add(earlyRepeatCheck.Message!);
                 logger.Warn("guard.repeat", earlyRepeatCheck.Message!);
@@ -752,7 +755,8 @@ public sealed class WinPeAgentOrchestrator
                 var osPartitions = collectResult.Value;
                 foreach (var w in osPartitions.Warnings)
                 {
-                    warnings.Add(w);
+                    if (!warnings.Contains(w))
+                        warnings.Add(w);
                     logger.Warn("disk.partitions", w);
                 }
 
@@ -815,12 +819,18 @@ public sealed class WinPeAgentOrchestrator
                 partitionPlan = planResult.Value;
                 foreach (var w in partitionPlan.Warnings)
                 {
-                    warnings.Add(w);
+                    if (!warnings.Contains(w))
+                        warnings.Add(w);
                     logger.Warn("plan", w);
                 }
 
                 PrintResolvedPlan(partitionPlan, diskPlan, config, loadedConfig, warnings, logger);
-                _observer?.PlanReady?.Invoke(new WinPeReadyPlan(config, diskPlan, partitionPlan));
+                var shown = config with
+                {
+                    Oem = config.Oem with { Enabled = config.Oem.Enabled && hasOem },
+                    Drivers = hasDrivers ? config.Drivers : config.Drivers with { RelativePath = string.Empty },
+                };
+                _observer?.PlanReady?.Invoke(new WinPeReadyPlan(shown, diskPlan, partitionPlan));
 
                 // Modo --dry-run encerra aqui sem alterar nenhum disco, registro ou relógio.
                 if (options.DryRun)
@@ -1032,14 +1042,14 @@ public sealed class WinPeAgentOrchestrator
             {
                 return OperationResult.Fail(
                     OperationErrorCode.InvalidArgument,
-                    $"Reinstalação bloqueada: marcador corrompido em '{stampPath}'.");
+                    $"Marcador de instalação corrompido em '{stampPath}'.");
             }
 
             if (parsed.Value.MediaId == config.MediaId)
             {
                 return OperationResult.Fail(
                     OperationErrorCode.InvalidArgument,
-                    $"Reinstalação bloqueada: o volume '{root}' já foi instalado por esta mídia (mediaId '{config.MediaId}') em {parsed.Value.InstalledAtUtc}. Remova o pendrive e reinicie.");
+                    $"O volume '{root}' já foi instalado por esta mídia em {WinPeRepeatInstallGuard.FormatInstalledAt(parsed.Value.InstalledAtUtc)}.");
             }
         }
 
