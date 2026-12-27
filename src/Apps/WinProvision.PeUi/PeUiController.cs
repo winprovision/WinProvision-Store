@@ -27,6 +27,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
     private long _speedBytes;
     private WinPeAutonomousConfig? _config;
     private WinPeReadyPlan? _plan;
+    private IReadOnlyList<WinPeDiskOption> _diskOptions = [];
     private volatile bool _cancelReboot;
     private volatile bool _rebooting;
 
@@ -355,6 +356,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
         AskAsync<WinPeDiskAnswer>(cancellationToken, answer =>
         {
             SetStep(2);
+            _diskOptions = question.Disks;
             var page = new DiskPageViewModel
             {
                 Chips = [ReleaseName(_config), $"Idioma: {Language(_config)}"],
@@ -386,6 +388,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                     Partitions = disk.PartitionCount == 1 ? "1 partição" : $"{disk.PartitionCount} partições",
                     IsBlocked = !option.Selectable,
                     BlockedReason = option.BlockedReason,
+                    Warning = option.Warning,
                     SelectCommand = new RelayCommand(
                         () =>
                         {
@@ -436,6 +439,9 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                     new Field("Disco do Windows", $"{DiskName(plan.OsDisk)} ({Size(plan.OsDisk.SizeBytes)})"),
                     new Field("Discos que serão apagados", string.Join(", ", wiped.Select(d => $"Disco {d.DiskNumber} ({TypeTag(d)}, {Size(d.SizeBytes)})")), IsDanger: true),
                     new Field("Discos preservados", kept.Count == 0 ? "Nenhum" : string.Join(", ", kept)),
+                    .. _diskOptions
+                        .Where(o => o.Warning is not null && wiped.Any(d => d.DiskNumber == o.Disk.DiskNumber))
+                        .Select(o => new Field("Atenção", o.Warning!, IsDanger: true)),
                 ],
                 RightFields =
                 [

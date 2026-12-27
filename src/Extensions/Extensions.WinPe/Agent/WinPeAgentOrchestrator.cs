@@ -201,11 +201,6 @@ public sealed class WinPeAgentOrchestrator
 
             logger.Info("config.loaded", $"Configuração validada (mediaId={config.MediaId}, origem={config.Image.Source}, mídia='{loadedConfig.MediaRoot}').");
 
-            // Verifica trava de reinstalação repetida nos volumes montados logo após conhecer mediaId (antes de rede/imagem/FFU/disco).
-            var earlyRepeatCheck = CheckRepeatInstallOnVolumes(mountedRoots, loadedConfig.MediaRoot, config);
-            if (!earlyRepeatCheck.IsSuccess)
-                return await FailAsync("guard.repeat", earlyRepeatCheck.Message!, exitCode: 4).ConfigureAwait(false);
-
             var interactive = config.Mode == WinPeExecutionMode.Interactive && !options.DryRun;
             if (interactive && _interactive is null)
             {
@@ -213,6 +208,18 @@ public sealed class WinPeAgentOrchestrator
                     "interactive",
                     "Modo interativo sem um console para perguntar. Nenhuma ação foi executada.",
                     exitCode: 3).ConfigureAwait(false);
+            }
+
+            // Verifica trava de reinstalação repetida nos volumes montados logo após conhecer mediaId (antes de rede/imagem/FFU/disco).
+            // No interativo ela não encerra: vira aviso no disco e exige a confirmação digitada.
+            var earlyRepeatCheck = CheckRepeatInstallOnVolumes(mountedRoots, loadedConfig.MediaRoot, config);
+            if (!earlyRepeatCheck.IsSuccess)
+            {
+                if (!interactive)
+                    return await FailAsync("guard.repeat", earlyRepeatCheck.Message!, exitCode: 4).ConfigureAwait(false);
+
+                warnings.Add(earlyRepeatCheck.Message!);
+                logger.Warn("guard.repeat", earlyRepeatCheck.Message!);
             }
 
             // No interativo há uma pessoa decidindo e confirmando: a trava de disco vazio vale só para o autônomo.
@@ -349,7 +356,7 @@ public sealed class WinPeAgentOrchestrator
             var selectResult = WinPeDiskSelector.Select(snapshot, config.Disk, selectionContext);
             if (interactive)
             {
-                var diskOptions = DescribeDisks(snapshot, config.Disk, selectionContext);
+                var diskOptions = DescribeDisks(snapshot, config, selectionContext);
                 if (!diskOptions.Any(o => o.Selectable))
                     return await FailAsync("disk.select", "Nenhum disco pode receber o Windows neste computador.", exitCode: 8).ConfigureAwait(false);
 
@@ -392,7 +399,7 @@ public sealed class WinPeAgentOrchestrator
                 path => _partitionFileSystem.ReadAllText(path));
             if (!osRepeat.IsSuccess)
                 return await FailAsync("guard.repeat", osRepeat.Message!, exitCode: 4).ConfigureAwait(false);
-            if (osRepeat.Value is { IsBlocked: true })
+            if (osRepeat.Value is { IsBlocked: true } && !interactive)
                 return await FailAsync("guard.repeat", osRepeat.Value.Reason ?? "Reinstalação repetida bloqueada.", exitCode: 4).ConfigureAwait(false);
 
             // 5. Coletar partições reais do disco do SO.
@@ -660,9 +667,9 @@ public sealed class WinPeAgentOrchestrator
     }
 
     /// <summary>Quais discos a escolha manual aceitaria, com o motivo dos recusados.</summary>
-    private static List<WinPeDiskOption> DescribeDisks(
+    private List<WinPeDiskOption> DescribeDisks(
         WinPeDiskProbeSnapshot snapshot,
-        WinPeDiskConfig disk,
+        WinPeAutonomousConfig config,
         WinPeDiskSelectionContext context) =>
         snapshot.Disks
             .OrderBy(d => d.DiskNumber)
@@ -670,9 +677,18 @@ public sealed class WinPeAgentOrchestrator
             {
                 var result = WinPeDiskSelector.Select(
                     snapshot,
-                    disk with { WipeScope = WinPeWipeScope.OsDiskOnly },
+                    config.Disk with { WipeScope = WinPeWipeScope.OsDiskOnly },
                     context with { ChosenOsDiskNumber = d.DiskNumber });
-                return new WinPeDiskOption(d, result.IsSuccess, result.IsSuccess ? null : result.Message);
+                var repeat = WinPeRepeatInstallGuard.CheckDisk(
+                    d,
+                    config.MediaId,
+                    config.Safety.BlockRepeatInstall,
+                    path => _partitionFileSystem.ReadAllText(path));
+                return new WinPeDiskOption(
+                    d,
+                    result.IsSuccess,
+                    result.IsSuccess ? null : result.Message,
+                    repeat.Value is { IsBlocked: true } ? repeat.Value.Reason : null);
             })
             .ToList();
 

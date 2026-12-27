@@ -251,6 +251,21 @@ public sealed class WinPeAgentOrchestratorTests
         Assert.False(harness.ApplyImageCalled);
     }
 
+    [Fact]
+    public async Task InteractiveModeTurnsRepeatInstallGuardIntoADiskWarning()
+    {
+        var session = new FakeInteractiveSession();
+        var harness = new TestHarness(MakeValidConfig() with { Mode = WinPeExecutionMode.Interactive }, isWinPe: true, session);
+        var stamp = WinPeRepeatInstallGuard.CreateStamp(TestMediaId, MakeOsDisk(), DateTimeOffset.UtcNow);
+        harness.PartitionFs.AddFile(@"C:\Windows\Panther\winprovision-media-stamp.json", WinPeConfigSerializer.SerializeMediaStamp(stamp));
+
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.Contains("já foi instalado", session.Question!.Disks.Single(d => d.Disk.DiskNumber == 0).Warning, StringComparison.Ordinal);
+        Assert.True(session.Confirmed);
+    }
+
     private sealed class FakeInteractiveSession : IWinPeInteractiveSession
     {
         public bool Confirm { get; init; } = true;

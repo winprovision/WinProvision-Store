@@ -2,8 +2,11 @@ using WinProvision.Contracts.Operations;
 
 namespace WinProvision.Contracts.WinPe;
 
-/// <summary>Disco exibido no modo interativo; só os <see cref="Selectable"/> podem receber o Windows.</summary>
-public sealed record WinPeDiskOption(WinPeDiskInfo Disk, bool Selectable, string? BlockedReason = null);
+/// <summary>
+/// Disco exibido no modo interativo; só os <see cref="Selectable"/> podem receber o Windows.
+/// <see cref="Warning"/> não impede a escolha: a pessoa decide e confirma digitando APAGAR.
+/// </summary>
+public sealed record WinPeDiskOption(WinPeDiskInfo Disk, bool Selectable, string? BlockedReason = null, string? Warning = null);
 
 /// <summary>Dados para o usuário escolher o disco do Windows e o que mais será apagado.</summary>
 public sealed record WinPeDiskQuestion(IReadOnlyList<WinPeDiskOption> Disks, WinPeWipeScope DefaultWipeScope);

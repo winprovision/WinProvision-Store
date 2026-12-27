@@ -44,13 +44,13 @@
                     <ItemsControl ItemsSource="{Binding Disks}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="local:DiskItem">
+                                <StackPanel Margin="0,0,0,8" Spacing="4">
                                 <Button Classes="pe-option-card"
                                         Classes.selected="{Binding IsSelected}"
                                         Classes.blocked="{Binding IsBlocked}"
                                         IsEnabled="{Binding !IsBlocked}"
                                         Command="{Binding SelectCommand}"
-                                        Padding="14,11"
-                                        Margin="0,0,0,8">
+                                        Padding="14,11">
                                     <Grid ColumnDefinitions="Auto, *, Auto">
                                         <!-- Indicador à esquerda: radio, check azul ou cadeado âmbar -->
                                         <Grid Grid.Column="0"
@@ -174,6 +174,13 @@
                                         </StackPanel>
                                     </Grid>
                                 </Button>
+                                <TextBlock Text="{Binding Warning}"
+                                           IsVisible="{Binding Warning, Converter={x:Static local:PeUiConverters.HasText}}"
+                                           FontSize="12"
+                                           TextWrapping="Wrap"
+                                           Margin="34,0,0,0"
+                                           Foreground="{StaticResource PeWarning}" />
+                                </StackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

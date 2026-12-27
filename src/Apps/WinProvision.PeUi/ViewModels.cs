@@ -82,6 +82,7 @@ public sealed partial class DiskItem : ObservableObject
     public required string Partitions { get; init; }  // "3 partições"
     public required bool IsBlocked { get; init; }
     public string? BlockedReason { get; init; }
+    public string? Warning { get; init; }
     public required ICommand SelectCommand { get; init; }
     [ObservableProperty] private bool _isSelected;
 }

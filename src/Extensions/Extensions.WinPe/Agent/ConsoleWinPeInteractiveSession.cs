@@ -117,6 +117,9 @@ public sealed class ConsoleWinPeInteractiveSession(IWinPeConsole console) : IWin
                     : option.BlockedReason.Trim();
                 _console.WriteLine($"  {line} [INDISPONÍVEL: {reason}]");
             }
+
+            if (!string.IsNullOrWhiteSpace(option.Warning))
+                _console.WriteLine($"    ATENÇÃO: {option.Warning}");
         }
 
         _console.WriteLine("========================================================================");
