@@ -78,7 +78,7 @@ Depois de cada alteração no disco, o motor relê os discos até confirmar as p
 
 Quando o `diskpart` falha em um script que começa em `CLEAN` (disco do Windows ou de dados), o motor confere de novo o número de série, o modelo e o tamanho do disco e repete o script, até 3 tentativas no total. Tempo esgotado e scripts que encolhem ou preservam partições não são repetidos.
 
-Quando a mídia inicia de novo e encontra uma `WP_STAGE` íntegra, a instalação continua a partir dela, sem baixar a imagem outra vez. Isso vale também quando a energia caiu depois de apagar as partições antigas e antes de criar as novas, caso em que só a `WP_STAGE` resta no disco.
+Quando a mídia inicia de novo e encontra uma `WP_STAGE` íntegra, a instalação continua a partir dela, sem baixar a imagem outra vez. Isso vale também quando a energia caiu depois de apagar as partições antigas e antes de criar as novas, caso em que só a `WP_STAGE` resta no disco. A imagem e o `stage-state.json` são descarregados do cache para o disco antes de apagar qualquer partição. Uma `WP_STAGE` que não pode ser aproveitada gera um aviso com o motivo.
 
 O espaço antes da `WP_STAGE` precisa comportar EFI, MSR e 20 GiB para o Windows. O planejador descarta partições que não atendem e o motor confere a posição real antes de apagar qualquer partição. Em discos com setor nativo de 4 KB, a partição EFI tem no mínimo 300 MB: um valor menor é elevado e a revisão mostra um aviso.
 

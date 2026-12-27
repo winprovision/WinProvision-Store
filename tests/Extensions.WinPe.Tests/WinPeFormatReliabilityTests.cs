@@ -132,6 +132,21 @@ public sealed class WinPeFormatReliabilityTests
     }
 
     [Fact]
+    public async Task DiscardedStagePartitionReportsTheReason()
+    {
+        var detector = new WinPeStageRecoveryDetector(new WinPePartitionPlannerTests.FakePartitionFileSystem());
+
+        var result = await detector.DetectAsync(
+            MakeDisk(0),
+            [new WinPeExistingPartitionInfo(PartStageId, 5 * GiB, "T:\\", "NTFS", "WP_STAGE")],
+            Guid.NewGuid());
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Null(result.Value);
+        Assert.Contains("stage-state.json não existe", result.Message);
+    }
+
+    [Fact]
     public async Task ResumeStillDeletesTheOldPartitionsWhenTheyExist()
     {
         var rig = new ResumeRig(InitialOsPartitions());

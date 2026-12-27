@@ -778,6 +778,12 @@ public sealed class WinPeAgentOrchestrator
                         stageRecovery = recoveryResult.Value;
                         logger.Info("stage.recovery", $"Retomada detectada em WP_STAGE ({stageRecovery.ImageFilePath}).");
                     }
+                    else if (recoveryResult.Message is { } reason)
+                    {
+                        if (!warnings.Contains(reason))
+                            warnings.Add(reason);
+                        logger.Warn("stage.recovery", reason);
+                    }
                 }
 
                 // 7. Backup FFU (no interativo, só depois da confirmação).

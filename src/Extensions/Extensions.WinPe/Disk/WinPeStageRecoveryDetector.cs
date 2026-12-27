@@ -22,7 +22,9 @@ public sealed class RealWinPePartitionFileSystem : IWinPePartitionFileSystem
         var parent = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(parent))
             Directory.CreateDirectory(parent);
-        File.WriteAllText(path, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read);
+        stream.Write(new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(content));
+        stream.Flush(flushToDisk: true);
     }
 
     public async Task CopyFileAsync(string sourcePath, string destinationPath, CancellationToken cancellationToken = default)
@@ -36,6 +38,8 @@ public sealed class RealWinPePartitionFileSystem : IWinPePartitionFileSystem
         await using var dest = new FileStream(
             destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20, FileOptions.Asynchronous);
         await source.CopyToAsync(dest, 1 << 20, cancellationToken).ConfigureAwait(false);
+        // Sem isto a cópia pode ficar só no cache: a conferência do hash passa e uma queda de energia perde a imagem.
+        dest.Flush(flushToDisk: true);
     }
 
     public void DeleteFile(string path)
@@ -114,6 +118,7 @@ public sealed class WinPeStageRecoveryDetector
         if (osDisk.PartitionStyle != WinPeDiskPartitionStyle.Gpt)
             return OperationResults.Ok<WinPeStageRecoveryInfo?>(null);
 
+        string? discarded = null;
         foreach (var partition in existingPartitions)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -135,11 +140,17 @@ public sealed class WinPeStageRecoveryDetector
             var statePath = Path.Combine(stageFolder, WinPeStageState.DefaultStateFileName);
             var stateJson = _fileSystem.ReadAllText(statePath);
             if (stateJson is null)
+            {
+                discarded = $"WP_STAGE em {root} não foi aproveitada: o stage-state.json não existe.";
                 continue;
+            }
 
             var parsed = WinPeConfigSerializer.DeserializeStageState(stateJson);
             if (!parsed.IsSuccess || parsed.Value is null)
+            {
+                discarded = $"WP_STAGE em {root} não foi aproveitada: o stage-state.json está ilegível.";
                 continue;
+            }
 
             var state = parsed.Value;
             if (state.SchemaVersion != WinPeStageState.CurrentSchemaVersion
@@ -148,33 +159,50 @@ public sealed class WinPeStageRecoveryDetector
                 || !WindowsImageSource.IsSafeFileName(state.EsdFileName)
                 || !WindowsImageSource.IsHash(state.Hash))
             {
+                discarded = $"WP_STAGE em {root} não foi aproveitada: o stage-state.json é inválido ou de outra mídia.";
                 continue;
             }
 
             if (state.StagePartitionId.HasValue && state.StagePartitionId.Value != partition.PartitionId)
+            {
+                discarded = $"WP_STAGE em {root} não foi aproveitada: o identificador da partição mudou.";
                 continue;
+            }
 
             if (!MatchesDiskIdentity(state, osDisk))
+            {
+                discarded = $"WP_STAGE em {root} não foi aproveitada: o disco não é o registrado.";
                 continue;
+            }
 
             if (expectedImage is not null
                 && (!string.Equals(state.Hash, expectedImage.Hash, StringComparison.OrdinalIgnoreCase)
                     || state.SizeBytes != expectedImage.SizeBytes))
             {
+                discarded = $"WP_STAGE em {root} não foi aproveitada: a imagem não é a escolhida agora.";
                 continue;
             }
 
             var imagePath = Path.Combine(stageFolder, state.EsdFileName);
             if (!_fileSystem.FileExists(imagePath))
+            {
+                discarded = $"WP_STAGE em {root} não foi aproveitada: o arquivo da imagem não existe.";
                 continue;
+            }
 
             if (_fileSystem.GetFileLength(imagePath) != state.SizeBytes)
+            {
+                discarded = $"WP_STAGE em {root} não foi aproveitada: o tamanho da imagem não confere.";
                 continue;
+            }
 
             var useSha256 = state.Hash.Length == 64;
             var actualHash = await _fileSystem.ComputeHashHexAsync(imagePath, useSha256, cancellationToken).ConfigureAwait(false);
             if (!string.Equals(actualHash, state.Hash, StringComparison.OrdinalIgnoreCase))
+            {
+                discarded = $"WP_STAGE em {root} não foi aproveitada: o hash da imagem não confere.";
                 continue;
+            }
 
             return OperationResults.Ok<WinPeStageRecoveryInfo?>(new WinPeStageRecoveryInfo(
                 DiskNumber: osDisk.DiskNumber,
@@ -185,7 +213,7 @@ public sealed class WinPeStageRecoveryDetector
                 State: state));
         }
 
-        return OperationResults.Ok<WinPeStageRecoveryInfo?>(null);
+        return OperationResults.Ok<WinPeStageRecoveryInfo?>(null, discarded);
     }
 
     private static bool MatchesDiskIdentity(WinPeStageState state, WinPeDiskInfo disk)
