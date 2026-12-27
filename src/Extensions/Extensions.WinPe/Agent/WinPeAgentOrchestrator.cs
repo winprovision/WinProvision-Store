@@ -903,6 +903,12 @@ public sealed class WinPeAgentOrchestrator
             }
 
             windowsVolumeReady = true;
+            var finalizeWarning = partitionExecResult?.FinalizeWarning;
+            if (finalizeWarning is not null)
+            {
+                warnings.Add(finalizeWarning);
+                logger.Warn("execute", finalizeWarning);
+            }
 
             // 11. Pós-aplicação (bcdboot UEFI, WinRE sem reagentc, unattend.xml, drivers offline, $OEM$, carimbo).
             MarkStage("post-apply");
@@ -917,7 +923,8 @@ public sealed class WinPeAgentOrchestrator
                 AnswerFilePath: loadedConfig.AnswerFilePath,
                 SystemVolumeLetter: WinPeDiskpartScriptBuilder.DefaultSystemLetter,
                 WindowsVolumeLetter: WinPeDiskpartScriptBuilder.DefaultWindowsLetter,
-                RecoveryVolumeLetter: config.Disk.Recovery == WinPeRecoveryMode.Partition
+                // Sem a finalização completa não há Recovery confiável: o winre.wim fica em Windows\System32\Recovery.
+                RecoveryVolumeLetter: config.Disk.Recovery == WinPeRecoveryMode.Partition && finalizeWarning is null
                     ? WinPeDiskpartScriptBuilder.DefaultRecoveryLetter
                     : null);
 

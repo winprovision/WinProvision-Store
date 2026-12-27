@@ -82,6 +82,8 @@ Quando a mídia inicia de novo e encontra uma `WP_STAGE` íntegra, a instalaçã
 
 O espaço antes da `WP_STAGE` precisa comportar EFI, MSR e 20 GiB para o Windows. O planejador descarta partições que não atendem e o motor confere a posição real antes de apagar qualquer partição. Em discos com setor nativo de 4 KB, a partição EFI tem no mínimo 300 MB: um valor menor é elevado e a revisão mostra um aviso.
 
+Se a remoção da `WP_STAGE`, a extensão do volume ou a criação da Recovery falhar depois de o Windows ter sido aplicado, e o volume do Windows continuar presente, a instalação prossegue até a inicialização e termina com um aviso. Nesse caso o `winre.wim` fica em `Windows\System32\Recovery`.
+
 A interface gráfica (`winpe-ui`) lê o arquivo opcional `WinProvision\pe-ui-profile.json` da mídia. Ele muda só o que aparece: nomes das etapas, edições oferecidas (entre as que o catálogo ou a imagem têm) e campos da revisão. O que faltar usa o padrão; um arquivo inválido ou com campo desconhecido é ignorado com aviso. `OsDisk` e `WipedDisks` precisam aparecer sempre.
 
 ```json

@@ -82,6 +82,7 @@ public sealed class WinPePartitionExecutor
 
         var stagePresent = plan.Strategy == WinPePartitionStrategyResolved.StageOnTargetDiskResume;
         var stageRemoved = false;
+        string? finalizeWarning = null;
         var countdownCompleted = false;
         var imageAppliedSucceeded = false;
         var revalidatedDisks = new HashSet<int>();
@@ -269,8 +270,19 @@ public sealed class WinPePartitionExecutor
                         break;
 
                     case WinPePartitionStepKind.FinalizeRemoveStageAndExtend:
-                        stepResult = await ExecuteFinalizeRemoveStageAsync(step, resolvedStagePartitionId, diskStates).ConfigureAwait(false);
+                    {
+                        var finalize = await ExecuteFinalizeRemoveStageAsync(step, resolvedStagePartitionId, diskStates).ConfigureAwait(false);
+                        stepResult = finalize;
+                        if (finalize.IsSuccess)
+                        {
+                            stageRemoved = finalize.Value!.StageRemoved;
+                            finalizeWarning = finalize.Value.Warning;
+                            if (finalizeWarning is not null)
+                                Log("WARN", step.Kind, step.DiskNumber, finalizeWarning);
+                        }
+
                         break;
+                    }
 
                     case WinPePartitionStepKind.CleanupStageFolder:
                         stepResult = ExecuteCleanupStageFolder(step, diskStates);
@@ -300,8 +312,6 @@ public sealed class WinPePartitionExecutor
                     stagePresent = true;
                 else if (step.Kind == WinPePartitionStepKind.ApplyImage)
                     imageAppliedSucceeded = true;
-                else if (step.Kind == WinPePartitionStepKind.FinalizeRemoveStageAndExtend)
-                    stageRemoved = true;
 
                 lastCompleted = step.Kind;
                 Log("INFO", step.Kind, step.DiskNumber, $"Passo '{step.Kind}' concluído com sucesso.");
@@ -338,7 +348,8 @@ public sealed class WinPePartitionExecutor
             FailedStep: null,
             StagePreserved: stagePresent && !stageRemoved,
             StateSummary: finalSummary,
-            Logs: logs));
+            Logs: logs,
+            FinalizeWarning: finalizeWarning));
     }
 
     private static bool RequiresFreshRevalidation(WinPePartitionStepKind kind) =>
@@ -867,13 +878,15 @@ public sealed class WinPePartitionExecutor
         return OperationResult.Ok();
     }
 
-    private async Task<OperationResult> ExecuteFinalizeRemoveStageAsync(
+    private sealed record FinalizeOutcome(bool StageRemoved, string? Warning);
+
+    private async Task<OperationResult<FinalizeOutcome>> ExecuteFinalizeRemoveStageAsync(
         WinPePartitionStep step,
         Guid? stagePartitionId,
         Dictionary<int, WinPeDiskExecutionState> diskStates)
     {
         if (!step.DiskNumber.HasValue || !step.StageVolumeLetter.HasValue || !step.WindowsVolumeLetter.HasValue)
-            return OperationResult.Fail(OperationErrorCode.InvalidArgument, "Parâmetros incompletos para remover WP_STAGE e estender.");
+            return OperationResults.Fail<FinalizeOutcome>(OperationErrorCode.InvalidArgument, "Parâmetros incompletos para remover WP_STAGE e estender.");
 
         // A letra sozinha não basta para apagar: ela precisa apontar para a WP_STAGE deste disco.
         var probe = await _diskProbe.ProbeAsync(CancellationToken.None).ConfigureAwait(false);
@@ -885,7 +898,7 @@ public sealed class WinPePartitionExecutor
                 && string.Equals(WinPeDiskSelector.NormalizeVolumeRoot(p.VolumeRoot), stageRoot, StringComparison.OrdinalIgnoreCase)) == true;
         if (!isStage)
         {
-            return OperationResult.Fail(
+            return OperationResults.Fail<FinalizeOutcome>(
                 OperationErrorCode.InvalidArgument,
                 $"Segurança: o volume '{stageRoot}' não foi confirmado como a WP_STAGE do disco {step.DiskNumber.Value}; nada foi removido.");
         }
@@ -897,7 +910,7 @@ public sealed class WinPePartitionExecutor
             step.RecoveryPartitionMb,
             step.RecoveryVolumeLetter);
         if (!script.IsSuccess || script.Value is null)
-            return OperationResult.Fail(script.ErrorCode, script.Message!);
+            return OperationResults.Fail<FinalizeOutcome>(script.ErrorCode, script.Message!);
 
         var requiredVolumes = new List<string> { $"{step.WindowsVolumeLetter.Value}:\\" };
         if (step.RecoveryPartitionMb.HasValue && step.RecoveryVolumeLetter.HasValue)
@@ -909,11 +922,28 @@ public sealed class WinPePartitionExecutor
             expectedMinPartitions: step.ExpectedMinimumPartitionsAfter,
             requiredVolumesOnDisk: requiredVolumes).ConfigureAwait(false);
 
-        if (!runResult.IsSuccess)
-            return runResult;
+        if (runResult.IsSuccess)
+        {
+            diskStates[step.DiskNumber.Value] = WinPeDiskExecutionState.Finalized;
+            return OperationResults.Ok(new FinalizeOutcome(StageRemoved: true, Warning: null));
+        }
 
+        // O Windows já está aplicado: parar aqui deixaria o computador sem inicialização por causa de um ajuste de espaço
+        // ou da Recovery. Só segue se o volume do Windows continuar confirmado no disco.
+        var windowsRoot = $"{char.ToUpperInvariant(step.WindowsVolumeLetter.Value)}:\\";
+        var after = await _diskProbe.ProbeAsync(CancellationToken.None).ConfigureAwait(false);
+        var disk = after.Value?.Disks.FirstOrDefault(d => d.DiskNumber == step.DiskNumber.Value);
+        if (!after.IsSuccess || disk is null || disk.HasProbeError || !IsVolumeOnDisk(after.Value!, disk, windowsRoot))
+            return OperationResults.Fail<FinalizeOutcome>(runResult.ErrorCode, runResult.Message!, runResult.NativeExitCode);
+
+        var removed = disk.Partitions?.All(p => p.PartitionId != stagePartitionId) == true;
         diskStates[step.DiskNumber.Value] = WinPeDiskExecutionState.Finalized;
-        return OperationResult.Ok();
+        return OperationResults.Ok(new FinalizeOutcome(
+            removed,
+            (removed
+                ? "O Windows foi instalado, mas a extensão do volume ou a criação da partição Recovery não terminou."
+                : "O Windows foi instalado, mas a partição temporária WP_STAGE não foi removida e ocupa espaço no disco.")
+            + $" Motivo: {runResult.Message}"));
     }
 
     private OperationResult ExecuteCleanupStageFolder(

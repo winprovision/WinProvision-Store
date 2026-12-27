@@ -235,6 +235,44 @@ public sealed class WinPeFormatReliabilityTests
         Assert.Equal(expected, result.Value!.FinalOsDiskState);
     }
 
+    [Theory]
+    [InlineData(true, "Recovery não terminou")]
+    [InlineData(false, "WP_STAGE não foi removida")]
+    public async Task FailureAfterWindowsIsAppliedBecomesAWarning(bool stageRemoved, string expectedWarning)
+    {
+        var rig = new ResumeRig(InitialOsPartitions());
+        rig.OnFinalize = () =>
+        {
+            if (stageRemoved)
+                rig.RemoveStage();
+            return DeviceError;
+        };
+
+        var result = await rig.RunAsync();
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Equal(!stageRemoved, result.Value!.StagePreserved);
+        Assert.Contains(expectedWarning, result.Value.FinalizeWarning, StringComparison.Ordinal);
+        Assert.Contains("The device is not ready.", result.Value.FinalizeWarning, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task FinalizeStillFailsWhenTheWindowsVolumeIsGone()
+    {
+        var rig = new ResumeRig(InitialOsPartitions());
+        var delete = rig.OnDelete;
+        rig.OnFinalize = () =>
+        {
+            delete();
+            return DeviceError;
+        };
+
+        var result = await rig.RunAsync();
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(WinPePartitionStepKind.FinalizeRemoveStageAndExtend, result.Value!.FailedStep);
+    }
+
     /// <summary>Disco simulado para a estratégia que limpa o disco e depois baixa a imagem.</summary>
     private sealed class WipeRig
     {

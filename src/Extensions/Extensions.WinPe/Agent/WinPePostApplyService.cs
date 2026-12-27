@@ -148,7 +148,7 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
 
         if (!request.RecoveryVolumeLetter.HasValue)
         {
-            warnings.Add("Aviso: Recovery configurado como partição, mas nenhuma letra de unidade Recovery foi informada.");
+            warnings.Add("Aviso: a partição Recovery não está disponível; o winre.wim foi mantido em Windows\\System32\\Recovery.");
             return false;
         }
 
