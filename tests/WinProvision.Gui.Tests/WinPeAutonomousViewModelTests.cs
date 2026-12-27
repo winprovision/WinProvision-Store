@@ -3,6 +3,7 @@ using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Extensions.WinPe;
 using WinProvision.Gui.Features.WinPe;
+using WinProvision.Platform.Localization;
 using Xunit;
 
 namespace WinProvision.Gui.Tests;
@@ -404,6 +405,161 @@ public sealed class WinPeAutonomousViewModelTests
         vm.Config.OptionalComponents.Single(c => c.Id == WinPeOptionalComponentIds.Wmi).IsSelected = false;
         Assert.False(storage.IsSelected);
         Assert.False(vm.Config.OptionalComponents.Single(c => c.Id == WinPeOptionalComponentIds.PowerShell).IsSelected);
+    }
+
+    [Fact]
+    public void InteractiveModeNeutralizesIgnoredFieldsInBuildConfigWithoutLosingUiState()
+    {
+        var vm = CreateViewModel(ReadyStatus());
+        var config = vm.Config;
+        var defaultDisk = new WinPeDiskConfig();
+        var defaultSafety = new WinPeSafetyConfig();
+        var defaultBehavior = new WinPeBehaviorConfig();
+
+        config.WipeScope = config.WipeScopes.First(c => c.Value == WinPeWipeScope.AllHdd);
+        config.OsDiskPolicy = config.OsDiskPolicies.First(c => c.Value == WinPeOsDiskPolicy.Nvme);
+        config.OsDiskTieBreaker = config.OsDiskTieBreakers.First(c => c.Value == WinPeOsDiskTieBreaker.Largest);
+        config.AllowUnknownMediaType = true;
+        config.RequireEmptyDisk = true;
+        config.SafetyCountdownSeconds = 75;
+        config.PauseBeforeWipe = true;
+        config.BlockRepeatInstall = false;
+        config.DownloadEditionId = "Enterprise";
+        config.LocalEditionId = "Education";
+
+        var autonomous = config.BuildConfig();
+        Assert.Equal(WinPeOsDiskPolicy.Nvme, autonomous.Disk.OsDisk);
+        Assert.Equal(WinPeOsDiskTieBreaker.Largest, autonomous.Disk.OsDiskTieBreaker);
+        Assert.True(autonomous.Disk.AllowUnknownMediaType);
+        Assert.True(autonomous.Disk.RequireEmptyDisk);
+        Assert.Equal(75, autonomous.Safety.CountdownSeconds);
+        Assert.True(autonomous.Behavior.PauseBeforeWipe);
+        Assert.False(autonomous.Safety.BlockRepeatInstall);
+        Assert.Equal(WinPeWipeScope.AllHdd, autonomous.Disk.WipeScope);
+        Assert.Equal("Enterprise", autonomous.Image.Download.EditionId);
+        Assert.Equal("Education", autonomous.Image.Local.EditionId);
+
+        config.ExecutionMode = config.ExecutionModes.First(c => c.Value == WinPeExecutionMode.Interactive);
+
+        var interactive = config.BuildConfig();
+        Assert.Equal(WinPeExecutionMode.Interactive, interactive.Mode);
+        Assert.Equal(defaultDisk.OsDisk, interactive.Disk.OsDisk);
+        Assert.Equal(defaultDisk.OsDiskTieBreaker, interactive.Disk.OsDiskTieBreaker);
+        Assert.Equal(defaultDisk.AllowUnknownMediaType, interactive.Disk.AllowUnknownMediaType);
+        Assert.Equal(defaultDisk.RequireEmptyDisk, interactive.Disk.RequireEmptyDisk);
+        Assert.Equal(defaultSafety.CountdownSeconds, interactive.Safety.CountdownSeconds);
+        Assert.Equal(defaultBehavior.PauseBeforeWipe, interactive.Behavior.PauseBeforeWipe);
+
+        // Campos mantidos no interativo não são neutralizados.
+        Assert.False(interactive.Safety.BlockRepeatInstall);
+        Assert.Equal(WinPeWipeScope.AllHdd, interactive.Disk.WipeScope);
+        Assert.Equal("Enterprise", interactive.Image.Download.EditionId);
+        Assert.Equal("Education", interactive.Image.Local.EditionId);
+
+        // Estado da tela permanece preservado ao alternar e voltar ao autônomo.
+        Assert.Equal(WinPeOsDiskPolicy.Nvme, config.OsDiskPolicy.Value);
+        Assert.Equal(WinPeOsDiskTieBreaker.Largest, config.OsDiskTieBreaker.Value);
+        Assert.True(config.AllowUnknownMediaType);
+        Assert.True(config.RequireEmptyDisk);
+        Assert.Equal(75, config.SafetyCountdownSeconds);
+        Assert.True(config.PauseBeforeWipe);
+
+        config.ExecutionMode = config.ExecutionModes.First(c => c.Value == WinPeExecutionMode.Autonomous);
+
+        var restored = config.BuildConfig();
+        Assert.Equal(WinPeOsDiskPolicy.Nvme, restored.Disk.OsDisk);
+        Assert.Equal(WinPeOsDiskTieBreaker.Largest, restored.Disk.OsDiskTieBreaker);
+        Assert.True(restored.Disk.AllowUnknownMediaType);
+        Assert.True(restored.Disk.RequireEmptyDisk);
+        Assert.Equal(75, restored.Safety.CountdownSeconds);
+        Assert.True(restored.Behavior.PauseBeforeWipe);
+        Assert.False(restored.Safety.BlockRepeatInstall);
+    }
+
+    [Fact]
+    public void InteractiveModeDestructiveDiskWarningIgnoresAllowUnknownMediaTypeAndNotifiesOnModeChange()
+    {
+        var vm = CreateViewModel(ReadyStatus());
+        var config = vm.Config;
+        var changed = new List<string?>();
+        config.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        config.AllowUnknownMediaType = true;
+        Assert.True(config.HasDestructiveDiskWarning);
+
+        changed.Clear();
+        config.ExecutionMode = config.ExecutionModes.First(c => c.Value == WinPeExecutionMode.Interactive);
+        Assert.False(config.HasDestructiveDiskWarning);
+        Assert.Contains(nameof(WinPeAutonomousConfigViewModel.HasDestructiveDiskWarning), changed);
+
+        // Outras opções destrutivas continuam ativando o aviso no interativo.
+        config.WipeScope = config.WipeScopes.First(c => c.Value == WinPeWipeScope.AllSsd);
+        Assert.True(config.HasDestructiveDiskWarning);
+
+        config.WipeScope = config.WipeScopes.First(c => c.Value == WinPeWipeScope.OsDiskOnly);
+        Assert.False(config.HasDestructiveDiskWarning);
+
+        config.DownloadStrategy = config.DownloadStrategies.First(c => c.Value == WinPeDownloadStrategy.WipeThenDownload);
+        Assert.True(config.HasDestructiveDiskWarning);
+
+        config.DownloadStrategy = config.DownloadStrategies.First(c => c.Value == WinPeDownloadStrategy.StageOnTargetDisk);
+        Assert.False(config.HasDestructiveDiskWarning);
+
+        changed.Clear();
+        config.ExecutionMode = config.ExecutionModes.First(c => c.Value == WinPeExecutionMode.Autonomous);
+        Assert.True(config.HasDestructiveDiskWarning);
+        Assert.Contains(nameof(WinPeAutonomousConfigViewModel.HasDestructiveDiskWarning), changed);
+    }
+
+    [Fact]
+    public void InteractiveModeUpdatesLabelsSubtitlesAndLayoutFlagsAndNotifiesOnModeChange()
+    {
+        var vm = CreateViewModel(ReadyStatus());
+        var config = vm.Config;
+        var changed = new List<string?>();
+        config.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        Assert.Equal(Localizer.T("Edition ID"), config.DownloadEditionIdLabel);
+        Assert.Equal(Localizer.T("Format scope"), config.WipeScopeLabel);
+        Assert.Equal(Localizer.T("Block repeat installation on same disk"), config.BlockRepeatInstallLabel);
+        Assert.Equal(Localizer.T("Wipe scope, Windows disk selection, partitions, CompactOS and paging file."), config.DiskSectionSubtitle);
+        Assert.Equal(Localizer.T("Countdown before wiping, repeat-install protection, battery checks, post-install action and error shell."), config.SafetySectionSubtitle);
+        Assert.True(config.ShowDiskTieBreakerOrSecondaryRow);
+
+        changed.Clear();
+        config.ExecutionMode = config.ExecutionModes.First(c => c.Value == WinPeExecutionMode.Interactive);
+
+        Assert.Equal(Localizer.T("Default edition"), config.DownloadEditionIdLabel);
+        Assert.Equal(Localizer.T("Default wipe scope"), config.WipeScopeLabel);
+        Assert.Equal(Localizer.T("Warn about repeat installation on same disk"), config.BlockRepeatInstallLabel);
+        Assert.Equal(Localizer.T("Default wipe scope, partitions, CompactOS and paging file."), config.DiskSectionSubtitle);
+        Assert.Equal(Localizer.T("Repeat-install warning, battery checks, post-install action and error shell."), config.SafetySectionSubtitle);
+        Assert.False(config.ShowDiskTieBreakerOrSecondaryRow);
+
+        Assert.Contains(nameof(WinPeAutonomousConfigViewModel.IsInteractiveMode), changed);
+        Assert.Contains(nameof(WinPeAutonomousConfigViewModel.DownloadEditionIdLabel), changed);
+        Assert.Contains(nameof(WinPeAutonomousConfigViewModel.WipeScopeLabel), changed);
+        Assert.Contains(nameof(WinPeAutonomousConfigViewModel.BlockRepeatInstallLabel), changed);
+        Assert.Contains(nameof(WinPeAutonomousConfigViewModel.DiskSectionSubtitle), changed);
+        Assert.Contains(nameof(WinPeAutonomousConfigViewModel.SafetySectionSubtitle), changed);
+        Assert.Contains(nameof(WinPeAutonomousConfigViewModel.ShowDiskTieBreakerOrSecondaryRow), changed);
+
+        // No interativo, a segunda linha volta a aparecer quando há limpeza multi-disco.
+        changed.Clear();
+        config.WipeScope = config.WipeScopes.First(c => c.Value == WinPeWipeScope.AllSsd);
+        Assert.True(config.ShowDiskTieBreakerOrSecondaryRow);
+        Assert.Contains(nameof(WinPeAutonomousConfigViewModel.ShowDiskTieBreakerOrSecondaryRow), changed);
+
+        config.WipeScope = config.WipeScopes.First(c => c.Value == WinPeWipeScope.OsDiskOnly);
+        Assert.False(config.ShowDiskTieBreakerOrSecondaryRow);
+
+        config.ExecutionMode = config.ExecutionModes.First(c => c.Value == WinPeExecutionMode.Autonomous);
+        Assert.Equal(Localizer.T("Edition ID"), config.DownloadEditionIdLabel);
+        Assert.Equal(Localizer.T("Format scope"), config.WipeScopeLabel);
+        Assert.Equal(Localizer.T("Block repeat installation on same disk"), config.BlockRepeatInstallLabel);
+        Assert.Equal(Localizer.T("Wipe scope, Windows disk selection, partitions, CompactOS and paging file."), config.DiskSectionSubtitle);
+        Assert.Equal(Localizer.T("Countdown before wiping, repeat-install protection, battery checks, post-install action and error shell."), config.SafetySectionSubtitle);
+        Assert.True(config.ShowDiskTieBreakerOrSecondaryRow);
     }
 
     private static WinPeViewModel CreateViewModel(

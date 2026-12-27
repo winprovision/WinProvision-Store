@@ -52,6 +52,8 @@ O `bundle-manifest.json` registra o caminho relativo, o tamanho em bytes e o has
 
 ### Modo interativo e perfil da interface
 
+Na página **WinPE** do app, o modo é a primeira escolha. No interativo, edição (imagem baixada) e escopo de limpeza são só valores iniciais, e as opções que o WinPE ignora (política e desempate de disco, mídia desconhecida, disco vazio, contagem e pausa antes de apagar) ficam ocultas e são gravadas com o padrão.
+
 No modo interativo a pessoa escolhe edição, disco e o que apagar no WinPE, pode voltar e atualizar os discos até a revisão e só apaga depois de digitar `APAGAR`. As travas de reinstalação e de disco vazio valem para o modo autônomo; no interativo, a instalação anterior pela mesma mídia vira aviso no disco. Depois de uma falha, a interface permite tentar de novo: os discos são sondados outra vez, uma `WP_STAGE` válida é retomada e um backup FFU já feito não se repete.
 
 A interface gráfica (`winpe-ui`) lê o arquivo opcional `WinProvision\pe-ui-profile.json` da mídia. Ele muda só o que aparece: nomes das etapas, edições oferecidas e campos da revisão. O que faltar usa o padrão; um arquivo inválido ou com campo desconhecido é ignorado com aviso. `OsDisk` e `WipedDisks` precisam aparecer sempre.

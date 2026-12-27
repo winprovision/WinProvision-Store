@@ -183,12 +183,34 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     // ---- Modo e localidade ----
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsInteractiveMode))]
+    [NotifyPropertyChangedFor(nameof(HasDestructiveDiskWarning))]
+    [NotifyPropertyChangedFor(nameof(DownloadEditionIdLabel))]
+    [NotifyPropertyChangedFor(nameof(WipeScopeLabel))]
+    [NotifyPropertyChangedFor(nameof(BlockRepeatInstallLabel))]
+    [NotifyPropertyChangedFor(nameof(DiskSectionSubtitle))]
+    [NotifyPropertyChangedFor(nameof(SafetySectionSubtitle))]
+    [NotifyPropertyChangedFor(nameof(ShowDiskTieBreakerOrSecondaryRow))]
     private WinPeChoice<WinPeExecutionMode> _executionMode;
     [ObservableProperty] private string _localeLanguage = "pt-BR";
     [ObservableProperty] private string _localeKeyboard = "0416:00010416";
     [ObservableProperty] private string _localeTimeZone = "E. South America Standard Time";
 
     public bool IsInteractiveMode => ExecutionMode.Value == WinPeExecutionMode.Interactive;
+    public string DownloadEditionIdLabel => IsInteractiveMode
+        ? Localizer.T("Default edition")
+        : Localizer.T("Edition ID");
+    public string WipeScopeLabel => IsInteractiveMode
+        ? Localizer.T("Default wipe scope")
+        : Localizer.T("Format scope");
+    public string BlockRepeatInstallLabel => IsInteractiveMode
+        ? Localizer.T("Warn about repeat installation on same disk")
+        : Localizer.T("Block repeat installation on same disk");
+    public string DiskSectionSubtitle => IsInteractiveMode
+        ? Localizer.T("Default wipe scope, partitions, CompactOS and paging file.")
+        : Localizer.T("Wipe scope, Windows disk selection, partitions, CompactOS and paging file.");
+    public string SafetySectionSubtitle => IsInteractiveMode
+        ? Localizer.T("Repeat-install warning, battery checks, post-install action and error shell.")
+        : Localizer.T("Countdown before wiping, repeat-install protection, battery checks, post-install action and error shell.");
 
     // ---- 1. Imagem ----
     [ObservableProperty]
@@ -221,6 +243,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsMultiDiskWipe))]
     [NotifyPropertyChangedFor(nameof(HasDestructiveDiskWarning))]
+    [NotifyPropertyChangedFor(nameof(ShowDiskTieBreakerOrSecondaryRow))]
     private WinPeChoice<WinPeWipeScope> _wipeScope;
 
     [ObservableProperty] private WinPeChoice<WinPeOsDiskPolicy> _osDiskPolicy;
@@ -247,11 +270,12 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [ObservableProperty] private decimal? _pagingMaximumMb = 8192;
 
     public bool IsMultiDiskWipe => WipeScope.Value != WinPeWipeScope.OsDiskOnly;
+    public bool ShowDiskTieBreakerOrSecondaryRow => !IsInteractiveMode || IsMultiDiskWipe;
     public bool HasRecoveryPartition => RecoveryMode.Value == WinPeRecoveryMode.Partition;
     public bool IsCustomPagingFile => PagingFileMode.Value == WinPePagingFileMode.Custom;
     public bool HasDestructiveDiskWarning =>
         WipeScope.Value != WinPeWipeScope.OsDiskOnly
-        || AllowUnknownMediaType
+        || (!IsInteractiveMode && AllowUnknownMediaType)
         || (IsDownloadImage && DownloadStrategy.Value == WinPeDownloadStrategy.WipeThenDownload);
 
     // ---- 3. Rede ----
@@ -372,6 +396,11 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     /// <summary>Monta o objeto <see cref="WinPeAutonomousConfig"/> atual (incluindo senhas em memória para envio ao worker).</summary>
     public WinPeAutonomousConfig BuildConfig()
     {
+        var isInteractive = IsInteractiveMode;
+        var defaultDisk = new WinPeDiskConfig();
+        var defaultSafety = new WinPeSafetyConfig();
+        var defaultBehavior = new WinPeBehaviorConfig();
+
         var selectedIds = OptionalComponents
             .Where(c => c.IsSelected)
             .Select(c => c.Id)
@@ -419,16 +448,16 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             Disk = new WinPeDiskConfig
             {
                 WipeScope = WipeScope.Value,
-                OsDisk = OsDiskPolicy.Value,
-                OsDiskTieBreaker = OsDiskTieBreaker.Value,
+                OsDisk = isInteractive ? defaultDisk.OsDisk : OsDiskPolicy.Value,
+                OsDiskTieBreaker = isInteractive ? defaultDisk.OsDiskTieBreaker : OsDiskTieBreaker.Value,
                 SecondaryDataLabelPrefix = SecondaryDataLabelPrefix.Trim(),
                 Layout = PartitionLayout.Value,
                 SystemPartitionMb = ToInt(SystemPartitionMb, 300),
                 Recovery = RecoveryMode.Value,
                 RecoveryPartitionMb = ToInt(RecoveryPartitionMb, 1000),
                 MinimumOsDiskGb = ToInt(MinimumOsDiskGb, 64),
-                RequireEmptyDisk = RequireEmptyDisk,
-                AllowUnknownMediaType = AllowUnknownMediaType,
+                RequireEmptyDisk = isInteractive ? defaultDisk.RequireEmptyDisk : RequireEmptyDisk,
+                AllowUnknownMediaType = isInteractive ? defaultDisk.AllowUnknownMediaType : AllowUnknownMediaType,
                 CompactOs = CompactOs,
                 Disable8Dot3Names = Disable8Dot3Names,
                 PagingFile = new WinPePagingFileConfig
@@ -503,7 +532,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             },
             Safety = new WinPeSafetyConfig
             {
-                CountdownSeconds = ToInt(SafetyCountdownSeconds, 30),
+                CountdownSeconds = isInteractive ? defaultSafety.CountdownSeconds : ToInt(SafetyCountdownSeconds, 30),
                 BlockRepeatInstall = BlockRepeatInstall,
                 WarnOnBattery = WarnOnBattery,
                 BlockOnBattery = BlockOnBattery,
@@ -512,7 +541,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             {
                 HighPerformancePowerPlan = HighPerformancePowerPlan,
                 LogToMedia = LogToMedia,
-                PauseBeforeWipe = PauseBeforeWipe,
+                PauseBeforeWipe = isInteractive ? defaultBehavior.PauseBeforeWipe : PauseBeforeWipe,
                 PauseBeforeReboot = PauseBeforeReboot,
                 PostInstallAction = PostInstallAction.Value,
                 RebootCountdownSeconds = ToInt(RebootCountdownSeconds, 10),

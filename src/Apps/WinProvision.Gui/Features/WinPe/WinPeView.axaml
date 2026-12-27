@@ -202,7 +202,25 @@
           </Grid>
         </Border>
 
-        <!-- 1. Imagem do Windows e Modo -->
+        <!-- Modo de execução -->
+        <Border Classes="winpe-card" IsEnabled="{Binding !IsBusy}">
+          <StackPanel Spacing="10">
+            <StackPanel Spacing="2">
+              <TextBlock Text="{t:Translate Execution mode}" FontSize="16" FontWeight="SemiBold"/>
+              <TextBlock FontSize="12" Opacity="0.7" TextWrapping="Wrap"
+                         Text="{t:Translate 'Autonomous installs without asking in WinPE. Interactive asks you to confirm key choices on screen.'}"/>
+            </StackPanel>
+            <ComboBox ItemsSource="{Binding Config.ExecutionModes}"
+                      SelectedItem="{Binding Config.ExecutionMode}"
+                      MinWidth="300" MaxWidth="420" HorizontalAlignment="Left"/>
+            <Border Classes="winpe-info" IsVisible="{Binding Config.IsInteractiveMode}">
+              <TextBlock TextWrapping="Wrap" FontSize="12"
+                         Text="{t:Translate 'In WinPE you choose the edition (when downloading the image), the Windows disk, and what to erase. You can go back and refresh the disks, and you must type APAGAR; everything else comes from this configuration.'}"/>
+            </Border>
+          </StackPanel>
+        </Border>
+
+        <!-- 1. Imagem do Windows e localidade -->
         <Expander Classes="winpe-section" IsExpanded="True" IsEnabled="{Binding !IsBusy}">
           <Expander.Header>
             <StackPanel Orientation="Horizontal" Spacing="10">
@@ -214,21 +232,10 @@
             </StackPanel>
           </Expander.Header>
           <StackPanel Spacing="12" Margin="0,8,0,0">
-            <UniformGrid Columns="2">
-              <StackPanel Spacing="4" Margin="0,0,12,0">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Execution mode}"/>
-                <ComboBox ItemsSource="{Binding Config.ExecutionModes}" SelectedItem="{Binding Config.ExecutionMode}" HorizontalAlignment="Stretch"/>
-              </StackPanel>
-              <StackPanel Spacing="4">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Image source}"/>
-                <ComboBox ItemsSource="{Binding Config.ImageSources}" SelectedItem="{Binding Config.ImageSource}" HorizontalAlignment="Stretch"/>
-              </StackPanel>
-            </UniformGrid>
-
-            <Border Classes="winpe-info" IsVisible="{Binding Config.IsInteractiveMode}">
-              <TextBlock TextWrapping="Wrap" FontSize="12"
-                         Text="{t:Translate 'In WinPE you will be asked for the edition (if downloading the image), the Windows disk, and what to erase, and you must type APAGAR; everything else comes from this configuration.'}"/>
-            </Border>
+            <StackPanel Spacing="4">
+              <TextBlock Classes="winpe-label" Text="{t:Translate Image source}"/>
+              <ComboBox ItemsSource="{Binding Config.ImageSources}" SelectedItem="{Binding Config.ImageSource}" HorizontalAlignment="Stretch"/>
+            </StackPanel>
 
             <UniformGrid Columns="3">
               <StackPanel Spacing="4" Margin="0,0,10,0">
@@ -263,7 +270,7 @@
                   <TextBox Text="{Binding Config.DownloadLanguageCode}" PlaceholderText="pt-br"/>
                 </StackPanel>
                 <StackPanel Spacing="4" Margin="0,0,10,0">
-                  <TextBlock Classes="winpe-label" Text="{t:Translate Edition ID}"/>
+                  <TextBlock Classes="winpe-label" Text="{Binding Config.DownloadEditionIdLabel}"/>
                   <TextBox Text="{Binding Config.DownloadEditionId}" PlaceholderText="Professional"/>
                 </StackPanel>
                 <StackPanel Spacing="4">
@@ -322,7 +329,7 @@
               <c:SvgIcon Path="icon:hardware.storage" Width="18" Height="18" VerticalAlignment="Center"/>
               <StackPanel>
                 <TextBlock Text="{t:Translate 2. Disk and partitioning}" FontSize="15" FontWeight="SemiBold"/>
-                <TextBlock Classes="winpe-hint" Text="{t:Translate 'Wipe scope, Windows disk selection, partitions, CompactOS and paging file.'}"/>
+                <TextBlock Classes="winpe-hint" Text="{Binding Config.DiskSectionSubtitle}"/>
               </StackPanel>
             </StackPanel>
           </Expander.Header>
@@ -336,21 +343,21 @@
               </Grid>
             </Border>
 
-            <TextBlock Classes="winpe-hint" Text="{t:Translate Safety guarantee: the WinPE USB flash drive is never formatted by the autonomous installer.}"/>
+            <TextBlock Classes="winpe-hint" Text="{t:Translate Safety guarantee: the WinPE USB flash drive is never formatted by the installer.}"/>
 
-            <UniformGrid Columns="2">
-              <StackPanel Spacing="4" Margin="0,0,12,0">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Format scope}"/>
+            <UniformGrid Rows="1" ColumnSpacing="12">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="winpe-label" Text="{Binding Config.WipeScopeLabel}"/>
                 <ComboBox ItemsSource="{Binding Config.WipeScopes}" SelectedItem="{Binding Config.WipeScope}" HorizontalAlignment="Stretch"/>
               </StackPanel>
-              <StackPanel Spacing="4">
+              <StackPanel Spacing="4" IsVisible="{Binding !Config.IsInteractiveMode}">
                 <TextBlock Classes="winpe-label" Text="{t:Translate Windows target disk}"/>
                 <ComboBox ItemsSource="{Binding Config.OsDiskPolicies}" SelectedItem="{Binding Config.OsDiskPolicy}" HorizontalAlignment="Stretch"/>
               </StackPanel>
             </UniformGrid>
 
-            <UniformGrid Columns="2">
-              <StackPanel Spacing="4" Margin="0,0,12,0">
+            <UniformGrid Rows="1" ColumnSpacing="12" IsVisible="{Binding Config.ShowDiskTieBreakerOrSecondaryRow}">
+              <StackPanel Spacing="4" IsVisible="{Binding !Config.IsInteractiveMode}">
                 <TextBlock Classes="winpe-label" Text="{t:Translate Tie-breaker when multiple disks match}"/>
                 <ComboBox ItemsSource="{Binding Config.OsDiskTieBreakers}" SelectedItem="{Binding Config.OsDiskTieBreaker}" HorizontalAlignment="Stretch"/>
               </StackPanel>
@@ -387,8 +394,8 @@
             </UniformGrid>
 
             <WrapPanel Orientation="Horizontal">
-              <CheckBox Content="{t:Translate Only install on a disk without partitions (autonomous mode)}" IsChecked="{Binding Config.RequireEmptyDisk}" Margin="0,0,16,6"/>
-              <CheckBox Content="{t:Translate Allow unknown media type (SSD/HDD)}" IsChecked="{Binding Config.AllowUnknownMediaType}" Margin="0,0,16,6"/>
+              <CheckBox Content="{t:Translate Only install on a disk without partitions (autonomous mode)}" IsChecked="{Binding Config.RequireEmptyDisk}" IsVisible="{Binding !Config.IsInteractiveMode}" Margin="0,0,16,6"/>
+              <CheckBox Content="{t:Translate Allow unknown media type (SSD/HDD)}" IsChecked="{Binding Config.AllowUnknownMediaType}" IsVisible="{Binding !Config.IsInteractiveMode}" Margin="0,0,16,6"/>
               <CheckBox Content="CompactOS" IsChecked="{Binding Config.CompactOs}" Margin="0,0,16,6"/>
               <CheckBox Content="{t:Translate Disable 8.3 short file names}" IsChecked="{Binding Config.Disable8Dot3Names}" Margin="0,0,16,6"/>
             </WrapPanel>
@@ -648,17 +655,17 @@
               <c:SvgIcon Path="icon:status.shield" Width="18" Height="18" VerticalAlignment="Center"/>
               <StackPanel>
                 <TextBlock Text="{t:Translate 6. Safety guards and behavior}" FontSize="15" FontWeight="SemiBold"/>
-                <TextBlock Classes="winpe-hint" Text="{t:Translate 'Countdown before wiping, repeat-install protection, battery checks, post-install action and error shell.'}"/>
+                <TextBlock Classes="winpe-hint" Text="{Binding Config.SafetySectionSubtitle}"/>
               </StackPanel>
             </StackPanel>
           </Expander.Header>
           <StackPanel Spacing="12" Margin="0,8,0,0">
-            <UniformGrid Columns="3">
-              <StackPanel Spacing="4" Margin="0,0,10,0">
+            <UniformGrid Rows="1" ColumnSpacing="10">
+              <StackPanel Spacing="4" IsVisible="{Binding !Config.IsInteractiveMode}">
                 <TextBlock Classes="winpe-label" Text="{t:Translate Pre-wipe countdown (s)}"/>
                 <NumericUpDown Value="{Binding Config.SafetyCountdownSeconds}" Minimum="0" Maximum="120" Increment="5" FormatString="0"/>
               </StackPanel>
-              <StackPanel Spacing="4" Margin="0,0,10,0">
+              <StackPanel Spacing="4">
                 <TextBlock Classes="winpe-label" Text="{t:Translate Post-install action}"/>
                 <ComboBox ItemsSource="{Binding Config.PostInstallActions}" SelectedItem="{Binding Config.PostInstallAction}" HorizontalAlignment="Stretch"/>
               </StackPanel>
@@ -674,12 +681,12 @@
             </StackPanel>
 
             <WrapPanel Orientation="Horizontal">
-              <CheckBox Content="{t:Translate Block repeat installation on same disk}" IsChecked="{Binding Config.BlockRepeatInstall}" Margin="0,0,16,6"/>
+              <CheckBox Content="{Binding Config.BlockRepeatInstallLabel}" IsChecked="{Binding Config.BlockRepeatInstall}" Margin="0,0,16,6"/>
               <CheckBox Content="{t:Translate Warn when running on battery}" IsChecked="{Binding Config.WarnOnBattery}" Margin="0,0,16,6"/>
               <CheckBox Content="{t:Translate Block installation when on battery}" IsChecked="{Binding Config.BlockOnBattery}" Margin="0,0,16,6"/>
               <CheckBox Content="{t:Translate High performance power plan in WinPE}" IsChecked="{Binding Config.HighPerformancePowerPlan}" Margin="0,0,16,6"/>
               <CheckBox Content="{t:Translate Write execution logs to media}" IsChecked="{Binding Config.LogToMedia}" Margin="0,0,16,6"/>
-              <CheckBox Content="{t:Translate Pause before wiping disk}" IsChecked="{Binding Config.PauseBeforeWipe}" Margin="0,0,16,6"/>
+              <CheckBox Content="{t:Translate Pause before wiping disk}" IsChecked="{Binding Config.PauseBeforeWipe}" IsVisible="{Binding !Config.IsInteractiveMode}" Margin="0,0,16,6"/>
               <CheckBox Content="{t:Translate Pause before rebooting}" IsChecked="{Binding Config.PauseBeforeReboot}" Margin="0,0,16,6"/>
             </WrapPanel>
           </StackPanel>
