@@ -96,6 +96,8 @@ dotnet publish src/Apps/WinProvision.Gui/WinProvision.Gui.csproj -c Release -r w
 
 Ao publicar a GUI, o alvo `WinProvisionPublishCliBesideGui` co-publica automaticamente `winprovision.exe` no mesmo diretório, garantindo que `WinProvision.Gui.exe`, `winprovision.exe`, `Tools/`, `Assets/Icons/` e `Languages/` fiquem lado a lado na saída final.
 
+A CLI, por sua vez, publica `winpe-agent.exe` e `winpe-ui.exe` na mesma pasta (alvo `WinProvisionPublishPeAgentBesideCli`); os dois são copiados para a mídia WinPE e também precisam estar na saída.
+
 ---
 
 ## Instalador MSI (WiX Toolset 5.0.2)

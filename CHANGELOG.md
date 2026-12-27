@@ -4,13 +4,20 @@ Todas as mudanças relevantes do **WinProvision Store** são documentadas neste 
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Adicionado
+
+- **Página WinPE:** mostra o estado do Windows ADK, do complemento WinPE e do `oscdimg`, instala ou repara o que faltar e gera a mídia de instalação em pendrive, ISO ou pasta.
+- **Instalação do Windows 11 pelo WinPE:** modo autônomo (sem intervenção, com contagem cancelável antes de apagar) ou interativo (sistema, disco, extras e revisão no próprio WinPE), com imagem oficial baixada na hora (24H2, 25H2 ou 26H2) ou arquivo local, backup FFU opcional, drivers, `$OEM$` e arquivo de resposta. Somente UEFI/GPT. Detalhes em [docs/uso/provisionamento/instalacao-automatizada-windows.md](docs/uso/provisionamento/instalacao-automatizada-windows.md#mídia-winpe-própria).
+
 ## [2.0.0] — 2026-12-25
 
 Primeira versão estável do **WinProvision Store** para Windows 10 (1809+) e Windows 11 (`x64`), licenciada sob **MIT**.
 
 ### Adicionado
 
-- **Interface gráfica em Avalonia 12:** telas para descoberta, atualizações, pacotes instalados, coleções (`.ubundle` e JSON do `winget`), WinPE (estado do Windows ADK, complemento WinPE e `oscdimg`, verificação e instalação/reparo com progresso, cancelamento e erro visível), gerenciadores, integridade dos gerenciadores, histórico/logs, provisionamento, Microsoft Office, rede LAN, conta GitHub, extensões e configurações, com temas claro/escuro e localização `pt-BR` e `en`.
+- **Interface gráfica em Avalonia 12:** telas para descoberta, atualizações, pacotes instalados, coleções (`.ubundle` e JSON do `winget`), gerenciadores, integridade dos gerenciadores, histórico/logs, provisionamento, Microsoft Office, rede LAN, conta GitHub, extensões e configurações, com temas claro/escuro e localização `pt-BR` e `en`.
 - **Arquitetura modular compatível com NativeAOT:** bibliotecas isoladas por camada (`Contracts`, `Core`, `Engine.Base`, `Orchestration`, `Composition`, `Providers`, `Platform`, `Extensions`, `Cli` e `Gui`), serialização JSON via source generators (`JsonSerializerContext`), streaming de processos e testes de fronteira em `WinProvision.Architecture.Tests`.
 - **Provedores de pacotes e catálogo próprio:** suporte a **WinGet**, **Microsoft Store**, **Chocolatey**, **PowerShell 5.1**, **PowerShell 7**, **Installer Packages** e **Catálogo WinProvision** (`https://cdn.winprovisionstore.com.br/v3/winget/`), além da reconciliação local de aplicativos Windows (ARP/MSIX).
 - **Installer Packages e modo offline:** gerenciador para instaladores `.exe` e `.msi` próprios publicados em pasta local/rede ou servidor HTTPS, com verificação de assinatura digital (exceção opcional por fonte), geração de índice via `winprovision pkg-index <pasta>` e pacotes ZIP offline (`winprovision offline export|install`). Detalhes em [docs/uso/pacotes/gerenciadores-e-fontes.md](docs/uso/pacotes/gerenciadores-e-fontes.md) e [docs/uso/pacotes/pacotes-offline.md](docs/uso/pacotes/pacotes-offline.md).

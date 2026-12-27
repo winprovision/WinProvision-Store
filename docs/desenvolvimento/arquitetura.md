@@ -39,7 +39,7 @@ flowchart TD
 
 ## Estrutura da Solução
 
-A solução reúne **85 projetos `.csproj`** (74 em `src/` e 11 em `tests/`), além de **1 projeto `.csproj` fora da solução** (`installer/WinProvision.Setup.Ui/WinProvision.Setup.Ui.csproj`, totalizando 86 `.csproj` no repositório) e **2 projetos de instalador WiX (`.wixproj`)** em `installer/`.
+A solução reúne **87 projetos `.csproj`** (76 em `src/` e 11 em `tests/`), além de **1 projeto `.csproj` fora da solução** (`installer/WinProvision.Setup.Ui/WinProvision.Setup.Ui.csproj`, totalizando 88 `.csproj` no repositório) e **2 projetos de instalador WiX (`.wixproj`)** em `installer/`.
 
 ### `src/Foundation/` (4 projetos)
 
@@ -88,18 +88,20 @@ Serviços de suporte desacoplados, cada um em seu próprio projeto:
 - **Distribuição LAN** (`src/Extensions/Lan/Platform.LanDistribution`): descoberta e transferência de pacotes e perfis na rede local usando o protocolo LocalSend v2.
 - **Pacotes Offline** (`Extensions.OfflinePackage`): empacotamento e instalação sem acesso à internet.
 - **Windows Update** (`Extensions.WindowsUpdate`): consulta e gerenciamento de atualizações do sistema operacional.
-- **WinPE** (`Extensions.WinPe`): detecção e instalação de pré-requisitos do Windows ADK (`10.1.26100.9457`), complemento Windows PE e `oscdimg`; diretório de trabalho com `copype`; `pe.cmd` no `boot.wim` com DISM; cópia da imagem e do answer file para a mídia; ISO com `MakeWinPEMedia`; catálogos oficiais de imagens ESD do Windows 11 (24H2, 25H2 e 26H2) e download com `aria2c`, conferido pelo SHA-256 do catálogo (na 24H2, SHA-1); contratos do modo autônomo (`winpe-config.json` e `winpe-manifest.json`), `JsonSerializerContext` NativeAOT, validador de configuração e catálogo de componentes opcionais (`WinPE_OCs`) com resolução de dependências em ordem de instalação; sondagem de discos por IOCTL e seleção determinística dos discos a apagar (só barramentos internos permitidos, aborta em caso de dúvida), com bloqueio de reinstalação repetida; verificação de rede, relógio e proxy antes de alterar discos, download retomável e busca da imagem local; particionamento em plano e execução separados, exclusão seletiva por GUID GPT e preservação da partição temporária em caso de falha (somente UEFI/GPT); backup FFU opcional do disco do Windows; orquestração usada pelo winpe-agent.exe (src/Apps/WinProvision.PeAgent); montagem do boot.wim e preparação da mídia autônoma; criação de pendrive de duas partições (só USB) e de ISO; geração pelo worker elevado (winprovision winpe generate), que trabalha em %ProgramData%\WinProvision-WinPeWork; tela de configuração do modo autônomo na página WinPE.
+- **WinPE** (`Extensions.WinPe`): detecção e instalação de pré-requisitos do Windows ADK (`10.1.26100.9457`), complemento Windows PE e `oscdimg`; diretório de trabalho com `copype`; `pe.cmd` no `boot.wim` com DISM; cópia da imagem e do answer file para a mídia; ISO com `MakeWinPEMedia`; catálogos oficiais de imagens ESD do Windows 11 (24H2, 25H2 e 26H2) e download com `aria2c`, conferido pelo SHA-256 do catálogo (na 24H2, SHA-1); contratos do modo autônomo (`winpe-config.json` e `winpe-manifest.json`), `JsonSerializerContext` NativeAOT, validador de configuração e catálogo de componentes opcionais (`WinPE_OCs`) com resolução de dependências em ordem de instalação; sondagem de discos por IOCTL e seleção determinística dos discos a apagar (só barramentos internos permitidos, aborta em caso de dúvida), com bloqueio de reinstalação repetida; verificação de rede, relógio e proxy antes de alterar discos, download retomável e busca da imagem local; particionamento em plano e execução separados, exclusão seletiva por GUID GPT e preservação da partição temporária em caso de falha (somente UEFI/GPT); backup FFU opcional do disco do Windows; orquestração usada pelo winpe-agent.exe (src/Apps/WinProvision.PeAgent); montagem do boot.wim e preparação da mídia autônoma; criação de pendrive de duas partições (só USB) e de ISO; geração pelo worker elevado (winprovision winpe generate), que trabalha em %ProgramData%\WinProvision-WinPeWork; modos autônomo e interativo, este com perfil opcional da interface (`pe-ui-profile.json`); tela de configuração na página WinPE.
 - **Drivers** (`Extensions.Drivers`): inventário e atualização de drivers de hardware.
 - **Repositórios Git** (`Extensions.GitRepositories`): gerenciamento de repositórios Git locais e remotos.
 - **Agent Skills** (`Extensions.AgentSkills`): gerenciamento e distribuição de skills de agentes, apoiado na biblioteca base em `src/Vendor/Devolutions.AgentSkills`.
 
-### `src/Apps/` (3 projetos)
+### `src/Apps/` (5 projetos)
 
 | Projeto | Artefato | Função |
 | --- | --- | --- |
 | `WinProvision.Cli` | `winprovision.exe` | Interface de linha de comando NativeAOT, usada por usuários, scripts, agendador e modos de provisionamento (`SetupComplete` / `FirstLogon`). |
 | `WinProvision.Composition` | Biblioteca | Raiz de composição (`GuiComposition`) que conecta provedores, serviços de plataforma e extensões (incluindo `Extensions.WinPe`) à interface gráfica. |
 | `WinProvision.Gui` | `WinProvision.Gui.exe` | Interface desktop em **Avalonia 12** com compiled bindings, página **WinPE** independente de Provisionamento e publicação NativeAOT conjunta com a CLI. |
+| `WinProvision.PeAgent` | `winpe-agent.exe` | Executa a instalação dentro do WinPE; publicado junto com a CLI. |
+| `WinProvision.PeUi` | `winpe-ui.exe` | Interface gráfica do WinPE; observa e responde ao `winpe-agent`. |
 
 ### `installer/` (2 projetos `.wixproj` e 1 `.csproj`)
 
@@ -118,7 +120,7 @@ Serviços de suporte desacoplados, cada um em seu próprio projeto:
 - `WinProvision.Gui.Tests` — view models, políticas de renderização, gerenciamento de ociosidade e fluxos da interface.
 - `Provisioning.Profile.Tests` — validação e aplicação de perfis de provisionamento.
 - `Provisioning.Unattend.Tests` — geração e validação de arquivos `autounattend.xml`.
-- `Extensions.WinPe.Tests` — detecção, instalação de pré-requisitos e diretório de trabalho do ADK/WinPE.
+- `Extensions.WinPe.Tests` — ambiente ADK/WinPE, geração da mídia, discos, rede, FFU e orquestração do agente, sem tocar em discos reais.
 - `WinProvision.Setup.Tests` — lógica e textos da interface do instalador (`installer/WinProvision.Setup.Ui/`), compilados a partir das fontes.
 
 ## Regras de Isolamento Modular
