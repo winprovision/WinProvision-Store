@@ -436,14 +436,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
                     ReuseExistingLocalEsd = ReuseExistingLocalEsd,
                     DeleteCacheAfterApply = DeleteCacheAfterApply,
                 },
-                Local = new WinPeLocalImageConfig
-                {
-                    FileName = NullIfWhiteSpace(LocalImageFileName),
-                    SearchDirs = SplitLines(LocalSearchDirsText),
-                    EditionId = NullIfWhiteSpace(LocalEditionId),
-                    EditionIndex = ParseLocalEditionIndex(),
-                    ExpectedSha256 = NullIfWhiteSpace(LocalExpectedSha256),
-                },
+                Local = BuildLocalImageConfig(),
             },
             Disk = new WinPeDiskConfig
             {
@@ -843,13 +836,34 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Índice da edição local; <c>-1</c> faz o validador acusar o erro. No modo download o campo fica oculto:
-    /// um valor inválido é descartado, e um válido continua servindo de valor inicial no WinPE interativo.
+    /// Campos da imagem local. No modo download eles ficam ocultos: o que o validador recusaria volta ao padrão,
+    /// e o que é válido continua servindo de valor inicial no WinPE interativo.
     /// </summary>
-    private int? ParseLocalEditionIndex()
+    private WinPeLocalImageConfig BuildLocalImageConfig()
     {
-        var index = TryParseNullableInt(LocalEditionIndexText, out var parsed) ? parsed : -1;
-        return index is <= 0 && !IsLocalImage ? null : index;
+        var local = new WinPeLocalImageConfig
+        {
+            FileName = NullIfWhiteSpace(LocalImageFileName),
+            SearchDirs = SplitLines(LocalSearchDirsText),
+            EditionId = NullIfWhiteSpace(LocalEditionId),
+            // -1 faz o validador acusar o texto que não é número.
+            EditionIndex = TryParseNullableInt(LocalEditionIndexText, out var parsedEditionIndex) ? parsedEditionIndex : -1,
+            ExpectedSha256 = NullIfWhiteSpace(LocalExpectedSha256),
+        };
+        if (IsLocalImage)
+            return local;
+
+        var probe = new WinPeAutonomousConfig { Image = new WinPeImageConfig { Source = ImageSource.Value, Local = local } };
+        var invalid = WinPeConfigValidator.Validate(probe).Errors.Select(e => e.Code).ToHashSet(StringComparer.Ordinal);
+        var defaults = new WinPeLocalImageConfig();
+        return new WinPeLocalImageConfig
+        {
+            FileName = invalid.Contains("image.local.fileName") ? defaults.FileName : local.FileName,
+            SearchDirs = invalid.Contains("image.local.searchDirs.path") ? defaults.SearchDirs : local.SearchDirs,
+            EditionId = invalid.Contains("image.local.editionId") ? defaults.EditionId : local.EditionId,
+            EditionIndex = invalid.Contains("image.local.editionIndex") ? defaults.EditionIndex : local.EditionIndex,
+            ExpectedSha256 = invalid.Contains("image.local.expectedSha256") ? defaults.ExpectedSha256 : local.ExpectedSha256,
+        };
     }
 
     private static bool TryParseNullableInt(string? text, out int? value)

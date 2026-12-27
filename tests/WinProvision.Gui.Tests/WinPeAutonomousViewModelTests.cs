@@ -449,6 +449,46 @@ public sealed class WinPeAutonomousViewModelTests
     }
 
     [Fact]
+    public void HiddenInvalidLocalImageFieldsDoNotBlockDownload()
+    {
+        var vm = CreateViewModel(ReadyStatus());
+        vm.Config.LocalImageFileName = @"..\install.wim";
+        vm.Config.LocalSearchDirsText = @"C:\fora";
+        vm.Config.LocalEditionId = "id inválido!";
+        vm.Config.LocalExpectedSha256 = "123";
+        vm.Config.ImageSource = vm.Config.ImageSources.First(c => c.Value == WinPeImageSource.DownloadEsd);
+
+        var local = vm.Config.BuildConfig().Image.Local;
+        var defaults = new WinPeLocalImageConfig();
+        Assert.Equal(defaults.FileName, local.FileName);
+        Assert.Equal(defaults.SearchDirs, local.SearchDirs);
+        Assert.Equal(defaults.EditionId, local.EditionId);
+        Assert.Equal(defaults.ExpectedSha256, local.ExpectedSha256);
+        Assert.DoesNotContain(vm.ValidationErrors, e => e.Code.StartsWith("image.local.", StringComparison.Ordinal));
+
+        vm.Config.ImageSource = vm.Config.ImageSources.First(c => c.Value == WinPeImageSource.LocalMedia);
+        string[] expected = ["image.local.fileName", "image.local.searchDirs.path", "image.local.editionId", "image.local.expectedSha256"];
+        Assert.All(expected, code => Assert.Contains(vm.ValidationErrors, e => e.Code == code));
+    }
+
+    [Fact]
+    public void HiddenValidLocalImageFieldsAreKeptInDownloadMode()
+    {
+        var vm = CreateViewModel(ReadyStatus());
+        vm.Config.LocalImageFileName = "win11.wim";
+        vm.Config.LocalSearchDirsText = "imagens";
+        vm.Config.LocalEditionId = "Professional";
+        vm.Config.LocalExpectedSha256 = new string('a', 64);
+        vm.Config.ImageSource = vm.Config.ImageSources.First(c => c.Value == WinPeImageSource.DownloadEsd);
+
+        var local = vm.Config.BuildConfig().Image.Local;
+        Assert.Equal("win11.wim", local.FileName);
+        Assert.Equal(["imagens"], local.SearchDirs);
+        Assert.Equal("Professional", local.EditionId);
+        Assert.Equal(new string('a', 64), local.ExpectedSha256);
+    }
+
+    [Fact]
     public async Task LateCancelDoesNotHideFinishedMedia()
     {
         WinPeViewModel vm = null!;
