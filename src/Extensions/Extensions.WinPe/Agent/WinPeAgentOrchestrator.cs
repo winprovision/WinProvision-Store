@@ -293,7 +293,7 @@ public sealed class WinPeAgentOrchestrator
                 if (!interactive)
                     return await FailAsync(
                         "guard.repeat",
-                        $"Reinstalação bloqueada: {earlyRepeatCheck.Message} Remova o pendrive e reinicie.",
+                        $"Reinstalação bloqueada: {char.ToLowerInvariant(earlyRepeatCheck.Message![0])}{earlyRepeatCheck.Message[1..]} Remova o pendrive e reinicie.",
                         exitCode: 4).ConfigureAwait(false);
 
                 warnings.Add(earlyRepeatCheck.Message!);
