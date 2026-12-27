@@ -519,6 +519,17 @@ public sealed partial class WinPeViewModel : ObservableObject
         {
             var config = Config.BuildConfig();
 
+            // O gerador nunca substitui uma ISO; avisar aqui evita o pedido de elevação à toa.
+            if (config.WinPe.OutputTarget == WinPeOutputTarget.Iso)
+            {
+                var isoPath = Config.IsoOutputPath.Trim();
+                if (await Task.Run(() => Path.Exists(isoPath), cts.Token))
+                {
+                    ErrorMessage = string.Format(CultureInfo.CurrentCulture, Localizer.T("The file '{0}' already exists. Choose another name or delete it before generating."), isoPath);
+                    return;
+                }
+            }
+
             // 1. Para pendrive USB: atualiza a lista, confere se o disco não mudou e exige confirmação APAGAR.
             WinPeUsbTarget? usbTarget = null;
             if (config.WinPe.OutputTarget == WinPeOutputTarget.UsbDualPartition)

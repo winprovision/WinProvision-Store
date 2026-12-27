@@ -441,7 +441,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
                     FileName = NullIfWhiteSpace(LocalImageFileName),
                     SearchDirs = SplitLines(LocalSearchDirsText),
                     EditionId = NullIfWhiteSpace(LocalEditionId),
-                    EditionIndex = TryParseNullableInt(LocalEditionIndexText, out var parsedEditionIndex) ? parsedEditionIndex : -1,
+                    EditionIndex = ParseLocalEditionIndex(),
                     ExpectedSha256 = NullIfWhiteSpace(LocalExpectedSha256),
                 },
             },
@@ -840,6 +840,16 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             .Select(line => line.Trim())
             .Where(line => line.Length > 0)
             .ToList();
+    }
+
+    /// <summary>
+    /// Índice da edição local; <c>-1</c> faz o validador acusar o erro. No modo download o campo fica oculto:
+    /// um valor inválido é descartado, e um válido continua servindo de valor inicial no WinPE interativo.
+    /// </summary>
+    private int? ParseLocalEditionIndex()
+    {
+        var index = TryParseNullableInt(LocalEditionIndexText, out var parsed) ? parsed : -1;
+        return index is <= 0 && !IsLocalImage ? null : index;
     }
 
     private static bool TryParseNullableInt(string? text, out int? value)

@@ -404,6 +404,51 @@ public sealed class WinPeAutonomousViewModelTests
     }
 
     [Fact]
+    public async Task ExistingIsoIsRefusedBeforeElevation()
+    {
+        var isoPath = Path.Combine(Path.GetTempPath(), $"winpe-{Guid.NewGuid():N}.iso");
+        await File.WriteAllTextAsync(isoPath, "existente");
+        try
+        {
+            var mediaClient = new FakeMediaClient((_, _, _) =>
+                Task.FromResult(OperationResults.Ok(new WinPeAutonomousMediaGenerationResult())));
+            var vm = CreateViewModel(ReadyStatus(), mediaClient: mediaClient);
+            await vm.CheckAsync();
+            vm.Config.OutputTarget = vm.Config.OutputTargets.First(c => c.Value == WinPeOutputTarget.Iso);
+            vm.Config.IsoOutputPath = isoPath;
+            vm.Config.AnswerFileMode = vm.Config.AnswerFileModes.First(c => c.Value == WinPeAnswerFileMode.None);
+
+            await vm.GenerateMediaAsync();
+
+            Assert.Equal(0, mediaClient.Calls);
+            Assert.Contains(isoPath, vm.ErrorMessage);
+            Assert.False(vm.IsBusy);
+            Assert.Equal("existente", await File.ReadAllTextAsync(isoPath));
+        }
+        finally
+        {
+            File.Delete(isoPath);
+        }
+    }
+
+    [Theory]
+    [InlineData("abc", null)]
+    [InlineData("0", null)]
+    [InlineData("3", 3)]
+    public void HiddenLocalEditionIndexDoesNotBlockDownload(string text, int? expected)
+    {
+        var vm = CreateViewModel(ReadyStatus());
+        vm.Config.LocalEditionIndexText = text;
+        vm.Config.ImageSource = vm.Config.ImageSources.First(c => c.Value == WinPeImageSource.DownloadEsd);
+
+        Assert.Equal(expected, vm.Config.BuildConfig().Image.Local.EditionIndex);
+        Assert.DoesNotContain(vm.ValidationErrors, e => e.Code == "image.local.editionIndex");
+
+        vm.Config.ImageSource = vm.Config.ImageSources.First(c => c.Value == WinPeImageSource.LocalMedia);
+        Assert.Equal(expected is null, vm.ValidationErrors.Any(e => e.Code == "image.local.editionIndex"));
+    }
+
+    [Fact]
     public async Task LateCancelDoesNotHideFinishedMedia()
     {
         WinPeViewModel vm = null!;
