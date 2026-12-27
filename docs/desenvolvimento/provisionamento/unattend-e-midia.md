@@ -78,6 +78,8 @@ Depois de cada alteração no disco, o motor relê os discos até confirmar as p
 
 Quando o `diskpart` falha em um script que começa em `CLEAN` (disco do Windows ou de dados), o motor confere de novo o número de série, o modelo e o tamanho do disco e repete o script, até 3 tentativas no total. Tempo esgotado e scripts que encolhem ou preservam partições não são repetidos.
 
+Quando a mídia inicia de novo e encontra uma `WP_STAGE` íntegra, a instalação continua a partir dela, sem baixar a imagem outra vez. Isso vale também quando a energia caiu depois de apagar as partições antigas e antes de criar as novas, caso em que só a `WP_STAGE` resta no disco.
+
 A interface gráfica (`winpe-ui`) lê o arquivo opcional `WinProvision\pe-ui-profile.json` da mídia. Ele muda só o que aparece: nomes das etapas, edições oferecidas (entre as que o catálogo ou a imagem têm) e campos da revisão. O que faltar usa o padrão; um arquivo inválido ou com campo desconhecido é ignorado com aviso. `OsDisk` e `WipedDisks` precisam aparecer sempre.
 
 ```json

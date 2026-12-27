@@ -595,12 +595,7 @@ public static class WinPePartitionPlanner
                 partitionIdsToDelete.Add(part.PartitionId);
         }
 
-        if (partitionIdsToDelete.Count == 0)
-        {
-            return Fail(
-                "Não há outras partições além de WP_STAGE no disco alvo; verifique o layout antes de retomar.");
-        }
-
+        // Lista vazia é válida: a execução anterior parou depois de apagar as partições antigas e antes de criar as novas.
         var steps = new List<WinPePartitionStep>();
         AddCountdownStep(steps, config.Safety.CountdownSeconds);
         AddRevalidateStep(steps, diskPlan.OsDisk, "Revalidar identidade do disco do Windows antes de retomar a partir de WP_STAGE.");
