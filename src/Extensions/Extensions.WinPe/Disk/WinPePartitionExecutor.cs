@@ -668,12 +668,28 @@ public sealed class WinPePartitionExecutor
 
         // 2. Excluir seletivamente por GUID via IWinPeGptLayoutEditor (sem CancellationToken). Na retomada de uma execução
         // interrompida logo após a exclusão, só resta WP_STAGE e não há o que apagar.
+        var previousState = diskStates[step.DiskNumber.Value];
         diskStates[step.DiskNumber.Value] = WinPeDiskExecutionState.PartitionsWipedStagePreserved;
         if (step.PartitionIdsToDelete.Count > 0)
         {
             var deleteResult = await _gptLayoutEditor.DeletePartitionsExceptAsync(deleteRequest).ConfigureAwait(false);
             if (!deleteResult.IsSuccess)
+            {
+                // A falha pode vir antes da escrita do layout: só informar que o disco foi apagado se foi mesmo.
+                var afterFailure = await _diskProbe.ProbeAsync(CancellationToken.None).ConfigureAwait(false);
+                if (afterFailure.IsSuccess
+                    && afterFailure.Value is not null
+                    && Win32WinPeGptLayoutEditor.ValidateExactPartitionSet(
+                        afterFailure.Value,
+                        deleteRequest,
+                        char.ToUpperInvariant(step.StageVolumeLetter.Value),
+                        out _).IsSuccess)
+                {
+                    diskStates[step.DiskNumber.Value] = previousState;
+                }
+
                 return deleteResult;
+            }
         }
 
         // 3. Reler o snapshot e confirmar que SOMENTE WP_STAGE restou no disco.

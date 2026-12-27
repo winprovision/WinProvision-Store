@@ -215,6 +215,26 @@ public sealed class WinPeFormatReliabilityTests
                 OsDiskExistingPartitions: partitions));
     }
 
+    [Theory]
+    [InlineData(false, WinPeDiskExecutionState.Intact)]
+    [InlineData(true, WinPeDiskExecutionState.PartitionsWipedStagePreserved)]
+    public async Task FailedDeletionReportsWhetherTheDiskWasActuallyErased(bool erased, WinPeDiskExecutionState expected)
+    {
+        var rig = new ResumeRig(InitialOsPartitions());
+        var delete = rig.OnDelete;
+        rig.OnDelete = () =>
+        {
+            if (erased)
+                delete();
+            return OperationResult.Fail(OperationErrorCode.Unknown, "Falha em FSCTL_LOCK_VOLUME.");
+        };
+
+        var result = await rig.RunAsync();
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(expected, result.Value!.FinalOsDiskState);
+    }
+
     /// <summary>Disco simulado para a estratégia que limpa o disco e depois baixa a imagem.</summary>
     private sealed class WipeRig
     {
