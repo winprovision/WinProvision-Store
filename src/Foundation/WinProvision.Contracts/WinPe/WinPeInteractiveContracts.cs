@@ -8,9 +8,33 @@ namespace WinProvision.Contracts.WinPe;
 /// </summary>
 public sealed record WinPeDiskOption(WinPeDiskInfo Disk, bool Selectable, string? BlockedReason = null, string? Warning = null);
 
+/// <summary>Uma edição dentro da imagem local.</summary>
+public sealed record WinPeImageEdition(int Index, string Name, string? EditionId);
+
+/// <summary>De onde vem o Windows e qual edição instalar.</summary>
+/// <param name="EditionIndex">Índice na imagem local; <see langword="null"/> resolve pelo EditionId.</param>
+public sealed record WinPeSystemChoice(
+    WinPeImageSource Source,
+    WindowsRelease Release,
+    string LanguageCode,
+    string EditionId,
+    int? EditionIndex = null);
+
+/// <summary>Dados para o usuário escolher o sistema.</summary>
+/// <param name="LoadCatalog">Imagens do catálogo oficial de uma versão; espera a rede na primeira chamada.</param>
+/// <param name="LocalImageName">Arquivo da imagem local encontrada; <see langword="null"/> quando não há.</param>
+/// <param name="LocalEditions">Edições da imagem local; vazia quando não foi possível listá-las.</param>
+/// <param name="Error">Por que a escolha anterior não pôde ser usada.</param>
+public sealed record WinPeSystemQuestion(
+    WinPeSystemChoice Default,
+    Func<WindowsRelease, CancellationToken, Task<OperationResult<IReadOnlyList<WindowsImage>>>> LoadCatalog,
+    string? LocalImageName = null,
+    IReadOnlyList<WinPeImageEdition>? LocalEditions = null,
+    string? Error = null);
+
 /// <summary>Dados para o usuário escolher o disco do Windows e o que mais será apagado.</summary>
 /// <param name="Error">Por que a escolha anterior não pôde ser usada.</param>
-/// <param name="CanGoBack">Há uma pergunta anterior para a qual voltar (edição).</param>
+/// <param name="CanGoBack">Há uma pergunta anterior para a qual voltar (sistema).</param>
 public sealed record WinPeDiskQuestion(
     IReadOnlyList<WinPeDiskOption> Disks,
     WinPeWipeScope DefaultWipeScope,
@@ -43,7 +67,7 @@ public enum WinPeConfirmChoice
 /// </summary>
 public interface IWinPeInteractiveSession
 {
-    Task<OperationResult<string>> AskEditionAsync(string defaultEditionId, CancellationToken cancellationToken = default);
+    Task<OperationResult<WinPeSystemChoice>> AskSystemAsync(WinPeSystemQuestion question, CancellationToken cancellationToken = default);
 
     Task<OperationResult<WinPeDiskAnswer>> AskDiskAsync(WinPeDiskQuestion question, CancellationToken cancellationToken = default);
 

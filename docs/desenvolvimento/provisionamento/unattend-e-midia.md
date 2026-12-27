@@ -52,11 +52,13 @@ O `bundle-manifest.json` registra o caminho relativo, o tamanho em bytes e o has
 
 ### Modo interativo e perfil da interface
 
-Na página **WinPE** do app, o modo é a primeira escolha. No interativo, edição (imagem baixada) e escopo de limpeza são só valores iniciais, e as opções que o WinPE ignora (política e desempate de disco, mídia desconhecida, disco vazio, contagem e pausa antes de apagar) ficam ocultas e são gravadas com o padrão.
+Na página **WinPE** do app, o modo é a primeira escolha. No interativo, origem, versão, idioma, edição e escopo de limpeza são só valores iniciais, e as opções que o WinPE ignora (política e desempate de disco, mídia desconhecida, disco vazio, contagem e pausa antes de apagar) ficam ocultas e são gravadas com o padrão.
 
-No modo interativo a pessoa escolhe edição, disco e o que apagar no WinPE, pode voltar e atualizar os discos até a revisão e só apaga depois de digitar `APAGAR`. As travas de reinstalação e de disco vazio valem para o modo autônomo; no interativo, a instalação anterior pela mesma mídia vira aviso no disco. Depois de uma falha, a interface permite tentar de novo: os discos são sondados outra vez, uma `WP_STAGE` válida é retomada e um backup FFU já feito não se repete.
+No modo interativo a pessoa escolhe no WinPE o sistema (baixar ou imagem local, versão, idioma e edição), o disco e o que apagar, pode voltar e atualizar os discos até a revisão e só apaga depois de digitar `APAGAR`. As travas de reinstalação e de disco vazio valem para o modo autônomo; no interativo, a instalação anterior pela mesma mídia vira aviso no disco. Depois de uma falha, a interface permite tentar de novo: os discos são sondados outra vez, uma `WP_STAGE` válida é retomada e um backup FFU já feito não se repete.
 
-A interface gráfica (`winpe-ui`) lê o arquivo opcional `WinProvision\pe-ui-profile.json` da mídia. Ele muda só o que aparece: nomes das etapas, edições oferecidas e campos da revisão. O que faltar usa o padrão; um arquivo inválido ou com campo desconhecido é ignorado com aviso. `OsDisk` e `WipedDisks` precisam aparecer sempre.
+Versão, idioma e edição do download vêm do catálogo oficial; a imagem local mostra as edições que ela contém. A rede só é testada quando o catálogo é consultado, então a imagem local continua disponível sem internet. No assistente de terminal (`winpe-agent` sem a interface), só a edição do download é perguntada.
+
+A interface gráfica (`winpe-ui`) lê o arquivo opcional `WinProvision\pe-ui-profile.json` da mídia. Ele muda só o que aparece: nomes das etapas, edições oferecidas (entre as que o catálogo ou a imagem têm) e campos da revisão. O que faltar usa o padrão; um arquivo inválido ou com campo desconhecido é ignorado com aviso. `OsDisk` e `WipedDisks` precisam aparecer sempre.
 
 ```json
 {

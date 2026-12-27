@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
+using WinProvision.Contracts.WinPe;
 
 namespace WinProvision.PeUi;
 
@@ -49,11 +50,69 @@ public sealed partial class WaitPageViewModel : ObservableObject
     [ObservableProperty] private string _message = "Preparando...";
 }
 
-/// <summary>Etapa 1 "Sistema": escolha da edição (cartões ou lista de opção única).</summary>
+public sealed record ReleaseOption(WindowsRelease Value, string Label);
+
+/// <summary>Etapa 1 "Sistema": origem da imagem, versão/idioma (download) e edição.</summary>
 public sealed partial class SystemPageViewModel : ObservableObject
 {
-    public required IReadOnlyList<string> Chips { get; init; }
-    public ObservableCollection<OptionItem> Editions { get; } = [];
+    public required IReadOnlyList<ReleaseOption> Releases { get; init; }
+    public required bool HasLocalImage { get; init; }
+    public string? LocalImageName { get; init; }
+    public required string LocalImageSubtitle { get; init; }
+    public required bool HasLocalEditionList { get; init; }
+    public string? LocalDefaultEditionText { get; init; }
+
+    public required ICommand SelectDownloadCommand { get; init; }
+    public required ICommand SelectLocalCommand { get; init; }
+    public required ICommand RetryLoadCommand { get; init; }
+
+    public ObservableCollection<string> Languages { get; } = [];
+    public ObservableCollection<OptionItem> DownloadEditions { get; } = [];
+    public ObservableCollection<OptionItem> LocalEditions { get; } = [];
+
+    /// <summary>Motivo de uma escolha anterior não ter sido aceita; vazio quando não há.</summary>
+    [ObservableProperty] private string? _error;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLocalSelected))]
+    [NotifyPropertyChangedFor(nameof(ShowDownloadEditions))]
+    [NotifyPropertyChangedFor(nameof(ShowNoDownloadEditions))]
+    private bool _isDownloadSelected = true;
+
+    public bool IsLocalSelected => !IsDownloadSelected;
+
+    [ObservableProperty] private ReleaseOption? _selectedRelease;
+    [ObservableProperty] private string? _selectedLanguage;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLanguageEnabled))]
+    [NotifyPropertyChangedFor(nameof(ShowDownloadEditions))]
+    [NotifyPropertyChangedFor(nameof(ShowNoDownloadEditions))]
+    private bool _isLoading;
+
+    [ObservableProperty] private string _loadStatus = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLoadError))]
+    [NotifyPropertyChangedFor(nameof(ShowDownloadEditions))]
+    [NotifyPropertyChangedFor(nameof(ShowNoDownloadEditions))]
+    private string? _loadError;
+
+    public bool HasLoadError => !string.IsNullOrWhiteSpace(LoadError);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLanguageEnabled))]
+    private bool _hasLanguages;
+
+    public bool IsLanguageEnabled => !IsLoading && HasLanguages;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowNoDownloadEditions))]
+    private bool _hasDownloadEditions;
+
+    public bool ShowDownloadEditions => IsDownloadSelected && !IsLoading && !HasLoadError;
+
+    public bool ShowNoDownloadEditions => ShowDownloadEditions && !HasDownloadEditions;
 }
 
 /// <summary>Opção exclusiva (radio). <see cref="SelectCommand"/> marca esta e desmarca as irmãs.</summary>

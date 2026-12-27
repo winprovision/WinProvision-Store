@@ -29,7 +29,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
     private WinPeAutonomousConfig? _config;
     private WinPeReadyPlan? _plan;
     private WinPeDiskAnswer? _lastDisk;
-    private string? _lastEdition;
+    private WinPeSystemChoice? _lastSystem;
     private bool _skipFfu;
     private WinPeUiProfile _profile = new();
     private IReadOnlyList<WinPeDiskOption> _diskOptions = [];
@@ -226,7 +226,9 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             Set(_stages[WinPeUiStage.Backup], StageState.Skipped);
         if (plan.Config.Image.Source != WinPeImageSource.DownloadEsd)
             Set(_stages[WinPeUiStage.Download], StageState.Skipped);
-        if (_stages[WinPeUiStage.Network].State == StageState.Pending)
+        // A consulta do catálogo pode ter testado a rede antes de a origem virar imagem local.
+        var usesNetwork = plan.Config.Image.Source == WinPeImageSource.DownloadEsd;
+        if (_stages[WinPeUiStage.Network].State == StageState.Pending || !usesNetwork)
             Set(_stages[WinPeUiStage.Network], StageState.Skipped);
     }
 
@@ -267,7 +269,10 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
     {
         if (progress.Stage.StartsWith("network.", StringComparison.Ordinal) && progress.Message is { } message)
         {
-            UpdateWait(message);
+            if (Shell.Page is SystemPageViewModel system && system.IsLoading)
+                system.LoadStatus = message;
+            else
+                UpdateWait(message);
             return;
         }
 
@@ -368,30 +373,455 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
 
     // ---- Modo interativo ----
 
-    public Task<OperationResult<string>> AskEditionAsync(string defaultEditionId, CancellationToken cancellationToken = default) =>
-        AskAsync<string>(cancellationToken, answer =>
+    public Task<OperationResult<WinPeSystemChoice>> AskSystemAsync(WinPeSystemQuestion question, CancellationToken cancellationToken = default) =>
+        AskAsync<WinPeSystemChoice>(cancellationToken, answer =>
         {
             SetStep(1);
-            var page = new SystemPageViewModel
-            {
-                Chips = [ReleaseName(_config), $"Idioma: {Language(_config)}"],
-            };
-            foreach (var edition in _profile.Editions)
-                page.Editions.Add(Option(page.Editions, edition.Label, edition.Id));
 
-            var preferred = _lastEdition ?? defaultEditionId;
-            var selected = page.Editions.FirstOrDefault(e => e.Value.Equals(preferred, StringComparison.OrdinalIgnoreCase));
-            if (selected is null)
-                page.Editions.Add(selected = Option(page.Editions, preferred, preferred));
-            selected.IsSelected = true;
+            IReadOnlyList<ReleaseOption> releases =
+            [
+                new(WindowsRelease.Windows11Version24H2, "Windows 11 24H2"),
+                new(WindowsRelease.Windows11Version25H2, "Windows 11 25H2"),
+                new(WindowsRelease.Windows11Version26H2, "Windows 11 26H2"),
+            ];
+
+            var hasLocal = !string.IsNullOrWhiteSpace(question.LocalImageName);
+            IReadOnlyList<WinPeImageEdition> localEditions = hasLocal && question.LocalEditions is { Count: > 0 } list ? list : [];
+            var hasLocalList = localEditions.Count > 0;
+
+            var preferredSource = _lastSystem?.Source ?? question.Default.Source;
+            if (preferredSource == WinPeImageSource.LocalMedia && !hasLocal)
+                preferredSource = WinPeImageSource.DownloadEsd;
+
+            var preferredRelease = _lastSystem?.Release ?? question.Default.Release;
+            var initialReleaseItem = releases.FirstOrDefault(r => r.Value == preferredRelease)
+                ?? releases.FirstOrDefault(r => r.Value == WindowsRelease.Windows11Version25H2)
+                ?? releases[0];
+            preferredRelease = initialReleaseItem.Value;
+
+            var preferredLanguage = _lastSystem?.LanguageCode ?? question.Default.LanguageCode;
+            var preferredDownloadEdition = _lastSystem?.EditionId
+                ?? (question.Default.Source == WinPeImageSource.DownloadEsd ? question.Default.EditionId : null);
+
+            string? defaultLocalText = null;
+            if (!hasLocalList)
+            {
+                var label = FindProfileEditionLabel(question.Default.EditionId)
+                    ?? (!string.IsNullOrWhiteSpace(question.Default.EditionId) ? question.Default.EditionId : null);
+                defaultLocalText = (label, question.Default.EditionIndex) switch
+                {
+                    ({ } text, { } idx) => $"{text} (índice {idx})",
+                    ({ } text, null) => text,
+                    (null, { } idx) => $"Índice {idx}",
+                    _ => "Edição padrão da imagem",
+                };
+            }
+
+            var loadGeneration = 0;
+            CancellationTokenSource? loadCts = null;
+            CancellationTokenRegistration cancelRegistration = default;
+            var leftScreen = false;
+            var updatingCatalog = false;
+            WindowsRelease? loadedRelease = null;
+            IReadOnlyList<WindowsImage> currentX64Images = [];
+            var localEditionByOption = new Dictionary<OptionItem, WinPeImageEdition>();
+
+            void CancelLoad()
+            {
+                loadGeneration++;
+                var cts = loadCts;
+                loadCts = null;
+                cts?.Cancel();
+            }
+
+            void Leave()
+            {
+                if (leftScreen)
+                    return;
+                leftScreen = true;
+                cancelRegistration.Dispose();
+                CancelLoad();
+            }
+
+            SystemPageViewModel? page = null;
+            RelayCommand? next = null;
+
+            bool CanAdvance()
+            {
+                if (page is null)
+                    return false;
+
+                if (page.IsDownloadSelected)
+                {
+                    return !page.IsLoading
+                        && !page.HasLoadError
+                        && page.SelectedRelease is not null
+                        && !string.IsNullOrWhiteSpace(page.SelectedLanguage)
+                        && page.DownloadEditions.Any(e => e.IsSelected);
+                }
+
+                return page.HasLocalImage && (!page.HasLocalEditionList || page.LocalEditions.Any(e => e.IsSelected));
+            }
+
+            void UpdateCanAdvance() => next?.NotifyCanExecuteChanged();
+
+            void PopulateDownloadEditions(string? languageCode)
+            {
+                var previousUpdating = updatingCatalog;
+                updatingCatalog = true;
+                try
+                {
+                    page!.DownloadEditions.Clear();
+                    if (string.IsNullOrWhiteSpace(languageCode))
+                    {
+                        page.HasDownloadEditions = false;
+                        return;
+                    }
+
+                    var available = currentX64Images
+                        .Where(img => string.Equals(img.LanguageCode.Trim(), languageCode.Trim(), StringComparison.OrdinalIgnoreCase))
+                        .SelectMany(img => img.Editions)
+                        .Select(WindowsImageCatalog.NormalizeEditionId)
+                        .Where(id => !string.IsNullOrEmpty(id))
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                    var matched = _profile.Editions
+                        .Select(e => (Id: WindowsImageCatalog.NormalizeEditionId(e.Id), e.Label))
+                        .Where(e => !string.IsNullOrEmpty(e.Id) && available.Contains(e.Id))
+                        .DistinctBy(e => e.Id, StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+
+                    foreach (var (id, label) in matched)
+                    {
+                        page.DownloadEditions.Add(Option(page.DownloadEditions, label, id, selected =>
+                        {
+                            preferredDownloadEdition = selected.Value;
+                            UpdateCanAdvance();
+                        }));
+                    }
+
+                    page.HasDownloadEditions = page.DownloadEditions.Count > 0;
+                    if (page.DownloadEditions.Count > 0)
+                    {
+                        var normalizedPreferred = WindowsImageCatalog.NormalizeEditionId(preferredDownloadEdition);
+                        var pick = page.DownloadEditions.FirstOrDefault(e =>
+                                !string.IsNullOrEmpty(normalizedPreferred)
+                                && string.Equals(e.Value, normalizedPreferred, StringComparison.OrdinalIgnoreCase))
+                            ?? page.DownloadEditions.FirstOrDefault(e =>
+                                string.Equals(e.Value, "Professional", StringComparison.OrdinalIgnoreCase))
+                            ?? page.DownloadEditions[0];
+                        pick.IsSelected = true;
+                        preferredDownloadEdition = pick.Value;
+                    }
+                }
+                finally
+                {
+                    updatingCatalog = previousUpdating;
+                }
+
+                UpdateCanAdvance();
+            }
+
+            void ApplyCatalogResult(WindowsRelease release, OperationResult<IReadOnlyList<WindowsImage>> result)
+            {
+                if (!result.IsSuccess || result.Value is null)
+                {
+                    loadedRelease = null;
+                    currentX64Images = [];
+                    page!.IsLoading = false;
+                    page.LoadError = result.Message ?? "Não foi possível consultar o catálogo do Windows.";
+                    UpdateCanAdvance();
+                    return;
+                }
+
+                var x64 = result.Value
+                    .Where(img => string.Equals(img.Architecture, "x64", StringComparison.OrdinalIgnoreCase)
+                                  && !string.IsNullOrWhiteSpace(img.LanguageCode))
+                    .ToList();
+
+                if (x64.Count == 0)
+                {
+                    loadedRelease = null;
+                    currentX64Images = [];
+                    page!.IsLoading = false;
+                    page.LoadError = "Nenhuma imagem x64 encontrada no catálogo para esta versão.";
+                    UpdateCanAdvance();
+                    return;
+                }
+
+                loadedRelease = release;
+                currentX64Images = x64;
+
+                var languages = x64
+                    .Select(img => img.LanguageCode.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(code => code, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                var chosenLanguage = languages.FirstOrDefault(l =>
+                        !string.IsNullOrWhiteSpace(preferredLanguage)
+                        && string.Equals(l, preferredLanguage.Trim(), StringComparison.OrdinalIgnoreCase))
+                    ?? languages.FirstOrDefault(l =>
+                        !string.IsNullOrWhiteSpace(question.Default.LanguageCode)
+                        && string.Equals(l, question.Default.LanguageCode.Trim(), StringComparison.OrdinalIgnoreCase))
+                    ?? languages[0];
+
+                updatingCatalog = true;
+                try
+                {
+                    page!.Languages.Clear();
+                    foreach (var lang in languages)
+                        page.Languages.Add(lang);
+                    page.HasLanguages = page.Languages.Count > 0;
+                    page.SelectedLanguage = chosenLanguage;
+                    preferredLanguage = chosenLanguage;
+                }
+                finally
+                {
+                    updatingCatalog = false;
+                }
+
+                page.LoadError = null;
+                page.IsLoading = false;
+                PopulateDownloadEditions(chosenLanguage);
+            }
+
+            void StartLoad(WindowsRelease release)
+            {
+                CancelLoad();
+                if (leftScreen || cancellationToken.IsCancellationRequested)
+                    return;
+
+                var generation = loadGeneration;
+                var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                loadCts = cts;
+                var token = cts.Token;
+
+                loadedRelease = null;
+                currentX64Images = [];
+                updatingCatalog = true;
+                try
+                {
+                    page!.Languages.Clear();
+                    page.HasLanguages = false;
+                    page.SelectedLanguage = null;
+                    page.DownloadEditions.Clear();
+                    page.HasDownloadEditions = false;
+                }
+                finally
+                {
+                    updatingCatalog = false;
+                }
+
+                var releaseLabel = releases.FirstOrDefault(r => r.Value == release)?.Label ?? release.ToString();
+                page.LoadError = null;
+                page.LoadStatus = $"Consultando o catálogo do {releaseLabel}...";
+                page.IsLoading = true;
+                UpdateCanAdvance();
+
+                _ = Task.Run(async () =>
+                {
+                    OperationResult<IReadOnlyList<WindowsImage>> result;
+                    try
+                    {
+                        result = await question.LoadCatalog(release, token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        result = OperationResults.Cancelled<IReadOnlyList<WindowsImage>>("Consulta cancelada.");
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        result = OperationResults.Fail<IReadOnlyList<WindowsImage>>(OperationErrorCode.NetworkUnavailable, "Tempo esgotado ao consultar o catálogo do Windows.");
+                    }
+                    catch (Exception ex)
+                    {
+                        result = OperationResults.Fail<IReadOnlyList<WindowsImage>>(OperationErrorCode.CatalogError, ex.Message);
+                    }
+                    finally
+                    {
+                        Post(() =>
+                        {
+                            if (ReferenceEquals(loadCts, cts))
+                                loadCts = null;
+                            cts.Dispose();
+                        });
+                    }
+
+                    Post(() =>
+                    {
+                        if (leftScreen || generation != loadGeneration)
+                            return;
+                        ApplyCatalogResult(release, result);
+                    });
+                });
+            }
+
+            page = new SystemPageViewModel
+            {
+                Releases = releases,
+                HasLocalImage = hasLocal,
+                LocalImageName = hasLocal ? question.LocalImageName : null,
+                LocalImageSubtitle = hasLocal ? question.LocalImageName! : "Não há imagem na mídia",
+                HasLocalEditionList = hasLocalList,
+                LocalDefaultEditionText = defaultLocalText,
+                Error = question.Error,
+                IsDownloadSelected = preferredSource == WinPeImageSource.DownloadEsd,
+                SelectedRelease = initialReleaseItem,
+                SelectDownloadCommand = new RelayCommand(() =>
+                {
+                    if (page!.IsDownloadSelected)
+                        return;
+                    page.IsDownloadSelected = true;
+                    var selected = page.SelectedRelease?.Value ?? preferredRelease;
+                    if (loadedRelease != selected && !page.IsLoading && !page.HasLoadError)
+                        StartLoad(selected);
+                    UpdateCanAdvance();
+                }),
+                SelectLocalCommand = new RelayCommand(
+                    () =>
+                    {
+                        if (!page!.HasLocalImage || page.IsLocalSelected)
+                            return;
+                        CancelLoad();
+                        page.IsLoading = false;
+                        page.IsDownloadSelected = false;
+                        UpdateCanAdvance();
+                    },
+                    () => hasLocal),
+                RetryLoadCommand = new RelayCommand(() =>
+                {
+                    if (!page!.IsDownloadSelected)
+                        return;
+                    StartLoad(page.SelectedRelease?.Value ?? preferredRelease);
+                }),
+            };
+
+            if (hasLocalList)
+            {
+                foreach (var edition in localEditions)
+                {
+                    var label = FindProfileEditionLabel(edition.EditionId)
+                        ?? (!string.IsNullOrWhiteSpace(edition.Name)
+                            ? edition.Name
+                            : !string.IsNullOrWhiteSpace(edition.EditionId)
+                                ? edition.EditionId
+                                : $"Índice {edition.Index}");
+                    var option = Option(page.LocalEditions, label, edition.Index.ToString(CultureInfo.InvariantCulture), _ => UpdateCanAdvance());
+                    localEditionByOption[option] = edition;
+                    page.LocalEditions.Add(option);
+                }
+
+                var preferredLocalIndex = _lastSystem is { Source: WinPeImageSource.LocalMedia } lastLocal
+                    ? lastLocal.EditionIndex
+                    : question.Default.Source == WinPeImageSource.LocalMedia
+                        ? question.Default.EditionIndex
+                        : null;
+                var preferredLocalId = _lastSystem is { Source: WinPeImageSource.LocalMedia } lastLocalById
+                    ? WindowsImageCatalog.NormalizeEditionId(lastLocalById.EditionId)
+                    : question.Default.Source == WinPeImageSource.LocalMedia
+                        ? WindowsImageCatalog.NormalizeEditionId(question.Default.EditionId)
+                        : null;
+
+                var selectedLocal = (preferredLocalIndex is { } idx
+                        ? page.LocalEditions.FirstOrDefault(o => localEditionByOption[o].Index == idx)
+                        : null)
+                    ?? (!string.IsNullOrEmpty(preferredLocalId)
+                        ? page.LocalEditions.FirstOrDefault(o =>
+                            string.Equals(WindowsImageCatalog.NormalizeEditionId(localEditionByOption[o].EditionId), preferredLocalId, StringComparison.OrdinalIgnoreCase))
+                        : null)
+                    ?? page.LocalEditions.FirstOrDefault(o =>
+                        string.Equals(WindowsImageCatalog.NormalizeEditionId(localEditionByOption[o].EditionId), "Professional", StringComparison.OrdinalIgnoreCase))
+                    ?? page.LocalEditions[0];
+                selectedLocal.IsSelected = true;
+            }
+
+            page.PropertyChanged += (_, e) =>
+            {
+                if (updatingCatalog)
+                    return;
+
+                if (e.PropertyName == nameof(SystemPageViewModel.SelectedRelease) && page.SelectedRelease is { } releaseItem)
+                {
+                    preferredRelease = releaseItem.Value;
+                    if (page.IsDownloadSelected)
+                        StartLoad(releaseItem.Value);
+                    UpdateCanAdvance();
+                }
+                else if (e.PropertyName == nameof(SystemPageViewModel.SelectedLanguage))
+                {
+                    if (string.IsNullOrWhiteSpace(page.SelectedLanguage))
+                    {
+                        PopulateDownloadEditions(null);
+                        return;
+                    }
+
+                    preferredLanguage = page.SelectedLanguage;
+                    PopulateDownloadEditions(page.SelectedLanguage);
+                }
+            };
+
+            next = new RelayCommand(
+                () =>
+                {
+                    var selectedRelease = page.SelectedRelease?.Value ?? preferredRelease;
+                    WinPeSystemChoice choice;
+                    if (page.IsDownloadSelected)
+                    {
+                        choice = new WinPeSystemChoice(
+                            WinPeImageSource.DownloadEsd,
+                            selectedRelease,
+                            page.SelectedLanguage!,
+                            page.DownloadEditions.First(e => e.IsSelected).Value);
+                    }
+                    else if (page.HasLocalEditionList)
+                    {
+                        var selectedOption = page.LocalEditions.First(e => e.IsSelected);
+                        var edition = localEditionByOption[selectedOption];
+                        var editionId = edition.EditionId?.Trim() ?? string.Empty;
+                        choice = new WinPeSystemChoice(
+                            WinPeImageSource.LocalMedia,
+                            selectedRelease,
+                            preferredLanguage ?? question.Default.LanguageCode,
+                            editionId,
+                            edition.Index);
+                    }
+                    else
+                    {
+                        choice = new WinPeSystemChoice(
+                            WinPeImageSource.LocalMedia,
+                            selectedRelease,
+                            preferredLanguage ?? question.Default.LanguageCode,
+                            question.Default.EditionId,
+                            question.Default.EditionIndex);
+                    }
+
+                    Leave();
+                    _lastSystem = choice;
+                    ShowWait(choice.Source == WinPeImageSource.DownloadEsd
+                        ? "Consultando o catálogo do Windows..."
+                        : "Localizando a imagem local...");
+                    answer(OperationResults.Ok(choice));
+                },
+                CanAdvance);
+
+            cancelRegistration = cancellationToken.Register(() => Post(Leave));
 
             Shell.Page = page;
-            Buttons("Avançar", new RelayCommand(() =>
-            {
-                ShowWait("Consultando o catálogo do Windows...");
-                _lastEdition = page.Editions.First(e => e.IsSelected).Value;
-                answer(OperationResults.Ok(_lastEdition));
-            }), "Cancelar", new RelayCommand(() => answer(Cancelled<string>())));
+            Buttons(
+                "Avançar",
+                next,
+                "Cancelar",
+                new RelayCommand(() =>
+                {
+                    Leave();
+                    answer(Cancelled<WinPeSystemChoice>());
+                }));
+
+            if (page.IsDownloadSelected)
+                StartLoad(preferredRelease);
+            else
+                UpdateCanAdvance();
         });
 
     public Task<OperationResult<WinPeDiskAnswer>> AskDiskAsync(WinPeDiskQuestion question, CancellationToken cancellationToken = default) =>
@@ -407,7 +837,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
 
             var page = new DiskPageViewModel
             {
-                Chips = [ReleaseName(_config), $"Idioma: {Language(_config)}"],
+                Chips = [CurrentReleaseName(), $"Idioma: {CurrentLanguage()}"],
                 Error = question.Error,
                 RefreshCommand = new RelayCommand(() => Leave(WinPeDiskAction.Refresh, "Procurando os discos...")),
             };
@@ -683,7 +1113,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             ShowWait(message);
     }
 
-    private static OptionItem Option(IEnumerable<OptionItem> siblings, string label, string value)
+    private static OptionItem Option(IEnumerable<OptionItem> siblings, string label, string value, Action<OptionItem>? onSelected = null)
     {
         OptionItem? item = null;
         item = new OptionItem
@@ -694,9 +1124,21 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             {
                 foreach (var other in siblings)
                     other.IsSelected = other == item;
+                onSelected?.Invoke(item!);
             }),
         };
         return item;
+    }
+
+    private string? FindProfileEditionLabel(string? editionId)
+    {
+        var normalized = WindowsImageCatalog.NormalizeEditionId(editionId);
+        if (string.IsNullOrEmpty(normalized))
+            return null;
+
+        return _profile.Editions
+            .FirstOrDefault(e => string.Equals(WindowsImageCatalog.NormalizeEditionId(e.Id), normalized, StringComparison.OrdinalIgnoreCase))
+            ?.Label;
     }
 
     private void SetStep(int number)
@@ -751,10 +1193,25 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
         return (gib >= 1024 ? $"{(gib / 1024).ToString("0.##", CultureInfo.InvariantCulture)} TB" : $"{gib.ToString("0.##", CultureInfo.InvariantCulture)} GB").Replace('.', ',');
     }
 
-    private static string ReleaseName(WinPeAutonomousConfig? config) =>
-        config is null || config.Image.Source != WinPeImageSource.DownloadEsd
+    private string CurrentReleaseName() =>
+        _lastSystem is { } choice
+            ? ReleaseName(choice.Source, choice.Release)
+            : ReleaseName(_config);
+
+    private string CurrentLanguage() =>
+        _lastSystem is { } choice
+            ? (choice.Source == WinPeImageSource.DownloadEsd ? choice.LanguageCode : _config?.Locale.Language ?? "pt-BR")
+            : Language(_config);
+
+    private static string ReleaseName(WinPeImageSource source, WindowsRelease release) =>
+        source != WinPeImageSource.DownloadEsd
             ? "Imagem local"
-            : config.Image.Download.Release.ToString().Replace("Windows11Version", "Windows 11 ").Replace("Windows10Version", "Windows 10 ");
+            : release.ToString().Replace("Windows11Version", "Windows 11 ").Replace("Windows10Version", "Windows 10 ");
+
+    private static string ReleaseName(WinPeAutonomousConfig? config) =>
+        config is null
+            ? "Imagem local"
+            : ReleaseName(config.Image.Source, config.Image.Download.Release);
 
     private static string SystemName(WinPeAutonomousConfig config) =>
         config.Image.Source == WinPeImageSource.DownloadEsd

@@ -302,6 +302,62 @@ public sealed class WinPeAgentOrchestratorTests
     }
 
     [Fact]
+    public async Task InteractiveModeKeepsTheLocalImageUsableWithoutNetwork()
+    {
+        var session = new FakeInteractiveSession();
+        session.SystemAnswers.Enqueue(choice => choice with { Source = WinPeImageSource.DownloadEsd });
+        session.SystemAnswers.Enqueue(choice => choice with { Source = WinPeImageSource.LocalMedia, EditionId = "Professional" });
+        var harness = new TestHarness(MakeValidConfig() with { Mode = WinPeExecutionMode.Interactive }, isWinPe: true, session)
+        {
+            NetworkErrorMessage = "Sem rede.",
+        };
+
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.Equal(2, session.SystemQuestions.Count);
+        Assert.Equal("Sem rede.", session.SystemQuestions[1].Error);
+        Assert.Equal("install.esd", session.SystemQuestions[1].LocalImageName);
+    }
+
+    [Fact]
+    public async Task InteractiveModeAppliesTheEditionIndexChosenFromTheLocalImage()
+    {
+        var session = new FakeInteractiveSession();
+        session.SystemAnswers.Enqueue(choice => choice with { EditionId = "Core", EditionIndex = 2 });
+        var harness = new TestHarness(MakeValidConfig() with { Mode = WinPeExecutionMode.Interactive }, isWinPe: true, session);
+        harness.Editions.Add(new WinPeImageEdition(2, "Windows 11 Home", "Core"));
+
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.Equal("Core", Assert.Single(session.SystemQuestions[0].LocalEditions!).EditionId);
+        Assert.Equal(2, harness.AppliedRequest!.EditionIndex);
+        Assert.Equal("Core", harness.AppliedRequest.EditionId);
+        Assert.False(harness.NetworkCalled);
+    }
+
+    [Fact]
+    public async Task InteractiveModeCanSwitchALocalImageMediaToDownloadWithTheNetworkTestOff()
+    {
+        var session = new FakeInteractiveSession { Confirm = false };
+        session.SystemAnswers.Enqueue(choice => choice with { Source = WinPeImageSource.DownloadEsd, EditionId = "Professional" });
+        var config = MakeValidConfig() with { Mode = WinPeExecutionMode.Interactive };
+        config = config with { Network = config.Network with { TestBeforeFormat = false } };
+        var harness = new TestHarness(config, isWinPe: true, session)
+        {
+            DownloadImage = new WindowsImage(
+                "win.esd", "pt-br", "x64", ["Professional"], 4 * GiB, ValidSha256, new Uri("https://dl.delivery.mp.microsoft.com/win.esd")),
+        };
+
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
+
+        Assert.True(session.Confirmations == 1, result.Message);
+        Assert.Equal(130, result.ExitCode);
+        Assert.True(harness.NetworkCalled);
+    }
+
+    [Fact]
     public async Task RetrySkipsTheFfuBackupThatWasAlreadyCaptured()
     {
         var harness = new TestHarness(MakeValidConfig(ffuEnabled: true), isWinPe: true);
@@ -323,8 +379,15 @@ public sealed class WinPeAgentOrchestratorTests
         public Queue<WinPeDiskAnswer> DiskAnswers { get; } = new();
         public Queue<WinPeConfirmChoice> ConfirmChoices { get; } = new();
 
-        public Task<OperationResult<string>> AskEditionAsync(string defaultEditionId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(OperationResults.Ok(defaultEditionId));
+        public Queue<Func<WinPeSystemChoice, WinPeSystemChoice>> SystemAnswers { get; } = new();
+        public List<WinPeSystemQuestion> SystemQuestions { get; } = [];
+
+        public Task<OperationResult<WinPeSystemChoice>> AskSystemAsync(WinPeSystemQuestion question, CancellationToken cancellationToken = default)
+        {
+            SystemQuestions.Add(question);
+            return Task.FromResult(OperationResults.Ok(
+                SystemAnswers.TryDequeue(out var scripted) ? scripted(question.Default) : question.Default));
+        }
 
         public Task<OperationResult<WinPeDiskAnswer>> AskDiskAsync(WinPeDiskQuestion question, CancellationToken cancellationToken = default)
         {
@@ -371,9 +434,12 @@ public sealed class WinPeAgentOrchestratorTests
         public bool ProbeCalled { get; private set; }
         public bool FfuCalled { get; private set; }
         public bool ApplyImageCalled { get; private set; }
+        public WinPeImageApplyRequest? AppliedRequest { get; private set; }
+        public List<WinPeImageEdition> Editions { get; } = [];
         public bool PostApplyCalled { get; private set; }
         public bool PowerActionCalled { get; private set; }
         public string? NetworkErrorMessage { get; set; }
+        public WindowsImage? DownloadImage { get; set; }
         public WinPeAgentOrchestrator Orchestrator { get; }
 
         public TestHarness(WinPeAutonomousConfig? config, bool isWinPe, IWinPeInteractiveSession? session = null)
@@ -430,7 +496,7 @@ public sealed class WinPeAgentOrchestratorTests
                 partitionCollector: new FakeOsPartitionCollector(),
                 stageRecoveryDetector: new WinPeStageRecoveryDetector(PartitionFs),
                 ffuBackupService: new FakeFfuService(() => FfuCalled = true),
-                imageApplier: new FakeImageApplier(() => ApplyImageCalled = true),
+                imageApplier: new FakeImageApplier(request => (ApplyImageCalled, AppliedRequest) = (true, request), Editions),
                 countdownGuard: new FakeCountdownGuard(),
                 postApplyService: new FakePostApplyService(() => PostApplyCalled = true),
                 powerActionService: new FakePowerActionService(() => PowerActionCalled = true),
@@ -444,7 +510,9 @@ public sealed class WinPeAgentOrchestratorTests
 
                     return Task.FromResult(OperationResults.Ok(new WinPeNetworkCheckResult(["https://download.microsoft.com"], TimeSpan.FromSeconds(1))));
                 },
-                downloadImageIdentifier: (_, _) => Task.FromResult(OperationResults.Fail<WindowsImage>(OperationErrorCode.NotSupported, "not used")),
+                downloadImageIdentifier: (_, _) => Task.FromResult(DownloadImage is { } image
+                    ? OperationResults.Ok(image)
+                    : OperationResults.Fail<WindowsImage>(OperationErrorCode.NotSupported, "not used")),
                 downloaderFactory: _ => null,
                 localImageLocator: new WinPeLocalImageLocator(localFs),
                 console: console,
@@ -522,11 +590,14 @@ public sealed class WinPeAgentOrchestratorTests
         }
     }
 
-    private sealed class FakeImageApplier(Action onCalled) : IWinPeImageApplier
+    private sealed class FakeImageApplier(Action<WinPeImageApplyRequest> onCalled, IReadOnlyList<WinPeImageEdition> editions) : IWinPeImageApplier
     {
+        public Task<OperationResult<IReadOnlyList<WinPeImageEdition>>> ListEditionsAsync(string imagePath, CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Ok(editions));
+
         public Task<OperationResult> ApplyAsync(WinPeImageApplyRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
         {
-            onCalled();
+            onCalled(request);
             return Task.FromResult(OperationResult.Ok());
         }
     }

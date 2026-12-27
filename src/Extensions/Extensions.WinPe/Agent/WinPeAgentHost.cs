@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Core.Process;
@@ -50,6 +51,19 @@ public sealed class WinPeAgentHost : IDisposable
 
         var httpClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
 
+        // Um catálogo por versão: a tela de sistema e a identificação da imagem usam o mesmo.
+        var catalogs = new ConcurrentDictionary<WindowsRelease, IReadOnlyList<WindowsImage>>();
+        async Task<OperationResult<IReadOnlyList<WindowsImage>>> LoadCatalogAsync(WindowsRelease release, CancellationToken ct)
+        {
+            if (catalogs.TryGetValue(release, out var cached))
+                return OperationResults.Ok(cached);
+
+            var images = await new WindowsImageCatalog(processRunner, httpClient).GetImagesAsync(release, ct).ConfigureAwait(false);
+            if (images.IsSuccess && images.Value is not null)
+                catalogs[release] = images.Value;
+            return images;
+        }
+
         var orchestrator = new WinPeAgentOrchestrator(
             environment: environment,
             configLoader: configLoader,
@@ -74,8 +88,7 @@ public sealed class WinPeAgentHost : IDisposable
             },
             downloadImageIdentifier: async (cfg, ct) =>
             {
-                var catalog = new WindowsImageCatalog(processRunner, httpClient);
-                var images = await catalog.GetImagesAsync(cfg.Image.Download.Release, ct).ConfigureAwait(false);
+                var images = await LoadCatalogAsync(cfg.Image.Download.Release, ct).ConfigureAwait(false);
                 if (!images.IsSuccess || images.Value is null)
                     return OperationResults.Fail<WindowsImage>(images.ErrorCode, images.Message ?? "Falha ao obter o catálogo do Windows.");
 
@@ -94,7 +107,8 @@ public sealed class WinPeAgentHost : IDisposable
             console: console,
             onStageStarted: onStageStarted,
             interactiveSession: interactiveSession,
-            observer: observer);
+            observer: observer,
+            catalogLoader: (_, release, ct) => LoadCatalogAsync(release, ct));
 
         return new WinPeAgentHost(orchestrator, httpClient);
     }

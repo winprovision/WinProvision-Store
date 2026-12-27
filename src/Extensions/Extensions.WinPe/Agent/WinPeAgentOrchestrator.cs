@@ -40,6 +40,7 @@ public sealed class WinPeAgentOrchestrator
     private readonly Action<string>? _onStageStarted;
     private readonly IWinPeInteractiveSession? _interactive;
     private readonly WinPeAgentObserver? _observer;
+    private readonly Func<WinPeAutonomousConfig, WindowsRelease, CancellationToken, Task<OperationResult<IReadOnlyList<WindowsImage>>>>? _catalogLoader;
 
     public WinPeAgentOrchestrator(
         IWinPeRuntimeEnvironment environment,
@@ -63,7 +64,8 @@ public sealed class WinPeAgentOrchestrator
         TimeProvider? timeProvider = null,
         Action<string>? onStageStarted = null,
         IWinPeInteractiveSession? interactiveSession = null,
-        WinPeAgentObserver? observer = null)
+        WinPeAgentObserver? observer = null,
+        Func<WinPeAutonomousConfig, WindowsRelease, CancellationToken, Task<OperationResult<IReadOnlyList<WindowsImage>>>>? catalogLoader = null)
     {
         _environment = environment ?? throw new ArgumentNullException(nameof(environment));
         _configLoader = configLoader ?? throw new ArgumentNullException(nameof(configLoader));
@@ -87,7 +89,35 @@ public sealed class WinPeAgentOrchestrator
         _onStageStarted = onStageStarted;
         _interactive = interactiveSession;
         _observer = observer;
+        _catalogLoader = catalogLoader;
     }
+
+    /// <summary>Escreve a escolha da tela de sistema na configuração efetiva.</summary>
+    private static WinPeAutonomousConfig ApplySystemChoice(WinPeAutonomousConfig config, WinPeSystemChoice choice) =>
+        choice.Source == WinPeImageSource.DownloadEsd
+            ? config with
+            {
+                // Mídia gravada para imagem local pode trazer o teste de rede desligado; com download ele é obrigatório.
+                Network = config.Network with { TestBeforeFormat = true },
+                Image = config.Image with
+                {
+                    Source = choice.Source,
+                    Download = config.Image.Download with { Release = choice.Release, LanguageCode = choice.LanguageCode, EditionId = choice.EditionId },
+                },
+            }
+            : config with
+            {
+                Image = config.Image with
+                {
+                    Source = choice.Source,
+                    // Sem identificador na imagem, o índice sozinho escolhe.
+                    Local = config.Image.Local with
+                    {
+                        EditionId = choice.EditionId.Length == 0 ? null : choice.EditionId,
+                        EditionIndex = choice.EditionIndex,
+                    },
+                },
+            };
 
     public async Task<WinPeAgentRunResult> RunAsync(
         WinPeAgentOptions options,
@@ -234,44 +264,62 @@ public sealed class WinPeAgentOrchestrator
 
             // 2. Rede e relógio (antes de qualquer alteração em disco/partição).
             var networkVerified = false;
-            var needsNetwork = config.Image.Source == WinPeImageSource.DownloadEsd
-                || config.Network.TestBeforeFormat
-                || (config.Ffu.Enabled && config.Ffu.Destination.Mode == WinPeFfuDestinationMode.NetworkShare);
+            using var networkGate = new SemaphoreSlim(1, 1);
 
-            if (needsNetwork)
+            // Uma vez só; a tela de sistema e o agente podem pedir ao mesmo tempo.
+            async Task<OperationResult> EnsureNetworkAsync()
             {
-                MarkStage("network-and-clock");
-                logger.Info("network", "Verificando rede e sincronizando relógio...");
-                var netProgress = new Progress<OperationProgress>(p =>
+                await networkGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
                 {
-                    _observer?.Progress?.Invoke(p);
-                    if (!string.IsNullOrWhiteSpace(p.Message))
-                        logger.Info(p.Stage, p.Message);
-                });
-                var netResult = await _networkVerifier(config, options.DryRun, netProgress).ConfigureAwait(false);
-                if (!netResult.IsSuccess || netResult.Value is null)
-                {
-                    return await FailAsync(
-                        "network",
-                        netResult.Message ?? "Falha na verificação de rede antes da formatação.",
-                        exitCode: 5).ConfigureAwait(false);
-                }
+                    if (networkVerified)
+                        return OperationResult.Ok();
 
-                networkVerified = true;
-                if (netResult.Value.Warnings is not null)
-                {
-                    foreach (var w in netResult.Value.Warnings)
+                    MarkStage("network-and-clock");
+                    logger.Info("network", "Verificando rede e sincronizando relógio...");
+                    var netProgress = new Progress<OperationProgress>(p =>
                     {
-                        warnings.Add(w);
-                        logger.Warn("network", w);
+                        _observer?.Progress?.Invoke(p);
+                        if (!string.IsNullOrWhiteSpace(p.Message))
+                            logger.Info(p.Stage, p.Message);
+                    });
+                    var netResult = await _networkVerifier(config, options.DryRun, netProgress).ConfigureAwait(false);
+                    if (!netResult.IsSuccess || netResult.Value is null)
+                    {
+                        return OperationResult.Fail(
+                            OperationErrorCode.NetworkUnavailable,
+                            netResult.Message ?? "Falha na verificação de rede antes da formatação.");
                     }
-                }
 
-                if (netResult.Value.ClockSync is { Adjusted: true } clk)
+                    networkVerified = true;
+                    if (netResult.Value.Warnings is not null)
+                    {
+                        foreach (var w in netResult.Value.Warnings)
+                        {
+                            warnings.Add(w);
+                            logger.Warn("network", w);
+                        }
+                    }
+
+                    if (netResult.Value.ClockSync is { Adjusted: true } clk)
+                    {
+                        logger.Info("clock", $"Relógio ajustado via {clk.Source} (desvio {clk.Drift}).");
+                    }
+
+                    return OperationResult.Ok();
+                }
+                finally
                 {
-                    logger.Info("clock", $"Relógio ajustado via {clk.Source} (desvio {clk.Drift}).");
+                    networkGate.Release();
                 }
             }
+
+            // No interativo a origem ainda pode mudar: sem rede, a imagem local continua disponível.
+            var needsNetwork = (!interactive && (config.Image.Source == WinPeImageSource.DownloadEsd || config.Network.TestBeforeFormat))
+                || (config.Ffu.Enabled && config.Ffu.Destination.Mode == WinPeFfuDestinationMode.NetworkShare);
+
+            if (needsNetwork && await EnsureNetworkAsync().ConfigureAwait(false) is { IsSuccess: false } networkFailure)
+                return await FailAsync("network", networkFailure.Message!, exitCode: 5).ConfigureAwait(false);
 
             // 3 a 8. Imagem, disco e plano. No interativo dá para voltar e atualizar os discos até a confirmação.
             WindowsImage? downloadImage = null;
@@ -333,22 +381,87 @@ public sealed class WinPeAgentOrchestrator
                         exitCode: 10).ConfigureAwait(false);
             }
 
+            string? systemError = null;
+            OperationResult<WinPeLocalImageMatch>? localLookup = null;
+            IReadOnlyList<WinPeImageEdition>? localEditions = null;
+
+            async Task<OperationResult<WinPeLocalImageMatch>> LocateLocalAsync()
+            {
+                logger.Info("image.local", "Localizando imagem local (.wim/.esd/.swm)...");
+                var candidateRoots = mountedRoots
+                    .Where(r => !string.Equals(WinPeDiskSelector.NormalizeVolumeRoot(r), "X:\\", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                return await _localImageLocator.LocateAsync(candidateRoots, config.Image.Local, cancellationToken).ConfigureAwait(false);
+            }
+
+            async Task<OperationResult<IReadOnlyList<WindowsImage>>> LoadCatalogAsync(WindowsRelease release, CancellationToken token)
+            {
+                var network = await EnsureNetworkAsync().ConfigureAwait(false);
+                if (!network.IsSuccess)
+                    return OperationResults.Fail<IReadOnlyList<WindowsImage>>(network.ErrorCode, network.Message!);
+
+                return _catalogLoader is null
+                    ? OperationResults.Fail<IReadOnlyList<WindowsImage>>(OperationErrorCode.NotSupported, "Catálogo indisponível.")
+                    : await _catalogLoader(config, release, token).ConfigureAwait(false);
+            }
+
             while (true)
             {
                 if (askSystem)
                 {
-                MarkStage("identify-image");
-                if (config.Image.Source == WinPeImageSource.DownloadEsd)
-                {
-                    while (true)
+                    if (interactive)
                     {
-                        if (interactive)
+                        if (localLookup is null)
                         {
-                            var edition = await _interactive!.AskEditionAsync(config.Image.Download.EditionId, cancellationToken).ConfigureAwait(false);
-                            if (!edition.IsSuccess || edition.Value is null)
-                                return await FailAsync("interactive.edition", edition.Message ?? "Instalação cancelada pelo usuário.", exitCode: 130).ConfigureAwait(false);
+                            localLookup = await LocateLocalAsync().ConfigureAwait(false);
+                            if (localLookup.Value is { } found)
+                            {
+                                var listed = await _imageApplier.ListEditionsAsync(found.ImagePath, cancellationToken).ConfigureAwait(false);
+                                localEditions = listed.Value;
+                                if (!listed.IsSuccess)
+                                    logger.Warn("image.local", listed.Message ?? "Não foi possível listar as edições da imagem local.");
+                            }
+                            else
+                            {
+                                logger.Info("image.local", localLookup.Message ?? "Nenhuma imagem local.");
+                            }
+                        }
 
-                            config = config with { Image = config.Image with { Download = config.Image.Download with { EditionId = edition.Value } } };
+                        var fromMedia = config.Image.Source == WinPeImageSource.LocalMedia;
+                        var answer = await _interactive!.AskSystemAsync(
+                            new WinPeSystemQuestion(
+                                new WinPeSystemChoice(
+                                    config.Image.Source,
+                                    config.Image.Download.Release,
+                                    config.Image.Download.LanguageCode,
+                                    (fromMedia ? config.Image.Local.EditionId : config.Image.Download.EditionId) ?? string.Empty,
+                                    fromMedia ? config.Image.Local.EditionIndex : null),
+                                LoadCatalogAsync,
+                                localLookup.Value?.FileName,
+                                localEditions,
+                                systemError),
+                            cancellationToken).ConfigureAwait(false);
+                        if (!answer.IsSuccess || answer.Value is null)
+                            return await FailAsync("interactive.system", answer.Message ?? "Instalação cancelada pelo usuário.", exitCode: 130).ConfigureAwait(false);
+
+                        systemError = null;
+                        config = ApplySystemChoice(config, answer.Value);
+                    }
+
+                    MarkStage("identify-image");
+                    downloadImage = null;
+                    localImage = null;
+                    if (config.Image.Source == WinPeImageSource.DownloadEsd)
+                    {
+                        var network = await EnsureNetworkAsync().ConfigureAwait(false);
+                        if (!network.IsSuccess)
+                        {
+                            if (!interactive)
+                                return await FailAsync("network", network.Message!, exitCode: 5).ConfigureAwait(false);
+
+                            systemError = network.Message;
+                            logger.Warn("network", systemError!);
+                            continue;
                         }
 
                         logger.Info("image.catalog", $"Consultando catálogo oficial para {config.Image.Download.Release} ({config.Image.Download.LanguageCode}/{config.Image.Download.EditionId})...");
@@ -357,7 +470,8 @@ public sealed class WinPeAgentOrchestrator
                         {
                             if (interactive)
                             {
-                                logger.Warn("image.catalog", imgResult.Message ?? "Edição não encontrada no catálogo. Escolha outra.");
+                                systemError = imgResult.Message ?? "Edição não encontrada no catálogo. Escolha outra.";
+                                logger.Warn("image.catalog", systemError);
                                 continue;
                             }
 
@@ -369,28 +483,26 @@ public sealed class WinPeAgentOrchestrator
 
                         downloadImage = imgResult.Value;
                         logger.Info("image.catalog", $"Imagem identificada: {downloadImage.FileName} ({FormatGiB(downloadImage.SizeBytes)}).");
-                        break;
                     }
-                }
-                else
-                {
-                    logger.Info("image.local", "Localizando imagem local (.wim/.esd/.swm)...");
-                    var candidateRoots = mountedRoots
-                        .Where(r => !string.Equals(WinPeDiskSelector.NormalizeVolumeRoot(r), "X:\\", StringComparison.OrdinalIgnoreCase))
-                        .ToList();
-
-                    var localResult = await _localImageLocator.LocateAsync(candidateRoots, config.Image.Local, cancellationToken).ConfigureAwait(false);
-                    if (!localResult.IsSuccess || localResult.Value is null)
+                    else
                     {
-                        return await FailAsync(
-                            "image.local",
-                            localResult.Message ?? "Nenhuma imagem local compatível foi encontrada.",
-                            exitCode: 6).ConfigureAwait(false);
-                    }
+                        var localResult = localLookup ?? await LocateLocalAsync().ConfigureAwait(false);
+                        if (!localResult.IsSuccess || localResult.Value is null)
+                        {
+                            var message = localResult.Message ?? "Nenhuma imagem local compatível foi encontrada.";
+                            if (interactive)
+                            {
+                                systemError = message;
+                                logger.Warn("image.local", message);
+                                continue;
+                            }
 
-                    localImage = localResult.Value;
-                    logger.Info("image.local", $"Imagem local localizada: '{localImage.ImagePath}' ({FormatGiB(localImage.SizeBytes)}).");
-                }
+                            return await FailAsync("image.local", message, exitCode: 6).ConfigureAwait(false);
+                        }
+
+                        localImage = localResult.Value;
+                        logger.Info("image.local", $"Imagem local localizada: '{localImage.ImagePath}' ({FormatGiB(localImage.SizeBytes)}).");
+                    }
                 }
 
                 askSystem = false;
@@ -428,7 +540,7 @@ public sealed class WinPeAgentOrchestrator
                             diskOptions,
                             config.Disk.WipeScope,
                             diskError,
-                            CanGoBack: config.Image.Source == WinPeImageSource.DownloadEsd),
+                            CanGoBack: true),
                         cancellationToken).ConfigureAwait(false);
                     if (!answer.IsSuccess || answer.Value is null)
                         return await FailAsync("interactive.disk", answer.Message ?? "Instalação cancelada pelo usuário.", exitCode: 130).ConfigureAwait(false);

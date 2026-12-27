@@ -163,58 +163,11 @@ public sealed partial class DismWinPeImageApplier : IWinPeImageApplier
                 "Informe 'editionId' ou 'editionIndex' para selecionar a imagem sem interação.");
         }
 
-        var listRun = await _processRunner.RunAsync(
-            new ProcessRunOptions(
-                FileName: _dismPath,
-                Arguments: ["/English", "/Get-WimInfo", $"/WimFile:{request.ImagePath}"],
-                Timeout: InspectTimeout,
-                CloseStandardInput: true),
-            cancellationToken).ConfigureAwait(false);
+        var listed = await ReadEntriesAsync(request.ImagePath, cancellationToken).ConfigureAwait(false);
+        if (!listed.IsSuccess || listed.Value is null)
+            return new OperationResult<int>(listed.Status, default, listed.ErrorCode, listed.Message, listed.NativeExitCode);
 
-        if (listRun.TimedOut)
-            return OperationResults.Fail<int>(OperationErrorCode.Timeout, "DISM /Get-WimInfo excedeu o tempo limite.");
-
-        if (listRun.ExitCode != 0)
-        {
-            return OperationResults.Fail<int>(
-                OperationErrorCode.ProcessNonZeroExit,
-                $"DISM /Get-WimInfo falhou ao ler '{request.ImagePath}' (código {listRun.ExitCode}): {WinPeToolOutput.Summarize(listRun)}",
-                listRun.ExitCode);
-        }
-
-        var entries = ParseWimInfoSummary(listRun.StandardOutput);
-        if (entries.Count == 0)
-        {
-            return OperationResults.Fail<int>(
-                OperationErrorCode.CatalogError,
-                $"Nenhum índice de imagem foi retornado por DISM /Get-WimInfo para '{request.ImagePath}'.");
-        }
-
-        // Consulta /Index:<n> para obter o campo oficial 'Edition : <EditionId>' (independente de idioma do Name).
-        var detailed = new List<WinPeImageIndexEntry>(entries.Count);
-        foreach (var entry in entries)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var detailRun = await _processRunner.RunAsync(
-                new ProcessRunOptions(
-                    FileName: _dismPath,
-                    Arguments:
-                    [
-                        "/English",
-                        "/Get-WimInfo",
-                        $"/WimFile:{request.ImagePath}",
-                        $"/Index:{entry.Index.ToString(CultureInfo.InvariantCulture)}",
-                    ],
-                    Timeout: InspectTimeout,
-                    CloseStandardInput: true),
-                cancellationToken).ConfigureAwait(false);
-
-            string? editionId = null;
-            if (!detailRun.TimedOut && detailRun.ExitCode == 0)
-                editionId = ParseDetailedEditionId(detailRun.StandardOutput);
-
-            detailed.Add(entry with { EditionId = editionId });
-        }
+        var detailed = listed.Value;
 
         // 1. Preferência: casamento exato pelo EditionId oficial do DISM.
         var editionMatches = detailed
@@ -262,6 +215,76 @@ public sealed partial class DismWinPeImageApplier : IWinPeImageApplier
             return null;
 
         return Path.Combine(dir, baseName + "*.swm");
+    }
+
+    public async Task<OperationResult<IReadOnlyList<WinPeImageEdition>>> ListEditionsAsync(
+        string imagePath,
+        CancellationToken cancellationToken = default)
+    {
+        var listed = await ReadEntriesAsync(imagePath, cancellationToken).ConfigureAwait(false);
+        return listed.IsSuccess && listed.Value is { } entries
+            ? OperationResults.Ok<IReadOnlyList<WinPeImageEdition>>([.. entries.Select(e => new WinPeImageEdition(e.Index, e.Name, e.EditionId))])
+            : new OperationResult<IReadOnlyList<WinPeImageEdition>>(listed.Status, default, listed.ErrorCode, listed.Message, listed.NativeExitCode);
+    }
+
+    private async Task<OperationResult<IReadOnlyList<WinPeImageIndexEntry>>> ReadEntriesAsync(
+        string imagePath,
+        CancellationToken cancellationToken)
+    {
+        var listRun = await _processRunner.RunAsync(
+            new ProcessRunOptions(
+                FileName: _dismPath,
+                Arguments: ["/English", "/Get-WimInfo", $"/WimFile:{imagePath}"],
+                Timeout: InspectTimeout,
+                CloseStandardInput: true),
+            cancellationToken).ConfigureAwait(false);
+
+        if (listRun.TimedOut)
+            return OperationResults.Fail<IReadOnlyList<WinPeImageIndexEntry>>(OperationErrorCode.Timeout, "DISM /Get-WimInfo excedeu o tempo limite.");
+
+        if (listRun.ExitCode != 0)
+        {
+            return OperationResults.Fail<IReadOnlyList<WinPeImageIndexEntry>>(
+                OperationErrorCode.ProcessNonZeroExit,
+                $"DISM /Get-WimInfo falhou ao ler '{imagePath}' (código {listRun.ExitCode}): {WinPeToolOutput.Summarize(listRun)}",
+                listRun.ExitCode);
+        }
+
+        var entries = ParseWimInfoSummary(listRun.StandardOutput);
+        if (entries.Count == 0)
+        {
+            return OperationResults.Fail<IReadOnlyList<WinPeImageIndexEntry>>(
+                OperationErrorCode.CatalogError,
+                $"Nenhum índice de imagem foi retornado por DISM /Get-WimInfo para '{imagePath}'.");
+        }
+
+        // Consulta /Index:<n> para obter o campo oficial 'Edition : <EditionId>' (independente de idioma do Name).
+        var detailed = new List<WinPeImageIndexEntry>(entries.Count);
+        foreach (var entry in entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var detailRun = await _processRunner.RunAsync(
+                new ProcessRunOptions(
+                    FileName: _dismPath,
+                    Arguments:
+                    [
+                        "/English",
+                        "/Get-WimInfo",
+                        $"/WimFile:{imagePath}",
+                        $"/Index:{entry.Index.ToString(CultureInfo.InvariantCulture)}",
+                    ],
+                    Timeout: InspectTimeout,
+                    CloseStandardInput: true),
+                cancellationToken).ConfigureAwait(false);
+
+            string? editionId = null;
+            if (!detailRun.TimedOut && detailRun.ExitCode == 0)
+                editionId = ParseDetailedEditionId(detailRun.StandardOutput);
+
+            detailed.Add(entry with { EditionId = editionId });
+        }
+
+        return OperationResults.Ok<IReadOnlyList<WinPeImageIndexEntry>>(detailed);
     }
 
     /// <summary>Analisa a saída de <c>dism /English /Get-WimInfo /WimFile:...</c>.</summary>

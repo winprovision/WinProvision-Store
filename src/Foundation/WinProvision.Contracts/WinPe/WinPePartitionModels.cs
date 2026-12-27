@@ -210,6 +210,12 @@ public interface IWinPeImageApplier
         WinPeImageApplyRequest request,
         IProgress<OperationProgress>? progress = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Edições dentro de uma imagem, para mostrar a escolha antes de apagar qualquer disco.</summary>
+    Task<OperationResult<IReadOnlyList<WinPeImageEdition>>> ListEditionsAsync(
+        string imagePath,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(OperationResults.Fail<IReadOnlyList<WinPeImageEdition>>(OperationErrorCode.NotSupported, "Listagem de edições indisponível."));
 }
 
 /// <summary>Interface para contagem regressiva cancelável antes de qualquer ação destrutiva.</summary>

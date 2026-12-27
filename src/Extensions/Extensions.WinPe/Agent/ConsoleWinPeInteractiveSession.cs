@@ -27,6 +27,31 @@ public sealed class ConsoleWinPeInteractiveSession(IWinPeConsole console) : IWin
 
     private readonly IWinPeConsole _console = console ?? throw new ArgumentNullException(nameof(console));
 
+    /// <summary>No terminal só a edição do download é escolhida; origem, versão e idioma ficam os da mídia.</summary>
+    public async Task<OperationResult<WinPeSystemChoice>> AskSystemAsync(
+        WinPeSystemQuestion question,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+
+        if (question.Error is { } error)
+            _console.WriteLine(error);
+
+        var choice = question.Default;
+        if (choice.Source != WinPeImageSource.DownloadEsd)
+        {
+            // Sem escolha a fazer: repetir a pergunta depois de um erro giraria sem fim.
+            return question.Error is null
+                ? OperationResults.Ok(choice)
+                : OperationResults.Fail<WinPeSystemChoice>(OperationErrorCode.PackageNotFound, question.Error);
+        }
+
+        var edition = await AskEditionAsync(choice.EditionId, cancellationToken).ConfigureAwait(false);
+        return edition.IsSuccess && edition.Value is not null
+            ? OperationResults.Ok(choice with { EditionId = edition.Value })
+            : new OperationResult<WinPeSystemChoice>(edition.Status, default, edition.ErrorCode, edition.Message, edition.NativeExitCode);
+    }
+
     public async Task<OperationResult<string>> AskEditionAsync(
         string defaultEditionId,
         CancellationToken cancellationToken = default)
