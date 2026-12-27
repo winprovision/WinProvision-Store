@@ -54,12 +54,20 @@ jobs:
           dotnet restore src\Apps\WinProvision.Cli\WinProvision.Cli.csproj
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet restore src\Apps\WinProvision.Gui\WinProvision.Gui.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # A CLI compila o winpe-agent por tarefa MSBuild, sem referência de projeto: restaura à parte.
+          dotnet restore src\Apps\WinProvision.PeAgent\WinProvision.PeAgent.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet restore src\Apps\WinProvision.PeUi\WinProvision.PeUi.csproj
 
-      # Só o código do app: a GUI compila também a CLI e todos os módulos. Testes e avisos de estilo ficam com o CI.
+      # Só o código do app: a GUI compila também a CLI e os módulos; a interface do WinPE é compilada à parte. Testes e avisos de estilo ficam com o CI.
       - name: Build C#
         if: matrix.language == 'csharp'
         shell: pwsh
-        run: dotnet build src\Apps\WinProvision.Gui\WinProvision.Gui.csproj --configuration Release --no-restore -p:RunAnalyzers=false
+        run: |
+          dotnet build src\Apps\WinProvision.Gui\WinProvision.Gui.csproj --configuration Release --no-restore -p:RunAnalyzers=false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build src\Apps\WinProvision.PeUi\WinProvision.PeUi.csproj --configuration Release --no-restore -p:RunAnalyzers=false
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
