@@ -119,6 +119,21 @@ public sealed class WinPeAgentOrchestrator
                 },
             };
 
+    private bool MediaHasFolder(string mediaRoot, string? relativePath) =>
+        !string.IsNullOrWhiteSpace(relativePath)
+        && _partitionFileSystem.DirectoryExists(Path.Combine(mediaRoot, relativePath.Replace('/', '\\')));
+
+    /// <summary>Aplica os extras; <paramref name="media"/> guarda o que a mídia oferece, para poder remarcar.</summary>
+    private static WinPeAutonomousConfig ApplyExtrasChoice(WinPeAutonomousConfig config, WinPeAutonomousConfig media, WinPeExtrasChoice choice) =>
+        config with
+        {
+            Ffu = config.Ffu with { Enabled = choice.FfuBackup && media.Ffu.Enabled },
+            AnswerFile = config.AnswerFile with { Mode = choice.AnswerFile ? media.AnswerFile.Mode : WinPeAnswerFileMode.None },
+            Oem = config.Oem with { Enabled = choice.Oem },
+            Drivers = config.Drivers with { RelativePath = choice.Drivers ? media.Drivers.RelativePath : string.Empty },
+            Behavior = config.Behavior with { PostInstallAction = choice.FinalAction },
+        };
+
     public async Task<WinPeAgentRunResult> RunAsync(
         WinPeAgentOptions options,
         CancellationToken cancellationToken = default)
@@ -381,6 +396,11 @@ public sealed class WinPeAgentOrchestrator
                         exitCode: 10).ConfigureAwait(false);
             }
 
+            // O que a mídia oferece, antes de qualquer escolha na tela de extras.
+            var media = config;
+            var hasOem = MediaHasFolder(loadedConfig.MediaRoot, media.Oem.RelativePath);
+            var hasDrivers = MediaHasFolder(loadedConfig.MediaRoot, media.Drivers.RelativePath);
+            WinPeDiskAnswer? keptDisk = null;
             string? systemError = null;
             OperationResult<WinPeLocalImageMatch>? localLookup = null;
             IReadOnlyList<WinPeImageEdition>? localEditions = null;
@@ -521,7 +541,9 @@ public sealed class WinPeAgentOrchestrator
 
                 snapshot = probeResult.Value;
                 var localImageRoot = localImage is not null ? WinPeDiskSelector.NormalizeVolumeRoot(localImage.ImagePath) : null;
-                ffuDestRoot = ResolveExternalFfuRoot(config, loadedConfig.MediaRoot, snapshot);
+                // O destino do backup fica protegido mesmo com o backup desmarcado nos extras.
+                ffuDestRoot = ResolveExternalFfuRoot(
+                    config with { Ffu = config.Ffu with { Enabled = media.Ffu.Enabled } }, loadedConfig.MediaRoot, snapshot);
 
                 var selectionContext = new WinPeDiskSelectionContext(
                     ConfigMediaRoot: loadedConfig.MediaRoot,
@@ -535,25 +557,33 @@ public sealed class WinPeAgentOrchestrator
                     if (diskError is null && !diskOptions.Any(o => o.Selectable))
                         diskError = "Nenhum disco pode receber o Windows neste computador.";
 
-                    var answer = await _interactive!.AskDiskAsync(
-                        new WinPeDiskQuestion(
-                            diskOptions,
-                            config.Disk.WipeScope,
-                            diskError,
-                            CanGoBack: true),
-                        cancellationToken).ConfigureAwait(false);
-                    if (!answer.IsSuccess || answer.Value is null)
-                        return await FailAsync("interactive.disk", answer.Message ?? "Instalação cancelada pelo usuário.", exitCode: 130).ConfigureAwait(false);
-
-                    diskError = null;
-                    if (answer.Value.Action != WinPeDiskAction.Choose)
+                    // Ao voltar da revisão, o disco já escolhido vale e a próxima tela são os extras.
+                    var chosen = keptDisk;
+                    keptDisk = null;
+                    if (chosen is null)
                     {
-                        askSystem = answer.Value.Action == WinPeDiskAction.Back;
-                        continue;
+                        var answer = await _interactive!.AskDiskAsync(
+                            new WinPeDiskQuestion(
+                                diskOptions,
+                                config.Disk.WipeScope,
+                                diskError,
+                                CanGoBack: true),
+                            cancellationToken).ConfigureAwait(false);
+                        if (!answer.IsSuccess || answer.Value is null)
+                            return await FailAsync("interactive.disk", answer.Message ?? "Instalação cancelada pelo usuário.", exitCode: 130).ConfigureAwait(false);
+
+                        diskError = null;
+                        if (answer.Value.Action != WinPeDiskAction.Choose)
+                        {
+                            askSystem = answer.Value.Action == WinPeDiskAction.Back;
+                            continue;
+                        }
+
+                        chosen = answer.Value;
                     }
 
-                    var chosenDisk = config.Disk with { WipeScope = answer.Value.WipeScope };
-                    var chosenContext = selectionContext with { ChosenOsDiskNumber = answer.Value.OsDiskNumber };
+                    var chosenDisk = config.Disk with { WipeScope = chosen.WipeScope };
+                    var chosenContext = selectionContext with { ChosenOsDiskNumber = chosen.OsDiskNumber };
                     selectResult = WinPeDiskSelector.Select(snapshot, chosenDisk, chosenContext);
                     if (!selectResult.IsSuccess)
                     {
@@ -564,6 +594,7 @@ public sealed class WinPeAgentOrchestrator
 
                     config = config with { Disk = chosenDisk };
                     selectionContext = chosenContext;
+                    keptDisk = chosen;
                 }
 
                 if (!selectResult.IsSuccess || selectResult.Value is null)
@@ -588,6 +619,32 @@ public sealed class WinPeAgentOrchestrator
                 if (osRepeat.Value is { IsBlocked: true } && !interactive)
                     return await FailAsync("guard.repeat", osRepeat.Value.Reason ?? "Reinstalação repetida bloqueada.", exitCode: 4).ConfigureAwait(false);
 
+                if (interactive)
+                {
+                    var extras = await _interactive!.AskExtrasAsync(
+                        new WinPeExtrasQuestion(
+                            new WinPeExtrasChoice(
+                                config.Ffu.Enabled,
+                                config.AnswerFile.Mode != WinPeAnswerFileMode.None && loadedConfig.AnswerFilePath is not null,
+                                config.Oem.Enabled && hasOem,
+                                hasDrivers && !string.IsNullOrEmpty(config.Drivers.RelativePath),
+                                config.Behavior.PostInstallAction),
+                            media.Ffu.Enabled,
+                            loadedConfig.AnswerFilePath is { } answerFile ? Path.GetFileName(answerFile) : null,
+                            hasOem,
+                            hasDrivers),
+                        cancellationToken).ConfigureAwait(false);
+                    if (!extras.IsSuccess || extras.Value is null)
+                        return await FailAsync("interactive.extras", extras.Message ?? "Instalação cancelada pelo usuário.", exitCode: 130).ConfigureAwait(false);
+
+                    config = ApplyExtrasChoice(config, media, extras.Value.Choice);
+                    if (extras.Value.Back)
+                    {
+                        keptDisk = null;
+                        continue;
+                    }
+                }
+
                 // 5. Coletar partições reais do disco do SO.
                 MarkStage("collect-os-partitions");
                 logger.Info("disk.partitions", $"Coletando partições reais do Disco {diskPlan.OsDisk.DiskNumber}...");
@@ -596,6 +653,7 @@ public sealed class WinPeAgentOrchestrator
                 {
                     if (interactive)
                     {
+                        keptDisk = null;
                         diskError = collectResult.Message ?? "Falha ao ler as partições do disco.";
                         logger.Warn("disk.partitions", diskError);
                         continue;
@@ -658,6 +716,7 @@ public sealed class WinPeAgentOrchestrator
                 {
                     if (interactive)
                     {
+                        keptDisk = null;
                         diskError = planResult.Message ?? "Não foi possível gerar um plano seguro para este disco.";
                         logger.Warn("plan", diskError);
                         continue;

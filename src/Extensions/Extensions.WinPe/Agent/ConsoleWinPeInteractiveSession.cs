@@ -52,6 +52,15 @@ public sealed class ConsoleWinPeInteractiveSession(IWinPeConsole console) : IWin
             : new OperationResult<WinPeSystemChoice>(edition.Status, default, edition.ErrorCode, edition.Message, edition.NativeExitCode);
     }
 
+    /// <summary>No terminal os extras ficam como a mídia os definiu.</summary>
+    public Task<OperationResult<WinPeExtrasAnswer>> AskExtrasAsync(
+        WinPeExtrasQuestion question,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        return Task.FromResult(OperationResults.Ok(new WinPeExtrasAnswer(question.Current)));
+    }
+
     public async Task<OperationResult<string>> AskEditionAsync(
         string defaultEditionId,
         CancellationToken cancellationToken = default)

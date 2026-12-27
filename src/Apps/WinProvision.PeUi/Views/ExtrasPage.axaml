@@ -1,0 +1,162 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:WinProvision.PeUi"
+             x:Class="WinProvision.PeUi.Views.ExtrasPage"
+             x:DataType="local:ExtrasPageViewModel">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="26,20" Spacing="14" MaxWidth="980" HorizontalAlignment="Stretch">
+            <!-- Backup FFU -->
+            <Border Classes="pe-card"
+                    Padding="18,14"
+                    IsVisible="{Binding ShowFfuBackup}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Backup"
+                               FontSize="15.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PeTextPrimary}" />
+
+                    <CheckBox IsChecked="{Binding FfuBackup, Mode=TwoWay}"
+                              IsEnabled="{Binding IsFfuBackupEnabled}"
+                              FontSize="14"
+                              FontWeight="Medium"
+                              Cursor="Hand"
+                              HorizontalAlignment="Stretch"
+                              VerticalContentAlignment="Center">
+                        <TextBlock Text="Fazer backup FFU do disco antes de apagar"
+                                   TextWrapping="Wrap" />
+                    </CheckBox>
+
+                    <TextBlock Text="Backup já feito na tentativa anterior"
+                               IsVisible="{Binding IsFfuBackupAlreadyDone}"
+                               FontSize="12"
+                               Foreground="{StaticResource PeWarning}"
+                               TextWrapping="Wrap"
+                               Margin="28,0,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- Arquivo de resposta -->
+            <Border Classes="pe-card"
+                    Padding="18,14"
+                    IsVisible="{Binding ShowAnswerFile}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Arquivo de resposta"
+                               FontSize="15.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PeTextPrimary}" />
+
+                    <CheckBox IsChecked="{Binding AnswerFile, Mode=TwoWay}"
+                              FontSize="14"
+                              FontWeight="Medium"
+                              Cursor="Hand"
+                              HorizontalAlignment="Stretch"
+                              VerticalContentAlignment="Center">
+                        <TextBlock Text="{Binding AnswerFileLabel}"
+                                   TextWrapping="Wrap" />
+                    </CheckBox>
+                </StackPanel>
+            </Border>
+
+            <!-- Pasta $OEM$ -->
+            <Border Classes="pe-card"
+                    Padding="18,14"
+                    IsVisible="{Binding ShowOem}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Pasta $OEM$"
+                               FontSize="15.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PeTextPrimary}" />
+
+                    <CheckBox IsChecked="{Binding Oem, Mode=TwoWay}"
+                              FontSize="14"
+                              FontWeight="Medium"
+                              Cursor="Hand"
+                              HorizontalAlignment="Stretch"
+                              VerticalContentAlignment="Center">
+                        <TextBlock Text="Copiar a pasta $OEM$"
+                                   TextWrapping="Wrap" />
+                    </CheckBox>
+                </StackPanel>
+            </Border>
+
+            <!-- Drivers -->
+            <Border Classes="pe-card"
+                    Padding="18,14"
+                    IsVisible="{Binding ShowDrivers}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Drivers"
+                               FontSize="15.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PeTextPrimary}" />
+
+                    <CheckBox IsChecked="{Binding Drivers, Mode=TwoWay}"
+                              FontSize="14"
+                              FontWeight="Medium"
+                              Cursor="Hand"
+                              HorizontalAlignment="Stretch"
+                              VerticalContentAlignment="Center">
+                        <TextBlock Text="Instalar os drivers da mídia no Windows"
+                                   TextWrapping="Wrap" />
+                    </CheckBox>
+
+                    <TextBlock Text="Os drivers já carregados no WinPE continuam"
+                               FontSize="12"
+                               Foreground="{StaticResource PeTextMuted}"
+                               TextWrapping="Wrap"
+                               Margin="28,0,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- Ao terminar -->
+            <Border Classes="pe-card" Padding="18,14">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Ao terminar"
+                               FontSize="15.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PeTextPrimary}" />
+
+                    <ItemsControl ItemsSource="{Binding FinalActions}" Margin="0,0,-8,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Rows="1" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:OptionItem">
+                                <Button Classes="pe-option-card"
+                                        Classes.selected="{Binding IsSelected}"
+                                        Command="{Binding SelectCommand}"
+                                        Padding="12,11"
+                                        Margin="0,0,8,0">
+                                    <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                                        <Grid Width="16" Height="16" VerticalAlignment="Center">
+                                            <Ellipse Stroke="#6E6E6E"
+                                                     StrokeThickness="1.5"
+                                                     IsVisible="{Binding !IsSelected}" />
+                                            <Ellipse Stroke="{StaticResource PeAccent}"
+                                                     StrokeThickness="1.8"
+                                                     IsVisible="{Binding IsSelected}" />
+                                            <Ellipse Width="7"
+                                                     Height="7"
+                                                     Fill="{StaticResource PeAccent}"
+                                                     HorizontalAlignment="Center"
+                                                     VerticalAlignment="Center"
+                                                     IsVisible="{Binding IsSelected}" />
+                                        </Grid>
+                                        <TextBlock Text="{Binding Label}"
+                                                   FontSize="13"
+                                                   FontWeight="Medium"
+                                                   Foreground="{StaticResource PeTextPrimary}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

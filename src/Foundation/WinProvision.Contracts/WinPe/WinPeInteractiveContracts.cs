@@ -53,11 +53,35 @@ public enum WinPeDiskAction
 /// <summary>Escolha de disco feita no WinPE. Disco e escopo só valem com <see cref="WinPeDiskAction.Choose"/>.</summary>
 public sealed record WinPeDiskAnswer(int OsDiskNumber, WinPeWipeScope WipeScope, WinPeDiskAction Action = WinPeDiskAction.Choose);
 
+/// <summary>O que, além do Windows, a instalação faz.</summary>
+public sealed record WinPeExtrasChoice(
+    bool FfuBackup,
+    bool AnswerFile,
+    bool Oem,
+    bool Drivers,
+    WinPePostInstallAction FinalAction);
+
+/// <summary>Extras disponíveis. Um item sem suporte na mídia não deve ser mostrado.</summary>
+/// <param name="Current">Valores iniciais, ou a escolha anterior ao voltar.</param>
+/// <param name="HasFfuBackup">A mídia foi preparada com backup FFU.</param>
+/// <param name="AnswerFileName">Arquivo de resposta carregado; <see langword="null"/> quando não há.</param>
+/// <param name="HasOem">A mídia tem a pasta <c>$OEM$</c>.</param>
+/// <param name="HasDrivers">A mídia tem a pasta de drivers para o Windows instalado.</param>
+public sealed record WinPeExtrasQuestion(
+    WinPeExtrasChoice Current,
+    bool HasFfuBackup,
+    string? AnswerFileName,
+    bool HasOem,
+    bool HasDrivers);
+
+/// <summary>Resposta da tela de extras; com <paramref name="Back"/>, volta ao disco.</summary>
+public sealed record WinPeExtrasAnswer(WinPeExtrasChoice Choice, bool Back = false);
+
 /// <summary>Resposta da revisão final.</summary>
 public enum WinPeConfirmChoice
 {
     Erase,
-    /// <summary>Voltar à escolha do disco sem alterar nada.</summary>
+    /// <summary>Voltar aos extras sem alterar nada.</summary>
     Back,
 }
 
@@ -70,6 +94,8 @@ public interface IWinPeInteractiveSession
     Task<OperationResult<WinPeSystemChoice>> AskSystemAsync(WinPeSystemQuestion question, CancellationToken cancellationToken = default);
 
     Task<OperationResult<WinPeDiskAnswer>> AskDiskAsync(WinPeDiskQuestion question, CancellationToken cancellationToken = default);
+
+    Task<OperationResult<WinPeExtrasAnswer>> AskExtrasAsync(WinPeExtrasQuestion question, CancellationToken cancellationToken = default);
 
     /// <summary>Última barreira antes de apagar: só devolve <see cref="WinPeConfirmChoice.Erase"/> com confirmação digitada.</summary>
     Task<OperationResult<WinPeConfirmChoice>> ConfirmEraseAsync(WinPePartitionPlan plan, CancellationToken cancellationToken = default);

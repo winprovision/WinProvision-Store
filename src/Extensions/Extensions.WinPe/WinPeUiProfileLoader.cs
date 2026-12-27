@@ -51,7 +51,7 @@ public static class WinPeUiProfileLoader
             return Invalid("pe-ui-profile.json precisa de ao menos uma edição, todas com 'id' e 'label'.");
 
         if (profile.Steps is not { } steps
-            || new[] { steps.System, steps.Disk, steps.Review, steps.Install }.Any(string.IsNullOrWhiteSpace))
+            || new[] { steps.System, steps.Disk, steps.Extras, steps.Review, steps.Install }.Any(string.IsNullOrWhiteSpace))
             return Invalid("pe-ui-profile.json tem um nome de etapa vazio.");
 
         var review = (profile.ReviewLeft ?? []).Concat(profile.ReviewRight ?? []).ToList();

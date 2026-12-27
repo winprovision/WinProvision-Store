@@ -72,6 +72,7 @@ public sealed class WinPeUiStepTitles
 {
     public string System { get; set; } = "Sistema";
     public string Disk { get; set; } = "Disco";
+    public string Extras { get; set; } = "Extras";
     public string Review { get; set; } = "Revisão";
     public string Install { get; set; } = "Instalação";
 }

@@ -272,6 +272,9 @@ public sealed class WinPeAgentOrchestratorTests
         var session = new FakeInteractiveSession();
         session.DiskAnswers.Enqueue(new WinPeDiskAnswer(0, WinPeWipeScope.OsDiskOnly, WinPeDiskAction.Refresh));
         session.ConfirmChoices.Enqueue(WinPeConfirmChoice.Back);
+        // Revisão volta aos extras, e os extras voltam ao disco.
+        session.ExtrasAnswers.Enqueue(choice => new WinPeExtrasAnswer(choice));
+        session.ExtrasAnswers.Enqueue(choice => new WinPeExtrasAnswer(choice, Back: true));
         var harness = new TestHarness(MakeValidConfig(ffuEnabled: true) with { Mode = WinPeExecutionMode.Interactive }, isWinPe: true, session);
 
         var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
@@ -279,6 +282,7 @@ public sealed class WinPeAgentOrchestratorTests
         Assert.True(result.Succeeded, result.Message);
         Assert.Equal(3, session.DiskQuestions);
         Assert.Equal(2, session.Confirmations);
+        Assert.Equal(3, session.ExtrasQuestions.Count);
         Assert.Single(harness.ExecutedStages, s => s == "identify-image");
         Assert.Single(harness.ExecutedStages, s => s == "ffu-backup");
     }
@@ -358,6 +362,22 @@ public sealed class WinPeAgentOrchestratorTests
     }
 
     [Fact]
+    public async Task InteractiveModeRunsOnlyTheExtrasLeftSelected()
+    {
+        var session = new FakeInteractiveSession();
+        session.ExtrasAnswers.Enqueue(choice => new WinPeExtrasAnswer(
+            choice with { FfuBackup = false, FinalAction = WinPePostInstallAction.Shutdown }));
+        var harness = new TestHarness(MakeValidConfig(ffuEnabled: true) with { Mode = WinPeExecutionMode.Interactive }, isWinPe: true, session);
+
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.True(Assert.Single(session.ExtrasQuestions).HasFfuBackup);
+        Assert.False(harness.FfuCalled);
+        Assert.Equal(WinPePostInstallAction.Shutdown, result.ExecutedPowerAction);
+    }
+
+    [Fact]
     public async Task RetrySkipsTheFfuBackupThatWasAlreadyCaptured()
     {
         var harness = new TestHarness(MakeValidConfig(ffuEnabled: true), isWinPe: true);
@@ -396,6 +416,16 @@ public sealed class WinPeAgentOrchestratorTests
             OnDiskQuestion?.Invoke(question);
             return Task.FromResult(OperationResults.Ok(
                 DiskAnswers.TryDequeue(out var scripted) ? scripted : new WinPeDiskAnswer(0, WinPeWipeScope.OsDiskOnly)));
+        }
+
+        public Queue<Func<WinPeExtrasChoice, WinPeExtrasAnswer>> ExtrasAnswers { get; } = new();
+        public List<WinPeExtrasQuestion> ExtrasQuestions { get; } = [];
+
+        public Task<OperationResult<WinPeExtrasAnswer>> AskExtrasAsync(WinPeExtrasQuestion question, CancellationToken cancellationToken = default)
+        {
+            ExtrasQuestions.Add(question);
+            return Task.FromResult(OperationResults.Ok(
+                ExtrasAnswers.TryDequeue(out var scripted) ? scripted(question.Current) : new WinPeExtrasAnswer(question.Current)));
         }
 
         public Task<OperationResult<WinPeConfirmChoice>> ConfirmEraseAsync(WinPePartitionPlan plan, CancellationToken cancellationToken = default)

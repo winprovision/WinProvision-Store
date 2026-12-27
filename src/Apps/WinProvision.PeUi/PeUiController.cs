@@ -198,8 +198,17 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
         }
 
         var titles = _profile.Steps;
-        foreach (var (number, title) in new[] { (1, titles.System), (2, titles.Disk), (3, titles.Review), (4, titles.Install) })
+        foreach (var (number, title) in new[]
+        {
+            (1, titles.System),
+            (2, titles.Disk),
+            (3, titles.Extras),
+            (4, titles.Review),
+            (5, titles.Install),
+        })
+        {
             Shell.Steps.Add(new WizardStep { Number = number, Title = title });
+        }
         Shell.ShowSidebar = true;
         SetStep(1);
     }
@@ -222,14 +231,22 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             _ => "Reiniciar",
         };
 
-        if (!plan.Config.Ffu.Enabled)
-            Set(_stages[WinPeUiStage.Backup], StageState.Skipped);
-        if (plan.Config.Image.Source != WinPeImageSource.DownloadEsd)
-            Set(_stages[WinPeUiStage.Download], StageState.Skipped);
+        var backup = _stages[WinPeUiStage.Backup];
+        if (backup.State is StageState.Pending or StageState.Skipped)
+            Set(backup, plan.Config.Ffu.Enabled && !_skipFfu ? StageState.Pending : StageState.Skipped);
+
+        var download = _stages[WinPeUiStage.Download];
+        if (download.State is StageState.Pending or StageState.Skipped)
+            Set(download, plan.Config.Image.Source == WinPeImageSource.DownloadEsd ? StageState.Pending : StageState.Skipped);
+
         // A consulta do catálogo pode ter testado a rede antes de a origem virar imagem local.
-        var usesNetwork = plan.Config.Image.Source == WinPeImageSource.DownloadEsd;
-        if (_stages[WinPeUiStage.Network].State == StageState.Pending || !usesNetwork)
-            Set(_stages[WinPeUiStage.Network], StageState.Skipped);
+        var usesNetwork = plan.Config.Image.Source == WinPeImageSource.DownloadEsd
+            || (plan.Config.Ffu.Enabled && !_skipFfu && plan.Config.Ffu.Destination.Mode == WinPeFfuDestinationMode.NetworkShare);
+        var network = _stages[WinPeUiStage.Network];
+        if (!usesNetwork)
+            Set(network, StageState.Skipped);
+        else if (network.State == StageState.Skipped)
+            Set(network, StageState.Pending);
     }
 
     private void Enter(WinPeUiStage? stage, string agentStage)
@@ -902,10 +919,68 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                 Back(() => Leave(WinPeDiskAction.Back, "Voltando..."));
         });
 
+    public Task<OperationResult<WinPeExtrasAnswer>> AskExtrasAsync(WinPeExtrasQuestion question, CancellationToken cancellationToken = default) =>
+        AskAsync<WinPeExtrasAnswer>(cancellationToken, answer =>
+        {
+            SetStep(3);
+            var hasAnswerFile = question.AnswerFileName is not null;
+            var page = new ExtrasPageViewModel
+            {
+                ShowFfuBackup = question.HasFfuBackup,
+                IsFfuBackupEnabled = !_skipFfu,
+                IsFfuBackupAlreadyDone = _skipFfu,
+                FfuBackup = !_skipFfu && question.Current.FfuBackup,
+                ShowAnswerFile = hasAnswerFile,
+                AnswerFileLabel = hasAnswerFile ? $"Usar o arquivo de resposta ({question.AnswerFileName})" : string.Empty,
+                AnswerFile = question.Current.AnswerFile,
+                ShowOem = question.HasOem,
+                Oem = question.Current.Oem,
+                ShowDrivers = question.HasDrivers,
+                Drivers = question.Current.Drivers,
+            };
+
+            foreach (var (action, label) in new[]
+            {
+                (WinPePostInstallAction.Reboot, "Reiniciar"),
+                (WinPePostInstallAction.Shutdown, "Desligar"),
+                (WinPePostInstallAction.StayInWinPe, "Ficar no WinPE"),
+            })
+            {
+                page.FinalActions.Add(Option(page.FinalActions, label, action.ToString()));
+            }
+
+            var selectedAction = page.FinalActions.FirstOrDefault(o => o.Value == question.Current.FinalAction.ToString())
+                ?? page.FinalActions[0];
+            selectedAction.IsSelected = true;
+
+            WinPeExtrasChoice BuildChoice() => new(
+                FfuBackup: question.HasFfuBackup ? (!_skipFfu && page.FfuBackup) : question.Current.FfuBackup,
+                AnswerFile: hasAnswerFile ? page.AnswerFile : question.Current.AnswerFile,
+                Oem: question.HasOem ? page.Oem : question.Current.Oem,
+                Drivers: question.HasDrivers ? page.Drivers : question.Current.Drivers,
+                FinalAction: Enum.Parse<WinPePostInstallAction>(page.FinalActions.First(o => o.IsSelected).Value));
+
+            Shell.Page = page;
+            Buttons(
+                "Avançar",
+                new RelayCommand(() =>
+                {
+                    ShowWait("Preparando o resumo da instalação...");
+                    answer(OperationResults.Ok(new WinPeExtrasAnswer(BuildChoice())));
+                }),
+                "Cancelar",
+                new RelayCommand(() => answer(Cancelled<WinPeExtrasAnswer>())));
+            Back(() =>
+            {
+                ShowWait("Procurando os discos...");
+                answer(OperationResults.Ok(new WinPeExtrasAnswer(BuildChoice(), Back: true)));
+            });
+        });
+
     public Task<OperationResult<WinPeConfirmChoice>> ConfirmEraseAsync(WinPePartitionPlan plan, CancellationToken cancellationToken = default) =>
         AskAsync<WinPeConfirmChoice>(cancellationToken, answer =>
         {
-            SetStep(3);
+            SetStep(4);
             var config = _plan!.Config;
             var wiped = new[] { plan.OsDisk }.Concat(plan.SecondaryDisks).ToList();
             var kept = _plan.DiskPlan.UntouchedDisks.Concat(_plan.DiskPlan.ProtectedDisks.Select(p => p.Disk))
@@ -922,7 +997,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                 WinPeUiReviewField.KeptDisks => new("Discos preservados", kept.Count == 0 ? "Nenhum" : string.Join(", ", kept)),
                 WinPeUiReviewField.AnswerFile => new("Arquivo de resposta", AnswerName(config)),
                 WinPeUiReviewField.Oem => new("Pasta $OEM$", config.Oem.Enabled ? "Habilitada" : "Desativada"),
-                WinPeUiReviewField.Drivers => new("Drivers", config.Drivers.RelativePath ?? "Nenhum"),
+                WinPeUiReviewField.Drivers => new("Drivers", string.IsNullOrEmpty(config.Drivers.RelativePath) ? "Nenhum" : config.Drivers.RelativePath),
                 WinPeUiReviewField.FfuBackup => new("Backup FFU", config.Ffu.Enabled ? "Ativado" : "Desativado"),
                 _ => new("Ação final", FinalAction(config)),
             };
@@ -946,7 +1021,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             var install = new RelayCommand(
                 () =>
                 {
-                    SetStep(4);
+                    SetStep(5);
                     ShowProgress();
                     answer(OperationResults.Ok(WinPeConfirmChoice.Erase));
                 },
@@ -962,7 +1037,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             Shell.PrimaryIsDanger = true;
             Back(() =>
             {
-                ShowWait("Procurando os discos...");
+                ShowWait("Voltando aos extras...");
                 answer(OperationResults.Ok(WinPeConfirmChoice.Back));
             });
         });

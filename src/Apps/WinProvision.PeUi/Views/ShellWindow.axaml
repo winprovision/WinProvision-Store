@@ -244,6 +244,9 @@
                     <DataTemplate DataType="{x:Type local:DiskPageViewModel}">
                         <views:DiskPage />
                     </DataTemplate>
+                    <DataTemplate DataType="{x:Type local:ExtrasPageViewModel}">
+                        <views:ExtrasPage />
+                    </DataTemplate>
                     <DataTemplate DataType="{x:Type local:ReviewPageViewModel}">
                         <views:ReviewPage />
                     </DataTemplate>

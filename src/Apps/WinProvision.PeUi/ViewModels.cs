@@ -152,7 +152,26 @@ public sealed partial class DiskItem : ObservableObject
 
 public sealed record Field(string Label, string Value, bool IsDanger = false);
 
-/// <summary>Etapa 3 "Revisão": duas colunas de campos, aviso e o campo APAGAR.</summary>
+/// <summary>Etapa 3 "Extras": backup FFU, arquivo de resposta, $OEM$, drivers e ação final.</summary>
+public sealed partial class ExtrasPageViewModel : ObservableObject
+{
+    public required bool ShowFfuBackup { get; init; }
+    public required bool IsFfuBackupEnabled { get; init; }
+    public required bool IsFfuBackupAlreadyDone { get; init; }
+    public required bool ShowAnswerFile { get; init; }
+    public string AnswerFileLabel { get; init; } = "";
+    public required bool ShowOem { get; init; }
+    public required bool ShowDrivers { get; init; }
+
+    public ObservableCollection<OptionItem> FinalActions { get; } = [];
+
+    [ObservableProperty] private bool _ffuBackup;
+    [ObservableProperty] private bool _answerFile;
+    [ObservableProperty] private bool _oem;
+    [ObservableProperty] private bool _drivers;
+}
+
+/// <summary>Etapa 4 "Revisão": duas colunas de campos, aviso e o campo APAGAR.</summary>
 public sealed partial class ReviewPageViewModel : ObservableObject
 {
     public required IReadOnlyList<Field> LeftFields { get; init; }
@@ -177,7 +196,7 @@ public sealed partial class StageItem : ObservableObject
     [ObservableProperty] private string? _detailRight;  // "Tempo restante: 00:43"
 }
 
-/// <summary>Andamento (autônomo e etapa 4 do interativo): etapas, cartão lateral e registro recolhível.</summary>
+/// <summary>Andamento (autônomo e etapa 5 do interativo): etapas, cartão lateral e registro recolhível.</summary>
 public sealed partial class ProgressPageViewModel : ObservableObject
 {
     public ObservableCollection<StageItem> Stages { get; } = [];
