@@ -460,12 +460,26 @@ public sealed class WinPeBootImageBuilder : IWinPeBootImageBuilder
                 foreach (var driverDir in driverDirs)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    if (!_fileSystem.EnumerateFiles(driverDir, recursive: true)
+                            .Any(f => f.EndsWith(".inf", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        warnings.Add("A pasta de drivers não tem nenhum arquivo .inf; nenhum driver foi incluído no boot.wim.");
+                        continue;
+                    }
+
                     var drvResult = await RunDismAsync(
                         dism,
                         ["/English", $"/Image:{mountDir}", "/Add-Driver", $"/Driver:{driverDir}", "/Recurse"])
                         .ConfigureAwait(false);
-                    if (!drvResult.IsSuccess)
+                    if (drvResult.IsSuccess)
+                        continue;
+
+                    // Só a recusa do DISM é tolerada: no tempo esgotado ele foi interrompido no meio e a imagem não é confiável.
+                    if (drvResult.ErrorCode != OperationErrorCode.ProcessNonZeroExit)
                         return Fail<WinPeBootImageBuildResult>(drvResult.ErrorCode, drvResult.Message!, drvResult.NativeExitCode);
+
+                    AppLog.Warn($"Falha ao incluir drivers no boot.wim: {drvResult.Message}");
+                    warnings.Add($"Um ou mais drivers não foram incluídos no boot.wim. {SummarizeDriverFailure(drvResult.Message!, driverDir)}");
                 }
             }
 
@@ -900,6 +914,16 @@ public sealed class WinPeBootImageBuilder : IWinPeBootImageBuilder
             $"v2|{adkVersion}|wim={baseWinPeWimSha256.ToLowerInvariant()}|{string.Join(',', orderedOcs.Select(o => o.Id))}|ptbr={installPortugueseLangPack}|lang={locale.Language}|kb={locale.Keyboard}|tz={locale.TimeZone}|scratch={scratchSpaceMb}");
         var hash = SHA256.HashData(Utf8NoBom.GetBytes(payload));
         return Convert.ToHexString(hash.AsSpan(0, 16)).ToLowerInvariant();
+    }
+
+    /// <summary>Tira da saída do DISM os drivers instalados com sucesso e o caminho da pasta temporária.</summary>
+    private static string SummarizeDriverFailure(string message, string driverDir)
+    {
+        var lines = message
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line => !line.Contains("successfully", StringComparison.OrdinalIgnoreCase));
+        return string.Join(' ', lines)
+            .Replace(driverDir + Path.DirectorySeparatorChar, string.Empty, StringComparison.OrdinalIgnoreCase);
     }
 
     private async Task<OperationResult> RunDismAsync(string dismPath, IReadOnlyList<string> arguments)

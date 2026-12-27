@@ -56,6 +56,8 @@ O `boot.wim` já com componentes, idioma e fuso fica em cache quando não há dr
 
 `/Set-AllIntl` só é usado com `en-US` ou com `pt-BR` instalado na imagem; para outros idiomas mudam apenas os formatos regionais e o teclado. Uma montagem deixada por uma geração interrompida é descartada e, se estiver inacessível, remontada antes de nova tentativa.
 
+Um driver recusado pelo DISM, ou uma pasta de drivers sem `.inf`, vira aviso no resultado e a mídia é gerada assim mesmo. Se o DISM esgotar o tempo nessa etapa, a geração falha, porque a imagem pode ter ficado pela metade.
+
 A imagem local vai para `sources` com o nome de `image.local.fileName` ou, sem ele, como `install` mais a extensão da origem. As partes de um `.swm` são renomeadas em sequência (`install.swm`, `install2.swm`...). São recusados, antes de construir o `boot.wim`, o nome `boot.wim`, uma extensão diferente da origem e `expectedSha256` com `.swm`. O `expectedSha256` de `.wim` e `.esd` é conferido antes da cópia.
 
 Só uma geração roda por vez: a pasta protegida `%ProgramData%\WinProvision-WinPeWork` fica reservada por um arquivo aberto, que o Windows solta mesmo se o processo cair. Sem isso, a limpeza de sobras apagaria a pasta de outra geração. Se a mídia ficou pronta e só a limpeza falhou, o resultado é sucesso com aviso.

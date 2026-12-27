@@ -150,7 +150,6 @@ public sealed class WinPeBootImageBuilderTests
     [InlineData("/Mount-Image")]
     [InlineData("/Add-Package")]
     [InlineData("/Set-ScratchSpace:512")]
-    [InlineData("/Add-Driver")]
     [InlineData("/Commit")]
     public async Task BuildAsync_WhenAnyDismStepFails_AlwaysRunsDiscard(string failingToken)
     {
@@ -183,6 +182,80 @@ public sealed class WinPeBootImageBuilderTests
         Assert.Equal(OperationErrorCode.ProcessNonZeroExit, result.ErrorCode);
         Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Unmount-Image") && i.Arguments.Contains("/Discard"));
         Assert.False(fs.FileExists(OutputBootWim));
+    }
+
+    [Fact]
+    public async Task BuildAsync_WhenDriverFails_CommitsImageWithWarning()
+    {
+        var (fs, aria2Hash) = CreateDefaultFileSystem();
+        fs.AddFile(@"C:\Drivers\bom.inf", "inf"u8.ToArray());
+        fs.AddFile(@"C:\Drivers\ruim.inf", "inf"u8.ToArray());
+        var output = "Installing 1 of 2 - C:\\Drivers\\bom.inf: The driver package was successfully installed.\r\n"
+            + "Installing 2 of 2 - C:\\Drivers\\ruim.inf: Error - An error occurred.\r\n";
+
+        var (result, runner) = await BuildWithDriversAsync(fs, aria2Hash, new ProcessRunResult(2, output, string.Empty, false));
+
+        Assert.True(result.IsSuccess, result.Message);
+        var warning = Assert.Single(result.Value!.Warnings);
+        Assert.Contains("- ruim.inf: Error", warning);
+        Assert.DoesNotContain("bom.inf", warning);
+        Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Commit"));
+        Assert.True(fs.FileExists(OutputBootWim));
+    }
+
+    [Fact]
+    public async Task BuildAsync_WhenDriverStepTimesOut_FailsAndDiscards()
+    {
+        var (fs, aria2Hash) = CreateDefaultFileSystem();
+        fs.AddFile(@"C:\Drivers\net.inf", "inf"u8.ToArray());
+
+        var (result, runner) = await BuildWithDriversAsync(fs, aria2Hash, new ProcessRunResult(-1, string.Empty, string.Empty, true));
+
+        Assert.Equal(OperationErrorCode.Timeout, result.ErrorCode);
+        Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Discard"));
+        Assert.False(fs.FileExists(OutputBootWim));
+    }
+
+    [Fact]
+    public async Task BuildAsync_WhenDriverFolderHasNoInf_SkipsDismWithWarning()
+    {
+        var (fs, aria2Hash) = CreateDefaultFileSystem();
+        fs.AddFile(@"C:\Drivers\leia-me.txt", "x"u8.ToArray());
+
+        var (result, runner) = await BuildWithDriversAsync(fs, aria2Hash, driverResult: null);
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Contains(".inf", Assert.Single(result.Value!.Warnings));
+        Assert.DoesNotContain(runner.Invocations, i => i.Arguments.Contains("/Add-Driver"));
+    }
+
+    private static async Task<(OperationResult<WinPeBootImageBuildResult> Result, FakeProcessRunner Runner)> BuildWithDriversAsync(
+        FakeBuildFileSystem fs,
+        string aria2Hash,
+        ProcessRunResult? driverResult)
+    {
+        var runner = new FakeProcessRunner(fs)
+        {
+            CustomHandler = options => options.Arguments.Contains("/Add-Driver") ? driverResult : null,
+        };
+        var builder = new WinPeBootImageBuilder(
+            runner,
+            new FakeExecutionEnvironment(PrivilegeLevel.Administrator),
+            new FakeToolLocator(Aria2ExePath, aria2Hash),
+            fs,
+            expectedAria2Sha256: aria2Hash);
+        var config = new WinPeAutonomousConfig
+        {
+            WinPe = new WinPeImageBuildConfig
+            {
+                OptionalComponents = [WinPeOptionalComponentIds.Wmi],
+                IncludePortugueseLangPack = false,
+                ExportCompactBootWim = false,
+                InjectDriversIntoBootWim = true,
+            },
+        };
+
+        return (await builder.BuildAsync(CreateRequest(config, driverDirs: [@"C:\Drivers"])), runner);
     }
 
     [Fact]
