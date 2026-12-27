@@ -190,6 +190,23 @@ public sealed class ConsoleWinPeInteractiveSessionTests
     }
 
     [Fact]
+    public async Task DiskAndReviewAcceptBackAndRefresh()
+    {
+        var osDisk = MakeDisk(0);
+        var question = new WinPeDiskQuestion(
+            [new WinPeDiskOption(osDisk, Selectable: true)], WinPeWipeScope.OsDiskOnly, CanGoBack: true);
+        var console = new FakeWinPeConsole();
+        console.EnqueueLine("a");
+        console.EnqueueLine("v");
+        console.EnqueueLine("V");
+        var session = new ConsoleWinPeInteractiveSession(console);
+
+        Assert.Equal(WinPeDiskAction.Refresh, (await session.AskDiskAsync(question)).Value!.Action);
+        Assert.Equal(WinPeDiskAction.Back, (await session.AskDiskAsync(question)).Value!.Action);
+        Assert.Equal(WinPeConfirmChoice.Back, (await session.ConfirmEraseAsync(MakePlan(osDisk))).Value);
+    }
+
+    [Fact]
     public async Task EscapeCancelsAllInteractivePrompts()
     {
         var osDisk = MakeDisk(0);

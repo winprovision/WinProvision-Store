@@ -35,11 +35,17 @@
             <!-- Cartão Disco do Windows -->
             <Border Classes="pe-card" Padding="18,14">
                 <StackPanel Spacing="10">
-                    <TextBlock Text="Disco do Windows"
-                               FontSize="15.5"
-                               FontWeight="SemiBold"
-                               Foreground="{StaticResource PeTextPrimary}"
-                               Margin="0,0,0,2" />
+                    <Grid ColumnDefinitions="*, Auto" Margin="0,0,0,2">
+                        <TextBlock Text="Disco do Windows"
+                                   FontSize="15.5"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center"
+                                   Foreground="{StaticResource PeTextPrimary}" />
+                        <Button Grid.Column="1"
+                                Classes="pe-btn-secondary"
+                                Content="Atualizar discos"
+                                Command="{Binding RefreshCommand}" />
+                    </Grid>
 
                     <ItemsControl ItemsSource="{Binding Disks}">
                         <ItemsControl.ItemTemplate>

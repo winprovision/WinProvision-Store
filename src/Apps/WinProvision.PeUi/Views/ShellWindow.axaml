@@ -291,6 +291,12 @@
                 <!-- Botões à direita -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                     <Button Classes="pe-btn-secondary"
+                            Content="{Binding BackText}"
+                            Command="{Binding BackCommand}"
+                            IsVisible="{Binding BackText, Converter={x:Static local:PeUiConverters.HasText}}"
+                            MinWidth="82" />
+
+                    <Button Classes="pe-btn-secondary"
                             Content="{Binding SecondaryText}"
                             Command="{Binding SecondaryCommand}"
                             IsVisible="{Binding SecondaryText, Converter={x:Static local:PeUiConverters.HasText}}"

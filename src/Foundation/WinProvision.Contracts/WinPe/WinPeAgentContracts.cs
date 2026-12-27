@@ -9,7 +9,9 @@ public sealed record WinPeAgentOptions(
     string? ExplicitConfigPath = null,
     string? LogDirectory = null,
     string? SystemDirectory = null,
-    string? ToolsDirectory = null);
+    string? ToolsDirectory = null,
+    // Em nova tentativa, o disco já pode estar alterado: capturar de novo não serviria como backup.
+    bool SkipFfuBackup = false);
 
 /// <summary>Configuração carregada e validada a partir de uma mídia WinPE.</summary>
 public sealed record WinPeLoadedMediaConfig(

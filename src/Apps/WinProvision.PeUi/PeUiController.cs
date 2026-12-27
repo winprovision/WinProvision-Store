@@ -18,7 +18,7 @@ namespace WinProvision.PeUi;
 internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdownGuard, IWinPeConsole
 {
     private readonly WinPeAgentOptions _options;
-    private readonly CancellationTokenSource _cts = new();
+    private CancellationTokenSource _cts = new();
     private readonly ProgressPageViewModel _progress = new();
     private readonly Dictionary<WinPeUiStage, StageItem> _stages = [];
     private readonly SemaphoreSlim _rebootKey = new(0);
@@ -27,6 +27,9 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
     private long _speedBytes;
     private WinPeAutonomousConfig? _config;
     private WinPeReadyPlan? _plan;
+    private WinPeDiskAnswer? _lastDisk;
+    private string? _lastEdition;
+    private bool _skipFfu;
     private IReadOnlyList<WinPeDiskOption> _diskOptions = [];
     private volatile bool _cancelReboot;
     private volatile bool _rebooting;
@@ -88,8 +91,9 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             if (!_options.DryRun)
                 File.WriteAllText(Program.StartedMarker, DateTime.Now.ToString("O", CultureInfo.InvariantCulture));
 
+            var options = _options with { SkipFfuBackup = _skipFfu };
             using var host = WinPeAgentHost.Create(
-                _options,
+                options,
                 this,
                 this,
                 this,
@@ -104,7 +108,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                     Progress: p => Post(() => OnProgress(p))),
                 cancellationToken: _cts.Token);
 
-            result = await host.Orchestrator.RunAsync(_options, _cts.Token).ConfigureAwait(false);
+            result = await host.Orchestrator.RunAsync(options, _cts.Token).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -134,7 +138,39 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             Message = result.Message,
             LogPath = result.LogFilePath,
         };
-        Buttons("Fechar", new RelayCommand(() => CloseRequested?.Invoke()));
+        _skipFfu |= result.FfuResult?.Outcome == WinPeFfuBackupOutcome.Captured;
+        var close = new RelayCommand(() => CloseRequested?.Invoke());
+        // Código 2: fora do WinPE, repetir não muda nada.
+        if (result.Succeeded || result.ExitCode == 2)
+            Buttons("Fechar", close);
+        else
+            Buttons("Tentar de novo", new RelayCommand(Retry), "Fechar", close);
+    }
+
+    /// <summary>Roda o agente de novo: ele sonda os discos outra vez e retoma a WP_STAGE, se houver.</summary>
+    private void Retry()
+    {
+        if (IsBusy)
+            return;
+
+        _cts.Dispose();
+        _cts = new CancellationTokenSource();
+        _cancelReboot = false;
+        _rebooting = false;
+        _config = null;
+        _plan = null;
+        _speedClock.Reset();
+        _warnings.Clear();
+        foreach (var item in _stages.Values)
+        {
+            Set(item, StageState.Pending);
+            item.Percent = 0;
+            item.DetailLeft = item.DetailCenter = item.DetailRight = null;
+        }
+
+        Shell.Steps.Clear();
+        ShowWait("Lendo a configuração...");
+        Start();
     }
 
     // ---- Andamento ----
@@ -314,6 +350,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
         Shell.SecondaryCommand = cancel;
         Shell.PrimaryText = null;
         Shell.PrimaryCommand = null;
+        Shell.BackText = null;
     }
 
     // ---- Modo interativo ----
@@ -339,16 +376,18 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                 page.Editions.Add(Option(page.Editions, label, id));
             }
 
-            var selected = page.Editions.FirstOrDefault(e => e.Value.Equals(defaultEditionId, StringComparison.OrdinalIgnoreCase));
+            var preferred = _lastEdition ?? defaultEditionId;
+            var selected = page.Editions.FirstOrDefault(e => e.Value.Equals(preferred, StringComparison.OrdinalIgnoreCase));
             if (selected is null)
-                page.Editions.Add(selected = Option(page.Editions, defaultEditionId, defaultEditionId));
+                page.Editions.Add(selected = Option(page.Editions, preferred, preferred));
             selected.IsSelected = true;
 
             Shell.Page = page;
             Buttons("Avançar", new RelayCommand(() =>
             {
                 ShowWait("Consultando o catálogo do Windows...");
-                answer(OperationResults.Ok(page.Editions.First(e => e.IsSelected).Value));
+                _lastEdition = page.Editions.First(e => e.IsSelected).Value;
+                answer(OperationResults.Ok(_lastEdition));
             }), "Cancelar", new RelayCommand(() => answer(Cancelled<string>())));
         });
 
@@ -357,12 +396,18 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
         {
             SetStep(2);
             _diskOptions = question.Disks;
+            void Leave(WinPeDiskAction action, string waiting)
+            {
+                ShowWait(waiting);
+                answer(OperationResults.Ok(new WinPeDiskAnswer(0, question.DefaultWipeScope, action)));
+            }
+
             var page = new DiskPageViewModel
             {
                 Chips = [ReleaseName(_config), $"Idioma: {Language(_config)}"],
-                Error = _warnings.LastOrDefault(w => w.Contains("disco", StringComparison.OrdinalIgnoreCase)),
+                Error = question.Error,
+                RefreshCommand = new RelayCommand(() => Leave(WinPeDiskAction.Refresh, "Procurando os discos...")),
             };
-            _warnings.Clear();
 
             var next = new RelayCommand(
                 () =>
@@ -370,7 +415,8 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                     var number = page.Disks.First(d => d.IsSelected).Number;
                     var scope = Enum.Parse<WinPeWipeScope>(page.WipeOptions.First(o => o.IsSelected).Value);
                     ShowWait("Lendo as partições do disco...");
-                    answer(OperationResults.Ok(new WinPeDiskAnswer(number, scope)));
+                    _lastDisk = new WinPeDiskAnswer(number, scope);
+                    answer(OperationResults.Ok(_lastDisk));
                 },
                 () => page.Disks.Any(d => d.IsSelected));
 
@@ -412,15 +458,19 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                 page.WipeOptions.Add(Option(page.WipeOptions, label, scope.ToString()));
             }
 
-            page.WipeOptions.First(o => o.Value == question.DefaultWipeScope.ToString()).IsSelected = true;
+            var scopeDefault = _lastDisk?.WipeScope ?? question.DefaultWipeScope;
+            page.WipeOptions.First(o => o.Value == scopeDefault.ToString()).IsSelected = true;
+            if (page.Disks.FirstOrDefault(d => d.Number == _lastDisk?.OsDiskNumber && !d.IsBlocked) is { } previous)
+                previous.IsSelected = true;
 
             Shell.Page = page;
             Buttons("Avançar", next, "Cancelar", new RelayCommand(() => answer(Cancelled<WinPeDiskAnswer>())));
+            if (question.CanGoBack)
+                Back(() => Leave(WinPeDiskAction.Back, "Voltando..."));
         });
 
-    public async Task<OperationResult> ConfirmEraseAsync(WinPePartitionPlan plan, CancellationToken cancellationToken = default)
-    {
-        var result = await AskAsync<bool>(cancellationToken, answer =>
+    public Task<OperationResult<WinPeConfirmChoice>> ConfirmEraseAsync(WinPePartitionPlan plan, CancellationToken cancellationToken = default) =>
+        AskAsync<WinPeConfirmChoice>(cancellationToken, answer =>
         {
             SetStep(3);
             var config = _plan!.Config;
@@ -458,7 +508,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                 {
                     SetStep(4);
                     ShowProgress();
-                    answer(OperationResults.Ok(true));
+                    answer(OperationResults.Ok(WinPeConfirmChoice.Erase));
                 },
                 () => page.ConfirmText == "APAGAR");
             page.PropertyChanged += (_, e) =>
@@ -468,14 +518,14 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             };
 
             Shell.Page = page;
-            Buttons("Instalar", install, "Cancelar", new RelayCommand(() => answer(Cancelled<bool>())));
+            Buttons("Instalar", install, "Cancelar", new RelayCommand(() => answer(Cancelled<WinPeConfirmChoice>())));
             Shell.PrimaryIsDanger = true;
-        }).ConfigureAwait(false);
-
-        return result.IsSuccess
-            ? OperationResult.Ok()
-            : OperationResult.CancelledResult(result.Message ?? "Instalação cancelada pelo usuário.");
-    }
+            Back(() =>
+            {
+                ShowWait("Procurando os discos...");
+                answer(OperationResults.Ok(WinPeConfirmChoice.Back));
+            });
+        });
 
     // ---- Contagem regressiva ----
 
@@ -599,6 +649,13 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
         Shell.PrimaryCommand = primaryCommand;
         Shell.SecondaryText = secondary;
         Shell.SecondaryCommand = secondaryCommand;
+        Shell.BackText = null;
+    }
+
+    private void Back(Action action)
+    {
+        Shell.BackText = "Voltar";
+        Shell.BackCommand = new RelayCommand(action);
     }
 
     private void ShowWait(string message)
@@ -606,6 +663,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
         Shell.Page = new WaitPageViewModel { Message = message };
         Shell.PrimaryText = null;
         Shell.SecondaryText = null;
+        Shell.BackText = null;
     }
 
     /// <summary>Troca o texto só se a tela de espera ainda estiver aberta; nunca substitui uma pergunta.</summary>

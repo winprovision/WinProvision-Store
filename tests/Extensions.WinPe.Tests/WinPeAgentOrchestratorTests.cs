@@ -266,11 +266,62 @@ public sealed class WinPeAgentOrchestratorTests
         Assert.True(session.Confirmed);
     }
 
+    [Fact]
+    public async Task InteractiveModeCanGoBackFromReviewAndRefreshDisksBeforeErasing()
+    {
+        var session = new FakeInteractiveSession();
+        session.DiskAnswers.Enqueue(new WinPeDiskAnswer(0, WinPeWipeScope.OsDiskOnly, WinPeDiskAction.Refresh));
+        session.ConfirmChoices.Enqueue(WinPeConfirmChoice.Back);
+        var harness = new TestHarness(MakeValidConfig(ffuEnabled: true) with { Mode = WinPeExecutionMode.Interactive }, isWinPe: true, session);
+
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.Equal(3, session.DiskQuestions);
+        Assert.Equal(2, session.Confirmations);
+        Assert.Single(harness.ExecutedStages, s => s == "identify-image");
+        Assert.Single(harness.ExecutedStages, s => s == "ffu-backup");
+    }
+
+    [Fact]
+    public async Task InteractiveModeAsksAgainWithTheReasonWhenTheChosenDiskIsRefused()
+    {
+        var session = new FakeInteractiveSession();
+        session.DiskAnswers.Enqueue(new WinPeDiskAnswer(1, WinPeWipeScope.OsDiskOnly));
+        session.Confirm = false;
+        var harness = new TestHarness(MakeValidConfig(ffuEnabled: true) with { Mode = WinPeExecutionMode.Interactive }, isWinPe: true, session);
+        string? error = null;
+        session.OnDiskQuestion = q => error ??= q.Error;
+
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs"));
+
+        Assert.Equal(130, result.ExitCode);
+        Assert.Equal(2, session.DiskQuestions);
+        Assert.False(string.IsNullOrWhiteSpace(error));
+        Assert.False(harness.FfuCalled);
+    }
+
+    [Fact]
+    public async Task RetrySkipsTheFfuBackupThatWasAlreadyCaptured()
+    {
+        var harness = new TestHarness(MakeValidConfig(ffuEnabled: true), isWinPe: true);
+
+        var result = await harness.Orchestrator.RunAsync(new WinPeAgentOptions(DryRun: false, LogDirectory: @"X:\Logs", SkipFfuBackup: true));
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.False(harness.FfuCalled);
+    }
+
     private sealed class FakeInteractiveSession : IWinPeInteractiveSession
     {
-        public bool Confirm { get; init; } = true;
+        public bool Confirm { get; set; } = true;
+        public Action<WinPeDiskQuestion>? OnDiskQuestion { get; set; }
         public bool Confirmed { get; private set; }
         public WinPeDiskQuestion? Question { get; private set; }
+        public int DiskQuestions { get; private set; }
+        public int Confirmations { get; private set; }
+        public Queue<WinPeDiskAnswer> DiskAnswers { get; } = new();
+        public Queue<WinPeConfirmChoice> ConfirmChoices { get; } = new();
 
         public Task<OperationResult<string>> AskEditionAsync(string defaultEditionId, CancellationToken cancellationToken = default) =>
             Task.FromResult(OperationResults.Ok(defaultEditionId));
@@ -278,13 +329,22 @@ public sealed class WinPeAgentOrchestratorTests
         public Task<OperationResult<WinPeDiskAnswer>> AskDiskAsync(WinPeDiskQuestion question, CancellationToken cancellationToken = default)
         {
             Question = question;
-            return Task.FromResult(OperationResults.Ok(new WinPeDiskAnswer(0, WinPeWipeScope.OsDiskOnly)));
+            DiskQuestions++;
+            OnDiskQuestion?.Invoke(question);
+            return Task.FromResult(OperationResults.Ok(
+                DiskAnswers.TryDequeue(out var scripted) ? scripted : new WinPeDiskAnswer(0, WinPeWipeScope.OsDiskOnly)));
         }
 
-        public Task<OperationResult> ConfirmEraseAsync(WinPePartitionPlan plan, CancellationToken cancellationToken = default)
+        public Task<OperationResult<WinPeConfirmChoice>> ConfirmEraseAsync(WinPePartitionPlan plan, CancellationToken cancellationToken = default)
         {
+            Confirmations++;
+            if (ConfirmChoices.TryDequeue(out var choice))
+                return Task.FromResult(OperationResults.Ok(choice));
+
             Confirmed = Confirm;
-            return Task.FromResult(Confirm ? OperationResult.Ok() : OperationResult.CancelledResult("Sem confirmação."));
+            return Task.FromResult(Confirm
+                ? OperationResults.Ok(WinPeConfirmChoice.Erase)
+                : OperationResults.Cancelled<WinPeConfirmChoice>("Sem confirmação."));
         }
     }
 

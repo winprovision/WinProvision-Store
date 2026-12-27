@@ -123,12 +123,16 @@ public sealed class ConsoleWinPeInteractiveSession(IWinPeConsole console) : IWin
         }
 
         _console.WriteLine("========================================================================");
+        if (!string.IsNullOrWhiteSpace(question.Error))
+            _console.WriteLine($" {question.Error}");
+
+        var back = question.CanGoBack ? ", V = voltar" : string.Empty;
 
         WinPeDiskOption? selectedOption = null;
         while (selectedOption is null)
         {
             var read = await ReadLineAsync(
-                "Digite o número do disco do Windows (obrigatório, Esc = cancelar): ",
+                $"Digite o número do disco do Windows (A = atualizar{back}, Esc = cancelar): ",
                 cancellationToken).ConfigureAwait(false);
 
             if (!read.IsSuccess)
@@ -140,6 +144,12 @@ public sealed class ConsoleWinPeInteractiveSession(IWinPeConsole console) : IWin
                 _console.WriteLine("Não há disco padrão. Digite o número de um disco selecionável.");
                 continue;
             }
+
+            if (input.Equals("A", StringComparison.OrdinalIgnoreCase))
+                return OperationResults.Ok(new WinPeDiskAnswer(0, question.DefaultWipeScope, WinPeDiskAction.Refresh));
+
+            if (question.CanGoBack && input.Equals("V", StringComparison.OrdinalIgnoreCase))
+                return OperationResults.Ok(new WinPeDiskAnswer(0, question.DefaultWipeScope, WinPeDiskAction.Back));
 
             if (!int.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out var diskNumber))
             {
@@ -202,7 +212,7 @@ public sealed class ConsoleWinPeInteractiveSession(IWinPeConsole console) : IWin
         }
     }
 
-    public async Task<OperationResult> ConfirmEraseAsync(
+    public async Task<OperationResult<WinPeConfirmChoice>> ConfirmEraseAsync(
         WinPePartitionPlan plan,
         CancellationToken cancellationToken = default)
     {
@@ -210,9 +220,7 @@ public sealed class ConsoleWinPeInteractiveSession(IWinPeConsole console) : IWin
 
         if (_console.IsInputRedirected)
         {
-            return OperationResult.Fail(
-                OperationErrorCode.SessionNotInteractive,
-                "A entrada do console está redirecionada. O modo interativo exige um terminal real.");
+            return RedirectedError<WinPeConfirmChoice>();
         }
 
         _console.WriteLine("========================================================================");
@@ -233,17 +241,20 @@ public sealed class ConsoleWinPeInteractiveSession(IWinPeConsole console) : IWin
         _console.WriteLine("========================================================================");
 
         var read = await ReadLineAsync(
-            "Digite exatamente APAGAR (maiúsculas) para confirmar ou Esc para cancelar: ",
+            "Digite exatamente APAGAR (maiúsculas) para confirmar, V para voltar ou Esc para cancelar: ",
             cancellationToken).ConfigureAwait(false);
 
         if (!read.IsSuccess)
-            return new OperationResult(read.Status, read.ErrorCode, read.Message, read.NativeExitCode);
+            return new OperationResult<WinPeConfirmChoice>(read.Status, default, read.ErrorCode, read.Message, read.NativeExitCode);
 
         if (string.Equals(read.Value, "APAGAR", StringComparison.Ordinal))
-            return OperationResult.Ok();
+            return OperationResults.Ok(WinPeConfirmChoice.Erase);
+
+        if (string.Equals(read.Value, "V", StringComparison.OrdinalIgnoreCase))
+            return OperationResults.Ok(WinPeConfirmChoice.Back);
 
         _console.WriteLine("Confirmação não corresponde a APAGAR. Operação cancelada sem alterar nenhum disco.");
-        return OperationResult.CancelledResult("Apagamento cancelado: confirmação APAGAR não foi digitada exatamente.");
+        return OperationResults.Cancelled<WinPeConfirmChoice>("Apagamento cancelado: confirmação APAGAR não foi digitada exatamente.");
     }
 
     private async Task<OperationResult<string>> ReadLineAsync(

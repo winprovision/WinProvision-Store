@@ -28,6 +28,9 @@ public sealed partial class ShellViewModel : ObservableObject
     [ObservableProperty] private string? _primaryText;
     [ObservableProperty] private ICommand? _primaryCommand;
     [ObservableProperty] private bool _primaryIsDanger;
+    /// <summary>"Voltar", quando há uma pergunta anterior.</summary>
+    [ObservableProperty] private string? _backText;
+    [ObservableProperty] private ICommand? _backCommand;
     /// <summary>A contagem regressiva esconde o rodapé inteiro.</summary>
     [ObservableProperty] private bool _showFooter = true;
 }
@@ -68,6 +71,7 @@ public sealed partial class DiskPageViewModel : ObservableObject
     public required IReadOnlyList<string> Chips { get; init; }
     public ObservableCollection<DiskItem> Disks { get; } = [];
     public ObservableCollection<OptionItem> WipeOptions { get; } = [];
+    public required ICommand RefreshCommand { get; init; }
     /// <summary>Motivo de uma escolha recusada; vazio quando não há.</summary>
     [ObservableProperty] private string? _error;
 }

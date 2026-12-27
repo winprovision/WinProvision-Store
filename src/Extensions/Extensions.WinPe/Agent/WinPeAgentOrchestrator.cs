@@ -273,277 +273,331 @@ public sealed class WinPeAgentOrchestrator
                 }
             }
 
-            // 3. Identificar / localizar imagem.
-            MarkStage("identify-image");
+            // 3 a 8. Imagem, disco e plano. No interativo dá para voltar e atualizar os discos até a confirmação.
             WindowsImage? downloadImage = null;
             WinPeLocalImageMatch? localImage = null;
+            WinPeDiskProbeSnapshot snapshot;
+            string? ffuDestRoot;
+            var askSystem = true;
+            string? diskError = null;
 
-            if (config.Image.Source == WinPeImageSource.DownloadEsd)
+            // Devolve um resultado apenas quando o backup falha.
+            async Task<WinPeAgentRunResult?> BackupAsync(WinPeDiskProbeSnapshot current, string? externalRoot)
             {
-                while (true)
-                {
-                    if (interactive)
-                    {
-                        var edition = await _interactive!.AskEditionAsync(config.Image.Download.EditionId, cancellationToken).ConfigureAwait(false);
-                        if (!edition.IsSuccess || edition.Value is null)
-                            return await FailAsync("interactive.edition", edition.Message ?? "Instalação cancelada pelo usuário.", exitCode: 130).ConfigureAwait(false);
+                if (!config.Ffu.Enabled)
+                    return null;
 
-                        config = config with { Image = config.Image with { Download = config.Image.Download with { EditionId = edition.Value } } };
-                    }
-
-                    logger.Info("image.catalog", $"Consultando catálogo oficial para {config.Image.Download.Release} ({config.Image.Download.LanguageCode}/{config.Image.Download.EditionId})...");
-                    var imgResult = await _downloadImageIdentifier(config, cancellationToken).ConfigureAwait(false);
-                    if (!imgResult.IsSuccess || imgResult.Value is null)
-                    {
-                        if (interactive)
-                        {
-                            logger.Warn("image.catalog", imgResult.Message ?? "Edição não encontrada no catálogo. Escolha outra.");
-                            continue;
-                        }
-
-                        return await FailAsync(
-                            "image.catalog",
-                            imgResult.Message ?? "Não foi possível identificar a imagem do Windows no catálogo.",
-                            exitCode: 6).ConfigureAwait(false);
-                    }
-
-                    downloadImage = imgResult.Value;
-                    logger.Info("image.catalog", $"Imagem identificada: {downloadImage.FileName} ({FormatGiB(downloadImage.SizeBytes)}).");
-                    break;
-                }
-            }
-            else
-            {
-                logger.Info("image.local", "Localizando imagem local (.wim/.esd/.swm)...");
-                var candidateRoots = mountedRoots
-                    .Where(r => !string.Equals(WinPeDiskSelector.NormalizeVolumeRoot(r), "X:\\", StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-
-                var localResult = await _localImageLocator.LocateAsync(candidateRoots, config.Image.Local, cancellationToken).ConfigureAwait(false);
-                if (!localResult.IsSuccess || localResult.Value is null)
-                {
-                    return await FailAsync(
-                        "image.local",
-                        localResult.Message ?? "Nenhuma imagem local compatível foi encontrada.",
-                        exitCode: 6).ConfigureAwait(false);
-                }
-
-                localImage = localResult.Value;
-                logger.Info("image.local", $"Imagem local localizada: '{localImage.ImagePath}' ({FormatGiB(localImage.SizeBytes)}).");
-            }
-
-            // 4. Sondar e selecionar discos.
-            MarkStage("probe-and-select-disks");
-            logger.Info("disk.probe", "Sondando discos físicos e volumes...");
-            var probeResult = await _diskProbe.ProbeAsync(cancellationToken).ConfigureAwait(false);
-            if (!probeResult.IsSuccess || probeResult.Value is null)
-            {
-                return await FailAsync(
-                    "disk.probe",
-                    probeResult.Message ?? "Falha ao sondar os discos do computador.",
-                    exitCode: 7).ConfigureAwait(false);
-            }
-
-            var snapshot = probeResult.Value;
-            var localImageRoot = localImage is not null ? WinPeDiskSelector.NormalizeVolumeRoot(localImage.ImagePath) : null;
-            var ffuDestRoot = ResolveExternalFfuRoot(config, loadedConfig.MediaRoot, snapshot);
-
-            var selectionContext = new WinPeDiskSelectionContext(
-                ConfigMediaRoot: loadedConfig.MediaRoot,
-                LocalImageSourceRoot: localImageRoot,
-                FfuDestinationRoot: ffuDestRoot);
-
-            var selectResult = WinPeDiskSelector.Select(snapshot, config.Disk, selectionContext);
-            if (interactive)
-            {
-                var diskOptions = DescribeDisks(snapshot, config, selectionContext);
-                if (!diskOptions.Any(o => o.Selectable))
-                    return await FailAsync("disk.select", "Nenhum disco pode receber o Windows neste computador.", exitCode: 8).ConfigureAwait(false);
-
-                while (true)
-                {
-                    var answer = await _interactive!.AskDiskAsync(new WinPeDiskQuestion(diskOptions, config.Disk.WipeScope), cancellationToken).ConfigureAwait(false);
-                    if (!answer.IsSuccess || answer.Value is null)
-                        return await FailAsync("interactive.disk", answer.Message ?? "Instalação cancelada pelo usuário.", exitCode: 130).ConfigureAwait(false);
-
-                    var chosenDisk = config.Disk with { WipeScope = answer.Value.WipeScope };
-                    var chosenContext = selectionContext with { ChosenOsDiskNumber = answer.Value.OsDiskNumber };
-                    selectResult = WinPeDiskSelector.Select(snapshot, chosenDisk, chosenContext);
-                    if (selectResult.IsSuccess)
-                    {
-                        config = config with { Disk = chosenDisk };
-                        selectionContext = chosenContext;
-                        break;
-                    }
-
-                    logger.Warn("disk.select", selectResult.Message ?? "Escolha recusada.");
-                }
-            }
-
-            if (!selectResult.IsSuccess || selectResult.Value is null)
-            {
-                return await FailAsync(
-                    "disk.select",
-                    selectResult.Message ?? "Não foi possível selecionar o disco alvo com segurança.",
-                    exitCode: 8).ConfigureAwait(false);
-            }
-
-            diskPlan = selectResult.Value;
-            logger.Info("disk.select", $"Disco do Windows selecionado: Disco {diskPlan.OsDisk.DiskNumber} ({diskPlan.OsDisk.Model}, {FormatGiB(diskPlan.OsDisk.SizeBytes)}).");
-
-            // Reconfirma trava de reinstalação repetida especificamente no disco do SO selecionado.
-            var osRepeat = WinPeRepeatInstallGuard.CheckDisk(
-                diskPlan.OsDisk,
-                config.MediaId,
-                config.Safety.BlockRepeatInstall,
-                path => _partitionFileSystem.ReadAllText(path));
-            if (!osRepeat.IsSuccess)
-                return await FailAsync("guard.repeat", osRepeat.Message!, exitCode: 4).ConfigureAwait(false);
-            if (osRepeat.Value is { IsBlocked: true } && !interactive)
-                return await FailAsync("guard.repeat", osRepeat.Value.Reason ?? "Reinstalação repetida bloqueada.", exitCode: 4).ConfigureAwait(false);
-
-            // 5. Coletar partições reais do disco do SO.
-            MarkStage("collect-os-partitions");
-            logger.Info("disk.partitions", $"Coletando partições reais do Disco {diskPlan.OsDisk.DiskNumber}...");
-            var collectResult = await _partitionCollector.CollectAsync(diskPlan.OsDisk, cancellationToken).ConfigureAwait(false);
-            if (!collectResult.IsSuccess || collectResult.Value is null)
-            {
-                return await FailAsync(
-                    "disk.partitions",
-                    collectResult.Message ?? "Falha ao coletar metadados das partições do disco do SO.",
-                    exitCode: 9).ConfigureAwait(false);
-            }
-
-            var osPartitions = collectResult.Value;
-            foreach (var w in osPartitions.Warnings)
-            {
-                warnings.Add(w);
-                logger.Warn("disk.partitions", w);
-            }
-
-            // 6. Detectar retomada de WP_STAGE.
-            MarkStage("detect-stage-recovery");
-            WinPeStageRecoveryInfo? stageRecovery = null;
-            if (config.Image.Source == WinPeImageSource.DownloadEsd
-                && config.Image.Download.Strategy == WinPeDownloadStrategy.StageOnTargetDisk)
-            {
-                var recoveryResult = await _stageRecoveryDetector.DetectAsync(
-                    diskPlan.OsDisk,
-                    osPartitions.Partitions,
-                    config.MediaId,
-                    downloadImage,
-                    cancellationToken).ConfigureAwait(false);
-
-                if (recoveryResult.IsSuccess && recoveryResult.Value is not null)
-                {
-                    stageRecovery = recoveryResult.Value;
-                    logger.Info("stage.recovery", $"Retomada detectada em WP_STAGE ({stageRecovery.ImageFilePath}).");
-                }
-            }
-
-            // 7. Backup FFU (se ligado).
-            if (config.Ffu.Enabled)
-            {
                 MarkStage("ffu-backup");
                 if (options.DryRun)
                 {
                     logger.Info("ffu.dryrun", $"[DRY-RUN] Backup FFU habilitado (destino={config.Ffu.Destination.Mode}, compressão={config.Ffu.Compress}); não executado em modo somente leitura.");
+                    return null;
+                }
+
+                if (options.SkipFfuBackup)
+                {
+                    logger.Info("ffu", "Backup FFU já feito na tentativa anterior; não será repetido.");
+                    return null;
+                }
+
+                logger.Info("ffu", $"Iniciando backup FFU do Disco {diskPlan!.OsDisk.DiskNumber} antes de alterar partições...");
+                var ffuReq = new WinPeFfuBackupRequest(
+                    Config: config,
+                    Snapshot: current,
+                    DiskPlan: diskPlan,
+                    ExternalDestinationRoot: config.Ffu.Destination.Mode == WinPeFfuDestinationMode.ExternalDrive ? externalRoot : null);
+
+                var ffuProgress = new Progress<OperationProgress>(p =>
+                {
+                    _observer?.Progress?.Invoke(p);
+                    if (!string.IsNullOrWhiteSpace(p.Message))
+                        logger.Info(p.Stage, p.Message);
+                });
+
+                var ffuCall = await _ffuBackupService.CaptureAsync(ffuReq, ffuProgress, cancellationToken).ConfigureAwait(false);
+                ffuResult = ffuCall.Value;
+                if (ffuResult?.Warnings is not null)
+                {
+                    foreach (var w in ffuResult.Warnings)
+                    {
+                        warnings.Add(w);
+                        logger.Warn("ffu", w);
+                    }
+                }
+
+                return ffuCall.IsSuccess
+                    ? null
+                    : await FailAsync(
+                        "ffu",
+                        ffuCall.Message ?? "Backup FFU falhou e abortou a instalação antes de alterar discos.",
+                        exitCode: 10).ConfigureAwait(false);
+            }
+
+            while (true)
+            {
+                if (askSystem)
+                {
+                MarkStage("identify-image");
+                if (config.Image.Source == WinPeImageSource.DownloadEsd)
+                {
+                    while (true)
+                    {
+                        if (interactive)
+                        {
+                            var edition = await _interactive!.AskEditionAsync(config.Image.Download.EditionId, cancellationToken).ConfigureAwait(false);
+                            if (!edition.IsSuccess || edition.Value is null)
+                                return await FailAsync("interactive.edition", edition.Message ?? "Instalação cancelada pelo usuário.", exitCode: 130).ConfigureAwait(false);
+
+                            config = config with { Image = config.Image with { Download = config.Image.Download with { EditionId = edition.Value } } };
+                        }
+
+                        logger.Info("image.catalog", $"Consultando catálogo oficial para {config.Image.Download.Release} ({config.Image.Download.LanguageCode}/{config.Image.Download.EditionId})...");
+                        var imgResult = await _downloadImageIdentifier(config, cancellationToken).ConfigureAwait(false);
+                        if (!imgResult.IsSuccess || imgResult.Value is null)
+                        {
+                            if (interactive)
+                            {
+                                logger.Warn("image.catalog", imgResult.Message ?? "Edição não encontrada no catálogo. Escolha outra.");
+                                continue;
+                            }
+
+                            return await FailAsync(
+                                "image.catalog",
+                                imgResult.Message ?? "Não foi possível identificar a imagem do Windows no catálogo.",
+                                exitCode: 6).ConfigureAwait(false);
+                        }
+
+                        downloadImage = imgResult.Value;
+                        logger.Info("image.catalog", $"Imagem identificada: {downloadImage.FileName} ({FormatGiB(downloadImage.SizeBytes)}).");
+                        break;
+                    }
                 }
                 else
                 {
-                    logger.Info("ffu", $"Iniciando backup FFU do Disco {diskPlan.OsDisk.DiskNumber} antes de alterar partições...");
-                    var ffuReq = new WinPeFfuBackupRequest(
-                        Config: config,
-                        Snapshot: snapshot,
-                        DiskPlan: diskPlan,
-                        ExternalDestinationRoot: config.Ffu.Destination.Mode == WinPeFfuDestinationMode.ExternalDrive ? ffuDestRoot : null);
+                    logger.Info("image.local", "Localizando imagem local (.wim/.esd/.swm)...");
+                    var candidateRoots = mountedRoots
+                        .Where(r => !string.Equals(WinPeDiskSelector.NormalizeVolumeRoot(r), "X:\\", StringComparison.OrdinalIgnoreCase))
+                        .ToList();
 
-                    var ffuProgress = new Progress<OperationProgress>(p =>
-                    {
-                        _observer?.Progress?.Invoke(p);
-                        if (!string.IsNullOrWhiteSpace(p.Message))
-                            logger.Info(p.Stage, p.Message);
-                    });
-
-                    var ffuCall = await _ffuBackupService.CaptureAsync(ffuReq, ffuProgress, cancellationToken).ConfigureAwait(false);
-                    ffuResult = ffuCall.Value;
-                    if (ffuResult?.Warnings is not null)
-                    {
-                        foreach (var w in ffuResult.Warnings)
-                        {
-                            warnings.Add(w);
-                            logger.Warn("ffu", w);
-                        }
-                    }
-
-                    if (!ffuCall.IsSuccess)
+                    var localResult = await _localImageLocator.LocateAsync(candidateRoots, config.Image.Local, cancellationToken).ConfigureAwait(false);
+                    if (!localResult.IsSuccess || localResult.Value is null)
                     {
                         return await FailAsync(
-                            "ffu",
-                            ffuCall.Message ?? "Backup FFU falhou e abortou a instalação antes de alterar discos.",
-                            exitCode: 10).ConfigureAwait(false);
+                            "image.local",
+                            localResult.Message ?? "Nenhuma imagem local compatível foi encontrada.",
+                            exitCode: 6).ConfigureAwait(false);
+                    }
+
+                    localImage = localResult.Value;
+                    logger.Info("image.local", $"Imagem local localizada: '{localImage.ImagePath}' ({FormatGiB(localImage.SizeBytes)}).");
+                }
+                }
+
+                askSystem = false;
+
+                // 4. Sondar e selecionar discos.
+                MarkStage("probe-and-select-disks");
+                logger.Info("disk.probe", "Sondando discos físicos e volumes...");
+                var probeResult = await _diskProbe.ProbeAsync(cancellationToken).ConfigureAwait(false);
+                if (!probeResult.IsSuccess || probeResult.Value is null)
+                {
+                    return await FailAsync(
+                        "disk.probe",
+                        probeResult.Message ?? "Falha ao sondar os discos do computador.",
+                        exitCode: 7).ConfigureAwait(false);
+                }
+
+                snapshot = probeResult.Value;
+                var localImageRoot = localImage is not null ? WinPeDiskSelector.NormalizeVolumeRoot(localImage.ImagePath) : null;
+                ffuDestRoot = ResolveExternalFfuRoot(config, loadedConfig.MediaRoot, snapshot);
+
+                var selectionContext = new WinPeDiskSelectionContext(
+                    ConfigMediaRoot: loadedConfig.MediaRoot,
+                    LocalImageSourceRoot: localImageRoot,
+                    FfuDestinationRoot: ffuDestRoot);
+
+                var selectResult = WinPeDiskSelector.Select(snapshot, config.Disk, selectionContext);
+                if (interactive)
+                {
+                    var diskOptions = DescribeDisks(snapshot, config, selectionContext);
+                    if (diskError is null && !diskOptions.Any(o => o.Selectable))
+                        diskError = "Nenhum disco pode receber o Windows neste computador.";
+
+                    var answer = await _interactive!.AskDiskAsync(
+                        new WinPeDiskQuestion(
+                            diskOptions,
+                            config.Disk.WipeScope,
+                            diskError,
+                            CanGoBack: config.Image.Source == WinPeImageSource.DownloadEsd),
+                        cancellationToken).ConfigureAwait(false);
+                    if (!answer.IsSuccess || answer.Value is null)
+                        return await FailAsync("interactive.disk", answer.Message ?? "Instalação cancelada pelo usuário.", exitCode: 130).ConfigureAwait(false);
+
+                    diskError = null;
+                    if (answer.Value.Action != WinPeDiskAction.Choose)
+                    {
+                        askSystem = answer.Value.Action == WinPeDiskAction.Back;
+                        continue;
+                    }
+
+                    var chosenDisk = config.Disk with { WipeScope = answer.Value.WipeScope };
+                    var chosenContext = selectionContext with { ChosenOsDiskNumber = answer.Value.OsDiskNumber };
+                    selectResult = WinPeDiskSelector.Select(snapshot, chosenDisk, chosenContext);
+                    if (!selectResult.IsSuccess)
+                    {
+                        diskError = selectResult.Message ?? "Escolha recusada.";
+                        logger.Warn("disk.select", diskError);
+                        continue;
+                    }
+
+                    config = config with { Disk = chosenDisk };
+                    selectionContext = chosenContext;
+                }
+
+                if (!selectResult.IsSuccess || selectResult.Value is null)
+                {
+                    return await FailAsync(
+                        "disk.select",
+                        selectResult.Message ?? "Não foi possível selecionar o disco alvo com segurança.",
+                        exitCode: 8).ConfigureAwait(false);
+                }
+
+                diskPlan = selectResult.Value;
+                logger.Info("disk.select", $"Disco do Windows selecionado: Disco {diskPlan.OsDisk.DiskNumber} ({diskPlan.OsDisk.Model}, {FormatGiB(diskPlan.OsDisk.SizeBytes)}).");
+
+                // Reconfirma trava de reinstalação repetida especificamente no disco do SO selecionado.
+                var osRepeat = WinPeRepeatInstallGuard.CheckDisk(
+                    diskPlan.OsDisk,
+                    config.MediaId,
+                    config.Safety.BlockRepeatInstall,
+                    path => _partitionFileSystem.ReadAllText(path));
+                if (!osRepeat.IsSuccess)
+                    return await FailAsync("guard.repeat", osRepeat.Message!, exitCode: 4).ConfigureAwait(false);
+                if (osRepeat.Value is { IsBlocked: true } && !interactive)
+                    return await FailAsync("guard.repeat", osRepeat.Value.Reason ?? "Reinstalação repetida bloqueada.", exitCode: 4).ConfigureAwait(false);
+
+                // 5. Coletar partições reais do disco do SO.
+                MarkStage("collect-os-partitions");
+                logger.Info("disk.partitions", $"Coletando partições reais do Disco {diskPlan.OsDisk.DiskNumber}...");
+                var collectResult = await _partitionCollector.CollectAsync(diskPlan.OsDisk, cancellationToken).ConfigureAwait(false);
+                if (!collectResult.IsSuccess || collectResult.Value is null)
+                {
+                    if (interactive)
+                    {
+                        diskError = collectResult.Message ?? "Falha ao ler as partições do disco.";
+                        logger.Warn("disk.partitions", diskError);
+                        continue;
+                    }
+
+                    return await FailAsync(
+                        "disk.partitions",
+                        collectResult.Message ?? "Falha ao coletar metadados das partições do disco do SO.",
+                        exitCode: 9).ConfigureAwait(false);
+                }
+
+                var osPartitions = collectResult.Value;
+                foreach (var w in osPartitions.Warnings)
+                {
+                    warnings.Add(w);
+                    logger.Warn("disk.partitions", w);
+                }
+
+                // 6. Detectar retomada de WP_STAGE.
+                MarkStage("detect-stage-recovery");
+                WinPeStageRecoveryInfo? stageRecovery = null;
+                if (config.Image.Source == WinPeImageSource.DownloadEsd
+                    && config.Image.Download.Strategy == WinPeDownloadStrategy.StageOnTargetDisk)
+                {
+                    var recoveryResult = await _stageRecoveryDetector.DetectAsync(
+                        diskPlan.OsDisk,
+                        osPartitions.Partitions,
+                        config.MediaId,
+                        downloadImage,
+                        cancellationToken).ConfigureAwait(false);
+
+                    if (recoveryResult.IsSuccess && recoveryResult.Value is not null)
+                    {
+                        stageRecovery = recoveryResult.Value;
+                        logger.Info("stage.recovery", $"Retomada detectada em WP_STAGE ({stageRecovery.ImageFilePath}).");
                     }
                 }
-            }
 
-            // 8. Planejar particionamento e aplicação.
-            MarkStage("plan");
-            // No modo interativo a confirmação digitada substitui a contagem regressiva.
-            if (interactive)
-                config = config with { Safety = config.Safety with { CountdownSeconds = 0 } };
+                // 7. Backup FFU (no interativo, só depois da confirmação).
+                if (!interactive && await BackupAsync(snapshot, ffuDestRoot).ConfigureAwait(false) is { } backupFailure)
+                    return backupFailure;
 
-            var planningContext = new WinPePartitionPlanningContext(
-                SelectionContext: selectionContext,
-                NetworkVerified: networkVerified,
-                DownloadImage: downloadImage,
-                LocalImage: localImage,
-                OsDiskExistingPartitions: osPartitions.Partitions,
-                StageRecovery: stageRecovery,
-                HasBitLockerOnOsDisk: osPartitions.HasBitLockerOnOsDisk);
+                // 8. Planejar particionamento e aplicação.
+                MarkStage("plan");
+                // No modo interativo a confirmação digitada substitui a contagem regressiva.
+                if (interactive)
+                    config = config with { Safety = config.Safety with { CountdownSeconds = 0 } };
 
-            var planResult = WinPePartitionPlanner.Plan(snapshot, diskPlan, config, planningContext);
-            if (!planResult.IsSuccess || planResult.Value is null)
-            {
-                return await FailAsync(
-                    "plan",
-                    planResult.Message ?? "Não foi possível gerar um plano de particionamento seguro.",
-                    exitCode: 11).ConfigureAwait(false);
-            }
+                var planningContext = new WinPePartitionPlanningContext(
+                    SelectionContext: selectionContext,
+                    NetworkVerified: networkVerified,
+                    DownloadImage: downloadImage,
+                    LocalImage: localImage,
+                    OsDiskExistingPartitions: osPartitions.Partitions,
+                    StageRecovery: stageRecovery,
+                    HasBitLockerOnOsDisk: osPartitions.HasBitLockerOnOsDisk);
 
-            partitionPlan = planResult.Value;
-            foreach (var w in partitionPlan.Warnings)
-            {
-                warnings.Add(w);
-                logger.Warn("plan", w);
-            }
+                var planResult = WinPePartitionPlanner.Plan(snapshot, diskPlan, config, planningContext);
+                if (!planResult.IsSuccess || planResult.Value is null)
+                {
+                    if (interactive)
+                    {
+                        diskError = planResult.Message ?? "Não foi possível gerar um plano seguro para este disco.";
+                        logger.Warn("plan", diskError);
+                        continue;
+                    }
 
-            PrintResolvedPlan(partitionPlan, diskPlan, config, loadedConfig, warnings, logger);
-            _observer?.PlanReady?.Invoke(new WinPeReadyPlan(config, diskPlan, partitionPlan));
+                    return await FailAsync(
+                        "plan",
+                        planResult.Message ?? "Não foi possível gerar um plano de particionamento seguro.",
+                        exitCode: 11).ConfigureAwait(false);
+                }
 
-            // Modo --dry-run encerra aqui sem alterar nenhum disco, registro ou relógio.
-            if (options.DryRun)
-            {
-                logger.Info("dryrun.done", "Validação (--dry-run) concluída com sucesso. Nenhuma alteração foi realizada.");
-                logger.Flush();
-                return new WinPeAgentRunResult(
-                    Succeeded: true,
-                    DryRun: true,
-                    ExitCode: 0,
-                    Message: "Validação (--dry-run) concluída com sucesso.",
-                    LoadedConfig: loadedConfig,
-                    DiskPlan: diskPlan,
-                    PartitionPlan: partitionPlan,
-                    FfuResult: ffuResult,
-                    Warnings: warnings,
-                    LogFilePath: logger.TextLogPath);
-            }
+                partitionPlan = planResult.Value;
+                foreach (var w in partitionPlan.Warnings)
+                {
+                    warnings.Add(w);
+                    logger.Warn("plan", w);
+                }
 
-            if (interactive)
-            {
+                PrintResolvedPlan(partitionPlan, diskPlan, config, loadedConfig, warnings, logger);
+                _observer?.PlanReady?.Invoke(new WinPeReadyPlan(config, diskPlan, partitionPlan));
+
+                // Modo --dry-run encerra aqui sem alterar nenhum disco, registro ou relógio.
+                if (options.DryRun)
+                {
+                    logger.Info("dryrun.done", "Validação (--dry-run) concluída com sucesso. Nenhuma alteração foi realizada.");
+                    logger.Flush();
+                    return new WinPeAgentRunResult(
+                        Succeeded: true,
+                        DryRun: true,
+                        ExitCode: 0,
+                        Message: "Validação (--dry-run) concluída com sucesso.",
+                        LoadedConfig: loadedConfig,
+                        DiskPlan: diskPlan,
+                        PartitionPlan: partitionPlan,
+                        FfuResult: ffuResult,
+                        Warnings: warnings,
+                        LogFilePath: logger.TextLogPath);
+                }
+
+                if (!interactive)
+                    break;
+
                 var confirm = await _interactive!.ConfirmEraseAsync(partitionPlan, cancellationToken).ConfigureAwait(false);
                 if (!confirm.IsSuccess)
                     return await FailAsync("interactive.confirm", confirm.Message ?? "Instalação cancelada pelo usuário.", exitCode: 130).ConfigureAwait(false);
+
+                if (confirm.Value == WinPeConfirmChoice.Erase)
+                    break;
             }
+
+            if (interactive && await BackupAsync(snapshot, ffuDestRoot).ConfigureAwait(false) is { } failure)
+                return failure;
 
             // 9 & 10. Contagem regressiva cancelável + Executar plano (particionamento, download, DISM Apply-Image e finalização).
             MarkStage("execute");
