@@ -1,9 +1,12 @@
 using System.Text;
 using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Updates;
 using WinProvision.Contracts.WinPe;
+using WinProvision.Engine.Base.Bundles;
 using WinProvision.Extensions.WinPe;
 using WinProvision.Gui.Features.WinPe;
 using WinProvision.Platform.Localization;
+using WinProvision.Providers.Provisioning.Profile;
 using Xunit;
 
 namespace WinProvision.Gui.Tests;
@@ -686,13 +689,195 @@ public sealed class WinPeAutonomousViewModelTests
         Assert.True(config.ShowDiskTieBreakerOrSecondaryRow);
     }
 
+    private static async Task<WinPeViewModel> ReadyToGenerateAsync(FakeMediaClient client, string root, FakeInstallerSource source, string? appDirectory = null)
+    {
+        var vm = CreateViewModel(ReadyStatus(), mediaClient: client, tempDir: Path.Combine(root, "tmp"), installerSource: source, appDirectory: appDirectory);
+        await vm.CheckAsync();
+        vm.Config.OutputTarget = vm.Config.OutputTargets.First(c => c.Value == WinPeOutputTarget.Folder);
+        vm.Config.FolderOutputPath = @"C:\Output\WinPE-Folder";
+        return vm;
+    }
+
+    [Fact]
+    public async Task MediaCarriesInstallerProfileOfflinePackageAndFirstRunScripts()
+    {
+        var root = Directory.CreateTempSubdirectory("wp-firstrun-").FullName;
+        try
+        {
+            var profile = Path.Combine(root, "estacao.json");
+            File.WriteAllText(profile, """
+                {"schemaVersion":2,"appearance":{"wallpaper":{"mode":"Single","items":[{"relativePath":"img/fundo.jpg"}]}}}
+                """);
+            Directory.CreateDirectory(Path.Combine(root, "img"));
+            File.WriteAllText(Path.Combine(root, "img", "fundo.jpg"), "imagem");
+            var package = Path.Combine(root, "pacote.zip");
+            using (var zip = System.IO.Compression.ZipFile.Open(package, System.IO.Compression.ZipArchiveMode.Create))
+                zip.CreateEntry("offline.json");
+
+            var firstLogon = "";
+            var client = new FakeMediaClient((request, _, _) =>
+            {
+                firstLogon = File.ReadAllText(request.BootstrapFiles.Single(f => f.RelativePath == @"FirstRun\first-logon.ps1").SourcePath);
+                return Task.FromResult(OperationResults.Ok(new WinPeAutonomousMediaGenerationResult()));
+            });
+            var source = new FakeInstallerSource(OperationResults.Ok(@"C:\Cache\WinProvision.Store-2.0.0-x64.msi"));
+            var vm = await ReadyToGenerateAsync(client, root, source);
+            vm.Config.ProfileSourcePath = profile;
+            vm.Config.OfflinePackageSourcePath = package;
+            vm.Config.OfflineAllowUnsigned = true;
+
+            await vm.GenerateMediaAsync();
+
+            Assert.Equal(string.Empty, vm.ErrorMessage);
+            var files = client.LastRequest!.BootstrapFiles;
+            Assert.Equal(
+                ["winprovision-profile.json", "img/fundo.jpg", "offline.zip", @"FirstRun\setup-complete.ps1", @"FirstRun\first-logon.ps1", "WinProvision.Store-2.0.0-x64.msi"],
+                files.Select(f => f.RelativePath));
+            Assert.Contains("--allow-unsigned", firstLogon, StringComparison.Ordinal);
+            Assert.False(File.Exists(files[3].SourcePath));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExportedPackageCollectionBecomesTheProfileOfTheMedia(bool wingetExport)
+    {
+        var root = Directory.CreateTempSubdirectory("wp-firstrun-").FullName;
+        try
+        {
+            var collection = Path.Combine(root, "colecao.json");
+            WriteCollection(collection, wingetExport ? BundleFormat.Winget : BundleFormat.UniGetUI,
+                new BundleEntry("winget", "7zip.7zip", "7-Zip", "24.09", "winget") { InstallationOptions = """{"InstallationScope":"machine"}""" },
+                new BundleEntry("msstore", "9NKSQGP7F2NH", "WhatsApp"),
+                new BundleEntry("chocolatey", "git", "Git"),
+                new BundleEntry("pwsh", "PSReadLine", "PSReadLine"));
+
+            // O perfil convertido fica na pasta temporária, que some no fim da geração.
+            OperationResult<ProvisioningProfile>? profile = null;
+            var client = new FakeMediaClient((request, _, _) =>
+            {
+                profile = ProvisioningProfileSerializer.Parse(
+                    File.ReadAllText(request.BootstrapFiles.Single(f => f.RelativePath == "winprovision-profile.json").SourcePath));
+                return Task.FromResult(OperationResults.Ok(new WinPeAutonomousMediaGenerationResult()));
+            });
+            var vm = await ReadyToGenerateAsync(client, root, new FakeInstallerSource(OperationResults.Ok(@"C:\Cache\WinProvision.Store-2.0.0-x64.msi")));
+            vm.Config.ProfileSourcePath = collection;
+
+            await vm.GenerateMediaAsync();
+
+            Assert.Equal(string.Empty, vm.ErrorMessage);
+            (string, string, string?)[] expected = wingetExport
+                ? [("store", "9NKSQGP7F2NH", null), ("winget", "7zip.7zip", null)]
+                : [("winget", "7zip.7zip", "machine"), ("store", "9NKSQGP7F2NH", null), ("choco", "git", null)];
+            Assert.Equal(expected, profile!.Value!.Software.Packages.Select(p => (p.Provider, p.Id, p.Scope)));
+            if (wingetExport)
+                Assert.Empty(vm.ResultWarnings);
+            else
+                Assert.Contains("PSReadLine", Assert.Single(vm.ResultWarnings), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task CollectionWithNothingTheFirstLogonInstallsIsRefused()
+    {
+        var root = Directory.CreateTempSubdirectory("wp-firstrun-").FullName;
+        try
+        {
+            var collection = Path.Combine(root, "colecao.ubundle");
+            WriteCollection(collection, BundleFormat.UniGetUI, new BundleEntry("pwsh", "PSReadLine", "PSReadLine"));
+            var client = new FakeMediaClient();
+            var vm = await ReadyToGenerateAsync(client, root, new FakeInstallerSource(OperationResults.Ok(@"C:\Cache\WinProvision.Store-2.0.0-x64.msi")));
+            vm.Config.ProfileSourcePath = collection;
+
+            await vm.GenerateMediaAsync();
+
+            Assert.Equal(0, client.Calls);
+            Assert.Contains(collection, vm.ErrorMessage, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static void WriteCollection(string path, BundleFormat format, params BundleEntry[] entries)
+    {
+        using var stream = File.Create(path);
+        PackageBundleCodec.Write(stream, new PackageBundle(entries), format);
+    }
+
+    [Fact]
+    public async Task InstallerNextToTheAppOrInTheExtraFolderAvoidsTheDownload()
+    {
+        var root = Directory.CreateTempSubdirectory("wp-firstrun-").FullName;
+        try
+        {
+            var msi = Path.Combine(root, "WinProvision.Store-2.1.0-x64.msi");
+            File.WriteAllText(msi, "msi");
+            var source = new FakeInstallerSource(OperationResults.Fail<string>(OperationErrorCode.NetworkUnavailable, "sem rede"));
+            var client = new FakeMediaClient();
+
+            var vm = await ReadyToGenerateAsync(client, root, source, appDirectory: root);
+            await vm.GenerateMediaAsync();
+            Assert.Contains(client.LastRequest!.BootstrapFiles, f => f.SourcePath == msi);
+
+            vm = await ReadyToGenerateAsync(client, root, source);
+            vm.Config.BootstrapSourceDirectory = root;
+            await vm.GenerateMediaAsync();
+            Assert.DoesNotContain(client.LastRequest!.BootstrapFiles, f => f.RelativePath.EndsWith(".msi", StringComparison.Ordinal));
+
+            Assert.Equal(2, client.Calls);
+            Assert.Equal(0, source.Calls);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task MediaIsNotGeneratedWithoutTheInstallerUnlessTheOptionIsCleared()
+    {
+        var root = Directory.CreateTempSubdirectory("wp-firstrun-").FullName;
+        try
+        {
+            var source = new FakeInstallerSource(OperationResults.Fail<string>(OperationErrorCode.NetworkUnavailable, "sem rede"));
+            var client = new FakeMediaClient();
+            var vm = await ReadyToGenerateAsync(client, root, source);
+
+            await vm.GenerateMediaAsync();
+            Assert.Equal(0, client.Calls);
+            Assert.Contains("sem rede", vm.ErrorMessage, StringComparison.Ordinal);
+
+            vm.Config.IncludeWinProvision = false;
+            await vm.GenerateMediaAsync();
+            Assert.Equal(1, client.Calls);
+            Assert.Empty(client.LastRequest!.BootstrapFiles);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static WinPeViewModel CreateViewModel(
         WinPeEnvironmentStatus status,
         FakeMediaClient? mediaClient = null,
         FakeAnswerFileService? answerFileService = null,
         FakeUsbMediaCreator? usbCreator = null,
         IWinPeVolumeInspector? volumeInspector = null,
-        string? tempDir = null)
+        string? tempDir = null,
+        IAppInstallerSource? installerSource = null,
+        string? appDirectory = null)
     {
         return new WinPeViewModel(
             new FakeDetector(status),
@@ -702,7 +887,9 @@ public sealed class WinPeAutonomousViewModelTests
             answerFileService: answerFileService ?? new FakeAnswerFileService(Encoding.UTF8.GetBytes("<unattend />")),
             usbMediaCreator: usbCreator ?? new FakeUsbMediaCreator(),
             volumeInspector: volumeInspector ?? new FakeVolumeInspector(),
-            temporaryDirectory: tempDir);
+            temporaryDirectory: tempDir,
+            installerSource: installerSource ?? new FakeInstallerSource(OperationResults.Ok(@"C:\Cache\WinProvision.Store-2.0.0-x64.msi")),
+            appDirectory: appDirectory ?? string.Empty);
     }
 
     private static WinPeEnvironmentStatus ReadyStatus() =>
@@ -756,6 +943,17 @@ public sealed class WinPeAutonomousViewModelTests
             Calls++;
             LastRequest = request;
             return _handler(request, progress, cancellationToken);
+        }
+    }
+
+    private sealed class FakeInstallerSource(OperationResult<string> result) : IAppInstallerSource
+    {
+        public int Calls { get; private set; }
+
+        public Task<OperationResult<string>> GetAsync(IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return Task.FromResult(result);
         }
     }
 

@@ -24,6 +24,36 @@ public sealed class WinPeAutonomousMediaStagerTests
         """;
 
     [Fact]
+    public async Task BootstrapFilesOverrideTheExtraFolderAndUnsafeDestinationsAreRefused()
+    {
+        var fs = CreateBaseFileSystem();
+        fs.AddTextFile(@"C:\SrcBootstrap\winprovision-profile.json", "antigo");
+        fs.AddTextFile(@"C:\Src\perfil.json", "novo");
+        fs.AddTextFile(@"C:\Src\first-logon.ps1", "script");
+        WinPeAutonomousMediaStageRequest Request(params WinPeBootstrapFile[] files) => new(
+            Environment: CreateReadyEnvironment(),
+            Config: new WinPeAutonomousConfig { MediaId = Guid.NewGuid(), Image = new WinPeImageConfig { Source = WinPeImageSource.DownloadEsd } },
+            BootWimPath: BuiltBootWim,
+            OutputDirectory: OutputDir,
+            AnswerFileContent: System.Text.Encoding.UTF8.GetBytes(ValidAnswerXml),
+            BootstrapSourceDirectory: @"C:\SrcBootstrap",
+            BootstrapFiles: files);
+        var stager = new WinPeAutonomousMediaStager(fs);
+
+        foreach (var unsafePath in new[] { @"..\fora.txt", @"C:\fora.txt", "", "winpe-config.json" })
+            Assert.False((await stager.StageAsync(Request(new WinPeBootstrapFile(@"C:\Src\perfil.json", unsafePath)))).IsSuccess, unsafePath);
+        Assert.False((await stager.StageAsync(Request(new WinPeBootstrapFile(@"C:\Src\falta.msi", "a.msi")))).IsSuccess);
+
+        var result = await stager.StageAsync(Request(
+            new WinPeBootstrapFile(@"C:\Src\perfil.json", "winprovision-profile.json"),
+            new WinPeBootstrapFile(@"C:\Src\first-logon.ps1", @"FirstRun\first-logon.ps1")));
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Equal("novo", System.Text.Encoding.UTF8.GetString(await fs.ReadAllBytesAsync($@"{OutputDir}\WinProvision\winprovision-profile.json")));
+        Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\FirstRun\first-logon.ps1"));
+    }
+
+    [Fact]
     public async Task StageAsync_DownloadEsdMode_StagesUefiBiosBootWimConfigManifestUnattendOemDriversAndLoadsInConfigLoader()
     {
         var fs = CreateBaseFileSystem();

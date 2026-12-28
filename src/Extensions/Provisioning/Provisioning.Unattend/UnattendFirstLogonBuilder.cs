@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using WinProvision.Contracts.WinPe;
 
 namespace WinProvision.Providers.Provisioning.Unattend;
 
@@ -8,7 +9,7 @@ public sealed record UnattendEmbeddedFile(string RelativePath, byte[] Content);
 /// <summary>Trecho de FirstLogon que entrega a máquina recém-instalada ao WinProvision (zero-touch).</summary>
 public static class UnattendFirstLogonBuilder
 {
-    public const string Marker = "# WinProvision zero-touch";
+    public const string Marker = WinPeFirstRun.AnswerFileMarker;
 
     public const string LogPath = @"C:\ProgramData\WinProvision\Logs\unattend-first-logon.log";
 

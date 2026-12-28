@@ -4,6 +4,7 @@ using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Updates;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Extensions.WinPe;
 using WinProvision.Gui.Shared.Controls;
@@ -66,6 +67,8 @@ public sealed partial class WinPeViewModel : ObservableObject
     private readonly IWinPePrerequisiteInstaller _installer;
     private readonly IWinPeAutonomousMediaClient? _mediaClient;
     private readonly IWinPeProvisioningAnswerFileService? _answerFileService;
+    private readonly IAppInstallerSource? _installerSource;
+    private readonly string _appDirectory;
     private readonly Action<Action> _dispatch;
     private readonly string _temporaryDirectory;
     private CancellationTokenSource? _operationCts;
@@ -79,13 +82,17 @@ public sealed partial class WinPeViewModel : ObservableObject
         IWinPeProvisioningAnswerFileService? answerFileService = null,
         IWinPeUsbMediaCreator? usbMediaCreator = null,
         IWinPeVolumeInspector? volumeInspector = null,
-        string? temporaryDirectory = null)
+        string? temporaryDirectory = null,
+        IAppInstallerSource? installerSource = null,
+        string? appDirectory = null)
     {
         _detector = detector ?? throw new ArgumentNullException(nameof(detector));
         _installer = installer ?? throw new ArgumentNullException(nameof(installer));
         _dispatch = dispatch ?? (action => action());
         _mediaClient = mediaClient;
         _answerFileService = answerFileService;
+        _installerSource = installerSource;
+        _appDirectory = appDirectory ?? AppContext.BaseDirectory;
         _temporaryDirectory = string.IsNullOrWhiteSpace(temporaryDirectory)
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "winpe-ipc")
             : temporaryDirectory;
@@ -111,6 +118,9 @@ public sealed partial class WinPeViewModel : ObservableObject
         BrowseDriversFolderCommand = new AsyncRelayCommand(() => PickFolderIntoAsync(path => Config.DriversSourceDirectory = path), () => !IsBusy);
         BrowsePackagesFolderCommand = new AsyncRelayCommand(() => PickFolderIntoAsync(path => Config.PackagesSourceDirectory = path), () => !IsBusy);
         BrowseBootstrapFolderCommand = new AsyncRelayCommand(() => PickFolderIntoAsync(path => Config.BootstrapSourceDirectory = path), () => !IsBusy);
+        BrowseInstallerCommand = new AsyncRelayCommand(() => PickOpenIntoAsync(["*.msi"], path => Config.InstallerSourcePath = path), () => !IsBusy);
+        BrowseProfileCommand = new AsyncRelayCommand(() => PickOpenIntoAsync(["*.json", "*.ubundle"], path => Config.ProfileSourcePath = path), () => !IsBusy);
+        BrowseOfflinePackageCommand = new AsyncRelayCommand(() => PickOpenIntoAsync(["*.zip"], path => Config.OfflinePackageSourcePath = path), () => !IsBusy);
         BrowseIsoOutputCommand = new AsyncRelayCommand(() => PickSaveIntoAsync("WinProvision-WinPE.iso", path => Config.IsoOutputPath = path), () => !IsBusy);
         BrowseFolderOutputCommand = new AsyncRelayCommand(() => PickFolderIntoAsync(path => Config.FolderOutputPath = path), () => !IsBusy);
 
@@ -144,6 +154,9 @@ public sealed partial class WinPeViewModel : ObservableObject
     public IAsyncRelayCommand BrowseDriversFolderCommand { get; }
     public IAsyncRelayCommand BrowsePackagesFolderCommand { get; }
     public IAsyncRelayCommand BrowseBootstrapFolderCommand { get; }
+    public IAsyncRelayCommand BrowseInstallerCommand { get; }
+    public IAsyncRelayCommand BrowseProfileCommand { get; }
+    public IAsyncRelayCommand BrowseOfflinePackageCommand { get; }
     public IAsyncRelayCommand BrowseIsoOutputCommand { get; }
     public IAsyncRelayCommand BrowseFolderOutputCommand { get; }
 
@@ -239,6 +252,9 @@ public sealed partial class WinPeViewModel : ObservableObject
         BrowseDriversFolderCommand.NotifyCanExecuteChanged();
         BrowsePackagesFolderCommand.NotifyCanExecuteChanged();
         BrowseBootstrapFolderCommand.NotifyCanExecuteChanged();
+        BrowseInstallerCommand.NotifyCanExecuteChanged();
+        BrowseProfileCommand.NotifyCanExecuteChanged();
+        BrowseOfflinePackageCommand.NotifyCanExecuteChanged();
         BrowseIsoOutputCommand.NotifyCanExecuteChanged();
         BrowseFolderOutputCommand.NotifyCanExecuteChanged();
     }
@@ -514,6 +530,7 @@ public sealed partial class WinPeViewModel : ObservableObject
         ProgressMessage = Localizer.T("Preparing WinPE media generation...");
 
         string? temporaryAnswerFilePath = null;
+        var firstRunDirectory = Path.Combine(_temporaryDirectory, $"first-run-{Guid.NewGuid():N}");
 
         try
         {
@@ -588,7 +605,32 @@ public sealed partial class WinPeViewModel : ObservableObject
                 answerFileSourcePath = NullIfWhiteSpace(Config.AnswerFileSourcePath);
             }
 
-            // 3. Montar o pedido completo para o destino escolhido (ISO, USB ou Pasta).
+            // 3. Instalador, perfil, pacote offline e scripts que instalam o WinProvision no Windows novo.
+            IReadOnlyList<WinPeBootstrapFile> bootstrapFiles = [];
+            IReadOnlyList<string> bootstrapWarnings = [];
+            if (config.Bootstrap.IncludeWinProvision)
+            {
+                ProgressMessage = Localizer.T("Preparing the WinProvision installer for the media...");
+                var options = new WinPeFirstRunOptions(
+                    NullIfWhiteSpace(Config.InstallerSourcePath),
+                    NullIfWhiteSpace(Config.BootstrapSourceDirectory),
+                    NullIfWhiteSpace(Config.ProfileSourcePath),
+                    NullIfWhiteSpace(Config.OfflinePackageSourcePath),
+                    Config.OfflineAllowUnsigned);
+                var payload = await Task.Run(
+                    () => WinPeFirstRunPayload.BuildAsync(options, _installerSource, _appDirectory, firstRunDirectory,
+                        new DirectProgress(step => _dispatch(() => ApplyProgress(step))), cts.Token),
+                    cts.Token);
+                if (payload.Value is null)
+                {
+                    ErrorMessage = payload.Message ?? Localizer.T("Failed to generate WinPE media.");
+                    return;
+                }
+
+                (bootstrapFiles, bootstrapWarnings) = payload.Value;
+            }
+
+            // 4. Montar o pedido completo para o destino escolhido (ISO, USB ou Pasta).
             var request = new WinPeAutonomousMediaGenerationRequest
             {
                 Config = config,
@@ -597,6 +639,7 @@ public sealed partial class WinPeViewModel : ObservableObject
                 DriversSourceDirectory = NullIfWhiteSpace(Config.DriversSourceDirectory),
                 PackagesSourceDirectory = NullIfWhiteSpace(Config.PackagesSourceDirectory),
                 BootstrapSourceDirectory = config.Bootstrap.IncludeWinProvision ? NullIfWhiteSpace(Config.BootstrapSourceDirectory) : null,
+                BootstrapFiles = bootstrapFiles,
                 // O campo some da tela ao escolher download: um caminho antigo levaria GBs à mídia sem aviso.
                 LocalImageSourcePath = Config.IsLocalImage ? NullIfWhiteSpace(Config.LocalImageSourcePath) : null,
                 Iso = config.WinPe.OutputTarget == WinPeOutputTarget.Iso
@@ -636,7 +679,7 @@ public sealed partial class WinPeViewModel : ObservableObject
                 return;
             }
 
-            ApplyResult(result.Value, result.Message);
+            ApplyResult(result.Value with { Warnings = [.. bootstrapWarnings, .. result.Value.Warnings] }, result.Message);
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
@@ -651,6 +694,7 @@ public sealed partial class WinPeViewModel : ObservableObject
         finally
         {
             TryDeleteFile(temporaryAnswerFilePath);
+            TryDeleteDirectory(firstRunDirectory);
             _operationCts = null;
             ProgressMessage = string.Empty;
             IsBusy = false;
@@ -818,6 +862,19 @@ public sealed partial class WinPeViewModel : ObservableObject
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Melhor esforço na limpeza do XML temporário.
+        }
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+                Directory.Delete(path, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Melhor esforço: só há scripts gerados aqui.
         }
     }
 

@@ -55,12 +55,18 @@ A página **WinPE** do aplicativo cria uma mídia que instala o Windows 11 (`x64
    - **Interativo:** no WinPE você escolhe o sistema, o disco, o que apagar e os extras, revisa e digita `APAGAR`. O que foi definido no aplicativo serve de valor inicial.
 2. Defina a imagem: baixar a oficial durante a instalação (exige internet no destino) ou levar na mídia um arquivo `.esd`, `.wim` ou `.swm` (instala sem internet).
 3. Ajuste o que precisar: disco e partições, rede e proxy, arquivo de resposta, `$OEM$`, drivers, backup FFU, proteções e ação ao terminar.
-4. Em **Saída da mídia**, escolha pendrive (FAT32 + NTFS), imagem ISO ou pasta e use **Gerar mídia WinPE**. Uma ISO que já existe não é substituída: escolha outro nome ou apague o arquivo antes. Se algum driver não puder ser incluído na inicialização, a mídia é gerada e o resultado mostra um aviso.
+4. Em **Arquivo de resposta, `$OEM$`, drivers e pacotes**, deixe marcado **Instalar o WinProvision no Windows novo** para já encontrar o app pronto. Nenhum campo é obrigatório:
+   - **Instalador:** em branco, usa o `.msi` que estiver ao lado do app ou baixa a versão mais recente ao gerar a mídia. No computador de destino, o app é instalado sem internet.
+   - **Perfil de provisionamento ou coleção de pacotes:** o `.json` de **Exportar perfil (JSON)** ou a coleção exportada em **Coleção de pacotes** (`.ubundle` ou `.json`), aplicado no primeiro logon. Da coleção entram os pacotes do WinGet, do Chocolatey e da Microsoft Store, sempre na versão mais recente e com o escopo escolhido; os demais ficam de fora e aparecem num aviso. Programas do perfil são baixados; sem internet, ficam para quando a rede conectar. Se o arquivo de resposta já aplica um perfil, vale o dele.
+   - **Pacote offline:** o `.zip` de **Exportar para uso offline**, instalado sem internet. A cópia do app que vem no ZIP não vai para a mídia, que já leva o instalador. Instaladores sem assinatura digital são pulados, a menos que você marque **Executar instaladores sem assinatura digital**.
+5. Em **Saída da mídia**, escolha pendrive (FAT32 + NTFS), imagem ISO ou pasta e use **Gerar mídia WinPE**. Uma ISO que já existe não é substituída: escolha outro nome ou apague o arquivo antes. Se algum driver não puder ser incluído na inicialização, a mídia é gerada e o resultado mostra um aviso.
 
 > [!WARNING]
 > Gerar o pendrive apaga **todo** o conteúdo dele. No computador de destino, a instalação apaga o disco do Windows e, se o escopo de limpeza incluir, outros discos internos. Faça cópia do que precisar antes.
 
 Senhas de proxy e de compartilhamento de rede, se preenchidas, ficam em texto claro na mídia. Se a instalação falhar, a tela do WinPE diz o que aconteceu com o disco, permite tentar de novo e salvar os registros em `WinProvision\Logs` no volume escolhido. Numa instalação concluída, os registros ficam em `C:\Windows\Panther`.
+
+O app é instalado antes da tela de logon. Em computadores com chave OEM, o Windows ignora essa etapa (exceto no Enterprise) e a instalação acontece no primeiro logon, que precisa ser de uma conta administradora. O registro fica em `C:\ProgramData\WinProvision\Logs\first-run.log` e o do perfil em `unattend-first-logon.log`, na mesma pasta. Os arquivos usados permanecem em `C:\WinProvision` e podem ser apagados depois.
 
 ## Veja também
 

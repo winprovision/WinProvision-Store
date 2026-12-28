@@ -14,7 +14,8 @@ public sealed record WinPeAutonomousMediaStageRequest(
     string? DriversSourceDirectory = null,
     string? PackagesSourceDirectory = null,
     string? BootstrapSourceDirectory = null,
-    string? LocalImageSourcePath = null);
+    string? LocalImageSourcePath = null,
+    IReadOnlyList<WinPeBootstrapFile>? BootstrapFiles = null);
 
 /// <summary>Resultado da preparação (staging) da mídia WinPE autônoma.</summary>
 public sealed record WinPeAutonomousMediaStageResult(

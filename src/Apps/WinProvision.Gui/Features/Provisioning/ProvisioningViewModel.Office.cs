@@ -363,18 +363,11 @@ public sealed partial class ProvisioningViewModel
         var added = 0;
         foreach (var entry in parsed.Value.Entries)
         {
-            var provider = entry.ProviderId switch
-            {
-                "winget" => "winget",
-                "chocolatey" or "choco" => "choco",
-                "msstore" or "store" => "store",
-                _ => null,
-            };
-            if (provider is null || string.IsNullOrWhiteSpace(entry.PackageId))
+            if (CollectionProfile.ToPackage(entry) is not { } package)
                 continue;
 
             var before = SelectedProfile.Profile.Software.Packages.Count;
-            AddPackage(new ProfilePackage { Provider = provider, Id = entry.PackageId, DisplayName = string.IsNullOrWhiteSpace(entry.Name) ? null : entry.Name });
+            AddPackage(package);
             added += SelectedProfile.Profile.Software.Packages.Count - before;
         }
 

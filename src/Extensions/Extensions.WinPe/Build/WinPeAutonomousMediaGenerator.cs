@@ -262,7 +262,8 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
                     DriversSourceDirectory: request.DriversSourceDirectory,
                     PackagesSourceDirectory: request.PackagesSourceDirectory,
                     BootstrapSourceDirectory: request.BootstrapSourceDirectory,
-                    LocalImageSourcePath: request.LocalImageSourcePath),
+                    LocalImageSourcePath: request.LocalImageSourcePath,
+                    BootstrapFiles: request.BootstrapFiles),
                 ScaleProgress(progress, "winpe.stage", 55, 80),
                 cancellationToken).ConfigureAwait(false);
 
@@ -714,6 +715,10 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
         {
             return OperationResult.Fail(OperationErrorCode.InvalidArgument, $"Pasta de bootstrap WinProvision de origem não encontrada: '{request.BootstrapSourceDirectory}'.");
         }
+
+        if (request.Config.Bootstrap.IncludeWinProvision
+            && WinPeBootstrapFiles.Validate(request.BootstrapFiles, _fileSystem) is { IsSuccess: false } invalidFiles)
+            return invalidFiles;
 
         return OperationResult.Ok();
     }

@@ -575,13 +575,38 @@
             </UniformGrid>
 
             <!-- WinProvision bootstrap -->
-            <CheckBox Content="{t:Translate Include WinProvision bootstrap on media}" IsChecked="{Binding Config.IncludeWinProvision}"/>
-            <StackPanel Spacing="4" IsVisible="{Binding Config.IncludeWinProvision}">
-              <TextBlock Classes="winpe-label" Text="{t:Translate Extra WinProvision bootstrap folder (optional)}"/>
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <TextBox Text="{Binding Config.BootstrapSourceDirectory}"/>
-                <Button Grid.Column="1" Content="{t:Translate Browse...}" Command="{Binding BrowseBootstrapFolderCommand}"/>
-              </Grid>
+            <CheckBox Content="{t:Translate Install WinProvision on the new Windows}" IsChecked="{Binding Config.IncludeWinProvision}"/>
+            <StackPanel Spacing="10" IsVisible="{Binding Config.IncludeWinProvision}">
+              <TextBlock Classes="winpe-hint" TextWrapping="Wrap" Text="{t:Translate 'The installer goes on the media, so no internet is needed to install the app. It is installed before the logon screen or, on computers with an OEM key, at the first logon.'}"/>
+              <StackPanel Spacing="4">
+                <TextBlock Classes="winpe-label" Text="{t:Translate 'Installer (.msi, optional: blank downloads the latest version)'}"/>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <TextBox Text="{Binding Config.InstallerSourcePath}"/>
+                  <Button Grid.Column="1" Content="{t:Translate Browse...}" Command="{Binding BrowseInstallerCommand}"/>
+                </Grid>
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <TextBlock Classes="winpe-label" Text="{t:Translate 'Provisioning profile or package collection to apply at the first logon (.json or .ubundle, optional)'}"/>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <TextBox Text="{Binding Config.ProfileSourcePath}"/>
+                  <Button Grid.Column="1" Content="{t:Translate Browse...}" Command="{Binding BrowseProfileCommand}"/>
+                </Grid>
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <TextBlock Classes="winpe-label" Text="{t:Translate 'Offline package with the apps to install (.zip, optional)'}"/>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <TextBox Text="{Binding Config.OfflinePackageSourcePath}"/>
+                  <Button Grid.Column="1" Content="{t:Translate Browse...}" Command="{Binding BrowseOfflinePackageCommand}"/>
+                </Grid>
+              </StackPanel>
+              <CheckBox Content="{t:Translate Run installers that have no digital signature}" IsChecked="{Binding Config.OfflineAllowUnsigned}"/>
+              <StackPanel Spacing="4">
+                <TextBlock Classes="winpe-label" Text="{t:Translate Extra WinProvision bootstrap folder (optional)}"/>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <TextBox Text="{Binding Config.BootstrapSourceDirectory}"/>
+                  <Button Grid.Column="1" Content="{t:Translate Browse...}" Command="{Binding BrowseBootstrapFolderCommand}"/>
+                </Grid>
+              </StackPanel>
             </StackPanel>
           </StackPanel>
         </Expander>
