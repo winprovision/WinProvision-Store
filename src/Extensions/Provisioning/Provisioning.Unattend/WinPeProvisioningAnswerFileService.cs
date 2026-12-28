@@ -130,7 +130,8 @@ public sealed class WinPeProvisioningAnswerFileService : IWinPeProvisioningAnswe
         }
 
         // 2. Neutraliza a seção de disco do windowsPE para validar e gerar apenas specialize + oobeSystem + Extensions.
-        var autonomousPlan = plan with
+        // A mídia sempre leva o app e o perfil: o primeiro logon precisa aplicá-lo.
+        var autonomousPlan = UnattendFirstLogonBuilder.WithProfile(plan) with
         {
             DiskAndPe = new UnattendDiskSection
             {

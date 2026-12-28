@@ -14,6 +14,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Corrigido
 
+- **Mídia WinPE:** passa a levar sempre o aplicativo em uso e o perfil aberto no Provisionamento, aplicado no primeiro logon.
 - **Senhas no arquivo de resposta:** o primeiro logon apaga também a cópia em `Windows\Panther\Unattend`, gravada na instalação pelo WinPE.
 
 ## [2.0.0] — 2026-12-25

@@ -166,6 +166,15 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
             return Fail(OperationErrorCode.InvalidArgument, $"Pasta de bootstrap WinProvision de origem não encontrada: '{request.BootstrapSourceDirectory}'.");
         }
 
+        if (request.AppSourceDirectory is not null
+            && !_fileSystem.FileExists(Path.Combine(request.AppSourceDirectory, "winprovision.exe")))
+        {
+            return Fail(OperationErrorCode.InvalidArgument, $"winprovision.exe não encontrado na pasta do aplicativo: '{request.AppSourceDirectory}'.");
+        }
+
+        if (request.ProfileSourceDirectory is not null && !_fileSystem.DirectoryExists(request.ProfileSourceDirectory))
+            return Fail(OperationErrorCode.InvalidArgument, $"Pasta do perfil não encontrada: '{request.ProfileSourceDirectory}'.");
+
         // 6. Segurança da pasta de saída: nunca seguir reparse point e nunca apagar pasta que não criamos.
         if (_fileSystem.IsReparsePoint(outputDir))
         {
@@ -274,14 +283,21 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
         var winProvisionDir = Path.Combine(outputDir, WinPeConfigLoader.WinProvisionFolderName);
         _fileSystem.CreateDirectory(winProvisionDir);
 
-        if (request.Config.Bootstrap.IncludeWinProvision && !string.IsNullOrWhiteSpace(request.BootstrapSourceDirectory))
+        // Aplicativo, pasta extra e perfil, nesta ordem: o perfil da tela vence.
+        if (request.Config.Bootstrap.IncludeWinProvision)
         {
-            await CopyDirectoryContentsAsync(
-                request.BootstrapSourceDirectory,
-                winProvisionDir,
-                skipFileNames: [WinPeAutonomousConfig.DefaultFileName, WinPeManifest.DefaultFileName],
-                warnings: warnings,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
+            foreach (var source in new[] { request.AppSourceDirectory, request.BootstrapSourceDirectory, request.ProfileSourceDirectory })
+            {
+                if (string.IsNullOrWhiteSpace(source))
+                    continue;
+
+                await CopyDirectoryContentsAsync(
+                    source,
+                    winProvisionDir,
+                    skipFileNames: [WinPeAutonomousConfig.DefaultFileName, WinPeManifest.DefaultFileName],
+                    warnings: warnings,
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+            }
         }
 
         // 11. Copiar imagem local opcional (.esd, .wim ou sequência .swm).

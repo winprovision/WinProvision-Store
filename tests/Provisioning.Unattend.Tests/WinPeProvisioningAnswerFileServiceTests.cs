@@ -52,6 +52,15 @@ public sealed class WinPeProvisioningAnswerFileServiceTests
     }
 
     [Fact]
+    public void BuildFromPlan_AppliesTheMediaProfileAtFirstLogon()
+    {
+        var result = WinPeProvisioningAnswerFileService.BuildFromPlan(new UnattendPlan());
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Contains("winprovision-profile.json", Encoding.UTF8.GetString(result.Value!));
+    }
+
+    [Fact]
     public void BuildFromPlan_WhenCustomPeScript_ReturnsClearError()
     {
         var plan = new UnattendPlan

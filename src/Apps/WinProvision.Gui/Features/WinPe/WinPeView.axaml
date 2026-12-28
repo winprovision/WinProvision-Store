@@ -575,8 +575,8 @@
             </UniformGrid>
 
             <!-- WinProvision bootstrap -->
-            <CheckBox Content="{t:Translate Include WinProvision bootstrap on media}" IsChecked="{Binding Config.IncludeWinProvision}"/>
-            <StackPanel Spacing="4" IsVisible="{Binding Config.IncludeWinProvision}">
+            <TextBlock Classes="winpe-hint" Text="{t:Translate The media always carries this app and the profile open in Provisioning.}"/>
+            <StackPanel Spacing="4">
               <TextBlock Classes="winpe-label" Text="{t:Translate Extra WinProvision bootstrap folder (optional)}"/>
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <TextBox Text="{Binding Config.BootstrapSourceDirectory}"/>

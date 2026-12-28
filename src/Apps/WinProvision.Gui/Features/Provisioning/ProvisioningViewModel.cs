@@ -514,6 +514,25 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         await ExportWithProfileAsync(Unattend.SaveAnswerFileAsync);
     }
 
+    /// <summary>O perfil aberto e os arquivos que ele cita, para a mídia WinPE. Nulo quando não dá para ler.</summary>
+    public IReadOnlyList<(string RelativePath, byte[] Content)>? ReadMediaProfileFiles()
+    {
+        if (!Persist())
+            return null;
+
+        var profile = SelectedProfile.Profile;
+        var files = new List<(string, byte[])>
+        {
+            (UnattendMediaBundleBuilder.ProfileFileName, System.Text.Encoding.UTF8.GetBytes(ProvisioningProfileSerializer.Serialize(profile))),
+        };
+        var read = Try(() =>
+        {
+            foreach (var relative in RelativeFiles(profile))
+                files.Add((relative, File.ReadAllBytes(Path.GetFullPath(relative, _library.Directory))));
+        });
+        return read ? files : null;
+    }
+
     private async Task ExportWithProfileAsync(Func<UnattendPlan, Task<bool>> save)
     {
         var profile = SelectedProfile.Profile;

@@ -60,6 +60,8 @@ A página **WinPE** do aplicativo cria uma mídia que instala o Windows 11 (`x64
 > [!WARNING]
 > Gerar o pendrive apaga **todo** o conteúdo dele. No computador de destino, a instalação apaga o disco do Windows e, se o escopo de limpeza incluir, outros discos internos. Faça cópia do que precisar antes.
 
+A mídia sempre leva o aplicativo em uso e o perfil aberto no Provisionamento. Com o arquivo de resposta do plano salvo, o primeiro logon aplica esse perfil. Com um XML importado ou sem arquivo de resposta, o perfil vai junto, mas não é aplicado sozinho.
+
 Senhas de proxy e de compartilhamento de rede, se preenchidas, ficam em texto claro na mídia. Se a instalação falhar, a tela do WinPE diz o que aconteceu com o disco, permite tentar de novo e salvar os registros em `WinProvision\Logs` no volume escolhido. Numa instalação concluída, os registros ficam em `C:\Windows\Panther`.
 
 ## Veja também
