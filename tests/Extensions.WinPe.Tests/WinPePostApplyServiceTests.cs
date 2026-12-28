@@ -97,6 +97,9 @@ public sealed class WinPePostApplyServiceTests
         // $OEM$ e WinProvision copiados com robocopy (excluindo winpe-config.json no bootstrap).
         var roboCalls = invocations.Where(i => i.FileName.EndsWith("robocopy.exe", StringComparison.OrdinalIgnoreCase)).ToList();
         Assert.Equal(3, roboCalls.Count);
+
+        // As ferramentas do Windows escrevem na página OEM; em UTF-8 os acentos das falhas saem trocados.
+        Assert.All(invocations, i => Assert.True(i.OemOutput, i.FileName));
         Assert.Contains(roboCalls, r => r.Arguments.Contains("/XF") && r.Arguments.Contains("winpe-config.json"));
 
         // Carimbo winprovision-media-stamp.json gravado e válido.

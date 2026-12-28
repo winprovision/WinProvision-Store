@@ -412,7 +412,8 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
                 FileName: Path.Combine(_systemDirectory, "robocopy.exe"),
                 Arguments: args,
                 Timeout: RobocopyTimeout,
-                CloseStandardInput: true),
+                CloseStandardInput: true,
+                OemOutput: true),
             cancellationToken).ConfigureAwait(false);
 
         if (run.TimedOut)
