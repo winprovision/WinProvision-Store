@@ -23,6 +23,7 @@ public sealed class ProcessRunner : IProcessRunner
         ArgumentException.ThrowIfNullOrWhiteSpace(options.FileName);
         cancellationToken.ThrowIfCancellationRequested();
 
+        var outputEncoding = options.OemOutput ? OemEncoding.Current : Encoding.UTF8;
         using var process = new System.Diagnostics.Process();
         process.StartInfo = new ProcessStartInfo
         {
@@ -32,8 +33,8 @@ public sealed class ProcessRunner : IProcessRunner
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             RedirectStandardInput = options.CloseStandardInput || options.StandardInput is not null,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
+            StandardOutputEncoding = outputEncoding,
+            StandardErrorEncoding = outputEncoding
         };
 
         if (options.StandardInput is not null)

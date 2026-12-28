@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Publica GUI e CLI (NativeAOT, win-x64) e gera o MSI e o .sha256 em installer/artifacts.
 .EXAMPLE
@@ -22,11 +22,14 @@ $env:PATH += ";${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
 # wsb-results fica: guarda o resultado dos testes e o Sandbox pode mantê-la presa depois de fechado.
 if (Test-Path $artifacts) { Get-ChildItem $artifacts -Exclude 'wsb-results' | Remove-Item -Recurse -Force }
 
-# O publish da GUI também publica a CLI na mesma pasta (alvo WinProvisionPublishCliBesideGui).
+# O publish da GUI também publica a CLI e o winpe-agent na mesma pasta (alvos WinProvisionPublishCliBesideGui / WinProvisionPublishPeAgentBesideCli).
 dotnet publish (Join-Path $root 'src\Apps\WinProvision.Gui\WinProvision.Gui.csproj') -c Release -r win-x64 -p:Platform=x64 --self-contained -p:Version=$Version -o $publish
 if ($LASTEXITCODE) { throw 'Falha ao publicar o aplicativo.' }
-foreach ($exe in 'WinProvision.Gui.exe', 'winprovision.exe') {
+foreach ($exe in 'WinProvision.Gui.exe', 'winprovision.exe', 'winpe-agent.exe') {
     if (-not (Test-Path (Join-Path $publish $exe))) { throw "O publish não gerou $exe." }
+}
+if (-not (Test-Path (Join-Path $publish 'Tools\aria2\win-x64\aria2c.exe'))) {
+    throw 'O publish não incluiu Tools\aria2\win-x64\aria2c.exe.'
 }
 
 # Rebuild obrigatório: o build incremental não vê mudanças nos arquivos colhidos e reaproveitaria o MSI anterior.

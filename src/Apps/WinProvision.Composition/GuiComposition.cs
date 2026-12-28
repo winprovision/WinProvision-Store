@@ -37,6 +37,11 @@ using WinProvision.Platform.LanDistribution;
 using WinProvision.Platform.Logs;
 using WinProvision.Platform.AutoUpdate;
 using WinProvision.Contracts.Updates;
+using WinProvision.Contracts.WinPe;
+using WinProvision.Extensions.WinPe;
+using WinProvision.Extensions.WinPe.Build;
+using WinProvision.Extensions.WinPe.Disk;
+using WinProvision.Providers.Provisioning.Unattend;
 using WinProvision.Platform.Notifications;
 using WinProvision.Platform.Scheduler;
 using WinProvision.Platform.InstallOptions;
@@ -121,7 +126,12 @@ public sealed record GuiServices(
     ICloudSyncService CloudSync,
     string ProfilesDirectory,
     IManagerHealthService ManagerHealth,
-    ILeftoverService? Leftovers = null);
+    IWinPeEnvironmentDetector WinPeDetector,
+    IWinPePrerequisiteInstaller WinPeInstaller,
+    ILeftoverService? Leftovers = null,
+    IWinPeAutonomousMediaClient? WinPeMediaClient = null,
+    IWinPeProvisioningAnswerFileService? WinPeAnswerFileService = null,
+    IWinPeUsbMediaCreator? WinPeUsbMediaCreator = null);
 
 /// <summary>
 /// Raiz de composição da GUI. Espelha <c>CliComposition</c>: cada motor é criado sob demanda (<see cref="Lazy{T}"/>), e o
@@ -371,6 +381,25 @@ public static class GuiComposition
                 cloudSync.NotifyChanged();
         };
 
+        var winPeDetector = new WinPeEnvironmentDetector(registryService);
+        // Criação preguiçosa: mantém o WinGetOrchestrator sem instanciar até que o usuário instale ou repare o WinPE.
+        var winPeInstaller = new WinPePrerequisiteInstaller(
+            new LazyWinPePackageInstaller(() => new WinPeWinGetPackageInstaller(winGet.Value)));
+        var winPeMediaClient = new WinPeElevatedMediaClient(
+            elevation,
+            processRunner,
+            () => File.Exists(cliExecutable) ? cliExecutable : null,
+            Path.Combine(userData, "winpe-ipc"));
+        var winPeAnswerFileService = new WinPeProvisioningAnswerFileService(
+            Path.Combine(userData, "unattend-plan.dat"),
+            new DpapiDataProtector());
+        var winPeUsbMediaCreator = new WinPeUsbMediaCreator(
+            processRunner,
+            environment,
+            new Win32WinPeDiskProbe(),
+            RealWinPeBuildFileSystem.Instance,
+            new RealWinPeUsbHostContext(registryService));
+
         return new GuiServices(
             packages,
             engines,
@@ -425,7 +454,12 @@ public static class GuiComposition
             profilesDirectory,
             Leftovers: new LeftoverService(processRunner, elevation, Path.Combine(userData, "Backup", "Leftovers"),
                 new PendingLeftoverStore(Path.Combine(userData, "pending-leftovers.json"))),
-            ManagerHealth: managerHealth);
+            ManagerHealth: managerHealth,
+            WinPeDetector: winPeDetector,
+            WinPeInstaller: winPeInstaller,
+            WinPeMediaClient: winPeMediaClient,
+            WinPeAnswerFileService: winPeAnswerFileService,
+            WinPeUsbMediaCreator: winPeUsbMediaCreator);
     }
 
     /// <summary>"Executar agora": a tarefa roda no processo da CLI, o mesmo que o agendador dispara.</summary>
@@ -451,6 +485,19 @@ public static class GuiComposition
         var power = new SystemPowerStatusProbe();
         return preferences.IsBlocked(power.Query() is { IsSuccess: true, Value: PowerSource.Battery },
             power.IsBatterySaverOn(), SystemPowerStatusProbe.IsNetworkMetered());
+    }
+
+    private sealed class LazyWinPePackageInstaller(Func<IWinPePackageInstaller> factory) : IWinPePackageInstaller
+    {
+        private readonly Lazy<IWinPePackageInstaller> _inner = new(factory);
+
+        public Task<OperationResult> InstallPackageAsync(
+            string packageId,
+            string version,
+            string? overrideArguments = null,
+            IProgress<OperationProgress>? progress = null,
+            CancellationToken cancellationToken = default) =>
+            _inner.Value.InstallPackageAsync(packageId, version, overrideArguments, progress, cancellationToken);
     }
 
 }

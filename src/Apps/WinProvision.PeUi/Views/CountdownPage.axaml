@@ -1,0 +1,101 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:WinProvision.PeUi"
+             x:Class="WinProvision.PeUi.Views.CountdownPage"
+             x:DataType="local:CountdownPageViewModel">
+
+    <Grid Margin="24">
+        <Border Classes="pe-card"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                MinWidth="380"
+                MaxWidth="470"
+                Padding="36,30"
+                CornerRadius="12">
+            <StackPanel Spacing="18" HorizontalAlignment="Stretch">
+                <!-- Anel de contagem regressiva -->
+                <Grid Width="178"
+                      Height="178"
+                      HorizontalAlignment="Center"
+                      Margin="0,2,0,4">
+                    <Ellipse Stroke="#33373C"
+                             StrokeThickness="9" />
+                    <Arc StartAngle="-90"
+                         SweepAngle="{Binding SweepAngle}"
+                         Stroke="{StaticResource PeAccent}"
+                         StrokeThickness="9"
+                         StrokeLineCap="Round" />
+                    <StackPanel VerticalAlignment="Center"
+                                HorizontalAlignment="Center"
+                                Spacing="0">
+                        <TextBlock Text="{Binding SecondsLeft}"
+                                   FontSize="52"
+                                   FontWeight="Bold"
+                                   Foreground="{StaticResource PeTextPrimary}"
+                                   HorizontalAlignment="Center"
+                                   LineHeight="56" />
+                        <TextBlock Text="segundos"
+                                   FontSize="13"
+                                   Foreground="{StaticResource PeTextMuted}"
+                                   HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Título com alerta âmbar -->
+                <StackPanel Orientation="Horizontal"
+                            Spacing="10"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                    <Path Width="20"
+                          Height="20"
+                          Stretch="Uniform"
+                          Fill="{StaticResource PeWarningIcon}"
+                          Data="M12,2 L22,20 H2 Z M11,9 H13 V14 H11 Z M11,16 H13 V18 H11 Z"
+                          VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Headline}"
+                               FontSize="20"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PeTextPrimary}"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+
+                <!-- Cartão com detalhes do disco -->
+                <Border Background="#252525"
+                        BorderBrush="#353535"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="18,12">
+                    <StackPanel Spacing="3" HorizontalAlignment="Center">
+                        <TextBlock Text="{Binding DiskLine}"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource PeTextPrimary}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Serial}"
+                                   FontSize="12.5"
+                                   Foreground="{StaticResource PeTextMuted}"
+                                   TextAlignment="Center" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Aviso permanente -->
+                <TextBlock Text="Todos os dados deste disco serão removidos permanentemente."
+                           FontSize="12.5"
+                           Foreground="{StaticResource PeDangerText}"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap" />
+
+                <!-- Botão Cancelar (Esc) -->
+                <Button x:Name="CancelButton"
+                        Classes="pe-btn-cancel-countdown"
+                        Content="Cancelar (Esc)"
+                        Command="{Binding CancelCommand}"
+                        HotKey="Escape"
+                        HorizontalAlignment="Stretch"
+                        Margin="0,2,0,0" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

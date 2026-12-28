@@ -39,6 +39,7 @@ Instale, atualize e configure aplicativos no Windows em um só lugar — pela in
 - **Atualizações sob controle:** atualiza tudo de uma vez, ignora versões que você prefere pular, limpa sobras após desinstalar e agenda verificações pelo Agendador de Tarefas do Windows, sem manter processos rodando em segundo plano.
 - **Listas e pacotes sem internet:** exporta sua seleção de aplicativos (`.ubundle` ou JSON do `winget`) para replicar em outro PC ou monta um `.zip` autossuficiente para instalar em máquinas offline.
 - **Formatação e provisionamento prontos:** cria perfis com aplicativos, tema, papel de parede e ajustes do sistema, além de gerar o `autounattend.xml` para instalar o Windows de forma automatizada.
+- **Mídia WinPE própria:** gera pendrive ou ISO que instala o Windows 11 em computadores UEFI, sem intervenção ou com as escolhas feitas na tela do WinPE.
 - **Microsoft Office oficial:** configura, baixa para uso offline, instala e remove o Microsoft Office usando o Office Deployment Tool (ODT) da Microsoft.
 - **Rede local e backup opcionais:** compartilha instaladores entre computadores na mesma rede e faz backup de perfis e listas localmente ou na sua conta do GitHub, com credenciais protegidas pelo Windows.
 - **Privacidade e transparência:** zero telemetria, conferência de integridade (SHA-256) das ferramentas embutidas e interface em português e inglês, com temas claro e escuro.

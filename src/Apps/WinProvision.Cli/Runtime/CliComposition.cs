@@ -23,6 +23,9 @@ using WinProvision.Core.Storage;
 using WinProvision.Core.Tools;
 using WinProvision.Core.Elevation;
 using WinProvision.Engine.Base.NuGet;
+using WinProvision.Extensions.WinPe;
+using WinProvision.Extensions.WinPe.Build;
+using WinProvision.Extensions.WinPe.Disk;
 using WinProvision.Orchestration;
 using WinProvision.Platform.LanDistribution;
 using WinProvision.Platform.Logs;
@@ -113,6 +116,52 @@ public static class CliComposition
         var tools = new ToolRegistry(Path.Combine(appDirectory, "Tools"), pins: ToolPins.Official);
         bool IsElevated() => environment.GetCurrent().Privilege != PrivilegeLevel.StandardUser;
         return ElevatedComWorker.RunAsync(arguments, new WinGetComEngine(new WinGetComFactory(tools, IsElevated)), IsElevated(), output);
+    }
+
+    /// <summary>Worker elevado: gera a mídia WinPE autônoma e emite eventos JSON por linha na saída padrão.</summary>
+    public static Task<int> RunWinPeGenerateWorkerAsync(
+        string appDirectory,
+        IReadOnlyList<string> arguments,
+        TextWriter output,
+        CancellationToken cancellationToken = default)
+    {
+        var environment = new ExecutionEnvironment();
+        var isElevated = environment.GetCurrent().Privilege != PrivilegeLevel.StandardUser;
+        var registry = new WindowsRegistryService();
+        var tools = new ToolRegistry(Path.Combine(appDirectory, "Tools"), pins: ToolPins.Official);
+        var processRunner = new ProcessRunner();
+        var fileSystem = RealWinPeBuildFileSystem.Instance;
+
+        var detector = new WinPeEnvironmentDetector(registry);
+        var bootBuilder = new WinPeBootImageBuilder(processRunner, environment, tools, fileSystem);
+        var stager = new WinPeAutonomousMediaStager(fileSystem);
+        var isoBuilder = new WinPeAutonomousIsoBuilder(processRunner, fileSystem);
+        var usbCreator = new WinPeUsbMediaCreator(
+            processRunner,
+            environment,
+            new Win32WinPeDiskProbe(),
+            fileSystem,
+            new RealWinPeUsbHostContext(registry));
+
+        var protectedWorkRoot = new WindowsWinPeProtectedWorkRoot(fileSystem: fileSystem);
+        var generator = new WinPeAutonomousMediaGenerator(
+            detector,
+            bootBuilder,
+            stager,
+            isoBuilder,
+            usbCreator,
+            environment,
+            peAgentExecutableResolver: () => Path.Combine(appDirectory, "winpe-agent.exe"),
+            fileSystem: fileSystem,
+            protectedWorkRoot: protectedWorkRoot);
+
+        return WinPeGenerateWorker.RunAsync(
+            arguments,
+            generator,
+            isElevated,
+            output,
+            fileSystem: fileSystem,
+            hostCancellationToken: cancellationToken);
     }
 
     public static CliServices Create(string appDirectory, string executablePath)

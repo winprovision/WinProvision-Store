@@ -124,7 +124,7 @@ SOFTWARE.
 
 Gerenciadas centralmente em `Directory.Packages.props` (exceto pacotes exclusivos de teste):
 
-- **`Avalonia`**, **`Avalonia.Desktop`**, **`Avalonia.Themes.Fluent`** (`12.2.2`) — **MIT License** — AvaloniaUI — <https://github.com/AvaloniaUI/Avalonia>
+- **`Avalonia`**, **`Avalonia.Desktop`**, **`Avalonia.Themes.Fluent`**, **`Avalonia.Fonts.Inter`** (`12.2.2`; a fonte **Inter**, usada na interface do WinPE, é **SIL Open Font License 1.1**, Rasmus Andersson) — **MIT License** — AvaloniaUI — <https://github.com/AvaloniaUI/Avalonia>
 - **`Avalonia.Controls.DataGrid`** (`12.1.2`) — **MIT License** — AvaloniaUI — <https://github.com/AvaloniaUI/Avalonia.Controls.DataGrid>
   - *Nota:* `src/Apps/WinProvision.Gui/WinProvision.Gui.csproj` suprime `IL2104;IL3053` via `NoWarn` porque o pacote emite esses avisos de trimming/AOT durante a análise de terceiros; a compatibilidade é verificada na execução do binário NativeAOT.
 - **`CommunityToolkit.Mvvm`** (`8.4.2`) — **MIT License** — .NET Foundation / Microsoft — <https://github.com/CommunityToolkit/dotnet>

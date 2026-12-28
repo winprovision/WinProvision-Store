@@ -53,6 +53,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             new(NavKeys.Updates, Localizer.T("Software updates"), "icon:action.refresh", "BLOCO-33"),
             new(NavKeys.Installed, Localizer.T("Installed packages"), "icon:nav.installed", "BLOCO-33"),
             new(NavKeys.Bundles, Localizer.T("Package collection"), "icon:nav.collection", "BLOCO-34"),
+            new(NavKeys.WinPe, "WinPE", "icon:hardware.storage", "BLOCO-595"),
         ];
         // Extensões: fora do menu até serem ativadas em Configurações > Extensões (BLOCO-65).
         _extensionItems =
@@ -357,6 +358,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsUpdatesSelected))]
     [NotifyPropertyChangedFor(nameof(IsInstalledSelected))]
     [NotifyPropertyChangedFor(nameof(IsBundlesSelected))]
+    [NotifyPropertyChangedFor(nameof(IsWinPeSelected))]
     [NotifyPropertyChangedFor(nameof(IsProvisioningSelected))]
     [NotifyPropertyChangedFor(nameof(IsManagersSelected))]
     [NotifyPropertyChangedFor(nameof(IsLanSelected))]
@@ -479,6 +481,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public bool IsBundlesSelected => SelectedNav.Key == NavKeys.Bundles;
 
+    public bool IsWinPeSelected => SelectedNav.Key == NavKeys.WinPe;
+
     public bool IsProvisioningSelected => SelectedNav.Key == NavKeys.Provisioning;
 
     public bool IsManagersSelected => SelectedNav.Key == NavKeys.Managers;
@@ -507,7 +511,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
 
     /// <summary>Páginas ainda não portadas mostram o texto de planejamento no lugar do conteúdo.</summary>
-    public bool IsPlaceholderSelected => !(IsDiscoverSelected || IsUpdatesSelected || IsInstalledSelected || IsBundlesSelected
+    public bool IsPlaceholderSelected => !(IsDiscoverSelected || IsUpdatesSelected || IsInstalledSelected || IsBundlesSelected || IsWinPeSelected
         || IsProvisioningSelected || IsManagersSelected || IsLanSelected || IsLogsSelected || IsSettingsSelected
         || IsHistorySelected || IsAccountSelected || IsMoreSelected || IsWindowsUpdateSelected || IsDriversSelected || IsAgentSkillsSelected || IsGitRepositoriesSelected || IsOfficeSelected);
 

@@ -234,6 +234,46 @@ public sealed class ModularBoundaryTests
         }
     }
 
+    [Theory]
+    [InlineData("WinProvision.PeUi")]
+    [InlineData("WinProvision.PeAgent")]
+    public void WinPeAppsDoNotAskForNamedCultures(string app)
+    {
+        // Publicados com InvariantGlobalization: pedir "en-US" derruba o programa dentro do WinPE.
+        var offenders = Directory.EnumerateFiles(Path.Combine(SrcRoot, "Apps", app), "*.cs", SearchOption.AllDirectories)
+            .Where(f => File.ReadAllText(f) is var text
+                && (text.Contains("GetCultureInfo(", StringComparison.Ordinal) || text.Contains("new CultureInfo(", StringComparison.Ordinal)))
+            .ToList();
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void PeUiMayOnlyReferenceContractsCoreAndWinPeExtension()
+    {
+        var csproj = Path.Combine(SrcRoot, "Apps", "WinProvision.PeUi", "WinProvision.PeUi.csproj");
+        if (!File.Exists(csproj))
+            return;
+
+        var refs = GetProjectReferences(csproj).Select(Path.GetFileNameWithoutExtension).ToList();
+        Assert.All(refs, r => Assert.True(
+            r is "WinProvision.Contracts" or "WinProvision.Core" or "Extensions.WinPe",
+            $"WinProvision.PeUi cannot reference '{r}'."));
+    }
+
+    [Fact]
+    public void PeAgentMayOnlyReferenceContractsCoreAndWinPeExtension()
+    {
+        var csproj = Path.Combine(SrcRoot, "Apps", "WinProvision.PeAgent", "WinProvision.PeAgent.csproj");
+        if (!File.Exists(csproj))
+            return;
+
+        var refs = GetProjectReferences(csproj).Select(Path.GetFileNameWithoutExtension).ToList();
+        Assert.All(refs, r => Assert.True(
+            r is "WinProvision.Contracts" or "WinProvision.Core" or "Extensions.WinPe",
+            $"WinProvision.PeAgent cannot reference '{r}'."));
+    }
+
     private static List<string> GetProjectReferences(string csprojPath)
     {
         var doc = XDocument.Load(csprojPath);

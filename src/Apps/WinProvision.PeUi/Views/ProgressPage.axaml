@@ -1,0 +1,286 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:WinProvision.PeUi"
+             x:Class="WinProvision.PeUi.Views.ProgressPage"
+             x:DataType="local:ProgressPageViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Border.pe-stage">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="Margin" Value="0,1" />
+        </Style>
+        <Style Selector="Border.pe-stage.running">
+            <Setter Property="Background" Value="{StaticResource PeBgSelected}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PeAccent}" />
+        </Style>
+        <Style Selector="Button.pe-log-toggle">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.pe-log-toggle:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.pe-log-toggle:focus-visible /template/ ContentPresenter">
+            <Setter Property="BorderBrush" Value="{StaticResource PeFocusRing}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid Margin="26,20" ColumnDefinitions="2.4*, 20, *">
+        <!-- Coluna esquerda: faixa de aviso + lista de etapas + registro recolhível -->
+        <Grid Grid.Column="0" RowDefinitions="Auto, *, Auto">
+            <Border Grid.Row="0"
+                    Background="{StaticResource PeBgBlocked}"
+                    BorderBrush="{StaticResource PeBorderBlocked}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="14,10"
+                    Margin="0,0,0,12"
+                    IsVisible="{Binding IsUninterruptible}">
+                <Grid ColumnDefinitions="Auto, *">
+                    <Path Grid.Column="0"
+                          Width="16"
+                          Height="16"
+                          Stretch="Uniform"
+                          Fill="{StaticResource PeWarning}"
+                          Data="M12,2 L22,20 H2 Z M11,9 H13 V14 H11 Z M11,16 H13 V18 H11 Z"
+                          Margin="0,0,10,0"
+                          VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1"
+                               Text="Alterando as partições do disco. Esta etapa não pode ser cancelada; não desligue o computador."
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PeWarning}"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Row="1"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Margin="0,0,0,12">
+                <ItemsControl ItemsSource="{Binding Stages}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="local:StageItem">
+                            <Border Classes="pe-stage"
+                                    Classes.running="{Binding State, Converter={x:Static local:PeUiConverters.IsRunning}}">
+                                <StackPanel Spacing="9">
+                                    <!-- Linha principal da etapa -->
+                                    <Grid ColumnDefinitions="Auto, *, Auto">
+                                        <!-- Ícone de estado -->
+                                        <Grid Grid.Column="0"
+                                              Width="18"
+                                              Height="18"
+                                              Margin="0,0,14,0"
+                                              VerticalAlignment="Center">
+                                            <!-- Done -->
+                                            <Path Width="14"
+                                                  Height="14"
+                                                  Stretch="Uniform"
+                                                  Stroke="{StaticResource PeSuccess}"
+                                                  StrokeThickness="2.2"
+                                                  StrokeLineCap="Round"
+                                                  StrokeJoin="Round"
+                                                  Data="M4,12 L9.5,17.5 L20,6.5"
+                                                  IsVisible="{Binding State, Converter={x:Static local:PeUiConverters.IsDone}}"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center" />
+                                            <!-- Skipped -->
+                                            <Path Width="12"
+                                                  Height="2"
+                                                  Stretch="None"
+                                                  Stroke="{StaticResource PeTextMuted}"
+                                                  StrokeThickness="2"
+                                                  StrokeLineCap="Round"
+                                                  Data="M1,1 H11"
+                                                  IsVisible="{Binding State, Converter={x:Static local:PeUiConverters.IsSkipped}}"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center" />
+                                            <!-- Running -->
+                                            <Ellipse Width="16"
+                                                     Height="16"
+                                                     Stroke="{StaticResource PeAccent}"
+                                                     StrokeThickness="2"
+                                                     Fill="#202E9DF5"
+                                                     IsVisible="{Binding State, Converter={x:Static local:PeUiConverters.IsRunning}}"
+                                                     HorizontalAlignment="Center"
+                                                     VerticalAlignment="Center" />
+                                            <!-- Failed -->
+                                            <Path Width="14"
+                                                  Height="14"
+                                                  Stretch="Uniform"
+                                                  Stroke="{StaticResource PeDanger}"
+                                                  StrokeThickness="2.2"
+                                                  StrokeLineCap="Round"
+                                                  Data="M6,6 L18,18 M18,6 L6,18"
+                                                  IsVisible="{Binding State, Converter={x:Static local:PeUiConverters.IsFailed}}"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center" />
+                                            <!-- Pending -->
+                                            <Ellipse Width="16"
+                                                     Height="16"
+                                                     Stroke="#6A6A6A"
+                                                     StrokeThickness="1.5"
+                                                     IsVisible="{Binding State, Converter={x:Static local:PeUiConverters.IsPending}}"
+                                                     HorizontalAlignment="Center"
+                                                     VerticalAlignment="Center" />
+                                        </Grid>
+
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding Title}"
+                                                   FontSize="14"
+                                                   FontWeight="Medium"
+                                                   Foreground="{StaticResource PeTextPrimary}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding StateText}"
+                                                   FontSize="12.5"
+                                                   FontWeight="Medium"
+                                                   Foreground="{Binding State, Converter={x:Static local:PeUiConverters.StageStateBrush}}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="12,0,0,0" />
+                                    </Grid>
+
+                                    <!-- Barra e detalhes apenas quando em andamento -->
+                                    <StackPanel Spacing="7"
+                                                Margin="32,0,0,2"
+                                                IsVisible="{Binding State, Converter={x:Static local:PeUiConverters.IsRunning}}">
+                                        <ProgressBar Classes="pe-progress"
+                                                     Minimum="0"
+                                                     Maximum="100"
+                                                     Value="{Binding Percent}"
+                                                     IsIndeterminate="{Binding IsIndeterminate}" />
+
+                                        <Grid ColumnDefinitions="Auto, *, Auto">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding DetailLeft}"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource PeTextSecondary}" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding DetailCenter}"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource PeTextSecondary}"
+                                                       HorizontalAlignment="Center" />
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding DetailRight}"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource PeTextSecondary}"
+                                                       HorizontalAlignment="Right" />
+                                        </Grid>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- Registro de atividades recolhível -->
+            <Border Grid.Row="2" Classes="pe-card" Padding="16,12">
+                <StackPanel Spacing="8">
+                    <Button Classes="pe-log-toggle" Click="OnToggleLogClick">
+                        <Grid ColumnDefinitions="*, Auto">
+                            <TextBlock Grid.Column="0"
+                                       Text="Registro de atividades"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource PeTextPrimary}"
+                                       VerticalAlignment="Center" />
+                            <Grid Grid.Column="1" Width="14" Height="14" VerticalAlignment="Center">
+                                <!-- Seta para cima quando expandido -->
+                                <Path Width="12"
+                                      Height="12"
+                                      Stretch="Uniform"
+                                      Stroke="{StaticResource PeTextSecondary}"
+                                      StrokeThickness="2"
+                                      StrokeLineCap="Round"
+                                      StrokeJoin="Round"
+                                      Data="M5,15 L12,8 L19,15"
+                                      IsVisible="{Binding IsLogExpanded}" />
+                                <!-- Seta para baixo quando recolhido -->
+                                <Path Width="12"
+                                      Height="12"
+                                      Stretch="Uniform"
+                                      Stroke="{StaticResource PeTextSecondary}"
+                                      StrokeThickness="2"
+                                      StrokeLineCap="Round"
+                                      StrokeJoin="Round"
+                                      Data="M5,9 L12,16 L19,9"
+                                      IsVisible="{Binding !IsLogExpanded}" />
+                            </Grid>
+                        </Grid>
+                    </Button>
+
+                    <!-- Última linha quando recolhido -->
+                    <TextBlock Text="{Binding LastLogLine}"
+                               FontFamily="Consolas, Lucida Console, monospace"
+                               FontSize="12"
+                               Foreground="{StaticResource PeTextMuted}"
+                               TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding !IsLogExpanded}" />
+
+                    <!-- Lista completa quando expandido -->
+                    <ScrollViewer MaxHeight="110"
+                                  ScrollChanged="OnLogScrollChanged"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Auto"
+                                  IsVisible="{Binding IsLogExpanded}">
+                        <ItemsControl ItemsSource="{Binding Log}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <TextBlock Text="{Binding}"
+                                               FontFamily="Consolas, Lucida Console, monospace"
+                                               FontSize="12"
+                                               Foreground="#A6A6A6"
+                                               Margin="0,1" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Coluna direita: Destino e configuração -->
+        <Border Grid.Column="2"
+                Classes="pe-card"
+                MinWidth="230"
+                Padding="18,16"
+                VerticalAlignment="Top">
+            <StackPanel Spacing="14">
+                <TextBlock Text="Destino e configuração"
+                           FontSize="15"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource PeTextPrimary}" />
+
+                <ItemsControl ItemsSource="{Binding Summary}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="local:Field">
+                            <StackPanel Spacing="2" Margin="0,0,0,12">
+                                <TextBlock Text="{Binding Label}"
+                                           FontSize="11.5"
+                                           Foreground="{StaticResource PeTextMuted}" />
+                                <TextBlock Text="{Binding Value}"
+                                           FontSize="13.5"
+                                           FontWeight="Medium"
+                                           Foreground="{Binding IsDanger, Converter={x:Static local:PeUiConverters.DangerValueBrush}}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

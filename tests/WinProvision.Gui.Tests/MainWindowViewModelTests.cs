@@ -23,11 +23,11 @@ public sealed class MainWindowViewModelTests
         var vm = new MainWindowViewModel(orchestrator);
 
         Assert.Equal(
-            ["Discover", "Updates", "Installed", "Bundles", "Settings", "Managers", "More", "History", "Logs", "Account"],
+            ["Discover", "Updates", "Installed", "Bundles", "WinPe", "Settings", "Managers", "More", "History", "Logs", "Account"],
             AllSections(vm).Select(item => item.Key).ToArray());
 
         Assert.Equal(
-            ["BLOCO-32", "BLOCO-33", "BLOCO-33", "BLOCO-34", "BLOCO-36", "BLOCO-35", "BLOCO-67", "BLOCO-38", "BLOCO-35", "BLOCO-235"],
+            ["BLOCO-32", "BLOCO-33", "BLOCO-33", "BLOCO-34", "BLOCO-595", "BLOCO-36", "BLOCO-35", "BLOCO-67", "BLOCO-38", "BLOCO-35", "BLOCO-235"],
             AllSections(vm).Select(item => item.PlannedBlock).ToArray());
     }
 
@@ -95,7 +95,7 @@ public sealed class MainWindowViewModelTests
         vm.ReorderNavigationPages([.. vm.NavItems.Reverse()]);
         vm.SetUpdatesCount(3);
 
-        Assert.Equal(["Bundles", "Installed", "Discover"], vm.NavItems.Select(item => item.Key).ToArray());
+        Assert.Equal(["WinPe", "Bundles", "Installed", "Discover"], vm.NavItems.Select(item => item.Key).ToArray());
         Assert.Equal(["Updates", "Lan"], vm.MoreNavItems.Select(item => item.Key).ToArray());
         Assert.True(vm.MoreItem.HasBadge);
 
@@ -106,10 +106,10 @@ public sealed class MainWindowViewModelTests
         Assert.Equal(["Updates", "Lan"], other.MoreNavItems.Select(item => item.Key).ToArray());
 
         vm.PinPageToSidebar(vm.Item("Updates"), 1);
-        Assert.Equal(["Bundles", "Updates", "Installed", "Discover"], vm.NavItems.Select(item => item.Key).ToArray());
+        Assert.Equal(["WinPe", "Updates", "Bundles", "Installed", "Discover"], vm.NavItems.Select(item => item.Key).ToArray());
 
         vm.ResetNavigationPages();
-        Assert.Equal(["Discover", "Updates", "Installed", "Bundles"], vm.NavItems.Select(item => item.Key).ToArray());
+        Assert.Equal(["Discover", "Updates", "Installed", "Bundles", "WinPe"], vm.NavItems.Select(item => item.Key).ToArray());
         Assert.DoesNotContain(vm.MoreNavItems, item => item.Key == "Updates");
     }
 

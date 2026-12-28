@@ -1,0 +1,98 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:WinProvision.PeUi"
+             x:Class="WinProvision.PeUi.Views.ReviewPage"
+             x:DataType="local:ReviewPageViewModel">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="26,22" Spacing="16" MaxWidth="980" HorizontalAlignment="Stretch">
+            <TextBlock Text="Revisão"
+                       FontSize="20"
+                       FontWeight="SemiBold"
+                       Foreground="{StaticResource PeTextPrimary}"
+                       Margin="2,0,0,2" />
+
+            <!-- Cartão de campos em duas colunas -->
+            <Border Classes="pe-card" Padding="22,18">
+                <StackPanel Spacing="16">
+                    <TextBlock Text="Revisão da instalação"
+                               FontSize="15.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PeTextPrimary}" />
+
+                    <Grid ColumnDefinitions="*, 32, *">
+                        <!-- Coluna esquerda -->
+                        <ItemsControl Grid.Column="0" ItemsSource="{Binding LeftFields}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="local:Field">
+                                    <StackPanel Spacing="3" Margin="0,0,0,16">
+                                        <TextBlock Text="{Binding Label}"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource PeTextMuted}" />
+                                        <TextBlock Text="{Binding Value}"
+                                                   FontSize="14"
+                                                   FontWeight="Medium"
+                                                   Foreground="{Binding IsDanger, Converter={x:Static local:PeUiConverters.DangerValueBrush}}"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- Coluna direita -->
+                        <ItemsControl Grid.Column="2" ItemsSource="{Binding RightFields}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="local:Field">
+                                    <StackPanel Spacing="3" Margin="0,0,0,16">
+                                        <TextBlock Text="{Binding Label}"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource PeTextMuted}" />
+                                        <TextBlock Text="{Binding Value}"
+                                                   FontSize="14"
+                                                   FontWeight="Medium"
+                                                   Foreground="{Binding IsDanger, Converter={x:Static local:PeUiConverters.DangerValueBrush}}"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Faixa de alerta vermelha -->
+            <Border Background="{StaticResource PeBgDangerSurface}"
+                    BorderBrush="{StaticResource PeBorderDanger}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="18,14">
+                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <Path Width="18"
+                          Height="18"
+                          Stretch="Uniform"
+                          Fill="{StaticResource PeDanger}"
+                          Data="M12,2 L22,20 H2 Z M11,9 H13 V14 H11 Z M11,16 H13 V18 H11 Z"
+                          VerticalAlignment="Center" />
+                    <TextBlock Text="Os dados dos discos listados serão apagados permanentemente"
+                               FontSize="14"
+                               FontWeight="SemiBold"
+                               Foreground="#F0D0CE"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+
+            <!-- Campo de confirmação (placeholder vazio) -->
+            <Border Classes="pe-card" Padding="20,16">
+                <StackPanel Spacing="9">
+                    <TextBlock Text="Digite APAGAR para confirmar"
+                               FontSize="12.5"
+                               Foreground="{StaticResource PeTextSecondary}" />
+                    <TextBox Classes="pe-input"
+                             Text="{Binding ConfirmText, Mode=TwoWay}"
+                             HorizontalAlignment="Stretch" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

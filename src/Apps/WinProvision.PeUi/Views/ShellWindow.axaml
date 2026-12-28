@@ -1,0 +1,325 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:WinProvision.PeUi"
+        xmlns:views="using:WinProvision.PeUi.Views"
+        x:Class="WinProvision.PeUi.Views.ShellWindow"
+        x:DataType="local:ShellViewModel"
+        Title="WinProvision"
+        Icon="/Assets/winprovision.ico"
+        WindowState="FullScreen"
+        WindowDecorations="None"
+        Topmost="False"
+        CanResize="False"
+        MinWidth="1024"
+        MinHeight="768"
+        Background="{StaticResource PeBgWindow}">
+
+    <Window.Styles>
+        <!-- Item da barra lateral -->
+        <Style Selector="Border.pe-step-row">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="10,9" />
+            <Setter Property="Margin" Value="0,2" />
+        </Style>
+        <Style Selector="Border.pe-step-row.active">
+            <Setter Property="Background" Value="#262626" />
+        </Style>
+        <Style Selector="Border.pe-step-indicator">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Border.pe-step-indicator.active">
+            <Setter Property="Background" Value="{StaticResource PeAccent}" />
+        </Style>
+        <Style Selector="Border.pe-step-badge">
+            <Setter Property="Background" Value="#2D2D2D" />
+        </Style>
+        <Style Selector="Border.pe-step-badge.active">
+            <Setter Property="Background" Value="{StaticResource PeAccent}" />
+        </Style>
+        <Style Selector="Border.pe-step-badge.done">
+            <Setter Property="Background" Value="#333333" />
+        </Style>
+        <Style Selector="TextBlock.pe-step-num">
+            <Setter Property="Foreground" Value="#8A8A8A" />
+        </Style>
+        <Style Selector="TextBlock.pe-step-num.active">
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+        <Style Selector="TextBlock.pe-step-num.done">
+            <Setter Property="Foreground" Value="#A8A8A8" />
+        </Style>
+        <Style Selector="TextBlock.pe-step-title">
+            <Setter Property="Foreground" Value="#969696" />
+            <Setter Property="FontWeight" Value="Normal" />
+        </Style>
+        <Style Selector="TextBlock.pe-step-title.active">
+            <Setter Property="Foreground" Value="{StaticResource PeTextPrimary}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.pe-step-title.done">
+            <Setter Property="Foreground" Value="#C8C8C8" />
+        </Style>
+    </Window.Styles>
+
+    <Grid RowDefinitions="Auto, *, Auto">
+        <!-- Cabeçalho -->
+        <Border Grid.Row="0"
+                Background="{StaticResource PeBgChrome}"
+                BorderBrush="{StaticResource PeBorderSubtle}"
+                BorderThickness="0,0,0,1"
+                Padding="20,10">
+            <Grid ColumnDefinitions="Auto, *, Auto">
+                <!-- Logo + Nome + Modo -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <Image Source="/Assets/package-logo.png"
+                           Width="26"
+                           Height="26"
+                           Stretch="Uniform"
+                           RenderOptions.BitmapInterpolationMode="HighQuality"
+                           VerticalAlignment="Center" />
+
+                    <TextBlock Text="WinProvision"
+                               FontSize="17"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PeTextPrimary}"
+                               VerticalAlignment="Center" />
+
+                    <Border Background="{StaticResource PeBgBadgeMode}"
+                            BorderBrush="{StaticResource PeBorderBadgeMode}"
+                            BorderThickness="1"
+                            CornerRadius="5"
+                            Padding="9,3"
+                            Margin="2,0,0,0"
+                            VerticalAlignment="Center">
+                        <TextBlock Text="{Binding ModeLabel}"
+                                   FontSize="12"
+                                   FontWeight="Medium"
+                                   Foreground="{StaticResource PeTextMode}" />
+                    </Border>
+                </StackPanel>
+
+                <!-- Indicadores de status à direita -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="18" VerticalAlignment="Center">
+                    <!-- Drivers, só quando a mídia traz algum -->
+                    <TextBlock Text="{Binding DriversLabel}"
+                               IsVisible="{Binding DriversLabel, Converter={x:Static local:PeUiConverters.HasText}}"
+                               FontSize="12.5"
+                               Foreground="{StaticResource PeTextSecondary}"
+                               VerticalAlignment="Center" />
+
+                    <!-- Rede -->
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Path Width="14" Height="14"
+                              Stretch="Uniform"
+                              Stroke="{StaticResource PeTextSecondary}"
+                              StrokeThickness="1.6"
+                              StrokeLineCap="Round"
+                              StrokeJoin="Round"
+                              Data="M9,2 H15 V7 H9 Z M2,17 H8 V22 H2 Z M16,17 H22 V22 H16 Z M12,7 V12 M5,17 V12 H19 V17"
+                              VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding NetworkLabel}"
+                                   FontSize="12.5"
+                                   Foreground="{StaticResource PeTextSecondary}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <!-- Firmware (UEFI) -->
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Path Width="14" Height="14"
+                              Stretch="Uniform"
+                              Stroke="{StaticResource PeTextSecondary}"
+                              StrokeThickness="1.6"
+                              StrokeLineCap="Round"
+                              StrokeJoin="Round"
+                              Data="M6,6 H18 V18 H6 Z M9,9 H15 V15 H9 Z M9,2 V6 M15,2 V6 M9,18 V22 M15,18 V22 M2,9 H6 M2,15 H6 M18,9 H22 M18,15 H22"
+                              VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding FirmwareLabel}"
+                                   FontSize="12.5"
+                                   Foreground="{StaticResource PeTextSecondary}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <!-- Energia (AC) -->
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Path Width="14" Height="14"
+                              Stretch="Uniform"
+                              Stroke="{StaticResource PeTextSecondary}"
+                              StrokeThickness="1.6"
+                              StrokeLineCap="Round"
+                              StrokeJoin="Round"
+                              Data="M9,2 V7 M15,2 V7 M6,7 H18 V12 A6,6 0 0 1 12,18 A6,6 0 0 1 6,12 Z M12,18 V22"
+                              VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding PowerLabel}"
+                                   FontSize="12.5"
+                                   Foreground="{StaticResource PeTextSecondary}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <!-- Relógio -->
+                    <TextBlock Text="{Binding Clock}"
+                               FontSize="12.5"
+                               FontWeight="Medium"
+                               Foreground="{StaticResource PeTextPrimary}"
+                               VerticalAlignment="Center"
+                               Margin="4,0,0,0" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Conteúdo: barra lateral opcional + área da página -->
+        <Grid Grid.Row="1" ColumnDefinitions="Auto, *">
+            <!-- Barra lateral de etapas (modo interativo) -->
+            <Border Grid.Column="0"
+                    IsVisible="{Binding ShowSidebar}"
+                    Width="210"
+                    Background="{StaticResource PeBgSidebar}"
+                    BorderBrush="{StaticResource PeBorderSubtle}"
+                    BorderThickness="0,0,1,0"
+                    Padding="10,20">
+                <ItemsControl ItemsSource="{Binding Steps}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="local:WizardStep">
+                            <Grid ColumnDefinitions="Auto, *">
+                                <Border Grid.Column="0"
+                                        Classes="pe-step-indicator"
+                                        Classes.active="{Binding IsActive}"
+                                        Width="3"
+                                        CornerRadius="2"
+                                        Margin="0,7,4,7" />
+                                <Border Grid.Column="1"
+                                        Classes="pe-step-row"
+                                        Classes.active="{Binding IsActive}">
+                                    <Grid ColumnDefinitions="Auto, *, Auto">
+                                        <Border Grid.Column="0"
+                                                Classes="pe-step-badge"
+                                                Classes.active="{Binding IsActive}"
+                                                Classes.done="{Binding IsDone}"
+                                                Width="22"
+                                                Height="22"
+                                                CornerRadius="11"
+                                                Margin="0,0,10,0">
+                                            <TextBlock Text="{Binding Number}"
+                                                       Classes="pe-step-num"
+                                                       Classes.active="{Binding IsActive}"
+                                                       Classes.done="{Binding IsDone}"
+                                                       FontSize="11.5"
+                                                       FontWeight="SemiBold"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding Title}"
+                                                   Classes="pe-step-title"
+                                                   Classes.active="{Binding IsActive}"
+                                                   Classes.done="{Binding IsDone}"
+                                                   FontSize="13.5"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+                                        <Path Grid.Column="2"
+                                              IsVisible="{Binding IsDone}"
+                                              Width="13"
+                                              Height="13"
+                                              Stretch="Uniform"
+                                              Stroke="{StaticResource PeSuccess}"
+                                              StrokeThickness="2.2"
+                                              StrokeLineCap="Round"
+                                              StrokeJoin="Round"
+                                              Data="M4,12 L9.5,17.5 L20,6.5"
+                                              VerticalAlignment="Center"
+                                              Margin="6,0,0,0" />
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+
+            <!-- Área central -->
+            <ContentControl Grid.Column="1"
+                            Content="{Binding Page}"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch">
+                <ContentControl.DataTemplates>
+                    <DataTemplate DataType="{x:Type local:WaitPageViewModel}">
+                        <views:WaitPage />
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type local:SystemPageViewModel}">
+                        <views:SystemPage />
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type local:DiskPageViewModel}">
+                        <views:DiskPage />
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type local:ExtrasPageViewModel}">
+                        <views:ExtrasPage />
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type local:ReviewPageViewModel}">
+                        <views:ReviewPage />
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type local:ProgressPageViewModel}">
+                        <views:ProgressPage />
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type local:CountdownPageViewModel}">
+                        <views:CountdownPage />
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type local:ResultPageViewModel}">
+                        <views:ResultPage />
+                    </DataTemplate>
+                </ContentControl.DataTemplates>
+            </ContentControl>
+        </Grid>
+
+        <!-- Rodapé -->
+        <Border Grid.Row="2"
+                IsVisible="{Binding ShowFooter}"
+                Background="{StaticResource PeBgChrome}"
+                BorderBrush="{StaticResource PeBorderSubtle}"
+                BorderThickness="0,1,0,0"
+                Padding="20,10">
+            <Grid ColumnDefinitions="Auto, *, Auto">
+                <!-- Prompt de comando -->
+                <Button Grid.Column="0"
+                        Classes="pe-btn-secondary"
+                        Command="{Binding OpenPromptCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Path Width="15" Height="13"
+                              Stretch="Uniform"
+                              Stroke="{StaticResource PeTextSecondary}"
+                              StrokeThickness="1.7"
+                              StrokeLineCap="Round"
+                              StrokeJoin="Round"
+                              Data="M2,4 H22 V20 H2 Z M6,10 L9.5,12.5 L6,15 M11.5,15 H16"
+                              VerticalAlignment="Center" />
+                        <TextBlock Text="Prompt de comando"
+                                   FontSize="12.5"
+                                   FontWeight="Medium"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <!-- Botões à direita -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <Button Classes="pe-btn-secondary"
+                            Content="{Binding BackText}"
+                            Command="{Binding BackCommand}"
+                            IsVisible="{Binding BackText, Converter={x:Static local:PeUiConverters.HasText}}"
+                            MinWidth="82" />
+
+                    <Button Classes="pe-btn-secondary"
+                            Content="{Binding SecondaryText}"
+                            Command="{Binding SecondaryCommand}"
+                            IsVisible="{Binding SecondaryText, Converter={x:Static local:PeUiConverters.HasText}}"
+                            MinWidth="82" />
+
+                    <Button Classes="pe-btn-primary"
+                            Classes.danger="{Binding PrimaryIsDanger}"
+                            Content="{Binding PrimaryText}"
+                            Command="{Binding PrimaryCommand}"
+                            IsVisible="{Binding PrimaryText, Converter={x:Static local:PeUiConverters.HasText}}"
+                            MinWidth="92" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

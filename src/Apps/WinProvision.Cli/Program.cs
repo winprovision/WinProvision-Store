@@ -1,6 +1,7 @@
 using System.Text;
 using WinProvision.Cli.Output;
 using WinProvision.Cli.Runtime;
+using WinProvision.Extensions.WinPe.Build;
 using WinProvision.Providers.WinGet.ComInstaller;
 
 try
@@ -14,6 +15,20 @@ catch (IOException)
 
 if (args.Length > 0 && args[0] == ElevatedComProtocol.Command)
     return await CliComposition.RunWinGetComWorkerAsync(AppContext.BaseDirectory, args[1..], Console.Out);
+
+if (args.Length >= 2
+    && args[0] == WinPeElevatedMediaClient.WinPeCommand
+    && args[1] == WinPeElevatedMediaClient.GenerateSubcommand)
+{
+    using var workerCancellation = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, eventArgs) =>
+    {
+        eventArgs.Cancel = true;
+        workerCancellation.Cancel();
+    };
+    return await CliComposition.RunWinPeGenerateWorkerAsync(
+        AppContext.BaseDirectory, args[2..], Console.Out, workerCancellation.Token);
+}
 
 using var cancellation = new CancellationTokenSource();
 var interrupts = new CancelKeyHandler(cancellation, Console.Error, Environment.Exit, CliProgressRenderer.RestoreActiveCursor);

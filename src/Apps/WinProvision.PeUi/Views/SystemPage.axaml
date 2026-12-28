@@ -1,0 +1,369 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:WinProvision.PeUi"
+             x:Class="WinProvision.PeUi.Views.SystemPage"
+             x:DataType="local:SystemPageViewModel">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="26,20" Spacing="14" MaxWidth="980" HorizontalAlignment="Stretch">
+            <!-- Erro da escolha anterior -->
+            <Border Background="{StaticResource PeBgDangerSurface}"
+                    BorderBrush="{StaticResource PeBorderDanger}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="12,10"
+                    IsVisible="{Binding Error, Converter={x:Static local:PeUiConverters.HasText}}">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Path Width="15"
+                          Height="15"
+                          Stretch="Uniform"
+                          Fill="{StaticResource PeDanger}"
+                          Data="M12,2 L22,20 H2 Z M11,9 H13 V14 H11 Z M11,16 H13 V18 H11 Z"
+                          VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Error}"
+                               FontSize="12.5"
+                               Foreground="{StaticResource PeDangerText}"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+
+            <!-- Origem da imagem -->
+            <Border Classes="pe-card" Padding="18,14">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Origem da imagem"
+                               FontSize="15.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PeTextPrimary}" />
+
+                    <Grid ColumnDefinitions="*, 10, *">
+                        <!-- Baixar da Microsoft -->
+                        <Button Grid.Column="0"
+                                Classes="pe-option-card"
+                                Classes.selected="{Binding IsDownloadSelected}"
+                                Command="{Binding SelectDownloadCommand}"
+                                Padding="14,12">
+                            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                <Grid Width="18" Height="18" VerticalAlignment="Center">
+                                    <Ellipse Stroke="#6E6E6E"
+                                             StrokeThickness="1.6"
+                                             IsVisible="{Binding !IsDownloadSelected}" />
+                                    <Ellipse Stroke="{StaticResource PeAccent}"
+                                             StrokeThickness="1.8"
+                                             IsVisible="{Binding IsDownloadSelected}" />
+                                    <Ellipse Width="8" Height="8"
+                                             Fill="{StaticResource PeAccent}"
+                                             HorizontalAlignment="Center"
+                                             VerticalAlignment="Center"
+                                             IsVisible="{Binding IsDownloadSelected}" />
+                                </Grid>
+
+                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Baixar da Microsoft"
+                                               FontSize="14"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource PeTextPrimary}" />
+                                    <TextBlock Text="Catálogo oficial (x64)"
+                                               FontSize="12"
+                                               Foreground="{StaticResource PeTextMuted}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Imagem local -->
+                        <Button Grid.Column="2"
+                                Classes="pe-option-card"
+                                Classes.selected="{Binding IsLocalSelected}"
+                                Classes.blocked="{Binding !HasLocalImage}"
+                                IsEnabled="{Binding HasLocalImage}"
+                                Command="{Binding SelectLocalCommand}"
+                                Padding="14,12">
+                            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                <Grid Width="18"
+                                      Height="18"
+                                      VerticalAlignment="Center"
+                                      IsVisible="{Binding HasLocalImage}">
+                                    <Ellipse Stroke="#6E6E6E"
+                                             StrokeThickness="1.6"
+                                             IsVisible="{Binding !IsLocalSelected}" />
+                                    <Ellipse Stroke="{StaticResource PeAccent}"
+                                             StrokeThickness="1.8"
+                                             IsVisible="{Binding IsLocalSelected}" />
+                                    <Ellipse Width="8" Height="8"
+                                             Fill="{StaticResource PeAccent}"
+                                             HorizontalAlignment="Center"
+                                             VerticalAlignment="Center"
+                                             IsVisible="{Binding IsLocalSelected}" />
+                                </Grid>
+
+                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Imagem local"
+                                               FontSize="14"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource PeTextPrimary}" />
+                                    <TextBlock Text="{Binding LocalImageSubtitle}"
+                                               FontSize="12"
+                                               Foreground="{StaticResource PeTextMuted}"
+                                               TextTrimming="CharacterEllipsis"
+                                               IsVisible="{Binding HasLocalImage}" />
+                                    <TextBlock Text="{Binding LocalImageSubtitle}"
+                                               FontSize="12"
+                                               FontWeight="Medium"
+                                               Foreground="{StaticResource PeWarning}"
+                                               TextWrapping="Wrap"
+                                               IsVisible="{Binding !HasLocalImage}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Baixar da Microsoft: versão e idioma -->
+            <Border Classes="pe-card"
+                    Padding="18,14"
+                    IsVisible="{Binding IsDownloadSelected}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Versão e idioma"
+                               FontSize="15.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PeTextPrimary}" />
+
+                    <Grid ColumnDefinitions="*, 14, *">
+                        <StackPanel Grid.Column="0" Spacing="6">
+                            <TextBlock Text="Versão"
+                                       FontSize="12"
+                                       Foreground="{StaticResource PeTextMuted}" />
+                            <ComboBox ItemsSource="{Binding Releases}"
+                                      SelectedItem="{Binding SelectedRelease, Mode=TwoWay}"
+                                      HorizontalAlignment="Stretch"
+                                      MinHeight="38">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="local:ReleaseOption">
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Spacing="6">
+                            <TextBlock Text="Idioma"
+                                       FontSize="12"
+                                       Foreground="{StaticResource PeTextMuted}" />
+                            <ComboBox ItemsSource="{Binding Languages}"
+                                      SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}"
+                                      IsEnabled="{Binding IsLanguageEnabled}"
+                                      HorizontalAlignment="Stretch"
+                                      MinHeight="38">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Text="{Binding}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Carregamento do catálogo -->
+                    <StackPanel Spacing="8"
+                                Margin="0,2,0,0"
+                                IsVisible="{Binding IsLoading}">
+                        <ProgressBar Classes="pe-progress"
+                                     IsIndeterminate="True" />
+                        <TextBlock Text="{Binding LoadStatus}"
+                                   FontSize="12.5"
+                                   Foreground="{StaticResource PeTextSecondary}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <!-- Falha ao consultar catálogo -->
+                    <Border Background="{StaticResource PeBgDangerSurface}"
+                            BorderBrush="{StaticResource PeBorderDanger}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12,10"
+                            IsVisible="{Binding HasLoadError}">
+                        <Grid ColumnDefinitions="*, Auto">
+                            <StackPanel Grid.Column="0"
+                                        Orientation="Horizontal"
+                                        Spacing="8"
+                                        VerticalAlignment="Center">
+                                <Path Width="15"
+                                      Height="15"
+                                      Stretch="Uniform"
+                                      Fill="{StaticResource PeDanger}"
+                                      Data="M12,2 L22,20 H2 Z M11,9 H13 V14 H11 Z M11,16 H13 V18 H11 Z"
+                                      VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding LoadError}"
+                                           FontSize="12.5"
+                                           Foreground="{StaticResource PeDangerText}"
+                                           TextWrapping="Wrap"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+
+                            <Button Grid.Column="1"
+                                    Classes="pe-btn-secondary"
+                                    Content="Tentar de novo"
+                                    Command="{Binding RetryLoadCommand}"
+                                    Margin="12,0,0,0"
+                                    VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Baixar da Microsoft: edições -->
+            <Border Classes="pe-card"
+                    Padding="18,14"
+                    IsVisible="{Binding ShowDownloadEditions}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Edição do Windows"
+                               FontSize="15.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PeTextPrimary}" />
+
+                    <ItemsControl ItemsSource="{Binding DownloadEditions}"
+                                  Margin="0,0,-8,-8"
+                                  IsVisible="{Binding HasDownloadEditions}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:OptionItem">
+                                <Button Classes="pe-option-card"
+                                        Classes.selected="{Binding IsSelected}"
+                                        Command="{Binding SelectCommand}"
+                                        Padding="14,12"
+                                        Margin="0,0,8,8">
+                                    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                        <Grid Width="18" Height="18" VerticalAlignment="Center">
+                                            <Ellipse Stroke="#6E6E6E"
+                                                     StrokeThickness="1.6"
+                                                     IsVisible="{Binding !IsSelected}" />
+                                            <Ellipse Stroke="{StaticResource PeAccent}"
+                                                     StrokeThickness="1.8"
+                                                     IsVisible="{Binding IsSelected}" />
+                                            <Ellipse Width="8" Height="8"
+                                                     Fill="{StaticResource PeAccent}"
+                                                     HorizontalAlignment="Center"
+                                                     VerticalAlignment="Center"
+                                                     IsVisible="{Binding IsSelected}" />
+                                        </Grid>
+
+                                        <TextBlock Text="{Binding Label}"
+                                                   FontSize="14"
+                                                   FontWeight="Medium"
+                                                   Foreground="{StaticResource PeTextPrimary}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="Nenhuma edição compatível encontrada para este idioma."
+                               FontSize="13"
+                               Foreground="{StaticResource PeTextMuted}"
+                               IsVisible="{Binding ShowNoDownloadEditions}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Imagem local: arquivo e edição -->
+            <Border Classes="pe-card"
+                    Padding="18,14"
+                    IsVisible="{Binding IsLocalSelected}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Imagem local"
+                               FontSize="15.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PeTextPrimary}" />
+
+                    <Border Background="{StaticResource PeBgItem}"
+                            BorderBrush="{StaticResource PeBorderItem}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="12,9">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Arquivo na mídia"
+                                       FontSize="11.5"
+                                       Foreground="{StaticResource PeTextMuted}" />
+                            <TextBlock Text="{Binding LocalImageName}"
+                                       FontFamily="Consolas, Lucida Console, monospace"
+                                       FontSize="13.5"
+                                       FontWeight="Medium"
+                                       Foreground="{StaticResource PeTextPrimary}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Spacing="10" IsVisible="{Binding HasLocalEditionList}">
+                        <TextBlock Text="Edição do Windows"
+                                   FontSize="12.5"
+                                   Foreground="{StaticResource PeTextMuted}" />
+
+                        <ItemsControl ItemsSource="{Binding LocalEditions}"
+                                      Margin="0,0,-8,-8">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="2" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="local:OptionItem">
+                                    <Button Classes="pe-option-card"
+                                            Classes.selected="{Binding IsSelected}"
+                                            Command="{Binding SelectCommand}"
+                                            Padding="14,12"
+                                            Margin="0,0,8,8">
+                                        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                            <Grid Width="18" Height="18" VerticalAlignment="Center">
+                                                <Ellipse Stroke="#6E6E6E"
+                                                         StrokeThickness="1.6"
+                                                         IsVisible="{Binding !IsSelected}" />
+                                                <Ellipse Stroke="{StaticResource PeAccent}"
+                                                         StrokeThickness="1.8"
+                                                         IsVisible="{Binding IsSelected}" />
+                                                <Ellipse Width="8" Height="8"
+                                                         Fill="{StaticResource PeAccent}"
+                                                         HorizontalAlignment="Center"
+                                                         VerticalAlignment="Center"
+                                                         IsVisible="{Binding IsSelected}" />
+                                            </Grid>
+
+                                            <TextBlock Text="{Binding Label}"
+                                                       FontSize="14"
+                                                       FontWeight="Medium"
+                                                       Foreground="{StaticResource PeTextPrimary}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <StackPanel Spacing="6" IsVisible="{Binding !HasLocalEditionList}">
+                        <TextBlock Text="Edição do Windows"
+                                   FontSize="12.5"
+                                   Foreground="{StaticResource PeTextMuted}" />
+                        <Border Background="{StaticResource PeBgItem}"
+                                BorderBrush="{StaticResource PeBorderItem}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="12,10">
+                            <TextBlock Text="{Binding LocalDefaultEditionText}"
+                                       FontSize="13.5"
+                                       FontWeight="Medium"
+                                       Foreground="{StaticResource PeTextPrimary}"
+                                       TextWrapping="Wrap" />
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

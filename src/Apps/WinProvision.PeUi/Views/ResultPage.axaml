@@ -1,0 +1,229 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:WinProvision.PeUi"
+             x:Class="WinProvision.PeUi.Views.ResultPage"
+             x:DataType="local:ResultPageViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="SelectableTextBlock.pe-save-status">
+            <Setter Property="Foreground" Value="{StaticResource PeSuccess}" />
+        </Style>
+        <Style Selector="SelectableTextBlock.pe-save-status.error">
+            <Setter Property="Foreground" Value="{StaticResource PeDangerText}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid Margin="24">
+        <Border Classes="pe-card"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                MinWidth="420"
+                MaxWidth="620"
+                Padding="0"
+                CornerRadius="12">
+            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="32,28" Spacing="16">
+                    <!-- Ícone -->
+                    <Panel HorizontalAlignment="Center">
+                        <!-- Ícone de sucesso -->
+                        <Border Width="64"
+                                Height="64"
+                                CornerRadius="32"
+                                Background="#1A3327"
+                                BorderBrush="#2E6B4D"
+                                BorderThickness="1.5"
+                                HorizontalAlignment="Center"
+                                IsVisible="{Binding Succeeded}">
+                            <Path Width="28"
+                                  Height="28"
+                                  Stretch="Uniform"
+                                  Stroke="{StaticResource PeSuccess}"
+                                  StrokeThickness="2.8"
+                                  StrokeLineCap="Round"
+                                  StrokeJoin="Round"
+                                  Data="M4,12 L9.5,17.5 L20,6.5"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center" />
+                        </Border>
+
+                        <!-- Ícone de erro -->
+                        <Border Width="64"
+                                Height="64"
+                                CornerRadius="32"
+                                Background="{StaticResource PeBgDangerSurface}"
+                                BorderBrush="{StaticResource PeBorderDanger}"
+                                BorderThickness="1.5"
+                                HorizontalAlignment="Center"
+                                IsVisible="{Binding !Succeeded}">
+                            <Path Width="26"
+                                  Height="26"
+                                  Stretch="Uniform"
+                                  Stroke="{StaticResource PeDanger}"
+                                  StrokeThickness="2.8"
+                                  StrokeLineCap="Round"
+                                  Data="M6,6 L18,18 M18,6 L6,18"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center" />
+                        </Border>
+                    </Panel>
+
+                    <!-- Título -->
+                    <TextBlock Text="{Binding Title}"
+                               FontSize="22"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PeTextPrimary}"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap" />
+
+                    <!-- Texto principal -->
+                    <SelectableTextBlock Text="{Binding Message}"
+                                         FontSize="14"
+                                         Foreground="{StaticResource PeTextSecondary}"
+                                         TextAlignment="Center"
+                                         TextWrapping="Wrap" />
+
+                    <!-- Falha de ação no rodapé (ex.: Reiniciar) -->
+                    <Border Background="{StaticResource PeBgDangerSurface}"
+                            BorderBrush="{StaticResource PeBorderDanger}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="14,10"
+                            IsVisible="{Binding ActionError, Converter={x:Static local:PeUiConverters.HasText}}">
+                        <Grid ColumnDefinitions="Auto, *">
+                            <Path Grid.Column="0"
+                                  Width="15"
+                                  Height="15"
+                                  Stretch="Uniform"
+                                  Fill="{StaticResource PeDanger}"
+                                  Data="M12,2 L22,20 H2 Z M11,9 H13 V14 H11 Z M11,16 H13 V18 H11 Z"
+                                  Margin="0,0,8,0"
+                                  VerticalAlignment="Center" />
+                            <SelectableTextBlock Grid.Column="1"
+                                                 Text="{Binding ActionError}"
+                                                 FontSize="12.5"
+                                                 Foreground="{StaticResource PeDangerText}"
+                                                 TextWrapping="Wrap"
+                                                 VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Estado do disco (somente em falha com DiskState) -->
+                    <Border Background="#252525"
+                            BorderBrush="#353535"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="14,10"
+                            IsVisible="{Binding DiskState, Converter={x:Static local:PeUiConverters.HasText}}">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="Estado do disco"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource PeTextMuted}" />
+                            <SelectableTextBlock Text="{Binding DiskState}"
+                                                 FontSize="13.5"
+                                                 Foreground="{StaticResource PeTextPrimary}"
+                                                 TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Detalhes técnicos recolhidos -->
+                    <Expander Header="Detalhes técnicos"
+                              IsExpanded="False"
+                              HorizontalAlignment="Stretch"
+                              Background="#252525"
+                              BorderBrush="#353535"
+                              BorderThickness="1"
+                              CornerRadius="8"
+                              IsVisible="{Binding HasTechnicalDetails}">
+                        <Expander.Resources>
+                            <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#252525" />
+                            <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#2C2C2C" />
+                            <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed" Color="#2C2C2C" />
+                            <SolidColorBrush x:Key="ExpanderContentBackground" Color="#252525" />
+                        </Expander.Resources>
+                        <StackPanel Spacing="10">
+                            <StackPanel Spacing="3"
+                                        IsVisible="{Binding TechnicalMessage, Converter={x:Static local:PeUiConverters.HasText}}">
+                                <TextBlock Text="Mensagem completa"
+                                           FontSize="11.5"
+                                           Foreground="{StaticResource PeTextMuted}" />
+                                <SelectableTextBlock Text="{Binding TechnicalMessage}"
+                                                     FontSize="12.5"
+                                                     Foreground="{StaticResource PeTextPrimary}"
+                                                     TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <StackPanel Spacing="3"
+                                        IsVisible="{Binding WarningsText, Converter={x:Static local:PeUiConverters.HasText}}">
+                                <TextBlock Text="Avisos"
+                                           FontSize="11.5"
+                                           Foreground="{StaticResource PeTextMuted}" />
+                                <SelectableTextBlock Text="{Binding WarningsText}"
+                                                     FontSize="12.5"
+                                                     Foreground="{StaticResource PeWarning}"
+                                                     TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <StackPanel Spacing="3"
+                                        IsVisible="{Binding LogPath, Converter={x:Static local:PeUiConverters.HasText}}">
+                                <TextBlock Text="Caminho do registro"
+                                           FontSize="11.5"
+                                           Foreground="{StaticResource PeTextMuted}" />
+                                <SelectableTextBlock Text="{Binding LogPath}"
+                                                     FontFamily="Consolas, Lucida Console, monospace"
+                                                     FontSize="12.5"
+                                                     Foreground="{StaticResource PeTextPrimary}"
+                                                     TextWrapping="Wrap" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Expander>
+
+                    <!-- Salvar registro -->
+                    <Border Background="#252525"
+                            BorderBrush="#353535"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="14,12"
+                            IsVisible="{Binding CanSaveLog}">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Salvar registro"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource PeTextSecondary}" />
+
+                            <Grid ColumnDefinitions="*, 10, Auto">
+                                <ComboBox Grid.Column="0"
+                                          ItemsSource="{Binding LogVolumes}"
+                                          SelectedItem="{Binding SelectedLogVolume, Mode=TwoWay}"
+                                          HorizontalAlignment="Stretch"
+                                          MinHeight="36">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="local:LogTargetVolume">
+                                            <TextBlock Text="{Binding Label}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+
+                                <Button Grid.Column="2"
+                                        Classes="pe-btn-secondary"
+                                        Content="Salvar"
+                                        Command="{Binding SaveLogCommand}"
+                                        MinHeight="36"
+                                        MinWidth="84" />
+                            </Grid>
+
+                            <SelectableTextBlock Classes="pe-save-status"
+                                                 Classes.error="{Binding LogSaveIsError}"
+                                                 Text="{Binding LogSaveMessage}"
+                                                 FontSize="12"
+                                                 TextWrapping="Wrap"
+                                                 IsVisible="{Binding LogSaveMessage, Converter={x:Static local:PeUiConverters.HasText}}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>
