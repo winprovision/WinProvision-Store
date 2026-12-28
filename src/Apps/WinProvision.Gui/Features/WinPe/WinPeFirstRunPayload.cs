@@ -2,6 +2,11 @@ using System.IO.Compression;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Updates;
 using WinProvision.Contracts.WinPe;
+using WinProvision.Engine.Base.Bundles;
+using WinProvision.Extensions.OfflinePackage;
+using WinProvision.Gui.Features.Bundles;
+using WinProvision.Gui.Features.Provisioning;
+using WinProvision.Orchestration.Bundles;
 using WinProvision.Platform.Localization;
 using WinProvision.Providers.Provisioning.Profile;
 using WinProvision.Providers.Provisioning.Unattend;
@@ -17,6 +22,9 @@ internal sealed record WinPeFirstRunOptions(
     string? OfflinePackagePath,
     bool AllowUnsigned);
 
+/// <param name="Warnings">O que ficou de fora sem impedir a mídia.</param>
+internal sealed record WinPeFirstRunFiles(IReadOnlyList<WinPeBootstrapFile> Files, IReadOnlyList<string> Warnings);
+
 /// <summary>Reúne instalador, perfil, pacote offline e scripts que vão para a pasta <c>WinProvision</c> da mídia.</summary>
 internal static class WinPeFirstRunPayload
 {
@@ -24,7 +32,7 @@ internal static class WinPeFirstRunPayload
     private const string OfflineIndex = "offline.json";
 
     /// <param name="workDirectory">Pasta temporária, só desta geração, para os scripts.</param>
-    public static async Task<OperationResult<IReadOnlyList<WinPeBootstrapFile>>> BuildAsync(
+    public static async Task<OperationResult<WinPeFirstRunFiles>> BuildAsync(
         WinPeFirstRunOptions options,
         IAppInstallerSource? installerSource,
         string appDirectory,
@@ -33,9 +41,27 @@ internal static class WinPeFirstRunPayload
         CancellationToken cancellationToken)
     {
         var files = new List<WinPeBootstrapFile>();
+        var warnings = new List<string>();
+        Directory.CreateDirectory(workDirectory);
 
         if (options.ProfilePath is { } profilePath)
         {
+            // A coleção de pacotes também é .json, com outro formato: vira um perfil só com os programas.
+            if (await ReadCollectionAsync(profilePath, cancellationToken).ConfigureAwait(false) is { } collection)
+            {
+                var (profile, skipped) = CollectionProfile.Create(collection);
+                if (profile.Software.Packages.Count == 0)
+                    return Fail(OperationErrorCode.InvalidArgument,
+                        string.Format(Localizer.T("The collection '{0}' has no WinGet, Chocolatey or Microsoft Store packages."), profilePath));
+                if (skipped.Count > 0)
+                    warnings.Add(string.Format(
+                        Localizer.T("Left out, because the first logon only installs WinGet, Chocolatey and Microsoft Store packages: {0}"),
+                        string.Join(", ", skipped)));
+
+                profilePath = Path.Combine(workDirectory, UnattendMediaBundleBuilder.ProfileFileName);
+                await File.WriteAllTextAsync(profilePath, ProvisioningProfileSerializer.Serialize(profile), cancellationToken).ConfigureAwait(false);
+            }
+
             var loaded = await new LocalProfileSource(profilePath).LoadAsync(cancellationToken).ConfigureAwait(false);
             if (loaded.Value is not { } value)
                 return Fail(loaded.ErrorCode, loaded.Message ?? Localizer.T("Invalid profile."));
@@ -57,10 +83,10 @@ internal static class WinPeFirstRunPayload
             if (!IsOfflinePackage(package))
                 return Fail(OperationErrorCode.InvalidArgument,
                     string.Format(Localizer.T("'{0}' is not an offline package exported by WinProvision."), package));
-            files.Add(new(Path.GetFullPath(package), WinPeFirstRun.OfflinePackageFileName));
+            files.Add(new(await WithoutApplicationAsync(Path.GetFullPath(package), workDirectory, cancellationToken).ConfigureAwait(false),
+                WinPeFirstRun.OfflinePackageFileName));
         }
 
-        Directory.CreateDirectory(workDirectory);
         foreach (var (name, script) in new[]
             {
                 (WinPeFirstRun.SetupCompleteScript, UnattendFirstRunBuilder.BuildSetupComplete(options.AllowUnsigned)),
@@ -97,7 +123,7 @@ internal static class WinPeFirstRunPayload
             files.Add(Installer(installer));
         }
 
-        return OperationResults.Ok<IReadOnlyList<WinPeBootstrapFile>>(files);
+        return OperationResults.Ok(new WinPeFirstRunFiles(files, warnings));
     }
 
     // O script procura o instalador pelo nome padrão; um arquivo renomeado pela pessoa também precisa servir.
@@ -123,6 +149,36 @@ internal static class WinPeFirstRunPayload
         }
     }
 
-    private static OperationResult<IReadOnlyList<WinPeBootstrapFile>> Fail(OperationErrorCode code, string message) =>
-        OperationResults.Fail<IReadOnlyList<WinPeBootstrapFile>>(code, message);
+    /// <summary>Nulo quando o arquivo não é uma coleção; quem lê o perfil relata o erro.</summary>
+    private static async Task<PackageBundle?> ReadCollectionAsync(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return new FileInfo(path) is { Exists: true, Length: <= BundlesService.MaxBundleBytes }
+                ? BundleDocuments.Parse(await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false)).Value
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    // A mídia já leva o instalador do app: a cópia dentro do ZIP só ocuparia espaço.
+    private static async Task<string> WithoutApplicationAsync(string package, string workDirectory, CancellationToken cancellationToken)
+    {
+        var copy = Path.Combine(workDirectory, WinPeFirstRun.OfflinePackageFileName);
+        try
+        {
+            return await OfflinePackageBuilder.CopyWithoutApplicationAsync(package, copy, cancellationToken).ConfigureAwait(false) ? copy : package;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            // Sem espaço para a cópia, por exemplo: o ZIP original instala do mesmo jeito.
+            return package;
+        }
+    }
+
+    private static OperationResult<WinPeFirstRunFiles> Fail(OperationErrorCode code, string message) =>
+        OperationResults.Fail<WinPeFirstRunFiles>(code, message);
 }

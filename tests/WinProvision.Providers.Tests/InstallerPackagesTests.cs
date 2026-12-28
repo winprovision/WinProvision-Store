@@ -683,6 +683,17 @@ public sealed class InstallerPackagesTests : IDisposable
         using (var opened = (await OfflinePackageReader.OpenAsync(folder)).Value)
             Assert.NotNull(opened);
         Assert.True(File.Exists(Path.Combine(folder, "offline.json")));
+
+        // Para a mídia do WinPE, o mesmo pacote vai sem o aplicativo e continua válido.
+        var lean = Path.Combine(_root, $"enxuto-{ordinaryBuild}.zip");
+        Assert.Equal(!ordinaryBuild, await OfflinePackageBuilder.CopyWithoutApplicationAsync(zip, lean));
+        Assert.Equal(!ordinaryBuild, File.Exists(lean));
+        if (ordinaryBuild)
+            return;
+        using (var archive = ZipFile.OpenRead(lean))
+            Assert.All(archive.Entries, entry => Assert.True(entry.FullName == "offline.json" || entry.FullName.StartsWith("instaladores/", StringComparison.Ordinal)));
+        using (var opened = (await OfflinePackageReader.OpenAsync(lean)).Value)
+            Assert.NotNull(opened);
     }
 
     [Fact]

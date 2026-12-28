@@ -2,9 +2,11 @@ using System.Text;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Updates;
 using WinProvision.Contracts.WinPe;
+using WinProvision.Engine.Base.Bundles;
 using WinProvision.Extensions.WinPe;
 using WinProvision.Gui.Features.WinPe;
 using WinProvision.Platform.Localization;
+using WinProvision.Providers.Provisioning.Profile;
 using Xunit;
 
 namespace WinProvision.Gui.Tests;
@@ -738,6 +740,79 @@ public sealed class WinPeAutonomousViewModelTests
         {
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExportedPackageCollectionBecomesTheProfileOfTheMedia(bool wingetExport)
+    {
+        var root = Directory.CreateTempSubdirectory("wp-firstrun-").FullName;
+        try
+        {
+            var collection = Path.Combine(root, "colecao.json");
+            WriteCollection(collection, wingetExport ? BundleFormat.Winget : BundleFormat.UniGetUI,
+                new BundleEntry("winget", "7zip.7zip", "7-Zip", "24.09", "winget") { InstallationOptions = """{"InstallationScope":"machine"}""" },
+                new BundleEntry("msstore", "9NKSQGP7F2NH", "WhatsApp"),
+                new BundleEntry("chocolatey", "git", "Git"),
+                new BundleEntry("pwsh", "PSReadLine", "PSReadLine"));
+
+            // O perfil convertido fica na pasta temporária, que some no fim da geração.
+            OperationResult<ProvisioningProfile>? profile = null;
+            var client = new FakeMediaClient((request, _, _) =>
+            {
+                profile = ProvisioningProfileSerializer.Parse(
+                    File.ReadAllText(request.BootstrapFiles.Single(f => f.RelativePath == "winprovision-profile.json").SourcePath));
+                return Task.FromResult(OperationResults.Ok(new WinPeAutonomousMediaGenerationResult()));
+            });
+            var vm = await ReadyToGenerateAsync(client, root, new FakeInstallerSource(OperationResults.Ok(@"C:\Cache\WinProvision.Store-2.0.0-x64.msi")));
+            vm.Config.ProfileSourcePath = collection;
+
+            await vm.GenerateMediaAsync();
+
+            Assert.Equal(string.Empty, vm.ErrorMessage);
+            (string, string, string?)[] expected = wingetExport
+                ? [("store", "9NKSQGP7F2NH", null), ("winget", "7zip.7zip", null)]
+                : [("winget", "7zip.7zip", "machine"), ("store", "9NKSQGP7F2NH", null), ("choco", "git", null)];
+            Assert.Equal(expected, profile!.Value!.Software.Packages.Select(p => (p.Provider, p.Id, p.Scope)));
+            if (wingetExport)
+                Assert.Empty(vm.ResultWarnings);
+            else
+                Assert.Contains("PSReadLine", Assert.Single(vm.ResultWarnings), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task CollectionWithNothingTheFirstLogonInstallsIsRefused()
+    {
+        var root = Directory.CreateTempSubdirectory("wp-firstrun-").FullName;
+        try
+        {
+            var collection = Path.Combine(root, "colecao.ubundle");
+            WriteCollection(collection, BundleFormat.UniGetUI, new BundleEntry("pwsh", "PSReadLine", "PSReadLine"));
+            var client = new FakeMediaClient();
+            var vm = await ReadyToGenerateAsync(client, root, new FakeInstallerSource(OperationResults.Ok(@"C:\Cache\WinProvision.Store-2.0.0-x64.msi")));
+            vm.Config.ProfileSourcePath = collection;
+
+            await vm.GenerateMediaAsync();
+
+            Assert.Equal(0, client.Calls);
+            Assert.Contains(collection, vm.ErrorMessage, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static void WriteCollection(string path, BundleFormat format, params BundleEntry[] entries)
+    {
+        using var stream = File.Create(path);
+        PackageBundleCodec.Write(stream, new PackageBundle(entries), format);
     }
 
     [Fact]

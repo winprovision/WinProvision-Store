@@ -32,6 +32,7 @@ public sealed class OfflinePackageBuilder(OfflineDownload download, string? appl
     public const string IndexFileName = "offline.json";
     public const string InstallersFolder = "instaladores";
     public const string ScriptFileName = "Instalar.cmd";
+    private const string ReadmeFileName = "LEIA-ME.txt";
     private const string DependenciesFolder = "Dependencies";
     private const string ApplicationFolder = "app";
     private const string CliFileName = "winprovision.exe";
@@ -92,6 +93,34 @@ public sealed class OfflinePackageBuilder(OfflineDownload download, string? appl
             }
         }
     }
+
+    /// <summary>
+    /// Copia o ZIP sem o que só serve a um computador sem o aplicativo (<c>app/</c>, <c>Instalar.cmd</c> e as instruções).
+    /// Devolve falso, sem gravar nada, quando o ZIP já não leva o aplicativo.
+    /// </summary>
+    public static async Task<bool> CopyWithoutApplicationAsync(string zipPath, string targetPath, CancellationToken cancellationToken = default)
+    {
+        await using var input = File.OpenRead(zipPath);
+        using var original = new ZipArchive(input, ZipArchiveMode.Read);
+        if (!original.Entries.Any(entry => IsApplication(entry.FullName)))
+            return false;
+
+        await using var output = File.Create(targetPath);
+        using var copy = new ZipArchive(output, ZipArchiveMode.Create);
+        foreach (var entry in original.Entries.Where(entry => !IsApplication(entry.FullName)
+            && !entry.FullName.Equals(ScriptFileName, StringComparison.OrdinalIgnoreCase)
+            && !entry.FullName.Equals(ReadmeFileName, StringComparison.OrdinalIgnoreCase)))
+        {
+            await using var target = copy.CreateEntry(entry.FullName, CompressionLevel.NoCompression).Open();
+            await using var source = entry.Open();
+            await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
+        }
+
+        return true;
+    }
+
+    private static bool IsApplication(string entryName) =>
+        entryName.Replace('\\', '/').StartsWith(ApplicationFolder + "/", StringComparison.OrdinalIgnoreCase);
 
     private async Task<(OfflineItem? Item, string? Reason)> StageAsync(OfflineRequest request, string folder, string relative,
         CancellationToken cancellationToken)
@@ -232,7 +261,7 @@ public sealed class OfflinePackageBuilder(OfflineDownload download, string? appl
             readme.Append($"- {item.Name} {item.Version}{(item.Note is null ? "" : $" ({item.Note})")}\r\n");
         foreach (var item in skipped)
             readme.Append($"- FICOU DE FORA: {item.Name}: {item.Reason}\r\n");
-        await File.WriteAllTextAsync(Path.Combine(work, "LEIA-ME.txt"), readme.ToString(), new UTF8Encoding(true), cancellationToken).ConfigureAwait(false);
+        await File.WriteAllTextAsync(Path.Combine(work, ReadmeFileName), readme.ToString(), new UTF8Encoding(true), cancellationToken).ConfigureAwait(false);
         return standalone;
     }
 

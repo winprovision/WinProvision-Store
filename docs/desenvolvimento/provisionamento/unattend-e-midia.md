@@ -66,6 +66,8 @@ Só uma geração roda por vez: a pasta protegida `%ProgramData%\WinProvision-Wi
 
 Com `bootstrap.includeWinProvision`, a interface envia em `BootstrapFiles` o que vai para `WinProvision\` na mídia: o MSI, `winprovision-profile.json` e seus anexos, `offline.zip` e os scripts de `FirstRun\` (`UnattendFirstRunBuilder`). O MSI vem do campo da tela, da pasta extra, da pasta do app ou do release mais recente, com o SHA-256 publicado (`ReleaseInstallerSource`). Sem MSI, a mídia não é gerada.
 
+O campo do perfil também aceita uma coleção de pacotes (`.ubundle` ou `winget export`): `CollectionProfile` a converte num perfil só com `software.packages`. O pacote offline é copiado sem `app/`, `Instalar.cmd` e `LEIA-ME.txt` (`OfflinePackageBuilder.CopyWithoutApplicationAsync`); se a cópia falhar, vai o ZIP original.
+
 O agente copia a pasta para `C:\WinProvision` e `WinPeFirstRunHooks` liga dois gatilhos no Windows aplicado:
 
 | Gatilho | Contexto | O que faz |

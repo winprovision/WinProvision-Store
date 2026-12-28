@@ -119,7 +119,7 @@ public sealed partial class WinPeViewModel : ObservableObject
         BrowsePackagesFolderCommand = new AsyncRelayCommand(() => PickFolderIntoAsync(path => Config.PackagesSourceDirectory = path), () => !IsBusy);
         BrowseBootstrapFolderCommand = new AsyncRelayCommand(() => PickFolderIntoAsync(path => Config.BootstrapSourceDirectory = path), () => !IsBusy);
         BrowseInstallerCommand = new AsyncRelayCommand(() => PickOpenIntoAsync(["*.msi"], path => Config.InstallerSourcePath = path), () => !IsBusy);
-        BrowseProfileCommand = new AsyncRelayCommand(() => PickOpenIntoAsync(["*.json"], path => Config.ProfileSourcePath = path), () => !IsBusy);
+        BrowseProfileCommand = new AsyncRelayCommand(() => PickOpenIntoAsync(["*.json", "*.ubundle"], path => Config.ProfileSourcePath = path), () => !IsBusy);
         BrowseOfflinePackageCommand = new AsyncRelayCommand(() => PickOpenIntoAsync(["*.zip"], path => Config.OfflinePackageSourcePath = path), () => !IsBusy);
         BrowseIsoOutputCommand = new AsyncRelayCommand(() => PickSaveIntoAsync("WinProvision-WinPE.iso", path => Config.IsoOutputPath = path), () => !IsBusy);
         BrowseFolderOutputCommand = new AsyncRelayCommand(() => PickFolderIntoAsync(path => Config.FolderOutputPath = path), () => !IsBusy);
@@ -607,6 +607,7 @@ public sealed partial class WinPeViewModel : ObservableObject
 
             // 3. Instalador, perfil, pacote offline e scripts que instalam o WinProvision no Windows novo.
             IReadOnlyList<WinPeBootstrapFile> bootstrapFiles = [];
+            IReadOnlyList<string> bootstrapWarnings = [];
             if (config.Bootstrap.IncludeWinProvision)
             {
                 ProgressMessage = Localizer.T("Preparing the WinProvision installer for the media...");
@@ -626,7 +627,7 @@ public sealed partial class WinPeViewModel : ObservableObject
                     return;
                 }
 
-                bootstrapFiles = payload.Value;
+                (bootstrapFiles, bootstrapWarnings) = payload.Value;
             }
 
             // 4. Montar o pedido completo para o destino escolhido (ISO, USB ou Pasta).
@@ -678,7 +679,7 @@ public sealed partial class WinPeViewModel : ObservableObject
                 return;
             }
 
-            ApplyResult(result.Value, result.Message);
+            ApplyResult(result.Value with { Warnings = [.. bootstrapWarnings, .. result.Value.Warnings] }, result.Message);
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
