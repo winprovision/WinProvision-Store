@@ -474,7 +474,8 @@ public partial class App : Application
                 action => Dispatcher.UIThread.Post(action),
                 mediaClient: services.WinPeMediaClient,
                 answerFileService: services.WinPeAnswerFileService,
-                usbMediaCreator: services.WinPeUsbMediaCreator)
+                usbMediaCreator: services.WinPeUsbMediaCreator,
+                installerSource: services.InstallerSource)
             {
                 GoBack = () => viewModel.NavigateBackCommand.Execute(null),
             };

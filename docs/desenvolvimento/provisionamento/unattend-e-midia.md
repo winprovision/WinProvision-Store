@@ -62,6 +62,21 @@ A imagem local vai para `sources` com o nome de `image.local.fileName` ou, sem e
 
 Só uma geração roda por vez: a pasta protegida `%ProgramData%\WinProvision-WinPeWork` fica reservada por um arquivo aberto, que o Windows solta mesmo se o processo cair. Sem isso, a limpeza de sobras apagaria a pasta de outra geração. Se a mídia ficou pronta e só a limpeza falhou, o resultado é sucesso com aviso.
 
+### WinProvision no Windows instalado
+
+Com `bootstrap.includeWinProvision`, a interface envia em `BootstrapFiles` o que vai para `WinProvision\` na mídia: o MSI, `winprovision-profile.json` e seus anexos, `offline.zip` e os scripts de `FirstRun\` (`UnattendFirstRunBuilder`). O MSI vem do campo da tela, da pasta extra, da pasta do app ou do release mais recente, com o SHA-256 publicado (`ReleaseInstallerSource`). Sem MSI, a mídia não é gerada.
+
+O agente copia a pasta para `C:\WinProvision` e `WinPeFirstRunHooks` liga dois gatilhos no Windows aplicado:
+
+| Gatilho | Contexto | O que faz |
+| :--- | :--- | :--- |
+| `Windows\Setup\Scripts\SetupComplete.cmd` | `SYSTEM`, antes do logon | Instala o MSI e os itens de máquina do `offline.zip`. |
+| `FirstLogonCommands` em `Panther\unattend.xml` | Primeiro logon, elevado para administradores | Faz o que o primeiro não fez, instala os itens por usuário do `offline.zip` e aplica o perfil. |
+
+O segundo gatilho existe porque o Windows [desativa o `SetupComplete.cmd` com chave OEM](https://learn.microsoft.com/windows-hardware/manufacture/desktop/add-a-custom-script-to-windows-setup), exceto no Enterprise e no Server; comandos do arquivo de resposta funcionam com ela. O perfil fica sempre para o logon, porque altera `HKCU`. Um mutex impede que os dois rodem juntos.
+
+Um `SetupComplete.cmd` vindo do `$OEM$` é mantido como `SetupComplete.original.cmd` e chamado em seguida. No arquivo de resposta, o comando entra em primeiro lugar e os demais são renumerados; sem arquivo de resposta, é criado um só com esse comando. Quando o arquivo já traz o trecho do app que aplica um perfil, o script recebe `-SkipProfile`. Falha ao preparar um gatilho vira aviso. Mídias sem a pasta `FirstRun` funcionam como antes.
+
 ### Modo interativo e perfil da interface
 
 Na página **WinPE** do app, o modo é a primeira escolha. No interativo, origem, versão, idioma, edição e escopo de limpeza são só valores iniciais, e as opções que o WinPE ignora (política e desempate de disco, mídia desconhecida, disco vazio, contagem e pausa antes de apagar) ficam ocultas e são gravadas com o padrão.

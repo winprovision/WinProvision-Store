@@ -166,6 +166,10 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
             return Fail(OperationErrorCode.InvalidArgument, $"Pasta de bootstrap WinProvision de origem não encontrada: '{request.BootstrapSourceDirectory}'.");
         }
 
+        var bootstrapFiles = request.Config.Bootstrap.IncludeWinProvision ? request.BootstrapFiles ?? [] : [];
+        if (WinPeBootstrapFiles.Validate(bootstrapFiles, _fileSystem) is { IsSuccess: false } invalidFiles)
+            return Fail(invalidFiles.ErrorCode, invalidFiles.Message!);
+
         // 6. Segurança da pasta de saída: nunca seguir reparse point e nunca apagar pasta que não criamos.
         if (_fileSystem.IsReparsePoint(outputDir))
         {
@@ -282,6 +286,16 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
                 skipFileNames: [WinPeAutonomousConfig.DefaultFileName, WinPeManifest.DefaultFileName],
                 warnings: warnings,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+
+        foreach (var file in bootstrapFiles)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await _fileSystem.CopyFileAsync(
+                file.SourcePath,
+                ResolveSafeSubpath(winProvisionDir, file.RelativePath)!,
+                overwrite: true,
+                cancellationToken).ConfigureAwait(false);
         }
 
         // 11. Copiar imagem local opcional (.esd, .wim ou sequência .swm).

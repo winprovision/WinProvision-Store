@@ -314,6 +314,10 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
 
     [ObservableProperty] private bool _includeWinProvision = true;
     [ObservableProperty] private string _bootstrapSourceDirectory = string.Empty;
+    [ObservableProperty] private string _installerSourcePath = string.Empty;
+    [ObservableProperty] private string _profileSourcePath = string.Empty;
+    [ObservableProperty] private string _offlinePackageSourcePath = string.Empty;
+    [ObservableProperty] private bool _offlineAllowUnsigned;
 
     public bool IsAnswerFromProvisioning => AnswerFileMode.Value == WinPeAnswerFileMode.FromProvisioning;
     public bool IsAnswerImportedFile => AnswerFileMode.Value == WinPeAnswerFileMode.ImportedFile;

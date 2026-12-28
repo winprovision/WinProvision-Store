@@ -38,6 +38,9 @@ public sealed record WinPeAutonomousMediaGenerationRequest
     public string? DriversSourceDirectory { get; set; }
     public string? PackagesSourceDirectory { get; set; }
     public string? BootstrapSourceDirectory { get; set; }
+
+    /// <summary>Instalador, perfil, pacote offline e scripts de primeira execução; prevalecem sobre a pasta extra.</summary>
+    public IReadOnlyList<WinPeBootstrapFile> BootstrapFiles { get; set; } = [];
     public string? LocalImageSourcePath { get; set; }
     public WinPeIsoTarget? Iso { get; set; }
     public WinPeUsbTarget? Usb { get; set; }

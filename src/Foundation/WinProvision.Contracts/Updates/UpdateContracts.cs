@@ -50,6 +50,13 @@ public interface IAppSelfUpdater
     Task<OperationResult> ApplyAsync(CancellationToken cancellationToken = default);
 }
 
+/// <summary>Entrega o MSI do WinProvision, já verificado, para levar numa mídia de instalação.</summary>
+public interface IAppInstallerSource
+{
+    /// <returns>Caminho local do instalador.</returns>
+    Task<OperationResult<string>> GetAsync(IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default);
+}
+
 /// <summary>Estado do sistema que impede trocar o binário do WinProvision.</summary>
 public enum UpdateActivityState
 {

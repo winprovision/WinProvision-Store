@@ -10,6 +10,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 - **Página WinPE:** mostra o estado do Windows ADK, do complemento WinPE e do `oscdimg`, instala ou repara o que faltar e gera a mídia de instalação em pendrive, ISO ou pasta.
 - **Instalação do Windows 11 pelo WinPE:** modo autônomo (sem intervenção, com contagem cancelável antes de apagar) ou interativo (sistema, disco, extras e revisão no próprio WinPE), com imagem oficial baixada na hora (24H2, 25H2 ou 26H2) ou arquivo local, backup FFU opcional, drivers, `$OEM$` e arquivo de resposta. Somente UEFI/GPT. Detalhes em [docs/uso/provisionamento/instalacao-automatizada-windows.md](docs/uso/provisionamento/instalacao-automatizada-windows.md#mídia-winpe-própria).
+- **WinProvision já instalado no Windows novo:** a mídia WinPE leva o instalador e, se você quiser, um perfil JSON e um pacote offline. O app é instalado antes da tela de logon ou, em computadores com chave OEM, no primeiro logon.
 - **Formatação no WinPE tolerante a falhas passageiras:** espera os volumes montarem, repete a limpeza do disco depois de conferir a identidade, retoma a instalação interrompida logo após apagar o disco e recusa, antes de apagar, um disco em que o layout novo não caberia. Falha ao criar a Recovery depois de aplicar o Windows vira aviso.
 
 ## [2.0.0] — 2026-12-25

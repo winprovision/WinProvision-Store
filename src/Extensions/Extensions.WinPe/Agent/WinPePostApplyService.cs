@@ -11,6 +11,7 @@ namespace WinProvision.Extensions.WinPe.Agent;
 /// <c>bcdboot</c> (UEFI), WinRE na partição Recovery (com o <c>reagentc</c> do Windows aplicado), arquivo de resposta nos locais oficiais
 /// (<c>Windows\Panther\unattend.xml</c> e <c>Windows\Panther\Unattend\unattend.xml</c>), drivers offline,
 /// pacotes MSU, ajustes offline (fuso, 8.3, paginação), <c>$OEM$</c> e bootstrap <c>WinProvision\</c> com <c>robocopy</c>,
+/// gatilhos que instalam o WinProvision no primeiro uso (<see cref="WinPeFirstRunHooks"/>)
 /// e gravação do carimbo <c>winprovision-media-stamp.json</c>.
 /// </summary>
 public sealed class WinPePostApplyService : IWinPePostApplyService
@@ -110,6 +111,8 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
         var oemResult = await CopyOemAndBootstrapAsync(request, windowsRoot, windowsDir, warnings, cancellationToken).ConfigureAwait(false);
         if (!oemResult.IsSuccess)
             return Fail(oemResult.ErrorCode, oemResult.Message!, oemResult.NativeExitCode);
+        if (request.Config.Bootstrap.IncludeWinProvision)
+            await WinPeFirstRunHooks.InstallAsync(_fileSystem, windowsRoot, warnings, cancellationToken).ConfigureAwait(false);
 
         // 7. Gravar carimbo de antirreinstalação winprovision-media-stamp.json.
         progress?.Report(new OperationProgress("postapply.stamp", 95, "Gravando carimbo de instalação (winprovision-media-stamp.json)..."));
