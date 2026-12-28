@@ -91,6 +91,7 @@
   "Select an imported autounattend.xml file.": "Select an imported autounattend.xml file.",
   "Choose a destination .iso file path.": "Choose a destination .iso file path.",
   "The ISO output path must end with '.iso'.": "The ISO output path must end with '.iso'.",
+  "The file '{0}' already exists. Choose another name or delete it before generating.": "The file '{0}' already exists. Choose another name or delete it before generating.",
   "Choose an output folder for the WinPE media.": "Choose an output folder for the WinPE media.",
   "Select an eligible USB flash drive from the list.": "Select an eligible USB flash drive from the list.",
   "Configuration saved to {0} (passwords are never saved).": "Configuration saved to {0} (passwords are never saved).",

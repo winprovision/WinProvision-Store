@@ -55,7 +55,7 @@ A página **WinPE** do aplicativo cria uma mídia que instala o Windows 11 (`x64
    - **Interativo:** no WinPE você escolhe o sistema, o disco, o que apagar e os extras, revisa e digita `APAGAR`. O que foi definido no aplicativo serve de valor inicial.
 2. Defina a imagem: baixar a oficial durante a instalação (exige internet no destino) ou levar na mídia um arquivo `.esd`, `.wim` ou `.swm` (instala sem internet).
 3. Ajuste o que precisar: disco e partições, rede e proxy, arquivo de resposta, `$OEM$`, drivers, backup FFU, proteções e ação ao terminar.
-4. Em **Saída da mídia**, escolha pendrive (FAT32 + NTFS), imagem ISO ou pasta e use **Gerar mídia WinPE**.
+4. Em **Saída da mídia**, escolha pendrive (FAT32 + NTFS), imagem ISO ou pasta e use **Gerar mídia WinPE**. Uma ISO que já existe não é substituída: escolha outro nome ou apague o arquivo antes. Se algum driver não puder ser incluído na inicialização, a mídia é gerada e o resultado mostra um aviso.
 
 > [!WARNING]
 > Gerar o pendrive apaga **todo** o conteúdo dele. No computador de destino, a instalação apaga o disco do Windows e, se o escopo de limpeza incluir, outros discos internos. Faça cópia do que precisar antes.

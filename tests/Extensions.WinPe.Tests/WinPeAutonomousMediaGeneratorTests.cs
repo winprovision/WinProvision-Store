@@ -196,6 +196,78 @@ public sealed class WinPeAutonomousMediaGeneratorTests
     }
 
     [Fact]
+    public async Task GenerateAsync_WhenMediaIsReadyButCleanupFails_SucceedsWithWarning()
+    {
+        var fs = CreateBaseFs();
+        var workRoot = new FakeProtectedWorkRoot(fs);
+        var bootBuilder = new FakeBootImageBuilder(fs) { FailOrphanCleanup = true };
+        var generator = CreateGenerator(fs, bootBuilder, new FakeMediaStager(fs), new FakeIsoBuilder(), new FakeUsbCreator(), workRoot: workRoot);
+
+        var result = await generator.GenerateAsync(CreateRequest(WinPeOutputTarget.Iso));
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Contains(result.Value!.Warnings, w => w.Contains(workRoot.LastSession!.RunDirectory, StringComparison.OrdinalIgnoreCase));
+        Assert.True(fs.DirectoryExists(workRoot.LastSession!.RunDirectory));
+    }
+
+    [Fact]
+    public async Task GenerateAsync_WhenAnotherGenerationIsRunning_LeavesItsFolderAlone()
+    {
+        var fs = CreateBaseFs();
+        var workRoot = new FakeProtectedWorkRoot(fs) { Busy = true };
+        var otherRunFile = Path.Combine(workRoot.WorkRootDirectory, "outra", "boot-work", WinPeBootImageBuilder.WorkMarkerFileName);
+        fs.AddTextFile(otherRunFile, "marker");
+        var bootBuilder = new FakeBootImageBuilder(fs);
+        var generator = CreateGenerator(fs, bootBuilder, new FakeMediaStager(fs), new FakeIsoBuilder(), new FakeUsbCreator(), workRoot: workRoot);
+
+        var result = await generator.GenerateAsync(CreateRequest(WinPeOutputTarget.Iso));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(0, bootBuilder.Calls);
+        Assert.Empty(bootBuilder.CleanedWorkDirs);
+        Assert.True(fs.FileExists(otherRunFile));
+    }
+
+    [Fact]
+    public async Task GenerateAsync_WhenLocalImageWouldOverwriteBootWim_FailsBeforeBootImageBuild()
+    {
+        var fs = CreateBaseFs();
+        fs.AddFile(@"C:\Images\win11.wim", [1, 2, 3]);
+        var bootBuilder = new FakeBootImageBuilder(fs);
+        var generator = CreateGenerator(fs, bootBuilder, new FakeMediaStager(fs), new FakeIsoBuilder(), new FakeUsbCreator());
+        var request = CreateRequest(WinPeOutputTarget.Iso);
+        request.LocalImageSourcePath = @"C:\Images\win11.wim";
+        request.Config = request.Config with
+        {
+            Image = new WinPeImageConfig
+            {
+                Source = WinPeImageSource.LocalMedia,
+                Local = new WinPeLocalImageConfig { FileName = "boot.wim" },
+            },
+        };
+
+        var result = await generator.GenerateAsync(request);
+
+        Assert.Equal(OperationErrorCode.InvalidArgument, result.ErrorCode);
+        Assert.Equal(0, bootBuilder.Calls);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_ReleasesExclusiveUseOnSuccessAndFailure()
+    {
+        foreach (var failBuild in new[] { false, true })
+        {
+            var fs = CreateBaseFs();
+            var workRoot = new FakeProtectedWorkRoot(fs);
+            var generator = CreateGenerator(fs, new FakeBootImageBuilder(fs) { FailBuild = failBuild }, new FakeMediaStager(fs), new FakeIsoBuilder(), new FakeUsbCreator(), workRoot: workRoot);
+
+            await generator.GenerateAsync(CreateRequest(WinPeOutputTarget.Iso));
+
+            Assert.Equal(1, workRoot.ReleaseCalls);
+        }
+    }
+
+    [Fact]
     public async Task GenerateAsync_CleansUpPreviousRunsIncludingOrphanDismMounts()
     {
         var fs = CreateBaseFs();
@@ -359,6 +431,18 @@ public sealed class WinPeAutonomousMediaGeneratorTests
         public string WorkRootDirectory { get; } = @"C:\ProgramData\WinProvision-WinPeWork";
         public WinPeProtectedWorkSession? LastSession { get; private set; }
         public OperationResult<WinPeProtectedWorkSession>? ForcedFailure { get; init; }
+        public bool Busy { get; init; }
+        public int ReleaseCalls { get; private set; }
+
+        public OperationResult<IDisposable> AcquireExclusiveUse() =>
+            Busy
+                ? OperationResults.Fail<IDisposable>(OperationErrorCode.Unknown, "Outra geração em andamento.")
+                : OperationResults.Ok<IDisposable>(new Releaser(this));
+
+        private sealed class Releaser(FakeProtectedWorkRoot owner) : IDisposable
+        {
+            public void Dispose() => owner.ReleaseCalls++;
+        }
 
         public OperationResult<WinPeProtectedWorkSession> PrepareRunSession()
         {

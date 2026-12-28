@@ -173,6 +173,12 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
 
         // 7. Preparar raiz protegida (%ProgramData%\WinProvision-WinPeWork) e subpasta isolada (GUID) com ACL restrita.
         cancellationToken.ThrowIfCancellationRequested();
+        var exclusive = _protectedWorkRoot.AcquireExclusiveUse();
+        if (!exclusive.IsSuccess || exclusive.Value is null)
+            return PropagateFailure(exclusive, "Não foi possível reservar a pasta de trabalho protegida.");
+
+        // Mantida até o fim: a limpeza de sobras desmontaria e apagaria a pasta de outra geração em andamento.
+        using var exclusiveUse = exclusive.Value;
         var sessionResult = _protectedWorkRoot.PrepareRunSession();
         if (!sessionResult.IsSuccess || sessionResult.Value is null)
             return PropagateFailure(sessionResult, "Não foi possível preparar a pasta de trabalho protegida.");
@@ -390,8 +396,13 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
         if (!cleanup.IsSuccess)
         {
             var detail = cleanup.Message!;
-            if (outcome.IsSuccess)
-                return Fail(cleanup.ErrorCode, detail, cleanup.NativeExitCode);
+            // A mídia já foi gerada: a sobra vira aviso e a próxima execução tenta limpá-la de novo.
+            if (outcome.IsSuccess && outcome.Value is not null)
+            {
+                AppLog.Warn(detail);
+                outcome.Value.Warnings = [.. outcome.Value.Warnings, detail];
+                return outcome;
+            }
 
             return new OperationResult<WinPeAutonomousMediaGenerationResult>(
                 outcome.Status,
@@ -672,6 +683,10 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
 
             if (_fileSystem.GetFileLength(request.LocalImageSourcePath) <= 0)
                 return OperationResult.Fail(OperationErrorCode.InvalidArgument, $"A imagem local '{request.LocalImageSourcePath}' está vazia.");
+
+            var naming = WinPeLocalImageNaming.Validate(request.Config.Image.Local, request.LocalImageSourcePath);
+            if (!naming.IsSuccess)
+                return naming;
         }
 
         if (request.Config.Oem.Enabled

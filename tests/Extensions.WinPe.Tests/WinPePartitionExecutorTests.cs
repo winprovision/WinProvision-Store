@@ -8,21 +8,21 @@ namespace Extensions.WinPe.Tests;
 
 public sealed class WinPePartitionExecutorTests
 {
-    private const long GiB = WinPeDiskSelector.BytesPerGiB;
-    private const long MiB = WinPePartitionPlanner.BytesPerMiB;
+    internal const long GiB = WinPeDiskSelector.BytesPerGiB;
+    internal const long MiB = WinPePartitionPlanner.BytesPerMiB;
     private static readonly Guid TestMediaId = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
-    private static readonly Guid PartEfiId = Guid.Parse("00000001-0000-0000-0000-000000000001");
-    private static readonly Guid PartMsrId = Guid.Parse("00000002-0000-0000-0000-000000000002");
-    private static readonly Guid PartWinId = Guid.Parse("00000003-0000-0000-0000-000000000003");
-    private static readonly Guid PartStageId = Guid.Parse("00000005-0000-0000-0000-000000000005");
-    private static readonly Guid PartUnexpectedId = Guid.Parse("00000099-0000-0000-0000-000000000099");
-    private static readonly Guid NewEfiId = Guid.Parse("10000001-0000-0000-0000-000000000001");
-    private static readonly Guid NewMsrId = Guid.Parse("10000002-0000-0000-0000-000000000002");
-    private static readonly Guid NewWinId = Guid.Parse("10000003-0000-0000-0000-000000000003");
-    private static readonly Guid NewRecId = Guid.Parse("10000004-0000-0000-0000-000000000004");
+    internal static readonly Guid PartEfiId = Guid.Parse("00000001-0000-0000-0000-000000000001");
+    internal static readonly Guid PartMsrId = Guid.Parse("00000002-0000-0000-0000-000000000002");
+    internal static readonly Guid PartWinId = Guid.Parse("00000003-0000-0000-0000-000000000003");
+    internal static readonly Guid PartStageId = Guid.Parse("00000005-0000-0000-0000-000000000005");
+    internal static readonly Guid PartUnexpectedId = Guid.Parse("00000099-0000-0000-0000-000000000099");
+    internal static readonly Guid NewEfiId = Guid.Parse("10000001-0000-0000-0000-000000000001");
+    internal static readonly Guid NewMsrId = Guid.Parse("10000002-0000-0000-0000-000000000002");
+    internal static readonly Guid NewWinId = Guid.Parse("10000003-0000-0000-0000-000000000003");
+    internal static readonly Guid NewRecId = Guid.Parse("10000004-0000-0000-0000-000000000004");
     private static readonly string ValidSha256 = new('b', 64);
 
-    private static WindowsImage MakeImage(long sizeMb = 4096) =>
+    internal static WindowsImage MakeImage(long sizeMb = 4096) =>
         new(
             FileName: "install.esd",
             LanguageCode: "pt-br",
@@ -32,7 +32,7 @@ public sealed class WinPePartitionExecutorTests
             Hash: ValidSha256,
             Source: new Uri("http://dl.delivery.mp.microsoft.com/filestreamingservice/files/install.esd"));
 
-    private static WinPeDiskInfo MakeDisk(
+    internal static WinPeDiskInfo MakeDisk(
         int number,
         long sizeGb = 256,
         string? serial = null,
@@ -59,7 +59,7 @@ public sealed class WinPePartitionExecutorTests
             ProbeError: null,
             Partitions: partitionEntries);
 
-    private static WinPeAutonomousConfig MakeConfig(
+    internal static WinPeAutonomousConfig MakeConfig(
         WinPeImageSource source = WinPeImageSource.DownloadEsd,
         WinPeDownloadStrategy strategy = WinPeDownloadStrategy.StageOnTargetDisk,
         WinPeWipeScope wipeScope = WinPeWipeScope.OsDiskOnly) =>
@@ -86,7 +86,7 @@ public sealed class WinPePartitionExecutorTests
             Safety = new WinPeSafetyConfig { CountdownSeconds = 30 },
         };
 
-    private static IReadOnlyList<WinPeDiskPartitionEntry> InitialOsPartitions() =>
+    internal static IReadOnlyList<WinPeDiskPartitionEntry> InitialOsPartitions() =>
     [
         new(1, PartEfiId, Guid.Empty, 1 * MiB, 300 * MiB),
         new(2, PartMsrId, Guid.Empty, 301 * MiB, 16 * MiB),
@@ -623,7 +623,7 @@ public sealed class WinPePartitionExecutorTests
         Assert.Contains("não foi confirmado como a WP_STAGE", result.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    private sealed class FakeProcessRunner(Func<ProcessRunOptions, CancellationToken, ProcessRunResult> handler) : IProcessRunner
+    internal sealed class FakeProcessRunner(Func<ProcessRunOptions, CancellationToken, ProcessRunResult> handler) : IProcessRunner
     {
         public Task<ProcessRunResult> RunAsync(ProcessRunOptions options, CancellationToken cancellationToken = default)
         {
@@ -632,7 +632,7 @@ public sealed class WinPePartitionExecutorTests
         }
     }
 
-    private sealed class FakeDiskProbe(Func<WinPeDiskProbeSnapshot> provider) : IWinPeDiskProbe
+    internal sealed class FakeDiskProbe(Func<WinPeDiskProbeSnapshot> provider) : IWinPeDiskProbe
     {
         public Task<OperationResult<WinPeDiskProbeSnapshot>> ProbeAsync(CancellationToken cancellationToken = default)
         {
@@ -641,13 +641,13 @@ public sealed class WinPePartitionExecutorTests
         }
     }
 
-    private sealed class FakeGptLayoutEditor(Func<WinPeSelectiveDeleteGptRequest, OperationResult> handler) : IWinPeGptLayoutEditor
+    internal sealed class FakeGptLayoutEditor(Func<WinPeSelectiveDeleteGptRequest, OperationResult> handler) : IWinPeGptLayoutEditor
     {
         public Task<OperationResult> DeletePartitionsExceptAsync(WinPeSelectiveDeleteGptRequest request) =>
             Task.FromResult(handler(request));
     }
 
-    private sealed class FakeDownloader(Func<WindowsImage, string, OperationResult<string>> handler) : IWindowsImageDownloader
+    internal sealed class FakeDownloader(Func<WindowsImage, string, OperationResult<string>> handler) : IWindowsImageDownloader
     {
         public Task<OperationResult<string>> DownloadAsync(
             WindowsImage image,
@@ -660,7 +660,7 @@ public sealed class WinPePartitionExecutorTests
         }
     }
 
-    private sealed class FakeCountdownGuard(Func<OperationResult> handler) : IWinPeCountdownGuard
+    internal sealed class FakeCountdownGuard(Func<OperationResult> handler) : IWinPeCountdownGuard
     {
         public Task<OperationResult> WaitAsync(int seconds, WinPePartitionPlan plan, CancellationToken cancellationToken = default)
         {
@@ -669,7 +669,7 @@ public sealed class WinPePartitionExecutorTests
         }
     }
 
-    private sealed class FakeImageApplier(Func<WinPeImageApplyRequest, OperationResult> handler) : IWinPeImageApplier
+    internal sealed class FakeImageApplier(Func<WinPeImageApplyRequest, OperationResult> handler) : IWinPeImageApplier
     {
         public Task<OperationResult> ApplyAsync(
             WinPeImageApplyRequest request,

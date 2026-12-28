@@ -109,7 +109,8 @@ public sealed record WinPeDiskInfo(
     int PartitionCount,
     IReadOnlyList<string> VolumeRoots,
     string? ProbeError = null,
-    IReadOnlyList<WinPeDiskPartitionEntry>? Partitions = null)
+    IReadOnlyList<WinPeDiskPartitionEntry>? Partitions = null,
+    int BytesPerSector = 512)
 {
     public bool HasProbeError => !string.IsNullOrWhiteSpace(ProbeError);
 

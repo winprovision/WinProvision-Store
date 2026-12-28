@@ -454,9 +454,13 @@ public sealed class WinPeUsbMediaCreatorTests
         });
 
         var creator = CreateCreator(() => currentSnapshot, fs: fs, host: host, runner: runner);
-        var result = await creator.CreateAsync(MakeRequest(usb));
+        var progress = new RecordingProgress();
+        var result = await creator.CreateAsync(MakeRequest(usb), progress);
 
         Assert.True(result.IsSuccess, result.Message);
+        var percentages = progress.Reported.Select(p => p.Percentage!.Value).ToList();
+        Assert.Equal(percentages.Order(), percentages);
+        Assert.Contains(progress.Reported, p => p.Message == "Copiando e verificando: sources/install.esd");
         Assert.NotNull(result.Value);
         Assert.Equal("W:\\", result.Value.Fat32VolumeRoot);
         Assert.Equal("V:\\", result.Value.NtfsVolumeRoot);
@@ -513,6 +517,36 @@ public sealed class WinPeUsbMediaCreatorTests
         var loaded = await new WinPeConfigLoader(fs).LoadAsync(["W:\\", "V:\\"]);
         Assert.True(loaded.IsSuccess, loaded.Message);
         Assert.Equal("V:\\", loaded.Value!.MediaRoot);
+    }
+
+    [Fact]
+    public async Task CreateAsync_WhenVolumesMountLate_WaitsBeforeCopying()
+    {
+        var fs = await CreateStagedMediaAsync();
+        var usb = MakeUsbDisk(1, sizeBytes: 32 * GiB);
+        var formatted = false;
+        var readsAfterFormat = 0;
+
+        WinPeDiskProbeSnapshot Probe()
+        {
+            if (!formatted)
+                return CreateBaseSnapshot(extraDisks: [usb]);
+
+            string[] roots = ++readsAfterFormat < 4 ? ["Z:\\"] : ["Z:\\", "Y:\\"];
+            return CreateBaseSnapshot(
+                extraDisks: [usb with { PartitionCount = 2, VolumeRoots = roots }],
+                extraVolumes: [.. roots.Select(r => new WinPeVolumeInfo(r, [1]))]);
+        }
+
+        var runner = new FakeProcessRunner((_, _) =>
+        {
+            formatted = true;
+            return new ProcessRunResult(0, string.Empty, string.Empty, false);
+        });
+
+        var result = await CreateCreator(Probe, fs: fs, runner: runner).CreateAsync(MakeRequest(usb));
+
+        Assert.True(result.IsSuccess, result.Message);
     }
 
     [Fact]
@@ -687,7 +721,8 @@ public sealed class WinPeUsbMediaCreatorTests
             new FakeDiskProbe(snapshotFactory),
             fs ?? new FakeBuildFileSystem(),
             host ?? new FakeHostContext(),
-            diskpartPath: @"C:\Windows\System32\diskpart.exe");
+            diskpartPath: @"C:\Windows\System32\diskpart.exe",
+            settleDelay: TimeSpan.Zero);
 
     private static WinPeUsbMediaCreationRequest MakeRequest(
         WinPeDiskInfo usb,
@@ -806,5 +841,12 @@ public sealed class WinPeUsbMediaCreatorTests
             Invocations.Add(options);
             return Task.FromResult(handler(options, cancellationToken));
         }
+    }
+
+    private sealed class RecordingProgress : IProgress<OperationProgress>
+    {
+        public List<OperationProgress> Reported { get; } = [];
+
+        public void Report(OperationProgress value) => Reported.Add(value);
     }
 }

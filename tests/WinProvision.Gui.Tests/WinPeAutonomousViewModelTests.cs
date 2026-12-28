@@ -385,6 +385,130 @@ public sealed class WinPeAutonomousViewModelTests
     }
 
     [Fact]
+    public async Task LocalImagePathIsNotSentWhenImageIsDownloaded()
+    {
+        var mediaClient = new FakeMediaClient((_, _, _) =>
+            Task.FromResult(OperationResults.Ok(new WinPeAutonomousMediaGenerationResult())));
+        var vm = CreateViewModel(ReadyStatus(), mediaClient: mediaClient);
+        await vm.CheckAsync();
+        vm.Config.OutputTarget = vm.Config.OutputTargets.First(c => c.Value == WinPeOutputTarget.Folder);
+        vm.Config.FolderOutputPath = @"C:\Output\WinPE-Download";
+        vm.Config.AnswerFileMode = vm.Config.AnswerFileModes.First(c => c.Value == WinPeAnswerFileMode.None);
+        vm.Config.LocalImageSourcePath = @"D:\Images\install.esd";
+        vm.Config.ImageSource = vm.Config.ImageSources.First(c => c.Value == WinPeImageSource.DownloadEsd);
+
+        await vm.GenerateMediaAsync();
+
+        Assert.Equal(1, mediaClient.Calls);
+        Assert.Null(mediaClient.LastRequest!.LocalImageSourcePath);
+    }
+
+    [Fact]
+    public async Task ExistingIsoIsRefusedBeforeElevation()
+    {
+        var isoPath = Path.Combine(Path.GetTempPath(), $"winpe-{Guid.NewGuid():N}.iso");
+        await File.WriteAllTextAsync(isoPath, "existente");
+        try
+        {
+            var mediaClient = new FakeMediaClient((_, _, _) =>
+                Task.FromResult(OperationResults.Ok(new WinPeAutonomousMediaGenerationResult())));
+            var vm = CreateViewModel(ReadyStatus(), mediaClient: mediaClient);
+            await vm.CheckAsync();
+            vm.Config.OutputTarget = vm.Config.OutputTargets.First(c => c.Value == WinPeOutputTarget.Iso);
+            vm.Config.IsoOutputPath = isoPath;
+            vm.Config.AnswerFileMode = vm.Config.AnswerFileModes.First(c => c.Value == WinPeAnswerFileMode.None);
+
+            await vm.GenerateMediaAsync();
+
+            Assert.Equal(0, mediaClient.Calls);
+            Assert.Contains(isoPath, vm.ErrorMessage);
+            Assert.False(vm.IsBusy);
+            Assert.Equal("existente", await File.ReadAllTextAsync(isoPath));
+        }
+        finally
+        {
+            File.Delete(isoPath);
+        }
+    }
+
+    [Theory]
+    [InlineData("abc", null)]
+    [InlineData("0", null)]
+    [InlineData("3", 3)]
+    public void HiddenLocalEditionIndexDoesNotBlockDownload(string text, int? expected)
+    {
+        var vm = CreateViewModel(ReadyStatus());
+        vm.Config.LocalEditionIndexText = text;
+        vm.Config.ImageSource = vm.Config.ImageSources.First(c => c.Value == WinPeImageSource.DownloadEsd);
+
+        Assert.Equal(expected, vm.Config.BuildConfig().Image.Local.EditionIndex);
+        Assert.DoesNotContain(vm.ValidationErrors, e => e.Code == "image.local.editionIndex");
+
+        vm.Config.ImageSource = vm.Config.ImageSources.First(c => c.Value == WinPeImageSource.LocalMedia);
+        Assert.Equal(expected is null, vm.ValidationErrors.Any(e => e.Code == "image.local.editionIndex"));
+    }
+
+    [Fact]
+    public void HiddenInvalidLocalImageFieldsDoNotBlockDownload()
+    {
+        var vm = CreateViewModel(ReadyStatus());
+        vm.Config.LocalImageFileName = @"..\install.wim";
+        vm.Config.LocalSearchDirsText = @"C:\fora";
+        vm.Config.LocalEditionId = "id inválido!";
+        vm.Config.LocalExpectedSha256 = "123";
+        vm.Config.ImageSource = vm.Config.ImageSources.First(c => c.Value == WinPeImageSource.DownloadEsd);
+
+        var local = vm.Config.BuildConfig().Image.Local;
+        var defaults = new WinPeLocalImageConfig();
+        Assert.Equal(defaults.FileName, local.FileName);
+        Assert.Equal(defaults.SearchDirs, local.SearchDirs);
+        Assert.Equal(defaults.EditionId, local.EditionId);
+        Assert.Equal(defaults.ExpectedSha256, local.ExpectedSha256);
+        Assert.DoesNotContain(vm.ValidationErrors, e => e.Code.StartsWith("image.local.", StringComparison.Ordinal));
+
+        vm.Config.ImageSource = vm.Config.ImageSources.First(c => c.Value == WinPeImageSource.LocalMedia);
+        string[] expected = ["image.local.fileName", "image.local.searchDirs.path", "image.local.editionId", "image.local.expectedSha256"];
+        Assert.All(expected, code => Assert.Contains(vm.ValidationErrors, e => e.Code == code));
+    }
+
+    [Fact]
+    public void HiddenValidLocalImageFieldsAreKeptInDownloadMode()
+    {
+        var vm = CreateViewModel(ReadyStatus());
+        vm.Config.LocalImageFileName = "win11.wim";
+        vm.Config.LocalSearchDirsText = "imagens";
+        vm.Config.LocalEditionId = "Professional";
+        vm.Config.LocalExpectedSha256 = new string('a', 64);
+        vm.Config.ImageSource = vm.Config.ImageSources.First(c => c.Value == WinPeImageSource.DownloadEsd);
+
+        var local = vm.Config.BuildConfig().Image.Local;
+        Assert.Equal("win11.wim", local.FileName);
+        Assert.Equal(["imagens"], local.SearchDirs);
+        Assert.Equal("Professional", local.EditionId);
+        Assert.Equal(new string('a', 64), local.ExpectedSha256);
+    }
+
+    [Fact]
+    public async Task LateCancelDoesNotHideFinishedMedia()
+    {
+        WinPeViewModel vm = null!;
+        var mediaClient = new FakeMediaClient((_, _, _) =>
+        {
+            vm.CancelCommand.Execute(null);
+            return Task.FromResult(OperationResults.Ok(new WinPeAutonomousMediaGenerationResult()));
+        });
+        vm = CreateViewModel(ReadyStatus(), mediaClient: mediaClient);
+        await vm.CheckAsync();
+        vm.Config.OutputTarget = vm.Config.OutputTargets.First(c => c.Value == WinPeOutputTarget.Folder);
+        vm.Config.FolderOutputPath = @"C:\Output\WinPE-LateCancel";
+        vm.Config.AnswerFileMode = vm.Config.AnswerFileModes.First(c => c.Value == WinPeAnswerFileMode.None);
+
+        await vm.GenerateMediaAsync();
+
+        Assert.True(vm.HasResult);
+    }
+
+    [Fact]
     public void OptionalComponentsCascadeDependenciesAndSwitchPresetToCustom()
     {
         var vm = CreateViewModel(ReadyStatus());

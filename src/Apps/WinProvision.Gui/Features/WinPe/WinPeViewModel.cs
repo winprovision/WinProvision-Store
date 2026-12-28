@@ -519,6 +519,17 @@ public sealed partial class WinPeViewModel : ObservableObject
         {
             var config = Config.BuildConfig();
 
+            // O gerador nunca substitui uma ISO; avisar aqui evita o pedido de elevação à toa.
+            if (config.WinPe.OutputTarget == WinPeOutputTarget.Iso)
+            {
+                var isoPath = Config.IsoOutputPath.Trim();
+                if (await Task.Run(() => Path.Exists(isoPath), cts.Token))
+                {
+                    ErrorMessage = string.Format(CultureInfo.CurrentCulture, Localizer.T("The file '{0}' already exists. Choose another name or delete it before generating."), isoPath);
+                    return;
+                }
+            }
+
             // 1. Para pendrive USB: atualiza a lista, confere se o disco não mudou e exige confirmação APAGAR.
             WinPeUsbTarget? usbTarget = null;
             if (config.WinPe.OutputTarget == WinPeOutputTarget.UsbDualPartition)
@@ -586,7 +597,8 @@ public sealed partial class WinPeViewModel : ObservableObject
                 DriversSourceDirectory = NullIfWhiteSpace(Config.DriversSourceDirectory),
                 PackagesSourceDirectory = NullIfWhiteSpace(Config.PackagesSourceDirectory),
                 BootstrapSourceDirectory = config.Bootstrap.IncludeWinProvision ? NullIfWhiteSpace(Config.BootstrapSourceDirectory) : null,
-                LocalImageSourcePath = NullIfWhiteSpace(Config.LocalImageSourcePath),
+                // O campo some da tela ao escolher download: um caminho antigo levaria GBs à mídia sem aviso.
+                LocalImageSourcePath = Config.IsLocalImage ? NullIfWhiteSpace(Config.LocalImageSourcePath) : null,
                 Iso = config.WinPe.OutputTarget == WinPeOutputTarget.Iso
                     ? new WinPeIsoTarget
                     {
@@ -607,7 +619,8 @@ public sealed partial class WinPeViewModel : ObservableObject
             var progress = new DirectProgress(step => _dispatch(() => ApplyProgress(step)));
 
             var result = await Task.Run(() => _mediaClient.GenerateAsync(request, progress, cts.Token), cts.Token);
-            if (result.Status == OperationStatus.Cancelled || cts.IsCancellationRequested)
+            // Só o status conta: o cancelamento pode chegar depois de a mídia ficar pronta ou de uma falha real.
+            if (result.Status == OperationStatus.Cancelled)
             {
                 StatusMessage = string.IsNullOrWhiteSpace(result.Message)
                     ? Localizer.T("WinPE media generation cancelled.")

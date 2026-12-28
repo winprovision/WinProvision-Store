@@ -37,6 +37,7 @@ public sealed class WinPeUsbMediaCreator : IWinPeUsbMediaCreator
     private readonly IProcessRunner _processRunner;
     private readonly IExecutionEnvironment _executionEnvironment;
     private readonly IWinPeDiskProbe _diskProbe;
+    private readonly TimeSpan _settleDelay;
     private readonly IWinPeBuildFileSystem _fileSystem;
     private readonly IWinPeUsbHostContext _hostContext;
     private readonly string _diskpartPath;
@@ -47,8 +48,10 @@ public sealed class WinPeUsbMediaCreator : IWinPeUsbMediaCreator
         IWinPeDiskProbe diskProbe,
         IWinPeBuildFileSystem? fileSystem = null,
         IWinPeUsbHostContext? hostContext = null,
-        string? diskpartPath = null)
+        string? diskpartPath = null,
+        TimeSpan? settleDelay = null)
     {
+        _settleDelay = settleDelay ?? WinPeDiskSettle.DefaultDelay;
         _processRunner = processRunner ?? throw new ArgumentNullException(nameof(processRunner));
         _executionEnvironment = executionEnvironment ?? throw new ArgumentNullException(nameof(executionEnvironment));
         _diskProbe = diskProbe ?? throw new ArgumentNullException(nameof(diskProbe));
@@ -183,22 +186,22 @@ public sealed class WinPeUsbMediaCreator : IWinPeUsbMediaCreator
 
         // 7. Reler o disco após o diskpart e confirmar que as duas letras pertencem a partições do disco N.
         progress?.Report(new OperationProgress("usb.verify-layout", 40, "Verificando partições e letras atribuídas após o diskpart..."));
-        var postProbe = await _diskProbe.ProbeAsync(CancellationToken.None).ConfigureAwait(false);
-        if (!postProbe.IsSuccess || postProbe.Value is null)
-        {
-            return Fail<WinPeUsbMediaCreationResult>(
-                postProbe.ErrorCode == OperationErrorCode.None ? OperationErrorCode.Unknown : postProbe.ErrorCode,
-                $"diskpart.exe retornou 0, mas falhou ao reler o disco {request.DiskNumber}: {postProbe.Message}");
-        }
-
-        var postCheck = VerifyPostDiskpartLayout(postProbe.Value, request, fat32Root, ntfsRoot);
+        var postCheck = await WinPeDiskSettle.WaitAsync(
+            _diskProbe,
+            snapshot => VerifyPostDiskpartLayout(snapshot, request, fat32Root, ntfsRoot),
+            _settleDelay,
+            TimeProvider.System).ConfigureAwait(false);
         if (!postCheck.IsSuccess)
             return Fail<WinPeUsbMediaCreationResult>(postCheck.ErrorCode, postCheck.Message!);
 
         // 8. Copiar boot set para FAT32 e todo o resto para NTFS, verificando tamanho e SHA-256 de cada arquivo.
         var totalFiles = stagingPlan.BootFiles.Count + stagingPlan.DataFiles.Count;
+        var totalBytes = stagingPlan.BootFiles.Concat(stagingPlan.DataFiles).Sum(f => f.SizeBytes);
         var processedFiles = 0;
         long totalBytesCopied = 0;
+
+        // Por bytes: uma imagem de vários GB pesa mais que as dezenas de arquivos pequenos de boot.
+        int CopyPercent() => 45 + (int)(totalBytesCopied * 50.0 / Math.Max(1, totalBytes));
 
         progress?.Report(new OperationProgress("usb.copy-boot", 45, $"Copiando arquivos de boot UEFI para {fat32Root}..."));
         foreach (var file in stagingPlan.BootFiles)
@@ -211,14 +214,14 @@ public sealed class WinPeUsbMediaCreator : IWinPeUsbMediaCreator
 
             processedFiles++;
             totalBytesCopied += file.SizeBytes;
-            var pct = 45 + (int)(processedFiles * 50.0 / Math.Max(1, totalFiles));
-            progress?.Report(new OperationProgress("usb.copy", pct, $"Verificado ({processedFiles}/{totalFiles}): {file.RelativePath}"));
+            progress?.Report(new OperationProgress("usb.copy", CopyPercent(), $"Verificado ({processedFiles}/{totalFiles}): {file.RelativePath}"));
         }
 
-        progress?.Report(new OperationProgress("usb.copy-data", 70, $"Copiando arquivos de dados para {ntfsRoot}..."));
+        progress?.Report(new OperationProgress("usb.copy-data", CopyPercent(), $"Copiando arquivos de dados para {ntfsRoot}..."));
         foreach (var file in stagingPlan.DataFiles)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            progress?.Report(new OperationProgress("usb.copy", CopyPercent(), $"Copiando e verificando: {file.RelativePath}"));
             var destPath = Path.Combine(ntfsRoot, file.RelativePath.Replace('/', '\\'));
             var copyResult = await CopyAndVerifyFileAsync(file, destPath, cancellationToken).ConfigureAwait(false);
             if (!copyResult.IsSuccess)
@@ -226,8 +229,7 @@ public sealed class WinPeUsbMediaCreator : IWinPeUsbMediaCreator
 
             processedFiles++;
             totalBytesCopied += file.SizeBytes;
-            var pct = 45 + (int)(processedFiles * 50.0 / Math.Max(1, totalFiles));
-            progress?.Report(new OperationProgress("usb.copy", pct, $"Verificado ({processedFiles}/{totalFiles}): {file.RelativePath}"));
+            progress?.Report(new OperationProgress("usb.copy", CopyPercent(), $"Verificado ({processedFiles}/{totalFiles}): {file.RelativePath}"));
         }
 
         progress?.Report(new OperationProgress("usb.done", 100, "Pendrive WinPE criado e verificado com sucesso."));
@@ -765,7 +767,8 @@ public sealed class WinPeUsbMediaCreator : IWinPeUsbMediaCreator
                     FileName: _diskpartPath,
                     Arguments: ["/s", scriptPath],
                     Timeout: DiskpartTimeout,
-                    CloseStandardInput: true),
+                    CloseStandardInput: true,
+                    OemOutput: true),
                 CancellationToken.None).ConfigureAwait(false);
         }
         finally

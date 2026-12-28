@@ -173,7 +173,9 @@ public sealed record WinPePartitionExecutionResult(
     string StateSummary,
     IReadOnlyList<WinPePartitionLogEntry> Logs,
     // Só o motivo, sem o estado dos discos que o resumo traz junto.
-    string? FailureReason = null);
+    string? FailureReason = null,
+    // Windows aplicado, mas a remoção de WP_STAGE, a extensão ou a Recovery não terminou.
+    string? FinalizeWarning = null);
 
 /// <summary>Requisição para exclusão seletiva de partições GPT por GUID preservando apenas <see cref="PreservePartitionId"/>.</summary>
 public sealed record WinPeSelectiveDeleteGptRequest(

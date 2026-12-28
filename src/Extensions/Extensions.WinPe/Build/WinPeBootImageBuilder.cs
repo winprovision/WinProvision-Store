@@ -274,6 +274,13 @@ public sealed class WinPeBootImageBuilder : IWinPeBootImageBuilder
         var usedTemplateCache = false;
         string? templateCachePath = null;
 
+        var ptBrLp = Path.Combine(ocsDir, "pt-br", "lp.cab");
+        var willInstallPtBr = request.Config.WinPe.IncludePortugueseLangPack && _fileSystem.FileExists(ptBrLp);
+        if (request.Config.WinPe.IncludePortugueseLangPack && !willInstallPtBr)
+        {
+            warnings.Add($"Pacote de idioma '{ptBrLp}' não encontrado no ADK; mantendo idioma base en-us.");
+        }
+
         if (!string.IsNullOrWhiteSpace(request.TemplateCacheDirectory))
         {
             if (!Path.IsPathFullyQualified(request.TemplateCacheDirectory))
@@ -283,12 +290,15 @@ public sealed class WinPeBootImageBuilder : IWinPeBootImageBuilder
             if (_fileSystem.IsReparsePoint(normalizedCacheDir))
                 return Fail<WinPeBootImageBuildResult>(OperationErrorCode.InvalidArgument, $"O diretório de cache de template '{normalizedCacheDir}' é um reparse point e foi recusado por segurança.");
 
+            cancellationToken.ThrowIfCancellationRequested();
+            var baseWinPeWimSha256 = await _fileSystem.ComputeSha256HexAsync(baseWinPeWim, cancellationToken).ConfigureAwait(false);
             var cacheKey = ComputeTemplateCacheKey(
                 env.WinPeAddon.Version ?? env.RequiredVersion,
                 orderedOcs,
-                request.Config.WinPe.IncludePortugueseLangPack,
+                willInstallPtBr,
                 request.Config.Locale,
-                request.Config.WinPe.ScratchSpaceMb);
+                request.Config.WinPe.ScratchSpaceMb,
+                baseWinPeWimSha256);
             templateCachePath = Path.Combine(normalizedCacheDir, $"winpe-template-{cacheKey}.wim");
         }
 
@@ -321,6 +331,37 @@ public sealed class WinPeBootImageBuilder : IWinPeBootImageBuilder
                 dism,
                 ["/English", "/Mount-Image", $"/ImageFile:{workBootWim}", "/Index:1", $"/MountDir:{mountDir}"])
                 .ConfigureAwait(false);
+            if (!mountResult.IsSuccess && usedTemplateCache && templateCachePath is not null)
+            {
+                // Template em cache pode estar corrompido: descarta sobras, apaga o template e refaz uma vez do winpe.wim original.
+                var discardStale = await RunDismAsync(
+                    dism,
+                    ["/English", "/Unmount-Image", $"/MountDir:{mountDir}", "/Discard"])
+                    .ConfigureAwait(false);
+                if (!discardStale.IsSuccess)
+                    AppLog.Warn($"Não foi possível descartar a montagem parcial do template em '{mountDir}': {discardStale.Message}");
+
+                mountAttempted = false;
+                TryDeleteFile(templateCachePath);
+                usedTemplateCache = false;
+                installedComponents.Clear();
+                installedLanguagePackages.Clear();
+
+                warnings.Add($"O template em cache '{templateCachePath}' falhou ao montar ({mountResult.Message}); o cache foi descartado e a imagem será reconstruída a partir do winpe.wim original.");
+
+                cancellationToken.ThrowIfCancellationRequested();
+                progress?.Report(new OperationProgress("winpe.copy", 5, "Copiando imagem base do WinPE para a pasta de trabalho..."));
+                await _fileSystem.CopyFileAsync(baseWinPeWim, workBootWim, overwrite: true, cancellationToken).ConfigureAwait(false);
+
+                cancellationToken.ThrowIfCancellationRequested();
+                progress?.Report(new OperationProgress("winpe.mount", 12, "Montando boot.wim com DISM..."));
+                mountAttempted = true;
+                mountResult = await RunDismAsync(
+                    dism,
+                    ["/English", "/Mount-Image", $"/ImageFile:{workBootWim}", "/Index:1", $"/MountDir:{mountDir}"])
+                    .ConfigureAwait(false);
+            }
+
             if (!mountResult.IsSuccess)
                 return Fail<WinPeBootImageBuildResult>(mountResult.ErrorCode, mountResult.Message!, mountResult.NativeExitCode);
 
@@ -328,27 +369,19 @@ public sealed class WinPeBootImageBuilder : IWinPeBootImageBuilder
             {
                 // 8. Pacote de idioma base pt-BR (quando solicitado e disponível).
                 var ptBrInstalled = false;
-                if (request.Config.WinPe.IncludePortugueseLangPack)
+                if (willInstallPtBr)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var ptBrLp = Path.Combine(ocsDir, "pt-br", "lp.cab");
-                    if (_fileSystem.FileExists(ptBrLp))
-                    {
-                        progress?.Report(new OperationProgress("winpe.lang", 20, "Instalando pacote de idioma pt-BR..."));
-                        var lpResult = await RunDismAsync(
-                            dism,
-                            ["/English", $"/Image:{mountDir}", "/Add-Package", $"/PackagePath:{ptBrLp}"])
-                            .ConfigureAwait(false);
-                        if (!lpResult.IsSuccess)
-                            return Fail<WinPeBootImageBuildResult>(lpResult.ErrorCode, lpResult.Message!, lpResult.NativeExitCode);
+                    progress?.Report(new OperationProgress("winpe.lang", 20, "Instalando pacote de idioma pt-BR..."));
+                    var lpResult = await RunDismAsync(
+                        dism,
+                        ["/English", $"/Image:{mountDir}", "/Add-Package", $"/PackagePath:{ptBrLp}"])
+                        .ConfigureAwait(false);
+                    if (!lpResult.IsSuccess)
+                        return Fail<WinPeBootImageBuildResult>(lpResult.ErrorCode, lpResult.Message!, lpResult.NativeExitCode);
 
-                        ptBrInstalled = true;
-                        installedLanguagePackages.Add(@"pt-br\lp.cab");
-                    }
-                    else
-                    {
-                        warnings.Add($"Pacote de idioma '{ptBrLp}' não encontrado no ADK; mantendo idioma base en-us.");
-                    }
+                    ptBrInstalled = true;
+                    installedLanguagePackages.Add(@"pt-br\lp.cab");
                 }
 
                 // 9. Componentes opcionais na ordem exata de dependências + pacotes de idioma (en-us e pt-br).
@@ -427,12 +460,26 @@ public sealed class WinPeBootImageBuilder : IWinPeBootImageBuilder
                 foreach (var driverDir in driverDirs)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    if (!_fileSystem.EnumerateFiles(driverDir, recursive: true)
+                            .Any(f => f.EndsWith(".inf", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        warnings.Add("A pasta de drivers não tem nenhum arquivo .inf; nenhum driver foi incluído no boot.wim.");
+                        continue;
+                    }
+
                     var drvResult = await RunDismAsync(
                         dism,
                         ["/English", $"/Image:{mountDir}", "/Add-Driver", $"/Driver:{driverDir}", "/Recurse"])
                         .ConfigureAwait(false);
-                    if (!drvResult.IsSuccess)
+                    if (drvResult.IsSuccess)
+                        continue;
+
+                    // Só a recusa do DISM é tolerada: no tempo esgotado ele foi interrompido no meio e a imagem não é confiável.
+                    if (drvResult.ErrorCode != OperationErrorCode.ProcessNonZeroExit)
                         return Fail<WinPeBootImageBuildResult>(drvResult.ErrorCode, drvResult.Message!, drvResult.NativeExitCode);
+
+                    AppLog.Warn($"Falha ao incluir drivers no boot.wim: {drvResult.Message}");
+                    warnings.Add($"Um ou mais drivers não foram incluídos no boot.wim. {SummarizeDriverFailure(drvResult.Message!, driverDir)}");
                 }
             }
 
@@ -507,10 +554,38 @@ public sealed class WinPeBootImageBuilder : IWinPeBootImageBuilder
         if (templateCachePath is not null && !usedTemplateCache && driverDirs.Count == 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var cacheDir = Path.GetDirectoryName(templateCachePath);
-            if (!string.IsNullOrEmpty(cacheDir))
-                _fileSystem.CreateDirectory(cacheDir);
-            await _fileSystem.CopyFileAsync(workBootWim, templateCachePath, overwrite: true, cancellationToken).ConfigureAwait(false);
+            var cacheTmpPath = $"{templateCachePath}.tmp";
+            try
+            {
+                var cacheDir = Path.GetDirectoryName(templateCachePath);
+                if (!string.IsNullOrEmpty(cacheDir))
+                    _fileSystem.CreateDirectory(cacheDir);
+                if (_fileSystem.FileExists(cacheTmpPath))
+                    _fileSystem.DeleteFile(cacheTmpPath);
+
+                await _fileSystem.CopyFileAsync(workBootWim, cacheTmpPath, overwrite: true, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                _fileSystem.MoveFile(cacheTmpPath, templateCachePath, overwrite: true);
+            }
+            catch (OperationCanceledException)
+            {
+                if (_fileSystem.FileExists(cacheTmpPath))
+                    TryDeleteFile(cacheTmpPath);
+                throw;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (_fileSystem.FileExists(cacheTmpPath))
+                    TryDeleteFile(cacheTmpPath);
+                AppLog.Warn($"Não foi possível gravar o cache de template em '{templateCachePath}': {ex.Message}");
+                warnings.Add($"Não foi possível gravar o cache de template em '{templateCachePath}': {ex.Message}");
+            }
+            catch
+            {
+                if (_fileSystem.FileExists(cacheTmpPath))
+                    TryDeleteFile(cacheTmpPath);
+                throw;
+            }
         }
 
         // 17. Copiar para o caminho final solicitado (se diferente do arquivo de trabalho).
@@ -592,8 +667,8 @@ public sealed class WinPeBootImageBuilder : IWinPeBootImageBuilder
         WinPeLocaleConfig locale,
         bool ptBrInstalled)
     {
-        var canUseAllIntl = ptBrInstalled
-            || locale.Language.Equals("en-US", StringComparison.OrdinalIgnoreCase);
+        var canUseAllIntl = locale.Language.Equals("en-US", StringComparison.OrdinalIgnoreCase)
+            || (ptBrInstalled && locale.Language.Equals("pt-BR", StringComparison.OrdinalIgnoreCase));
 
         if (canUseAllIntl)
         {
@@ -773,10 +848,26 @@ public sealed class WinPeBootImageBuilder : IWinPeBootImageBuilder
                 .ConfigureAwait(false);
             if (!discard.IsSuccess)
             {
-                return Fail<IReadOnlyList<string>>(
-                    discard.ErrorCode,
-                    $"Não foi possível limpar a montagem órfã '{mountDir}': {discard.Message}",
-                    discard.NativeExitCode);
+                // Montagens órfãs (ex.: após reinício do host) podem ficar inacessíveis até serem remontadas.
+                var remount = await RunDismAsync(dism, ["/English", "/Remount-Image", $"/MountDir:{mountDir}"])
+                    .ConfigureAwait(false);
+                if (!remount.IsSuccess)
+                {
+                    return Fail<IReadOnlyList<string>>(
+                        discard.ErrorCode,
+                        $"Não foi possível limpar a montagem órfã '{mountDir}': {discard.Message} (remontagem também falhou: {remount.Message})",
+                        discard.NativeExitCode);
+                }
+
+                discard = await RunDismAsync(dism, ["/English", "/Unmount-Image", $"/MountDir:{mountDir}", "/Discard"])
+                    .ConfigureAwait(false);
+                if (!discard.IsSuccess)
+                {
+                    return Fail<IReadOnlyList<string>>(
+                        discard.ErrorCode,
+                        $"Não foi possível limpar a montagem órfã '{mountDir}': {discard.Message}",
+                        discard.NativeExitCode);
+                }
             }
 
             cleaned.Add(mountDir);
@@ -813,15 +904,26 @@ public sealed class WinPeBootImageBuilder : IWinPeBootImageBuilder
     internal static string ComputeTemplateCacheKey(
         string adkVersion,
         IReadOnlyList<WinPeOptionalComponent> orderedOcs,
-        bool includePortugueseLangPack,
+        bool installPortugueseLangPack,
         WinPeLocaleConfig locale,
-        int scratchSpaceMb)
+        int scratchSpaceMb,
+        string baseWinPeWimSha256)
     {
         var payload = string.Create(
             CultureInfo.InvariantCulture,
-            $"v1|{adkVersion}|{string.Join(',', orderedOcs.Select(o => o.Id))}|ptbr={includePortugueseLangPack}|lang={locale.Language}|kb={locale.Keyboard}|tz={locale.TimeZone}|scratch={scratchSpaceMb}");
+            $"v2|{adkVersion}|wim={baseWinPeWimSha256.ToLowerInvariant()}|{string.Join(',', orderedOcs.Select(o => o.Id))}|ptbr={installPortugueseLangPack}|lang={locale.Language}|kb={locale.Keyboard}|tz={locale.TimeZone}|scratch={scratchSpaceMb}");
         var hash = SHA256.HashData(Utf8NoBom.GetBytes(payload));
         return Convert.ToHexString(hash.AsSpan(0, 16)).ToLowerInvariant();
+    }
+
+    /// <summary>Tira da saída do DISM os drivers instalados com sucesso e o caminho da pasta temporária.</summary>
+    private static string SummarizeDriverFailure(string message, string driverDir)
+    {
+        var lines = message
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line => !line.Contains("successfully", StringComparison.OrdinalIgnoreCase));
+        return string.Join(' ', lines)
+            .Replace(driverDir + Path.DirectorySeparatorChar, string.Empty, StringComparison.OrdinalIgnoreCase);
     }
 
     private async Task<OperationResult> RunDismAsync(string dismPath, IReadOnlyList<string> arguments)

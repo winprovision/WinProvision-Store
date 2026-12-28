@@ -26,6 +26,12 @@ public interface IWinPeProtectedWorkRoot
     string WorkRootDirectory { get; }
 
     /// <summary>
+    /// Reserva a raiz para uma única geração por vez, entre processos, até o retorno ser descartado.
+    /// Falha se outra geração estiver em andamento.
+    /// </summary>
+    OperationResult<IDisposable> AcquireExclusiveUse();
+
+    /// <summary>
     /// Valida <see cref="WorkRootDirectory"/> (recusando reparse points),
     /// garante dono <c>Administrators</c> e ACL protegida, e cria a subpasta de execução (GUID)
     /// e o cache de template já com a ACL restrita.
@@ -87,6 +93,9 @@ public sealed class WindowsWinPeProtectedWorkRoot : IWinPeProtectedWorkRoot
 {
     public const string WorkRootFolderName = "WinProvision-WinPeWork";
     public const string TemplateCacheFolderName = "template-cache";
+    public const string LockFileName = ".lock";
+
+    private const int SharingViolationHResult = unchecked((int)0x80070020);
 
     private readonly IWinPeBuildFileSystem _fileSystem;
     private readonly IWinPeDirectoryProtection _protection;
@@ -108,6 +117,35 @@ public sealed class WindowsWinPeProtectedWorkRoot : IWinPeProtectedWorkRoot
     }
 
     public string WorkRootDirectory { get; }
+
+    public OperationResult<IDisposable> AcquireExclusiveUse()
+    {
+        try
+        {
+            var root = EnsureProtectedDirectory(WorkRootDirectory);
+            if (!root.IsSuccess)
+                return OperationResults.Fail<IDisposable>(root.ErrorCode, root.Message!);
+
+            // O Windows solta a trava mesmo se o processo cair; por isso arquivo aberto, e não um marcador.
+            return OperationResults.Ok<IDisposable>(new FileStream(
+                Path.Combine(WorkRootDirectory, LockFileName),
+                FileMode.OpenOrCreate,
+                FileAccess.ReadWrite,
+                FileShare.None));
+        }
+        catch (IOException ex) when (ex.HResult == SharingViolationHResult)
+        {
+            return OperationResults.Fail<IDisposable>(
+                OperationErrorCode.Unknown,
+                "Outra geração de mídia WinPE está em andamento. Aguarde o término e tente novamente.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or PrivilegeNotHeldException)
+        {
+            return OperationResults.Fail<IDisposable>(
+                OperationErrorCode.ElevationRequired,
+                $"Não foi possível preparar a pasta protegida '{WorkRootDirectory}': {ex.Message}");
+        }
+    }
 
     public OperationResult<WinPeProtectedWorkSession> PrepareRunSession()
     {

@@ -148,7 +148,7 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
 
         if (!request.RecoveryVolumeLetter.HasValue)
         {
-            warnings.Add("Aviso: Recovery configurado como partição, mas nenhuma letra de unidade Recovery foi informada.");
+            warnings.Add("Aviso: a partição Recovery não está disponível; o winre.wim foi mantido em Windows\\System32\\Recovery.");
             return false;
         }
 
@@ -180,7 +180,8 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
                 FileName: reagentc,
                 Arguments: ["/setreimage", "/path", targetWinReDir, "/target", windowsDir],
                 Timeout: ToolTimeout,
-                CloseStandardInput: true),
+                CloseStandardInput: true,
+                OemOutput: true),
             cancellationToken).ConfigureAwait(false);
         if (run.TimedOut || run.ExitCode != 0)
         {
@@ -411,7 +412,8 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
                 FileName: Path.Combine(_systemDirectory, "robocopy.exe"),
                 Arguments: args,
                 Timeout: RobocopyTimeout,
-                CloseStandardInput: true),
+                CloseStandardInput: true,
+                OemOutput: true),
             cancellationToken).ConfigureAwait(false);
 
         if (run.TimedOut)
@@ -440,7 +442,8 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
                 FileName: Path.Combine(_systemDirectory, toolFileName),
                 Arguments: arguments,
                 Timeout: timeout,
-                CloseStandardInput: true),
+                CloseStandardInput: true,
+                OemOutput: true),
             cancellationToken).ConfigureAwait(false);
 
         if (run.TimedOut)
