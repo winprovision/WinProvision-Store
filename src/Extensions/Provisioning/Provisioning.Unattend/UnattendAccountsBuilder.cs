@@ -17,7 +17,7 @@ internal static class UnattendAccountsBuilder
 
         // Apaga as cópias do arquivo de resposta, que contêm senhas (de contas ou do Wi-Fi embutido).
         if (autoLogon || c.Accounts.Wifi.Mode is UnattendWifiMode.Configure or UnattendWifiMode.ProfileXml)
-            c.FirstLogon.Add(@"Remove-Item -LiteralPath 'C:\Windows\Panther\unattend.xml', 'C:\Windows\Panther\unattend-original.xml' -Force -ErrorAction 'SilentlyContinue' -Verbose;");
+            c.FirstLogon.Add(@"Remove-Item -LiteralPath 'C:\Windows\Panther\unattend.xml', 'C:\Windows\Panther\unattend-original.xml', 'C:\Windows\Panther\Unattend\unattend.xml' -Force -ErrorAction 'SilentlyContinue' -Verbose;");
 
         if (c.Accounts.PasswordExpiration == UnattendPasswordExpiration.Never)
             c.System.Add("net.exe accounts /maxpwage:UNLIMITED;");

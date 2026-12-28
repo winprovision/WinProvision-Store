@@ -12,6 +12,10 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - **Instalação do Windows 11 pelo WinPE:** modo autônomo (sem intervenção, com contagem cancelável antes de apagar) ou interativo (sistema, disco, extras e revisão no próprio WinPE), com imagem oficial baixada na hora (24H2, 25H2 ou 26H2) ou arquivo local, backup FFU opcional, drivers, `$OEM$` e arquivo de resposta. Somente UEFI/GPT. Detalhes em [docs/uso/provisionamento/instalacao-automatizada-windows.md](docs/uso/provisionamento/instalacao-automatizada-windows.md#mídia-winpe-própria).
 - **Formatação no WinPE tolerante a falhas passageiras:** espera os volumes montarem, repete a limpeza do disco depois de conferir a identidade, retoma a instalação interrompida logo após apagar o disco e recusa, antes de apagar, um disco em que o layout novo não caberia. Falha ao criar a Recovery depois de aplicar o Windows vira aviso.
 
+### Corrigido
+
+- **Senhas no arquivo de resposta:** o primeiro logon apaga também a cópia em `Windows\Panther\Unattend`, gravada na instalação pelo WinPE.
+
 ## [2.0.0] — 2026-12-25
 
 Primeira versão estável do **WinProvision Store** para Windows 10 (1809+) e Windows 11 (`x64`), licenciada sob **MIT**.

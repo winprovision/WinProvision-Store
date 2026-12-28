@@ -176,6 +176,8 @@ public sealed class XmlBuilderTests
         var removal = specialize.IndexOf("Remove-Item -LiteralPath 'C:\\Windows\\Setup\\Scripts\\Wifi.xml'", StringComparison.Ordinal);
         Assert.True(removal > specialize.IndexOf("netsh.exe wlan connect", StringComparison.Ordinal));
         Assert.Contains("'C:\\Windows\\Panther\\unattend.xml'", files["FirstLogon.ps1"]);
+        // O WinPE grava uma segunda cópia em Panther\Unattend.
+        Assert.Contains("'C:\\Windows\\Panther\\Unattend\\unattend.xml'", files["FirstLogon.ps1"]);
         Assert.DoesNotContain("AutoLogonCount", files["FirstLogon.ps1"]);
     }
 
