@@ -121,7 +121,7 @@ public sealed class CollectionApplyTests : IDisposable
     }
 
     [Fact]
-    public async Task SecondRunResumesFromResultJsonAndSkipsAlreadyInstalledAndSkippedItems()
+    public async Task SecondRunResumesOnlyMatchingCollectionFromResumeState()
     {
         var folder = Path.Combine(_tempDir, "App");
         Directory.CreateDirectory(folder);
@@ -137,33 +137,64 @@ public sealed class CollectionApplyTests : IDisposable
             ]), BundleFormat.UniGetUI);
         }
 
-        // Grava resultado anterior onde App.Done já concluiu e App.Retry falhou.
-        var previous = new AppCollectionResult
-        {
-            SchemaVersion = AppCollectionResult.CurrentSchemaVersion,
-            StartedAt = DateTimeOffset.UtcNow.AddMinutes(-5),
-            FinishedAt = DateTimeOffset.UtcNow.AddMinutes(-4),
-            Items =
-            [
-                new AppCollectionResultItem { Provider = "winget", Id = "App.Done", Status = AppCollectionItemStatus.Installed },
-                new AppCollectionResultItem { Provider = "winget", Id = "App.Retry", Status = AppCollectionItemStatus.Failed, Message = "offline" },
-            ],
-        };
-        await File.WriteAllTextAsync(resultPath, JsonSerializer.Serialize(previous, CollectionJsonContext.Default.AppCollectionResult));
+        // Primeira execução falha em App.Retry e grava resume-state.json na pasta de retomada.
+        var firstProvider = new FakeProvider("winget", installed: [], failIds: ["App.Retry"]);
+        var firstHarness = Build(firstProvider, new FakeEngines(healthy: true), resultPath, resumeDir, new RecordingProcesses());
+        Assert.Equal(ExitCodes.Failure, await firstHarness.Runner.RunAsync(["collection", "apply", folder, "--json"]));
+        Assert.True(File.Exists(Path.Combine(resumeDir, "resume-state.json")));
 
-        var provider = new FakeProvider("winget", installed: [], failIds: []);
-        var engines = new FakeEngines(healthy: true);
-        var harness = Build(provider, engines, resultPath, resumeDir, new RecordingProcesses());
-
-        var code = await harness.Runner.RunAsync(["collection", "apply", folder, "--json"]);
-
-        Assert.Equal(ExitCodes.Success, code);
-        Assert.Equal(["App.Retry"], provider.InstalledAttempts);
+        // Segunda execução com a mesma coleção pula App.Done (estado de retomada) e tenta apenas App.Retry.
+        var secondProvider = new FakeProvider("winget", installed: [], failIds: []);
+        var secondHarness = Build(secondProvider, new FakeEngines(healthy: true), resultPath, resumeDir, new RecordingProcesses());
+        Assert.Equal(ExitCodes.Success, await secondHarness.Runner.RunAsync(["collection", "apply", folder, "--json"]));
+        Assert.Equal(["App.Retry"], secondProvider.InstalledAttempts);
 
         var updated = JsonSerializer.Deserialize(await File.ReadAllTextAsync(resultPath), CollectionJsonContext.Default.AppCollectionResult);
         Assert.NotNull(updated);
         Assert.Equal(AppCollectionItemStatus.Skipped, updated.Items.Single(i => i.Id == "App.Done").Status);
         Assert.Equal(AppCollectionItemStatus.Installed, updated.Items.Single(i => i.Id == "App.Retry").Status);
+        Assert.False(Directory.Exists(resumeDir));
+
+        // Terceira execução após conclusão (sem resume-state.json) reinstala se o app não estiver instalado.
+        var thirdProvider = new FakeProvider("winget", installed: [], failIds: []);
+        var thirdHarness = Build(thirdProvider, new FakeEngines(healthy: true), resultPath, resumeDir, new RecordingProcesses());
+        Assert.Equal(ExitCodes.Success, await thirdHarness.Runner.RunAsync(["collection", "apply", folder, "--json"]));
+        Assert.Equal(["App.Done", "App.Retry"], thirdProvider.InstalledAttempts);
+    }
+
+    [Fact]
+    public async Task DifferentCollectionIgnoresPreviousResumeState()
+    {
+        var folder = Path.Combine(_tempDir, "App-Diff");
+        Directory.CreateDirectory(folder);
+        var bundlePath = Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName);
+        var resultPath = Path.Combine(_tempDir, "result-diff.json");
+        var resumeDir = Path.Combine(_tempDir, "resume-diff");
+
+        using (var stream = File.Create(bundlePath))
+        {
+            PackageBundleCodec.Write(stream, new PackageBundle([
+                new BundleEntry("winget", "App.One", "One"),
+                new BundleEntry("winget", "App.Two", "Two"),
+            ]), BundleFormat.UniGetUI);
+        }
+
+        // Grava resume-state.json de outra coleção.
+        Directory.CreateDirectory(resumeDir);
+        var foreignState = new CollectionResumeState
+        {
+            CollectionHash = "HASH-DE-OUTRA-COLECAO",
+            StartedAt = DateTimeOffset.UtcNow.AddMinutes(-5),
+            Items = [new AppCollectionResultItem { Provider = "winget", Id = "App.One", Status = AppCollectionItemStatus.Installed }],
+        };
+        await File.WriteAllTextAsync(
+            Path.Combine(resumeDir, "resume-state.json"),
+            JsonSerializer.Serialize(foreignState, CollectionJsonContext.Default.CollectionResumeState));
+
+        var provider = new FakeProvider("winget", installed: [], failIds: []);
+        var harness = Build(provider, new FakeEngines(healthy: true), resultPath, resumeDir, new RecordingProcesses());
+        Assert.Equal(ExitCodes.Success, await harness.Runner.RunAsync(["collection", "apply", folder, "--json"]));
+        Assert.Equal(["App.One", "App.Two"], provider.InstalledAttempts);
     }
 
     [Fact]

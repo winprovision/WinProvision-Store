@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Xml;
@@ -144,8 +145,15 @@ internal sealed class CollectionCommands(CliContext context)
             ? Path.GetFullPath(childResultPath)
             : services.AppResultPath ?? ProvisioningMediaLayout.InstalledAppResultPath;
         var startedAt = DateTimeOffset.UtcNow;
-        var previous = LoadPreviousResult(resultPath);
-        var alreadyDone = previous?.Items
+        var resumeFolder = System.Environment.ExpandEnvironmentVariables(
+            services.CollectionResumeDirectory ?? CollectionResumePlanner.DefaultFolder);
+        var resumeStatePath = Path.Combine(resumeFolder, "resume-state.json");
+        var collectionHash = ComputeCollectionHash(
+            hasZip ? zipPath : null,
+            hasBundle ? bundlePath : null,
+            hasOffice ? officePath : null);
+        var previousState = !relaunched ? LoadResumeState(resumeStatePath, collectionHash) : null;
+        var alreadyDone = previousState?.Items
             .Where(i => i.Status is AppCollectionItemStatus.Installed or AppCollectionItemStatus.Skipped)
             .Select(i => ItemKey(i.Provider, i.Id))
             .ToHashSet(StringComparer.OrdinalIgnoreCase)
@@ -171,6 +179,8 @@ internal sealed class CollectionCommands(CliContext context)
                 failures.Add(new CliFailure($"{provider}/{id}", nameof(OperationErrorCode.Unknown), message ?? "falha ao instalar."));
             exitCode = ExitCodes.Combine(exitCode, itemExitCode);
             SaveResult(resultPath, startedAt, reportItems);
+            if (!relaunched)
+                SaveResumeState(resumeStatePath, collectionHash, startedAt, reportItems);
         }
 
         if (!relaunched)
@@ -191,6 +201,8 @@ internal sealed class CollectionCommands(CliContext context)
         }
 
         SaveResult(resultPath, startedAt, reportItems);
+        if (!relaunched && failures.Count > 0)
+            SaveResumeState(resumeStatePath, collectionHash, startedAt, reportItems);
 
         if (!relaunched && failures.Count == 0)
             await TryClearResumeAsync(ct);
@@ -506,6 +518,66 @@ internal sealed class CollectionCommands(CliContext context)
         {
             // Melhor esforço: não transforma instalação concluída em falha.
         }
+    }
+
+    private static CollectionResumeState? LoadResumeState(string path, string expectedHash)
+    {
+        if (!File.Exists(path))
+            return null;
+
+        try
+        {
+            var state = JsonSerializer.Deserialize(File.ReadAllText(path), CollectionJsonContext.Default.CollectionResumeState);
+            return state is not null && string.Equals(state.CollectionHash, expectedHash, StringComparison.OrdinalIgnoreCase)
+                ? state
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    private void SaveResumeState(string path, string collectionHash, DateTimeOffset startedAt, IReadOnlyList<AppCollectionResultItem> items)
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+
+            var state = new CollectionResumeState
+            {
+                CollectionHash = collectionHash,
+                StartedAt = startedAt,
+                Items = items,
+            };
+            var json = JsonSerializer.Serialize(state, CollectionJsonContext.Default.CollectionResumeState);
+            var temp = $"{path}.{Guid.NewGuid():N}.tmp";
+            File.WriteAllText(temp, json, new UTF8Encoding(false));
+            File.Move(temp, path, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            context.Stderr.WriteLine($"aviso: não foi possível gravar '{path}': {ex.Message}");
+        }
+    }
+
+    private static string ComputeCollectionHash(string? zipPath, string? bundlePath, string? officePath)
+    {
+        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var path in new[] { zipPath, bundlePath, officePath })
+        {
+            if (path is null || !File.Exists(path))
+                continue;
+
+            sha.AppendData(Encoding.UTF8.GetBytes(Path.GetFileName(path)));
+            sha.AppendData([0]);
+            sha.AppendData(File.ReadAllBytes(path));
+            sha.AppendData([0]);
+        }
+
+        return Convert.ToHexString(sha.GetHashAndReset());
     }
 
     private static AppCollectionResult? LoadPreviousResult(string path)
