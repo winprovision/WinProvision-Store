@@ -19,16 +19,19 @@ internal static class UnattendFirstLogonResume
     public static string Before { get; } = $"    {TestOnline}\n    $online = Test-WinProvisionOnline;\n";
 
     /// <summary>
-    /// Roda depois. Só agenda se algo falhou, faltou internet antes ou depois, e o WinProvision está instalado
-    /// (nunca um executável de pendrive).
+    /// Roda depois. Só agenda se algo falhou e faltou internet antes ou depois. Sem o WinProvision instalado, copia o app
+    /// da mídia para a pasta da retomada: a tarefa elevada nunca roda um executável do pendrive.
     /// </summary>
     public static string After { get; } = ($$"""
             $source = if ($embedded) { Join-Path $embedded 'winprovision-profile.json' } else { $recipe };
-            if ($LASTEXITCODE -notin 0, 3010 -and -not ($online -and (Test-WinProvisionOnline)) -and (Test-Path -LiteralPath $installed) -and $source -and (Test-Path -LiteralPath $source)) {
+            if ($LASTEXITCODE -notin 0, 3010 -and -not ($online -and (Test-WinProvisionOnline)) -and ((Test-Path -LiteralPath $installed) -or $exe) -and $source -and (Test-Path -LiteralPath $source)) {
                 $pending = Get-Content -LiteralPath $source -Raw -Encoding UTF8 | ConvertFrom-Json;
                 if ($pending.schemaVersion -eq 2 -and ($pending.software.packages -or $pending.software.office)) {
                     $folder = "{{Folder}}";
                     $null = New-Item -ItemType Directory -Force -Path $folder;
+                    if (-not (Test-Path -LiteralPath $installed)) {
+                        Copy-Item -LiteralPath (Split-Path -Parent $exe) -Destination "$folder\app" -Recurse -Force;
+                    }
                     $pending.PSObject.Properties.Remove('appearance');
                     $pending.PSObject.Properties.Remove('system');
                     [IO.File]::WriteAllText("$folder\winprovision-profile.json", (ConvertTo-Json $pending -Depth 20));
@@ -67,7 +70,9 @@ internal static class UnattendFirstLogonResume
         Set-Content -LiteralPath $attempts -Value $count;
         & {
             "Resuming the programs (attempt $count).";
-            & "$env:ProgramFiles\WinProvision Store\winprovision.exe" apply "$folder\winprovision-profile.json";
+            $exe = "$env:ProgramFiles\WinProvision Store\winprovision.exe";
+            if (-not (Test-Path -LiteralPath $exe)) { $exe = "$folder\app\winprovision.exe" }
+            & $exe apply "$folder\winprovision-profile.json";
             "winprovision exit code: $LASTEXITCODE";
         } 2>&1 | ForEach-Object { "$_" } | Out-File -FilePath '{{UnattendFirstLogonBuilder.LogPath}}' -Append -Encoding utf8;
         if ($LASTEXITCODE -in 0, 3010 -or $count -ge 3) {

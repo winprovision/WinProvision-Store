@@ -97,6 +97,28 @@ public sealed class WinPeAutonomousMediaStagerTests
     }
 
     [Fact]
+    public async Task StageAsync_CopiesAppAndOpenProfileIntoWinProvision()
+    {
+        var fs = CreateBaseFileSystem();
+        fs.AddTextFile(@"C:\App\winprovision.exe", "app");
+        fs.AddTextFile(@"C:\Extra\winprovision-profile.json", "antigo");
+        fs.AddTextFile(@"C:\Profile\winprovision-profile.json", "atual");
+
+        var result = await new WinPeAutonomousMediaStager(fs).StageAsync(new WinPeAutonomousMediaStageRequest(
+            Environment: CreateReadyEnvironment(),
+            Config: new WinPeAutonomousConfig { AnswerFile = new WinPeAnswerFileConfig { Mode = WinPeAnswerFileMode.None } },
+            BootWimPath: BuiltBootWim,
+            OutputDirectory: OutputDir,
+            BootstrapSourceDirectory: @"C:\Extra",
+            AppSourceDirectory: @"C:\App",
+            ProfileSourceDirectory: @"C:\Profile"));
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\winprovision.exe"));
+        Assert.Equal("atual", fs.ReadAllText($@"{OutputDir}\WinProvision\winprovision-profile.json"));
+    }
+
+    [Fact]
     public async Task StageAsync_LocalMediaWithSwmSequence_CopiesAllPartsToSources()
     {
         var fs = CreateBaseFileSystem();

@@ -4,10 +4,6 @@ namespace WinProvision.Providers.Provisioning.Unattend;
 // (Copyright (c) 2024-2026 Christoph Schneegans, MIT License).
 
 public enum UnattendArchitecture { Amd64, X86, Arm64 }
-public enum UnattendPeMode { Interactive, Native, GeneratedScript, CustomScript }
-public enum UnattendPartitionLayout { Automatic, Gpt, Mbr }
-public enum UnattendRecoveryMode { Partition, None }
-public enum UnattendPagingFileMode { Automatic, Custom, None }
 public enum UnattendAccountMode { InteractiveMicrosoft, InteractiveLocal, LocalAccounts }
 public enum UnattendAutoLogonMode { None, FirstAdministrator, BuiltinAdministrator }
 public enum UnattendPasswordExpiration { Default, Never, Days }
@@ -22,6 +18,9 @@ public enum UnattendVisualEffects { Default, BestAppearance, BestPerformance, Cu
 public enum UnattendExpressSettings { DisableAll, EnableAll, Interactive }
 public enum UnattendLockKey { Default, On, Off, Disabled }
 public enum UnattendStickyKeys { Default, Disabled, Custom }
+public enum UnattendPowerPlan { Default, Balanced, HighPerformance, PowerSaver }
+public enum UnattendDnsPreset { Default, Cloudflare, Google, Quad9, Custom }
+public enum UnattendWallpaperFit { Fill, Fit, Stretch, Tile, Center, Span }
 public enum UnattendScriptStage { System, DefaultUser, FirstLogon, UserOnce }
 public enum UnattendScriptType { Ps1, Cmd }
 
@@ -63,33 +62,9 @@ public sealed record UnattendGeneralSection
     public bool UseDistributionShare { get; set; }
 }
 
+/// <summary>Só o que o Windows PE precisa para enxergar o disco. Quem particiona é o Setup ou a mídia WinPE própria.</summary>
 public sealed record UnattendDiskSection
 {
-    public UnattendPeMode PeMode { get; set; } = UnattendPeMode.GeneratedScript;
-    public string CustomPeScript { get; set; } = "";
-    public bool CompactOs { get; set; }
-    public bool Disable8Dot3Names { get; set; }
-    public bool PauseBeforePartitioning { get; set; }
-    public bool PauseBeforeReboot { get; set; }
-    public UnattendPartitionLayout Layout { get; set; } = UnattendPartitionLayout.Gpt;
-    public int DiskIndex { get; set; }
-
-    /// <summary>
-    /// No script gerado, o PE lista os discos, pede o número e a confirmação antes de apagar;
-    /// <see cref="DiskIndex"/> e <see cref="RequireEmptyDisk"/> ficam sem efeito.
-    /// </summary>
-    public bool AskTargetDisk { get; set; }
-    public int SystemPartitionMb { get; set; } = 300;
-    public UnattendRecoveryMode Recovery { get; set; } = UnattendRecoveryMode.Partition;
-    public int RecoveryPartitionMb { get; set; } = 1000;
-    public bool RequireEmptyDisk { get; set; } = true;
-    public bool OnlySataNvmeScsi { get; set; }
-    public bool OnlyFixedDisk { get; set; }
-    public string CustomDiskpartScript { get; set; } = "";
-    public UnattendPagingFileMode PagingFile { get; set; } = UnattendPagingFileMode.Automatic;
-    public int PagingInitialMb { get; set; } = 4096;
-    public int PagingMaximumMb { get; set; } = 8192;
-
     /// <summary>Caminhos extras de drivers carregados no WinPE (ex.: Intel VMD/IRST, VirtIO).</summary>
     public IReadOnlyList<string> DriverPaths { get; set; } = [];
 }
@@ -157,6 +132,17 @@ public sealed record UnattendAppearanceSection
     public bool LeftTaskbar { get; set; }
     public bool DisableBingResults { get; set; }
     public UnattendTheme Theme { get; set; }
+
+    /// <summary>Barra e Iniciar; <c>Default</c> acompanha <see cref="Theme"/>.</summary>
+    public UnattendTheme SystemTheme { get; set; }
+
+    /// <summary><c>#RRGGBB</c>; vazio mantém a cor do Windows.</summary>
+    public string AccentColor { get; set; } = "";
+
+    public bool DisableTransparency { get; set; }
+    public bool ShowClockSeconds { get; set; }
+    public bool AutoHideTaskbar { get; set; }
+    public UnattendWallpaper Wallpaper { get; set; } = new();
     public UnattendVisualEffects VisualEffects { get; set; }
 
     /// <summary>Efeitos ligados quando <see cref="VisualEffects"/> é Custom.</summary>
@@ -166,6 +152,18 @@ public sealed record UnattendAppearanceSection
     public IReadOnlyList<string> DesktopIcons { get; set; } = [];
     public bool CustomizeStartFolders { get; set; }
     public IReadOnlyList<string> StartFolders { get; set; } = [];
+}
+
+/// <summary>Uma imagem é papel de parede fixo; várias viram apresentação. Nenhuma mantém o do Windows.</summary>
+public sealed record UnattendWallpaper
+{
+    /// <summary>Caminhos relativos à pasta <c>WinProvision</c> da mídia.</summary>
+    public IReadOnlyList<string> Files { get; set; } = [];
+
+    public UnattendWallpaperFit Fit { get; set; }
+    public int SlideshowMinutes { get; set; } = 30;
+    public bool Shuffle { get; set; }
+    public bool LockChanges { get; set; }
 }
 
 public sealed record UnattendSystemSection
@@ -182,6 +180,66 @@ public sealed record UnattendSystemSection
 
     /// <summary>Subconjunto de <see cref="UnattendCatalogs.StickyKeyFlags"/>.</summary>
     public IReadOnlyList<string> StickyKeyFlags { get; set; } = [];
+
+    public UnattendPowerPlan PowerPlan { get; set; }
+    public UnattendPowerTimeouts PowerTimeouts { get; set; } = new();
+    public UnattendDns Dns { get; set; } = new();
+    public bool AutomaticTime { get; set; }
+    public bool AutomaticTimeZone { get; set; }
+    public UnattendOemInfo Oem { get; set; } = new();
+    public IReadOnlyList<UnattendEnvironmentVariable> EnvironmentVariables { get; set; } = [];
+    public IReadOnlyList<UnattendFileAssociation> FileAssociations { get; set; } = [];
+    public IReadOnlyList<UnattendNetworkDrive> NetworkDrives { get; set; } = [];
+    public UnattendTerminal Terminal { get; set; } = new();
+}
+
+/// <summary>Windows Terminal. Vazio mantém o padrão.</summary>
+public sealed record UnattendTerminal
+{
+    /// <summary><c>PowerShell</c>, <c>WindowsPowerShell</c>, <c>Cmd</c>, nome do perfil ou GUID.</summary>
+    public string DefaultProfile { get; set; } = "";
+
+    public string ColorScheme { get; set; } = "";
+    public string FontFace { get; set; } = "";
+    public int? FontSize { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsEmpty => DefaultProfile.Length == 0 && ColorScheme.Length == 0 && FontFace.Length == 0 && FontSize is null;
+}
+
+/// <summary>Do sistema com <see cref="Machine"/>; senão, do usuário.</summary>
+public sealed record UnattendEnvironmentVariable(string Name, string Value, bool Machine = false);
+
+/// <summary>Associação padrão das contas novas, por exemplo <c>.txt</c> para <c>txtfile</c>.</summary>
+public sealed record UnattendFileAssociation(string Extension, string ProgId, string ApplicationName = "");
+
+/// <summary>Sem senha: o Windows pede no primeiro uso.</summary>
+public sealed record UnattendNetworkDrive(string Letter, string Path, string Label = "");
+
+/// <summary>Minutos até desligar a tela ou suspender; 0 é nunca e nulo mantém o padrão do Windows.</summary>
+public sealed record UnattendPowerTimeouts
+{
+    public int? DisplayOnAc { get; set; }
+    public int? DisplayOnBattery { get; set; }
+    public int? SleepOnAc { get; set; }
+    public int? SleepOnBattery { get; set; }
+}
+
+/// <summary><see cref="Primary"/> e <see cref="Secondary"/> valem somente com <c>Custom</c>.</summary>
+public sealed record UnattendDns
+{
+    public UnattendDnsPreset Preset { get; set; }
+    public string Primary { get; set; } = "";
+    public string Secondary { get; set; } = "";
+}
+
+/// <summary>Dados do fabricante mostrados em "Sobre" no Windows. Vazio não grava.</summary>
+public sealed record UnattendOemInfo
+{
+    public string Manufacturer { get; set; } = "";
+    public string Model { get; set; } = "";
+    public string SupportUrl { get; set; } = "";
+    public string SupportPhone { get; set; } = "";
 }
 
 public sealed record UnattendScript(UnattendScriptStage Stage, UnattendScriptType Type, string Content);

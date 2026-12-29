@@ -44,13 +44,22 @@ public static partial class UnattendValidator
 
         CheckCharacters(plan, Error);
         CheckGeneral(plan, Error, Warn);
-        CheckDisk(plan, Error, Warn);
+        CheckDisk(plan, Error);
         CheckAccounts(plan, Error, Warn);
         if (plan.Appearance.ClassicContextMenu)
             Warn("appearance.classicContextMenu", "Classic context menu is no longer supported on recent Windows 11 updates and is ignored.");
+        CheckMachine(plan, Error);
+        if (plan.Appearance.AccentColor.Length > 0 && !UnattendAppearanceBuilder.IsHexColor(plan.Appearance.AccentColor))
+            Error("appearance.accentColor", "The accent color must look like #RRGGBB.");
+        CheckUserResources(plan, Error);
+        var wallpaper = plan.Appearance.Wallpaper;
+        if (wallpaper.Files.Any(p => string.IsNullOrWhiteSpace(p) || Path.IsPathRooted(p) || p.Contains(':')
+                || p.Any(char.IsControl) || p.Split('/', '\\').Contains(".."))
+            || wallpaper.SlideshowMinutes is < 1 or > 1440)
+            Error("appearance.wallpaper", "Wallpaper needs relative image paths and an interval from 1 to 1440 minutes.");
         CheckApps(plan, Error);
 
-        // Limites que só aparecem ao montar o arquivo (ex.: linha longa demais no script do PE).
+        // Limites que só aparecem ao montar o arquivo (ex.: fragmento XML inválido).
         if (errors.Count == 0)
         {
             try
@@ -71,8 +80,9 @@ public static partial class UnattendValidator
         var a = plan.AccountsAndNetwork;
         IEnumerable<string> texts =
         [
-            plan.General.ComputerName, plan.DiskAndPe.CustomPeScript, plan.DiskAndPe.CustomDiskpartScript,
+            plan.General.ComputerName,
             a.BuiltinAdministratorPassword, a.Wifi.Ssid, a.Wifi.Password,
+            plan.System.Oem.Manufacturer, plan.System.Oem.Model, plan.System.Oem.SupportUrl, plan.System.Oem.SupportPhone,
             .. a.Accounts.SelectMany(x => new[] { x.Name, x.DisplayName, x.Password }),
             .. plan.AppsAndScripts.Scripts.Select(s => s.Content),
         ];
@@ -127,79 +137,65 @@ public static partial class UnattendValidator
             warn("general.x86", "Windows 11 has no 32-bit edition; use x86 only for Windows 10 images.");
     }
 
-    private static void CheckDisk(UnattendPlan plan, Report error, Action<string, string> warn)
+    private static void CheckDisk(UnattendPlan plan, Report error)
     {
         var d = plan.DiskAndPe;
 
         if (d.DriverPaths.Any(p => string.IsNullOrWhiteSpace(p) || p.AsSpan().ContainsAny(InvalidDriverPathChars)))
             error("disk.driverPath", "Each driver path must be non-empty and cannot contain line breaks or quotes.");
 
-        if (d.PeMode is UnattendPeMode.GeneratedScript or UnattendPeMode.CustomScript
-            && plan.AppsAndScripts.ExtraComponents.Any(c => c.Pass == "windowsPE"))
+    }
+
+    private static void CheckMachine(UnattendPlan plan, Report error)
+    {
+        var s = plan.System;
+        var t = s.PowerTimeouts;
+        if (new[] { t.DisplayOnAc, t.DisplayOnBattery, t.SleepOnAc, t.SleepOnBattery }.Any(m => m is < 0 or > 1440))
+            error("system.powerTimeouts", "Screen and sleep times must be between 0 and 1440 minutes.");
+
+        if (s.Dns.Preset == UnattendDnsPreset.Custom
+            && (!UnattendMachineSettingsBuilder.IsDnsAddress(s.Dns.Primary)
+                || (s.Dns.Secondary.Length > 0 && !UnattendMachineSettingsBuilder.IsDnsAddress(s.Dns.Secondary))))
+            error("system.dns", "Custom DNS needs valid IP addresses.");
+
+        if (new[] { s.Oem.Manufacturer, s.Oem.Model, s.Oem.SupportUrl, s.Oem.SupportPhone }
+            .Any(v => v.Length > 128 || v.Any(char.IsControl)))
+            error("system.oem", "Manufacturer information accepts one line of up to 128 characters.");
+    }
+
+    private static void CheckUserResources(UnattendPlan plan, Report error)
+    {
+        var s = plan.System;
+        if (s.EnvironmentVariables.Any(v => string.IsNullOrWhiteSpace(v.Name) || v.Name.Length > 255 || v.Name.Contains('=')
+                || v.Name.Any(char.IsControl) || v.Value.Any(char.IsControl))
+            || Repeats(s.EnvironmentVariables.Select(v => $"{v.Machine}:{v.Name}")))
+            error("system.environment", "Environment variables need a unique name without '=' and a one-line value.");
+
+        if (s.FileAssociations.Any(a => a.Extension is not ['.', _, ..] || a.Extension.Any(ch => char.IsWhiteSpace(ch) || char.IsControl(ch) || ch is '\\' or '/')
+                || string.IsNullOrWhiteSpace(a.ProgId) || a.ProgId.Any(char.IsControl) || a.ApplicationName.Any(char.IsControl))
+            || Repeats(s.FileAssociations.Select(a => a.Extension)))
+            error("system.associations", "Each file association needs a unique extension like .txt and a ProgID.");
+
+        if (s.NetworkDrives.Any(d => d.Letter is not [var letter, ':'] || char.ToUpperInvariant(letter) is < 'D' or > 'Z'
+                || !IsShare(d.Path) || d.Label.Any(char.IsControl))
+            || Repeats(s.NetworkDrives.Select(d => d.Letter)))
+            error("system.drives", "Network drives need a unique letter from D: to Z: and a \\\\server\\share path.");
+
+        var t = s.Terminal;
+        if (t.FontSize is < 8 or > 32 || new[] { t.DefaultProfile, t.ColorScheme, t.FontFace }.Any(v => v.Any(char.IsControl)))
+            error("system.terminal", "Terminal font size must be between 8 and 32, in one-line texts.");
+
+        static bool Repeats(IEnumerable<string> values) =>
+            values.GroupBy(v => v, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1);
+
+        static bool IsShare(string path)
         {
-            error("disk.components", "Custom windowsPE components cannot be combined with a Windows PE .cmd script.");
+            if (!path.StartsWith(@"\\", StringComparison.Ordinal))
+                return false;
+            var parts = path[2..].TrimEnd('\\').Split('\\');
+            return parts.Length >= 2 && parts.All(p => p.Length > 0 && p is not "." and not ".."
+                && !p.Any(ch => char.IsControl(ch) || ch is '"' or '*' or '?' or '<' or '>' or '|' or ':' or '/'));
         }
-
-        if (d.PeMode == UnattendPeMode.CustomScript && d.CustomPeScript.Trim().Length == 0)
-            error("disk.peScript", "The custom Windows PE script is empty.");
-
-        if (d.AskTargetDisk && d.PeMode == UnattendPeMode.Native)
-            warn("disk.askIgnored", "Native Windows Setup cannot ask which disk to use; use Automatic script (.cmd).");
-
-        if (d.PeMode == UnattendPeMode.Native)
-        {
-            if (d.DiskIndex < 0)
-                error("disk.index", "The disk index cannot be negative.");
-            if (d.Layout == UnattendPartitionLayout.Automatic)
-                error("disk.nativeLayout", "Native Windows Setup requires an explicit GPT or MBR layout; use Automatic script (.cmd) for runtime detection.");
-            if (plan.General.Architecture == UnattendArchitecture.Arm64 && d.Layout == UnattendPartitionLayout.Mbr)
-                error("disk.layout", "ARM64 computers boot only in UEFI mode; use GPT.");
-            if (d.SystemPartitionMb is < 100 or > 4096)
-                error("disk.systemSize", "The system partition must have between 100 and 4096 MB.");
-            if (d.Recovery == UnattendRecoveryMode.Partition && d.RecoveryPartitionMb is < 300 or > 20000)
-                error("disk.recoverySize", "The recovery partition must have between 300 and 20000 MB.");
-            warn("disk.wipe", "Windows Setup will erase the selected disk without asking.");
-            if (UnattendWinPeScriptBuilder.NeedsTargetDiskScript(d))
-                warn("disk.safetyIgnored", "Native Windows Setup ignores the empty, fixed and SATA/NVMe disk checks; use Automatic script (.cmd) to enforce them.");
-            return;
-        }
-
-        if (d.PeMode != UnattendPeMode.GeneratedScript)
-            return;
-
-        if (d.AskTargetDisk && d.CustomDiskpartScript.Trim().Length > 0)
-            error("disk.askCustom", "Choosing the disk during installation cannot be combined with an own diskpart script.");
-        if (!d.AskTargetDisk && d.DiskIndex < 0)
-            error("disk.index", "The disk index cannot be negative.");
-        if (plan.General.Architecture == UnattendArchitecture.Arm64 && d.Layout == UnattendPartitionLayout.Mbr)
-            error("disk.layout", "ARM64 computers boot only in UEFI mode; use GPT.");
-        if (d.PagingFile == UnattendPagingFileMode.Custom && (d.PagingInitialMb < 16 || d.PagingMaximumMb < d.PagingInitialMb))
-            error("disk.paging", "The paging file maximum size must be greater than or equal to the initial size (at least 16 MB).");
-
-        var script = d.CustomDiskpartScript.Trim();
-        if (script.Length == 0)
-        {
-            if (d.SystemPartitionMb is < 100 or > 4096)
-                error("disk.systemSize", "The system partition must have between 100 and 4096 MB.");
-            if (d.Recovery == UnattendRecoveryMode.Partition && d.RecoveryPartitionMb is < 300 or > 20000)
-                error("disk.recoverySize", "The recovery partition must have between 300 and 20000 MB.");
-            if (!d.RequireEmptyDisk && !d.AskTargetDisk)
-                warn("disk.wipe", "Windows Setup will erase the selected disk without asking.");
-            return;
-        }
-
-        var lines = UnattendWinPeScriptBuilder.SplitLines(script)
-            .Select(l => l.Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant())
-            .ToList();
-        foreach (var letter in new[] { "W", "S" })
-        {
-            if (!lines.Contains($"ASSIGNLETTER={letter}"))
-                error("disk.diskpartLetters", "The diskpart script must contain 'ASSIGN LETTER={0}'.", letter);
-        }
-
-        if (d.Layout == UnattendPartitionLayout.Mbr && lines.Contains("CONVERTGPT"))
-            error("disk.layoutConflict", "The diskpart script converts the disk to GPT, but the selected layout is MBR.");
-        warn("disk.wipe", "The custom diskpart script runs without safety checks.");
     }
 
     private static void CheckAccounts(UnattendPlan plan, Report error, Action<string, string> warn)

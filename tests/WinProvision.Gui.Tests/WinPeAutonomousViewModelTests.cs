@@ -354,6 +354,33 @@ public sealed class WinPeAutonomousViewModelTests
     }
 
     [Fact]
+    public async Task GenerateMediaSendsAppAndOpenProfileAndRemovesTheTemporaryCopy()
+    {
+        string? copied = null;
+        var mediaClient = new FakeMediaClient((request, _, _) =>
+        {
+            copied = File.ReadAllText(Path.Combine(request.ProfileSourceDirectory!, "winprovision-profile.json"));
+            return Task.FromResult(OperationResults.Ok(new WinPeAutonomousMediaGenerationResult
+            {
+                Target = WinPeOutputTarget.Folder,
+                OutputFolderPath = request.Folder!.OutputDirectory,
+            }));
+        });
+        var vm = CreateViewModel(ReadyStatus(), mediaClient: mediaClient, appDirectory: @"C:\App",
+            profileFiles: () => [("winprovision-profile.json", Encoding.UTF8.GetBytes("{}"))]);
+        await vm.CheckAsync();
+        vm.Config.OutputTarget = vm.Config.OutputTargets.First(c => c.Value == WinPeOutputTarget.Folder);
+        vm.Config.FolderOutputPath = @"C:\Output\WinPE-Folder";
+
+        await vm.GenerateMediaAsync();
+
+        var request = mediaClient.LastRequest!;
+        Assert.Equal(@"C:\App", request.AppSourceDirectory);
+        Assert.Equal("{}", copied);
+        Assert.False(Directory.Exists(request.ProfileSourceDirectory));
+    }
+
+    [Fact]
     public async Task GenerateMediaCanBeCancelledWithoutError()
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -692,7 +719,9 @@ public sealed class WinPeAutonomousViewModelTests
         FakeAnswerFileService? answerFileService = null,
         FakeUsbMediaCreator? usbCreator = null,
         IWinPeVolumeInspector? volumeInspector = null,
-        string? tempDir = null)
+        string? tempDir = null,
+        string? appDirectory = null,
+        Func<IReadOnlyList<(string RelativePath, byte[] Content)>?>? profileFiles = null)
     {
         return new WinPeViewModel(
             new FakeDetector(status),
@@ -702,7 +731,9 @@ public sealed class WinPeAutonomousViewModelTests
             answerFileService: answerFileService ?? new FakeAnswerFileService(Encoding.UTF8.GetBytes("<unattend />")),
             usbMediaCreator: usbCreator ?? new FakeUsbMediaCreator(),
             volumeInspector: volumeInspector ?? new FakeVolumeInspector(),
-            temporaryDirectory: tempDir);
+            temporaryDirectory: tempDir,
+            appDirectory: appDirectory,
+            profileFiles: profileFiles);
     }
 
     private static WinPeEnvironmentStatus ReadyStatus() =>

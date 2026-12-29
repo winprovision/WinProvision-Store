@@ -14,7 +14,7 @@ public static class UnattendPlanSummary
     public static IReadOnlyList<UnattendSummaryLine> Describe(UnattendPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        return [Windows(plan.General), Disk(plan.DiskAndPe), Accounts(plan.AccountsAndNetwork), Apps(plan.AppsAndScripts)];
+        return [Windows(plan.General), Disk(), Accounts(plan.AccountsAndNetwork), Apps(plan.AppsAndScripts)];
     }
 
     private static UnattendSummaryLine Windows(UnattendGeneralSection general)
@@ -26,28 +26,7 @@ public static class UnattendPlanSummary
         return new("{0} • {1} • {2}", name, architecture, language);
     }
 
-    /// <summary>A frase que diz o que será apagado.</summary>
-    private static UnattendSummaryLine Disk(UnattendDiskSection disk)
-    {
-        var index = disk.DiskIndex.ToString(CultureInfo.InvariantCulture);
-        var layout = disk.Layout switch
-        {
-            UnattendPartitionLayout.Gpt => "GPT",
-            UnattendPartitionLayout.Mbr => "MBR",
-            _ => "GPT/MBR",
-        };
-        var ownDiskpart = disk.CustomDiskpartScript.Trim().Length > 0;
-        return disk.PeMode switch
-        {
-            UnattendPeMode.Interactive => new("Windows Setup asks where to install."),
-            UnattendPeMode.Native => new("Windows Setup erases disk {0} without asking ({1}).", index, layout),
-            UnattendPeMode.CustomScript => new("Your own .cmd script controls the installation."),
-            _ when ownDiskpart => new("Your diskpart script decides which disk is erased."),
-            _ when disk.AskTargetDisk => new("The script asks which disk to use and erases it only after you type ERASE ({0}).", layout),
-            _ when disk.RequireEmptyDisk => new("The script installs on disk {0} only if it is empty ({1}).", index, layout),
-            _ => new("The script erases disk {0} without asking ({1}).", index, layout),
-        };
-    }
+    private static UnattendSummaryLine Disk() => new("Windows Setup asks where to install.");
 
     private static UnattendSummaryLine Accounts(UnattendAccountsSection accounts)
     {

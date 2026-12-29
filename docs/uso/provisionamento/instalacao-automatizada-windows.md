@@ -1,24 +1,24 @@
 # Instalação automatizada do Windows (`autounattend.xml`)
 
-O **WinProvision Store** ajuda você a gerar o arquivo `autounattend.xml` usado pelo instalador do Windows para automatizar idioma, contas, disco, privacidade e instalação dos seus programas logo na primeira vez que o sistema liga.
+O **WinProvision Store** ajuda você a gerar o arquivo `autounattend.xml` usado pelo instalador do Windows para automatizar idioma, contas, privacidade e instalação dos seus programas logo na primeira vez que o sistema liga.
 
 ## Predefinições
 
 | Interface (**Predefinição**) | CLI (`--preset`) | Indicado para |
 | :--- | :--- | :--- |
-| **Padrão** | `default` | Uso geral: instala no disco 0 vazio, cria a conta local `Admin`, remove aplicativos pré-instalados recomendados e configura o WinProvision Store no primeiro logon. |
+| **Padrão** | `default` | Uso geral: cria a conta local `Admin`, remove aplicativos pré-instalados recomendados e configura o WinProvision Store no primeiro logon. |
 | **Limpo / Privacidade** | `clean` | Foco em privacidade: remove aplicativos recomendados, desativa sugestões, widgets e pesquisa na web, mostra extensões de arquivos e abre o Explorador em *Este Computador*. |
 | **Corporativo / TI** | `corporate` | Ambiente de trabalho: regras de expiração e bloqueio de senha, caminhos longos ativados, controle de reinício do Windows Update e WinProvision Store no primeiro logon. |
-| **VM / Testes** | `vm` | Máquinas virtuais e testes: formata o disco 0 sem perguntar, ignora requisitos do Windows 11 e de rede, inclui ferramentas de VM (VirtualBox, VMware, VirtIO e Parallels) e mostra extensões de arquivos. |
+| **VM / Testes** | `vm` | Máquinas virtuais e testes: ignora requisitos do Windows 11 e de rede, inclui ferramentas de VM (VirtualBox, VMware, VirtIO e Parallels) e mostra extensões de arquivos. |
 
 ## Gerar pela interface
 
 1. Ative a extensão **Provisionamento** em **Configurações → Extensões**.
 2. Na etapa **Instalação**, escolha uma **Predefinição**, **Idioma**, **Teclado**, **Fuso horário**, **Edição**, **Arquitetura**, **Nome do PC (opcional)**, contas locais em **Gerenciar contas** (incluindo **Login automático** e **Configurar Wi-Fi** se desejar), **Pular requisitos do Windows 11** e **Scripts de implantação**. Você também pode usar **Prévia XML** e **Importar XML**.
-3. Na etapa **Disco e WinPE**, defina **Modo de particionamento** (*Perguntar* ou *Automático*), com a proteção opcional **Somente um disco vazio**, e inclua drivers extras em **Drivers do WinPE (opcional)** se necessário.
+3. Na etapa **Disco e WinPE**, inclua drivers extras em **Drivers do WinPE (opcional)** se necessário. O instalador do Windows pergunta o disco. Para formatar sem perguntas, use a [mídia WinPE própria](#mídia-winpe-própria).
 4. Na etapa **Revisar e Aplicar**, escolha:
    - **Exportar `autounattend.xml`:** salva apenas o arquivo de resposta.
-   - **Preparar pendrive / pasta zero-touch:** monta a pasta completa com `autounattend.xml`, perfil, instalador do WinProvision Store, papéis de parede e drivers.
+   - **Preparar pendrive / pasta:** monta a pasta completa com `autounattend.xml`, perfil, instalador do WinProvision Store, papéis de parede e drivers.
    - **Gerar ISO (`unattend.iso`):** cria uma imagem ISO leve com os arquivos de resposta e o perfil *(disponível na interface gráfica)*.
 
 ## Pela linha de comando
@@ -40,7 +40,7 @@ winprovision unattend validate .\unattend\autounattend.xml
 winprovision unattend bundle --preset default --profile .\perfil.json --msi .\WinProvision.Store-2.0.0-x64.msi --drivers .\drivers --out E:\
 ```
 
-Use `--not-autounattend` se quiser gerar o arquivo sem o nome automático `autounattend.xml`. Para todas as opções (edição, idioma, ignorar requisitos do Windows 11, perguntar disco), consulte a [Referência da CLI](../cli/referencia-cli.md).
+Use `--not-autounattend` se quiser gerar o arquivo sem o nome automático `autounattend.xml`. Para todas as opções (edição, idioma, ignorar requisitos do Windows 11), consulte a [Referência da CLI](../cli/referencia-cli.md).
 
 > Para detalhes técnicos sobre segurança, drivers WinPE e estrutura da mídia, consulte [docs/desenvolvimento/provisionamento/unattend-e-midia.md](../../desenvolvimento/provisionamento/unattend-e-midia.md).
 
@@ -59,6 +59,8 @@ A página **WinPE** do aplicativo cria uma mídia que instala o Windows 11 (`x64
 
 > [!WARNING]
 > Gerar o pendrive apaga **todo** o conteúdo dele. No computador de destino, a instalação apaga o disco do Windows e, se o escopo de limpeza incluir, outros discos internos. Faça cópia do que precisar antes.
+
+A mídia sempre leva o aplicativo em uso e o perfil aberto no Provisionamento. Com o arquivo de resposta do plano salvo, o primeiro logon aplica esse perfil. Com um XML importado ou sem arquivo de resposta, o perfil vai junto, mas não é aplicado sozinho.
 
 Senhas de proxy e de compartilhamento de rede, se preenchidas, ficam em texto claro na mídia. Se a instalação falhar, a tela do WinPE diz o que aconteceu com o disco, permite tentar de novo e salvar os registros em `WinProvision\Logs` no volume escolhido. Numa instalação concluída, os registros ficam em `C:\Windows\Panther`.
 

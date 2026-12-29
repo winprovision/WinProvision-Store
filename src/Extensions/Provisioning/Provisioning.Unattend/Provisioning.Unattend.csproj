@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Foundation\WinProvision.Contracts\WinProvision.Contracts.csproj" />
+    <ProjectReference Include="..\Provisioning.Profile\Provisioning.Profile.csproj" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources\*" LogicalName="%(Filename)%(Extension)" />

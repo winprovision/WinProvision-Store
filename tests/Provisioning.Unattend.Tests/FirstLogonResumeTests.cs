@@ -49,19 +49,22 @@ public sealed class FirstLogonResumeTests : IDisposable
     }
 
     /// <summary>O trecho real, da conferência da rede até o fim, com a aplicação trocada por um código de saída.</summary>
-    private Task<string> ScheduleAsync(int exitCode, string onlineBefore, string onlineAfter)
+    private Task<string> ScheduleAsync(int exitCode, string onlineBefore, string onlineAfter, bool installed = true)
     {
         Directory.CreateDirectory(At("usb", "a.assets"));
         Directory.CreateDirectory(At("pf"));
         File.WriteAllText(At("usb", "winprovision-profile.json"), Profile);
         File.WriteAllText(At("usb", "a.assets", "configuration.xml"), "<Configuration/>");
-        File.WriteAllText(At("pf", "winprovision.exe"), "");
+        if (installed)
+            File.WriteAllText(At("pf", "winprovision.exe"), "");
+        File.WriteAllText(At("usb", "winprovision.exe"), "");
         var snippet = UnattendFirstLogonBuilder.BuildWinProvisionSnippet();
         var apply = snippet.IndexOf("    $recipe = ", StringComparison.Ordinal);
         var before = snippet[snippet.IndexOf("    function Test-WinProvisionOnline", StringComparison.Ordinal)..apply];
         var after = snippet[snippet.IndexOf("    \"winprovision exit code", StringComparison.Ordinal)..snippet.LastIndexOf("} 2>&1", StringComparison.Ordinal)];
         return RunAsync($"""
             $installed = '{At("pf", "winprovision.exe")}'; $recipe = '{At("usb", "winprovision-profile.json")}';
+            $exe = '{(installed ? At("pf", "winprovision.exe") : At("usb", "winprovision.exe"))}';
             $env:WP_ONLINE = '{onlineBefore}';
             {before}
             $env:WP_ONLINE = '{onlineAfter}';
@@ -87,6 +90,15 @@ public sealed class FirstLogonResumeTests : IDisposable
         Assert.Equal("João", root.GetProperty("metadata").GetProperty("name").GetString());
         Assert.Equal("7zip.7zip", root.GetProperty("software").GetProperty("packages")[0].GetProperty("id").GetString());
         Assert.Equal("<Configuration/>", await File.ReadAllTextAsync(Path.Combine(Folder, "a.assets", "configuration.xml")));
+    }
+
+    [Fact]
+    public async Task WithoutTheInstalledAppTheTaskRunsACopyFromTheMedia()
+    {
+        var output = await ScheduleAsync(1, "", "", installed: false);
+
+        Assert.Contains("REGISTRADA|WinProvision Resume", output, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(Folder, "app", "winprovision.exe")));
     }
 
     [Theory]

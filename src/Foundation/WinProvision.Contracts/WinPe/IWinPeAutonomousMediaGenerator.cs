@@ -38,6 +38,10 @@ public sealed record WinPeAutonomousMediaGenerationRequest
     public string? DriversSourceDirectory { get; set; }
     public string? PackagesSourceDirectory { get; set; }
     public string? BootstrapSourceDirectory { get; set; }
+    /// <summary>Pasta do WinProvision em uso, levada para <c>WinProvision\</c> na mídia.</summary>
+    public string? AppSourceDirectory { get; set; }
+    /// <summary>Perfil aberto na tela e os arquivos que ele cita; sobrepõem o que vier das outras pastas.</summary>
+    public string? ProfileSourceDirectory { get; set; }
     public string? LocalImageSourcePath { get; set; }
     public WinPeIsoTarget? Iso { get; set; }
     public WinPeUsbTarget? Usb { get; set; }

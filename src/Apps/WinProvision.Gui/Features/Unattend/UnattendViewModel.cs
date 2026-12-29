@@ -64,7 +64,6 @@ public sealed partial class UnattendViewModel : ObservableObject
     public Func<Task<string?>>? PickImport { get; set; }
     public Func<string, string, Task<string?>>? PickSave { get; set; }
     public Func<Task>? ShowPreview { get; set; }
-    public Func<Task>? ShowPeScript { get; set; }
     public Func<UnattendAccountEditor, Task<bool>>? EditAccountDialog { get; set; }
     public Func<Task>? ShowAccounts { get; set; }
     public Func<string, Task>? CopyText { get; set; }
@@ -242,41 +241,6 @@ public sealed partial class UnattendViewModel : ObservableObject
 
     // ---- 2. Disco e PE ----
 
-    public IReadOnlyList<UnattendChoice> PeModes { get; } = Choices(
-        (UnattendPeMode.Interactive, "Interactive"),
-        (UnattendPeMode.Native, "Automatic (Native Setup)"),
-        (UnattendPeMode.GeneratedScript, "Automatic script (.cmd)"),
-        (UnattendPeMode.CustomScript, "Own .cmd script"));
-    public IReadOnlyList<UnattendChoice> Layouts { get; } = Choices(
-        (UnattendPartitionLayout.Automatic, "Automatic"), (UnattendPartitionLayout.Gpt, "GPT (UEFI)"), (UnattendPartitionLayout.Mbr, "MBR (BIOS)"));
-    public IReadOnlyList<UnattendChoice> PagingModes { get; } = Choices(
-        (UnattendPagingFileMode.Automatic, "Managed by Windows"), (UnattendPagingFileMode.Custom, "Custom size"), (UnattendPagingFileMode.None, "No paging file"));
-
-    public UnattendChoice? PeMode
-    {
-        get => Find(PeModes, _plan.DiskAndPe.PeMode);
-        set
-        {
-            if (value is null)
-                return;
-            Disk(d => d with { PeMode = (UnattendPeMode)value.Value });
-            OnPropertyChanged(nameof(IsNativePe));
-            OnPropertyChanged(nameof(IsGeneratedScript));
-            OnPropertyChanged(nameof(IsCustomScript));
-            OnPropertyChanged(nameof(IsInteractivePe));
-            OnPropertyChanged(nameof(HasPartitionOptions));
-            OnPropertyChanged(nameof(CanConfigureDrivers));
-            RaisePartitionMode();
-        }
-    }
-
-    public bool IsInteractivePe => _plan.DiskAndPe.PeMode == UnattendPeMode.Interactive;
-    public bool IsNativePe => _plan.DiskAndPe.PeMode == UnattendPeMode.Native;
-    public bool IsGeneratedScript => _plan.DiskAndPe.PeMode == UnattendPeMode.GeneratedScript;
-    public bool IsCustomScript => _plan.DiskAndPe.PeMode == UnattendPeMode.CustomScript;
-    public bool HasPartitionOptions => IsNativePe || IsGeneratedScript;
-    public bool CanConfigureDrivers => !IsCustomScript;
-
     public string DriverPathsText
     {
         get => string.Join(Environment.NewLine, _plan.DiskAndPe.DriverPaths);
@@ -290,48 +254,6 @@ public sealed partial class UnattendViewModel : ObservableObject
             Disk(d => d with { DriverPaths = paths });
         }
     }
-
-    public UnattendChoice? Layout
-    {
-        get => Find(Layouts, _plan.DiskAndPe.Layout);
-        set { if (value is not null) Disk(d => d with { Layout = (UnattendPartitionLayout)value.Value }); }
-    }
-
-    public UnattendChoice? PagingMode
-    {
-        get => Find(PagingModes, _plan.DiskAndPe.PagingFile);
-        set
-        {
-            if (value is null)
-                return;
-            Disk(d => d with { PagingFile = (UnattendPagingFileMode)value.Value });
-            OnPropertyChanged(nameof(IsCustomPaging));
-        }
-    }
-
-    public bool IsCustomPaging => _plan.DiskAndPe.PagingFile == UnattendPagingFileMode.Custom;
-
-    public string CustomPeScript { get => _plan.DiskAndPe.CustomPeScript; set => Disk(d => d with { CustomPeScript = value ?? "" }); }
-    public string CustomDiskpartScript { get => _plan.DiskAndPe.CustomDiskpartScript; set => Disk(d => d with { CustomDiskpartScript = value ?? "" }); }
-    public bool CompactOs { get => _plan.DiskAndPe.CompactOs; set => Disk(d => d with { CompactOs = value }); }
-    public bool Disable8Dot3 { get => _plan.DiskAndPe.Disable8Dot3Names; set => Disk(d => d with { Disable8Dot3Names = value }); }
-    public bool PauseBeforePartitioning { get => _plan.DiskAndPe.PauseBeforePartitioning; set => Disk(d => d with { PauseBeforePartitioning = value }); }
-    public bool PauseBeforeReboot { get => _plan.DiskAndPe.PauseBeforeReboot; set => Disk(d => d with { PauseBeforeReboot = value }); }
-    public decimal? DiskIndex { get => _plan.DiskAndPe.DiskIndex; set => Disk(d => d with { DiskIndex = (int)(value ?? 0) }); }
-    public decimal? SystemPartitionMb { get => _plan.DiskAndPe.SystemPartitionMb; set => Disk(d => d with { SystemPartitionMb = (int)(value ?? 300) }); }
-    public decimal? RecoveryPartitionMb { get => _plan.DiskAndPe.RecoveryPartitionMb; set => Disk(d => d with { RecoveryPartitionMb = (int)(value ?? 1000) }); }
-    public decimal? PagingInitialMb { get => _plan.DiskAndPe.PagingInitialMb; set => Disk(d => d with { PagingInitialMb = (int)(value ?? 0) }); }
-    public decimal? PagingMaximumMb { get => _plan.DiskAndPe.PagingMaximumMb; set => Disk(d => d with { PagingMaximumMb = (int)(value ?? 0) }); }
-
-    public bool RecoveryPartition
-    {
-        get => _plan.DiskAndPe.Recovery == UnattendRecoveryMode.Partition;
-        set => Disk(d => d with { Recovery = value ? UnattendRecoveryMode.Partition : UnattendRecoveryMode.None });
-    }
-
-    public bool RequireEmptyDisk { get => _plan.DiskAndPe.RequireEmptyDisk; set => Disk(d => d with { RequireEmptyDisk = value }); }
-    public bool OnlySataNvmeScsi { get => _plan.DiskAndPe.OnlySataNvmeScsi; set => Disk(d => d with { OnlySataNvmeScsi = value }); }
-    public bool OnlyFixedDisk { get => _plan.DiskAndPe.OnlyFixedDisk; set => Disk(d => d with { OnlyFixedDisk = value }); }
 
     // ---- 3. Contas e rede ----
 
@@ -557,10 +479,7 @@ public sealed partial class UnattendViewModel : ObservableObject
         OnPropertyChanged(nameof(AccountSummary));
         OnPropertyChanged(nameof(BloatwareSummary));
         OnPropertyChanged(nameof(TweaksSummary));
-        OnPropertyChanged(nameof(PeSummary));
-        OnPropertyChanged(nameof(DiskFilterSummary));
-        OnPropertyChanged(nameof(DriversPagingSummary));
-        OnPropertyChanged(nameof(ShowsEmptyDiskGuard));
+        OnPropertyChanged(nameof(DriversSummary));
     }
 
     private static void Fill<T>(ObservableCollection<T> target, IEnumerable<T> lines)
@@ -588,17 +507,6 @@ public sealed partial class UnattendViewModel : ObservableObject
 
     [RelayCommand]
     private Task PreviewAsync() => ShowPreview?.Invoke() ?? Task.CompletedTask;
-
-    [RelayCommand]
-    private Task PreviewPeScriptAsync() => ShowPeScript?.Invoke() ?? Task.CompletedTask;
-
-    /// <summary>Há um <c>pe.cmd</c> para mostrar.</summary>
-    public bool HasPeScript => IsGeneratedScript || IsCustomScript;
-
-    /// <summary>O <c>pe.cmd</c> legível; no XML ele aparece picado em comandos <c>echo</c>.</summary>
-    public string PeScriptText() => IsXmlValid && HasPeScript
-        ? System.Text.Encoding.UTF8.GetString(UnattendWinPeScriptBuilder.BuildScriptBytes(_plan))
-        : string.Join(Environment.NewLine, Problems);
 
     /// <summary>XML da prévia, ou a lista de erros quando o plano é inválido.</summary>
     public string PreviewText() => IsXmlValid ? UnattendXmlBuilder.Build(_plan) : string.Join(Environment.NewLine, Problems);

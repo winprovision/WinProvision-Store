@@ -468,13 +468,17 @@ public partial class App : Application
             {
                 GoBack = () => viewModel.NavigateBackCommand.Execute(null),
             };
+            if (services.WinPeAnswerFileService is WinProvision.Providers.Provisioning.Unattend.WinPeProvisioningAnswerFileService answerFiles)
+                answerFiles.CurrentProfile = () => provisioningModel.SelectedProfile.Profile;
             var winPeModel = new WinPeViewModel(
                 services.WinPeDetector,
                 services.WinPeInstaller,
                 action => Dispatcher.UIThread.Post(action),
                 mediaClient: services.WinPeMediaClient,
                 answerFileService: services.WinPeAnswerFileService,
-                usbMediaCreator: services.WinPeUsbMediaCreator)
+                usbMediaCreator: services.WinPeUsbMediaCreator,
+                appDirectory: AppContext.BaseDirectory,
+                profileFiles: provisioningModel.ReadMediaProfileFiles)
             {
                 GoBack = () => viewModel.NavigateBackCommand.Execute(null),
             };

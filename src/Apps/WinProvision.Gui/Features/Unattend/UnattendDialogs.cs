@@ -21,7 +21,6 @@ public static class UnattendDialogs
         model.PickImport = () => PickImportAsync(anchor);
         model.PickSave = (name, extension) => PickSaveAsync(anchor, name, extension);
         model.ShowPreview = () => ShowTextAsync(anchor, Localizer.T("XML preview"), model.PreviewText());
-        model.ShowPeScript = () => ShowTextAsync(anchor, Localizer.T("pe.cmd preview"), model.PeScriptText());
         model.EditAccountDialog = editor => EditAccountAsync(anchor, editor);
         model.ShowBloatware = picker => ShowBloatwareAsync(anchor, picker);
         model.ShowAccounts = () => ShowAccountsAsync(anchor, model);

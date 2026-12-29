@@ -312,7 +312,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [ObservableProperty] private string _packagesSourceDirectory = string.Empty;
     [ObservableProperty] private string _packagesRelativePath = "$WinPEPackage$";
 
-    [ObservableProperty] private bool _includeWinProvision = true;
     [ObservableProperty] private string _bootstrapSourceDirectory = string.Empty;
 
     public bool IsAnswerFromProvisioning => AnswerFileMode.Value == WinPeAnswerFileMode.FromProvisioning;
@@ -521,7 +520,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             },
             Bootstrap = new WinPeBootstrapConfig
             {
-                IncludeWinProvision = IncludeWinProvision,
+                IncludeWinProvision = true,
             },
             Safety = new WinPeSafetyConfig
             {
@@ -640,7 +639,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             OemEnabled = config.Oem.Enabled;
             OemRelativePath = config.Oem.RelativePath;
             OemFailOnError = config.Oem.FailOnError;
-            IncludeWinProvision = config.Bootstrap.IncludeWinProvision;
 
             FfuEnabled = config.Ffu.Enabled;
             FfuDestinationMode = Find(FfuDestinationModes, config.Ffu.Destination.Mode);

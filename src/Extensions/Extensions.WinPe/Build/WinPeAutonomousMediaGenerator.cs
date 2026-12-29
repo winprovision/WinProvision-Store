@@ -262,7 +262,9 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
                     DriversSourceDirectory: request.DriversSourceDirectory,
                     PackagesSourceDirectory: request.PackagesSourceDirectory,
                     BootstrapSourceDirectory: request.BootstrapSourceDirectory,
-                    LocalImageSourcePath: request.LocalImageSourcePath),
+                    LocalImageSourcePath: request.LocalImageSourcePath,
+                    AppSourceDirectory: request.AppSourceDirectory,
+                    ProfileSourceDirectory: request.ProfileSourceDirectory),
                 ScaleProgress(progress, "winpe.stage", 55, 80),
                 cancellationToken).ConfigureAwait(false);
 

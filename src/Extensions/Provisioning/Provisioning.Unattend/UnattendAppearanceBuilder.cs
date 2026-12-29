@@ -54,12 +54,52 @@ internal static class UnattendAppearanceBuilder
         if (a.DisableBingResults)
             c.DefaultRegistry(@"Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", 1);
 
-        if (a.Theme != UnattendTheme.Default)
+        var systemTheme = a.SystemTheme != UnattendTheme.Default ? a.SystemTheme : a.Theme;
+        foreach (var (name, theme) in new[] { ("SystemUsesLightTheme", systemTheme), ("AppsUseLightTheme", a.Theme) })
         {
-            var light = a.Theme == UnattendTheme.Light ? 1 : 0;
-            foreach (var name in new[] { "SystemUsesLightTheme", "AppsUseLightTheme" })
-                c.UserOnce.Add(Invariant($"reg.exe add \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize\" /v {name} /t REG_DWORD /d {light} /f;"));
+            if (theme == UnattendTheme.Default)
+                continue;
+            var light = theme == UnattendTheme.Light ? 1 : 0;
+            c.UserOnce.Add(Invariant($"reg.exe add \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize\" /v {name} /t REG_DWORD /d {light} /f;"));
             c.UserOnce.RestartExplorer = true;
+        }
+
+        AddAccent(c, a);
+        AddWallpaper(c, a.Wallpaper);
+        if (a.DisableTransparency)
+        {
+            c.UserOnce.Add(@"reg.exe add ""HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"" /v EnableTransparency /t REG_DWORD /d 0 /f;");
+            c.UserOnce.RestartExplorer = true;
+        }
+
+        if (a.ShowClockSeconds)
+            c.DefaultRegistry(advanced, "ShowSecondsInSystemClock", 1);
+        if (a.AutoHideTaskbar)
+        {
+            // A API oficial liga na hora; o valor em StuckRects3 sobrevive à reinicialização forçada do Explorer.
+            c.UserOnce.Add("""
+                Add-Type -TypeDefinition @'
+                using System;
+                using System.Runtime.InteropServices;
+                public static class WinProvisionAppBar {
+                  [StructLayout(LayoutKind.Sequential)]
+                  public struct Data { public uint Size; public IntPtr Window; public uint Message; public uint Edge; public int Left, Top, Right, Bottom; public IntPtr Param; }
+                  [DllImport("shell32.dll")] public static extern IntPtr SHAppBarMessage(uint message, ref Data data);
+                  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string className, string windowName);
+                }
+                '@;
+                $data = New-Object 'WinProvisionAppBar+Data';
+                $data.Size = [System.Runtime.InteropServices.Marshal]::SizeOf($data);
+                $data.Window = [WinProvisionAppBar]::FindWindow('Shell_TrayWnd', $null);
+                $data.Param = [IntPtr] 1;
+                $null = [WinProvisionAppBar]::SHAppBarMessage(10, [ref] $data);
+                $key = 'Registry::HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StuckRects3';
+                $settings = (Get-ItemProperty -LiteralPath $key -ErrorAction 'SilentlyContinue').Settings;
+                if( $settings ) {
+                  $settings[8] = $settings[8] -bor 1;
+                  Set-ItemProperty -LiteralPath $key -Name 'Settings' -Value $settings -Type 'Binary';
+                }
+                """);
         }
 
         AddVisualEffects(c, a);
@@ -86,6 +126,57 @@ internal static class UnattendAppearanceBuilder
             c.UserOnce.Add($@"Set-ItemProperty -Path 'Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start' -Name 'VisiblePlaces' -Value $( [convert]::FromBase64String('{Convert.ToBase64String(bytes)}') ) -Type 'Binary';");
         }
     }
+
+    private static void AddWallpaper(UnattendBuildContext c, UnattendWallpaper wallpaper)
+    {
+        if (wallpaper.Files.Count == 0)
+            return;
+
+        // Valores do registro e de DESKTOP_WALLPAPER_POSITION, iguais aos do app.
+        var (style, tile, position) = wallpaper.Fit switch
+        {
+            UnattendWallpaperFit.Fit => ("6", "0", 3),
+            UnattendWallpaperFit.Stretch => ("2", "0", 2),
+            UnattendWallpaperFit.Tile => ("0", "1", 1),
+            UnattendWallpaperFit.Center => ("0", "0", 0),
+            UnattendWallpaperFit.Span => ("22", "0", 5),
+            _ => ("10", "0", 4),
+        };
+        var values = new System.Text.Json.Nodes.JsonObject
+        {
+            ["files"] = new System.Text.Json.Nodes.JsonArray([.. wallpaper.Files.Select(f => System.Text.Json.Nodes.JsonValue.Create(f.Replace('/', '\\')))]),
+            ["style"] = style,
+            ["tile"] = tile,
+            ["position"] = position,
+            ["minutes"] = wallpaper.SlideshowMinutes,
+            ["shuffle"] = wallpaper.Shuffle,
+            ["lock"] = wallpaper.LockChanges,
+        };
+        c.Embed("Wallpaper.json", values.ToJsonString());
+        c.FirstLogon.InvokeFile(c.EmbedResource("Wallpaper.ps1"));
+    }
+
+    private static void AddAccent(UnattendBuildContext c, UnattendAppearanceSection a)
+    {
+        if (!IsHexColor(a.AccentColor))
+            return;
+
+        var rgb = int.Parse(a.AccentColor.AsSpan(1), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture);
+        // O Windows grava a cor de destaque como ABGR e a colorização como ARGB.
+        var abgr = 0xFF000000u | (uint)((rgb & 0xFF) << 16) | (uint)(rgb & 0xFF00) | (uint)((rgb >> 16) & 0xFF);
+        const string current = @"HKCU\Software\Microsoft\Windows";
+        foreach (var (key, name, value) in new[]
+        {
+            (current + @"\CurrentVersion\Explorer\Accent", "AccentColorMenu", abgr),
+            (current + @"\DWM", "AccentColor", abgr),
+            (current + @"\DWM", "ColorizationColor", 0xC4000000u | (uint)rgb),
+        })
+            c.UserOnce.Add(Invariant($"reg.exe add \"{key}\" /v {name} /t REG_DWORD /d {value} /f;"));
+        c.UserOnce.RestartExplorer = true;
+    }
+
+    internal static bool IsHexColor(string value) =>
+        value.Length == 7 && value[0] == '#' && value.AsSpan(1).IndexOfAnyExcept("0123456789abcdefABCDEF") < 0;
 
     private static void RemoveTaskbarPins(UnattendBuildContext c)
     {

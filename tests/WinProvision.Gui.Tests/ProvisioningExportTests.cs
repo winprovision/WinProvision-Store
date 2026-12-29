@@ -42,7 +42,9 @@ public sealed class ProvisioningExportTests : IDisposable
         await vm.ExportAutounattendCommand.ExecuteAsync(null);
         await vm.GenerateIsoCommand.ExecuteAsync(null);
 
-        var profile = Convert.ToBase64String(Encoding.UTF8.GetBytes(ProvisioningProfileSerializer.Serialize(vm.SelectedProfile.Profile)));
+        // Os ajustes vão no arquivo de resposta; o perfil embutido leva só programas e Office.
+        var profile = Convert.ToBase64String(Encoding.UTF8.GetBytes(
+            ProvisioningProfileSerializer.Serialize(UnattendProfileSettings.SoftwareOnly(vm.SelectedProfile.Profile))));
         foreach (var file in new[] { "autounattend.xml", "unattend.iso" })
         {
             var text = await File.ReadAllTextAsync(At(file));
@@ -300,14 +302,14 @@ public sealed class ProvisioningExportTests : IDisposable
         var file = new UnattendPlanFile(At("plano.dat"));
         var vm = Open(file);
         vm.ComputerName = "PC-SALA";
-        vm.Unattend.CompactOs = true;
+        vm.Unattend.WifiHidden = true;
         vm.Unattend.WifiSsid = "Rede secreta";
         vm.Unattend.WifiPassword = "senha-do-wifi";
         file.Flush();
 
         var again = Open(new UnattendPlanFile(At("plano.dat")));
 
-        Assert.True(again.Unattend.CompactOs);
+        Assert.True(again.Unattend.WifiHidden);
         Assert.Equal("senha-do-wifi", again.Unattend.WifiPassword);
         Assert.Equal("PC-SALA", again.SelectedProfile.Profile.System.ComputerName);
         Assert.Null(again.Unattend.SelectedPreset);
@@ -320,6 +322,6 @@ public sealed class ProvisioningExportTests : IDisposable
         Assert.Equal("", Open(new UnattendPlanFile(At("plano.dat"))).Unattend.ComputerName);
 
         File.WriteAllText(At("plano.dat"), "estragado");
-        Assert.False(Open(new UnattendPlanFile(At("plano.dat"))).Unattend.CompactOs);
+        Assert.False(Open(new UnattendPlanFile(At("plano.dat"))).Unattend.WifiHidden);
     }
 }

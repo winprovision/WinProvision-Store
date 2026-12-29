@@ -29,12 +29,9 @@ public sealed class UnattendViewModelTests
         Assert.NotEmpty(model.Problems);
 
         model.ComputerName = "PC01";
-        model.PeMode = model.PeModes[2];
         model.UseNotAutounattendName = true;
 
         Assert.True(model.IsXmlValid);
-        Assert.Equal(4, model.PeModes.Count);
-        Assert.Equal(UnattendPeMode.GeneratedScript, model.Plan.DiskAndPe.PeMode);
         Assert.Equal("notautounattend.xml", model.Plan.OutputOptions.FileName);
     }
 
@@ -98,22 +95,9 @@ public sealed class UnattendViewModelTests
     }
 
     [Fact]
-    public void SummaryAndScriptPreviewFollowTheDiskChoice()
-    {
-        var model = new UnattendViewModel();
-
-        Assert.Contains("GPT", model.Summary[1], StringComparison.Ordinal);
-        Assert.Contains("diskpart.exe", model.PeScriptText(), StringComparison.Ordinal);
-        var fixedDisk = model.Summary[1];
-        model.PartitionAsk = true;
-        Assert.NotEqual(fixedDisk, model.Summary[1]);
-        Assert.Contains("ERASE", model.Summary[1], StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void ClickingAProblemOpensTheTabThatFixesIt()
     {
-        var model = new UnattendViewModel { ComputerName = "1234", DiskIndex = -1 };
+        var model = new UnattendViewModel { ComputerName = "1234", DriverPathsText = "D:\\bad\"path" };
 
         var disk = model.Problems.Single(p => p.Tab == 1);
         Assert.Contains(model.Problems, p => p.Tab == 0);
@@ -126,19 +110,6 @@ public sealed class UnattendViewModelTests
     public void InstallStepControlsEditTheSamePlanAsTheAdvancedTabs()
     {
         var model = new UnattendViewModel();
-
-        model.PartitionAutomatic = true;
-        Assert.Equal(UnattendPeMode.GeneratedScript, model.Plan.DiskAndPe.PeMode);
-        Assert.True(model.IsGeneratedScript);
-        Assert.True(model.HasPartitionOptions);
-        model.PartitionAsk = true;
-        Assert.Equal(UnattendPeMode.GeneratedScript, model.Plan.DiskAndPe.PeMode);
-        Assert.True(model.Plan.DiskAndPe.AskTargetDisk);
-        Assert.True(model.PartitionAsk);
-        Assert.False(model.UsesFixedDisk);
-        model.PartitionAutomatic = true;
-        Assert.False(model.Plan.DiskAndPe.AskTargetDisk);
-        Assert.True(model.UsesFixedDisk);
 
         model.SkipOobeScreens = false;
         Assert.Equal(UnattendExpressSettings.Interactive, model.Plan.System.ExpressSettings);

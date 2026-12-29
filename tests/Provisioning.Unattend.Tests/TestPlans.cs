@@ -10,7 +10,7 @@ internal static class TestPlans
     public static UnattendPlan Preset(string id) => UnattendPresets.Find(id)!.Create();
 
     /// <summary>Plano que liga praticamente todas as opções, para exercitar cada ramo do gerador.</summary>
-    public static UnattendPlan Everything(UnattendPeMode mode = UnattendPeMode.GeneratedScript) => new()
+    public static UnattendPlan Everything() => new()
     {
         General = new()
         {
@@ -18,12 +18,7 @@ internal static class TestPlans
             BypassWindows11Requirements = true, BypassNetworkRequirement = true,
             Keyboards = ["0416:00010416", "0409:00000409"],
         },
-        DiskAndPe = new()
-        {
-            PeMode = mode, CompactOs = true, Disable8Dot3Names = true, PauseBeforePartitioning = true,
-            PauseBeforeReboot = true, Layout = UnattendPartitionLayout.Automatic, OnlyFixedDisk = true,
-            OnlySataNvmeScsi = true, PagingFile = UnattendPagingFileMode.Custom,
-        },
+        DiskAndPe = new() { DriverPaths = [@"D:\Drivers\IRST"] },
         AccountsAndNetwork = new()
         {
             Mode = UnattendAccountMode.LocalAccounts,
@@ -47,12 +42,21 @@ internal static class TestPlans
             VisualEffects = UnattendVisualEffects.Custom, CustomEffects = ["FontSmoothing"],
             CustomizeDesktopIcons = true, DesktopIcons = [UnattendAppCatalog.DesktopIcons[0].Id],
             CustomizeStartFolders = true, StartFolders = [UnattendAppCatalog.StartFolders[0].Id],
+            AccentColor = "#0078D4", DisableTransparency = true, ShowClockSeconds = true, AutoHideTaskbar = true,
+            Wallpaper = new() { Files = ["wallpapers/a.jpg", "wallpapers/b.jpg"], Shuffle = true, LockChanges = true },
         },
         System = new()
         {
             Tweaks = [.. UnattendCatalogs.Tweaks.Select(t => t.Id)],
             NumLock = UnattendLockKey.On, CapsLock = UnattendLockKey.Disabled,
             StickyKeys = UnattendStickyKeys.Disabled,
+            PowerPlan = UnattendPowerPlan.Balanced, PowerTimeouts = new() { DisplayOnAc = 15 },
+            Dns = new() { Preset = UnattendDnsPreset.Quad9 }, AutomaticTime = true, AutomaticTimeZone = true,
+            Oem = new() { Manufacturer = "Fulano", Model = "PC" },
+            EnvironmentVariables = [new("TOOLS", @"C:\Tools", true), new("EDITOR", "notepad")],
+            FileAssociations = [new(".txt", "txtfile")],
+            NetworkDrives = [new("Z:", @"\\servidor\dados", "Dados")],
+            Terminal = new() { DefaultProfile = "PowerShell", FontSize = 12 },
         },
         AppsAndScripts = new()
         {

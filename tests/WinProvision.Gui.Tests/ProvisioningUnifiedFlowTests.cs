@@ -171,7 +171,7 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
         Assert.Equal(5, vm.Readiness.Count);
         Assert.True(vm.Readiness[1].IsOk);
 
-        vm.Unattend.DiskIndex = -1;
+        vm.Unattend.DriverPathsText = "D:\\bad\"path";
         Assert.False(vm.Readiness[1].IsOk);
         Assert.False(vm.IsReady);
     }

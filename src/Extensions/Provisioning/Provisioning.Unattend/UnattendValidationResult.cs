@@ -2,6 +2,9 @@ using System.Globalization;
 
 namespace WinProvision.Providers.Provisioning.Unattend;
 
+/// <summary>Plano que não vira arquivo.</summary>
+public sealed class UnattendException(string message) : Exception(message);
+
 /// <summary>Parte do plano em que o problema está; <see cref="File"/> vale para o XML ou o pacote como um todo.</summary>
 public enum UnattendSection { General, Disk, Accounts, Appearance, System, Apps, File }
 
@@ -21,6 +24,7 @@ public sealed record UnattendIssue(string Code, string Message)
         "disk" => UnattendSection.Disk,
         "accounts" or "wifi" => UnattendSection.Accounts,
         "appearance" => UnattendSection.Appearance,
+        "system" => UnattendSection.System,
         "apps" or "scripts" => UnattendSection.Apps,
         _ => UnattendSection.File,
     };
@@ -36,14 +40,15 @@ public sealed record UnattendIssue(string Code, string Message)
         "general.productKey" => "General.ProductKey",
         "general.x86" => "General.Architecture",
         "disk.driverPath" => "DiskAndPe.DriverPaths",
-        "disk.peScript" => "DiskAndPe.CustomPeScript",
-        "disk.index" => "DiskAndPe.DiskIndex",
-        "disk.nativeLayout" or "disk.layout" or "disk.layoutConflict" => "DiskAndPe.Layout",
-        "disk.systemSize" => "DiskAndPe.SystemPartitionMb",
-        "disk.recoverySize" => "DiskAndPe.RecoveryPartitionMb",
-        "disk.askIgnored" or "disk.askCustom" => "DiskAndPe.AskTargetDisk",
-        "disk.paging" => "DiskAndPe.PagingFile",
-        "disk.diskpartLetters" => "DiskAndPe.CustomDiskpartScript",
+        "appearance.accentColor" => "Appearance.AccentColor",
+        "appearance.wallpaper" => "Appearance.Wallpaper",
+        "system.powerTimeouts" => "System.PowerTimeouts",
+        "system.dns" => "System.Dns",
+        "system.oem" => "System.Oem",
+        "system.environment" => "System.EnvironmentVariables",
+        "system.associations" => "System.FileAssociations",
+        "system.drives" => "System.NetworkDrives",
+        "system.terminal" => "System.Terminal",
         "accounts.passwordAge" => "AccountsAndNetwork.PasswordMaxAgeDays",
         "accounts.lockout" => "AccountsAndNetwork.Lockout",
         "accounts.plainText" => "AccountsAndNetwork.ObscurePasswords",

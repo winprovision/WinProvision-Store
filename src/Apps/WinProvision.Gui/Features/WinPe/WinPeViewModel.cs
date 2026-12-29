@@ -66,6 +66,8 @@ public sealed partial class WinPeViewModel : ObservableObject
     private readonly IWinPePrerequisiteInstaller _installer;
     private readonly IWinPeAutonomousMediaClient? _mediaClient;
     private readonly IWinPeProvisioningAnswerFileService? _answerFileService;
+    private readonly string? _appDirectory;
+    private readonly Func<IReadOnlyList<(string RelativePath, byte[] Content)>?>? _profileFiles;
     private readonly Action<Action> _dispatch;
     private readonly string _temporaryDirectory;
     private CancellationTokenSource? _operationCts;
@@ -79,8 +81,12 @@ public sealed partial class WinPeViewModel : ObservableObject
         IWinPeProvisioningAnswerFileService? answerFileService = null,
         IWinPeUsbMediaCreator? usbMediaCreator = null,
         IWinPeVolumeInspector? volumeInspector = null,
-        string? temporaryDirectory = null)
+        string? temporaryDirectory = null,
+        string? appDirectory = null,
+        Func<IReadOnlyList<(string RelativePath, byte[] Content)>?>? profileFiles = null)
     {
+        _appDirectory = appDirectory;
+        _profileFiles = profileFiles;
         _detector = detector ?? throw new ArgumentNullException(nameof(detector));
         _installer = installer ?? throw new ArgumentNullException(nameof(installer));
         _dispatch = dispatch ?? (action => action());
@@ -514,6 +520,7 @@ public sealed partial class WinPeViewModel : ObservableObject
         ProgressMessage = Localizer.T("Preparing WinPE media generation...");
 
         string? temporaryAnswerFilePath = null;
+        string? temporaryProfileDirectory = null;
 
         try
         {
@@ -557,6 +564,28 @@ public sealed partial class WinPeViewModel : ObservableObject
                 usbTarget = usbConfirm.Value;
             }
 
+            // O perfil aberto na tela vai para uma pasta temporária, que o gerador copia para a mídia.
+            if (_profileFiles is not null)
+            {
+                var files = _profileFiles();
+                if (files is null)
+                {
+                    ErrorMessage = Localizer.T("The open profile could not be read. Fix it in Provisioning.");
+                    return;
+                }
+
+                temporaryProfileDirectory = Path.Combine(_temporaryDirectory, $"winpe-profile-{Guid.NewGuid():N}");
+                await Task.Run(() =>
+                {
+                    foreach (var (relative, content) in files)
+                    {
+                        var target = Path.GetFullPath(relative, temporaryProfileDirectory);
+                        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                        File.WriteAllBytes(target, content);
+                    }
+                }, cts.Token);
+            }
+
             // 2. Arquivo de resposta: se vier do Provisionamento, gera XML compatível em arquivo temporário.
             string? answerFileSourcePath = null;
             if (config.AnswerFile.Mode == WinPeAnswerFileMode.FromProvisioning)
@@ -596,8 +625,10 @@ public sealed partial class WinPeViewModel : ObservableObject
                 OemSourceDirectory = config.Oem.Enabled ? NullIfWhiteSpace(Config.OemSourceDirectory) : null,
                 DriversSourceDirectory = NullIfWhiteSpace(Config.DriversSourceDirectory),
                 PackagesSourceDirectory = NullIfWhiteSpace(Config.PackagesSourceDirectory),
-                BootstrapSourceDirectory = config.Bootstrap.IncludeWinProvision ? NullIfWhiteSpace(Config.BootstrapSourceDirectory) : null,
+                BootstrapSourceDirectory = NullIfWhiteSpace(Config.BootstrapSourceDirectory),
                 // O campo some da tela ao escolher download: um caminho antigo levaria GBs à mídia sem aviso.
+                AppSourceDirectory = _appDirectory,
+                ProfileSourceDirectory = temporaryProfileDirectory,
                 LocalImageSourcePath = Config.IsLocalImage ? NullIfWhiteSpace(Config.LocalImageSourcePath) : null,
                 Iso = config.WinPe.OutputTarget == WinPeOutputTarget.Iso
                     ? new WinPeIsoTarget
@@ -651,6 +682,7 @@ public sealed partial class WinPeViewModel : ObservableObject
         finally
         {
             TryDeleteFile(temporaryAnswerFilePath);
+            TryDeleteDirectory(temporaryProfileDirectory);
             _operationCts = null;
             ProgressMessage = string.Empty;
             IsBusy = false;
@@ -804,6 +836,22 @@ public sealed partial class WinPeViewModel : ObservableObject
 
     private static string? NullIfWhiteSpace(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static void TryDeleteDirectory(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+
+        try
+        {
+            if (Directory.Exists(path))
+                Directory.Delete(path, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Sobra um temporário: não vale interromper a geração.
+        }
+    }
 
     private static void TryDeleteFile(string? path)
     {
