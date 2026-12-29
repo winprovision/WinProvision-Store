@@ -105,6 +105,47 @@ public sealed class MachineSettingsTests
         Assert.Equal("system.terminal", Assert.Single(UnattendValidator.Validate(bad).Errors).Code);
     }
 
+    [Fact]
+    public async Task TheTerminalScriptAcceptsCommentsInTheSettingsFile()
+    {
+        var folder = Directory.CreateTempSubdirectory("wp-terminal-");
+        try
+        {
+            var files = Files(Build(new UnattendPlan { System = new() { Terminal = new() { FontSize = 14 } } }));
+            foreach (var name in new[] { "TerminalSettings.ps1", "TerminalSettings.json" })
+                await File.WriteAllTextAsync(Path.Combine(folder.FullName, name), files[name]);
+            var state = Directory.CreateDirectory(Path.Combine(folder.FullName, "Packages", "Microsoft.WindowsTerminal_8wekyb3d8bbwe", "LocalState"));
+            var settings = Path.Combine(state.FullName, "settings.json");
+            const string original = """
+                // comentário de linha
+                {
+                    /* comentário
+                       de bloco */
+                    "$schema": "https://aka.ms/terminal-profiles-schema", // no fim da linha
+                    "copyOnSelect": true
+                }
+                """;
+            await File.WriteAllTextAsync(settings, original);
+
+            var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+                ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(folder.FullName, "TerminalSettings.ps1")]) { CreateNoWindow = true };
+            start.Environment["LOCALAPPDATA"] = folder.FullName;
+            using var process = System.Diagnostics.Process.Start(start)!;
+            await process.WaitForExitAsync();
+
+            using var result = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(settings));
+            var root = result.RootElement;
+            Assert.Equal("https://aka.ms/terminal-profiles-schema", root.GetProperty("$schema").GetString());
+            Assert.True(root.GetProperty("copyOnSelect").GetBoolean());
+            Assert.Equal(14, root.GetProperty("profiles").GetProperty("defaults").GetProperty("font").GetProperty("size").GetInt32());
+            Assert.Equal(original, await File.ReadAllTextAsync(settings + ".bak"));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData("system.environment")]
     [InlineData("system.associations")]

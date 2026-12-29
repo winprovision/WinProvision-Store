@@ -37,7 +37,9 @@ foreach ($file in $files) {
         $root = [pscustomobject]@{};
         if (Test-Path -LiteralPath $file) {
             $text = Get-Content -LiteralPath $file -Raw -Encoding UTF8;
-            if ($text -and $text.Trim()) {
+            # O PowerShell 5.1 recusa comentários; textos entre aspas, como URLs, passam intactos.
+            $text = [regex]::Replace("$text", '("(?:\\.|[^"\\])*")|//[^\r\n]*|/\*[\s\S]*?\*/', '$1');
+            if ($text.Trim()) {
                 $root = $text | ConvertFrom-Json -ErrorAction Stop;
                 if (-not (Test-Path -LiteralPath "$file.bak")) { Copy-Item -LiteralPath $file -Destination "$file.bak" }
             }
