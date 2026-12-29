@@ -131,6 +131,13 @@ public sealed record UnattendAppearanceSection
     public bool LeftTaskbar { get; set; }
     public bool DisableBingResults { get; set; }
     public UnattendTheme Theme { get; set; }
+
+    /// <summary><c>#RRGGBB</c>; vazio mantém a cor do Windows.</summary>
+    public string AccentColor { get; set; } = "";
+
+    public bool DisableTransparency { get; set; }
+    public bool ShowClockSeconds { get; set; }
+    public bool AutoHideTaskbar { get; set; }
     public UnattendVisualEffects VisualEffects { get; set; }
 
     /// <summary>Efeitos ligados quando <see cref="VisualEffects"/> é Custom.</summary>

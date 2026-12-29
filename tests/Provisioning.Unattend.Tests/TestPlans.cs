@@ -42,12 +42,16 @@ internal static class TestPlans
             VisualEffects = UnattendVisualEffects.Custom, CustomEffects = ["FontSmoothing"],
             CustomizeDesktopIcons = true, DesktopIcons = [UnattendAppCatalog.DesktopIcons[0].Id],
             CustomizeStartFolders = true, StartFolders = [UnattendAppCatalog.StartFolders[0].Id],
+            AccentColor = "#0078D4", DisableTransparency = true, ShowClockSeconds = true, AutoHideTaskbar = true,
         },
         System = new()
         {
             Tweaks = [.. UnattendCatalogs.Tweaks.Select(t => t.Id)],
             NumLock = UnattendLockKey.On, CapsLock = UnattendLockKey.Disabled,
             StickyKeys = UnattendStickyKeys.Disabled,
+            PowerPlan = UnattendPowerPlan.Balanced, PowerTimeouts = new() { DisplayOnAc = 15 },
+            Dns = new() { Preset = UnattendDnsPreset.Quad9 }, AutomaticTime = true, AutomaticTimeZone = true,
+            Oem = new() { Manufacturer = "Fulano", Model = "PC" },
         },
         AppsAndScripts = new()
         {

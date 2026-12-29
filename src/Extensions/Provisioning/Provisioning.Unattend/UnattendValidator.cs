@@ -49,6 +49,8 @@ public static partial class UnattendValidator
         if (plan.Appearance.ClassicContextMenu)
             Warn("appearance.classicContextMenu", "Classic context menu is no longer supported on recent Windows 11 updates and is ignored.");
         CheckMachine(plan, Error);
+        if (plan.Appearance.AccentColor.Length > 0 && !UnattendAppearanceBuilder.IsHexColor(plan.Appearance.AccentColor))
+            Error("appearance.accentColor", "The accent color must look like #RRGGBB.");
         CheckApps(plan, Error);
 
         // Limites que só aparecem ao montar o arquivo (ex.: fragmento XML inválido).

@@ -135,5 +135,6 @@
   "Classic context menu is no longer supported on recent Windows 11 updates and is ignored.": "Classic context menu is no longer supported on recent Windows 11 updates and is ignored.",
   "Screen and sleep times must be between 0 and 1440 minutes.": "Screen and sleep times must be between 0 and 1440 minutes.",
   "Custom DNS needs valid IP addresses.": "Custom DNS needs valid IP addresses.",
-  "Manufacturer information accepts one line of up to 128 characters.": "Manufacturer information accepts one line of up to 128 characters."
+  "Manufacturer information accepts one line of up to 128 characters.": "Manufacturer information accepts one line of up to 128 characters.",
+  "The accent color must look like #RRGGBB.": "The accent color must look like #RRGGBB."
 }

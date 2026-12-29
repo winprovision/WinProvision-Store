@@ -135,5 +135,6 @@
   "Classic context menu is no longer supported on recent Windows 11 updates and is ignored.": "O menu de contexto clássico não é mais suportado nas atualizações recentes do Windows 11 e será ignorado.",
   "Screen and sleep times must be between 0 and 1440 minutes.": "Os tempos de tela e suspensão devem ficar entre 0 e 1440 minutos.",
   "Custom DNS needs valid IP addresses.": "O DNS personalizado precisa de endereços IP válidos.",
-  "Manufacturer information accepts one line of up to 128 characters.": "Os dados do fabricante aceitam uma linha de até 128 caracteres."
+  "Manufacturer information accepts one line of up to 128 characters.": "Os dados do fabricante aceitam uma linha de até 128 caracteres.",
+  "The accent color must look like #RRGGBB.": "A cor de destaque deve ter o formato #RRGGBB."
 }

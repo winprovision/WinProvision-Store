@@ -49,6 +49,23 @@ public sealed class MachineSettingsTests
         Assert.Equal(xml, UnattendXmlBuilder.Build(imported.Plan));
     }
 
+    [Fact]
+    public void WritesTheUserAppearance()
+    {
+        var plan = new UnattendPlan { Appearance = new() { AccentColor = "#0078D4", DisableTransparency = true, ShowClockSeconds = true, AutoHideTaskbar = true } };
+        var files = Files(Build(plan));
+
+        Assert.Contains("/v AccentColorMenu /t REG_DWORD /d 4292114432 /f;", files["UserOnce.ps1"]);
+        Assert.Contains("/v ColorizationColor /t REG_DWORD /d 3288365268 /f;", files["UserOnce.ps1"]);
+        Assert.Contains("EnableTransparency /t REG_DWORD /d 0", files["UserOnce.ps1"]);
+        Assert.Contains("SHAppBarMessage(10, [ref] $data)", files["UserOnce.ps1"]);
+        Assert.Contains("ShowSecondsInSystemClock", files["DefaultUser.ps1"]);
+        Assert.Equal(UnattendXmlBuilder.Build(plan), UnattendXmlBuilder.Build(UnattendXmlImporter.Import(UnattendXmlBuilder.Build(plan)).Plan));
+
+        var error = Assert.Single(UnattendValidator.Validate(new UnattendPlan { Appearance = new() { AccentColor = "blue" } }).Errors);
+        Assert.Equal("appearance.accentColor", error.Code);
+    }
+
     [Theory]
     [InlineData("system.powerTimeouts")]
     [InlineData("system.dns")]
