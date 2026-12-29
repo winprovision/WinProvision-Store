@@ -1,0 +1,267 @@
+using System.Text.Json;
+using WinProvision.Cli.Commands;
+using WinProvision.Cli.Output;
+using WinProvision.Cli.Runtime;
+using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Packages;
+using WinProvision.Contracts.Providers;
+using WinProvision.Contracts.Provisioning;
+using WinProvision.Core.Elevation;
+using WinProvision.Core.Process;
+using WinProvision.Core.Tools;
+using WinProvision.Engine.Base.Bundles;
+using WinProvision.Orchestration;
+using Xunit;
+
+namespace WinProvision.Cli.Tests;
+
+public sealed class CollectionApplyTests : IDisposable
+{
+    private readonly string _tempDir = Directory.CreateTempSubdirectory("wp-collection-apply-").FullName;
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_tempDir))
+            Directory.Delete(_tempDir, recursive: true);
+    }
+
+    [Fact]
+    public async Task MissingOrEmptyFolderReturnsUsageError()
+    {
+        var missing = Path.Combine(_tempDir, "nao-existe");
+        var empty = Path.Combine(_tempDir, "vazia");
+        Directory.CreateDirectory(empty);
+
+        var harness = Build(new FakeProvider("winget", [], []), new FakeEngines(healthy: true));
+
+        Assert.Equal(ExitCodes.Usage, await harness.Runner.RunAsync(["collection", "apply", missing, "--json"]));
+        Assert.Equal(ExitCodes.Usage, await harness.Runner.RunAsync(["collection", "apply", empty, "--json"]));
+    }
+
+    [Fact]
+    public async Task OnlineCollectionPreparesMissingManagerSkipsInstalledContinuesAfterFailureAndWritesResultJson()
+    {
+        var folder = Path.Combine(_tempDir, "App");
+        Directory.CreateDirectory(folder);
+        var bundlePath = Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName);
+        var resultPath = Path.Combine(_tempDir, "result.json");
+        var resumeDir = Path.Combine(_tempDir, "resume");
+
+        using (var stream = File.Create(bundlePath))
+        {
+            PackageBundleCodec.Write(stream, new PackageBundle([
+                new BundleEntry("winget", "App.Already", "Already"),
+                new BundleEntry("winget", "App.Fail", "Fail"),
+                new BundleEntry("winget", "App.Ok", "Ok"),
+            ]), BundleFormat.UniGetUI);
+        }
+
+        var provider = new FakeProvider(
+            "winget",
+            installed: ["App.Already"],
+            failIds: ["App.Fail"]);
+        var engines = new FakeEngines(healthy: false);
+        var processes = new RecordingProcesses();
+        var harness = Build(provider, engines, resultPath, resumeDir, processes);
+
+        var code = await harness.Runner.RunAsync(["collection", "apply", folder, "--json"]);
+
+        Assert.Equal(ExitCodes.Failure, code);
+        Assert.Equal(["winget"], engines.Provisioned);
+        Assert.Equal(["App.Fail", "App.Ok"], provider.InstalledAttempts);
+
+        var result = JsonSerializer.Deserialize(await File.ReadAllTextAsync(resultPath), CollectionJsonContext.Default.AppCollectionResult);
+        Assert.NotNull(result);
+        Assert.Equal(AppCollectionResult.CurrentSchemaVersion, result.SchemaVersion);
+        Assert.Equal(3, result.Items.Count);
+        Assert.Equal(AppCollectionItemStatus.Skipped, result.Items.Single(i => i.Id == "App.Already").Status);
+        Assert.Equal(AppCollectionItemStatus.Failed, result.Items.Single(i => i.Id == "App.Fail").Status);
+        Assert.Equal(AppCollectionItemStatus.Installed, result.Items.Single(i => i.Id == "App.Ok").Status);
+
+        // Retomada automática foi registrada porque houve falha.
+        Assert.True(File.Exists(Path.Combine(resumeDir, "resume.ps1")));
+        Assert.NotEmpty(processes.Commands);
+    }
+
+    [Fact]
+    public async Task SecondRunResumesFromResultJsonAndSkipsAlreadyInstalledAndSkippedItems()
+    {
+        var folder = Path.Combine(_tempDir, "App");
+        Directory.CreateDirectory(folder);
+        var bundlePath = Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName);
+        var resultPath = Path.Combine(_tempDir, "result.json");
+        var resumeDir = Path.Combine(_tempDir, "resume");
+
+        using (var stream = File.Create(bundlePath))
+        {
+            PackageBundleCodec.Write(stream, new PackageBundle([
+                new BundleEntry("winget", "App.Done", "Done"),
+                new BundleEntry("winget", "App.Retry", "Retry"),
+            ]), BundleFormat.UniGetUI);
+        }
+
+        // Grava resultado anterior onde App.Done já concluiu e App.Retry falhou.
+        var previous = new AppCollectionResult
+        {
+            SchemaVersion = AppCollectionResult.CurrentSchemaVersion,
+            StartedAt = DateTimeOffset.UtcNow.AddMinutes(-5),
+            FinishedAt = DateTimeOffset.UtcNow.AddMinutes(-4),
+            Items =
+            [
+                new AppCollectionResultItem { Provider = "winget", Id = "App.Done", Status = AppCollectionItemStatus.Installed },
+                new AppCollectionResultItem { Provider = "winget", Id = "App.Retry", Status = AppCollectionItemStatus.Failed, Message = "offline" },
+            ],
+        };
+        await File.WriteAllTextAsync(resultPath, JsonSerializer.Serialize(previous, CollectionJsonContext.Default.AppCollectionResult));
+
+        var provider = new FakeProvider("winget", installed: [], failIds: []);
+        var engines = new FakeEngines(healthy: true);
+        var harness = Build(provider, engines, resultPath, resumeDir, new RecordingProcesses());
+
+        var code = await harness.Runner.RunAsync(["collection", "apply", folder, "--json"]);
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.Equal(["App.Retry"], provider.InstalledAttempts);
+
+        var updated = JsonSerializer.Deserialize(await File.ReadAllTextAsync(resultPath), CollectionJsonContext.Default.AppCollectionResult);
+        Assert.NotNull(updated);
+        Assert.Equal(AppCollectionItemStatus.Skipped, updated.Items.Single(i => i.Id == "App.Done").Status);
+        Assert.Equal(AppCollectionItemStatus.Installed, updated.Items.Single(i => i.Id == "App.Retry").Status);
+    }
+
+    [Fact]
+    public void ResumeScriptPreservesOnlineCheckRetriesEventTriggerAndLeastPrivilegeArgs()
+    {
+        var script = CollectionResumePlanner.BuildResumeScript(
+            @"C:\Program Files\WinProvision Store\winprovision.exe",
+            @"C:\WinProvision\App",
+            allowUnsigned: true,
+            @"C:\ProgramData\WinProvision\logs\collection-apply.log");
+
+        Assert.Contains("Test-WinProvisionOnline", script, StringComparison.Ordinal);
+        Assert.Contains("Get-NetConnectionProfile", script, StringComparison.Ordinal);
+        Assert.Contains("collection apply", script, StringComparison.Ordinal);
+        Assert.Contains("--allow-unsigned", script, StringComparison.Ordinal);
+        Assert.Contains("$count -ge 3", script, StringComparison.Ordinal);
+        Assert.Contains("Unregister-ScheduledTask", script, StringComparison.Ordinal);
+
+        var register = CollectionResumePlanner.BuildRegisterCommand(@"C:\Windows\Setup\Scripts\WinProvisionCollectionResume\resume.ps1");
+        Assert.Contains("EventID=10000", register, StringComparison.Ordinal);
+        Assert.Contains("New-ScheduledTaskTrigger -AtLogOn", register, StringComparison.Ordinal);
+
+        var leastPrivilegeArgs = CollectionResumePlanner.ArgumentsForLeastPrivilege(@"C:\WinProvision\App\", allowUnsigned: false);
+        Assert.Contains("--relaunched", leastPrivilegeArgs, StringComparison.Ordinal);
+        Assert.Contains("collection apply", leastPrivilegeArgs, StringComparison.Ordinal);
+    }
+
+    private Harness Build(
+        FakeProvider provider,
+        FakeEngines engines,
+        string? resultPath = null,
+        string? resumeDir = null,
+        RecordingProcesses? processes = null)
+    {
+        var registry = new ProviderRegistry();
+        registry.Register(provider.ProviderId, () => provider);
+        var packages = new MultiProviderOrchestrator(registry);
+        var services = new CliServices(
+            registry,
+            packages,
+            engines,
+            Provisioning: null,
+            new FakeEnvironment(),
+            _tempDir,
+            new FakeTools(),
+            _tempDir,
+            @"C:\Program Files\WinProvision Store\winprovision.exe")
+        {
+            AppResultPath = resultPath ?? Path.Combine(_tempDir, "result.json"),
+            CollectionResumeDirectory = resumeDir ?? Path.Combine(_tempDir, "resume"),
+            Processes = processes,
+        };
+
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        return new Harness(new CliRunner(services, stdout, stderr), stdout, stderr);
+    }
+
+    private sealed record Harness(CliRunner Runner, StringWriter Output, StringWriter Error);
+
+    private sealed class FakeEngines(bool healthy) : ICliEngines
+    {
+        public List<string> Provisioned { get; } = [];
+
+        public Task<OperationResult<bool>> CheckHealthAsync(string providerId, CancellationToken cancellationToken) =>
+            Task.FromResult(OperationResults.Ok(healthy));
+
+        public Task<OperationResult> ProvisionAsync(string providerId, IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
+        {
+            Provisioned.Add(providerId);
+            return Task.FromResult(OperationResult.Ok());
+        }
+    }
+
+    private sealed class FakeEnvironment : IExecutionEnvironment
+    {
+        public WinProvision.Contracts.Execution.ExecutionContextInfo GetCurrent(
+            WinProvision.Contracts.Execution.ExecutionPhase? explicitPhase = null) =>
+            new(explicitPhase ?? WinProvision.Contracts.Execution.ExecutionPhase.Interactive,
+                WinProvision.Contracts.Execution.PrivilegeLevel.StandardUser,
+                IsInteractiveSession: false,
+                "X64");
+    }
+
+    private sealed class FakeTools : IToolLocator
+    {
+        public Task<OperationResult<ToolLocation>> ResolveAsync(string toolName, CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Fail<ToolLocation>(OperationErrorCode.Unknown, "unused"));
+    }
+
+    private sealed class RecordingProcesses : IProcessRunner
+    {
+        public List<ProcessRunOptions> Commands { get; } = [];
+
+        public Task<ProcessRunResult> RunAsync(ProcessRunOptions options, CancellationToken cancellationToken = default)
+        {
+            Commands.Add(options);
+            return Task.FromResult(new ProcessRunResult(0, "", "", TimedOut: false));
+        }
+    }
+
+    private sealed class FakeProvider(string id, IReadOnlyList<string> installed, IReadOnlyList<string> failIds)
+        : IPackageProvider
+    {
+        public string ProviderId { get; } = id;
+        public List<string> InstalledAttempts { get; } = [];
+
+        public Task<OperationResult<bool>> CheckHealthAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Ok(true));
+
+        public Task<OperationResult<IReadOnlyList<PackageSearchResult>>> SearchAsync(string query, int limit = 25, CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Ok<IReadOnlyList<PackageSearchResult>>([]));
+
+        public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetInstalledAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Ok<IReadOnlyList<InstalledPackage>>(
+                installed.Select(pkgId => new InstalledPackage(new PackageIdentity(ProviderId, pkgId), pkgId, "1.0.0", "1.0.0")).ToList()));
+
+        public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetUpgradesAsync(bool includeUnknown = false, CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Ok<IReadOnlyList<InstalledPackage>>([]));
+
+        public Task<OperationResult> InstallAsync(
+            InstallRequest request,
+            IProgress<OperationProgress>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            InstalledAttempts.Add(request.Identity.PackageId);
+            return failIds.Contains(request.Identity.PackageId)
+                ? Task.FromResult(OperationResult.Fail(OperationErrorCode.NetworkUnavailable, "falha simulada"))
+                : Task.FromResult(OperationResult.Ok("instalado"));
+        }
+
+        public Task<OperationResult> UpgradeAsync(InstallRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResult.Ok());
+
+        public Task<OperationResult> UninstallAsync(UninstallRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResult.Ok());
+    }
+}

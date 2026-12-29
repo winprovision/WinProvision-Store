@@ -77,4 +77,10 @@ public sealed record CliServices(
 
     /// <summary>Com que o primeiro logon cria a tarefa sem elevação.</summary>
     public IProcessRunner? Processes { get; init; }
+
+    /// <summary>Caminho do <c>result.json</c> de <c>collection apply</c>; nulo usa <c>ProvisioningMediaLayout.InstalledAppResultPath</c>.</summary>
+    public string? AppResultPath { get; init; }
+
+    /// <summary>Pasta da tarefa de retomada de <c>collection apply</c>; nulo usa <c>%WINDIR%\Setup\Scripts\WinProvisionCollectionResume</c>.</summary>
+    public string? CollectionResumeDirectory { get; init; }
 }

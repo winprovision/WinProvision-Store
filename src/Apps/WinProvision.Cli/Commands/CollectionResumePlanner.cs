@@ -1,0 +1,67 @@
+namespace WinProvision.Cli.Commands;
+
+/// <summary>
+/// Retomada de <c>winprovision collection apply</c> quando o primeiro logon fica sem internet ou exige reinício.
+/// Preserva o comportamento de <c>UnattendFirstLogonResume</c>: checa conectividade via <c>Get-NetConnectionProfile</c>,
+/// espera até 5 minutos, faz até 3 tentativas e remove a pasta/tarefa ao concluir ou atingir o limite.
+/// </summary>
+internal static class CollectionResumePlanner
+{
+    public const string TaskName = "WinProvision Collection Resume";
+    public const string DefaultFolder = @"%WINDIR%\Setup\Scripts\WinProvisionCollectionResume";
+
+    internal const string TestOnlineFunction =
+        "function Test-WinProvisionOnline { [bool](Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object { $_.IPv4Connectivity -eq 'Internet' -or $_.IPv6Connectivity -eq 'Internet' }) }";
+
+    public static string BuildResumeScript(string executablePath, string appFolder, bool allowUnsigned, string logPath)
+    {
+        var escapedExe = EscapeSingleQuoted(executablePath);
+        var escapedFolder = EscapeSingleQuoted(appFolder);
+        var escapedLog = EscapeSingleQuoted(logPath);
+        var unsignedFlag = allowUnsigned ? " --allow-unsigned" : "";
+
+        return $$"""
+            $ProgressPreference = 'SilentlyContinue';
+            try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}
+            {{TestOnlineFunction}}
+            for ($i = 0; $i -lt 20 -and -not (Test-WinProvisionOnline); $i++) { Start-Sleep -Seconds 15 }
+            if (-not (Test-WinProvisionOnline)) { exit }
+            $folder = Split-Path -Parent $PSCommandPath;
+            $attempts = Join-Path $folder 'attempts.txt';
+            $count = 1 + [int](Get-Content -LiteralPath $attempts -ErrorAction SilentlyContinue);
+            Set-Content -LiteralPath $attempts -Value $count;
+            & {
+                "Resuming collection apply (attempt $count).";
+                & '{{escapedExe}}' collection apply '{{escapedFolder}}' --yes{{unsignedFlag}};
+                "winprovision exit code: $LASTEXITCODE";
+            } 2>&1 | ForEach-Object { "$_" } | Out-File -FilePath '{{escapedLog}}' -Append -Encoding utf8;
+            if ($LASTEXITCODE -in 0, 3010 -or $count -ge 3) {
+                Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue;
+                Unregister-ScheduledTask -TaskName '{{TaskName}}' -Confirm:$false -ErrorAction SilentlyContinue;
+            }
+            """.ReplaceLineEndings("\n");
+    }
+
+    public static string BuildRegisterCommand(string scriptPath)
+    {
+        var escapedScript = EscapeSingleQuoted(scriptPath);
+        return $$"""
+            $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name;
+            $connected = Get-CimClass -Namespace 'Root/Microsoft/Windows/TaskScheduler' -ClassName 'MSFT_TaskEventTrigger' | New-CimInstance -ClientOnly -Property @{ Enabled = $true; Subscription = '<QueryList><Query Id="0"><Select Path="Microsoft-Windows-NetworkProfile/Operational">*[System[EventID=10000]]</Select></Query></QueryList>' };
+            $null = Register-ScheduledTask -Force -TaskName '{{TaskName}}' `
+                -Action (New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{{escapedScript}}"') `
+                -Trigger @((New-ScheduledTaskTrigger -AtLogOn -User $user), $connected) `
+                -Principal (New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest) `
+                -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 6));
+            """.ReplaceLineEndings("\n");
+    }
+
+    public static string BuildUnregisterCommand() =>
+        $"Unregister-ScheduledTask -TaskName '{TaskName}' -Confirm:$false -ErrorAction SilentlyContinue;";
+
+    public static string ArgumentsForLeastPrivilege(string appFolder, bool allowUnsigned) =>
+        $"collection apply \"{Path.TrimEndingDirectorySeparator(appFolder)}\" --yes --relaunched"
+        + (allowUnsigned ? " --allow-unsigned" : "");
+
+    private static string EscapeSingleQuoted(string value) => value.Replace("'", "''", StringComparison.Ordinal);
+}

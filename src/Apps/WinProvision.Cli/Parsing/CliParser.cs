@@ -71,6 +71,7 @@ public static class CliParser
         ["source"] = ["provider", "name", "url", "allow-unsigned", "force", "json"],
         ["pkg-index"] = ["json"],
         ["offline"] = ["yes", "allow-unsigned", "phase", "relaunched", "json"],
+        ["collection"] = ["allow-unsigned", "yes", "relaunched", "json"],
         ["export"] = ["source", "include-versions"],
         ["import"] = ["ignore-unavailable", "ignore-versions"],
         ["doctor"] = ["json"],
@@ -115,6 +116,7 @@ public static class CliParser
     {
         ["source"] = SourceActions,
         ["offline"] = OfflineActions,
+        ["collection"] = ["apply"],
         ["app"] = AppActions,
         ["logs"] = LogActions,
         ["config"] = ["list", "get", "set", "reset", "export", "import"],
@@ -267,6 +269,16 @@ public static class CliParser
 
             if (options.ContainsKey("allow-unsigned") && (subcommand != "add" || options.GetValueOrDefault("provider") != "installer"))
                 throw new CliUsageException("--allow-unsigned só vale em 'source add --provider installer'.");
+        }
+
+        if (verb == "collection")
+        {
+            if (rest.Count == 0 || rest[0] != "apply")
+                throw new CliUsageException("informe a ação de coleção: apply.");
+
+            subcommand = "apply";
+            rest.RemoveAt(0);
+            Exactly("collection apply", rest, 1, "<pasta>");
         }
 
         if (verb == "app")
@@ -766,6 +778,7 @@ public static class CliParser
                 Exactly(verb, rest, 1, "<pasta>");
                 break;
             case "offline":
+            case "collection":
             case "config":
             case "logs":
                 // Aridade já validada por ação em Parse().

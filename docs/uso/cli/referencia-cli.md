@@ -140,6 +140,7 @@ winprovision source reset [--provider winget|choco|winps|pwsh|installer] [--forc
 winprovision pkg-index <pasta> [--json]
 winprovision export <caminho.json|.ubundle> [--source <src>] [--include-versions]
 winprovision import <caminho.json|.ubundle> [--ignore-unavailable] [--ignore-versions]
+winprovision collection apply <pasta> [--allow-unsigned] [--yes] [--relaunched] [--json]
 winprovision offline export <colecao.ubundle> <saida.zip> [--json]
 winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--phase setup-complete|first-logon] [--json]
 ```

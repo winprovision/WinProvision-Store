@@ -1,0 +1,437 @@
+using System.ComponentModel;
+using System.Text;
+using System.Text.Json;
+using System.Xml;
+using WinProvision.Cli.Output;
+using WinProvision.Cli.Parsing;
+using WinProvision.Cli.Runtime;
+using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Packages;
+using WinProvision.Contracts.Providers;
+using WinProvision.Contracts.Provisioning;
+using WinProvision.Core.Diagnostics;
+using WinProvision.Core.Process;
+using WinProvision.Engine.Base.Bundles;
+using WinProvision.Extensions.OfflinePackage;
+using WinProvision.Orchestration;
+using static WinProvision.Cli.Commands.CliContext;
+using static WinProvision.Cli.Runtime.CliRunner;
+
+namespace WinProvision.Cli.Commands;
+
+/// <summary>
+/// <c>winprovision collection apply &lt;pasta&gt;</c>: aplica <c>collection.zip</c> (offline) ou
+/// <c>collection.ubundle</c> (online) e <c>office.xml</c> opcional, gravando <c>result.json</c> e
+/// preservando a regra de elevação por usuário (<see cref="FirstLogonTask"/>) e a retomada após reinício ou queda de rede.
+/// </summary>
+internal sealed class CollectionCommands(CliContext context)
+{
+    private const string Command = "collection apply";
+    private const string OfficeProvider = "office";
+    private readonly CliServices services = context.Services;
+
+    public async Task<int> ApplyAsync(CliArguments cli, CancellationToken ct)
+    {
+        var folder = Path.GetFullPath(cli.Positional(0)!);
+        if (!Directory.Exists(folder))
+            return Refuse(cli, ExitCodes.Usage, folder, OperationErrorCode.InvalidArgument, "pasta da coleção não encontrada.");
+
+        var zipPath = Path.Combine(folder, ProvisioningMediaLayout.OfflineCollectionFileName);
+        var bundlePath = Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName);
+        var officePath = Path.Combine(folder, ProvisioningMediaLayout.OfficeXmlFileName);
+
+        var hasZip = File.Exists(zipPath);
+        var hasBundle = !hasZip && File.Exists(bundlePath);
+        var hasOffice = File.Exists(officePath);
+
+        if (!hasZip && !hasBundle && !hasOffice)
+        {
+            return Refuse(cli, ExitCodes.Usage, folder, OperationErrorCode.InvalidArgument,
+                $"nenhum arquivo esperado encontrado ({ProvisioningMediaLayout.OfflineCollectionFileName}, {ProvisioningMediaLayout.OnlineCollectionFileName} ou {ProvisioningMediaLayout.OfficeXmlFileName}).");
+        }
+
+        var resultPath = services.AppResultPath ?? ProvisioningMediaLayout.InstalledAppResultPath;
+        var startedAt = DateTimeOffset.UtcNow;
+        var previous = LoadPreviousResult(resultPath);
+        var alreadyDone = previous?.Items
+            .Where(i => i.Status is AppCollectionItemStatus.Installed or AppCollectionItemStatus.Skipped)
+            .Select(i => ItemKey(i.Provider, i.Id))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase)
+            ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        var reportItems = new List<AppCollectionResultItem>();
+        var cliItems = new List<CliItem>();
+        var failures = new List<CliFailure>();
+        var exitCode = ExitCodes.Success;
+        var allowUnsigned = cli.Has("allow-unsigned");
+        var relaunched = cli.Has("relaunched");
+
+        void Record(string provider, string id, string name, string status, string? message, int itemExitCode)
+        {
+            reportItems.Add(new AppCollectionResultItem
+            {
+                Provider = provider,
+                Id = id,
+                Status = status,
+                Message = message,
+            });
+            cliItems.Add(new CliItem("package", provider, id, name, null, null, status, message));
+            if (status == AppCollectionItemStatus.Failed)
+                failures.Add(new CliFailure($"{provider}/{id}", nameof(OperationErrorCode.Unknown), message ?? "falha ao instalar."));
+            exitCode = ExitCodes.Combine(exitCode, itemExitCode);
+            SaveResult(resultPath, startedAt, reportItems);
+        }
+
+        if (hasZip)
+        {
+            await ApplyOfflineAsync(folder, zipPath, allowUnsigned, relaunched, alreadyDone, Record, cli, ct);
+        }
+        else if (hasBundle && !relaunched)
+        {
+            await ApplyOnlineAsync(bundlePath, alreadyDone, Record, cli, ct);
+        }
+
+        if (hasOffice && !relaunched)
+        {
+            await ApplyOfficeAsync(officePath, alreadyDone, Record, cli, ct);
+        }
+
+        SaveResult(resultPath, startedAt, reportItems);
+
+        if (!relaunched)
+        {
+            if (failures.Count > 0)
+                await TryScheduleResumeAsync(folder, allowUnsigned, ct);
+            else
+                await TryClearResumeAsync(ct);
+        }
+
+        var installedCount = reportItems.Count(i => i.Status == AppCollectionItemStatus.Installed);
+        var skippedCount = reportItems.Count(i => i.Status == AppCollectionItemStatus.Skipped);
+        var failedCount = reportItems.Count(i => i.Status == AppCollectionItemStatus.Failed);
+        var summary = $"{installedCount} instalado(s), {skippedCount} pulado(s), {failedCount} falha(s). Resultado em {resultPath}.";
+        return context.Emit(cli, Command, exitCode, StatusFor(exitCode), summary, cliItems, failures);
+    }
+
+    private async Task ApplyOnlineAsync(
+        string bundlePath,
+        HashSet<string> alreadyDone,
+        Action<string, string, string, string, string?, int> record,
+        CliArguments cli,
+        CancellationToken ct)
+    {
+        var parsed = PackageBundleCodec.Parse(await File.ReadAllBytesAsync(bundlePath, ct));
+        if (!parsed.IsSuccess || parsed.Value is null)
+        {
+            record("collection", Path.GetFileName(bundlePath), Path.GetFileName(bundlePath),
+                AppCollectionItemStatus.Failed, parsed.Message ?? "coleção inválida.", ExitCodes.From(parsed));
+            return;
+        }
+
+        var entries = parsed.Value.Entries;
+        var providerReady = new Dictionary<string, OperationResult>(StringComparer.OrdinalIgnoreCase);
+        var installedByProvider = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var providerId in entries.Select(e => e.ProviderId).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var ready = await EnsureProviderReadyAsync(providerId, cli, ct);
+            providerReady[providerId] = ready;
+            if (ready.IsSuccess)
+                installedByProvider[providerId] = await LoadInstalledIdsAsync(providerId, ct);
+        }
+
+        foreach (var entry in entries)
+        {
+            var name = entry.Name ?? entry.PackageId;
+            if (alreadyDone.Contains(ItemKey(entry.ProviderId, entry.PackageId)))
+            {
+                record(entry.ProviderId, entry.PackageId, name, AppCollectionItemStatus.Skipped, "já processado anteriormente.", ExitCodes.Success);
+                continue;
+            }
+
+            if (providerReady.TryGetValue(entry.ProviderId, out var ready) && !ready.IsSuccess)
+            {
+                record(entry.ProviderId, entry.PackageId, name, AppCollectionItemStatus.Failed,
+                    ready.Message ?? $"gerenciador '{entry.ProviderId}' indisponível.", ExitCodes.From(ready));
+                continue;
+            }
+
+            if (installedByProvider.TryGetValue(entry.ProviderId, out var installed) && installed.Contains(entry.PackageId))
+            {
+                record(entry.ProviderId, entry.PackageId, name, AppCollectionItemStatus.Skipped, "já instalado.", ExitCodes.Success);
+                continue;
+            }
+
+            using var progress = context.ProgressFor(cli, name);
+            var identity = new PackageIdentity(entry.ProviderId, entry.PackageId, null);
+            var request = new InstallRequest(
+                identity,
+                Version: entry.Version,
+                Silent: true);
+            var result = await services.Packages.InstallAsync(request, progress, ct);
+            if (result.IsSuccess || result.Status == OperationStatus.NeedsReboot)
+                record(entry.ProviderId, entry.PackageId, name, AppCollectionItemStatus.Installed, result.Message, ExitCodes.From(result));
+            else
+                record(entry.ProviderId, entry.PackageId, name, AppCollectionItemStatus.Failed, result.Message ?? "falha ao instalar.", ExitCodes.From(result));
+        }
+    }
+
+    private async Task ApplyOfflineAsync(
+        string folder,
+        string zipPath,
+        bool allowUnsigned,
+        bool relaunched,
+        HashSet<string> alreadyDone,
+        Action<string, string, string, string, string?, int> record,
+        CliArguments cli,
+        CancellationToken ct)
+    {
+        var resolved = services.Registry.Resolve(ProviderIds.InstallerPackages);
+        if (resolved.Value is not IPackageFileInstaller installer)
+        {
+            record(ProviderIds.InstallerPackages, Path.GetFileName(zipPath), Path.GetFileName(zipPath),
+                AppCollectionItemStatus.Failed, resolved.Message ?? "Installer packages indisponível.", ExitCodes.Failure);
+            return;
+        }
+
+        var opened = await context.RunActivityAsync(cli, "Conferindo pacote offline",
+            () => OfflinePackageReader.OpenAsync(zipPath, ct));
+        if (opened.Value is null)
+        {
+            record(ProviderIds.InstallerPackages, Path.GetFileName(zipPath), Path.GetFileName(zipPath),
+                AppCollectionItemStatus.Failed, opened.Message ?? "pacote offline inválido.", ExitCodes.From(opened));
+            return;
+        }
+
+        using var package = opened.Value;
+        var planned = await context.RunActivityAsync(cli, "Planejando instalação offline",
+            () => OfflinePackageInstallation.PlanAsync(package, installer.InspectFileAsync, ct));
+        if (planned.Value is not { } steps)
+        {
+            record(ProviderIds.InstallerPackages, Path.GetFileName(zipPath), Path.GetFileName(zipPath),
+                AppCollectionItemStatus.Failed, planned.Message ?? "falha ao planejar pacote offline.", ExitCodes.From(planned));
+            return;
+        }
+
+        // Regra de elevação preservada de FirstLogonTask: itens por usuário não herdam privilégio de administrador.
+        if (relaunched)
+        {
+            steps = OfflinePackageInstallation.ForPhase(steps, firstLogon: true);
+        }
+        else if (System.Environment.IsPrivilegedProcess)
+        {
+            var userSteps = OfflinePackageInstallation.ForPhase(steps, firstLogon: true);
+            if (userSteps.Count > 0)
+            {
+                var reason = await RunUserItemsWithoutElevationAsync(folder, allowUnsigned, ct);
+                if (reason is null)
+                {
+                    steps = OfflinePackageInstallation.ForPhase(steps, firstLogon: false);
+                }
+                else
+                {
+                    context.Stderr.WriteLine($"aviso: instalando itens por usuário com elevação: {reason}");
+                }
+            }
+        }
+
+        foreach (var step in steps)
+        {
+            var id = step.File.Id;
+            var name = step.File.Name;
+            if (step.File.Installed || alreadyDone.Contains(ItemKey(ProviderIds.InstallerPackages, id)))
+            {
+                record(ProviderIds.InstallerPackages, id, name, AppCollectionItemStatus.Skipped, "já instalado.", ExitCodes.Success);
+                continue;
+            }
+
+            var result = await services.Packages.InstallFileAsync(
+                new PackageIdentity(ProviderIds.InstallerPackages, id, "offline"),
+                step.Path,
+                allowUnsigned,
+                ct);
+            if (result.IsSuccess || result.Status == OperationStatus.NeedsReboot)
+                record(ProviderIds.InstallerPackages, id, name, AppCollectionItemStatus.Installed, result.Message, ExitCodes.From(result));
+            else
+                record(ProviderIds.InstallerPackages, id, name, AppCollectionItemStatus.Failed, result.Message ?? "falha ao instalar.", ExitCodes.From(result));
+        }
+    }
+
+    private async Task ApplyOfficeAsync(
+        string officePath,
+        HashSet<string> alreadyDone,
+        Action<string, string, string, string, string?, int> record,
+        CliArguments cli,
+        CancellationToken ct)
+    {
+        const string id = ProvisioningMediaLayout.OfficeXmlFileName;
+        if (alreadyDone.Contains(ItemKey(OfficeProvider, id)))
+        {
+            record(OfficeProvider, id, "Microsoft Office", AppCollectionItemStatus.Skipped, "já processado anteriormente.", ExitCodes.Success);
+            return;
+        }
+
+        if (services.Provisioning is not { } provisioning)
+        {
+            record(OfficeProvider, id, "Microsoft Office", AppCollectionItemStatus.Failed, "motor do Office indisponível.", ExitCodes.Failure);
+            return;
+        }
+
+        using var progress = context.ProgressFor(cli, "Microsoft Office");
+        var result = await provisioning.InstallOfficeFromConfigAsync(null, officePath, progress, ct);
+        if (result.IsSuccess || result.Status == OperationStatus.NeedsReboot)
+            record(OfficeProvider, id, "Microsoft Office", AppCollectionItemStatus.Installed, result.Message, ExitCodes.From(result));
+        else
+            record(OfficeProvider, id, "Microsoft Office", AppCollectionItemStatus.Failed, result.Message ?? "falha ao instalar o Office.", ExitCodes.From(result));
+    }
+
+    private async Task<OperationResult> EnsureProviderReadyAsync(string providerId, CliArguments cli, CancellationToken ct)
+    {
+        var health = await services.Engines.CheckHealthAsync(providerId, ct);
+        if (health.IsSuccess && health.Value)
+            return OperationResult.Ok();
+
+        using var progress = context.ProgressFor(cli, $"Preparando {providerId}");
+        var provisioned = await services.Engines.ProvisionAsync(providerId, progress, ct);
+        return provisioned.IsSuccess ? OperationResult.Ok() : provisioned;
+    }
+
+    private async Task<HashSet<string>> LoadInstalledIdsAsync(string providerId, CancellationToken ct)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var resolved = services.Registry.Resolve(providerId);
+        if (!resolved.IsSuccess || resolved.Value is not { } provider)
+            return set;
+
+        var listed = await provider.GetInstalledAsync(ct);
+        if (listed.IsSuccess && listed.Value is not null)
+        {
+            foreach (var pkg in listed.Value)
+                set.Add(pkg.Identity.PackageId);
+        }
+
+        return set;
+    }
+
+    private async Task<string?> RunUserItemsWithoutElevationAsync(string appFolder, bool allowUnsigned, CancellationToken ct)
+    {
+        if (services.Processes is not { } processes)
+            return "executor de processos indisponível.";
+
+        const string name = @"\WinProvision\CollectionFirstLogon";
+        var xml = Path.Combine(Path.GetTempPath(), $"winprovision-collection-task-{Guid.NewGuid():N}.xml");
+        try
+        {
+            var definition = FirstLogonTask.Definition(
+                services.ExecutablePath,
+                CollectionResumePlanner.ArgumentsForLeastPrivilege(appFolder, allowUnsigned),
+                DateTime.Now);
+            using (var writer = XmlWriter.Create(xml, new XmlWriterSettings { Encoding = Encoding.Unicode }))
+                definition.Save(writer);
+
+            var schtasks = Path.Combine(System.Environment.SystemDirectory, "schtasks.exe");
+            foreach (var arguments in new string[][] { ["/Create", "/TN", name, "/XML", xml, "/F"], ["/Run", "/TN", name] })
+            {
+                var run = await processes.RunAsync(new ProcessRunOptions(schtasks, arguments, Timeout: TimeSpan.FromSeconds(60)), ct);
+                if (run.ExitCode != 0)
+                    return $"schtasks {arguments[0]} falhou ({run.ExitCode}): {run.StandardError.Trim()}";
+            }
+
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
+        {
+            return ex.Message;
+        }
+        finally
+        {
+            if (File.Exists(xml))
+                File.Delete(xml);
+        }
+    }
+
+    private async Task TryScheduleResumeAsync(string appFolder, bool allowUnsigned, CancellationToken ct)
+    {
+        if (services.Processes is not { } processes)
+            return;
+
+        var folder = System.Environment.ExpandEnvironmentVariables(services.CollectionResumeDirectory ?? CollectionResumePlanner.DefaultFolder);
+        var scriptPath = Path.Combine(folder, "resume.ps1");
+        var logPath = Path.Combine(services.LogDirectory ?? Path.GetDirectoryName(services.AppResultPath ?? ProvisioningMediaLayout.InstalledAppResultPath)!, "collection-apply.log");
+        try
+        {
+            Directory.CreateDirectory(folder);
+            var script = CollectionResumePlanner.BuildResumeScript(services.ExecutablePath, appFolder, allowUnsigned, logPath);
+            await File.WriteAllTextAsync(scriptPath, script, new UTF8Encoding(false), ct);
+
+            var powershell = Path.Combine(System.Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+            var register = CollectionResumePlanner.BuildRegisterCommand(scriptPath);
+            await processes.RunAsync(new ProcessRunOptions(powershell, ["-NoProfile", "-NonInteractive", "-Command", register], Timeout: TimeSpan.FromSeconds(30)), ct);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
+        {
+            context.Stderr.WriteLine($"aviso: retomada automática indisponível: {ex.Message}");
+        }
+    }
+
+    private async Task TryClearResumeAsync(CancellationToken ct)
+    {
+        var folder = System.Environment.ExpandEnvironmentVariables(services.CollectionResumeDirectory ?? CollectionResumePlanner.DefaultFolder);
+        try
+        {
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, recursive: true);
+
+            if (services.Processes is { } processes)
+            {
+                var powershell = Path.Combine(System.Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+                await processes.RunAsync(
+                    new ProcessRunOptions(powershell, ["-NoProfile", "-NonInteractive", "-Command", CollectionResumePlanner.BuildUnregisterCommand()], Timeout: TimeSpan.FromSeconds(15)),
+                    ct);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
+        {
+            // Melhor esforço: não transforma instalação concluída em falha.
+        }
+    }
+
+    private static AppCollectionResult? LoadPreviousResult(string path)
+    {
+        if (!File.Exists(path))
+            return null;
+
+        try
+        {
+            return JsonSerializer.Deserialize(File.ReadAllText(path), CollectionJsonContext.Default.AppCollectionResult);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static void SaveResult(string path, DateTimeOffset startedAt, IReadOnlyList<AppCollectionResultItem> items)
+    {
+        var directory = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(directory))
+            Directory.CreateDirectory(directory);
+
+        var result = new AppCollectionResult
+        {
+            SchemaVersion = AppCollectionResult.CurrentSchemaVersion,
+            StartedAt = startedAt,
+            FinishedAt = DateTimeOffset.UtcNow,
+            Items = items,
+        };
+        var json = JsonSerializer.Serialize(result, CollectionJsonContext.Default.AppCollectionResult);
+        var temp = $"{path}.{Guid.NewGuid():N}.tmp";
+        File.WriteAllText(temp, json, new UTF8Encoding(false));
+        File.Move(temp, path, overwrite: true);
+    }
+
+    private static string ItemKey(string provider, string id) => $"{provider}|{id}";
+
+    private int Refuse(CliArguments cli, int code, string subject, OperationErrorCode error, string message) =>
+        context.Emit(cli, Command, code, "failed", null, null, [new CliFailure(subject, error.ToString(), message)]);
+}
