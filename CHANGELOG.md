@@ -12,7 +12,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - **Instalação do Windows 11 pelo WinPE:** modo autônomo (sem intervenção, com contagem cancelável antes de apagar) ou interativo (sistema, disco, extras e revisão no próprio WinPE), com imagem oficial baixada na hora (24H2, 25H2 ou 26H2) ou arquivo local, backup FFU opcional, drivers, `$OEM$` e arquivo de resposta. Somente UEFI/GPT. Detalhes em [docs/uso/provisionamento/instalacao-automatizada-windows.md](docs/uso/provisionamento/instalacao-automatizada-windows.md#mídia-winpe-própria).
 - **Formatação no WinPE tolerante a falhas passageiras:** espera os volumes montarem, repete a limpeza do disco depois de conferir a identidade, retoma a instalação interrompida logo após apagar o disco e recusa, antes de apagar, um disco em que o layout novo não caberia. Falha ao criar a Recovery depois de aplicar o Windows vira aviso.
 
-- **Arquivo de resposta:** o plano passa a aceitar plano de energia, tempos de tela e suspensão, DNS, data e hora automáticas dados do fabricante, cor de destaque, transparência, segundos no relógio, ocultar a barra, variáveis de ambiente, associações de arquivo, unidades de rede e Windows Terminal. Ainda sem campos na tela.
+- **Arquivo de resposta:** o plano passa a aceitar plano de energia, tempos de tela e suspensão, DNS, data e hora automáticas dados do fabricante, cor de destaque, transparência, segundos no relógio, ocultar a barra, variáveis de ambiente, associações de arquivo, unidades de rede, Windows Terminal e papel de parede. Ainda sem campos na tela.
 
 ### Corrigido
 

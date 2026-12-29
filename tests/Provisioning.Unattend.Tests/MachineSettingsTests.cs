@@ -123,6 +123,21 @@ public sealed class MachineSettingsTests
         Assert.Equal(code, error.Code);
     }
 
+    [Fact]
+    public void AppliesWallpapersFromTheMedia()
+    {
+        var plan = new UnattendPlan { Appearance = new() { Wallpaper = new() { Files = ["wallpapers/a.jpg"], Fit = UnattendWallpaperFit.Fit } } };
+        var files = Files(Build(plan));
+
+        Assert.Contains("Wallpaper.ps1", files["FirstLogon.ps1"]);
+        Assert.Contains("\"style\":\"6\"", files["Wallpaper.json"]);
+        Assert.Contains("\"position\":3", files["Wallpaper.json"]);
+        Assert.DoesNotContain("Wallpaper.ps1", UnattendXmlBuilder.Build(new UnattendPlan()));
+
+        var bad = new UnattendPlan { Appearance = new() { Wallpaper = new() { Files = [@"..\a.jpg"] } } };
+        Assert.Equal("appearance.wallpaper", Assert.Single(UnattendValidator.Validate(bad).Errors).Code);
+    }
+
     [Theory]
     [InlineData("system.powerTimeouts")]
     [InlineData("system.dns")]

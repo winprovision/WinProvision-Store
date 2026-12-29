@@ -43,6 +43,7 @@ internal static class TestPlans
             CustomizeDesktopIcons = true, DesktopIcons = [UnattendAppCatalog.DesktopIcons[0].Id],
             CustomizeStartFolders = true, StartFolders = [UnattendAppCatalog.StartFolders[0].Id],
             AccentColor = "#0078D4", DisableTransparency = true, ShowClockSeconds = true, AutoHideTaskbar = true,
+            Wallpaper = new() { Files = ["wallpapers/a.jpg", "wallpapers/b.jpg"], Shuffle = true, LockChanges = true },
         },
         System = new()
         {

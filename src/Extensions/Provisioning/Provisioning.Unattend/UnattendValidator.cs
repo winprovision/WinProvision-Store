@@ -52,6 +52,11 @@ public static partial class UnattendValidator
         if (plan.Appearance.AccentColor.Length > 0 && !UnattendAppearanceBuilder.IsHexColor(plan.Appearance.AccentColor))
             Error("appearance.accentColor", "The accent color must look like #RRGGBB.");
         CheckUserResources(plan, Error);
+        var wallpaper = plan.Appearance.Wallpaper;
+        if (wallpaper.Files.Any(p => string.IsNullOrWhiteSpace(p) || Path.IsPathRooted(p) || p.Contains(':')
+                || p.Any(char.IsControl) || p.Split('/', '\\').Contains(".."))
+            || wallpaper.SlideshowMinutes is < 1 or > 1440)
+            Error("appearance.wallpaper", "Wallpaper needs relative image paths and an interval from 1 to 1440 minutes.");
         CheckApps(plan, Error);
 
         // Limites que só aparecem ao montar o arquivo (ex.: fragmento XML inválido).

@@ -63,6 +63,7 @@ internal static class UnattendAppearanceBuilder
         }
 
         AddAccent(c, a);
+        AddWallpaper(c, a.Wallpaper);
         if (a.DisableTransparency)
         {
             c.UserOnce.Add(@"reg.exe add ""HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"" /v EnableTransparency /t REG_DWORD /d 0 /f;");
@@ -122,6 +123,35 @@ internal static class UnattendAppearanceBuilder
                 .ToArray();
             c.UserOnce.Add($@"Set-ItemProperty -Path 'Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start' -Name 'VisiblePlaces' -Value $( [convert]::FromBase64String('{Convert.ToBase64String(bytes)}') ) -Type 'Binary';");
         }
+    }
+
+    private static void AddWallpaper(UnattendBuildContext c, UnattendWallpaper wallpaper)
+    {
+        if (wallpaper.Files.Count == 0)
+            return;
+
+        // Valores do registro e de DESKTOP_WALLPAPER_POSITION, iguais aos do app.
+        var (style, tile, position) = wallpaper.Fit switch
+        {
+            UnattendWallpaperFit.Fit => ("6", "0", 3),
+            UnattendWallpaperFit.Stretch => ("2", "0", 2),
+            UnattendWallpaperFit.Tile => ("0", "1", 1),
+            UnattendWallpaperFit.Center => ("0", "0", 0),
+            UnattendWallpaperFit.Span => ("22", "0", 5),
+            _ => ("10", "0", 4),
+        };
+        var values = new System.Text.Json.Nodes.JsonObject
+        {
+            ["files"] = new System.Text.Json.Nodes.JsonArray([.. wallpaper.Files.Select(f => System.Text.Json.Nodes.JsonValue.Create(f.Replace('/', '\\')))]),
+            ["style"] = style,
+            ["tile"] = tile,
+            ["position"] = position,
+            ["minutes"] = wallpaper.SlideshowMinutes,
+            ["shuffle"] = wallpaper.Shuffle,
+            ["lock"] = wallpaper.LockChanges,
+        };
+        c.Embed("Wallpaper.json", values.ToJsonString());
+        c.FirstLogon.InvokeFile(c.EmbedResource("Wallpaper.ps1"));
     }
 
     private static void AddAccent(UnattendBuildContext c, UnattendAppearanceSection a)

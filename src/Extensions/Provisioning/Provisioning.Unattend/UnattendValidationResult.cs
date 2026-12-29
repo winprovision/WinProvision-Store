@@ -41,6 +41,7 @@ public sealed record UnattendIssue(string Code, string Message)
         "general.x86" => "General.Architecture",
         "disk.driverPath" => "DiskAndPe.DriverPaths",
         "appearance.accentColor" => "Appearance.AccentColor",
+        "appearance.wallpaper" => "Appearance.Wallpaper",
         "system.powerTimeouts" => "System.PowerTimeouts",
         "system.dns" => "System.Dns",
         "system.oem" => "System.Oem",

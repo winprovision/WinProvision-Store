@@ -20,6 +20,7 @@ public enum UnattendLockKey { Default, On, Off, Disabled }
 public enum UnattendStickyKeys { Default, Disabled, Custom }
 public enum UnattendPowerPlan { Default, Balanced, HighPerformance, PowerSaver }
 public enum UnattendDnsPreset { Default, Cloudflare, Google, Quad9, Custom }
+public enum UnattendWallpaperFit { Fill, Fit, Stretch, Tile, Center, Span }
 public enum UnattendScriptStage { System, DefaultUser, FirstLogon, UserOnce }
 public enum UnattendScriptType { Ps1, Cmd }
 
@@ -138,6 +139,7 @@ public sealed record UnattendAppearanceSection
     public bool DisableTransparency { get; set; }
     public bool ShowClockSeconds { get; set; }
     public bool AutoHideTaskbar { get; set; }
+    public UnattendWallpaper Wallpaper { get; set; } = new();
     public UnattendVisualEffects VisualEffects { get; set; }
 
     /// <summary>Efeitos ligados quando <see cref="VisualEffects"/> é Custom.</summary>
@@ -147,6 +149,18 @@ public sealed record UnattendAppearanceSection
     public IReadOnlyList<string> DesktopIcons { get; set; } = [];
     public bool CustomizeStartFolders { get; set; }
     public IReadOnlyList<string> StartFolders { get; set; } = [];
+}
+
+/// <summary>Uma imagem é papel de parede fixo; várias viram apresentação. Nenhuma mantém o do Windows.</summary>
+public sealed record UnattendWallpaper
+{
+    /// <summary>Caminhos relativos à pasta <c>WinProvision</c> da mídia.</summary>
+    public IReadOnlyList<string> Files { get; set; } = [];
+
+    public UnattendWallpaperFit Fit { get; set; }
+    public int SlideshowMinutes { get; set; } = 30;
+    public bool Shuffle { get; set; }
+    public bool LockChanges { get; set; }
 }
 
 public sealed record UnattendSystemSection
