@@ -15,7 +15,7 @@ O **WinProvision Store** ajuda você a gerar o arquivo `autounattend.xml` usado 
 
 1. Ative a extensão **Provisionamento** em **Configurações → Extensões**.
 2. Na etapa **Instalação**, escolha uma **Predefinição**, **Idioma**, **Teclado**, **Fuso horário**, **Edição**, **Arquitetura**, **Nome do PC (opcional)**, contas locais em **Gerenciar contas** (incluindo **Login automático** e **Configurar Wi-Fi** se desejar), **Pular requisitos do Windows 11** e **Scripts de implantação**. Você também pode usar **Prévia XML** e **Importar XML**.
-3. Na etapa **Armazenamento do sistema**, defina se deseja desativar nomes curtos 8.3 e configurar o arquivo de paginação (aplicados no `specialize`). O disco, as partições e a imagem do Windows são escolhidos pelo Instalador do Windows ou pelo módulo **WinPE**.
+3. Na etapa **Sistema e Privacidade**, abra o expansor **Armazenamento** para definir se deseja desativar nomes curtos 8.3 e configurar o arquivo de paginação (aplicados no `specialize`). O disco, as partições e a imagem do Windows são escolhidos pelo Instalador do Windows ou pelo módulo **WinPE**.
 4. Na etapa **Revisar e Aplicar**, escolha:
    - **Exportar `autounattend.xml`:** salva apenas o arquivo de resposta.
    - **Preparar pendrive / pasta zero-touch:** monta a pasta completa com `autounattend.xml`, perfil, instalador do WinProvision Store, papéis de parede e drivers.

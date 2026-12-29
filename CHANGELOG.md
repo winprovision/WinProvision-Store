@@ -17,6 +17,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Alterado
 
+- **Provisionamento — assistente em 6 etapas:** removida a etapa **Disco e WinPE** (`ProvisioningDiskView`). **Desativar nomes de arquivo 8.3** e **Arquivo de paginação** agora ficam no expansor recolhido **Armazenamento** dentro de **Sistema e Privacidade**, e aparecem no cartão **Sistema e Privacidade** da revisão. Erros `system.paging` passam a marcar e navegar para **Sistema e Privacidade** (`UnattendSection.Disk` removido).
 - **WinPE — `winpe-config.json` v2:** removidos fuso horário, nomes 8.3, arquivo de paginação (agora exclusivos do Unattend) e a opção `includeWinProvision` (a presença da pasta `WinProvision\App\` basta para copiá-la). O WinPE não aplica mais `/Set-TimeZone`, `fsutil 8dot3name` nem `PagingFiles` na pós-aplicação nem no `boot.wim`.
 - **Unattend — sem disco nem imagem:** o `autounattend.xml`, a interface, a CLI (`--ask-disk` removido) e as predefinições não definem mais disco, partições, imagem nem script `pe.cmd` (em uma ISO oficial da Microsoft, o Setup pergunta o disco). Chave de produto, idioma/teclado e desvio de requisitos do Windows 11 (`LabConfig`) permanecem.
 - **Unattend — nomes 8.3 e arquivo de paginação:** movidos de `DiskAndPe` para `System` e aplicados pelo próprio `autounattend.xml` no pass `specialize` (inclusive com `PeMode = Native` ou `Interactive`, sem depender de script no WinPE).

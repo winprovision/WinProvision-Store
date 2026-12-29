@@ -50,9 +50,8 @@ public sealed partial class ProvisioningPageView : UserControl
         {
             ProvisioningViewModel.ProfilesStep => new ProvisioningProfilesView(),
             ProvisioningViewModel.InstallStep => new ProvisioningInstallView(),
-            ProvisioningViewModel.DiskStep => new ProvisioningDiskView(),
-            ProvisioningViewModel.PersonalizationStep => new ProvisioningAppearanceView(),
             ProvisioningViewModel.SystemStep => new ProvisioningGeneralView(),
+            ProvisioningViewModel.PersonalizationStep => new ProvisioningAppearanceView(),
             ProvisioningViewModel.SoftwareStep => new ProvisioningAppsView(),
             _ => new ProvisioningApplyView(),
         };

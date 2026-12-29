@@ -21,9 +21,9 @@ Instale, atualize e configure aplicativos no Windows em um só lugar — pela in
 <details>
 <summary>Ver mais telas da interface (Atualizações, Provisionamento, Office e Pacotes instalados)</summary>
 
-| Atualizações de software | Provisionamento em 7 etapas |
+| Atualizações de software | Provisionamento em 6 etapas |
 | --- | --- |
-| ![Atualizações de software](docs/assets/screenshots/updates-dark.png) | ![Provisionamento em 7 etapas](docs/assets/screenshots/provisioning-dark.png) |
+| ![Atualizações de software](docs/assets/screenshots/updates-dark.png) | ![Provisionamento em 6 etapas](docs/assets/screenshots/provisioning-dark.png) |
 
 | Microsoft Office (ODT) | Pacotes instalados |
 | --- | --- |

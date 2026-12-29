@@ -45,12 +45,11 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     {
         Unattend = unattend ?? new UnattendViewModel();
         Unattend.PlanLoaded = AdoptFromPlan;
-        // A ordem segue UnattendSection: geral, disco, contas, aparência, sistema e scripts.
-        Unattend.ProblemOpened = tab => GoToStep(tab switch
+        // A ordem segue UnattendSection: geral, contas, aparência, sistema e scripts.
+        Unattend.ProblemOpened = tab => GoToStep((UnattendSection)tab switch
         {
-            1 => DiskStep,
-            3 => PersonalizationStep,
-            4 => SystemStep,
+            UnattendSection.Appearance => PersonalizationStep,
+            UnattendSection.System => SystemStep,
             _ => InstallStep,
         });
         Unattend.PropertyChanged += (_, e) =>

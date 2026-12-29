@@ -113,10 +113,10 @@ public sealed class UnattendViewModelTests
             PagingMaximumMb = 1024,
         };
 
-        var disk = model.Problems.Single(p => p.Tab == 1);
-        Assert.Contains(model.Problems, p => p.Tab == 0);
-        model.OpenProblemCommand.Execute(disk);
-        Assert.True(model.IsDiskTab);
+        var system = model.Problems.Single(p => p.Tab == (int)UnattendSection.System);
+        Assert.Contains(model.Problems, p => p.Tab == (int)UnattendSection.General);
+        model.OpenProblemCommand.Execute(system);
+        Assert.True(model.IsSystemTab);
         Assert.True(model.IsAdvancedOpen);
     }
 

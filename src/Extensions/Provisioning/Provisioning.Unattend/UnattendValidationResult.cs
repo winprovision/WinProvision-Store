@@ -3,7 +3,7 @@ using System.Globalization;
 namespace WinProvision.Providers.Provisioning.Unattend;
 
 /// <summary>Parte do plano em que o problema está; <see cref="File"/> vale para o XML ou o pacote como um todo.</summary>
-public enum UnattendSection { General, Disk, Accounts, Appearance, System, Apps, File }
+public enum UnattendSection { General, Accounts, Appearance, System, Apps, File }
 
 /// <summary>
 /// Um problema encontrado no plano. <see cref="Code"/> é estável; <see cref="Template"/> e <see cref="Arguments"/>
@@ -15,10 +15,9 @@ public sealed record UnattendIssue(string Code, string Message)
 
     public IReadOnlyList<string> Arguments { get; init; } = [];
 
-    public UnattendSection Section => Code == "system.paging" ? UnattendSection.Disk : Code.Split('.')[0] switch
+    public UnattendSection Section => Code.Split('.')[0] switch
     {
         "general" => UnattendSection.General,
-        "disk" => UnattendSection.Disk,
         "accounts" or "wifi" => UnattendSection.Accounts,
         "appearance" => UnattendSection.Appearance,
         "system" => UnattendSection.System,

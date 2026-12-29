@@ -7,7 +7,7 @@ using Xunit;
 
 namespace WinProvision.Gui.Tests;
 
-/// <summary>BLOCO-315: a jornada única de sete etapas (stepper, Office v2, exportação unificada e selo da nuvem).</summary>
+/// <summary>BLOCO-315/671: a jornada única de seis etapas (stepper, Office v2, exportação unificada e selo da nuvem).</summary>
 public sealed class ProvisioningUnifiedFlowTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("wp-unified-").FullName;
@@ -33,11 +33,11 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
     {
         var vm = Create();
 
-        vm.Steps[3].Go.Execute(null);
+        vm.Steps[2].Go.Execute(null);
         Assert.True(vm.IsSystemStep);
         Assert.Equal("Próximo: Personalização", vm.NextLabel);
-        Assert.Equal([true, true, true, false, false, false, false], vm.Steps.Select(s => s.IsDone));
-        Assert.True(vm.Steps[3].IsActive);
+        Assert.Equal([true, true, false, false, false, false], vm.Steps.Select(s => s.IsDone));
+        Assert.True(vm.Steps[2].IsActive);
 
         vm.GoToStep(99);
         Assert.True(vm.IsApplyStep);
@@ -106,17 +106,17 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
     }
 
     [Fact]
-    public void ReviewShowsFiveCardsThatLeadBackToTheirSteps()
+    public void ReviewShowsFourCardsThatLeadBackToTheirSteps()
     {
         var vm = Create();
         vm.GoToStep(ProvisioningViewModel.ApplyStep);
 
-        Assert.Equal(5, vm.ReviewCards.Count);
+        Assert.Equal(4, vm.ReviewCards.Count);
         Assert.All(vm.ReviewCards, card => Assert.NotEqual("", card.Summary));
         Assert.True(vm.HasReviewAlerts);
 
         vm.ReviewCards[1].Go.Execute(null);
-        Assert.Equal(ProvisioningViewModel.DiskStep, vm.StepIndex);
+        Assert.Equal(ProvisioningViewModel.SystemStep, vm.StepIndex);
     }
 
     [Fact]
@@ -164,18 +164,35 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
     }
 
     [Fact]
-    public void ReadinessChecklistCoversTheFiveTechnicalSections()
+    public void ReadinessChecklistCoversTheFourTechnicalSections()
     {
         var vm = Create();
 
-        Assert.Equal(5, vm.Readiness.Count);
+        Assert.Equal(4, vm.Readiness.Count);
         Assert.True(vm.Readiness[1].IsOk);
 
-        vm.Unattend.PagingMode = vm.Unattend.PagingModes.Single(m => m.Value is WinProvision.Providers.Provisioning.Unattend.UnattendPagingFileMode.Custom);
+        vm.Unattend.PagingMode = vm.Unattend.PagingModes.Single(m => m.Value is UnattendPagingFileMode.Custom);
         vm.Unattend.PagingInitialMb = 4096;
         vm.Unattend.PagingMaximumMb = 1024;
         Assert.False(vm.Readiness[1].IsOk);
         Assert.False(vm.IsReady);
+
+        var pagingProblem = Assert.Single(vm.Unattend.Problems, p => p.Tab == (int)UnattendSection.System);
+        vm.GoToStep(ProvisioningViewModel.ApplyStep);
+        vm.Unattend.OpenProblemCommand.Execute(pagingProblem);
+        Assert.Equal(ProvisioningViewModel.SystemStep, vm.StepIndex);
+    }
+
+    [Fact]
+    public void ReviewSystemCardIncludes8Dot3AndPagingFile()
+    {
+        var vm = Create();
+        vm.Unattend.Disable8Dot3 = true;
+        vm.Unattend.PagingMode = vm.Unattend.PagingModes.Single(m => m.Value is UnattendPagingFileMode.None);
+
+        var summary = vm.ReviewCards[1].Summary;
+        Assert.Contains("8.3", summary, StringComparison.Ordinal);
+        Assert.Contains(vm.Unattend.PagingMode.Label, summary, StringComparison.Ordinal);
     }
 
     [Fact]

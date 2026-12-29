@@ -55,11 +55,11 @@ public sealed class ProvisioningPageTests : IDisposable
     }
 
     [Fact]
-    public void StepperWalksTheSevenStepsAndHidesTheEdgeButtons()
+    public void StepperWalksTheSixStepsAndHidesTheEdgeButtons()
     {
         var vm = Create();
 
-        Assert.Equal(7, vm.Steps.Count);
+        Assert.Equal(6, vm.Steps.Count);
         Assert.True(vm.IsStartStep);
         Assert.False(vm.CanGoPrevious);
         Assert.Equal("Próximo: Instalação", vm.NextLabel);
@@ -69,12 +69,12 @@ public sealed class ProvisioningPageTests : IDisposable
 
         Assert.True(vm.IsApplyStep);
         Assert.False(vm.CanGoNext);
-        Assert.All(vm.Steps.Take(6), step => Assert.True(step.IsDone));
-        Assert.True(vm.Steps[6].IsActive);
+        Assert.All(vm.Steps.Take(5), step => Assert.True(step.IsDone));
+        Assert.True(vm.Steps[5].IsActive);
 
         vm.PreviousStepCommand.Execute(null);
         Assert.True(vm.IsSoftwareStep);
-        Assert.False(vm.Steps[6].IsDone);
+        Assert.False(vm.Steps[5].IsDone);
     }
 
     [Fact]

@@ -37,8 +37,8 @@ public sealed partial class UnattendViewModel : ObservableObject
     {
         _file = file;
         var stored = file?.Load();
-        Tabs = Choices((0, "1. General"), (1, "2. Disk and PE"), (2, "3. Accounts and network"),
-            (3, "4. Appearance"), (4, "5. System"), (5, "6. Apps and scripts"));
+        Tabs = Choices((0, "1. General"), (1, "2. Accounts and network"),
+            (2, "3. Appearance"), (3, "4. System"), (4, "5. Apps and scripts"));
         _selectedTab = Tabs[0];
         Presets = [.. UnattendPresets.All.Select(p => new UnattendChoice(p.Id, Localizer.T(p.Name)))];
         _selectedPreset = stored is null ? Presets[0] : null;
@@ -52,12 +52,11 @@ public sealed partial class UnattendViewModel : ObservableObject
     public IReadOnlyList<UnattendChoice> Tabs { get; }
     public IReadOnlyList<UnattendChoice> Presets { get; }
 
-    public bool IsGeneralTab => (int)SelectedTab.Value == 0;
-    public bool IsDiskTab => (int)SelectedTab.Value == 1;
-    public bool IsAccountsTab => (int)SelectedTab.Value == 2;
-    public bool IsAppearanceTab => (int)SelectedTab.Value == 3;
-    public bool IsSystemTab => (int)SelectedTab.Value == 4;
-    public bool IsAppsTab => (int)SelectedTab.Value == 5;
+    public bool IsGeneralTab => (int)SelectedTab.Value == (int)UnattendSection.General;
+    public bool IsAccountsTab => (int)SelectedTab.Value == (int)UnattendSection.Accounts;
+    public bool IsAppearanceTab => (int)SelectedTab.Value == (int)UnattendSection.Appearance;
+    public bool IsSystemTab => (int)SelectedTab.Value == (int)UnattendSection.System;
+    public bool IsAppsTab => (int)SelectedTab.Value == (int)UnattendSection.Apps;
 
     // A view liga os diálogos.
     public Action? GoBack { get; set; }
@@ -113,7 +112,7 @@ public sealed partial class UnattendViewModel : ObservableObject
 
     partial void OnSelectedTabChanged(UnattendChoice value)
     {
-        foreach (var name in new[] { nameof(IsGeneralTab), nameof(IsDiskTab), nameof(IsAccountsTab), nameof(IsAppearanceTab), nameof(IsSystemTab), nameof(IsAppsTab) })
+        foreach (var name in new[] { nameof(IsGeneralTab), nameof(IsAccountsTab), nameof(IsAppearanceTab), nameof(IsSystemTab), nameof(IsAppsTab) })
             OnPropertyChanged(name);
     }
 

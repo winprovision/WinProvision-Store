@@ -4,7 +4,7 @@ using WinProvision.Providers.Provisioning.Office;
 
 namespace WinProvision.Gui.Features.Provisioning;
 
-/// <summary>Um dos cinco cards do resumo; o clique leva à etapa que o edita.</summary>
+/// <summary>Um dos quatro cards do resumo; o clique leva à etapa que o edita.</summary>
 public sealed record ReviewCard(string Icon, string Title, string Summary, bool IsOk, IRelayCommand Go)
 {
     public string Glyph => IsOk ? "✓" : "○";
@@ -12,7 +12,7 @@ public sealed record ReviewCard(string Icon, string Title, string Summary, bool 
     public string Color => IsOk ? "#3E9B54" : "#C9871F";
 }
 
-/// <summary>BLOCO-355: o resumo da etapa Revisar e aplicar.</summary>
+/// <summary>BLOCO-355/671: o resumo da etapa Revisar e aplicar.</summary>
 public sealed partial class ProvisioningViewModel
 {
     public IReadOnlyList<ReviewCard> ReviewCards
@@ -27,7 +27,6 @@ public sealed partial class ProvisioningViewModel
             return
             [
                 InstallationCard(),
-                DiskCard(),
                 SystemCard(),
                 PersonalizationCard(),
                 SoftwareCard(),
@@ -42,14 +41,12 @@ public sealed partial class ProvisioningViewModel
                     accounts.Count > 0 ? accounts[0].Name : Unattend.AccountMode?.Label);
             }
 
-            ReviewCard DiskCard() => Card(1, DiskStep, "icon:hardware.storage", Localizer.T("System storage"),
-                Unattend.Disable8Dot3 ? Localizer.T("Disable 8.3 file names") : null,
-                Unattend.PagingMode?.Label);
-
-            ReviewCard SystemCard() => Card(2, SystemStep, "icon:status.shield", Localizer.T("System and Privacy"),
+            ReviewCard SystemCard() => Card(1, SystemStep, "icon:status.shield", Localizer.T("System and Privacy"),
                 string.Format(Localizer.T("{0} bloatwares"), Unattend.Plan.AppsAndScripts.RemovedApps.Count),
                 Unattend.PreventDeviceEncryption ? Localizer.T("BitLocker blocked") : null,
-                SelectedProfile.Profile.System.LongPaths == true ? "Long Paths" : null);
+                SelectedProfile.Profile.System.LongPaths == true ? "Long Paths" : null,
+                Unattend.Disable8Dot3 ? Localizer.T("Disable 8.3 file names") : null,
+                Unattend.PagingMode?.Label);
 
             ReviewCard PersonalizationCard()
             {
@@ -60,7 +57,7 @@ public sealed partial class ProvisioningViewModel
                     appearance.Wallpaper is null ? null : Localizer.T("Wallpaper"),
                     appearance.Taskbar is null ? null : Localizer.T("Taskbar"),
                 };
-                return Card(3, PersonalizationStep, "icon:object.appearance", Localizer.T("Personalization"),
+                return Card(2, PersonalizationStep, "icon:object.appearance", Localizer.T("Personalization"),
                     parts.All(part => part is null) ? [Localizer.T("No changes")] : parts);
             }
 
@@ -70,7 +67,7 @@ public sealed partial class ProvisioningViewModel
                 var office = software.Office is not { } section ? null
                     : OfficeCatalog.Products.FirstOrDefault(p => string.Equals(p.ProductId, section.ProductId, StringComparison.OrdinalIgnoreCase))?.DisplayName
                         ?? "Microsoft Office";
-                return Card(4, SoftwareStep, "icon:object.package", Localizer.T("Software and Office"),
+                return Card(3, SoftwareStep, "icon:object.package", Localizer.T("Software and Office"),
                     string.Format(Localizer.T("{0} WinGet apps"), software.Packages.Count), office);
             }
         }
