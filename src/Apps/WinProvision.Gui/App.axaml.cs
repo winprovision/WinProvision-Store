@@ -468,6 +468,8 @@ public partial class App : Application
             {
                 GoBack = () => viewModel.NavigateBackCommand.Execute(null),
             };
+            if (services.WinPeAnswerFileService is WinProvision.Providers.Provisioning.Unattend.WinPeProvisioningAnswerFileService answerFiles)
+                answerFiles.CurrentProfile = () => provisioningModel.SelectedProfile.Profile;
             var winPeModel = new WinPeViewModel(
                 services.WinPeDetector,
                 services.WinPeInstaller,

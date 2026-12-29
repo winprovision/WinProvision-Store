@@ -3,6 +3,7 @@ using System.Text.Json;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Security;
 using WinProvision.Contracts.WinPe;
+using WinProvision.Providers.Provisioning.Profile;
 
 namespace WinProvision.Providers.Provisioning.Unattend;
 
@@ -35,6 +36,9 @@ public sealed class WinPeProvisioningAnswerFileService : IWinPeProvisioningAnswe
         _fileLength = fileLength ?? (p => new FileInfo(p).Length);
         _readAllBytes = readAllBytes ?? File.ReadAllBytes;
     }
+
+    /// <summary>Perfil aberto no Provisionamento: os ajustes dele entram no arquivo de resposta da mídia.</summary>
+    public Func<ProvisioningProfile?>? CurrentProfile { get; set; }
 
     public Task<OperationResult<byte[]>> BuildFromSavedPlanAsync(CancellationToken cancellationToken = default)
     {
@@ -95,6 +99,9 @@ public sealed class WinPeProvisioningAnswerFileService : IWinPeProvisioningAnswe
 
         if (plan is null)
             return OperationResults.Fail<byte[]>(OperationErrorCode.InvalidArgument, "O conteúdo informado não é um plano do Provisionamento válido.");
+
+        if (CurrentProfile?.Invoke() is { } profile)
+            plan = UnattendProfileSettings.Apply(plan, profile);
 
         return BuildFromPlan(plan);
     }

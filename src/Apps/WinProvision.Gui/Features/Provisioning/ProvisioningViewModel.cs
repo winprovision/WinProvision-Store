@@ -523,7 +523,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         var profile = SelectedProfile.Profile;
         var files = new List<(string, byte[])>
         {
-            (UnattendMediaBundleBuilder.ProfileFileName, System.Text.Encoding.UTF8.GetBytes(ProvisioningProfileSerializer.Serialize(profile))),
+            (UnattendMediaBundleBuilder.ProfileFileName, InstallationProfile(profile)),
         };
         var read = Try(() =>
         {
@@ -533,12 +533,16 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         return read ? files : null;
     }
 
+    /// <summary>Numa instalação nova a configuração vai no arquivo de resposta: o perfil leva só programas e Office.</summary>
+    private static byte[] InstallationProfile(ProvisioningProfile profile) =>
+        System.Text.Encoding.UTF8.GetBytes(ProvisioningProfileSerializer.Serialize(UnattendProfileSettings.SoftwareOnly(profile)));
+
     private async Task ExportWithProfileAsync(Func<UnattendPlan, Task<bool>> save)
     {
         var profile = SelectedProfile.Profile;
         var files = new List<UnattendEmbeddedFile>
         {
-            new(UnattendMediaBundleBuilder.ProfileFileName, System.Text.Encoding.UTF8.GetBytes(ProvisioningProfileSerializer.Serialize(profile))),
+            new(UnattendMediaBundleBuilder.ProfileFileName, InstallationProfile(profile)),
         };
         if (!Try(() =>
             {
@@ -547,7 +551,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
             }))
             return;
 
-        var saved = await save(UnattendFirstLogonBuilder.WithProfile(Unattend.Plan, files));
+        var saved = await save(UnattendFirstLogonBuilder.WithProfile(UnattendProfileSettings.Apply(Unattend.Plan, profile), files));
         var notes = new List<string> { Unattend.StatusMessage };
         if (saved)
         {

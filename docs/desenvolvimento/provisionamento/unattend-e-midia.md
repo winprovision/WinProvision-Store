@@ -22,7 +22,7 @@ Para o guia de uso pela interface e pela CLI, consulte [Instalação automatizad
 - **Aparência**: cor de destaque, transparência, segundos no relógio e ocultar a barra de tarefas (`Appearance` no JSON).
 - **Variáveis, associações e rede**: variáveis de ambiente, associações de arquivo das contas novas (DISM) e unidades de rede sem senha, gravadas no perfil padrão (`System` no JSON).
 - **Papel de parede**: imagem única ou apresentação, com bloqueio opcional. As imagens vêm da pasta `WinProvision` da mídia.
-- **Mídia com perfil**: aparência e ajustes do perfil entram no arquivo de resposta. O perfil copiado leva só programas e Office.
+- **Instalação nova com perfil**: aparência e ajustes do perfil entram no arquivo de resposta. O perfil levado tem só programas e Office. `Aplicar neste PC` não muda.
 - **Windows Terminal**: perfil padrão, esquema de cores e fonte, no primeiro logon. Sem o Terminal instalado, a tarefa `WinProvision Terminal` tenta de novo quando houver rede ou logon.
 - **Limpeza de `Wifi.xml`**: perfis Wi-Fi embutidos temporariamente para configuração de rede são removidos após a importação para não permanecerem gravados em disco.
 - **Validação e importação anti-XXE**: todo XML gerado ou importado passa pelo `UnattendValidator` e por parser com `DtdProcessing = DtdProcessing.Prohibit` e limite de 5 MB (`UnattendXmlImporter`), bloqueando ataques de entidades externas (XXE). Arquivos gerados pelo **WinProvision Store** são reimportados integralmente; arquivos externos ou editados manualmente são interpretados pelos elementos padrão, emitindo avisos quando necessário.

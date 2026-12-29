@@ -85,6 +85,26 @@ public sealed class ProfileSettingsTests
     }
 
     [Fact]
+    public void WinPeAnswerFileTakesTheSettingsOfTheOpenProfile()
+    {
+        var service = new WinPeProvisioningAnswerFileService("plan.dat", new NoProtection()) { CurrentProfile = Profile };
+
+        var result = service.BuildFromPlanJson("{}");
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Contains("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c", System.Text.Encoding.UTF8.GetString(result.Value!));
+    }
+
+    private sealed class NoProtection : WinProvision.Contracts.Security.IDataProtector
+    {
+        public WinProvision.Contracts.Operations.OperationResult<byte[]> Protect(byte[] plainBytes) =>
+            WinProvision.Contracts.Operations.OperationResults.Ok(plainBytes);
+
+        public WinProvision.Contracts.Operations.OperationResult<byte[]> Unprotect(byte[] protectedBytes) =>
+            WinProvision.Contracts.Operations.OperationResults.Ok(protectedBytes);
+    }
+
+    [Fact]
     public void AnEmptyProfileKeepsThePlan()
     {
         var plan = UnattendPresets.All[0].Create();
