@@ -59,9 +59,10 @@ internal static class CollectionResumePlanner
     public static string BuildUnregisterCommand() =>
         $"Unregister-ScheduledTask -TaskName '{TaskName}' -Confirm:$false -ErrorAction SilentlyContinue;";
 
-    public static string ArgumentsForLeastPrivilege(string appFolder, bool allowUnsigned) =>
+    public static string ArgumentsForLeastPrivilege(string appFolder, bool allowUnsigned, string? childResultPath = null) =>
         $"collection apply \"{Path.TrimEndingDirectorySeparator(appFolder)}\" --yes --relaunched"
-        + (allowUnsigned ? " --allow-unsigned" : "");
+        + (allowUnsigned ? " --allow-unsigned" : "")
+        + (string.IsNullOrWhiteSpace(childResultPath) ? "" : $" --child-result \"{childResultPath}\"");
 
     private static string EscapeSingleQuoted(string value) => value.Replace("'", "''", StringComparison.Ordinal);
 }

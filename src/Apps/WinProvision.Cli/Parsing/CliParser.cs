@@ -48,7 +48,7 @@ public static class CliParser
         "interval", "file", "to", "from", "out", "dir", "port", "pin",
         "product", "arch", "channel", "lang", "exclude", "odt-url", "odt-sha256", "slot",
         "config", "add-product", "display", "logging", "log-path", "update-path", "target-version", "preset",
-        "profile", "leftovers", "msi", "drivers", "plan", "from-xml", "edition", "computer-name", "language", "collection", "office",
+        "profile", "leftovers", "msi", "drivers", "plan", "from-xml", "edition", "computer-name", "language", "collection", "office", "child-result",
     };
 
     private static readonly HashSet<string> FlagOptions = new(StringComparer.Ordinal)
@@ -71,7 +71,7 @@ public static class CliParser
         ["source"] = ["provider", "name", "url", "allow-unsigned", "force", "json"],
         ["pkg-index"] = ["json"],
         ["offline"] = ["yes", "allow-unsigned", "phase", "relaunched", "json"],
-        ["collection"] = ["allow-unsigned", "yes", "relaunched", "collection", "msi", "office", "offline", "json"],
+        ["collection"] = ["allow-unsigned", "yes", "relaunched", "child-result", "collection", "msi", "office", "offline", "json"],
         ["export"] = ["source", "include-versions"],
         ["import"] = ["ignore-unavailable", "ignore-versions"],
         ["doctor"] = ["json"],
@@ -291,8 +291,8 @@ public static class CliParser
                     throw new CliUsageException("'collection export' exige --collection.");
                 if (!options.ContainsKey("msi"))
                     throw new CliUsageException("'collection export' exige --msi.");
-                if (options.ContainsKey("allow-unsigned") || options.ContainsKey("yes") || options.ContainsKey("relaunched"))
-                    throw new CliUsageException("--allow-unsigned, --yes e --relaunched só valem em 'collection apply'.");
+                if (options.ContainsKey("allow-unsigned") || options.ContainsKey("yes") || options.ContainsKey("relaunched") || options.ContainsKey("child-result"))
+                    throw new CliUsageException("--allow-unsigned, --yes, --relaunched e --child-result só valem em 'collection apply'.");
             }
         }
 

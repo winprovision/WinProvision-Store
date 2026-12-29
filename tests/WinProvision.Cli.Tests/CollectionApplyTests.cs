@@ -186,9 +186,34 @@ public sealed class CollectionApplyTests : IDisposable
         Assert.Contains("EventID=10000", register, StringComparison.Ordinal);
         Assert.Contains("New-ScheduledTaskTrigger -AtLogOn", register, StringComparison.Ordinal);
 
-        var leastPrivilegeArgs = CollectionResumePlanner.ArgumentsForLeastPrivilege(@"C:\WinProvision\App\", allowUnsigned: false);
+        var leastPrivilegeArgs = CollectionResumePlanner.ArgumentsForLeastPrivilege(@"C:\WinProvision\App\", allowUnsigned: false, @"C:\Temp\child.json");
         Assert.Contains("--relaunched", leastPrivilegeArgs, StringComparison.Ordinal);
+        Assert.Contains("--child-result", leastPrivilegeArgs, StringComparison.Ordinal);
         Assert.Contains("collection apply", leastPrivilegeArgs, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UnwritableResultJsonWarnsWithoutCrashingCommand()
+    {
+        var folder = Path.Combine(_tempDir, "App-NoWrite");
+        Directory.CreateDirectory(folder);
+        var bundlePath = Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName);
+        var badResultPath = Path.Combine(_tempDir, "is-a-directory");
+        Directory.CreateDirectory(badResultPath);
+
+        using (var stream = File.Create(bundlePath))
+        {
+            PackageBundleCodec.Write(stream, new PackageBundle([
+                new BundleEntry("winget", "App.Ok", "Ok"),
+            ]), BundleFormat.UniGetUI);
+        }
+
+        var harness = Build(new FakeProvider("winget", [], []), new FakeEngines(healthy: true), badResultPath, Path.Combine(_tempDir, "resume-nw"), new RecordingProcesses());
+
+        var code = await harness.Runner.RunAsync(["collection", "apply", folder, "--json"]);
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.Contains("aviso: não foi possível gravar", harness.Error.ToString(), StringComparison.Ordinal);
     }
 
     private Harness Build(

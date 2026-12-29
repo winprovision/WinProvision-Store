@@ -138,7 +138,11 @@ internal sealed class CollectionCommands(CliContext context)
                 $"nenhum arquivo esperado encontrado ({ProvisioningMediaLayout.OfflineCollectionFileName}, {ProvisioningMediaLayout.OnlineCollectionFileName} ou {ProvisioningMediaLayout.OfficeXmlFileName}).");
         }
 
-        var resultPath = services.AppResultPath ?? ProvisioningMediaLayout.InstalledAppResultPath;
+        var relaunched = cli.Has("relaunched");
+        var childResultPath = cli.Value("child-result");
+        var resultPath = relaunched && !string.IsNullOrWhiteSpace(childResultPath)
+            ? Path.GetFullPath(childResultPath)
+            : services.AppResultPath ?? ProvisioningMediaLayout.InstalledAppResultPath;
         var startedAt = DateTimeOffset.UtcNow;
         var previous = LoadPreviousResult(resultPath);
         var alreadyDone = previous?.Items
@@ -152,7 +156,6 @@ internal sealed class CollectionCommands(CliContext context)
         var failures = new List<CliFailure>();
         var exitCode = ExitCodes.Success;
         var allowUnsigned = cli.Has("allow-unsigned");
-        var relaunched = cli.Has("relaunched");
 
         void Record(string provider, string id, string name, string status, string? message, int itemExitCode)
         {
@@ -309,14 +312,19 @@ internal sealed class CollectionCommands(CliContext context)
             var userSteps = OfflinePackageInstallation.ForPhase(steps, firstLogon: true);
             if (userSteps.Count > 0)
             {
-                var reason = await RunUserItemsWithoutElevationAsync(folder, allowUnsigned, ct);
-                if (reason is null)
+                var delegation = await RunUserItemsWithoutElevationAsync(folder, allowUnsigned, ct);
+                if (delegation.Error is null)
                 {
+                    foreach (var childItem in delegation.Items)
+                    {
+                        var childCode = childItem.Status == AppCollectionItemStatus.Failed ? ExitCodes.Failure : ExitCodes.Success;
+                        record(childItem.Provider, childItem.Id, childItem.Id, childItem.Status, childItem.Message, childCode);
+                    }
                     steps = OfflinePackageInstallation.ForPhase(steps, firstLogon: false);
                 }
                 else
                 {
-                    context.Stderr.WriteLine($"aviso: instalando itens por usuário com elevação: {reason}");
+                    context.Stderr.WriteLine($"aviso: instalando itens por usuário com elevação: {delegation.Error}");
                 }
             }
         }
@@ -399,18 +407,21 @@ internal sealed class CollectionCommands(CliContext context)
         return set;
     }
 
-    private async Task<string?> RunUserItemsWithoutElevationAsync(string appFolder, bool allowUnsigned, CancellationToken ct)
+    private async Task<(string? Error, IReadOnlyList<AppCollectionResultItem> Items)> RunUserItemsWithoutElevationAsync(
+        string appFolder, bool allowUnsigned, CancellationToken ct)
     {
         if (services.Processes is not { } processes)
-            return "executor de processos indisponível.";
+            return ("executor de processos indisponível.", []);
 
         const string name = @"\WinProvision\CollectionFirstLogon";
-        var xml = Path.Combine(Path.GetTempPath(), $"winprovision-collection-task-{Guid.NewGuid():N}.xml");
+        var id = Guid.NewGuid().ToString("N");
+        var xml = Path.Combine(Path.GetTempPath(), $"winprovision-collection-task-{id}.xml");
+        var childResultPath = Path.Combine(Path.GetTempPath(), $"winprovision-collection-child-{id}.json");
         try
         {
             var definition = FirstLogonTask.Definition(
                 services.ExecutablePath,
-                CollectionResumePlanner.ArgumentsForLeastPrivilege(appFolder, allowUnsigned),
+                CollectionResumePlanner.ArgumentsForLeastPrivilege(appFolder, allowUnsigned, childResultPath),
                 DateTime.Now);
             using (var writer = XmlWriter.Create(xml, new XmlWriterSettings { Encoding = Encoding.Unicode }))
                 definition.Save(writer);
@@ -420,19 +431,30 @@ internal sealed class CollectionCommands(CliContext context)
             {
                 var run = await processes.RunAsync(new ProcessRunOptions(schtasks, arguments, Timeout: TimeSpan.FromSeconds(60)), ct);
                 if (run.ExitCode != 0)
-                    return $"schtasks {arguments[0]} falhou ({run.ExitCode}): {run.StandardError.Trim()}";
+                    return ($"schtasks {arguments[0]} falhou ({run.ExitCode}): {run.StandardError.Trim()}", []);
             }
 
-            return null;
+            // Espera o processo sem elevação gravar o resultado consolidado antes de retornar.
+            var deadline = DateTimeOffset.UtcNow.AddMinutes(5);
+            while (DateTimeOffset.UtcNow < deadline && !ct.IsCancellationRequested)
+            {
+                if (LoadPreviousResult(childResultPath) is { } childResult)
+                    return (null, childResult.Items);
+                await Task.Delay(TimeSpan.FromMilliseconds(250), ct);
+            }
+
+            return ("tempo esgotado aguardando itens por usuário.", []);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
         {
-            return ex.Message;
+            return (ex.Message, []);
         }
         finally
         {
             if (File.Exists(xml))
                 File.Delete(xml);
+            if (File.Exists(childResultPath))
+                File.Delete(childResultPath);
         }
     }
 
@@ -501,23 +523,30 @@ internal sealed class CollectionCommands(CliContext context)
         }
     }
 
-    private static void SaveResult(string path, DateTimeOffset startedAt, IReadOnlyList<AppCollectionResultItem> items)
+    private void SaveResult(string path, DateTimeOffset startedAt, IReadOnlyList<AppCollectionResultItem> items)
     {
-        var directory = Path.GetDirectoryName(path);
-        if (!string.IsNullOrEmpty(directory))
-            Directory.CreateDirectory(directory);
-
-        var result = new AppCollectionResult
+        try
         {
-            SchemaVersion = AppCollectionResult.CurrentSchemaVersion,
-            StartedAt = startedAt,
-            FinishedAt = DateTimeOffset.UtcNow,
-            Items = items,
-        };
-        var json = JsonSerializer.Serialize(result, CollectionJsonContext.Default.AppCollectionResult);
-        var temp = $"{path}.{Guid.NewGuid():N}.tmp";
-        File.WriteAllText(temp, json, new UTF8Encoding(false));
-        File.Move(temp, path, overwrite: true);
+            var directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+
+            var result = new AppCollectionResult
+            {
+                SchemaVersion = AppCollectionResult.CurrentSchemaVersion,
+                StartedAt = startedAt,
+                FinishedAt = DateTimeOffset.UtcNow,
+                Items = items,
+            };
+            var json = JsonSerializer.Serialize(result, CollectionJsonContext.Default.AppCollectionResult);
+            var temp = $"{path}.{Guid.NewGuid():N}.tmp";
+            File.WriteAllText(temp, json, new UTF8Encoding(false));
+            File.Move(temp, path, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            context.Stderr.WriteLine($"aviso: não foi possível gravar '{path}': {ex.Message}");
+        }
     }
 
     private static string ItemKey(string provider, string id) => $"{provider}|{id}";
