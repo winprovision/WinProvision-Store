@@ -42,7 +42,9 @@ public sealed class ProvisioningExportTests : IDisposable
         await vm.ExportAutounattendCommand.ExecuteAsync(null);
         await vm.GenerateIsoCommand.ExecuteAsync(null);
 
-        var profile = Convert.ToBase64String(Encoding.UTF8.GetBytes(ProvisioningProfileSerializer.Serialize(vm.SelectedProfile.Profile)));
+        // Os ajustes vão no arquivo de resposta; o perfil embutido leva só programas e Office.
+        var profile = Convert.ToBase64String(Encoding.UTF8.GetBytes(
+            ProvisioningProfileSerializer.Serialize(UnattendProfileSettings.SoftwareOnly(vm.SelectedProfile.Profile))));
         foreach (var file in new[] { "autounattend.xml", "unattend.iso" })
         {
             var text = await File.ReadAllTextAsync(At(file));
