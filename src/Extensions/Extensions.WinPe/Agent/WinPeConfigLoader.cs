@@ -37,8 +37,8 @@ public sealed class RealWinPeConfigFileSystem : IWinPeConfigFileSystem
 }
 
 /// <summary>
-/// Localiza, desserializa e valida <c>WinProvision\winpe-config.json</c>, <c>WinProvision\winpe-manifest.json</c>
-/// e o arquivo de resposta (<c>autounattend.xml</c>) antes de qualquer ação em disco.
+/// Localiza, desserializa e valida <c>WinProvision\WinPE\winpe-config.json</c>, <c>WinProvision\WinPE\winpe-manifest.json</c>
+/// e o arquivo de resposta (<c>WinProvision\Unattend\autounattend.xml</c>) antes de qualquer ação em disco.
 /// </summary>
 public sealed class WinPeConfigLoader
 {

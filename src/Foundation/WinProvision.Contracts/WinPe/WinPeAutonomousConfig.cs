@@ -111,7 +111,7 @@ public enum WinPeOutputTarget
     Folder,
 }
 
-/// <summary>Configuração declarativa do modo autônomo gravada em <c>WinProvision\winpe-config.json</c>.</summary>
+/// <summary>Configuração declarativa do modo autônomo gravada em <c>WinProvision\WinPE\winpe-config.json</c>.</summary>
 /// <remarks>Usa <c>set</c>: com <c>init</c>, o gerador de JSON zera os padrões dos campos ausentes no arquivo.</remarks>
 public sealed record WinPeAutonomousConfig
 {

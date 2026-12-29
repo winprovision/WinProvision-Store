@@ -69,7 +69,8 @@ public sealed class ProvisioningExportTests : IDisposable
         Assert.DoesNotContain(_root, xml, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("falta o instalador", vm.StatusMessage, StringComparison.Ordinal);
 
-        await File.WriteAllTextAsync(At("usb", "WinProvision", "WinProvision.Store-2.0.0-x64.msi"), "msi");
+        Directory.CreateDirectory(At("usb", "WinProvision", "App"));
+        await File.WriteAllTextAsync(At("usb", "WinProvision", "App", "WinProvision.Store-2.0.0-x64.msi"), "msi");
         await vm.ExportBundleCommand.ExecuteAsync(null);
         Assert.Contains("pronta", vm.StatusMessage, StringComparison.Ordinal);
     }
@@ -278,7 +279,7 @@ public sealed class ProvisioningExportTests : IDisposable
         vm.PickOpen = _ => Task.FromResult<string?>(At("WinProvision.Store-2.0.0-x64.msi"));
 
         await vm.ExportBundleCommand.ExecuteAsync(null);
-        Assert.True(File.Exists(At("usb", "WinProvision", "WinProvision.Store-2.0.0-x64.msi")));
+        Assert.True(File.Exists(At("usb", "WinProvision", "App", "WinProvision.Store-2.0.0-x64.msi")));
         Assert.Contains("pronta", vm.StatusMessage, StringComparison.Ordinal);
 
         // A mídia já tem o instalador: não pergunta de novo.

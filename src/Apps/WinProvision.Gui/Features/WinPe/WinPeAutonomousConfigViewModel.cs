@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using WinProvision.Contracts.Provisioning;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Extensions.WinPe;
 using WinProvision.Platform.Localization;
@@ -298,7 +299,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasAnswerFile))]
     private WinPeChoice<WinPeAnswerFileMode> _answerFileMode;
     [ObservableProperty] private string _answerFileSourcePath = string.Empty;
-    [ObservableProperty] private string _answerFileRelativePath = "autounattend.xml";
+    [ObservableProperty] private string _answerFileRelativePath = ProvisioningMediaLayout.AnswerFileRelativePath;
     [ObservableProperty] private string _answerFileSha256 = string.Empty;
 
     [ObservableProperty] private bool _oemEnabled = true;

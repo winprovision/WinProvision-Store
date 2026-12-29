@@ -151,8 +151,8 @@ public sealed class WinPeAutonomousMediaGeneratorTests
         Assert.StartsWith(workRoot.WorkRootDirectory, stager.LastOutputDir!, StringComparison.OrdinalIgnoreCase);
         // Arquivos copiados para a pasta escolhida pelo usuário:
         Assert.True(fs.FileExists(@"C:\Out\WinPeFolder\sources\boot.wim"));
-        Assert.True(fs.FileExists(@"C:\Out\WinPeFolder\WinProvision\winpe-config.json"));
-        Assert.True(fs.FileExists(@"C:\Out\WinPeFolder\WinProvision\winpe-manifest.json"));
+        Assert.True(fs.FileExists(@"C:\Out\WinPeFolder\WinProvision\WinPE\winpe-config.json"));
+        Assert.True(fs.FileExists(@"C:\Out\WinPeFolder\WinProvision\WinPE\winpe-manifest.json"));
         Assert.True(fs.FileExists($@"C:\Out\WinPeFolder\{WinPeAutonomousMediaStager.MediaMarkerFileName}"));
         // Subpasta protegida da execução foi removida ao final:
         Assert.False(fs.DirectoryExists(workRoot.LastSession!.RunDirectory));
@@ -550,9 +550,9 @@ public sealed class WinPeAutonomousMediaGeneratorTests
             progress?.Report(new OperationProgress("media.done", 100, "Staging ok"));
 
             var bootWim = Path.Combine(request.OutputDirectory, "sources", "boot.wim");
-            var config = Path.Combine(request.OutputDirectory, "WinProvision", "winpe-config.json");
-            var manifest = Path.Combine(request.OutputDirectory, "WinProvision", "winpe-manifest.json");
-            var answer = Path.Combine(request.OutputDirectory, "autounattend.xml");
+            var config = Path.Combine(request.OutputDirectory, "WinProvision", "WinPE", "winpe-config.json");
+            var manifest = Path.Combine(request.OutputDirectory, "WinProvision", "WinPE", "winpe-manifest.json");
+            var answer = Path.Combine(request.OutputDirectory, "WinProvision", "Unattend", "autounattend.xml");
             fs.AddTextFile(Path.Combine(request.OutputDirectory, WinPeAutonomousMediaStager.MediaMarkerFileName), "marker");
             fs.AddFile(bootWim, [1, 2, 3]);
             fs.AddTextFile(config, "{}");

@@ -12,8 +12,8 @@ namespace WinProvision.Extensions.WinPe.Build;
 
 /// <summary>
 /// Prepara (staging) a pasta completa da mídia WinPE autônoma: estrutura UEFI e BIOS do ADK como estão,
-/// <c>sources\boot.wim</c>, <c>WinProvision\winpe-config.json</c>, <c>WinProvision\winpe-manifest.json</c>,
-/// arquivo de resposta, <c>$OEM$</c>, <c>$WinPEDriver$</c>, <c>$WinPEPackage$</c> e imagem local opcional
+/// <c>sources\boot.wim</c>, <c>WinProvision\WinPE\winpe-config.json</c>, <c>WinProvision\WinPE\winpe-manifest.json</c>,
+/// <c>WinProvision\Unattend\autounattend.xml</c>, <c>WinProvision\App\</c>, <c>$OEM$</c>, <c>$WinPEDriver$</c>, <c>$WinPEPackage$</c> e imagem local opcional
 /// (<c>.esd</c>, <c>.wim</c> ou sequência <c>.swm</c>).
 /// </summary>
 /// <remarks>

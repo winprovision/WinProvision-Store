@@ -67,10 +67,10 @@ public sealed class BundleTests : IDisposable
         Assert.DoesNotContain(result.Warnings, w => w.Code == "bundle.missingMsi");
         Assert.True(File.Exists(Path.Combine(targetDir, "autounattend.xml")));
         Assert.False(File.Exists(Path.Combine(targetDir, "pe.cmd")));
-        Assert.True(File.Exists(Path.Combine(targetDir, "WinProvision", "winprovision-profile.json")));
-        Assert.True(File.Exists(Path.Combine(targetDir, "WinProvision", "wallpapers", "wall.png")));
-        Assert.True(File.Exists(Path.Combine(targetDir, "WinProvision", "office", "configuration.xml")));
-        Assert.True(File.Exists(Path.Combine(targetDir, "WinProvision", "WinProvision.Store-2.0.0-x64.msi")));
+        Assert.True(File.Exists(Path.Combine(targetDir, "WinProvision", "App", "winprovision-profile.json")));
+        Assert.True(File.Exists(Path.Combine(targetDir, "WinProvision", "App", "wallpapers", "wall.png")));
+        Assert.True(File.Exists(Path.Combine(targetDir, "WinProvision", "App", "office", "configuration.xml")));
+        Assert.True(File.Exists(Path.Combine(targetDir, "WinProvision", "App", "WinProvision.Store-2.0.0-x64.msi")));
         Assert.True(File.Exists(Path.Combine(targetDir, "$WinPEDriver$", "IRST", "iaStorVD.inf")));
 
         var xml = File.ReadAllText(Path.Combine(targetDir, "autounattend.xml"));
@@ -139,5 +139,13 @@ public sealed class BundleTests : IDisposable
         });
 
         Assert.Contains(result.Warnings, w => w.Code == "bundle.missingMsi");
+        Assert.Contains(result.Warnings, w => w.Message.Contains(UnattendMediaBundleBuilder.AppFolder, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void BundleMsiFolderMatchesFirstLogonSearchRoot()
+    {
+        var snippet = UnattendFirstLogonBuilder.BuildWinProvisionSnippet();
+        Assert.Contains($"Join-Path $_.Root '{UnattendMediaBundleBuilder.AppFolder}'", snippet, StringComparison.Ordinal);
     }
 }

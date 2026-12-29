@@ -1,5 +1,6 @@
 using System.Text;
 using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Provisioning;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Extensions.WinPe;
 using WinProvision.Gui.Features.WinPe;
@@ -14,6 +15,14 @@ public sealed class WinPeAutonomousViewModelTests
     private const string DismPath = @"C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\DISM\dism.exe";
     private const string WinPePath = @"C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Windows Preinstallation Environment\amd64\en-us\winpe.wim";
     private const string OscdimgPath = @"C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe";
+
+    [Fact]
+    public void DefaultAnswerFileRelativePathMatchesMediaLayout()
+    {
+        var vm = CreateViewModel(ReadyStatus());
+        var config = vm.Config.BuildConfig();
+        Assert.Equal(ProvisioningMediaLayout.AnswerFileRelativePath, config.AnswerFile.RelativePath);
+    }
 
     [Fact]
     public async Task GenerateIsDisabledWhileConfigOrEnvironmentIsInvalidAndShowsValidatorErrors()

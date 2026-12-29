@@ -621,7 +621,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
 
             StatusMessage = result.Warnings.Any(warning => warning.Code == UnattendMediaBundleBuilder.MissingInstallerCode)
                 ? string.Format(Localizer.T("Files saved in {0}, but the WinProvision installer is missing: copy WinProvision.Store-*.msi to {1}. Without it, the profile is not applied."),
-                    result.TargetDirectory, Path.Combine(result.TargetDirectory, UnattendMediaBundleBuilder.WinProvisionFolder))
+                    result.TargetDirectory, Path.Combine(result.TargetDirectory, UnattendMediaBundleBuilder.AppFolder))
                 : string.Format(Localizer.T("Zero-touch media ready in {0} ({1} files)."), result.TargetDirectory, result.Files.Count);
         });
     }
@@ -633,7 +633,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         if (Directory.EnumerateFiles(AppContext.BaseDirectory, pattern).FirstOrDefault() is { } bundled)
             return bundled;
 
-        var folder = Path.Combine(target, UnattendMediaBundleBuilder.WinProvisionFolder);
+        var folder = Path.Combine(target, UnattendMediaBundleBuilder.AppFolder);
         if (Directory.Exists(folder)
             && (Directory.EnumerateFiles(folder, pattern).Any() || File.Exists(Path.Combine(folder, "winprovision.exe"))))
             return null;

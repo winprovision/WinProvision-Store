@@ -2,10 +2,11 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using WinProvision.Contracts.Provisioning;
 
 namespace WinProvision.Providers.Provisioning.Unattend;
 
-/// <summary>Asset auxiliar (wallpaper, XML do Office, etc.) a copiar para dentro de <c>WinProvision\</c>.</summary>
+/// <summary>Asset auxiliar (wallpaper, XML do Office, etc.) a copiar para dentro de <c>WinProvision\App\</c>.</summary>
 public sealed record UnattendBundleAsset(string SourcePath, string RelativeDestinationPath);
 
 /// <summary>Opções para geração de uma pasta/pendrive zero-touch pronto para formatação.</summary>
@@ -48,11 +49,12 @@ internal sealed partial class UnattendBundleJsonContext : JsonSerializerContext;
 
 /// <summary>
 /// Monta uma pasta/pendrive zero-touch completo (<c>autounattend.xml</c>, <c>pe.cmd</c> opcional,
-/// <c>WinProvision\winprovision-profile.json</c>, assets, MSI, <c>$WinPEDriver$\</c> e manifesto SHA-256).
+/// <c>WinProvision\App\winprovision-profile.json</c>, assets, MSI, <c>$WinPEDriver$\</c> e manifesto SHA-256).
 /// </summary>
 public static class UnattendMediaBundleBuilder
 {
-    public const string WinProvisionFolder = "WinProvision";
+    public const string WinProvisionFolder = ProvisioningMediaLayout.RootFolder;
+    public const string AppFolder = ProvisioningMediaLayout.AppRelativeFolder;
     public const string DriversFolder = "$WinPEDriver$";
     public const string ProfileFileName = "winprovision-profile.json";
     public const string ManifestFileName = "bundle-manifest.json";
@@ -86,8 +88,9 @@ public static class UnattendMediaBundleBuilder
 
         // Valida todos os caminhos de assets, MSI e drivers antes de gravar qualquer coisa.
         var winProvRoot = Path.GetFullPath(Path.Combine(targetRoot, WinProvisionFolder));
-        var validatedAssets = ValidateAssets(winProvRoot, options.ProfileAssets);
-        var msiDestination = ValidateMsi(winProvRoot, options.MsiPath);
+        var appRoot = Path.GetFullPath(Path.Combine(targetRoot, AppFolder));
+        var validatedAssets = ValidateAssets(appRoot, options.ProfileAssets);
+        var msiDestination = ValidateMsi(appRoot, options.MsiPath);
         var validatedDrivers = ValidateDrivers(options.LocalDriverFolders);
 
         void RecordFile(string fullPath)
@@ -123,16 +126,17 @@ public static class UnattendMediaBundleBuilder
             WriteBytes(Path.Combine(targetRoot, UnattendIsoWriter.ExternalPeScriptFileName), UnattendWinPeScriptBuilder.BuildScriptBytes(plan));
 
         if (hasProfile)
-            WriteBytes(Path.Combine(winProvRoot, ProfileFileName), options.ProfileJsonBytes!);
+            WriteBytes(Path.Combine(appRoot, ProfileFileName), options.ProfileJsonBytes!);
 
         foreach (var (source, destination) in validatedAssets)
             CopyFile(source, destination);
 
         if (msiDestination is not null)
             CopyFile(options.MsiPath!, msiDestination);
-        else if (hasProfile && !Directory.EnumerateFiles(winProvRoot, "WinProvision.Store-*.msi").Any()
-            && !File.Exists(Path.Combine(winProvRoot, "winprovision.exe")))
-            warnings.Add(new UnattendIssue(MissingInstallerCode, "Copy WinProvision.Store-*.msi into the WinProvision folder to enable offline auto-install at FirstLogon."));
+        else if (hasProfile && (!Directory.Exists(appRoot)
+            || (!Directory.EnumerateFiles(appRoot, "WinProvision.Store-*.msi").Any()
+                && !File.Exists(Path.Combine(appRoot, "winprovision.exe")))))
+            warnings.Add(new UnattendIssue(MissingInstallerCode, $@"Copy WinProvision.Store-*.msi into the {AppFolder} folder to enable offline auto-install at FirstLogon."));
 
         var driversRoot = Path.GetFullPath(Path.Combine(targetRoot, DriversFolder));
         foreach (var driverFolder in validatedDrivers)
@@ -233,7 +237,7 @@ public static class UnattendMediaBundleBuilder
 
             var destination = Path.GetFullPath(Path.Combine(winProvRoot, asset.RelativeDestinationPath));
             if (!destination.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                throw new UnattendException($"Bundle asset escapes the WinProvision folder: '{asset.RelativeDestinationPath}'.");
+                throw new UnattendException($"Bundle asset escapes the {AppFolder} folder: '{asset.RelativeDestinationPath}'.");
 
             if (!File.Exists(asset.SourcePath))
                 throw new UnattendException($"Bundle asset not found: '{asset.SourcePath}'.");

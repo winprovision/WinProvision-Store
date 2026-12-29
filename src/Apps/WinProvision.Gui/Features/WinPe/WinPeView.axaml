@@ -501,7 +501,7 @@
               </StackPanel>
               <StackPanel Spacing="4" IsVisible="{Binding Config.HasAnswerFile}">
                 <TextBlock Classes="winpe-label" Text="{t:Translate Relative path on media}"/>
-                <TextBox Text="{Binding Config.AnswerFileRelativePath}" PlaceholderText="autounattend.xml"/>
+                <TextBox Text="{Binding Config.AnswerFileRelativePath}" PlaceholderText="WinProvision\Unattend\autounattend.xml"/>
               </StackPanel>
             </UniformGrid>
 

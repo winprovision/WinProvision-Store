@@ -218,7 +218,7 @@ public sealed class WinPeConfigTests
             Guid.Parse("99999999-8888-7777-6666-555555555555"),
             "2026-12-26T12:00:00.0000000Z",
             WinPeManifest.DefaultConfigFileName,
-            [new WinPeManifestFileEntry("WinProvision/winpe-config.json", 1234, new string('b', 64))]);
+            [new WinPeManifestFileEntry("WinProvision/WinPE/winpe-config.json", 1234, new string('b', 64))]);
 
         var json = WinPeConfigSerializer.SerializeManifest(manifest);
         var parsed = WinPeConfigSerializer.DeserializeManifest(json);

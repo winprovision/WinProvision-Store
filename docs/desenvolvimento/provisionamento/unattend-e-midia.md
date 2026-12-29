@@ -32,10 +32,11 @@ A geração de mídia *zero-touch* (`UnattendMediaBundleBuilder` / `winprovision
 ├── pe.cmd                              (quando o modo de script WinPE está ativo)
 ├── $WinPEDriver$/                      (pastas de drivers locais, quando informadas)
 └── WinProvision/
-    ├── winprovision-profile.json       (perfil declarativo v2 embutido)
     ├── bundle-manifest.json            (inventário completo com tamanho e SHA-256)
-    ├── WinProvision.Store-installer.msi (instalador do aplicativo para o primeiro logon)
-    └── <assets>                        (wallpapers, XML do Office e anexos referenciados)
+    └── App/
+        ├── winprovision-profile.json   (perfil declarativo v2)
+        ├── WinProvision.Store-installer.msi (instalador do aplicativo para o primeiro logon)
+        └── <assets>                    (wallpapers, XML do Office e anexos referenciados)
 ```
 
 O `bundle-manifest.json` registra o caminho relativo, o tamanho em bytes e o hash SHA-256 de cada arquivo exportado. Durante o `FirstLogon`, o instalador configura o **WinProvision Store**, aplica o perfil embutido e aciona a retomada automática caso a conexão com a internet ainda não esteja disponível.
@@ -84,7 +85,7 @@ O espaço antes da `WP_STAGE` precisa comportar EFI, MSR e 20 GiB para o Windows
 
 Se a remoção da `WP_STAGE`, a extensão do volume ou a criação da Recovery falhar depois de o Windows ter sido aplicado, e o volume do Windows continuar presente, a instalação prossegue até a inicialização e termina com um aviso. Nesse caso o `winre.wim` fica em `Windows\System32\Recovery`.
 
-A interface gráfica (`winpe-ui`) lê o arquivo opcional `WinProvision\pe-ui-profile.json` da mídia. Ele muda só o que aparece: nomes das etapas, edições oferecidas (entre as que o catálogo ou a imagem têm) e campos da revisão. O que faltar usa o padrão; um arquivo inválido ou com campo desconhecido é ignorado com aviso. `OsDisk` e `WipedDisks` precisam aparecer sempre.
+A interface gráfica (`winpe-ui`) lê o arquivo opcional `WinProvision\WinPE\pe-ui-profile.json` da mídia. Ele muda só o que aparece: nomes das etapas, edições oferecidas (entre as que o catálogo ou a imagem têm) e campos da revisão. O que faltar usa o padrão; um arquivo inválido ou com campo desconhecido é ignorado com aviso. `OsDisk` e `WipedDisks` precisam aparecer sempre.
 
 ```json
 {
