@@ -318,24 +318,10 @@ public sealed class CollectionApplyTests : IDisposable
             ("winget", "App.Missing", "Missing"),
         };
 
-        // Simula filho que grava primeiro 1 item enquanto ainda está rodando e só grava o 2º antes de terminar.
-        async Task<bool> IsRunningAsync(CancellationToken token)
+        // O filho grava o arquivo uma única vez, ao terminar, e sem reportar um dos itens.
+        async Task<bool> IsAliveAsync(CancellationToken token)
         {
-            polls++;
-            if (polls == 1)
-            {
-                var partial = new AppCollectionResult
-                {
-                    SchemaVersion = AppCollectionResult.CurrentSchemaVersion,
-                    StartedAt = DateTimeOffset.UtcNow,
-                    FinishedAt = DateTimeOffset.UtcNow,
-                    Items = [new AppCollectionResultItem { Provider = "winget", Id = "App.UserOne", Status = AppCollectionItemStatus.Installed }],
-                };
-                await File.WriteAllTextAsync(childResultPath, JsonSerializer.Serialize(partial, CollectionJsonContext.Default.AppCollectionResult), token);
-                return true;
-            }
-
-            if (polls == 2)
+            if (++polls == 3)
             {
                 var final = new AppCollectionResult
                 {
@@ -349,16 +335,15 @@ public sealed class CollectionApplyTests : IDisposable
                     ],
                 };
                 await File.WriteAllTextAsync(childResultPath, JsonSerializer.Serialize(final, CollectionJsonContext.Default.AppCollectionResult), token);
-                return false;
             }
 
-            return false;
+            return true;
         }
 
         var (timedOut, items) = await CollectionCommands.WaitForChildResultAsync(
             childResultPath,
             expected,
-            IsRunningAsync,
+            IsAliveAsync,
             timeout: TimeSpan.FromSeconds(5),
             pollInterval: TimeSpan.FromMilliseconds(10),
             CancellationToken.None);
@@ -411,6 +396,60 @@ public sealed class CollectionApplyTests : IDisposable
     }
 
     [Fact]
+    public async Task DelegationWaitsForChildFileWhateverTheLanguageOfTheTaskScheduler()
+    {
+        var folder = Path.Combine(_tempDir, "App-Delegate-PtBr");
+        Directory.CreateDirectory(folder);
+        string? childResultPath = null;
+        var queries = 0;
+        var processes = new RecordingProcesses(
+            onRun: options =>
+            {
+                if (options.Arguments.Contains("/Create"))
+                {
+                    var xml = File.ReadAllText(options.Arguments[options.Arguments.ToList().IndexOf("/XML") + 1]);
+                    childResultPath = System.Text.RegularExpressions.Regex.Match(
+                        xml.Replace("&quot;", "\"", StringComparison.Ordinal), "--child-result \"([^\"]+)\"").Groups[1].Value;
+                }
+
+                var isStateQuery = options.Arguments.Contains("/Query")
+                    || options.Arguments.Any(a => a.Contains("Get-ScheduledTask", StringComparison.Ordinal));
+                if (!isStateQuery)
+                    return new ProcessRunResult(0, "", "", TimedOut: false);
+
+                if (++queries == 3)
+                {
+                    var result = new AppCollectionResult
+                    {
+                        SchemaVersion = AppCollectionResult.CurrentSchemaVersion,
+                        StartedAt = DateTimeOffset.UtcNow,
+                        FinishedAt = DateTimeOffset.UtcNow,
+                        Items = [new AppCollectionResultItem { Provider = "winget", Id = "App.User", Status = AppCollectionItemStatus.Installed }],
+                    };
+                    File.WriteAllText(childResultPath!, JsonSerializer.Serialize(result, CollectionJsonContext.Default.AppCollectionResult));
+                }
+
+                // O schtasks escreve na página OEM; lido como UTF-8, "Em execução" chega com os acentos corrompidos.
+                var output = options.Arguments.Contains("/Query") ? "Status: Em execu\uFFFD\uFFFDo\r\n" : "4\r\n";
+                return new ProcessRunResult(0, output, "", TimedOut: false);
+            });
+
+        var harness = Build(new FakeProvider("winget", [], []), new FakeEngines(healthy: true), processes: processes);
+        var commands = new CollectionCommands(new CliContext(harness.Services, harness.Output, harness.Error));
+
+        var delegation = await commands.RunUserItemsWithoutElevationAsync(
+            folder,
+            allowUnsigned: false,
+            [("winget", "App.User", "User")],
+            timeout: TimeSpan.FromSeconds(5),
+            pollInterval: TimeSpan.FromMilliseconds(10),
+            CancellationToken.None);
+
+        Assert.Null(delegation.Error);
+        Assert.Equal(AppCollectionItemStatus.Installed, Assert.Single(delegation.Items).Status);
+    }
+
+    [Fact]
     public async Task DelegationTimeoutEndsAndDeletesScheduledTaskBeforeReturning()
     {
         var folder = Path.Combine(_tempDir, "App-Delegate-Timeout");
@@ -420,8 +459,8 @@ public sealed class CollectionApplyTests : IDisposable
             onRun: options =>
             {
                 commands.Add(options.Arguments.ToArray());
-                if (options.Arguments.Contains("/Query"))
-                    return new ProcessRunResult(0, "Status: Running\r\n", "", TimedOut: false);
+                if (options.Arguments.Any(a => a.Contains("Get-ScheduledTask", StringComparison.Ordinal)))
+                    return new ProcessRunResult(0, "4\r\n", "", TimedOut: false);
                 return new ProcessRunResult(0, "", "", TimedOut: false);
             });
 

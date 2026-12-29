@@ -524,15 +524,19 @@ internal sealed class CollectionCommands(CliContext context)
     internal static async Task<(bool TimedOut, IReadOnlyList<AppCollectionResultItem> Items)> WaitForChildResultAsync(
         string childResultPath,
         IReadOnlyList<(string Provider, string Id, string Name)> expectedItems,
-        Func<CancellationToken, Task<bool>> isTaskRunning,
+        Func<CancellationToken, Task<bool>> isTaskAlive,
         TimeSpan timeout,
         TimeSpan pollInterval,
         CancellationToken ct)
     {
         var deadline = DateTimeOffset.UtcNow + timeout;
         var timedOut = false;
+        var stopped = 0;
+        AppCollectionResult? childResult = null;
 
-        while (!ct.IsCancellationRequested)
+        // O filho grava o arquivo uma única vez, ao terminar: o arquivo existir é o resultado completo.
+        // A tarefa só serve para perceber um filho que morreu sem gravar, e logo após o /Run ela pode ainda não ter saído.
+        while (!ct.IsCancellationRequested && (childResult = LoadPreviousResult(childResultPath)) is null)
         {
             if (DateTimeOffset.UtcNow >= deadline)
             {
@@ -540,16 +544,19 @@ internal sealed class CollectionCommands(CliContext context)
                 break;
             }
 
-            if (!await isTaskRunning(ct))
+            stopped = await isTaskAlive(ct) ? 0 : stopped + 1;
+            if (stopped >= StoppedChecksBeforeGivingUp)
                 break;
 
             await Task.Delay(pollInterval, ct);
         }
 
-        // Lê somente após a tarefa encerrar (ou ao estourar a espera), evitando resultado parcial.
-        var childResult = LoadPreviousResult(childResultPath);
+        // Releitura: o filho pode ter gravado entre a última leitura e o fim da tarefa.
+        childResult ??= LoadPreviousResult(childResultPath);
         return (timedOut, ReconcileChildItems(expectedItems, childResult?.Items ?? [], timedOut));
     }
+
+    private const int StoppedChecksBeforeGivingUp = 5;
 
     internal static IReadOnlyList<AppCollectionResultItem> ReconcileChildItems(
         IReadOnlyList<(string Provider, string Id, string Name)> expectedItems,
@@ -642,40 +649,29 @@ internal sealed class CollectionCommands(CliContext context)
             var (timedOut, items) = await WaitForChildResultAsync(
                 childResultPath,
                 expectedItems,
-                async token =>
-                {
-                    var query = await processes.RunAsync(
-                        new ProcessRunOptions(schtasks, ["/Query", "/TN", name, "/FO", "LIST"], Timeout: TimeSpan.FromSeconds(15)),
-                        token);
-                    return query.ExitCode == 0 && IsSchtasksStatusRunning(query.StandardOutput);
-                },
+                token => IsScheduledTaskAliveAsync(processes, token),
                 timeout ?? TimeSpan.FromMinutes(30),
-                pollInterval ?? TimeSpan.FromMilliseconds(500),
+                pollInterval ?? TimeSpan.FromSeconds(2),
                 ct);
 
-            if (timedOut)
-            {
-                await EndScheduledTaskAsync(processes, schtasks, name);
-                return ("tempo esgotado aguardando itens por usuário.", items);
-            }
-
-            return (null, items);
+            return (timedOut ? "tempo esgotado aguardando itens por usuário." : null, items);
         }
         catch (OperationCanceledException) when (taskStarted)
         {
-            await EndScheduledTaskAsync(processes, schtasks, name);
             return ("espera pelos itens por usuário cancelada.", MarkAllFailed(expectedItems, "espera pelos itens por usuário cancelada."));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
         {
-            if (taskStarted)
-                await EndScheduledTaskAsync(processes, schtasks, name);
             return (ex.Message, MarkAllFailed(expectedItems, ex.Message));
         }
         finally
         {
             if (taskCreated)
+            {
+                // /Delete não para o processo: encerra antes, para nada continuar rodando quando o pai desiste.
+                await EndScheduledTaskAsync(processes, schtasks, name);
                 await DeleteScheduledTaskAsync(processes, schtasks, name);
+            }
             if (File.Exists(xml))
                 File.Delete(xml);
             if (File.Exists(childResultPath))
@@ -722,10 +718,19 @@ internal sealed class CollectionCommands(CliContext context)
         }
     }
 
-    internal static bool IsSchtasksStatusRunning(string output) =>
-        output.Contains("Running", StringComparison.OrdinalIgnoreCase)
-        || output.Contains("Em execução", StringComparison.OrdinalIgnoreCase)
-        || output.Contains("Executando", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Estado numérico da tarefa (2 = na fila, 4 = em execução). O texto do <c>schtasks /Query</c> é traduzido e sai na
+    /// página OEM, por isso não serve. Sem resposta, considera viva: quem limita a espera é o tempo máximo.
+    /// </summary>
+    private static async Task<bool> IsScheduledTaskAliveAsync(IProcessRunner processes, CancellationToken ct)
+    {
+        var powershell = Path.Combine(System.Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+        const string command = @"[int](Get-ScheduledTask -TaskPath '\WinProvision\' -TaskName 'CollectionFirstLogon' -ErrorAction Stop).State";
+        var run = await processes.RunAsync(
+            new ProcessRunOptions(powershell, ["-NoProfile", "-NonInteractive", "-Command", command], Timeout: TimeSpan.FromSeconds(30)),
+            ct);
+        return run.TimedOut || run.ExitCode != 0 || run.StandardOutput.Trim() is "2" or "4";
+    }
 
     private async Task TryScheduleResumeAsync(string appFolder, bool allowUnsigned, bool requiresInternet, CancellationToken ct)
     {
