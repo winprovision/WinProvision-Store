@@ -13,19 +13,29 @@ internal static class CollectionResumePlanner
     internal const string TestOnlineFunction =
         "function Test-WinProvisionOnline { [bool](Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object { $_.IPv4Connectivity -eq 'Internet' -or $_.IPv6Connectivity -eq 'Internet' }) }";
 
-    public static string BuildResumeScript(string executablePath, string appFolder, bool allowUnsigned, string logPath)
+    public static string BuildResumeScript(
+        string executablePath,
+        string appFolder,
+        bool allowUnsigned,
+        string logPath,
+        bool requiresInternet = true)
     {
         var escapedExe = EscapeSingleQuoted(executablePath);
         var escapedFolder = EscapeSingleQuoted(appFolder);
         var escapedLog = EscapeSingleQuoted(logPath);
         var unsignedFlag = allowUnsigned ? " --allow-unsigned" : "";
+        var networkGate = requiresInternet
+            ? $$"""
+                {{TestOnlineFunction}}
+                for ($i = 0; $i -lt 20 -and -not (Test-WinProvisionOnline); $i++) { Start-Sleep -Seconds 15 }
+                if (-not (Test-WinProvisionOnline)) { exit }
+                """
+            : "";
 
         return $$"""
             $ProgressPreference = 'SilentlyContinue';
             try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}
-            {{TestOnlineFunction}}
-            for ($i = 0; $i -lt 20 -and -not (Test-WinProvisionOnline); $i++) { Start-Sleep -Seconds 15 }
-            if (-not (Test-WinProvisionOnline)) { exit }
+            {{networkGate}}
             $folder = Split-Path -Parent $PSCommandPath;
             $attempts = Join-Path $folder 'attempts.txt';
             $count = 1 + [int](Get-Content -LiteralPath $attempts -ErrorAction SilentlyContinue);

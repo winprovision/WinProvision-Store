@@ -174,7 +174,7 @@ internal sealed class CollectionCommands(CliContext context)
         }
 
         if (!relaunched)
-            await TryScheduleResumeAsync(folder, allowUnsigned, ct);
+            await TryScheduleResumeAsync(folder, allowUnsigned, requiresInternet: hasBundle || hasOffice, ct);
 
         if (hasZip)
         {
@@ -458,7 +458,7 @@ internal sealed class CollectionCommands(CliContext context)
         }
     }
 
-    private async Task TryScheduleResumeAsync(string appFolder, bool allowUnsigned, CancellationToken ct)
+    private async Task TryScheduleResumeAsync(string appFolder, bool allowUnsigned, bool requiresInternet, CancellationToken ct)
     {
         if (services.Processes is not { } processes)
             return;
@@ -469,7 +469,7 @@ internal sealed class CollectionCommands(CliContext context)
         try
         {
             Directory.CreateDirectory(folder);
-            var script = CollectionResumePlanner.BuildResumeScript(services.ExecutablePath, appFolder, allowUnsigned, logPath);
+            var script = CollectionResumePlanner.BuildResumeScript(services.ExecutablePath, appFolder, allowUnsigned, logPath, requiresInternet);
             await File.WriteAllTextAsync(scriptPath, script, new UTF8Encoding(false), ct);
 
             var powershell = Path.Combine(System.Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");

@@ -216,6 +216,63 @@ public sealed class CollectionApplyTests : IDisposable
         Assert.Contains("aviso: não foi possível gravar", harness.Error.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task OfflineResumeScriptRunsWithoutNetworkCheckInWindowsPowerShell51()
+    {
+        var resumeDir = Path.Combine(_tempDir, "ps51-resume");
+        Directory.CreateDirectory(resumeDir);
+        var markerFile = Path.Combine(_tempDir, "fake-exe-args.txt");
+        var fakeExe = Path.Combine(_tempDir, "fake-winprovision.cmd");
+        var logFile = Path.Combine(_tempDir, "resume.log");
+        await File.WriteAllTextAsync(fakeExe, $"@echo %* > \"{markerFile}\"\r\n@exit /b 0\r\n");
+
+        var script = CollectionResumePlanner.BuildResumeScript(
+            fakeExe,
+            @"C:\Temp\App",
+            allowUnsigned: true,
+            logFile,
+            requiresInternet: false);
+        // Evita tocar em tarefas agendadas reais durante o teste.
+        script = script.Replace("Unregister-ScheduledTask", "# Unregister-ScheduledTask", StringComparison.Ordinal);
+        Assert.DoesNotContain("Test-WinProvisionOnline", script, StringComparison.Ordinal);
+
+        var scriptPath = Path.Combine(resumeDir, "resume.ps1");
+        await File.WriteAllTextAsync(scriptPath, script);
+
+        var psi = new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+            Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{scriptPath}\"",
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+
+        using var process = System.Diagnostics.Process.Start(psi)!;
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        var stderrTask = process.StandardError.ReadToEndAsync();
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            Assert.Fail("powershell.exe 5.1 travou executando resume.ps1 offline.");
+        }
+
+        _ = await stdoutTask;
+        _ = await stderrTask;
+
+        Assert.True(File.Exists(markerFile), "O executável falso deveria ter sido chamado pelo resume.ps1.");
+        var args = await File.ReadAllTextAsync(markerFile);
+        Assert.Contains("collection apply", args, StringComparison.Ordinal);
+        Assert.Contains("--allow-unsigned", args, StringComparison.Ordinal);
+    }
+
     private Harness Build(
         FakeProvider provider,
         FakeEngines engines,
