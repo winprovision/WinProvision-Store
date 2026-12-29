@@ -372,6 +372,81 @@ public sealed class CollectionApplyTests : IDisposable
     }
 
     [Fact]
+    public async Task DelegationFailureNeverFallsBackToElevatedInstallAndEndsTimedOutTask()
+    {
+        var folder = Path.Combine(_tempDir, "App-Delegate-Fail");
+        Directory.CreateDirectory(folder);
+        var processes = new RecordingProcesses(
+            onRun: options =>
+            {
+                if (options.Arguments.Contains("/Create"))
+                    return new ProcessRunResult(5, "", "Acesso negado", TimedOut: false);
+                return new ProcessRunResult(0, "", "", TimedOut: false);
+            });
+
+        var harness = Build(new FakeProvider("winget", [], []), new FakeEngines(healthy: true), processes: processes);
+        var commands = new CollectionCommands(new CliContext(harness.Services, harness.Output, harness.Error));
+        var expected = new List<(string Provider, string Id, string Name)>
+        {
+            ("winget", "App.UserOne", "User One"),
+            ("msstore", "9NBLGGH4NNS1", "Store App"),
+        };
+
+        var delegation = await commands.RunUserItemsWithoutElevationAsync(
+            folder,
+            allowUnsigned: false,
+            expected,
+            timeout: TimeSpan.FromSeconds(1),
+            pollInterval: TimeSpan.FromMilliseconds(10),
+            CancellationToken.None);
+
+        Assert.NotNull(delegation.Error);
+        Assert.Equal(2, delegation.Items.Count);
+        Assert.All(delegation.Items, item =>
+        {
+            Assert.Equal(AppCollectionItemStatus.Failed, item.Status);
+            Assert.Contains("Acesso negado", item.Message, StringComparison.OrdinalIgnoreCase);
+        });
+    }
+
+    [Fact]
+    public async Task DelegationTimeoutEndsAndDeletesScheduledTaskBeforeReturning()
+    {
+        var folder = Path.Combine(_tempDir, "App-Delegate-Timeout");
+        Directory.CreateDirectory(folder);
+        var commands = new List<string[]>();
+        var processes = new RecordingProcesses(
+            onRun: options =>
+            {
+                commands.Add(options.Arguments.ToArray());
+                if (options.Arguments.Contains("/Query"))
+                    return new ProcessRunResult(0, "Status: Running\r\n", "", TimedOut: false);
+                return new ProcessRunResult(0, "", "", TimedOut: false);
+            });
+
+        var harness = Build(new FakeProvider("winget", [], []), new FakeEngines(healthy: true), processes: processes);
+        var cmd = new CollectionCommands(new CliContext(harness.Services, harness.Output, harness.Error));
+        var expected = new List<(string Provider, string Id, string Name)>
+        {
+            ("winget", "App.Slow", "Slow App"),
+        };
+
+        var delegation = await cmd.RunUserItemsWithoutElevationAsync(
+            folder,
+            allowUnsigned: false,
+            expected,
+            timeout: TimeSpan.FromMilliseconds(50),
+            pollInterval: TimeSpan.FromMilliseconds(10),
+            CancellationToken.None);
+
+        Assert.NotNull(delegation.Error);
+        Assert.Contains(commands, args => args.Contains("/End"));
+        Assert.Contains(commands, args => args.Contains("/Delete"));
+        Assert.Single(delegation.Items);
+        Assert.Equal(AppCollectionItemStatus.Failed, delegation.Items[0].Status);
+    }
+
+    [Fact]
     public void BundleInstallOptionsMapperPreservesSourceAndInstallationOptions()
     {
         var entry = new BundleEntry("winget", "Git.Git", "Git", "2.45.0", Source: "winget")
@@ -438,10 +513,10 @@ public sealed class CollectionApplyTests : IDisposable
 
         var stdout = new StringWriter();
         var stderr = new StringWriter();
-        return new Harness(new CliRunner(services, stdout, stderr), stdout, stderr);
+        return new Harness(new CliRunner(services, stdout, stderr), services, stdout, stderr);
     }
 
-    private sealed record Harness(CliRunner Runner, StringWriter Output, StringWriter Error);
+    private sealed record Harness(CliRunner Runner, CliServices Services, StringWriter Output, StringWriter Error);
 
     private sealed class FakeEngines(bool healthy) : ICliEngines
     {

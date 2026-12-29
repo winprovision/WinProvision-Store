@@ -330,20 +330,17 @@ internal sealed class CollectionCommands(CliContext context)
             if (userSteps.Count > 0)
             {
                 var expected = userSteps.Select(s => (ProviderIds.InstallerPackages, s.File.Id, s.File.Name)).ToList();
-                var delegation = await RunUserItemsWithoutElevationAsync(folder, allowUnsigned, expected, ct);
-                if (delegation.Error is null)
+                var delegation = await RunUserItemsWithoutElevationAsync(folder, allowUnsigned, expected, ct: ct);
+                foreach (var childItem in delegation.Items)
                 {
-                    foreach (var childItem in delegation.Items)
-                    {
-                        var childCode = childItem.Status == AppCollectionItemStatus.Failed ? ExitCodes.Failure : ExitCodes.Success;
-                        record(childItem.Provider, childItem.Id, childItem.Id, childItem.Status, childItem.Message, childCode);
-                    }
-                    steps = OfflinePackageInstallation.ForPhase(steps, firstLogon: false);
+                    var childCode = childItem.Status == AppCollectionItemStatus.Failed ? ExitCodes.Failure : ExitCodes.Success;
+                    record(childItem.Provider, childItem.Id, childItem.Id, childItem.Status, childItem.Message, childCode);
                 }
-                else
-                {
-                    context.Stderr.WriteLine($"aviso: instalando itens por usuário com elevação: {delegation.Error}");
-                }
+                if (delegation.Error is not null)
+                    context.Stderr.WriteLine($"aviso: itens por usuário não foram instalados com elevação: {delegation.Error}");
+
+                // Item por usuário nunca herda o token elevado do processo pai; segue só o que é de máquina.
+                steps = OfflinePackageInstallation.ForPhase(steps, firstLogon: false);
             }
         }
 
@@ -493,19 +490,27 @@ internal sealed class CollectionCommands(CliContext context)
         return merged;
     }
 
-    private async Task<(string? Error, IReadOnlyList<AppCollectionResultItem> Items)> RunUserItemsWithoutElevationAsync(
+    internal async Task<(string? Error, IReadOnlyList<AppCollectionResultItem> Items)> RunUserItemsWithoutElevationAsync(
         string appFolder,
         bool allowUnsigned,
         IReadOnlyList<(string Provider, string Id, string Name)> expectedItems,
-        CancellationToken ct)
+        TimeSpan? timeout = null,
+        TimeSpan? pollInterval = null,
+        CancellationToken ct = default)
     {
         if (services.Processes is not { } processes)
-            return ("executor de processos indisponível.", []);
+        {
+            const string reason = "executor de processos indisponível.";
+            return (reason, MarkAllFailed(expectedItems, reason));
+        }
 
         const string name = @"\WinProvision\CollectionFirstLogon";
         var id = Guid.NewGuid().ToString("N");
         var xml = Path.Combine(Path.GetTempPath(), $"winprovision-collection-task-{id}.xml");
         var childResultPath = Path.Combine(Path.GetTempPath(), $"winprovision-collection-child-{id}.json");
+        var schtasks = Path.Combine(System.Environment.SystemDirectory, "schtasks.exe");
+        var taskCreated = false;
+        var taskStarted = false;
         try
         {
             var definition = FirstLogonTask.Definition(
@@ -515,14 +520,26 @@ internal sealed class CollectionCommands(CliContext context)
             using (var writer = XmlWriter.Create(xml, new XmlWriterSettings { Encoding = Encoding.Unicode }))
                 definition.Save(writer);
 
-            var schtasks = Path.Combine(System.Environment.SystemDirectory, "schtasks.exe");
-            foreach (var arguments in new string[][] { ["/Create", "/TN", name, "/XML", xml, "/F"], ["/Run", "/TN", name] })
+            var create = await processes.RunAsync(
+                new ProcessRunOptions(schtasks, ["/Create", "/TN", name, "/XML", xml, "/F"], Timeout: TimeSpan.FromSeconds(60)),
+                ct);
+            if (create.ExitCode != 0)
             {
-                var run = await processes.RunAsync(new ProcessRunOptions(schtasks, arguments, Timeout: TimeSpan.FromSeconds(60)), ct);
-                if (run.ExitCode != 0)
-                    return ($"schtasks {arguments[0]} falhou ({run.ExitCode}): {run.StandardError.Trim()}", []);
+                var reason = $"schtasks /Create falhou ({create.ExitCode}): {create.StandardError.Trim()}";
+                return (reason, MarkAllFailed(expectedItems, reason));
             }
 
+            taskCreated = true;
+            var run = await processes.RunAsync(
+                new ProcessRunOptions(schtasks, ["/Run", "/TN", name], Timeout: TimeSpan.FromSeconds(60)),
+                ct);
+            if (run.ExitCode != 0)
+            {
+                var reason = $"schtasks /Run falhou ({run.ExitCode}): {run.StandardError.Trim()}";
+                return (reason, MarkAllFailed(expectedItems, reason));
+            }
+
+            taskStarted = true;
             var (timedOut, items) = await WaitForChildResultAsync(
                 childResultPath,
                 expectedItems,
@@ -533,25 +550,76 @@ internal sealed class CollectionCommands(CliContext context)
                         token);
                     return query.ExitCode == 0 && IsSchtasksStatusRunning(query.StandardOutput);
                 },
-                timeout: TimeSpan.FromMinutes(30),
-                pollInterval: TimeSpan.FromMilliseconds(500),
+                timeout ?? TimeSpan.FromMinutes(30),
+                pollInterval ?? TimeSpan.FromMilliseconds(500),
                 ct);
 
             if (timedOut)
+            {
+                await EndScheduledTaskAsync(processes, schtasks, name);
                 return ("tempo esgotado aguardando itens por usuário.", items);
+            }
 
             return (null, items);
         }
+        catch (OperationCanceledException) when (taskStarted)
+        {
+            await EndScheduledTaskAsync(processes, schtasks, name);
+            return ("espera pelos itens por usuário cancelada.", MarkAllFailed(expectedItems, "espera pelos itens por usuário cancelada."));
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
         {
-            return (ex.Message, []);
+            if (taskStarted)
+                await EndScheduledTaskAsync(processes, schtasks, name);
+            return (ex.Message, MarkAllFailed(expectedItems, ex.Message));
         }
         finally
         {
+            if (taskCreated)
+                await DeleteScheduledTaskAsync(processes, schtasks, name);
             if (File.Exists(xml))
                 File.Delete(xml);
             if (File.Exists(childResultPath))
                 File.Delete(childResultPath);
+        }
+    }
+
+    private static IReadOnlyList<AppCollectionResultItem> MarkAllFailed(
+        IReadOnlyList<(string Provider, string Id, string Name)> expectedItems,
+        string reason) =>
+        expectedItems.Select(item => new AppCollectionResultItem
+        {
+            Provider = item.Provider,
+            Id = item.Id,
+            Status = AppCollectionItemStatus.Failed,
+            Message = reason,
+        }).ToList();
+
+    private static async Task EndScheduledTaskAsync(IProcessRunner processes, string schtasks, string name)
+    {
+        try
+        {
+            await processes.RunAsync(
+                new ProcessRunOptions(schtasks, ["/End", "/TN", name], Timeout: TimeSpan.FromSeconds(15)),
+                CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception or OperationCanceledException)
+        {
+            // Melhor esforço ao abortar.
+        }
+    }
+
+    private static async Task DeleteScheduledTaskAsync(IProcessRunner processes, string schtasks, string name)
+    {
+        try
+        {
+            await processes.RunAsync(
+                new ProcessRunOptions(schtasks, ["/Delete", "/TN", name, "/F"], Timeout: TimeSpan.FromSeconds(15)),
+                CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception or OperationCanceledException)
+        {
+            // Melhor esforço ao limpar a tarefa temporária.
         }
     }
 
