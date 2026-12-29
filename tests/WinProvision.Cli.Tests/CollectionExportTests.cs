@@ -79,6 +79,48 @@ public sealed class CollectionExportTests : IDisposable
         Assert.Equal(ExitCodes.Usage, code);
     }
 
+    [Fact]
+    public void ReexportingRemovesOldExporterArtifactsAndPreservesUserFiles()
+    {
+        var outRoot = Path.Combine(_tempDir, "midia-limpa");
+        var appDir = Path.Combine(outRoot, ProvisioningMediaLayout.AppRelativeFolder);
+        Directory.CreateDirectory(appDir);
+
+        var msiV1 = Path.Combine(_tempDir, "WinProvision.Store-2.0.0-x64.msi");
+        var msiV2 = Path.Combine(_tempDir, "WinProvision.Store-2.1.0-x64.msi");
+        var zip = Path.Combine(_tempDir, "offline.zip");
+        var bundle = Path.Combine(_tempDir, "online.ubundle");
+        var office = Path.Combine(_tempDir, "office.xml");
+        var userFile = Path.Combine(appDir, "notas-do-usuario.txt");
+
+        File.WriteAllText(msiV1, "v1");
+        File.WriteAllText(msiV2, "v2");
+        File.WriteAllText(zip, "zip");
+        File.WriteAllText(bundle, "{}");
+        File.WriteAllText(office, "<Configuration/>");
+        File.WriteAllText(userFile, "nao apagar");
+
+        // Primeira exportação: offline + office.xml + MSI v1.
+        var first = AppFolderExporter.Export(new AppFolderExportRequest(
+            outRoot, msiV1, OfflineZipPath: zip, OfficeXmlPath: office));
+        Assert.True(first.IsSuccess);
+        Assert.True(File.Exists(Path.Combine(appDir, ProvisioningMediaLayout.OfflineCollectionFileName)));
+        Assert.True(File.Exists(Path.Combine(appDir, ProvisioningMediaLayout.OfficeXmlFileName)));
+        Assert.True(File.Exists(Path.Combine(appDir, "WinProvision.Store-2.0.0-x64.msi")));
+
+        // Segunda exportação: online + sem office.xml + MSI v2.
+        var second = AppFolderExporter.Export(new AppFolderExportRequest(
+            outRoot, msiV2, OnlineBundlePath: bundle));
+        Assert.True(second.IsSuccess);
+
+        Assert.False(File.Exists(Path.Combine(appDir, ProvisioningMediaLayout.OfflineCollectionFileName)));
+        Assert.False(File.Exists(Path.Combine(appDir, ProvisioningMediaLayout.OfficeXmlFileName)));
+        Assert.False(File.Exists(Path.Combine(appDir, "WinProvision.Store-2.0.0-x64.msi")));
+        Assert.True(File.Exists(Path.Combine(appDir, ProvisioningMediaLayout.OnlineCollectionFileName)));
+        Assert.True(File.Exists(Path.Combine(appDir, "WinProvision.Store-2.1.0-x64.msi")));
+        Assert.True(File.Exists(userFile));
+    }
+
     private Harness Build()
     {
         var registry = new ProviderRegistry();

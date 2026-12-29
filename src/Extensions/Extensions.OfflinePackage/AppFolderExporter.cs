@@ -52,20 +52,33 @@ public static class AppFolderExporter
             Directory.CreateDirectory(appDirectory);
 
             var destMsi = Path.Combine(appDirectory, Path.GetFileName(request.MsiPath));
-            CopyIfDifferent(request.MsiPath, destMsi);
-
             var destCollectionName = hasOffline
                 ? ProvisioningMediaLayout.OfflineCollectionFileName
                 : ProvisioningMediaLayout.OnlineCollectionFileName;
+            var otherCollectionName = hasOffline
+                ? ProvisioningMediaLayout.OnlineCollectionFileName
+                : ProvisioningMediaLayout.OfflineCollectionFileName;
             var destCollection = Path.Combine(appDirectory, destCollectionName);
+            var otherCollection = Path.Combine(appDirectory, otherCollectionName);
+            var officeDestination = Path.Combine(appDirectory, ProvisioningMediaLayout.OfficeXmlFileName);
+
+            // Copia primeiro para não apagar nada antes de garantir que os novos arquivos foram gravados.
+            CopyIfDifferent(request.MsiPath, destMsi);
             CopyIfDifferent(sourceCollection, destCollection);
 
             string? destOffice = null;
             if (!string.IsNullOrWhiteSpace(request.OfficeXmlPath))
             {
-                destOffice = Path.Combine(appDirectory, ProvisioningMediaLayout.OfficeXmlFileName);
-                CopyIfDifferent(request.OfficeXmlPath, destOffice);
+                CopyIfDifferent(request.OfficeXmlPath, officeDestination);
+                destOffice = officeDestination;
             }
+            else
+            {
+                DeleteIfExists(officeDestination);
+            }
+
+            DeleteIfExists(otherCollection);
+            RemovePreviousExportedMsis(appDirectory, destMsi);
 
             return OperationResults.Ok(new AppFolderExportResult(
                 appDirectory,
@@ -77,6 +90,22 @@ public static class AppFolderExporter
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return OperationResults.Fail<AppFolderExportResult>(OperationErrorCode.Unknown, $"Não foi possível montar '{appDirectory}': {ex.Message}");
+        }
+    }
+
+    private static void DeleteIfExists(string path)
+    {
+        if (File.Exists(path))
+            File.Delete(path);
+    }
+
+    private static void RemovePreviousExportedMsis(string appDirectory, string keepMsiPath)
+    {
+        var keepFull = Path.GetFullPath(keepMsiPath);
+        foreach (var file in Directory.EnumerateFiles(appDirectory, "WinProvision.Store-*.msi"))
+        {
+            if (!string.Equals(Path.GetFullPath(file), keepFull, StringComparison.OrdinalIgnoreCase))
+                File.Delete(file);
         }
     }
 
