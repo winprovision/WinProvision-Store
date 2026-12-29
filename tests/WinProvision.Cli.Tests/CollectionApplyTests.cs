@@ -78,9 +78,46 @@ public sealed class CollectionApplyTests : IDisposable
         Assert.Equal(AppCollectionItemStatus.Failed, result.Items.Single(i => i.Id == "App.Fail").Status);
         Assert.Equal(AppCollectionItemStatus.Installed, result.Items.Single(i => i.Id == "App.Ok").Status);
 
-        // Retomada automática foi registrada porque houve falha.
+        // Retomada automática foi registrada antes da primeira instalação e mantida porque houve falha.
         Assert.True(File.Exists(Path.Combine(resumeDir, "resume.ps1")));
         Assert.NotEmpty(processes.Commands);
+    }
+
+    [Fact]
+    public async Task ResumeIsRegisteredBeforeFirstInstallAndWarnsWhenRegistrationFails()
+    {
+        var folder = Path.Combine(_tempDir, "App-Before");
+        Directory.CreateDirectory(folder);
+        var bundlePath = Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName);
+        var resultPath = Path.Combine(_tempDir, "result-before.json");
+        var resumeDir = Path.Combine(_tempDir, "resume-before");
+
+        using (var stream = File.Create(bundlePath))
+        {
+            PackageBundleCodec.Write(stream, new PackageBundle([
+                new BundleEntry("winget", "App.First", "First"),
+            ]), BundleFormat.UniGetUI);
+        }
+
+        var events = new List<string>();
+        var processes = new RecordingProcesses(
+            onRun: _ =>
+            {
+                events.Add("register");
+                return new ProcessRunResult(5, "", "Acesso negado", TimedOut: false);
+            });
+        var provider = new FakeProvider(
+            "winget",
+            installed: [],
+            failIds: [],
+            onInstall: _ => events.Add("install"));
+        var harness = Build(provider, new FakeEngines(healthy: true), resultPath, resumeDir, processes);
+
+        var code = await harness.Runner.RunAsync(["collection", "apply", folder, "--json"]);
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.Equal(["register", "install", "register"], events);
+        Assert.Contains("aviso: falha ao registrar tarefa de retomada", harness.Error.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -217,18 +254,25 @@ public sealed class CollectionApplyTests : IDisposable
             Task.FromResult(OperationResults.Fail<ToolLocation>(OperationErrorCode.Unknown, "unused"));
     }
 
-    private sealed class RecordingProcesses : IProcessRunner
+    private sealed class RecordingProcesses(Func<ProcessRunOptions, ProcessRunResult>? onRun = null) : IProcessRunner
     {
         public List<ProcessRunOptions> Commands { get; } = [];
 
         public Task<ProcessRunResult> RunAsync(ProcessRunOptions options, CancellationToken cancellationToken = default)
         {
             Commands.Add(options);
-            return Task.FromResult(new ProcessRunResult(0, "", "", TimedOut: false));
+            var result = onRun is null
+                ? new ProcessRunResult(0, "", "", TimedOut: false)
+                : onRun(options);
+            return Task.FromResult(result);
         }
     }
 
-    private sealed class FakeProvider(string id, IReadOnlyList<string> installed, IReadOnlyList<string> failIds)
+    private sealed class FakeProvider(
+        string id,
+        IReadOnlyList<string> installed,
+        IReadOnlyList<string> failIds,
+        Action<string>? onInstall = null)
         : IPackageProvider
     {
         public string ProviderId { get; } = id;
@@ -252,6 +296,7 @@ public sealed class CollectionApplyTests : IDisposable
             IProgress<OperationProgress>? progress = null,
             CancellationToken cancellationToken = default)
         {
+            onInstall?.Invoke(request.Identity.PackageId);
             InstalledAttempts.Add(request.Identity.PackageId);
             return failIds.Contains(request.Identity.PackageId)
                 ? Task.FromResult(OperationResult.Fail(OperationErrorCode.NetworkUnavailable, "falha simulada"))

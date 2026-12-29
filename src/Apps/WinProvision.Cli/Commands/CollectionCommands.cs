@@ -170,6 +170,9 @@ internal sealed class CollectionCommands(CliContext context)
             SaveResult(resultPath, startedAt, reportItems);
         }
 
+        if (!relaunched)
+            await TryScheduleResumeAsync(folder, allowUnsigned, ct);
+
         if (hasZip)
         {
             await ApplyOfflineAsync(folder, zipPath, allowUnsigned, relaunched, alreadyDone, Record, cli, ct);
@@ -186,13 +189,8 @@ internal sealed class CollectionCommands(CliContext context)
 
         SaveResult(resultPath, startedAt, reportItems);
 
-        if (!relaunched)
-        {
-            if (failures.Count > 0)
-                await TryScheduleResumeAsync(folder, allowUnsigned, ct);
-            else
-                await TryClearResumeAsync(ct);
-        }
+        if (!relaunched && failures.Count == 0)
+            await TryClearResumeAsync(ct);
 
         var installedCount = reportItems.Count(i => i.Status == AppCollectionItemStatus.Installed);
         var skippedCount = reportItems.Count(i => i.Status == AppCollectionItemStatus.Skipped);
@@ -454,7 +452,11 @@ internal sealed class CollectionCommands(CliContext context)
 
             var powershell = Path.Combine(System.Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
             var register = CollectionResumePlanner.BuildRegisterCommand(scriptPath);
-            await processes.RunAsync(new ProcessRunOptions(powershell, ["-NoProfile", "-NonInteractive", "-Command", register], Timeout: TimeSpan.FromSeconds(30)), ct);
+            var run = await processes.RunAsync(new ProcessRunOptions(powershell, ["-NoProfile", "-NonInteractive", "-Command", register], Timeout: TimeSpan.FromSeconds(30)), ct);
+            if (run.TimedOut || run.ExitCode != 0)
+            {
+                context.Stderr.WriteLine($"aviso: falha ao registrar tarefa de retomada (exit {run.ExitCode}): {run.StandardError.Trim()}");
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
         {
