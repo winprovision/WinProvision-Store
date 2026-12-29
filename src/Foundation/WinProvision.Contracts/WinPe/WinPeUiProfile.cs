@@ -1,3 +1,5 @@
+using WinProvision.Contracts.Provisioning;
+
 namespace WinProvision.Contracts.WinPe;
 
 /// <summary>Quando um campo da revisão aparece.</summary>
@@ -31,7 +33,7 @@ public enum WinPeUiReviewField
 /// </summary>
 public sealed class WinPeUiProfile
 {
-    public const string RelativePath = @"WinProvision\pe-ui-profile.json";
+    public const string RelativePath = ProvisioningMediaLayout.WinPeUiProfileRelativePath;
     public const int CurrentSchemaVersion = 1;
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;

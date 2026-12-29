@@ -560,7 +560,7 @@ public sealed class WinPeAgentOrchestratorTests
         {
             var configFs = new FakeConfigFileSystem();
             if (config is not null)
-                configFs.AddFile(@"M:\WinProvision\winpe-config.json", WinPeConfigSerializer.SerializeConfig(config));
+                configFs.AddFile(@"M:\WinProvision\WinPE\winpe-config.json", WinPeConfigSerializer.SerializeConfig(config));
 
             var localFs = new FakeLocalImageFileSystem();
             localFs.AddFile(@"M:\sources\install.esd", 4 * GiB);

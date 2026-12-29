@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using WinProvision.Contracts.Provisioning;
 
 namespace WinProvision.Contracts.WinPe;
 
@@ -255,7 +256,7 @@ public sealed record WinPeFfuDestinationConfig
 public sealed record WinPeAnswerFileConfig
 {
     public WinPeAnswerFileMode Mode { get; set; } = WinPeAnswerFileMode.FromProvisioning;
-    public string RelativePath { get; set; } = "autounattend.xml";
+    public string RelativePath { get; set; } = ProvisioningMediaLayout.AnswerFileRelativePath;
     public string? Sha256 { get; set; }
 }
 

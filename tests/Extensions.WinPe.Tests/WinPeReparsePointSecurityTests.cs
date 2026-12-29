@@ -91,14 +91,14 @@ public sealed class WinPeReparsePointSecurityTests
         // Arquivos normais foram copiados:
         Assert.True(fs.FileExists($@"{outputDir}\$OEM$\normal.txt"));
         Assert.True(fs.FileExists($@"{outputDir}\$WinPEDriver$\net\net.inf"));
-        Assert.True(fs.FileExists($@"{outputDir}\WinProvision\profile.json"));
+        Assert.True(fs.FileExists($@"{outputDir}\WinProvision\App\profile.json"));
 
         // Links e junções NÃO foram copiados:
         Assert.False(fs.FileExists($@"{outputDir}\$OEM$\link-file.txt"));
         Assert.False(fs.DirectoryExists($@"{outputDir}\$OEM$\link-dir"));
         Assert.False(fs.DirectoryExists($@"{outputDir}\$WinPEDriver$\trap"));
         Assert.False(fs.DirectoryExists($@"{outputDir}\$WinPEPackage$"));
-        Assert.False(fs.FileExists($@"{outputDir}\WinProvision\link.bin"));
+        Assert.False(fs.FileExists($@"{outputDir}\WinProvision\App\link.bin"));
 
         // Avisos registrados para os reparse points ignorados:
         Assert.Contains(result.Value.Warnings, w => w.Contains(@"C:\SrcOem\link-dir", StringComparison.OrdinalIgnoreCase));

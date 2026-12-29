@@ -74,14 +74,14 @@ public sealed class WinPeAutonomousMediaStagerTests
         Assert.Contains("bootmgr", bootListLines, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(bootListLines, l => l.StartsWith("WinProvision/", StringComparison.OrdinalIgnoreCase));
         Assert.True(fs.FileExists($@"{OutputDir}\sources\boot.wim"));
-        Assert.True(fs.FileExists($@"{OutputDir}\autounattend.xml"));
+        Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\Unattend\autounattend.xml"));
         Assert.True(fs.FileExists($@"{OutputDir}\$OEM$\$$\System32\custom.txt"));
         Assert.True(fs.FileExists($@"{OutputDir}\$OEM$\$1\Scripts\setup.cmd"));
         Assert.True(fs.FileExists($@"{OutputDir}\$WinPEDriver$\nvme\nvme.inf"));
         Assert.True(fs.FileExists($@"{OutputDir}\$WinPEPackage$\kb.msu"));
-        Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\winprovision-profile.json"));
-        Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\winpe-config.json"));
-        Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\winpe-manifest.json"));
+        Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\App\winprovision-profile.json"));
+        Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\WinPE\winpe-config.json"));
+        Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\WinPE\winpe-manifest.json"));
 
         // Integração real com WinPeConfigLoader (valida schema, manifesto SHA-256 e autounattend.xml):
         var loader = new WinPeConfigLoader(fs);

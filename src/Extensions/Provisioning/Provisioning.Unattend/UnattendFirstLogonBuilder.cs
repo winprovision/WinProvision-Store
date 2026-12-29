@@ -76,7 +76,7 @@ public static class UnattendFirstLogonBuilder
         $ProgressPreference = 'SilentlyContinue';
         try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}
         & {
-        {{embedded}}    $roots = @("$env:ProgramFiles\WinProvision Store") + @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { Join-Path $_.Root 'WinProvision' });
+        {{embedded}}    $roots = @("$env:ProgramFiles\WinProvision Store") + @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { Join-Path $_.Root 'WinProvision\App' });
             $installed = Join-Path "$env:ProgramFiles\WinProvision Store" 'winprovision.exe';
             if (-not (Test-Path -LiteralPath $installed)) {
                 $msi = $roots | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter 'WinProvision.Store-*.msi' -File -ErrorAction SilentlyContinue } | Select-Object -First 1;

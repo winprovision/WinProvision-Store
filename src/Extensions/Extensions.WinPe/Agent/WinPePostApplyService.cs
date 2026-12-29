@@ -1,5 +1,6 @@
 using System.Globalization;
 using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Provisioning;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Core.Process;
 using WinProvision.Extensions.WinPe.Disk;
@@ -362,19 +363,19 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
 
         if (request.Config.Bootstrap.IncludeWinProvision)
         {
-            var mediaWinProvision = ResolveMediaSubpath(request.MediaRoot, WinPeConfigLoader.WinProvisionFolderName);
-            if (mediaWinProvision is not null && _fileSystem.DirectoryExists(mediaWinProvision))
+            // Copia apenas WinProvision\App\ para o Windows instalado; WinProvision\WinPE\ nunca vai para o disco.
+            var mediaApp = ResolveMediaSubpath(request.MediaRoot, ProvisioningMediaLayout.AppRelativeFolder);
+            if (mediaApp is not null && _fileSystem.DirectoryExists(mediaApp))
             {
-                var targetWinProvision = Path.Combine(windowsRoot, WinPeConfigLoader.WinProvisionFolderName);
-                // Exclui winpe-config.json para não copiar eventuais senhas em texto claro (proxy/SMB) para o disco instalado.
+                var targetApp = Path.Combine(windowsRoot, ProvisioningMediaLayout.InstalledAppRelativeFolder);
                 var rc = await RunRobocopyAsync(
-                    mediaWinProvision,
-                    targetWinProvision,
-                    extraArgs: ["/XF", WinPeAutonomousConfig.DefaultFileName],
+                    mediaApp,
+                    targetApp,
+                    extraArgs: null,
                     cancellationToken).ConfigureAwait(false);
 
                 if (!rc.IsSuccess)
-                    warnings.Add($"Aviso na cópia da pasta WinProvision para '{targetWinProvision}': {rc.Message}");
+                    warnings.Add($"Aviso na cópia da pasta {ProvisioningMediaLayout.AppRelativeFolder} para '{targetApp}': {rc.Message}");
             }
         }
 

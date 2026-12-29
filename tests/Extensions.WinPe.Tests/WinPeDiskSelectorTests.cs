@@ -575,9 +575,9 @@ public sealed class WinPeDiskSelectorTests
 
         var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            [@"X:\WinProvision\winpe-config.json"] = targetConfigJson, // X: deve ser ignorado
-            [@"D:\WinProvision\winpe-config.json"] = otherConfigJson,
-            [@"E:\WinProvision\winpe-config.json"] = targetConfigJson,
+            [@"X:\WinProvision\WinPE\winpe-config.json"] = targetConfigJson, // X: deve ser ignorado
+            [@"D:\WinProvision\WinPE\winpe-config.json"] = otherConfigJson,
+            [@"E:\WinProvision\WinPE\winpe-config.json"] = targetConfigJson,
         };
 
         var found = WinPeMediaLocator.LocateByMediaId(
@@ -593,7 +593,7 @@ public sealed class WinPeDiskSelectorTests
         Assert.False(notFound.IsSuccess);
 
         // Duas mídias com o mesmo mediaId -> aborta.
-        files[@"F:\WinProvision\winpe-config.json"] = targetConfigJson;
+        files[@"F:\WinProvision\WinPE\winpe-config.json"] = targetConfigJson;
         var duplicate = WinPeMediaLocator.LocateByMediaId(["D:\\", "E:\\", "F:\\"], mediaId, path => files.GetValueOrDefault(path));
         Assert.False(duplicate.IsSuccess);
     }

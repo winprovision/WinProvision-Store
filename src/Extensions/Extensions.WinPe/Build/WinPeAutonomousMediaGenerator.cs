@@ -4,6 +4,7 @@ using System.Xml;
 using System.Xml.Linq;
 using WinProvision.Contracts.Execution;
 using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Provisioning;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Core.Diagnostics;
 using WinProvision.Core.Elevation;
@@ -304,8 +305,8 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
                 finalResult.OutputFolderPath = normalizedFolderOutput;
                 finalResult.StagingDirectory = normalizedFolderOutput!;
                 finalResult.BootWimPath = Path.Combine(normalizedFolderOutput!, "sources", "boot.wim");
-                finalResult.ConfigPath = Path.Combine(normalizedFolderOutput!, WinPeConfigLoader.WinProvisionFolderName, WinPeAutonomousConfig.DefaultFileName);
-                finalResult.ManifestPath = Path.Combine(normalizedFolderOutput!, WinPeConfigLoader.WinProvisionFolderName, WinPeManifest.DefaultFileName);
+                finalResult.ConfigPath = Path.Combine(normalizedFolderOutput!, ProvisioningMediaLayout.WinPeConfigRelativePath);
+                finalResult.ManifestPath = Path.Combine(normalizedFolderOutput!, ProvisioningMediaLayout.WinPeManifestRelativePath);
                 finalResult.AnswerFilePath = stageResult.Value.AnswerFilePath is null
                     ? null
                     : Path.Combine(normalizedFolderOutput!, Path.GetRelativePath(stageResult.Value.OutputDirectory, stageResult.Value.AnswerFilePath));

@@ -3,6 +3,7 @@ using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Provisioning;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Core.Diagnostics;
 using WinProvision.Extensions.WinPe.Agent;
@@ -271,14 +272,17 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
             await CopyDirectoryContentsAsync(request.PackagesSourceDirectory, targetPackages, warnings: warnings, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
-        var winProvisionDir = Path.Combine(outputDir, WinPeConfigLoader.WinProvisionFolderName);
-        _fileSystem.CreateDirectory(winProvisionDir);
+        var winProvisionDir = Path.Combine(outputDir, ProvisioningMediaLayout.RootFolder);
+        var winPeDir = Path.Combine(outputDir, ProvisioningMediaLayout.WinPeRelativeFolder);
+        var appDir = Path.Combine(outputDir, ProvisioningMediaLayout.AppRelativeFolder);
+        _fileSystem.CreateDirectory(winPeDir);
 
         if (request.Config.Bootstrap.IncludeWinProvision && !string.IsNullOrWhiteSpace(request.BootstrapSourceDirectory))
         {
+            _fileSystem.CreateDirectory(appDir);
             await CopyDirectoryContentsAsync(
                 request.BootstrapSourceDirectory,
-                winProvisionDir,
+                appDir,
                 skipFileNames: [WinPeAutonomousConfig.DefaultFileName, WinPeManifest.DefaultFileName],
                 warnings: warnings,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -326,15 +330,15 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
             }
         }
 
-        // 12. Gravar WinProvision\winpe-config.json.
-        progress?.Report(new OperationProgress("media.config", 88, "Gravando WinProvision\\winpe-config.json..."));
-        var configPath = Path.Combine(winProvisionDir, WinPeAutonomousConfig.DefaultFileName);
+        // 12. Gravar WinProvision\WinPE\winpe-config.json.
+        progress?.Report(new OperationProgress("media.config", 88, $"Gravando {ProvisioningMediaLayout.WinPeConfigRelativePath}..."));
+        var configPath = Path.Combine(winPeDir, WinPeAutonomousConfig.DefaultFileName);
         var configJson = WinPeConfigSerializer.SerializeConfig(effectiveConfig);
         await _fileSystem.WriteAllTextAsync(configPath, configJson, Utf8NoBom, cancellationToken).ConfigureAwait(false);
 
-        // 13. Gerar e gravar WinProvision\winpe-manifest.json com SHA-256 de todos os arquivos protegidos.
-        progress?.Report(new OperationProgress("media.manifest", 95, "Gerando WinProvision\\winpe-manifest.json..."));
-        var manifestPath = Path.Combine(winProvisionDir, WinPeManifest.DefaultFileName);
+        // 13. Gerar e gravar WinProvision\WinPE\winpe-manifest.json com SHA-256 de todos os arquivos protegidos.
+        progress?.Report(new OperationProgress("media.manifest", 95, $"Gerando {ProvisioningMediaLayout.WinPeManifestRelativePath}..."));
+        var manifestPath = Path.Combine(winPeDir, WinPeManifest.DefaultFileName);
         var manifestEntries = await BuildManifestEntriesAsync(
             outputDir,
             winProvisionDir,
@@ -346,7 +350,7 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
             SchemaVersion: WinPeManifest.CurrentSchemaVersion,
             MediaId: effectiveConfig.MediaId,
             GeneratedAtUtc: _timeProvider.GetUtcNow().ToString("O", CultureInfo.InvariantCulture),
-            ConfigFile: $"{WinPeConfigLoader.WinProvisionFolderName}/{WinPeAutonomousConfig.DefaultFileName}",
+            ConfigFile: ProvisioningMediaLayout.WinPeConfigRelativePath.Replace('\\', '/'),
             Files: manifestEntries);
 
         var manifestJson = WinPeConfigSerializer.SerializeManifest(manifest);

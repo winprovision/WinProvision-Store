@@ -3,6 +3,7 @@ using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Provisioning;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Extensions.WinPe.Disk;
 
@@ -96,7 +97,7 @@ public sealed class WinPeConfigLoader
                     continue;
                 }
 
-                var candidate = Path.Combine(root, WinProvisionFolderName, WinPeAutonomousConfig.DefaultFileName);
+                var candidate = Path.Combine(root, ProvisioningMediaLayout.WinPeConfigRelativePath);
                 if (_fileSystem.FileExists(candidate))
                     found.Add((root, candidate));
             }
@@ -105,7 +106,7 @@ public sealed class WinPeConfigLoader
             {
                 return Fail(
                     OperationErrorCode.PackageNotFound,
-                    $"Nenhuma mídia com '{WinProvisionFolderName}\\{WinPeAutonomousConfig.DefaultFileName}' foi encontrada nas unidades montadas.");
+                    $"Nenhuma mídia com '{ProvisioningMediaLayout.WinPeConfigRelativePath}' foi encontrada nas unidades montadas.");
             }
 
             if (found.Count > 1)
@@ -317,12 +318,26 @@ public sealed class WinPeConfigLoader
     private static string InferMediaRootFromConfigPath(string fullConfigPath)
     {
         var dir = Path.GetDirectoryName(fullConfigPath);
-        if (dir is not null
-            && string.Equals(Path.GetFileName(dir), WinProvisionFolderName, StringComparison.OrdinalIgnoreCase))
+        if (dir is not null)
         {
-            var parent = Path.GetDirectoryName(dir);
-            if (!string.IsNullOrEmpty(parent))
-                return EnsureTrailingSeparator(parent);
+            var folderName = Path.GetFileName(dir);
+            if (string.Equals(folderName, ProvisioningMediaLayout.WinPeFolderName, StringComparison.OrdinalIgnoreCase))
+            {
+                var winProvisionDir = Path.GetDirectoryName(dir);
+                if (winProvisionDir is not null
+                    && string.Equals(Path.GetFileName(winProvisionDir), WinProvisionFolderName, StringComparison.OrdinalIgnoreCase))
+                {
+                    var mediaParent = Path.GetDirectoryName(winProvisionDir);
+                    if (!string.IsNullOrEmpty(mediaParent))
+                        return EnsureTrailingSeparator(mediaParent);
+                }
+            }
+            else if (string.Equals(folderName, WinProvisionFolderName, StringComparison.OrdinalIgnoreCase))
+            {
+                var parent = Path.GetDirectoryName(dir);
+                if (!string.IsNullOrEmpty(parent))
+                    return EnsureTrailingSeparator(parent);
+            }
         }
 
         return EnsureTrailingSeparator(Path.GetPathRoot(fullConfigPath) ?? dir ?? fullConfigPath);
