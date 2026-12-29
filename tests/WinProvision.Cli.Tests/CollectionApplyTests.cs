@@ -304,6 +304,45 @@ public sealed class CollectionApplyTests : IDisposable
         Assert.Contains("--allow-unsigned", args, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void BundleInstallOptionsMapperPreservesSourceAndInstallationOptions()
+    {
+        var entry = new BundleEntry("winget", "Git.Git", "Git", "2.45.0", Source: "winget")
+        {
+            InstallationOptions = """
+                {
+                  "Version": "2.46.0",
+                  "InstallationScope": "user",
+                  "InteractiveInstallation": false,
+                  "Force": true,
+                  "CustomArguments": "/VERYSILENT",
+                  "RunAsAdministrator": false,
+                  "SkipHashCheck": true,
+                  "PreRelease": true,
+                  "Architecture": "x64",
+                  "CustomInstallLocation": "C:\\Tools\\Git",
+                  "CustomParameters_Install": ["/NORESTART"]
+                }
+                """,
+        };
+
+        var request = BundleInstallOptionsMapper.ToInstallRequest(entry);
+
+        Assert.Equal("winget", request.Identity.Source);
+        Assert.Equal("2.46.0", request.Version);
+        Assert.Equal(PackageScope.User, request.Scope);
+        Assert.True(request.Silent);
+        Assert.True(request.Force);
+        Assert.Equal("/VERYSILENT", request.CustomArguments);
+        Assert.False(request.RunElevated);
+        Assert.True(request.SkipHashCheck);
+        Assert.True(request.PreRelease);
+        Assert.Equal("x64", request.Architecture);
+        Assert.Equal(@"C:\Tools\Git", request.InstallLocation);
+        Assert.NotNull(request.Options);
+        Assert.Equal("/NORESTART", request.Options.InstallParameters);
+    }
+
     private Harness Build(
         FakeProvider provider,
         FakeEngines engines,

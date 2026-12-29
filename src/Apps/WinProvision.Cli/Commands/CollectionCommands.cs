@@ -264,11 +264,7 @@ internal sealed class CollectionCommands(CliContext context)
             }
 
             using var progress = context.ProgressFor(cli, name);
-            var identity = new PackageIdentity(entry.ProviderId, entry.PackageId, null);
-            var request = new InstallRequest(
-                identity,
-                Version: entry.Version,
-                Silent: true);
+            var request = BundleInstallOptionsMapper.ToInstallRequest(entry);
             var result = await services.Packages.InstallAsync(request, progress, ct);
             if (result.IsSuccess || result.Status == OperationStatus.NeedsReboot)
                 record(entry.ProviderId, entry.PackageId, name, AppCollectionItemStatus.Installed, result.Message, ExitCodes.From(result));
