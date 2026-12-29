@@ -14,7 +14,7 @@ public sealed class BundleTests : IDisposable
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     [Fact]
-    public void ValidateDirectoryChecksHashesAndThePeScript()
+    public void ValidateDirectoryChecksHashesAndMissingFiles()
     {
         var target = Path.Combine(_root, "media");
         Assert.Contains(UnattendMediaBundleBuilder.ValidateDirectory(_root).Errors, e => e.Code == "bundle.manifest");
@@ -22,16 +22,16 @@ public sealed class BundleTests : IDisposable
         UnattendMediaBundleBuilder.Export(new UnattendMediaBundleOptions { Plan = Preset(UnattendPresets.VirtualMachine), TargetDirectory = target });
         Assert.Empty(UnattendMediaBundleBuilder.ValidateDirectory(target).Errors);
 
-        File.Delete(Path.Combine(target, "pe.cmd"));
-        var codes = UnattendMediaBundleBuilder.ValidateDirectory(target).Errors.Select(e => e.Code).ToList();
-        Assert.Equal(["bundle.missingFile", "bundle.peScript"], codes);
-
-        File.AppendAllText(Path.Combine(target, "autounattend.xml"), " ");
+        var answer = Path.Combine(target, "autounattend.xml");
+        File.AppendAllText(answer, " ");
         Assert.Contains(UnattendMediaBundleBuilder.ValidateDirectory(target).Errors, e => e.Code == "bundle.hash");
+
+        File.Delete(answer);
+        Assert.Contains(UnattendMediaBundleBuilder.ValidateDirectory(target).Errors, e => e.Code == "bundle.missingFile");
     }
 
     [Fact]
-    public void ExportsNativeBundleWithProfileAssetsDriversMsiAndManifest()
+    public void ExportsBundleWithProfileAssetsDriversMsiAndManifest()
     {
         var sourceDir = Path.Combine(_root, "src");
         var targetDir = Path.Combine(_root, "usb");
@@ -51,7 +51,7 @@ public sealed class BundleTests : IDisposable
         var vm = Preset(UnattendPresets.VirtualMachine);
         var result = UnattendMediaBundleBuilder.Export(new UnattendMediaBundleOptions
         {
-            Plan = vm with { DiskAndPe = vm.DiskAndPe with { PeMode = UnattendPeMode.Native } },
+            Plan = vm,
             TargetDirectory = targetDir,
             ProfileJsonBytes = profileBytes,
             ProfileAssets =
@@ -87,28 +87,6 @@ public sealed class BundleTests : IDisposable
             var actualHash = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(targetDir, rel))));
             Assert.Equal(expectedHash, actualHash);
         }
-    }
-
-    [Fact]
-    public void ExportsGeneratedScriptBundleWithExternalPeCmdAndSingleWinPeCommand()
-    {
-        var targetDir = Path.Combine(_root, "script-usb");
-        var plan = new UnattendPlan
-        {
-            DiskAndPe = new() { PeMode = UnattendPeMode.GeneratedScript, Layout = UnattendPartitionLayout.Gpt },
-        };
-
-        UnattendMediaBundleBuilder.Export(new UnattendMediaBundleOptions
-        {
-            Plan = plan,
-            TargetDirectory = targetDir,
-        });
-
-        Assert.True(File.Exists(Path.Combine(targetDir, "pe.cmd")));
-        var doc = UnattendXmlBuilder.ParseXml(File.ReadAllText(Path.Combine(targetDir, "autounattend.xml")));
-        var winPeCommands = Settings(doc, "windowsPE")!.Descendants(U + "RunSynchronousCommand").ToList();
-        Assert.Single(winPeCommands);
-        Assert.Contains(@"call %d:\pe.cmd", winPeCommands[0].Element(U + "Path")!.Value);
     }
 
     [Theory]

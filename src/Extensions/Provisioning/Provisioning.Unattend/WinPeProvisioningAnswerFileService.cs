@@ -107,20 +107,6 @@ public sealed class WinPeProvisioningAnswerFileService : IWinPeProvisioningAnswe
         ArgumentNullException.ThrowIfNull(plan);
 
         // 1. Verificar incompatibilidades explícitas com o WinPE autônomo.
-        if (plan.DiskAndPe.PeMode == UnattendPeMode.CustomScript)
-        {
-            return OperationResults.Fail<byte[]>(
-                OperationErrorCode.InvalidArgument,
-                "Plano incompatível com o WinPE autônomo: o plano usa um script WinPE personalizado (CustomScript), mas no modo autônomo o winpe-agent.exe controla a etapa WinPE.");
-        }
-
-        if (!string.IsNullOrWhiteSpace(plan.DiskAndPe.CustomDiskpartScript))
-        {
-            return OperationResults.Fail<byte[]>(
-                OperationErrorCode.InvalidArgument,
-                "Plano incompatível com o WinPE autônomo: o plano define um script diskpart personalizado, mas no modo autônomo o winpe-agent.exe particiona o disco.");
-        }
-
         if (plan.AppsAndScripts.ExtraComponents.Any(c =>
             string.Equals(c.Pass, "windowsPE", StringComparison.OrdinalIgnoreCase)))
         {
@@ -129,15 +115,8 @@ public sealed class WinPeProvisioningAnswerFileService : IWinPeProvisioningAnswe
                 "Plano incompatível com o WinPE autônomo: o plano contém componentes extras na passagem 'windowsPE'. Remova os componentes extras de 'windowsPE' ou use um arquivo de resposta importado.");
         }
 
-        // 2. Neutraliza a seção de disco do windowsPE para validar e gerar apenas specialize + oobeSystem + Extensions.
-        // A mídia sempre leva o app e o perfil: o primeiro logon precisa aplicá-lo.
-        var autonomousPlan = UnattendFirstLogonBuilder.WithProfile(plan) with
-        {
-            DiskAndPe = new UnattendDiskSection
-            {
-                PeMode = UnattendPeMode.Interactive,
-            },
-        };
+        // 2. A mídia sempre leva o app e o perfil: o primeiro logon precisa aplicá-lo. Sem windowsPE, o disco é do agente.
+        var autonomousPlan = UnattendFirstLogonBuilder.WithProfile(plan);
 
         var validation = UnattendValidator.Validate(autonomousPlan);
         if (!validation.IsValid)

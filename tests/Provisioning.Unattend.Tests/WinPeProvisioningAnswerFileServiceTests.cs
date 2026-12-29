@@ -20,11 +20,6 @@ public sealed class WinPeProvisioningAnswerFileServiceTests
                 ComputerName = "ESTACAO-01",
                 BypassWindows11Requirements = true,
             },
-            DiskAndPe = new UnattendDiskSection
-            {
-                PeMode = UnattendPeMode.GeneratedScript,
-                Layout = UnattendPartitionLayout.Gpt,
-            },
             AccountsAndNetwork = new UnattendAccountsSection
             {
                 Mode = UnattendAccountMode.LocalAccounts,
@@ -58,44 +53,6 @@ public sealed class WinPeProvisioningAnswerFileServiceTests
 
         Assert.True(result.IsSuccess, result.Message);
         Assert.Contains("winprovision-profile.json", Encoding.UTF8.GetString(result.Value!));
-    }
-
-    [Fact]
-    public void BuildFromPlan_WhenCustomPeScript_ReturnsClearError()
-    {
-        var plan = new UnattendPlan
-        {
-            DiskAndPe = new UnattendDiskSection
-            {
-                PeMode = UnattendPeMode.CustomScript,
-                CustomPeScript = "echo custom",
-            },
-        };
-
-        var result = WinPeProvisioningAnswerFileService.BuildFromPlan(plan);
-
-        Assert.False(result.IsSuccess);
-        Assert.Equal(OperationErrorCode.InvalidArgument, result.ErrorCode);
-        Assert.Contains("CustomScript", result.Message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public void BuildFromPlan_WhenCustomDiskpartScript_ReturnsClearError()
-    {
-        var plan = new UnattendPlan
-        {
-            DiskAndPe = new UnattendDiskSection
-            {
-                PeMode = UnattendPeMode.GeneratedScript,
-                CustomDiskpartScript = "select disk 0\nclean\nassign letter=W\nassign letter=S",
-            },
-        };
-
-        var result = WinPeProvisioningAnswerFileService.BuildFromPlan(plan);
-
-        Assert.False(result.IsSuccess);
-        Assert.Equal(OperationErrorCode.InvalidArgument, result.ErrorCode);
-        Assert.Contains("diskpart", result.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -170,7 +127,6 @@ public sealed class WinPeProvisioningAnswerFileServiceTests
         Assert.Equal("PC-TESTE", plan.General.ComputerName);
         Assert.Equal("pt-BR", plan.General.DisplayLanguage);
         Assert.True(plan.General.HidePowerShellWindows);
-        Assert.Equal(300, plan.DiskAndPe.SystemPartitionMb);
         Assert.True(plan.AccountsAndNetwork.ObscurePasswords);
 
         var account = Assert.Single(plan.AccountsAndNetwork.Accounts);
@@ -192,9 +148,6 @@ public sealed class WinPeProvisioningAnswerFileServiceTests
         Assert.Equal("pt-BR", plan.General.DisplayLanguage);
         Assert.Equal("E. South America Standard Time", plan.General.TimeZone);
         Assert.True(plan.General.HidePowerShellWindows);
-        Assert.Equal(300, plan.DiskAndPe.SystemPartitionMb);
-        Assert.Equal(1000, plan.DiskAndPe.RecoveryPartitionMb);
-        Assert.True(plan.DiskAndPe.RequireEmptyDisk);
         Assert.True(plan.AccountsAndNetwork.ObscurePasswords);
         Assert.Equal(UnattendExpressSettings.DisableAll, plan.System.ExpressSettings);
     }

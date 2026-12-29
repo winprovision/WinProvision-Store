@@ -1,6 +1,6 @@
 # Gerador `autounattend.xml` e mídia (`Provisioning.Unattend`)
 
-O módulo `Provisioning.Unattend` gera arquivos de resposta válidos para o Windows Setup, cobrindo os três passes oficiais em sequência: **`windowsPE` → `specialize` → `oobeSystem`**, além de montar pastas *zero-touch* para pendrive e imagens ISO leves.
+O módulo `Provisioning.Unattend` gera arquivos de resposta válidos para o Windows Setup, cobrindo os três passes oficiais em sequência: **`windowsPE` → `specialize` → `oobeSystem`**, além de montar pastas para pendrive e imagens ISO leves.
 
 Para o guia de uso pela interface e pela CLI, consulte [Instalação automatizada do Windows](../../uso/provisionamento/instalacao-automatizada-windows.md).
 
@@ -8,28 +8,27 @@ Para o guia de uso pela interface e pela CLI, consulte [Instalação automatizad
 
 | ID | Descrição |
 | :--- | :--- |
-| `default` | Instalação por script no disco 0 vazio, conta local `Admin`, remoção recomendada de aplicativos pré-instalados e execução do **WinProvision Store** no primeiro logon. |
+| `default` | Conta local `Admin`, remoção recomendada de aplicativos pré-instalados e execução do **WinProvision Store** no primeiro logon. |
 | `clean` | Foco em privacidade: remove aplicativos recomendados, desativa sugestões, widgets e pesquisa na web, exibe extensões de arquivo e inicia o Explorador em *Este Computador*. |
 | `corporate` | Perfil corporativo: expiração de senha (90 dias), bloqueio de conta configurado, caminhos longos habilitados, atualizações com reinício restrito e **WinProvision Store** no primeiro logon. |
-| `vm` | Ambiente de testes/VM: formata o disco 0 sem confirmação, ignora requisitos do Windows 11 e de rede, inclui ferramentas de convidado (VirtualBox, VMware, VirtIO e Parallels) e exibe extensões de arquivo. |
+| `vm` | Ambiente de testes/VM: ignora requisitos do Windows 11 e de rede, inclui ferramentas de convidado (VirtualBox, VMware, VirtIO e Parallels) e exibe extensões de arquivo. |
 
 ## Recursos técnicos e segurança
 
 - **Codificação de senhas (`UnattendPasswordEncoder`)**: aplica o formato oficial aceito pelo Windows Setup quando `PlainText=false`, codificando em Base64 a string UTF-16LE da senha concatenada ao sufixo do elemento (`Password` ou `AdministratorPassword`). Trata-se de ofuscação de compatibilidade do Setup, não de criptografia.
 - **`LabConfig` completo**: quando a opção de ignorar requisitos do Windows 11 está ativa, o arquivo grava as cinco chaves oficiais (`BypassTPMCheck`, `BypassSecureBootCheck`, `BypassRAMCheck`, `BypassCPUCheck` e `BypassStorageCheck`) em dois comandos compactos dentro de `windowsPE` para respeitar o limite de tamanho por comando do Setup.
-- **Script `pe.cmd` e drivers WinPE**: os drivers adicionais configurados são carregados em duas etapas — primeiro com `drvload.exe` antes da execução do `diskpart` (permitindo enxergar controladoras NVMe/RAID/virtuais durante o particionamento) e depois integrados à imagem instalada com `dism.exe /Add-Driver /Image:W:\` após a aplicação da imagem (`Apply-Image`). Entradas interativas no `pe.cmd` são validadas em arquivo auxiliar sem expansão direta de caracteres especiais do `cmd`.
+- **Disco**: o arquivo de resposta não particiona nem formata. O instalador do Windows pergunta onde instalar. Os drivers extras entram na passagem `windowsPE`. A formatação automática é da mídia WinPE própria.
 - **Limpeza de `Wifi.xml`**: perfis Wi-Fi embutidos temporariamente para configuração de rede são removidos após a importação para não permanecerem gravados em disco.
 - **Validação e importação anti-XXE**: todo XML gerado ou importado passa pelo `UnattendValidator` e por parser com `DtdProcessing = DtdProcessing.Prohibit` e limite de 5 MB (`UnattendXmlImporter`), bloqueando ataques de entidades externas (XXE). Arquivos gerados pelo **WinProvision Store** são reimportados integralmente; arquivos externos ou editados manualmente são interpretados pelos elementos padrão, emitindo avisos quando necessário.
 - **Exportação de planos editáveis**: `winprovision unattend plan` grava um JSON editável omitindo segredos (chave de produto, senhas e XML de Wi-Fi), para que sejam adicionados apenas no momento da geração.
 
 ## Mídia de instalação e ISO leve
 
-A geração de mídia *zero-touch* (`UnattendMediaBundleBuilder` / `winprovision unattend bundle`) monta uma estrutura pronta para pendrive de instalação ou gravação em ISO leve (`UnattendIsoWriter`, disponível pela GUI):
+A geração de mídia (`UnattendMediaBundleBuilder` / `winprovision unattend bundle`) monta uma estrutura pronta para pendrive de instalação ou gravação em ISO leve (`UnattendIsoWriter`, disponível pela GUI):
 
 ```text
 <raiz-da-midia>/
 ├── autounattend.xml
-├── pe.cmd                              (quando o modo de script WinPE está ativo)
 ├── $WinPEDriver$/                      (pastas de drivers locais, quando informadas)
 └── WinProvision/
     ├── winprovision-profile.json       (perfil declarativo v2 embutido)
@@ -48,7 +47,7 @@ O `bundle-manifest.json` registra o caminho relativo, o tamanho em bytes e o has
 
 ## Mídia WinPE própria
 
-`UnattendWinPeMedia` entrega o `pe.cmd`, que vai dentro do `boot.wim`, e um `autounattend.xml` sem comandos no `windowsPE`: o `wpeinit` lê o arquivo e executaria o script uma segunda vez.
+O `WinPeProvisioningAnswerFileService` entrega um `autounattend.xml` sem comandos no `windowsPE`. Disco e imagem são do agente WinPE.
 
 ### Geração da mídia
 

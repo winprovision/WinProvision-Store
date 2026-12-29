@@ -10,7 +10,7 @@ internal static class TestPlans
     public static UnattendPlan Preset(string id) => UnattendPresets.Find(id)!.Create();
 
     /// <summary>Plano que liga praticamente todas as opções, para exercitar cada ramo do gerador.</summary>
-    public static UnattendPlan Everything(UnattendPeMode mode = UnattendPeMode.GeneratedScript) => new()
+    public static UnattendPlan Everything() => new()
     {
         General = new()
         {
@@ -18,12 +18,7 @@ internal static class TestPlans
             BypassWindows11Requirements = true, BypassNetworkRequirement = true,
             Keyboards = ["0416:00010416", "0409:00000409"],
         },
-        DiskAndPe = new()
-        {
-            PeMode = mode, CompactOs = true, Disable8Dot3Names = true, PauseBeforePartitioning = true,
-            PauseBeforeReboot = true, Layout = UnattendPartitionLayout.Automatic, OnlyFixedDisk = true,
-            OnlySataNvmeScsi = true, PagingFile = UnattendPagingFileMode.Custom,
-        },
+        DiskAndPe = new() { DriverPaths = [@"D:\Drivers\IRST"] },
         AccountsAndNetwork = new()
         {
             Mode = UnattendAccountMode.LocalAccounts,

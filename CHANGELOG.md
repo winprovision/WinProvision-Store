@@ -17,6 +17,10 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - **Mídia WinPE:** passa a levar sempre o aplicativo em uso e o perfil aberto no Provisionamento, aplicado no primeiro logon.
 - **Senhas no arquivo de resposta:** o primeiro logon apaga também a cópia em `Windows\Panther\Unattend`, gravada na instalação pelo WinPE.
 
+### Removido
+
+- **Formatação de disco pelo arquivo de resposta:** saem os modos de particionamento automático, o `pe.cmd` e a opção `--ask-disk`. O instalador do Windows pergunta o disco. A formatação automática é da mídia WinPE.
+
 ## [2.0.0] — 2026-12-25
 
 Primeira versão estável do **WinProvision Store** para Windows 10 (1809+) e Windows 11 (`x64`), licenciada sob **MIT**.

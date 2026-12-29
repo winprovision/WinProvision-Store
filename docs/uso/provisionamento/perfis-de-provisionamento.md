@@ -13,13 +13,13 @@ O editor guia todas as escolhas em sequência:
 
 1. **Perfis:** use **+ Novo perfil**, **Importar JSON**, **Editar perfil** (no menu de contexto) ou **Excluir perfil** (enviado para a Lixeira do Windows). Quando conectado à sua conta GitHub, você também pode sincronizar perfis pelo cartão **Sincronização na nuvem** (**Nuvem privada**, botão **Sincronizar agora**).
 2. **Instalação:** configura o arquivo de resposta da instalação do Windows (veja [Instalação automatizada do Windows](instalacao-automatizada-windows.md)).
-3. **Disco e WinPE:** define particionamento, layout de disco e drivers necessários durante a instalação do Windows.
+3. **Disco e WinPE:** reúne os drivers extras da instalação. O instalador do Windows pergunta o disco. A formatação automática é da mídia WinPE.
 4. **Sistema e Privacidade:** reúne opções de privacidade, **Remover bloatware** (*Recomendado* ou **Gerenciar lista**), plano de energia, DNS, **Caminhos longos (Long Paths)**, **Scripts do PowerShell**, tempos de tela e suspensão, data/hora, informações do fabricante, limpeza de arquivos temporários, Windows Terminal, variáveis de ambiente, associações de arquivos e unidades de rede (sem salvar senhas).
 5. **Personalização:** ajusta tema (**Claro**, **Escuro** ou **Sistema**), cor de destaque, transparência, papel de parede (galeria, **Arquivo local** ou **Slideshow (múltiplos)**, com opção **Bloquear alteração**), **Barra de tarefas** e **Explorador de Arquivos**, com **Prévia da área de trabalho** ao vivo.
 6. **Software e Office:** escolhe os aplicativos que serão instalados (ou importa de uma coleção) e permite configurar o Microsoft Office para o perfil.
 7. **Revisar e Aplicar:** mostra a lista de prontidão com cartões clicáveis para voltar a qualquer etapa e os botões finais:
    - **Aplicar neste PC agora** (pode ser cancelado em andamento).
-   - **Exportar `autounattend.xml`**, **Preparar pendrive / pasta zero-touch** e **Gerar ISO (`unattend.iso`)**.
+   - **Exportar `autounattend.xml`**, **Preparar pendrive / pasta** e **Gerar ISO (`unattend.iso`)**.
    - **Exportar perfil (JSON)** e **Copiar comando FirstLogon**.
    - Atalhos para **Ver histórico** e **Ver logs** da execução.
 

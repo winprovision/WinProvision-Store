@@ -47,7 +47,7 @@ public sealed record UnattendMediaBundleResult(
 internal sealed partial class UnattendBundleJsonContext : JsonSerializerContext;
 
 /// <summary>
-/// Monta uma pasta/pendrive zero-touch completo (<c>autounattend.xml</c>, <c>pe.cmd</c> opcional,
+/// Monta uma pasta/pendrive zero-touch completo (<c>autounattend.xml</c>,
 /// <c>WinProvision\winprovision-profile.json</c>, assets, MSI, <c>$WinPEDriver$\</c> e manifesto SHA-256).
 /// </summary>
 public static class UnattendMediaBundleBuilder
@@ -113,14 +113,7 @@ public static class UnattendMediaBundleBuilder
             RecordFile(destination);
         }
 
-        var usesExternalPeScript = plan.DiskAndPe.PeMode is UnattendPeMode.GeneratedScript or UnattendPeMode.CustomScript;
-        var xmlBytes = usesExternalPeScript
-            ? UnattendXmlBuilder.BuildBytes(plan, new UnattendWinPeBuildOptions(UnattendIsoWriter.ExternalPeScriptFileName))
-            : UnattendXmlBuilder.BuildBytes(plan);
-        WriteBytes(Path.Combine(targetRoot, plan.OutputOptions.FileName), xmlBytes);
-
-        if (usesExternalPeScript)
-            WriteBytes(Path.Combine(targetRoot, UnattendIsoWriter.ExternalPeScriptFileName), UnattendWinPeScriptBuilder.BuildScriptBytes(plan));
+        WriteBytes(Path.Combine(targetRoot, plan.OutputOptions.FileName), UnattendXmlBuilder.BuildBytes(plan));
 
         if (hasProfile)
             WriteBytes(Path.Combine(winProvRoot, ProfileFileName), options.ProfileJsonBytes!);
@@ -162,8 +155,7 @@ public static class UnattendMediaBundleBuilder
     }
 
     /// <summary>
-    /// Confere uma mídia exportada: arquivos e hashes SHA-256 do manifesto e a presença do <c>pe.cmd</c>
-    /// quando o arquivo de resposta o chama. Não grava nada.
+    /// Confere uma mídia exportada: arquivos e hashes SHA-256 do manifesto. Não grava nada.
     /// </summary>
     public static UnattendValidationResult ValidateDirectory(string directory)
     {
@@ -207,11 +199,6 @@ public static class UnattendMediaBundleBuilder
         var answerFile = Resolve(manifest.AnswerFile);
         if (answerFile is null || !File.Exists(answerFile))
             errors.Add(new("bundle.answerFile", $"Missing answer file: '{manifest.AnswerFile}'."));
-        else if (File.ReadAllText(answerFile).Contains($@"%d:\{UnattendIsoWriter.ExternalPeScriptFileName}", StringComparison.OrdinalIgnoreCase)
-            && !File.Exists(Path.Combine(root, UnattendIsoWriter.ExternalPeScriptFileName)))
-        {
-            errors.Add(new("bundle.peScript", $"The answer file calls '{UnattendIsoWriter.ExternalPeScriptFileName}', which is missing."));
-        }
 
         return new(errors, []);
 

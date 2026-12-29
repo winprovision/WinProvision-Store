@@ -9,104 +9,15 @@ namespace WinProvision.Gui.Features.Unattend;
 /// </summary>
 public sealed partial class UnattendViewModel
 {
-    /// <summary>Automático: nenhuma pergunta sobre o disco.</summary>
-    public bool PartitionAutomatic
-    {
-        get => !PartitionAsk;
-        set => SetPartitionAsk(!value);
-    }
-
-    /// <summary>Perguntar: o script pede o disco no PE. Um XML importado sem script continua usando o Setup.</summary>
-    public bool PartitionAsk
-    {
-        get => IsInteractivePe || (IsGeneratedScript && _plan.DiskAndPe.AskTargetDisk);
-        set => SetPartitionAsk(value);
-    }
-
-    private void SetPartitionAsk(bool ask)
-    {
-        if (ask == PartitionAsk)
-            return;
-
-        Disk(d => d with { PeMode = UnattendPeMode.GeneratedScript, AskTargetDisk = ask }, nameof(PeMode));
-        RaisePartitionMode();
-    }
-
-    /// <summary>Mesma escolha, na aba avançada do script automático.</summary>
-    public bool AskTargetDisk
-    {
-        get => _plan.DiskAndPe.AskTargetDisk;
-        set
-        {
-            if (value == AskTargetDisk)
-                return;
-
-            Disk(d => d with { AskTargetDisk = value });
-            RaisePartitionMode();
-        }
-    }
-
-    public bool UsesFixedDisk => !(IsGeneratedScript && AskTargetDisk);
-
-    /// <summary>"Somente disco vazio" só existe no script gerado com disco fixo.</summary>
-    public bool ShowsEmptyDiskGuard => IsGeneratedScript && UsesFixedDisk;
-
-    // ---- Resumos curtos dos expansores da etapa Disco e WinPE ----
-
-    public string PeSummary
-    {
-        get
-        {
-            var disk = _plan.DiskAndPe;
-            var parts = new List<string> { PeMode?.Label ?? "" };
-            if (HasPartitionOptions)
-            {
-                parts.Add($"EFI {disk.SystemPartitionMb} MB");
-                parts.Add(RecoveryPartition ? $"WinRE {disk.RecoveryPartitionMb} MB" : Localizer.T("No recovery partition"));
-                parts.Add(Localizer.T(disk.CompactOs ? "Compact OS on" : "Compact OS off"));
-            }
-
-            return string.Join(" · ", parts);
-        }
-    }
-
-    public string DiskFilterSummary
-    {
-        get
-        {
-            var disk = _plan.DiskAndPe;
-            var parts = new List<string>();
-            if (disk.OnlySataNvmeScsi)
-                parts.Add(Localizer.T("Only SATA/NVMe/SCSI disks"));
-            if (disk.OnlyFixedDisk)
-                parts.Add(Localizer.T("Only internal (fixed) disks"));
-            if (disk.CustomDiskpartScript.Trim().Length > 0)
-                parts.Add(Localizer.T("Own diskpart script"));
-            return parts.Count > 0 ? string.Join(" · ", parts) : Localizer.T("No extra filters");
-        }
-    }
-
-    public string DriversPagingSummary
+    public string DriversSummary
     {
         get
         {
             var count = _plan.DiskAndPe.DriverPaths.Count;
-            var drivers = count == 0
+            return count == 0
                 ? Localizer.T("No extra drivers")
                 : string.Format(System.Globalization.CultureInfo.CurrentCulture, Localizer.T("{0} driver folder(s)"), count);
-            return $"{drivers} · {PagingMode?.Label}";
         }
-    }
-
-    private void RaisePartitionMode()
-    {
-        foreach (var name in new[]
-                 {
-                     nameof(PartitionAutomatic), nameof(PartitionAsk), nameof(PeMode), nameof(IsInteractivePe),
-                     nameof(IsNativePe), nameof(IsGeneratedScript), nameof(IsCustomScript), nameof(HasPartitionOptions),
-                     nameof(AskTargetDisk), nameof(UsesFixedDisk), nameof(HasPeScript), nameof(ShowsEmptyDiskGuard),
-                 })
-            OnPropertyChanged(name);
     }
 
     /// <summary>Impede a criptografia automática de dispositivo (BitLocker) no Windows 11 24H2+.</summary>
@@ -205,75 +116,4 @@ public sealed partial class UnattendViewModel
 
     private static HashSet<string> RecommendedAppIds { get; } =
         [.. UnattendAppCatalog.Bloatware.Where(a => a.Recommended).Select(a => a.Id)];
-
-    // ---- BLOCO-358: pré-definições de tamanho de partições EFI e WinRE ----
-
-    private static readonly int[] EfiSizes = [100, 260, 300, 512, 1024];
-    private static readonly int[] RecoverySizes = [500, 750, 1000, 1500, 2048];
-    private const int CustomSizeValue = -1;
-
-    private IReadOnlyList<UnattendChoice>? _efiSizeChoices;
-    private IReadOnlyList<UnattendChoice>? _recoverySizeChoices;
-    private bool _customEfi;
-    private bool _customRecovery;
-
-    public IReadOnlyList<UnattendChoice> SystemPartitionPresets => _efiSizeChoices ??=
-    [
-        new(100, "100 MB"),
-        new(260, "260 MB"),
-        new(300, WinProvision.Platform.Localization.Localizer.T("300 MB (recommended)")),
-        new(512, "512 MB"),
-        new(1024, "1024 MB"),
-        new(CustomSizeValue, WinProvision.Platform.Localization.Localizer.T("Custom")),
-    ];
-
-    public IReadOnlyList<UnattendChoice> RecoveryPartitionPresets => _recoverySizeChoices ??=
-    [
-        new(500, "500 MB"),
-        new(750, "750 MB"),
-        new(1000, WinProvision.Platform.Localization.Localizer.T("1000 MB (recommended)")),
-        new(1500, "1500 MB"),
-        new(2048, "2048 MB"),
-        new(CustomSizeValue, WinProvision.Platform.Localization.Localizer.T("Custom")),
-    ];
-
-    public UnattendChoice? SystemPartitionPreset
-    {
-        get => _customEfi || !EfiSizes.Contains(_plan.DiskAndPe.SystemPartitionMb)
-            ? SystemPartitionPresets[^1]
-            : Find(SystemPartitionPresets, _plan.DiskAndPe.SystemPartitionMb);
-        set
-        {
-            if (value is null)
-                return;
-            var mb = (int)value.Value;
-            _customEfi = mb == CustomSizeValue;
-            if (!_customEfi && mb != _plan.DiskAndPe.SystemPartitionMb)
-                Disk(d => d with { SystemPartitionMb = mb }, nameof(SystemPartitionMb));
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(IsCustomSystemPartition));
-        }
-    }
-
-    public bool IsCustomSystemPartition => _customEfi || !EfiSizes.Contains(_plan.DiskAndPe.SystemPartitionMb);
-
-    public UnattendChoice? RecoveryPartitionPreset
-    {
-        get => _customRecovery || !RecoverySizes.Contains(_plan.DiskAndPe.RecoveryPartitionMb)
-            ? RecoveryPartitionPresets[^1]
-            : Find(RecoveryPartitionPresets, _plan.DiskAndPe.RecoveryPartitionMb);
-        set
-        {
-            if (value is null)
-                return;
-            var mb = (int)value.Value;
-            _customRecovery = mb == CustomSizeValue;
-            if (!_customRecovery && mb != _plan.DiskAndPe.RecoveryPartitionMb)
-                Disk(d => d with { RecoveryPartitionMb = mb }, nameof(RecoveryPartitionMb));
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(IsCustomRecoveryPartition));
-        }
-    }
-
-    public bool IsCustomRecoveryPartition => _customRecovery || !RecoverySizes.Contains(_plan.DiskAndPe.RecoveryPartitionMb);
 }

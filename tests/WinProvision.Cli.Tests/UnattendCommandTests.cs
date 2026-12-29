@@ -60,11 +60,11 @@ public sealed class UnattendCommandTests : IDisposable
     public async Task ExportsAnEditablePlanThatGeneratesAndIsNeverOverwritten()
     {
         var plan = Path.Combine(folder, "plano.json");
-        var (code, _) = await Run("unattend", "plan", "--preset", "default", "--ask-disk", "--out", plan);
+        var (code, _) = await Run("unattend", "plan", "--preset", "default", "--computer-name", "PC-SALA", "--out", plan);
 
         Assert.Equal(ExitCodes.Success, code);
         var json = File.ReadAllText(plan);
-        Assert.Contains("\"AskTargetDisk\": true", json, StringComparison.Ordinal);
+        Assert.Contains("\"ComputerName\": \"PC-SALA\"", json, StringComparison.Ordinal);
 
         var (generated, _) = await Run("unattend", "generate", "--plan", plan, "--out", folder);
         Assert.Equal(ExitCodes.Success, generated);

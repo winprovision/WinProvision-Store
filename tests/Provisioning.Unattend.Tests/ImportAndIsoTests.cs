@@ -8,22 +8,15 @@ namespace WinProvision.Provisioning.Unattend.Tests;
 
 public sealed class ImportAndIsoTests
 {
-    public static TheoryData<string> Plans() => new([.. UnattendPresets.All.Select(p => p.Id), "everything", "native", "profile", "builtin"]);
+    public static TheoryData<string> Plans() => new([.. UnattendPresets.All.Select(p => p.Id), "everything", "drivers", "profile", "builtin"]);
 
     private static UnattendPlan Plan(string name) => name switch
     {
         "everything" => Everything(),
-        "native" => new()
+        "drivers" => new()
         {
             General = new() { BypassWindows11Requirements = true },
-            DiskAndPe = new()
-            {
-                PeMode = UnattendPeMode.Native,
-                Layout = UnattendPartitionLayout.Gpt,
-                Recovery = UnattendRecoveryMode.Partition,
-                CompactOs = true,
-                DriverPaths = [@"D:\Drivers\IRST"],
-            },
+            DiskAndPe = new() { DriverPaths = [@"D:\Drivers\IRST"] },
         },
         "profile" => new()
         {
@@ -217,15 +210,7 @@ public sealed class ImportAndIsoTests
             var file = directory[(directory[0] + directory[directory[0]])..];
             Assert.Equal(expected + ";1", encoding.GetString(file.Slice(33, file[32])));
             var content = image.AsSpan(BinaryPrimitives.ReadInt32LittleEndian(file[2..]) * 2048, BinaryPrimitives.ReadInt32LittleEndian(file[10..]));
-            var xmlText = Encoding.UTF8.GetString(content);
-            Assert.Contains("call %d:\\pe.cmd", xmlText);
-            Assert.DoesNotContain(">>X:\\pe.cmd", xmlText);
-
-            var secondFile = file[file[0]..];
-            var expectedPe = encoding == Encoding.ASCII ? "PE.CMD;1" : "pe.cmd;1";
-            Assert.Equal(expectedPe, encoding.GetString(secondFile.Slice(33, secondFile[32])));
-            var peContent = image.AsSpan(BinaryPrimitives.ReadInt32LittleEndian(secondFile[2..]) * 2048, BinaryPrimitives.ReadInt32LittleEndian(secondFile[10..]));
-            Assert.Equal(UnattendWinPeScriptBuilder.BuildScriptBytes(plan), peContent.ToArray());
+            Assert.Equal(UnattendXmlBuilder.BuildBytes(plan), content.ToArray());
         }
     }
 }

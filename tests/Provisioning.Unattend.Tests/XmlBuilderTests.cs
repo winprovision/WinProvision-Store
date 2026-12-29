@@ -30,18 +30,15 @@ public sealed class XmlBuilderTests
     [Fact]
     public void CommandsAreOrderedAndWithinTheLimits()
     {
-        foreach (var mode in new[] { UnattendPeMode.GeneratedScript, UnattendPeMode.Interactive })
+        var doc = Build(Everything());
+        foreach (var list in doc.Descendants().Where(e => e.Name.LocalName is "RunSynchronous" or "FirstLogonCommands"))
         {
-            var doc = Build(Everything(mode));
-            foreach (var list in doc.Descendants().Where(e => e.Name.LocalName is "RunSynchronous" or "FirstLogonCommands"))
-            {
-                Assert.Equal(Enumerable.Range(1, list.Elements().Count()), list.Elements().Select(c => (int)c.Element(U + "Order")!));
-                Assert.All(list.Elements(), c => Assert.Equal("add", (string)c.Attribute(UnattendXmlBuilder.Wcm + "action")!));
-            }
-
-            Assert.All(doc.Descendants(U + "Path"), p => Assert.True(p.Value.Length <= 259, p.Value));
-            Assert.All(doc.Descendants(U + "CommandLine"), p => Assert.True(p.Value.Length <= 1024, p.Value));
+            Assert.Equal(Enumerable.Range(1, list.Elements().Count()), list.Elements().Select(c => (int)c.Element(U + "Order")!));
+            Assert.All(list.Elements(), c => Assert.Equal("add", (string)c.Attribute(UnattendXmlBuilder.Wcm + "action")!));
         }
+
+        Assert.All(doc.Descendants(U + "Path"), p => Assert.True(p.Value.Length <= 259, p.Value));
+        Assert.All(doc.Descendants(U + "CommandLine"), p => Assert.True(p.Value.Length <= 1024, p.Value));
     }
 
     [Fact]
@@ -81,7 +78,7 @@ public sealed class XmlBuilderTests
     {
         static (string? Key, string Ui) Read(string edition)
         {
-            var doc = Build(new UnattendPlan { DiskAndPe = new() { PeMode = UnattendPeMode.Interactive }, General = new() { Edition = edition } });
+            var doc = Build(new UnattendPlan { General = new() { Edition = edition } });
             var product = doc.Descendants(U + "UserData").Single().Element(U + "ProductKey")!;
             return (product.Element(U + "Key")?.Value, product.Element(U + "WillShowUI")!.Value);
         }
@@ -94,14 +91,13 @@ public sealed class XmlBuilderTests
     [Fact]
     public void LabConfigAndBypassNroOnlyWhenEnabled()
     {
-        var interactive = new UnattendDiskSection { PeMode = UnattendPeMode.Interactive };
-        var onDoc = Build(new UnattendPlan { DiskAndPe = interactive, General = new() { BypassWindows11Requirements = true, BypassNetworkRequirement = true } });
+        var onDoc = Build(new UnattendPlan { General = new() { BypassWindows11Requirements = true, BypassNetworkRequirement = true } });
         var on = onDoc.ToString();
         var off = UnattendXmlBuilder.Build(new UnattendPlan());
 
         var winPeCommands = Settings(onDoc, "windowsPE")!.Descendants(U + "RunSynchronousCommand").ToList();
         Assert.Equal(2, winPeCommands.Count);
-        Assert.All(winPeCommands, c => Assert.True(c.Element(U + "Path")!.Value.Length <= UnattendWinPeScriptBuilder.MaxCommandLength));
+        Assert.All(winPeCommands, c => Assert.True(c.Element(U + "Path")!.Value.Length <= 259));
 
         foreach (var value in new[] { "BypassTPMCheck", "BypassSecureBootCheck", "BypassRAMCheck", "BypassCPUCheck", "BypassStorageCheck", "BypassNRO" })
         {
@@ -145,14 +141,18 @@ public sealed class XmlBuilderTests
     }
 
     [Fact]
-    public void InteractiveModeNeverTouchesTheDisk()
+    public void NoAnswerFileEverTouchesTheDisk()
     {
-        var preset = Preset(UnattendPresets.Default);
-        var document = Build(preset with { DiskAndPe = preset.DiskAndPe with { PeMode = UnattendPeMode.Interactive } });
-        document.Descendants(UnattendXmlBuilder.Extensions + "Plan").ToList().ForEach(e => e.Remove());
-        var xml = document.ToString();
-        Assert.DoesNotContain("diskpart", xml, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("pe.cmd", xml, StringComparison.OrdinalIgnoreCase);
+        foreach (var plan in UnattendPresets.All.Select(p => p.Create()).Append(Everything()))
+        {
+            var document = Build(plan);
+            document.Descendants(UnattendXmlBuilder.Extensions + "Plan").ToList().ForEach(e => e.Remove());
+            var xml = document.ToString();
+            Assert.DoesNotContain("DiskConfiguration", xml, StringComparison.Ordinal);
+            Assert.DoesNotContain("ImageInstall", xml, StringComparison.Ordinal);
+            Assert.DoesNotContain("diskpart", xml, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("pe.cmd", xml, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     [Fact]

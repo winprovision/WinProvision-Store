@@ -4,10 +4,6 @@ namespace WinProvision.Providers.Provisioning.Unattend;
 // (Copyright (c) 2024-2026 Christoph Schneegans, MIT License).
 
 public enum UnattendArchitecture { Amd64, X86, Arm64 }
-public enum UnattendPeMode { Interactive, Native, GeneratedScript, CustomScript }
-public enum UnattendPartitionLayout { Automatic, Gpt, Mbr }
-public enum UnattendRecoveryMode { Partition, None }
-public enum UnattendPagingFileMode { Automatic, Custom, None }
 public enum UnattendAccountMode { InteractiveMicrosoft, InteractiveLocal, LocalAccounts }
 public enum UnattendAutoLogonMode { None, FirstAdministrator, BuiltinAdministrator }
 public enum UnattendPasswordExpiration { Default, Never, Days }
@@ -63,33 +59,9 @@ public sealed record UnattendGeneralSection
     public bool UseDistributionShare { get; set; }
 }
 
+/// <summary>Só o que o Windows PE precisa para enxergar o disco. Quem particiona é o Setup ou a mídia WinPE própria.</summary>
 public sealed record UnattendDiskSection
 {
-    public UnattendPeMode PeMode { get; set; } = UnattendPeMode.GeneratedScript;
-    public string CustomPeScript { get; set; } = "";
-    public bool CompactOs { get; set; }
-    public bool Disable8Dot3Names { get; set; }
-    public bool PauseBeforePartitioning { get; set; }
-    public bool PauseBeforeReboot { get; set; }
-    public UnattendPartitionLayout Layout { get; set; } = UnattendPartitionLayout.Gpt;
-    public int DiskIndex { get; set; }
-
-    /// <summary>
-    /// No script gerado, o PE lista os discos, pede o número e a confirmação antes de apagar;
-    /// <see cref="DiskIndex"/> e <see cref="RequireEmptyDisk"/> ficam sem efeito.
-    /// </summary>
-    public bool AskTargetDisk { get; set; }
-    public int SystemPartitionMb { get; set; } = 300;
-    public UnattendRecoveryMode Recovery { get; set; } = UnattendRecoveryMode.Partition;
-    public int RecoveryPartitionMb { get; set; } = 1000;
-    public bool RequireEmptyDisk { get; set; } = true;
-    public bool OnlySataNvmeScsi { get; set; }
-    public bool OnlyFixedDisk { get; set; }
-    public string CustomDiskpartScript { get; set; } = "";
-    public UnattendPagingFileMode PagingFile { get; set; } = UnattendPagingFileMode.Automatic;
-    public int PagingInitialMb { get; set; } = 4096;
-    public int PagingMaximumMb { get; set; } = 8192;
-
     /// <summary>Caminhos extras de drivers carregados no WinPE (ex.: Intel VMD/IRST, VirtIO).</summary>
     public IReadOnlyList<string> DriverPaths { get; set; } = [];
 }

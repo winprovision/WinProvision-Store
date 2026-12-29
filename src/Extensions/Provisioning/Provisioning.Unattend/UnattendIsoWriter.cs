@@ -12,7 +12,7 @@ public sealed record UnattendIsoFile(string FileName, byte[] Content);
 /// Setores: 16 PVD, 17 Joliet, 18 terminador, 19-22 tabelas de caminho, 23-24 diretórios raiz, 25+ dados.
 /// </summary>
 /// <remarks>
-/// Escopo intencional: uma ISO leve, com raiz plana (sem subpastas), para <c>autounattend.xml</c> e <c>pe.cmd</c>,
+/// Escopo intencional: uma ISO leve, com raiz plana (sem subpastas), para o <c>autounattend.xml</c>,
 /// limitada a <see cref="UnattendXmlImporter.MaximumBytes"/> (5 MB) no total. Pacotes maiores ou com pastas
 /// (perfil, assets, MSI, drivers) usam <see cref="UnattendMediaBundleBuilder"/>.
 /// </remarks>
@@ -25,22 +25,10 @@ public static class UnattendIsoWriter
     private const int Data = 25;
 
     public const string VolumeLabel = "UNATTEND";
-    public const string ExternalPeScriptFileName = "pe.cmd";
 
     public static byte[] Build(UnattendPlan plan, DateTimeOffset? timestamp = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        if (plan.DiskAndPe.PeMode is UnattendPeMode.GeneratedScript or UnattendPeMode.CustomScript)
-        {
-            var xmlBytes = UnattendXmlBuilder.BuildBytes(plan, new UnattendWinPeBuildOptions(ExternalPeScriptFileName));
-            var peBytes = UnattendWinPeScriptBuilder.BuildScriptBytes(plan);
-            return Build(
-            [
-                new(plan.OutputOptions.FileName, xmlBytes),
-                new(ExternalPeScriptFileName, peBytes),
-            ], timestamp);
-        }
-
         return Build(plan.OutputOptions.FileName, UnattendXmlBuilder.BuildBytes(plan), timestamp);
     }
 

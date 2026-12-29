@@ -34,7 +34,7 @@ Para regras de contribuição e validação antes de abrir pull request, consult
 | Documento | Conteúdo |
 | --- | --- |
 | [provisionamento/perfis-e-fases.md](provisionamento/perfis-e-fases.md) | `Provisioning.Profile` (schema v2, validação estrita, checkpoints), `SystemTweaks` e `AppxCleanup` (receitas v1). |
-| [provisionamento/unattend-e-midia.md](provisionamento/unattend-e-midia.md) | `Provisioning.Unattend` (passes, `LabConfig`, `pe.cmd`/WinPE, anti-XXE, mídia e `UnattendIsoWriter`). |
+| [provisionamento/unattend-e-midia.md](provisionamento/unattend-e-midia.md) | `Provisioning.Unattend` (passes, `LabConfig`, anti-XXE, mídia e `UnattendIsoWriter`). |
 
 ## Office
 
