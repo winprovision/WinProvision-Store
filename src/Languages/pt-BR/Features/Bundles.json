@@ -63,12 +63,10 @@
   "Instalar.cmd was not included: this build of the app cannot carry it.": "O Instalar.cmd não foi incluído: esta compilação do app não permite levá-lo.",
   "{0} was already installed": "{0} já estava instalado",
   "Offline (ZIP)": "Offline (ZIP)",
-  "Done": "Concluído",
   "Select WinProvision Store MSI installer": "Selecione o instalador MSI do WinProvision Store",
   "Online (ubundle)": "Online (ubundle)",
   "Select destination folder": "Selecione a pasta de destino",
   "Export WinProvision\\App\\": "Exportar WinProvision\\App\\",
   "App folder exported to {0}": "Pasta App exportada em {0}",
-  "Choose whether to export the collection online (collection.ubundle) or offline (collection.zip).": "Escolha se deseja exportar a coleção online (collection.ubundle) ou offline (collection.zip).",
-  "Failed": "Falhou"
+  "Choose whether to export the collection online (collection.ubundle) or offline (collection.zip).": "Escolha se deseja exportar a coleção online (collection.ubundle) ou offline (collection.zip)."
 }
