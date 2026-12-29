@@ -65,7 +65,7 @@ public static class CliHelp
           winprovision source                 Gerencia fontes (list, add, remove, reset)
           winprovision pkg-index <pasta>      Gera o index.json de uma pasta HTTPS
           winprovision offline                Exporta ou instala pacotes sem internet
-          winprovision collection apply <dir> Aplica coleção (online/ZIP) e office.xml
+          winprovision collection <ação>      Aplica ou exporta a pasta WinProvision\App\
           winprovision export <arquivo>       Exporta lista de pacotes (.json/.ubundle)
           winprovision import <arquivo>       Instala pacotes de um arquivo exportado
 
@@ -131,6 +131,8 @@ public static class CliHelp
           winprovision import <caminho.json|.ubundle> [--ignore-unavailable] [--ignore-versions]
           winprovision collection apply <pasta> [--allow-unsigned] [--yes] [--relaunched] [--json]
                        Aplica collection.zip (offline) ou collection.ubundle (online) e office.xml opcional, gravando result.json.
+          winprovision collection export <saida> --collection <arq> --msi <arq.msi> [--office <office.xml>] [--offline] [--json]
+                       Monta WinProvision\App\ com o MSI, a coleção (online ou ZIP offline) e office.xml opcional.
 
         Configurações (settings.json em %LOCALAPPDATA%\WinProvision):
           winprovision config list [--json]

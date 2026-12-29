@@ -61,5 +61,14 @@
   "Already installed": "Already installed",
   "Run installers that have no digital signature": "Run installers that have no digital signature",
   "Instalar.cmd was not included: this build of the app cannot carry it.": "Instalar.cmd was not included: this build of the app cannot carry it.",
-  "{0} was already installed": "{0} was already installed"
+  "{0} was already installed": "{0} was already installed",
+  "Offline (ZIP)": "Offline (ZIP)",
+  "Done": "Done",
+  "Select WinProvision Store MSI installer": "Select WinProvision Store MSI installer",
+  "Online (ubundle)": "Online (ubundle)",
+  "Select destination folder": "Select destination folder",
+  "Export WinProvision\\App\\": "Export WinProvision\\App\\",
+  "App folder exported to {0}": "App folder exported to {0}",
+  "Choose whether to export the collection online (collection.ubundle) or offline (collection.zip).": "Choose whether to export the collection online (collection.ubundle) or offline (collection.zip).",
+  "Failed": "Failed"
 }

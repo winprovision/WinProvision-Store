@@ -26,15 +26,103 @@ namespace WinProvision.Cli.Commands;
 /// </summary>
 internal sealed class CollectionCommands(CliContext context)
 {
-    private const string Command = "collection apply";
+    private const string ApplyCommand = "collection apply";
+    private const string ExportCommand = "collection export";
     private const string OfficeProvider = "office";
     private readonly CliServices services = context.Services;
+
+    public async Task<int> ExportAsync(CliArguments cli, CancellationToken ct)
+    {
+        var outputDir = Path.GetFullPath(cli.Positional(0)!);
+        var collectionPath = Path.GetFullPath(cli.Value("collection")!);
+        var msiPath = Path.GetFullPath(cli.Value("msi")!);
+        var officePath = cli.Value("office") is { } office ? Path.GetFullPath(office) : null;
+        var offline = cli.Has("offline");
+
+        if (!File.Exists(collectionPath))
+            return Refuse(ExportCommand, cli, ExitCodes.Usage, collectionPath, OperationErrorCode.InvalidArgument, "arquivo de coleção não encontrado.");
+        if (!File.Exists(msiPath))
+            return Refuse(ExportCommand, cli, ExitCodes.Usage, msiPath, OperationErrorCode.InvalidArgument, "instalador MSI não encontrado.");
+        if (officePath is not null && !File.Exists(officePath))
+            return Refuse(ExportCommand, cli, ExitCodes.Usage, officePath, OperationErrorCode.InvalidArgument, "arquivo office.xml não encontrado.");
+
+        IReadOnlyList<OfflineSkipped> skipped = [];
+        string? tempZip = null;
+        string? onlineBundlePath = null;
+        string? offlineZipPath = null;
+
+        try
+        {
+            if (offline && collectionPath.EndsWith(".ubundle", StringComparison.OrdinalIgnoreCase))
+            {
+                var parsed = PackageBundleCodec.Parse(await File.ReadAllBytesAsync(collectionPath, ct));
+                if (!parsed.IsSuccess || parsed.Value is null)
+                    return Refuse(ExportCommand, cli, ExitCodes.From(parsed), collectionPath, parsed.ErrorCode, parsed.Message ?? "coleção inválida.");
+
+                tempZip = Path.Combine(Path.GetTempPath(), $"winprovision-app-{Guid.NewGuid():N}.zip");
+                var requests = parsed.Value.Entries.Select(e => new OfflineRequest(e.ProviderId, e.PackageId, e.Name ?? e.PackageId, e.Version)).ToList();
+                var builder = new OfflinePackageBuilder((request, directory, token) => services.Packages.DownloadForOfflineAsync(
+                    new PackageIdentity(request.ProviderId, request.PackageId, null), directory, token), AppContext.BaseDirectory);
+
+                using var progress = context.ProgressFor(cli, ProvisioningMediaLayout.OfflineCollectionFileName);
+                var report = await builder.BuildAsync(requests, tempZip, progress, ct);
+                skipped = report.Skipped;
+                if (report.ZipPath is null)
+                {
+                    var skippedFailures = skipped.Select(s => new CliFailure($"{s.ProviderId}/{s.PackageId}", nameof(OperationErrorCode.NotSupported), s.Reason)).ToList();
+                    return context.Emit(cli, ExportCommand, ExitCodes.Failure, "failed",
+                        "nenhum pacote pôde ser incluído no ZIP offline.", null, skippedFailures);
+                }
+
+                offlineZipPath = report.ZipPath;
+            }
+            else if (collectionPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                offlineZipPath = collectionPath;
+            }
+            else
+            {
+                onlineBundlePath = collectionPath;
+            }
+
+            var exported = AppFolderExporter.Export(new AppFolderExportRequest(
+                outputDir,
+                msiPath,
+                OnlineBundlePath: onlineBundlePath,
+                OfflineZipPath: offlineZipPath,
+                OfficeXmlPath: officePath,
+                Skipped: skipped));
+
+            if (!exported.IsSuccess || exported.Value is null)
+                return Refuse(ExportCommand, cli, ExitCodes.From(exported), outputDir, exported.ErrorCode, exported.Message ?? "falha ao exportar pasta App.");
+
+            var value = exported.Value;
+            var items = new List<CliItem>
+            {
+                new("file", "app", Path.GetFileName(value.MsiPath), Path.GetFileName(value.MsiPath), null, null, "copied", value.MsiPath),
+            };
+            if (value.CollectionPath is not null)
+                items.Add(new("file", "app", Path.GetFileName(value.CollectionPath), Path.GetFileName(value.CollectionPath), null, null, "copied", value.CollectionPath));
+            if (value.OfficeXmlPath is not null)
+                items.Add(new("file", "app", Path.GetFileName(value.OfficeXmlPath), Path.GetFileName(value.OfficeXmlPath), null, null, "copied", value.OfficeXmlPath));
+
+            var failures = skipped.Select(s => new CliFailure($"{s.ProviderId}/{s.PackageId}", nameof(OperationErrorCode.NotSupported), s.Reason)).ToList();
+            var code = failures.Count > 0 ? ExitCodes.Partial : ExitCodes.Success;
+            var message = $"Pasta pronta em {value.AppDirectory}." + (failures.Count > 0 ? $" {failures.Count} pacote(s) ficaram fora do ZIP offline." : "");
+            return context.Emit(cli, ExportCommand, code, StatusFor(code), message, items, failures);
+        }
+        finally
+        {
+            if (tempZip is not null && File.Exists(tempZip))
+                File.Delete(tempZip);
+        }
+    }
 
     public async Task<int> ApplyAsync(CliArguments cli, CancellationToken ct)
     {
         var folder = Path.GetFullPath(cli.Positional(0)!);
         if (!Directory.Exists(folder))
-            return Refuse(cli, ExitCodes.Usage, folder, OperationErrorCode.InvalidArgument, "pasta da coleção não encontrada.");
+            return Refuse(ApplyCommand, cli, ExitCodes.Usage, folder, OperationErrorCode.InvalidArgument, "pasta da coleção não encontrada.");
 
         var zipPath = Path.Combine(folder, ProvisioningMediaLayout.OfflineCollectionFileName);
         var bundlePath = Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName);
@@ -46,7 +134,7 @@ internal sealed class CollectionCommands(CliContext context)
 
         if (!hasZip && !hasBundle && !hasOffice)
         {
-            return Refuse(cli, ExitCodes.Usage, folder, OperationErrorCode.InvalidArgument,
+            return Refuse(ApplyCommand, cli, ExitCodes.Usage, folder, OperationErrorCode.InvalidArgument,
                 $"nenhum arquivo esperado encontrado ({ProvisioningMediaLayout.OfflineCollectionFileName}, {ProvisioningMediaLayout.OnlineCollectionFileName} ou {ProvisioningMediaLayout.OfficeXmlFileName}).");
         }
 
@@ -110,7 +198,7 @@ internal sealed class CollectionCommands(CliContext context)
         var skippedCount = reportItems.Count(i => i.Status == AppCollectionItemStatus.Skipped);
         var failedCount = reportItems.Count(i => i.Status == AppCollectionItemStatus.Failed);
         var summary = $"{installedCount} instalado(s), {skippedCount} pulado(s), {failedCount} falha(s). Resultado em {resultPath}.";
-        return context.Emit(cli, Command, exitCode, StatusFor(exitCode), summary, cliItems, failures);
+        return context.Emit(cli, ApplyCommand, exitCode, StatusFor(exitCode), summary, cliItems, failures);
     }
 
     private async Task ApplyOnlineAsync(
@@ -432,6 +520,6 @@ internal sealed class CollectionCommands(CliContext context)
 
     private static string ItemKey(string provider, string id) => $"{provider}|{id}";
 
-    private int Refuse(CliArguments cli, int code, string subject, OperationErrorCode error, string message) =>
-        context.Emit(cli, Command, code, "failed", null, null, [new CliFailure(subject, error.ToString(), message)]);
+    private int Refuse(string command, CliArguments cli, int code, string subject, OperationErrorCode error, string message) =>
+        context.Emit(cli, command, code, "failed", null, null, [new CliFailure(subject, error.ToString(), message)]);
 }

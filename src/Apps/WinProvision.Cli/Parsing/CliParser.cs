@@ -48,7 +48,7 @@ public static class CliParser
         "interval", "file", "to", "from", "out", "dir", "port", "pin",
         "product", "arch", "channel", "lang", "exclude", "odt-url", "odt-sha256", "slot",
         "config", "add-product", "display", "logging", "log-path", "update-path", "target-version", "preset",
-        "profile", "leftovers", "msi", "drivers", "plan", "from-xml", "edition", "computer-name", "language",
+        "profile", "leftovers", "msi", "drivers", "plan", "from-xml", "edition", "computer-name", "language", "collection", "office",
     };
 
     private static readonly HashSet<string> FlagOptions = new(StringComparer.Ordinal)
@@ -56,7 +56,7 @@ public static class CliParser
         "exact", "versions", "json", "all", "include-unknown", "include-suppressed", "silent", "interactive", "force",
         "include-versions", "ignore-unavailable", "ignore-versions", "continue-on-error", "background",
         "check", "apply", "remove-msi", "no-updates", "allow-unsigned", "yes", "relaunched",
-        "dry-run", "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend", "bypass-win11",
+        "dry-run", "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend", "bypass-win11", "offline",
     };
 
     private static readonly Dictionary<string, string[]> AllowedOptions = new(StringComparer.Ordinal)
@@ -71,7 +71,7 @@ public static class CliParser
         ["source"] = ["provider", "name", "url", "allow-unsigned", "force", "json"],
         ["pkg-index"] = ["json"],
         ["offline"] = ["yes", "allow-unsigned", "phase", "relaunched", "json"],
-        ["collection"] = ["allow-unsigned", "yes", "relaunched", "json"],
+        ["collection"] = ["allow-unsigned", "yes", "relaunched", "collection", "msi", "office", "offline", "json"],
         ["export"] = ["source", "include-versions"],
         ["import"] = ["ignore-unavailable", "ignore-versions"],
         ["doctor"] = ["json"],
@@ -116,7 +116,7 @@ public static class CliParser
     {
         ["source"] = SourceActions,
         ["offline"] = OfflineActions,
-        ["collection"] = ["apply"],
+        ["collection"] = ["apply", "export"],
         ["app"] = AppActions,
         ["logs"] = LogActions,
         ["config"] = ["list", "get", "set", "reset", "export", "import"],
@@ -273,12 +273,27 @@ public static class CliParser
 
         if (verb == "collection")
         {
-            if (rest.Count == 0 || rest[0] != "apply")
-                throw new CliUsageException("informe a ação de coleção: apply.");
+            if (rest.Count == 0 || rest[0] is not ("apply" or "export"))
+                throw new CliUsageException("informe a ação de coleção: apply ou export.");
 
-            subcommand = "apply";
+            subcommand = rest[0];
             rest.RemoveAt(0);
-            Exactly("collection apply", rest, 1, "<pasta>");
+            if (subcommand == "apply")
+            {
+                Exactly("collection apply", rest, 1, "<pasta>");
+                if (options.ContainsKey("collection") || options.ContainsKey("msi") || options.ContainsKey("office") || options.ContainsKey("offline"))
+                    throw new CliUsageException("--collection, --msi, --office e --offline só valem em 'collection export'.");
+            }
+            else
+            {
+                Exactly("collection export", rest, 1, "<pasta-destino>");
+                if (!options.ContainsKey("collection"))
+                    throw new CliUsageException("'collection export' exige --collection.");
+                if (!options.ContainsKey("msi"))
+                    throw new CliUsageException("'collection export' exige --msi.");
+                if (options.ContainsKey("allow-unsigned") || options.ContainsKey("yes") || options.ContainsKey("relaunched"))
+                    throw new CliUsageException("--allow-unsigned, --yes e --relaunched só valem em 'collection apply'.");
+            }
         }
 
         if (verb == "app")
