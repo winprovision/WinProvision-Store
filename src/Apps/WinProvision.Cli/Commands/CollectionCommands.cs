@@ -153,7 +153,8 @@ internal sealed class CollectionCommands(CliContext context)
             hasZip ? zipPath : null,
             hasBundle ? bundlePath : null,
             hasOffice ? officePath : null);
-        var previousState = !relaunched ? LoadResumeState(resumeStatePath, collectionHash) : null;
+        // O filho também lê o estado (só o pai o grava): sem isso ele repetiria o que o pai já registrou.
+        var previousState = LoadResumeState(resumeStatePath, collectionHash);
         var alreadyDone = previousState?.Items
             .Where(i => i.Status is AppCollectionItemStatus.Installed or AppCollectionItemStatus.Skipped)
             .Select(i => ItemKey(i.Provider, i.Id))
@@ -570,7 +571,8 @@ internal sealed class CollectionCommands(CliContext context)
         var merged = new List<AppCollectionResultItem>(expectedItems.Count);
         foreach (var (provider, id, _) in expectedItems)
         {
-            if (byKey.Remove(ItemKey(provider, id), out var found))
+            // Só o que foi delegado entra: o resto o pai já registrou.
+            if (byKey.TryGetValue(ItemKey(provider, id), out var found))
             {
                 merged.Add(found);
             }
@@ -588,10 +590,6 @@ internal sealed class CollectionCommands(CliContext context)
                 });
             }
         }
-
-        // Preserva quaisquer itens extras reportados pelo filho.
-        foreach (var extra in byKey.Values)
-            merged.Add(extra);
 
         return merged;
     }

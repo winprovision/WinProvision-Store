@@ -735,6 +735,51 @@ public sealed class CollectionApplyTests : IDisposable
         Assert.Contains("não foram instalados com elevação", stderr.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task RelaunchedChildDoesNotRepeatWhatTheParentAlreadyRecorded()
+    {
+        var folder = Path.Combine(_tempDir, "App-Child-State");
+        Directory.CreateDirectory(folder);
+        var bundlePath = Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName);
+        var resumeDir = Path.Combine(_tempDir, "resume-child-state");
+        var childResultPath = Path.Combine(_tempDir, "child-state-result.json");
+        using (var stream = File.Create(bundlePath))
+        {
+            PackageBundleCodec.Write(stream, new PackageBundle([
+                new BundleEntry("winget", "App.Done", "Done") { InstallationOptions = """{"InstallationScope":"user"}""" },
+                new BundleEntry("winget", "App.Pending", "Pending") { InstallationOptions = """{"InstallationScope":"user"}""" },
+            ]), BundleFormat.UniGetUI);
+        }
+
+        // O pai grava o estado da retomada antes de delegar; o filho o lê, sem alterar.
+        var first = new FakeProvider("winget", [], ["App.Pending"]);
+        var parent = Build(first, new FakeEngines(healthy: true), Path.Combine(_tempDir, "parent.json"), resumeDir, new RecordingProcesses());
+        await parent.Runner.RunAsync(["collection", "apply", folder, "--json"]);
+        var statePath = Path.Combine(resumeDir, "resume-state.json");
+        var stateBefore = await File.ReadAllTextAsync(statePath);
+
+        var child = new FakeProvider("winget", [], []);
+        var harness = Build(child, new FakeEngines(healthy: true), Path.Combine(_tempDir, "unused.json"), resumeDir, new RecordingProcesses());
+        await harness.Runner.RunAsync(["collection", "apply", folder, "--yes", "--relaunched", "--child-result", childResultPath, "--json"]);
+
+        Assert.Equal(["App.Pending"], child.InstalledAttempts);
+        Assert.Equal(stateBefore, await File.ReadAllTextAsync(statePath));
+    }
+
+    [Fact]
+    public void ChildItemsThatWereNotDelegatedAreNotRepeatedInTheResult()
+    {
+        var merged = CollectionCommands.ReconcileChildItems(
+            [("winget", "App.User", "User")],
+            [
+                new AppCollectionResultItem { Provider = "msstore", Id = "9NBLGGH4NNS1", Status = AppCollectionItemStatus.Installed },
+                new AppCollectionResultItem { Provider = "winget", Id = "App.User", Status = AppCollectionItemStatus.Installed },
+            ],
+            timedOut: false);
+
+        Assert.Equal("App.User", Assert.Single(merged).Id);
+    }
+
     private Harness Build(
         FakeProvider provider,
         FakeEngines engines,
