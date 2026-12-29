@@ -8,6 +8,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Corrigido
 
+- **Unattend — tradução de aviso de importação e drivers do WinPE:** atualizada a chave de tradução (`pt-BR` e `en`) do aviso `import.commands`, incluído o caso de drivers em `Microsoft-Windows-PnpCustomizationsWinPE` descartados na importação de XML externo e removidas chaves de idioma órfãs de disco/`pe.cmd`.
 - **Unattend — `PagingFile = None` no `specialize`:** omitido `/d ""` ao chamar `reg.exe add` no PowerShell 5.1 (que descartava o argumento vazio e travava pedindo confirmação para substituir o valor). Testado no `powershell.exe` 5.1 em chave descartável de `HKCU`.
 
 ### Removido

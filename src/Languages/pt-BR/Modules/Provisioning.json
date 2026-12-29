@@ -26,7 +26,6 @@
   "Education N": "Education N",
   "Enterprise": "Enterprise",
   "Enterprise N": "Enterprise N",
-  "Native Windows Setup cannot ask which disk to use; use Automatic script (.cmd).": "A instalação nativa não pergunta qual disco usar; use o script automático (.cmd).",
   "Choosing the disk during installation cannot be combined with an own diskpart script.": "A escolha do disco durante a instalação não pode ser combinada com um script diskpart próprio.",
   "Invalid extra component '{0}' in pass '{1}'.": "Componente extra inválido '{0}' na fase '{1}'.",
   "The {0} XML must have a '{1}' root element.": "O XML de {0} precisa ter '{1}' como elemento raiz.",
@@ -38,7 +37,6 @@
   "A first logon command is longer than {0} characters.": "Um comando de primeiro logon passa de {0} caracteres.",
   "The local account '{0}' is declared more than once.": "A conta local '{0}' está declarada mais de uma vez.",
   "Each driver path must be non-empty and cannot contain line breaks or quotes.": "Cada caminho de driver precisa estar preenchido, sem quebras de linha nem aspas.",
-  "Native Windows Setup ignores the empty, fixed and SATA/NVMe disk checks; use Automatic script (.cmd) to enforce them.": "A instalação nativa ignora os filtros de disco vazio, fixo e SATA/NVMe; use o script automático (.cmd) para aplicá-los.",
   "The password age must be between 1 and 999 days.": "A validade da senha precisa ser de 1 a 999 dias.",
   "Invalid lockout values; the observation window cannot exceed the duration.": "Valores de bloqueio inválidos; a janela de observação não pode passar da duração.",
   "The file is not a Windows answer file (unattend).": "O arquivo não é um arquivo de resposta do Windows (unattend).",
@@ -87,7 +85,7 @@
   "Passwords are stored in plain text in the answer file.": "As senhas ficam em texto puro no arquivo de resposta.",
   "The file was edited by hand. Changes outside the standard settings were not imported.": "O arquivo foi editado à mão. Mudanças fora das configurações padrão não foram importadas.",
   "The file was not created by WinProvision. Only the standard settings were imported; review every tab.": "O arquivo não foi criado pelo WinProvision. Só as configurações padrão foram importadas; revise todas as abas.",
-  "Disk settings and custom commands in this file were not imported.": "Configurações de disco e comandos personalizados deste arquivo não foram importados.",
+  "Disk configuration, Windows image settings, WinPE drivers and custom commands in this file were ignored.": "Configurações de disco, imagem do Windows, drivers do WinPE e comandos personalizados neste arquivo foram ignorados.",
   "A custom script is empty.": "Há um script vazio.",
   "Disable app suggestions (CDM)": "Desativar sugestões de apps (CDM)",
   "Prevent device encryption": "Impedir a criptografia automática do dispositivo",
@@ -152,6 +150,5 @@
   "The Wi-Fi password must have between 8 and 63 characters.": "A senha do Wi-Fi deve ter de 8 a 63 caracteres.",
   "The XML of '{0}' must contain only the component's own elements.": "O XML de '{0}' deve conter apenas os elementos do componente.",
   "The XML of '{0}' is not well-formed.": "O XML de '{0}' está malformado.",
-  "Native Windows Setup requires an explicit GPT or MBR layout; use Automatic script (.cmd) for runtime detection.": "O modo nativo exige layout GPT ou MBR explícito; use o script automático (.cmd) para detecção em tempo de execução.",
   "Classic context menu is no longer supported on recent Windows 11 updates and is ignored.": "O menu de contexto clássico não é mais suportado nas atualizações recentes do Windows 11 e será ignorado."
 }

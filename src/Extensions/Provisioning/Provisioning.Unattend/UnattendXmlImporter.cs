@@ -85,9 +85,10 @@ public static class UnattendXmlImporter
         if (root.Descendants(Ns + "DiskConfiguration").Any()
             || root.Descendants(Ns + "ImageInstall").Any()
             || root.Descendants(Ns + "RunSynchronousCommand").Any()
-            || root.Descendants(Ns + "SynchronousCommand").Any())
+            || root.Descendants(Ns + "SynchronousCommand").Any()
+            || HasIgnoredWindowsPeDrivers(root))
         {
-            warnings.Add(new("import.commands", "Disk configuration, Windows image settings and custom commands in this file were ignored."));
+            warnings.Add(new("import.commands", "Disk configuration, Windows image settings, WinPE drivers and custom commands in this file were ignored."));
         }
         return ApplyStandard(new UnattendPlan
         {
@@ -95,6 +96,11 @@ public static class UnattendXmlImporter
             System = new() { ExpressSettings = UnattendExpressSettings.Interactive },
         }, root);
     }
+
+    private static bool HasIgnoredWindowsPeDrivers(XElement root) =>
+        root.Elements(Ns + "settings").Where(s => (string?)s.Attribute("pass") == "windowsPE")
+            .Elements(Ns + "component").Where(c => (string?)c.Attribute("name") == "Microsoft-Windows-PnpCustomizationsWinPE")
+            .Descendants(Ns + "DriverPaths").Any();
 
     private static XElement? Component(XElement root, string pass, string name) => root
         .Elements(Ns + "settings").Where(s => (string?)s.Attribute("pass") == pass)

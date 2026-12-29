@@ -161,6 +161,61 @@ public sealed class ImportAndIsoTests
         Assert.Contains(imported.Warnings, w => w.Code == "import.commands");
     }
 
+    [Fact]
+    public void ForeignFileWithWinPeDriversWarnsAndIgnoresThem()
+    {
+        const string xml = """
+            <unattend xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
+              <settings pass="windowsPE">
+                <component name="Microsoft-Windows-PnpCustomizationsWinPE" processorArchitecture="amd64">
+                  <DriverPaths>
+                    <PathAndCredentials wcm:action="add" wcm:keyValue="1">
+                      <Path>D:\Drivers\IRST</Path>
+                    </PathAndCredentials>
+                  </DriverPaths>
+                </component>
+              </settings>
+            </unattend>
+            """;
+
+        var imported = UnattendXmlImporter.Import(xml);
+        Assert.Contains(imported.Warnings, w => w.Code == "import.commands");
+    }
+
+    [Theory]
+    [InlineData("pt-BR")]
+    [InlineData("en")]
+    public void ImporterWarningsHaveTranslations(string language)
+    {
+        var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+        var path = Path.Combine(repoRoot, "src", "Languages", language, "Modules", "Provisioning.json");
+        var translations = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path))!;
+
+        var warnings = new List<UnattendIssue>();
+        warnings.AddRange(UnattendXmlImporter.Import("""
+            <unattend xmlns="urn:schemas-microsoft-com:unattend">
+              <settings pass="windowsPE">
+                <component name="Microsoft-Windows-Setup" processorArchitecture="amd64">
+                  <DiskConfiguration />
+                </component>
+              </settings>
+            </unattend>
+            """).Warnings);
+
+        var edited = UnattendXmlBuilder.Build(new UnattendPlan()).Replace("</unattend>", "<!-- edited --></unattend>", StringComparison.Ordinal);
+        warnings.AddRange(UnattendXmlImporter.Import(edited).Warnings);
+
+        Assert.Contains(warnings, w => w.Code == "import.foreign");
+        Assert.Contains(warnings, w => w.Code == "import.commands");
+        Assert.Contains(warnings, w => w.Code == "import.edited");
+
+        foreach (var warning in warnings.DistinctBy(w => w.Code))
+        {
+            Assert.True(translations.TryGetValue(warning.Template, out var translated) && !string.IsNullOrWhiteSpace(translated),
+                $"Missing {language} translation for warning '{warning.Code}': \"{warning.Template}\"");
+        }
+    }
+
     [Theory]
     [InlineData("<!DOCTYPE unattend [<!ENTITY e SYSTEM \"file:///C:/Windows/win.ini\">]><unattend xmlns=\"urn:schemas-microsoft-com:unattend\">&e;</unattend>")]
     [InlineData("<unattend")]

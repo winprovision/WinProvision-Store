@@ -26,7 +26,6 @@
   "Education N": "Education N",
   "Enterprise": "Enterprise",
   "Enterprise N": "Enterprise N",
-  "Native Windows Setup cannot ask which disk to use; use Automatic script (.cmd).": "Native Windows Setup cannot ask which disk to use; use Automatic script (.cmd).",
   "Choosing the disk during installation cannot be combined with an own diskpart script.": "Choosing the disk during installation cannot be combined with an own diskpart script.",
   "Invalid extra component '{0}' in pass '{1}'.": "Invalid extra component '{0}' in pass '{1}'.",
   "The {0} XML must have a '{1}' root element.": "The {0} XML must have a '{1}' root element.",
@@ -38,7 +37,6 @@
   "A first logon command is longer than {0} characters.": "A first logon command is longer than {0} characters.",
   "The local account '{0}' is declared more than once.": "The local account '{0}' is declared more than once.",
   "Each driver path must be non-empty and cannot contain line breaks or quotes.": "Each driver path must be non-empty and cannot contain line breaks or quotes.",
-  "Native Windows Setup ignores the empty, fixed and SATA/NVMe disk checks; use Automatic script (.cmd) to enforce them.": "Native Windows Setup ignores the empty, fixed and SATA/NVMe disk checks; use Automatic script (.cmd) to enforce them.",
   "The password age must be between 1 and 999 days.": "The password age must be between 1 and 999 days.",
   "Invalid lockout values; the observation window cannot exceed the duration.": "Invalid lockout values; the observation window cannot exceed the duration.",
   "The file is not a Windows answer file (unattend).": "The file is not a Windows answer file (unattend).",
@@ -87,7 +85,7 @@
   "Passwords are stored in plain text in the answer file.": "Passwords are stored in plain text in the answer file.",
   "The file was edited by hand. Changes outside the standard settings were not imported.": "The file was edited by hand. Changes outside the standard settings were not imported.",
   "The file was not created by WinProvision. Only the standard settings were imported; review every tab.": "The file was not created by WinProvision. Only the standard settings were imported; review every tab.",
-  "Disk settings and custom commands in this file were not imported.": "Disk settings and custom commands in this file were not imported.",
+  "Disk configuration, Windows image settings, WinPE drivers and custom commands in this file were ignored.": "Disk configuration, Windows image settings, WinPE drivers and custom commands in this file were ignored.",
   "A custom script is empty.": "A custom script is empty.",
   "Disable app suggestions (CDM)": "Disable app suggestions (CDM)",
   "Prevent device encryption": "Prevent device encryption",
@@ -152,6 +150,5 @@
   "The Wi-Fi password must have between 8 and 63 characters.": "The Wi-Fi password must have between 8 and 63 characters.",
   "The XML of '{0}' must contain only the component's own elements.": "The XML of '{0}' must contain only the component's own elements.",
   "The XML of '{0}' is not well-formed.": "The XML of '{0}' is not well-formed.",
-  "Native Windows Setup requires an explicit GPT or MBR layout; use Automatic script (.cmd) for runtime detection.": "Native Windows Setup requires an explicit GPT or MBR layout; use Automatic script (.cmd) for runtime detection.",
   "Classic context menu is no longer supported on recent Windows 11 updates and is ignored.": "Classic context menu is no longer supported on recent Windows 11 updates and is ignored."
 }
