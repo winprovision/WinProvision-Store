@@ -173,6 +173,21 @@ public sealed record UnattendSystemSection
     public IReadOnlyList<UnattendEnvironmentVariable> EnvironmentVariables { get; set; } = [];
     public IReadOnlyList<UnattendFileAssociation> FileAssociations { get; set; } = [];
     public IReadOnlyList<UnattendNetworkDrive> NetworkDrives { get; set; } = [];
+    public UnattendTerminal Terminal { get; set; } = new();
+}
+
+/// <summary>Windows Terminal. Vazio mantém o padrão.</summary>
+public sealed record UnattendTerminal
+{
+    /// <summary><c>PowerShell</c>, <c>WindowsPowerShell</c>, <c>Cmd</c>, nome do perfil ou GUID.</summary>
+    public string DefaultProfile { get; set; } = "";
+
+    public string ColorScheme { get; set; } = "";
+    public string FontFace { get; set; } = "";
+    public int? FontSize { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsEmpty => DefaultProfile.Length == 0 && ColorScheme.Length == 0 && FontFace.Length == 0 && FontSize is null;
 }
 
 /// <summary>Do sistema com <see cref="Machine"/>; senão, do usuário.</summary>

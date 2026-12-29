@@ -47,6 +47,7 @@ public sealed record UnattendIssue(string Code, string Message)
         "system.environment" => "System.EnvironmentVariables",
         "system.associations" => "System.FileAssociations",
         "system.drives" => "System.NetworkDrives",
+        "system.terminal" => "System.Terminal",
         "accounts.passwordAge" => "AccountsAndNetwork.PasswordMaxAgeDays",
         "accounts.lockout" => "AccountsAndNetwork.Lockout",
         "accounts.plainText" => "AccountsAndNetwork.ObscurePasswords",

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Xml.Linq;
 
 namespace WinProvision.Providers.Provisioning.Unattend;
@@ -19,6 +20,7 @@ internal static class UnattendUserResourcesBuilder
 
         AddAssociations(c, s.FileAssociations);
         AddDrives(c, s.NetworkDrives);
+        AddTerminal(c, s.Terminal);
     }
 
     /// <summary>Importadas no <c>specialize</c>, valem para todas as contas criadas depois.</summary>
@@ -59,6 +61,23 @@ internal static class UnattendUserResourcesBuilder
                 c.DefaultUser.Add($"New-Item -Path {mount} -Force;\nSet-ItemProperty -LiteralPath {mount} -Name '_LabelFromReg' -Value {PsQuote(drive.Label)};");
             }
         }
+    }
+
+    private static void AddTerminal(UnattendBuildContext c, UnattendTerminal terminal)
+    {
+        if (terminal.IsEmpty)
+            return;
+
+        var values = new JsonObject
+        {
+            ["defaultProfile"] = terminal.DefaultProfile,
+            ["colorScheme"] = terminal.ColorScheme,
+            ["fontFace"] = terminal.FontFace,
+            ["fontSize"] = terminal.FontSize,
+        };
+        c.Embed("TerminalSettings.json", values.ToJsonString());
+        // No primeiro logon, com o usuário já criado; o script cuida da nova tentativa.
+        c.FirstLogon.InvokeFile(c.EmbedResource("TerminalSettings.ps1"));
     }
 
     private static string PsQuote(string value) => UnattendXmlBuilder.PsQuote(value);

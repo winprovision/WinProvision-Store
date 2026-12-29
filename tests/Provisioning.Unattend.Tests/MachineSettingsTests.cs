@@ -90,6 +90,21 @@ public sealed class MachineSettingsTests
         Assert.Equal(xml, UnattendXmlBuilder.Build(UnattendXmlImporter.Import(xml).Plan));
     }
 
+    [Fact]
+    public void ConfiguresTheTerminalAtFirstLogon()
+    {
+        var plan = new UnattendPlan { System = new() { Terminal = new() { DefaultProfile = "Cmd", FontSize = 14 } } };
+        var files = Files(Build(plan));
+
+        Assert.Contains("TerminalSettings.ps1", files["FirstLogon.ps1"]);
+        Assert.Contains("\"fontSize\":14", files["TerminalSettings.json"]);
+        Assert.Contains("Register-ScheduledTask", files["TerminalSettings.ps1"]);
+        Assert.DoesNotContain("TerminalSettings", UnattendXmlBuilder.Build(new UnattendPlan()));
+
+        var bad = new UnattendPlan { System = new() { Terminal = new() { FontSize = 7 } } };
+        Assert.Equal("system.terminal", Assert.Single(UnattendValidator.Validate(bad).Errors).Code);
+    }
+
     [Theory]
     [InlineData("system.environment")]
     [InlineData("system.associations")]

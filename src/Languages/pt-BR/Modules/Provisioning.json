@@ -139,5 +139,6 @@
   "The accent color must look like #RRGGBB.": "A cor de destaque deve ter o formato #RRGGBB.",
   "Environment variables need a unique name without '=' and a one-line value.": "As variáveis de ambiente precisam de um nome único sem '=' e de um valor em uma linha.",
   "Each file association needs a unique extension like .txt and a ProgID.": "Cada associação precisa de uma extensão única, como .txt, e de um ProgID.",
-  "Network drives need a unique letter from D: to Z: and a \\\\server\\share path.": "As unidades de rede precisam de uma letra única de D: a Z: e de um caminho \\\\servidor\\compartilhamento."
+  "Network drives need a unique letter from D: to Z: and a \\\\server\\share path.": "As unidades de rede precisam de uma letra única de D: a Z: e de um caminho \\\\servidor\\compartilhamento.",
+  "Terminal font size must be between 8 and 32, in one-line texts.": "A fonte do Terminal deve ter tamanho entre 8 e 32, com textos em uma linha."
 }

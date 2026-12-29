@@ -176,6 +176,10 @@ public static partial class UnattendValidator
             || Repeats(s.NetworkDrives.Select(d => d.Letter)))
             error("system.drives", "Network drives need a unique letter from D: to Z: and a \\\\server\\share path.");
 
+        var t = s.Terminal;
+        if (t.FontSize is < 8 or > 32 || new[] { t.DefaultProfile, t.ColorScheme, t.FontFace }.Any(v => v.Any(char.IsControl)))
+            error("system.terminal", "Terminal font size must be between 8 and 32, in one-line texts.");
+
         static bool Repeats(IEnumerable<string> values) =>
             values.GroupBy(v => v, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1);
 

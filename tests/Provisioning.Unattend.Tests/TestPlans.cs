@@ -55,6 +55,7 @@ internal static class TestPlans
             EnvironmentVariables = [new("TOOLS", @"C:\Tools", true), new("EDITOR", "notepad")],
             FileAssociations = [new(".txt", "txtfile")],
             NetworkDrives = [new("Z:", @"\\servidor\dados", "Dados")],
+            Terminal = new() { DefaultProfile = "PowerShell", FontSize = 12 },
         },
         AppsAndScripts = new()
         {

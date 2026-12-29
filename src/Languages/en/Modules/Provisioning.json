@@ -139,5 +139,6 @@
   "The accent color must look like #RRGGBB.": "The accent color must look like #RRGGBB.",
   "Environment variables need a unique name without '=' and a one-line value.": "Environment variables need a unique name without '=' and a one-line value.",
   "Each file association needs a unique extension like .txt and a ProgID.": "Each file association needs a unique extension like .txt and a ProgID.",
-  "Network drives need a unique letter from D: to Z: and a \\\\server\\share path.": "Network drives need a unique letter from D: to Z: and a \\\\server\\share path."
+  "Network drives need a unique letter from D: to Z: and a \\\\server\\share path.": "Network drives need a unique letter from D: to Z: and a \\\\server\\share path.",
+  "Terminal font size must be between 8 and 32, in one-line texts.": "Terminal font size must be between 8 and 32, in one-line texts."
 }
