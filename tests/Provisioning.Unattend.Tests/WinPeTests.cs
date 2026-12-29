@@ -108,11 +108,16 @@ public sealed class WinPeTests
     }
 
     [Fact]
-    public void ScriptIsTheDefaultModeAndNativeModeWarnsAboutIgnoredDiskChecks()
+    public void InteractiveIsTheDefaultModeAndXmlOmitsDiskAndImage()
     {
-        Assert.Equal(UnattendPeMode.GeneratedScript, new UnattendPlan().DiskAndPe.PeMode);
-        var native = UnattendValidator.Validate(new UnattendPlan { DiskAndPe = new() { PeMode = UnattendPeMode.Native } });
-        Assert.Contains(native.Warnings, w => w.Code == "disk.safetyIgnored");
+        Assert.Equal(UnattendPeMode.Interactive, new UnattendPlan().DiskAndPe.PeMode);
+        foreach (var preset in UnattendPresets.All)
+        {
+            var doc = Build(preset.Create());
+            var winPe = Settings(doc, "windowsPE")!;
+            Assert.Empty(winPe.Descendants(U + "DiskConfiguration"));
+            Assert.Empty(winPe.Descendants(U + "ImageInstall"));
+        }
     }
 
     [Theory]
@@ -174,16 +179,14 @@ public sealed class WinPeTests
     }
 
     [Theory]
-    [InlineData(UnattendPeMode.Interactive, true, false, "Windows Setup asks where to install.")]
-    [InlineData(UnattendPeMode.Native, true, false, "Windows Setup erases disk 0 without asking (GPT).")]
-    [InlineData(UnattendPeMode.GeneratedScript, true, false, "The script installs on disk 0 only if it is empty (GPT).")]
-    [InlineData(UnattendPeMode.GeneratedScript, false, false, "The script erases disk 0 without asking (GPT).")]
-    [InlineData(UnattendPeMode.GeneratedScript, true, true, "The script asks which disk to use and erases it only after you type ERASE (GPT).")]
-    public void SummaryTellsWhatWillBeErased(UnattendPeMode mode, bool onlyEmpty, bool ask, string expected)
+    [InlineData(UnattendPeMode.Interactive)]
+    [InlineData(UnattendPeMode.Native)]
+    [InlineData(UnattendPeMode.GeneratedScript)]
+    public void SummaryStatesWindowsSetupChoosesDisk(UnattendPeMode mode)
     {
-        var plan = new UnattendPlan { DiskAndPe = new() { PeMode = mode, RequireEmptyDisk = onlyEmpty, AskTargetDisk = ask } };
+        var plan = new UnattendPlan { DiskAndPe = new() { PeMode = mode } };
 
-        Assert.Equal(expected, UnattendPlanSummary.Describe(plan)[1].ToString());
+        Assert.Equal("Windows Setup asks where to install.", UnattendPlanSummary.Describe(plan)[1].ToString());
     }
 
     [Fact]
@@ -359,7 +362,7 @@ public sealed class WinPeTests
     [Fact]
     public void AskedDiskIsUsedByDiskpartAndRejectsOwnDiskpartScript()
     {
-        var plan = new UnattendPlan { DiskAndPe = new() { AskTargetDisk = true } };
+        var plan = new UnattendPlan { DiskAndPe = new() { PeMode = UnattendPeMode.GeneratedScript, AskTargetDisk = true } };
         var script = string.Join('\n', UnattendWinPeScriptBuilder.Build(plan));
 
         Assert.Contains("echo:SELECT DISK=%TARGET_DISK%", script, StringComparison.Ordinal);
@@ -373,18 +376,17 @@ public sealed class WinPeTests
     }
 
     [Theory]
-    [InlineData(UnattendPartitionLayout.Gpt, UnattendRecoveryMode.Partition, "4", new[] { "1", "2", "4" })]
-    [InlineData(UnattendPartitionLayout.Gpt, UnattendRecoveryMode.None, "3", new[] { "1", "3" })]
-    [InlineData(UnattendPartitionLayout.Mbr, UnattendRecoveryMode.Partition, "3", new[] { "1", "2", "3" })]
-    [InlineData(UnattendPartitionLayout.Mbr, UnattendRecoveryMode.None, "2", new[] { "1", "2" })]
-    public void NativeModeBuildsOfficialDiskConfigurationAndImageInstall(
+    [InlineData(UnattendPartitionLayout.Gpt, UnattendRecoveryMode.Partition)]
+    [InlineData(UnattendPartitionLayout.Gpt, UnattendRecoveryMode.None)]
+    [InlineData(UnattendPartitionLayout.Mbr, UnattendRecoveryMode.Partition)]
+    [InlineData(UnattendPartitionLayout.Mbr, UnattendRecoveryMode.None)]
+    public void AnswerFileKeepsLanguageKeyAndOmitsDiskImageAndDrivers(
         UnattendPartitionLayout layout,
-        UnattendRecoveryMode recovery,
-        string windowsPartitionId,
-        string[] modifiedPartitionIds)
+        UnattendRecoveryMode recovery)
     {
         var plan = new UnattendPlan
         {
+            General = new() { ProductKey = "ABCDE-12345-ABCDE-12345-ABCDE", BypassWindows11Requirements = true },
             DiskAndPe = new()
             {
                 PeMode = UnattendPeMode.Native,
@@ -405,21 +407,11 @@ public sealed class WinPeTests
         Assert.Equal("pt-BR", intl.Element(U + "SetupUILanguage")?.Element(U + "UILanguage")?.Value);
         Assert.Equal("pt-BR", intl.Element(U + "UILanguage")?.Value);
 
-        var pnp = winPe.Elements(U + "component").Single(c => (string?)c.Attribute("name") == "Microsoft-Windows-PnpCustomizationsWinPE");
-        Assert.Equal([@"D:\Drivers\IRST", @"D:\Drivers\VirtIO"], pnp.Descendants(U + "Path").Select(p => p.Value).ToArray());
-
-        var disk = winPe.Descendants(U + "DiskConfiguration").Single().Element(U + "Disk")!;
-        Assert.Equal("1", disk.Element(U + "DiskID")?.Value);
-        Assert.Equal("true", disk.Element(U + "WillWipeDisk")?.Value);
-
-        var modify = disk.Element(U + "ModifyPartitions")!.Elements(U + "ModifyPartition").ToList();
-        Assert.Equal(Enumerable.Range(1, modify.Count).Select(i => i.ToString(System.Globalization.CultureInfo.InvariantCulture)), modify.Select(m => m.Element(U + "Order")!.Value));
-        Assert.Equal(modifiedPartitionIds, modify.Select(m => m.Element(U + "PartitionID")!.Value).ToArray());
-
-        var osImage = winPe.Descendants(U + "ImageInstall").Single().Element(U + "OSImage")!;
-        Assert.Equal("1", osImage.Element(U + "InstallTo")?.Element(U + "DiskID")?.Value);
-        Assert.Equal(windowsPartitionId, osImage.Element(U + "InstallTo")?.Element(U + "PartitionID")?.Value);
-        Assert.Equal("true", osImage.Element(U + "Compact")?.Value);
+        Assert.Empty(winPe.Descendants(U + "Microsoft-Windows-PnpCustomizationsWinPE"));
+        Assert.Empty(winPe.Descendants(U + "DiskConfiguration"));
+        Assert.Empty(winPe.Descendants(U + "ImageInstall"));
+        Assert.NotEmpty(winPe.Descendants(U + "ProductKey"));
+        Assert.Equal(2, winPe.Descendants(U + "RunSynchronousCommand").Count());
     }
 
     [Theory]
@@ -453,7 +445,7 @@ public sealed class WinPeTests
     }
 
     [Fact]
-    public void DismAndRobocopyUseFastFlagsAndVmIsoEmbedsSingleCommand()
+    public void DismAndRobocopyUseFastFlagsAndVmIsoContainsOnlyAnswerFile()
     {
         var vm = Preset(UnattendPresets.VirtualMachine);
         var script = string.Join('\n', UnattendWinPeScriptBuilder.Build(vm));
@@ -471,11 +463,8 @@ public sealed class WinPeTests
             System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(first[10..]));
         var xmlDoc = UnattendXmlBuilder.ParseXml(Encoding.UTF8.GetString(xmlBytes));
         var winPeCommands = Settings(xmlDoc, "windowsPE")!.Descendants(U + "RunSynchronousCommand").ToList();
-        Assert.Equal(3, winPeCommands.Count);
-        Assert.Contains(@"call %d:\pe.cmd", winPeCommands[^1].Element(U + "Path")!.Value);
-
-        var second = first[first[0]..];
-        Assert.Equal("PE.CMD;1", Encoding.ASCII.GetString(second.Slice(33, second[32])));
+        Assert.Equal(2, winPeCommands.Count);
+        Assert.DoesNotContain(winPeCommands, c => c.Element(U + "Path")!.Value.Contains("pe.cmd", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Executa os <c>echo</c> no cmd.exe (em uma pasta temporária) e compara com o script original.</summary>

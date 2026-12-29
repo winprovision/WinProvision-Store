@@ -102,18 +102,19 @@ public sealed class UnattendViewModelTests
     {
         var model = new UnattendViewModel();
 
-        Assert.Contains("GPT", model.Summary[1], StringComparison.Ordinal);
-        Assert.Contains("diskpart.exe", model.PeScriptText(), StringComparison.Ordinal);
-        var fixedDisk = model.Summary[1];
-        model.PartitionAsk = true;
-        Assert.NotEqual(fixedDisk, model.Summary[1]);
-        Assert.Contains("ERASE", model.Summary[1], StringComparison.Ordinal);
+        Assert.Contains("Windows Setup", model.Summary[1], StringComparison.Ordinal);
     }
 
     [Fact]
     public void ClickingAProblemOpensTheTabThatFixesIt()
     {
-        var model = new UnattendViewModel { ComputerName = "1234", DiskIndex = -1 };
+        var model = new UnattendViewModel
+        {
+            ComputerName = "1234",
+            PagingMode = new UnattendViewModel().PagingModes.Single(m => m.Value is WinProvision.Providers.Provisioning.Unattend.UnattendPagingFileMode.Custom),
+            PagingInitialMb = 4096,
+            PagingMaximumMb = 1024,
+        };
 
         var disk = model.Problems.Single(p => p.Tab == 1);
         Assert.Contains(model.Problems, p => p.Tab == 0);

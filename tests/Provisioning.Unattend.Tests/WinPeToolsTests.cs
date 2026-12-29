@@ -61,7 +61,6 @@ public sealed partial class WinPeToolsTests
         {
             var paths = Settings(Build(plan), "windowsPE")!.Descendants(U + "Path").Select(p => p.Value).ToList();
 
-            Assert.NotEmpty(paths);
             Assert.All(paths, path => Assert.Contains(Path.GetFileNameWithoutExtension(path.Split(' ')[0]).ToLowerInvariant(), Allowed));
         }
     }

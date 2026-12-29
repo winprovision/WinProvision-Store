@@ -331,7 +331,7 @@ winprovision unattend validate <arquivo.xml> [--json]
 ```
 
 - **Origem** (informe exatamente uma): `--preset <default|clean|corporate|vm>`, `--plan <plano.json>` ou `--from-xml <autounattend.xml>`.
-- **Sobrescritas**: `--edition <id>`, `--computer-name <nome>`, `--language <pt-BR>`, `--bypass-win11`, `--ask-disk`.
+- **Sobrescritas**: `--edition <id>`, `--computer-name <nome>`, `--language <pt-BR>`, `--bypass-win11`.
 - `--not-autounattend`: gera o arquivo sem o nome automático `autounattend.xml` quando desejado.
 
 **Exemplos:**

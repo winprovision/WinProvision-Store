@@ -14,17 +14,13 @@ public sealed class BundleTests : IDisposable
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     [Fact]
-    public void ValidateDirectoryChecksHashesAndThePeScript()
+    public void ValidateDirectoryChecksHashesAndAnswerFile()
     {
         var target = Path.Combine(_root, "media");
         Assert.Contains(UnattendMediaBundleBuilder.ValidateDirectory(_root).Errors, e => e.Code == "bundle.manifest");
 
         UnattendMediaBundleBuilder.Export(new UnattendMediaBundleOptions { Plan = Preset(UnattendPresets.VirtualMachine), TargetDirectory = target });
         Assert.Empty(UnattendMediaBundleBuilder.ValidateDirectory(target).Errors);
-
-        File.Delete(Path.Combine(target, "pe.cmd"));
-        var codes = UnattendMediaBundleBuilder.ValidateDirectory(target).Errors.Select(e => e.Code).ToList();
-        Assert.Equal(["bundle.missingFile", "bundle.peScript"], codes);
 
         File.AppendAllText(Path.Combine(target, "autounattend.xml"), " ");
         Assert.Contains(UnattendMediaBundleBuilder.ValidateDirectory(target).Errors, e => e.Code == "bundle.hash");
@@ -90,11 +86,12 @@ public sealed class BundleTests : IDisposable
     }
 
     [Fact]
-    public void ExportsGeneratedScriptBundleWithExternalPeCmdAndSingleWinPeCommand()
+    public void ExportsBundleWithoutPeCmdAndWithoutDiskOrImage()
     {
         var targetDir = Path.Combine(_root, "script-usb");
         var plan = new UnattendPlan
         {
+            General = new() { BypassWindows11Requirements = true },
             DiskAndPe = new() { PeMode = UnattendPeMode.GeneratedScript, Layout = UnattendPartitionLayout.Gpt },
         };
 
@@ -104,11 +101,12 @@ public sealed class BundleTests : IDisposable
             TargetDirectory = targetDir,
         });
 
-        Assert.True(File.Exists(Path.Combine(targetDir, "pe.cmd")));
+        Assert.False(File.Exists(Path.Combine(targetDir, "pe.cmd")));
         var doc = UnattendXmlBuilder.ParseXml(File.ReadAllText(Path.Combine(targetDir, "autounattend.xml")));
-        var winPeCommands = Settings(doc, "windowsPE")!.Descendants(U + "RunSynchronousCommand").ToList();
-        Assert.Single(winPeCommands);
-        Assert.Contains(@"call %d:\pe.cmd", winPeCommands[0].Element(U + "Path")!.Value);
+        var winPe = Settings(doc, "windowsPE")!;
+        Assert.Empty(winPe.Descendants(U + "DiskConfiguration"));
+        Assert.Empty(winPe.Descendants(U + "ImageInstall"));
+        Assert.NotEmpty(winPe.Descendants(U + "RunSynchronousCommand"));
     }
 
     [Theory]

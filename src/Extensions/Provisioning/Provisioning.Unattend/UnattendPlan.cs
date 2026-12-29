@@ -65,7 +65,7 @@ public sealed record UnattendGeneralSection
 
 public sealed record UnattendDiskSection
 {
-    public UnattendPeMode PeMode { get; set; } = UnattendPeMode.GeneratedScript;
+    public UnattendPeMode PeMode { get; set; } = UnattendPeMode.Interactive;
     public string CustomPeScript { get; set; } = "";
     public bool CompactOs { get; set; }
     public bool PauseBeforePartitioning { get; set; }

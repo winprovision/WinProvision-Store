@@ -30,17 +30,6 @@ public static class UnattendIsoWriter
     public static byte[] Build(UnattendPlan plan, DateTimeOffset? timestamp = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        if (plan.DiskAndPe.PeMode is UnattendPeMode.GeneratedScript or UnattendPeMode.CustomScript)
-        {
-            var xmlBytes = UnattendXmlBuilder.BuildBytes(plan, new UnattendWinPeBuildOptions(ExternalPeScriptFileName));
-            var peBytes = UnattendWinPeScriptBuilder.BuildScriptBytes(plan);
-            return Build(
-            [
-                new(plan.OutputOptions.FileName, xmlBytes),
-                new(ExternalPeScriptFileName, peBytes),
-            ], timestamp);
-        }
-
         return Build(plan.OutputOptions.FileName, UnattendXmlBuilder.BuildBytes(plan), timestamp);
     }
 

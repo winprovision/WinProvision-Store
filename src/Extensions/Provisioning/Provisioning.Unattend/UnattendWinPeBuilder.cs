@@ -40,33 +40,6 @@ internal static class UnattendWinPeBuilder
         if (options?.OmitWindowsPePass == true)
             return [];
 
-        var disk = plan.DiskAndPe;
-        if (disk.PeMode is UnattendPeMode.GeneratedScript or UnattendPeMode.CustomScript)
-        {
-            // O startnet.cmd já chama o script: um comando aqui o faria rodar duas vezes, pois o wpeinit lê o answer file.
-            if (options?.ScriptStartedByImage == true)
-                return [];
-
-            IReadOnlyList<string> commands;
-            if (!string.IsNullOrWhiteSpace(options?.ExternalPeScriptFileName))
-            {
-                commands = [UnattendWinPeScriptBuilder.BuildExternalRunnerCommand(options.ExternalPeScriptFileName)];
-            }
-            else
-            {
-                var script = disk.PeMode == UnattendPeMode.CustomScript
-                    ? UnattendWinPeScriptBuilder.SplitLines(disk.CustomPeScript)
-                    : UnattendWinPeScriptBuilder.Build(plan);
-                commands = UnattendWinPeScriptBuilder.ToRunCommands(script);
-            }
-
-            if (plan.General.BypassWindows11Requirements)
-                commands = [.. ConsolidatedLabConfigCommand, .. commands];
-
-            return [componentFactory("Microsoft-Windows-Setup",
-                [Commands("RunSynchronous", "RunSynchronousCommand", "Path", commands)])];
-        }
-
         var general = plan.General;
         var components = new List<XElement>();
 
@@ -79,18 +52,6 @@ internal static class UnattendWinPeBuilder
                 E("SystemLocale", general.DisplayLanguage),
                 E("UILanguage", general.DisplayLanguage),
                 E("UserLocale", general.DisplayLanguage),
-            ]));
-        }
-
-        if (disk.DriverPaths.Count > 0)
-        {
-            components.Add(componentFactory("Microsoft-Windows-PnpCustomizationsWinPE",
-            [
-                E("DriverPaths", disk.DriverPaths.Select((path, index) =>
-                    new XElement(Ns + "PathAndCredentials",
-                        new XAttribute(Wcm + "action", "add"),
-                        new XAttribute(Wcm + "keyValue", Invariant($"{index + 1}")),
-                        E("Path", path)))),
             ]));
         }
 
@@ -107,18 +68,8 @@ internal static class UnattendWinPeBuilder
             _ => Key("00000-00000-00000-00000-00000", "Always"),
         };
 
-        XElement? diskConfiguration = null;
-        XElement? imageInstall = null;
-        if (disk.PeMode == UnattendPeMode.Native)
-        {
-            (diskConfiguration, var windowsPartitionId) = BuildDiskConfiguration(disk);
-            imageInstall = BuildImageInstall(disk, windowsPartitionId);
-        }
-
         components.Add(componentFactory("Microsoft-Windows-Setup",
         [
-            diskConfiguration,
-            imageInstall,
             E("UserData", productKey, E("AcceptEula", "true")),
             E("UseConfigurationSet", general.UseDistributionShare ? "true" : "false"),
             Commands("RunSynchronous", "RunSynchronousCommand", "Path", commandsList),

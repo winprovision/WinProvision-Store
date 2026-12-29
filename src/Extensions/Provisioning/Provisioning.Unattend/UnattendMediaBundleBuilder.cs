@@ -116,14 +116,8 @@ public static class UnattendMediaBundleBuilder
             RecordFile(destination);
         }
 
-        var usesExternalPeScript = plan.DiskAndPe.PeMode is UnattendPeMode.GeneratedScript or UnattendPeMode.CustomScript;
-        var xmlBytes = usesExternalPeScript
-            ? UnattendXmlBuilder.BuildBytes(plan, new UnattendWinPeBuildOptions(UnattendIsoWriter.ExternalPeScriptFileName))
-            : UnattendXmlBuilder.BuildBytes(plan);
+        var xmlBytes = UnattendXmlBuilder.BuildBytes(plan);
         WriteBytes(Path.Combine(targetRoot, plan.OutputOptions.FileName), xmlBytes);
-
-        if (usesExternalPeScript)
-            WriteBytes(Path.Combine(targetRoot, UnattendIsoWriter.ExternalPeScriptFileName), UnattendWinPeScriptBuilder.BuildScriptBytes(plan));
 
         if (hasProfile)
             WriteBytes(Path.Combine(appRoot, ProfileFileName), options.ProfileJsonBytes!);

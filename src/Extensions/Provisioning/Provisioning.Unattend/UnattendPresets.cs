@@ -11,10 +11,10 @@ public static class UnattendPresets
 
     public static IReadOnlyList<UnattendPreset> All { get; } =
     [
-        new(Default, "Default", "Installs by script on an empty disk 0; local Admin account, recommended app removal and WinProvision at first logon.", CreateDefault),
+        new(Default, "Default", "Local Admin account, recommended app removal and WinProvision at first logon.", CreateDefault),
         new(Clean, "Clean / Privacy", "Removes recommended apps, disables suggestions, widgets and web search.", CreateClean),
         new(Corporate, "Corporate / IT", "Password expiration, account lockout, restrained updates and WinProvision at first logon.", CreateCorporate),
-        new(VirtualMachine, "VM / Testing", "Wipes disk 0 without asking, skips Windows 11 requirements and installs guest tools.", CreateVirtualMachine),
+        new(VirtualMachine, "VM / Testing", "Skips Windows 11 requirements and installs guest tools.", CreateVirtualMachine),
     ];
 
     public static UnattendPreset? Find(string id) =>
@@ -78,7 +78,6 @@ public static class UnattendPresets
         return plan with
         {
             General = new() { BypassWindows11Requirements = true, BypassNetworkRequirement = true },
-            DiskAndPe = new() { PeMode = UnattendPeMode.GeneratedScript, Layout = UnattendPartitionLayout.Gpt, RequireEmptyDisk = false },
             AccountsAndNetwork = plan.AccountsAndNetwork with
             {
                 Wifi = new() { Mode = UnattendWifiMode.Skip },

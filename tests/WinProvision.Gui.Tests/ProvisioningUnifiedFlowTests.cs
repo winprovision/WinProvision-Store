@@ -171,7 +171,9 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
         Assert.Equal(5, vm.Readiness.Count);
         Assert.True(vm.Readiness[1].IsOk);
 
-        vm.Unattend.DiskIndex = -1;
+        vm.Unattend.PagingMode = vm.Unattend.PagingModes.Single(m => m.Value is WinProvision.Providers.Provisioning.Unattend.UnattendPagingFileMode.Custom);
+        vm.Unattend.PagingInitialMb = 4096;
+        vm.Unattend.PagingMaximumMb = 1024;
         Assert.False(vm.Readiness[1].IsOk);
         Assert.False(vm.IsReady);
     }

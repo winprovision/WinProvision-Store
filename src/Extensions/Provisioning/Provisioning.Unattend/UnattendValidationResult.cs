@@ -15,12 +15,13 @@ public sealed record UnattendIssue(string Code, string Message)
 
     public IReadOnlyList<string> Arguments { get; init; } = [];
 
-    public UnattendSection Section => Code.Split('.')[0] switch
+    public UnattendSection Section => Code == "system.paging" ? UnattendSection.Disk : Code.Split('.')[0] switch
     {
         "general" => UnattendSection.General,
         "disk" => UnattendSection.Disk,
         "accounts" or "wifi" => UnattendSection.Accounts,
         "appearance" => UnattendSection.Appearance,
+        "system" => UnattendSection.System,
         "apps" or "scripts" => UnattendSection.Apps,
         _ => UnattendSection.File,
     };

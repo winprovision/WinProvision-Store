@@ -218,14 +218,10 @@ public sealed class ImportAndIsoTests
             Assert.Equal(expected + ";1", encoding.GetString(file.Slice(33, file[32])));
             var content = image.AsSpan(BinaryPrimitives.ReadInt32LittleEndian(file[2..]) * 2048, BinaryPrimitives.ReadInt32LittleEndian(file[10..]));
             var xmlText = Encoding.UTF8.GetString(content);
-            Assert.Contains("call %d:\\pe.cmd", xmlText);
-            Assert.DoesNotContain(">>X:\\pe.cmd", xmlText);
-
-            var secondFile = file[file[0]..];
-            var expectedPe = encoding == Encoding.ASCII ? "PE.CMD;1" : "pe.cmd;1";
-            Assert.Equal(expectedPe, encoding.GetString(secondFile.Slice(33, secondFile[32])));
-            var peContent = image.AsSpan(BinaryPrimitives.ReadInt32LittleEndian(secondFile[2..]) * 2048, BinaryPrimitives.ReadInt32LittleEndian(secondFile[10..]));
-            Assert.Equal(UnattendWinPeScriptBuilder.BuildScriptBytes(plan), peContent.ToArray());
+            Assert.DoesNotContain("DiskConfiguration", xmlText, StringComparison.Ordinal);
+            Assert.DoesNotContain("ImageInstall", xmlText, StringComparison.Ordinal);
+            Assert.DoesNotContain("call %d:\\pe.cmd", xmlText, StringComparison.Ordinal);
+            Assert.DoesNotContain(">>X:\\pe.cmd", xmlText, StringComparison.Ordinal);
         }
     }
 }

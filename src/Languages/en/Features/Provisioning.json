@@ -1,5 +1,11 @@
 {
   "All users": "All users",
+  "Applied during specialize on C:.": "Applied during specialize on C:.",
+  "Applied during specialize.": "Applied during specialize.",
+  "Defined by Windows Setup or by the WinPE module.": "Defined by Windows Setup or by the WinPE module.",
+  "Disk and Windows image": "Disk and Windows image",
+  "Not configured here": "Not configured here",
+  "System storage": "System storage",
   "Add package": "Add package",
   "Previous": "Previous",
   "Next": "Next",

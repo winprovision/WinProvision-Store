@@ -67,7 +67,6 @@ public sealed class ValidatorTests
         Rejects("disk.layoutConflict", Disk(new() { Layout = UnattendPartitionLayout.Mbr, CustomDiskpartScript = "CONVERT GPT\nASSIGN LETTER=W\nASSIGN LETTER=S" }));
         Rejects("disk.diskpartLetters", Disk(new() { CustomDiskpartScript = "CLEAN" }));
         Rejects("disk.peScript", new() { DiskAndPe = new() { PeMode = UnattendPeMode.CustomScript } });
-        Rejects("build", new() { DiskAndPe = new() { PeMode = UnattendPeMode.CustomScript, CustomPeScript = new string('x', 300) } });
         Rejects("disk.nativeLayout", new() { DiskAndPe = new() { PeMode = UnattendPeMode.Native, Layout = UnattendPartitionLayout.Automatic } });
         Rejects("disk.driverPath", new() { DiskAndPe = new() { DriverPaths = [@"D:\bad""path"] } });
         Rejects("disk.driverPath", new() { DiskAndPe = new() { DriverPaths = ["  "] } });
@@ -89,7 +88,6 @@ public sealed class ValidatorTests
     {
         var result = UnattendValidator.Validate(Preset(UnattendPresets.VirtualMachine));
         Assert.True(result.IsValid);
-        Assert.Contains(result.Warnings, w => w.Code == "disk.wipe");
         Assert.Contains(result.Warnings, w => w.Code == "accounts.emptyPassword");
 
         var classic = UnattendValidator.Validate(new UnattendPlan { Appearance = new() { ClassicContextMenu = true } });
