@@ -310,6 +310,7 @@ internal sealed class CollectionCommands(CliContext context)
 
                 if (pendingUserEntries.Count > 0)
                 {
+                    await InstallDependenciesAsync(pendingUserEntries, installedByProvider, cli, ct);
                     var expected = pendingUserEntries.Select(e => (e.ProviderId, e.PackageId, e.Name ?? e.PackageId)).ToList();
                     var delegation = await RunUserItemsWithoutElevationAsync(folder, allowUnsigned, expected, ct: ct);
                     foreach (var childItem in delegation.Items)
@@ -361,6 +362,44 @@ internal sealed class CollectionCommands(CliContext context)
                 record(entry.ProviderId, entry.PackageId, name, AppCollectionItemStatus.Installed, message, ExitCodes.From(result));
             else
                 record(entry.ProviderId, entry.PackageId, name, AppCollectionItemStatus.Failed, message ?? "falha ao instalar.", ExitCodes.From(result));
+        }
+    }
+
+    /// <summary>
+    /// Um item por usuário roda sem elevação e não consegue instalar o que exige da máquina (ex.: o Visual C++):
+    /// essas dependências são instaladas antes, aqui no processo elevado. A falha só avisa: o item relata a causa.
+    /// </summary>
+    private async Task InstallDependenciesAsync(
+        IReadOnlyList<BundleEntry> userEntries,
+        Dictionary<string, HashSet<string>> installedByProvider,
+        CliArguments cli,
+        CancellationToken ct)
+    {
+        var pending = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in userEntries.Where(e => string.Equals(e.ProviderId, ProviderIds.WinGet, StringComparison.OrdinalIgnoreCase)))
+        {
+            var details = await services.Packages.GetDetailsAsync(new PackageIdentity(entry.ProviderId, entry.PackageId, entry.Source), ct);
+            if (!details.IsSuccess || details.Value is null)
+            {
+                context.Stderr.WriteLine($"aviso: dependências de {entry.PackageId} não consultadas: {details.Message}");
+                continue;
+            }
+
+            // O winget pode anexar a versão mínima ao id: "Id [>= 1.0]".
+            foreach (var dependency in details.Value.Dependencies)
+                pending.Add(dependency.Split(' ', 2)[0]);
+        }
+
+        if (installedByProvider.TryGetValue(ProviderIds.WinGet, out var installed))
+            pending.ExceptWith(installed);
+
+        foreach (var id in pending)
+        {
+            using var progress = context.ProgressFor(cli, id);
+            var result = await services.Packages.InstallAsync(
+                new InstallRequest(new PackageIdentity(ProviderIds.WinGet, id), Silent: true), progress, ct);
+            if (!result.IsSuccess && result.Status != OperationStatus.NeedsReboot)
+                context.Stderr.WriteLine($"aviso: dependência {id} não instalada: {result.Message}");
         }
     }
 

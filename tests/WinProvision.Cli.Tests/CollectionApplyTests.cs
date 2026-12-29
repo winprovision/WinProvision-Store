@@ -736,6 +736,46 @@ public sealed class CollectionApplyTests : IDisposable
     }
 
     [Fact]
+    public async Task ElevatedParentInstallsMachineDependenciesBeforeDelegatingUserEntries()
+    {
+        var folder = Path.Combine(_tempDir, "App-Online-Deps");
+        Directory.CreateDirectory(folder);
+        var bundlePath = Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName);
+        using (var stream = File.Create(bundlePath))
+        {
+            PackageBundleCodec.Write(stream, new PackageBundle([
+                new BundleEntry("winget", "App.User", "User") { InstallationOptions = """{"InstallationScope":"user"}""" },
+            ]), BundleFormat.UniGetUI);
+        }
+
+        var events = new List<string>();
+        var winget = new FakeProvider("winget", ["Lib.Present"], [], onInstall: id => events.Add($"install {id}"),
+            dependencies: new Dictionary<string, string[]> { ["App.User"] = ["Lib.Runtime [>= 1.0]", "Lib.Present"] });
+        var processes = new RecordingProcesses(onRun: options =>
+        {
+            if (!options.Arguments.Contains("/Create"))
+                return new ProcessRunResult(0, "", "", TimedOut: false);
+            events.Add("delegate");
+            return new ProcessRunResult(5, "", "Simulação sem tarefa", TimedOut: false);
+        });
+        var harness = Build(winget, new FakeEngines(healthy: true), processes: processes);
+        var cmd = new CollectionCommands(new CliContext(harness.Services, harness.Output, harness.Error));
+
+        await cmd.ApplyOnlineAsync(
+            folder,
+            bundlePath,
+            allowUnsigned: false,
+            relaunched: false,
+            isPrivileged: true,
+            alreadyDone: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            record: (_, _, _, _, _, _) => { },
+            cli: WinProvision.Cli.Parsing.CliParser.Parse(["collection", "apply", folder, "--json"]),
+            CancellationToken.None);
+
+        Assert.Equal(["install Lib.Runtime", "delegate"], events);
+    }
+
+    [Fact]
     public async Task RelaunchedChildDoesNotRepeatWhatTheParentAlreadyRecorded()
     {
         var folder = Path.Combine(_tempDir, "App-Child-State");
@@ -861,9 +901,19 @@ public sealed class CollectionApplyTests : IDisposable
         string id,
         IReadOnlyList<string> installed,
         IReadOnlyList<string> failIds,
-        Action<string>? onInstall = null)
-        : IPackageProvider
+        Action<string>? onInstall = null,
+        IReadOnlyDictionary<string, string[]>? dependencies = null)
+        : IPackageProvider, IPackageDetailsProvider
     {
+        public Task<OperationResult<PackageDetails>> GetDetailsAsync(PackageIdentity identity, CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Ok(new PackageDetails(identity, identity.PackageId, "1.0.0", null, null, null, null)
+            {
+                Dependencies = dependencies?.GetValueOrDefault(identity.PackageId) ?? [],
+            }));
+
+        public Task<OperationResult<IReadOnlyList<string>>> ListVersionsAsync(PackageIdentity identity, CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Ok<IReadOnlyList<string>>([]));
+
         public string ProviderId { get; } = id;
         public List<string> InstalledAttempts { get; } = [];
 
