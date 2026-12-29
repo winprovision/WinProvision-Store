@@ -43,7 +43,7 @@ A geração de mídia (`UnattendMediaBundleBuilder` / `winprovision unattend bun
     └── <assets>                        (wallpapers, XML do Office e anexos referenciados)
 ```
 
-O `bundle-manifest.json` registra o caminho relativo, o tamanho em bytes e o hash SHA-256 de cada arquivo exportado. Durante o `FirstLogon`, o instalador configura o **WinProvision Store**, aplica o perfil embutido e aciona a retomada automática caso a conexão com a internet ainda não esteja disponível.
+O `bundle-manifest.json` registra o caminho relativo, o tamanho em bytes e o hash SHA-256 de cada arquivo exportado. Durante o `FirstLogon`, o instalador configura o **WinProvision Store**, aplica o perfil embutido e aciona a retomada automática caso a conexão com a internet ainda não esteja disponível. Sem o app instalado, a retomada usa uma cópia dele em `Windows\Setup\Scripts`, apagada ao terminar.
 
 ## Referências
 

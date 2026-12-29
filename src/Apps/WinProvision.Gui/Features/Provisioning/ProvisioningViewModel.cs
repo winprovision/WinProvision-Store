@@ -101,7 +101,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     /// <summary>Seletor de arquivo para gravar, com o nome sugerido.</summary>
     public Func<string, Task<string?>>? PickSave { get; set; }
 
-    /// <summary>Seletor de pasta para exportação de mídia zero-touch.</summary>
+    /// <summary>Seletor de pasta para exportação de mídia.</summary>
     public Func<Task<string?>>? PickFolder { get; set; }
 
     public Func<string, Task>? CopyText { get; set; }
@@ -557,7 +557,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         {
             notes.Add(Localizer.T("The profile goes inside the file. For it to be applied, put WinProvision.Store-*.msi in a WinProvision folder on the installation USB drive."));
             if (profile.Appearance.Wallpaper?.Items.Any(item => item.RelativePath is not null) == true)
-                notes.Add(Localizer.T("The wallpaper images are not included in this file; use the zero-touch USB drive to include them."));
+                notes.Add(Localizer.T("The wallpaper images are not included in this file; use the USB drive or folder to include them."));
         }
 
         StatusMessage = string.Join(" ", notes);
@@ -603,7 +603,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
             .OfType<string>()
             .Where(ProvisioningProfileValidator.IsSafeRelativePath);
 
-    /// <summary>Prepara uma pasta/pendrive zero-touch completo com XML, perfil, assets, manifesto SHA-256 e MSI (se disponível).</summary>
+    /// <summary>Prepara uma pasta/pendrive completo com XML, perfil, assets, manifesto SHA-256 e MSI (se disponível).</summary>
     [RelayCommand]
     private async Task ExportBundleAsync()
     {
@@ -645,7 +645,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
             StatusMessage = result.Warnings.Any(warning => warning.Code == UnattendMediaBundleBuilder.MissingInstallerCode)
                 ? string.Format(Localizer.T("Files saved in {0}, but the WinProvision installer is missing: copy WinProvision.Store-*.msi to {1}. Without it, the profile is not applied."),
                     result.TargetDirectory, Path.Combine(result.TargetDirectory, UnattendMediaBundleBuilder.WinProvisionFolder))
-                : string.Format(Localizer.T("Zero-touch media ready in {0} ({1} files)."), result.TargetDirectory, result.Files.Count);
+                : string.Format(Localizer.T("Media ready in {0} ({1} files)."), result.TargetDirectory, result.Files.Count);
         });
     }
 

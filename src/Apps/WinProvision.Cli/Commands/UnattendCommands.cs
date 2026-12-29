@@ -165,7 +165,7 @@ internal sealed class UnattendCommands(CliContext context)
             .Concat(source.Warnings.Concat(result.Warnings).Select(w => Warning(cli, w)))
             .ToList();
         return context.Emit(cli, command, ExitCodes.Success, "Success",
-            $"Mídia zero-touch preparada em '{result.TargetDirectory}' ({result.Files.Count} arquivo(s)).", items);
+            $"Mídia preparada em '{result.TargetDirectory}' ({result.Files.Count} arquivo(s)).", items);
     }
 
     /// <summary>Plano de origem (<c>--preset</c>, <c>--plan</c> ou <c>--from-xml</c>) já com as sobrescritas da linha de comando.</summary>
