@@ -132,5 +132,8 @@
   "The Wi-Fi password must have between 8 and 63 characters.": "A senha do Wi-Fi deve ter de 8 a 63 caracteres.",
   "The XML of '{0}' must contain only the component's own elements.": "O XML de '{0}' deve conter apenas os elementos do componente.",
   "The XML of '{0}' is not well-formed.": "O XML de '{0}' está malformado.",
-  "Classic context menu is no longer supported on recent Windows 11 updates and is ignored.": "O menu de contexto clássico não é mais suportado nas atualizações recentes do Windows 11 e será ignorado."
+  "Classic context menu is no longer supported on recent Windows 11 updates and is ignored.": "O menu de contexto clássico não é mais suportado nas atualizações recentes do Windows 11 e será ignorado.",
+  "Screen and sleep times must be between 0 and 1440 minutes.": "Os tempos de tela e suspensão devem ficar entre 0 e 1440 minutos.",
+  "Custom DNS needs valid IP addresses.": "O DNS personalizado precisa de endereços IP válidos.",
+  "Manufacturer information accepts one line of up to 128 characters.": "Os dados do fabricante aceitam uma linha de até 128 caracteres."
 }

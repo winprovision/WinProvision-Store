@@ -18,6 +18,8 @@ public enum UnattendVisualEffects { Default, BestAppearance, BestPerformance, Cu
 public enum UnattendExpressSettings { DisableAll, EnableAll, Interactive }
 public enum UnattendLockKey { Default, On, Off, Disabled }
 public enum UnattendStickyKeys { Default, Disabled, Custom }
+public enum UnattendPowerPlan { Default, Balanced, HighPerformance, PowerSaver }
+public enum UnattendDnsPreset { Default, Cloudflare, Google, Quad9, Custom }
 public enum UnattendScriptStage { System, DefaultUser, FirstLogon, UserOnce }
 public enum UnattendScriptType { Ps1, Cmd }
 
@@ -154,6 +156,39 @@ public sealed record UnattendSystemSection
 
     /// <summary>Subconjunto de <see cref="UnattendCatalogs.StickyKeyFlags"/>.</summary>
     public IReadOnlyList<string> StickyKeyFlags { get; set; } = [];
+
+    public UnattendPowerPlan PowerPlan { get; set; }
+    public UnattendPowerTimeouts PowerTimeouts { get; set; } = new();
+    public UnattendDns Dns { get; set; } = new();
+    public bool AutomaticTime { get; set; }
+    public bool AutomaticTimeZone { get; set; }
+    public UnattendOemInfo Oem { get; set; } = new();
+}
+
+/// <summary>Minutos até desligar a tela ou suspender; 0 é nunca e nulo mantém o padrão do Windows.</summary>
+public sealed record UnattendPowerTimeouts
+{
+    public int? DisplayOnAc { get; set; }
+    public int? DisplayOnBattery { get; set; }
+    public int? SleepOnAc { get; set; }
+    public int? SleepOnBattery { get; set; }
+}
+
+/// <summary><see cref="Primary"/> e <see cref="Secondary"/> valem somente com <c>Custom</c>.</summary>
+public sealed record UnattendDns
+{
+    public UnattendDnsPreset Preset { get; set; }
+    public string Primary { get; set; } = "";
+    public string Secondary { get; set; } = "";
+}
+
+/// <summary>Dados do fabricante mostrados em "Sobre" no Windows. Vazio não grava.</summary>
+public sealed record UnattendOemInfo
+{
+    public string Manufacturer { get; set; } = "";
+    public string Model { get; set; } = "";
+    public string SupportUrl { get; set; } = "";
+    public string SupportPhone { get; set; } = "";
 }
 
 public sealed record UnattendScript(UnattendScriptStage Stage, UnattendScriptType Type, string Content);

@@ -48,6 +48,7 @@ public static partial class UnattendValidator
         CheckAccounts(plan, Error, Warn);
         if (plan.Appearance.ClassicContextMenu)
             Warn("appearance.classicContextMenu", "Classic context menu is no longer supported on recent Windows 11 updates and is ignored.");
+        CheckMachine(plan, Error);
         CheckApps(plan, Error);
 
         // Limites que só aparecem ao montar o arquivo (ex.: fragmento XML inválido).
@@ -73,6 +74,7 @@ public static partial class UnattendValidator
         [
             plan.General.ComputerName,
             a.BuiltinAdministratorPassword, a.Wifi.Ssid, a.Wifi.Password,
+            plan.System.Oem.Manufacturer, plan.System.Oem.Model, plan.System.Oem.SupportUrl, plan.System.Oem.SupportPhone,
             .. a.Accounts.SelectMany(x => new[] { x.Name, x.DisplayName, x.Password }),
             .. plan.AppsAndScripts.Scripts.Select(s => s.Content),
         ];
@@ -134,6 +136,23 @@ public static partial class UnattendValidator
         if (d.DriverPaths.Any(p => string.IsNullOrWhiteSpace(p) || p.AsSpan().ContainsAny(InvalidDriverPathChars)))
             error("disk.driverPath", "Each driver path must be non-empty and cannot contain line breaks or quotes.");
 
+    }
+
+    private static void CheckMachine(UnattendPlan plan, Report error)
+    {
+        var s = plan.System;
+        var t = s.PowerTimeouts;
+        if (new[] { t.DisplayOnAc, t.DisplayOnBattery, t.SleepOnAc, t.SleepOnBattery }.Any(m => m is < 0 or > 1440))
+            error("system.powerTimeouts", "Screen and sleep times must be between 0 and 1440 minutes.");
+
+        if (s.Dns.Preset == UnattendDnsPreset.Custom
+            && (!UnattendMachineSettingsBuilder.IsDnsAddress(s.Dns.Primary)
+                || (s.Dns.Secondary.Length > 0 && !UnattendMachineSettingsBuilder.IsDnsAddress(s.Dns.Secondary))))
+            error("system.dns", "Custom DNS needs valid IP addresses.");
+
+        if (new[] { s.Oem.Manufacturer, s.Oem.Model, s.Oem.SupportUrl, s.Oem.SupportPhone }
+            .Any(v => v.Length > 128 || v.Any(char.IsControl)))
+            error("system.oem", "Manufacturer information accepts one line of up to 128 characters.");
     }
 
     private static void CheckAccounts(UnattendPlan plan, Report error, Action<string, string> warn)

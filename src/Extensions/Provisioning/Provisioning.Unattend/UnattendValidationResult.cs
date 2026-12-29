@@ -24,6 +24,7 @@ public sealed record UnattendIssue(string Code, string Message)
         "disk" => UnattendSection.Disk,
         "accounts" or "wifi" => UnattendSection.Accounts,
         "appearance" => UnattendSection.Appearance,
+        "system" => UnattendSection.System,
         "apps" or "scripts" => UnattendSection.Apps,
         _ => UnattendSection.File,
     };
@@ -39,6 +40,9 @@ public sealed record UnattendIssue(string Code, string Message)
         "general.productKey" => "General.ProductKey",
         "general.x86" => "General.Architecture",
         "disk.driverPath" => "DiskAndPe.DriverPaths",
+        "system.powerTimeouts" => "System.PowerTimeouts",
+        "system.dns" => "System.Dns",
+        "system.oem" => "System.Oem",
         "accounts.passwordAge" => "AccountsAndNetwork.PasswordMaxAgeDays",
         "accounts.lockout" => "AccountsAndNetwork.Lockout",
         "accounts.plainText" => "AccountsAndNetwork.ObscurePasswords",

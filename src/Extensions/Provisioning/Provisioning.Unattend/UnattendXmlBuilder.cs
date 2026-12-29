@@ -67,7 +67,13 @@ public static class UnattendXmlBuilder
     internal static XElement ParseFragment(string xml) =>
         ParseXml($"<root xmlns=\"{Ns.NamespaceName}\" xmlns:wcm=\"{Wcm.NamespaceName}\">{xml}</root>").Root!;
 
-    internal static string PsQuote(string value) => $"'{value.Replace("'", "''", StringComparison.Ordinal)}'";
+    internal static string PsQuote(string value)
+    {
+        // O PowerShell também trata as aspas tipográficas como aspas simples: todas são dobradas.
+        foreach (var quote in (ReadOnlySpan<char>)['\'', '\u2018', '\u2019', '\u201A', '\u201B'])
+            value = value.Replace($"{quote}", $"{quote}{quote}", StringComparison.Ordinal);
+        return $"'{value}'";
+    }
 
     internal static string Invariant(FormattableString value) => value.ToString(CultureInfo.InvariantCulture);
 
@@ -81,6 +87,7 @@ public static class UnattendXmlBuilder
         UnattendBloatwareBuilder.AddSteps(c);
         UnattendSystemTweaksBuilder.AddSystemSteps(c);
         UnattendSystemTweaksBuilder.AddKeyboardSteps(c);
+        UnattendMachineSettingsBuilder.AddSteps(c);
         UnattendAppearanceBuilder.AddSteps(c);
         UnattendGuestToolsBuilder.AddSteps(c);
         UnattendScriptsBuilder.AddSteps(c);
