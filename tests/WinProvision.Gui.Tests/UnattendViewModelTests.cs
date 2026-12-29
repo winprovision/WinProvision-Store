@@ -29,12 +29,9 @@ public sealed class UnattendViewModelTests
         Assert.NotEmpty(model.Problems);
 
         model.ComputerName = "PC01";
-        model.PeMode = model.PeModes[2];
         model.UseNotAutounattendName = true;
 
         Assert.True(model.IsXmlValid);
-        Assert.Equal(4, model.PeModes.Count);
-        Assert.Equal(UnattendPeMode.GeneratedScript, model.Plan.DiskAndPe.PeMode);
         Assert.Equal("notautounattend.xml", model.Plan.OutputOptions.FileName);
     }
 
@@ -128,19 +125,6 @@ public sealed class UnattendViewModelTests
     {
         var model = new UnattendViewModel();
 
-        model.PartitionAutomatic = true;
-        Assert.Equal(UnattendPeMode.GeneratedScript, model.Plan.DiskAndPe.PeMode);
-        Assert.True(model.IsGeneratedScript);
-        Assert.True(model.HasPartitionOptions);
-        model.PartitionAsk = true;
-        Assert.Equal(UnattendPeMode.GeneratedScript, model.Plan.DiskAndPe.PeMode);
-        Assert.True(model.Plan.DiskAndPe.AskTargetDisk);
-        Assert.True(model.PartitionAsk);
-        Assert.False(model.UsesFixedDisk);
-        model.PartitionAutomatic = true;
-        Assert.False(model.Plan.DiskAndPe.AskTargetDisk);
-        Assert.True(model.UsesFixedDisk);
-
         model.SkipOobeScreens = false;
         Assert.Equal(UnattendExpressSettings.Interactive, model.Plan.System.ExpressSettings);
 
@@ -162,9 +146,6 @@ public sealed class UnattendViewModelTests
         model.RemoveRecommendedApps = true;
         Assert.NotEmpty(model.Plan.AppsAndScripts.RemovedApps);
         Assert.True(model.RemoveRecommendedApps);
-
-        model.DriverPathsText = "  D:\\Drivers\\IRST \n\n E:\\VirtIO  ";
-        Assert.Equal([@"D:\Drivers\IRST", @"E:\VirtIO"], model.Plan.DiskAndPe.DriverPaths);
         Assert.True(model.IsXmlValid);
     }
 }

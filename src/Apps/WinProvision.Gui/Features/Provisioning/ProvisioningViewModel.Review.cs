@@ -42,14 +42,9 @@ public sealed partial class ProvisioningViewModel
                     accounts.Count > 0 ? accounts[0].Name : Unattend.AccountMode?.Label);
             }
 
-            ReviewCard DiskCard() => !Unattend.HasPartitionOptions
-                ? Card(1, DiskStep, "icon:hardware.storage", Localizer.T("Disk and WinPE"), Unattend.PeMode?.Label)
-                : Card(1, DiskStep, "icon:hardware.storage", Localizer.T("Disk and WinPE"),
-                    Unattend.Layout?.Label,
-                    Unattend.UsesFixedDisk
-                        ? string.Format(Localizer.T("Disk {0}"), Unattend.Plan.DiskAndPe.DiskIndex)
-                        : Localizer.T("Ask which disk"),
-                    Unattend.ShowsEmptyDiskGuard && Unattend.RequireEmptyDisk ? Localizer.T("Empty disk only") : null);
+            ReviewCard DiskCard() => Card(1, DiskStep, "icon:hardware.storage", Localizer.T("System storage"),
+                Unattend.Disable8Dot3 ? Localizer.T("Disable 8.3 file names") : null,
+                Unattend.PagingMode?.Label);
 
             ReviewCard SystemCard() => Card(2, SystemStep, "icon:status.shield", Localizer.T("System and Privacy"),
                 string.Format(Localizer.T("{0} bloatwares"), Unattend.Plan.AppsAndScripts.RemovedApps.Count),

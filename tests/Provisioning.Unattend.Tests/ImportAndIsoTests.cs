@@ -8,23 +8,11 @@ namespace WinProvision.Provisioning.Unattend.Tests;
 
 public sealed class ImportAndIsoTests
 {
-    public static TheoryData<string> Plans() => new([.. UnattendPresets.All.Select(p => p.Id), "everything", "native", "profile", "builtin"]);
+    public static TheoryData<string> Plans() => new([.. UnattendPresets.All.Select(p => p.Id), "everything", "profile", "builtin"]);
 
     private static UnattendPlan Plan(string name) => name switch
     {
         "everything" => Everything(),
-        "native" => new()
-        {
-            General = new() { BypassWindows11Requirements = true },
-            DiskAndPe = new()
-            {
-                PeMode = UnattendPeMode.Native,
-                Layout = UnattendPartitionLayout.Gpt,
-                Recovery = UnattendRecoveryMode.Partition,
-                CompactOs = true,
-                DriverPaths = [@"D:\Drivers\IRST"],
-            },
-        },
         "profile" => new()
         {
             AccountsAndNetwork = new()
@@ -152,27 +140,25 @@ public sealed class ImportAndIsoTests
     }
 
     [Fact]
-    public void ForeignFileImportsWinPeDriverPaths()
+    public void ForeignFileWithDiskOrImageWarnsAndIgnoresThem()
     {
         const string xml = """
-            <unattend xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
+            <unattend xmlns="urn:schemas-microsoft-com:unattend">
               <settings pass="windowsPE">
-                <component name="Microsoft-Windows-PnpCustomizationsWinPE" processorArchitecture="amd64">
-                  <DriverPaths>
-                    <PathAndCredentials wcm:action="add" wcm:keyValue="1">
-                      <Path>D:\Drivers\IRST</Path>
-                    </PathAndCredentials>
-                    <PathAndCredentials wcm:action="add" wcm:keyValue="2">
-                      <Path>D:\Drivers\VirtIO</Path>
-                    </PathAndCredentials>
-                  </DriverPaths>
+                <component name="Microsoft-Windows-Setup" processorArchitecture="amd64">
+                  <DiskConfiguration>
+                    <Disk><DiskID>0</DiskID><WillWipeDisk>true</WillWipeDisk></Disk>
+                  </DiskConfiguration>
+                  <ImageInstall>
+                    <OSImage><InstallTo><DiskID>0</DiskID><PartitionID>3</PartitionID></InstallTo></OSImage>
+                  </ImageInstall>
                 </component>
               </settings>
             </unattend>
             """;
 
         var imported = UnattendXmlImporter.Import(xml);
-        Assert.Equal([@"D:\Drivers\IRST", @"D:\Drivers\VirtIO"], imported.Plan.DiskAndPe.DriverPaths);
+        Assert.Contains(imported.Warnings, w => w.Code == "import.commands");
     }
 
     [Theory]

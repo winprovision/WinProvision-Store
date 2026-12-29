@@ -174,10 +174,6 @@
           <Button Content="{t:Translate XML preview}" Command="{Binding Unattend.PreviewCommand}" MinHeight="34"/>
           <Button Content="{t:Translate Import XML}" Command="{Binding Unattend.ImportCommand}" MinHeight="34"/>
         </StackPanel>
-        <StackPanel Orientation="Horizontal" IsVisible="{Binding IsDiskStep}">
-          <Button Content="{t:Translate pe.cmd preview}" Command="{Binding Unattend.PreviewPeScriptCommand}"
-                  IsVisible="{Binding Unattend.HasPeScript}" MinHeight="34"/>
-        </StackPanel>
       </StackPanel>
       <Button Grid.Column="2" Classes="accent" Content="{Binding NextLabel}" Command="{Binding NextStepCommand}"
               IsVisible="{Binding CanGoNext}" MinHeight="34" HorizontalContentAlignment="Center"/>

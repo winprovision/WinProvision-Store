@@ -14,7 +14,7 @@ public static class UnattendPlanSummary
     public static IReadOnlyList<UnattendSummaryLine> Describe(UnattendPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        return [Windows(plan.General), Disk(plan.DiskAndPe), Accounts(plan.AccountsAndNetwork), Apps(plan.AppsAndScripts)];
+        return [Windows(plan.General), Disk(), Accounts(plan.AccountsAndNetwork), Apps(plan.AppsAndScripts)];
     }
 
     private static UnattendSummaryLine Windows(UnattendGeneralSection general)
@@ -27,7 +27,7 @@ public static class UnattendPlanSummary
     }
 
     /// <summary>A frase que diz o que será apagado.</summary>
-    private static UnattendSummaryLine Disk(UnattendDiskSection disk) =>
+    private static UnattendSummaryLine Disk() =>
         new("Windows Setup asks where to install.");
 
     private static UnattendSummaryLine Accounts(UnattendAccountsSection accounts)

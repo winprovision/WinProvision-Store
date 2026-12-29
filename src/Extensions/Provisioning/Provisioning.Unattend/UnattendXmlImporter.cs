@@ -82,14 +82,17 @@ public static class UnattendXmlImporter
     private static UnattendPlan Foreign(XElement root, List<UnattendIssue> warnings)
     {
         warnings.Add(new("import.foreign", "The file was not created by WinProvision. Only the standard settings were imported; review every tab."));
-        if (root.Descendants(Ns + "DiskConfiguration").Any() || root.Descendants(Ns + "RunSynchronousCommand").Any() || root.Descendants(Ns + "SynchronousCommand").Any())
-            warnings.Add(new("import.commands", "Disk settings and custom commands in this file were not imported."));
+        if (root.Descendants(Ns + "DiskConfiguration").Any()
+            || root.Descendants(Ns + "ImageInstall").Any()
+            || root.Descendants(Ns + "RunSynchronousCommand").Any()
+            || root.Descendants(Ns + "SynchronousCommand").Any())
+        {
+            warnings.Add(new("import.commands", "Disk configuration, Windows image settings and custom commands in this file were ignored."));
+        }
         return ApplyStandard(new UnattendPlan
         {
             General = new() { DisplayLanguage = "", Keyboards = [], TimeZone = "", Edition = UnattendCatalogs.InteractiveEdition },
             System = new() { ExpressSettings = UnattendExpressSettings.Interactive },
-            // As opções de disco de um arquivo externo não são importadas: nada de particionar por conta própria.
-            DiskAndPe = new() { PeMode = UnattendPeMode.Interactive },
         }, root);
     }
 
@@ -100,18 +103,8 @@ public static class UnattendXmlImporter
     private static UnattendPlan ApplyStandard(UnattendPlan plan, XElement root)
     {
         var general = plan.General;
-        var disk = plan.DiskAndPe;
         var accounts = plan.AccountsAndNetwork;
         var system = plan.System;
-
-        var pnp = Component(root, "windowsPE", "Microsoft-Windows-PnpCustomizationsWinPE");
-        var driverPaths = pnp?.Elements(Ns + "DriverPaths")
-            .Elements(Ns + "PathAndCredentials")
-            .Select(p => p.Element(Ns + "Path")?.Value?.Trim() ?? "")
-            .Where(p => p.Length > 0)
-            .ToList();
-        if (driverPaths is { Count: > 0 })
-            disk = disk with { DriverPaths = driverPaths };
 
         var architecture = (string?)root.Descendants(Ns + "component").FirstOrDefault()?.Attribute("processorArchitecture");
         if (Enum.TryParse<UnattendArchitecture>(architecture, ignoreCase: true, out var parsed))
@@ -184,7 +177,7 @@ public static class UnattendXmlImporter
             };
         }
 
-        return plan with { General = general, DiskAndPe = disk, AccountsAndNetwork = accounts, System = system };
+        return plan with { General = general, AccountsAndNetwork = accounts, System = system };
     }
 
     private static UnattendPlan RestoreSecrets(UnattendPlan plan, XElement root)

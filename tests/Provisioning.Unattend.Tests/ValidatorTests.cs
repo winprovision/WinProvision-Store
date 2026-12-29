@@ -31,9 +31,6 @@ public sealed class ValidatorTests
     private static UnattendPlan Accounts(params UnattendAccount[] accounts) =>
         new() { AccountsAndNetwork = new() { Mode = UnattendAccountMode.LocalAccounts, Accounts = accounts } };
 
-    private static UnattendPlan Disk(UnattendDiskSection disk) =>
-        new() { DiskAndPe = disk with { PeMode = UnattendPeMode.GeneratedScript } };
-
     [Fact]
     public void PresetsAndFullPlanAreValid()
     {

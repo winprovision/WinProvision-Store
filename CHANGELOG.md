@@ -12,6 +12,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Removido
 
+- **Unattend — sobras de disco removidas:** removidos `UnattendDiskSection` (`DiskAndPe`), `UnattendPeMode`, `UnattendPartitionLayout`, `UnattendRecoveryMode`, `HasPeScript`, `ShowPeScript`, botão `pe.cmd preview` e propriedades órfãs de disco/partições/drivers em `UnattendViewModel`. A importação de XML externo com `DiskConfiguration` ou `ImageInstall` avisa que essas configurações foram ignoradas. `--drivers` do `unattend bundle` permanece.
 - **Unattend — scripts `pe.cmd` e particionamento:** removidos `UnattendPeDiskStage`, `UnattendPeDrivers`, `UnattendPeFinishStage`, `UnattendPeInstallStage`, `UnattendPeMediaStage`, `UnattendPeScript`, `UnattendWinPeMedia`, `UnattendWinPeScriptBuilder` e os testes correspondentes (o particionamento e a aplicação da imagem pertencem ao módulo WinPE).
 
 ### Alterado

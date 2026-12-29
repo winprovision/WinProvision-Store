@@ -301,14 +301,14 @@ public sealed class ProvisioningExportTests : IDisposable
         var file = new UnattendPlanFile(At("plano.dat"));
         var vm = Open(file);
         vm.ComputerName = "PC-SALA";
-        vm.Unattend.CompactOs = true;
+        vm.Unattend.Disable8Dot3 = true;
         vm.Unattend.WifiSsid = "Rede secreta";
         vm.Unattend.WifiPassword = "senha-do-wifi";
         file.Flush();
 
         var again = Open(new UnattendPlanFile(At("plano.dat")));
 
-        Assert.True(again.Unattend.CompactOs);
+        Assert.True(again.Unattend.Disable8Dot3);
         Assert.Equal("senha-do-wifi", again.Unattend.WifiPassword);
         Assert.Equal("PC-SALA", again.SelectedProfile.Profile.System.ComputerName);
         Assert.Null(again.Unattend.SelectedPreset);
@@ -321,6 +321,6 @@ public sealed class ProvisioningExportTests : IDisposable
         Assert.Equal("", Open(new UnattendPlanFile(At("plano.dat"))).Unattend.ComputerName);
 
         File.WriteAllText(At("plano.dat"), "estragado");
-        Assert.False(Open(new UnattendPlanFile(At("plano.dat"))).Unattend.CompactOs);
+        Assert.False(Open(new UnattendPlanFile(At("plano.dat"))).Unattend.Disable8Dot3);
     }
 }

@@ -239,7 +239,7 @@ internal sealed class UnattendCommands(CliContext context)
         using var document = JsonDocument.Parse(json);
         return document.RootElement.ValueKind == JsonValueKind.Object
             && document.RootElement.EnumerateObject().Any(p => p.Name is
-                nameof(UnattendPlan.General) or nameof(UnattendPlan.DiskAndPe) or nameof(UnattendPlan.AccountsAndNetwork)
+                nameof(UnattendPlan.General) or nameof(UnattendPlan.AccountsAndNetwork)
                 or nameof(UnattendPlan.Appearance) or nameof(UnattendPlan.System) or nameof(UnattendPlan.AppsAndScripts));
     }
 

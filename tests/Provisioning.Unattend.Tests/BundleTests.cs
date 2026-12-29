@@ -47,7 +47,7 @@ public sealed class BundleTests : IDisposable
         var vm = Preset(UnattendPresets.VirtualMachine);
         var result = UnattendMediaBundleBuilder.Export(new UnattendMediaBundleOptions
         {
-            Plan = vm with { DiskAndPe = vm.DiskAndPe with { PeMode = UnattendPeMode.Native } },
+            Plan = vm,
             TargetDirectory = targetDir,
             ProfileJsonBytes = profileBytes,
             ProfileAssets =
@@ -92,7 +92,6 @@ public sealed class BundleTests : IDisposable
         var plan = new UnattendPlan
         {
             General = new() { BypassWindows11Requirements = true },
-            DiskAndPe = new() { PeMode = UnattendPeMode.GeneratedScript, Layout = UnattendPartitionLayout.Gpt },
         };
 
         UnattendMediaBundleBuilder.Export(new UnattendMediaBundleOptions

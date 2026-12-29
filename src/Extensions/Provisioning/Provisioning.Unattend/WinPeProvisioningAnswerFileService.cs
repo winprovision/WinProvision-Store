@@ -107,20 +107,6 @@ public sealed class WinPeProvisioningAnswerFileService : IWinPeProvisioningAnswe
         ArgumentNullException.ThrowIfNull(plan);
 
         // 1. Verificar incompatibilidades explícitas com o WinPE autônomo.
-        if (plan.DiskAndPe.PeMode == UnattendPeMode.CustomScript)
-        {
-            return OperationResults.Fail<byte[]>(
-                OperationErrorCode.InvalidArgument,
-                "Plano incompatível com o WinPE autônomo: o plano usa um script WinPE personalizado (CustomScript), mas no modo autônomo o winpe-agent.exe controla a etapa WinPE.");
-        }
-
-        if (!string.IsNullOrWhiteSpace(plan.DiskAndPe.CustomDiskpartScript))
-        {
-            return OperationResults.Fail<byte[]>(
-                OperationErrorCode.InvalidArgument,
-                "Plano incompatível com o WinPE autônomo: o plano define um script diskpart personalizado, mas no modo autônomo o winpe-agent.exe particiona o disco.");
-        }
-
         if (plan.AppsAndScripts.ExtraComponents.Any(c =>
             string.Equals(c.Pass, "windowsPE", StringComparison.OrdinalIgnoreCase)))
         {
@@ -129,16 +115,7 @@ public sealed class WinPeProvisioningAnswerFileService : IWinPeProvisioningAnswe
                 "Plano incompatível com o WinPE autônomo: o plano contém componentes extras na passagem 'windowsPE'. Remova os componentes extras de 'windowsPE' ou use um arquivo de resposta importado.");
         }
 
-        // 2. Neutraliza a seção de disco do windowsPE para validar e gerar apenas specialize + oobeSystem + Extensions.
-        var autonomousPlan = plan with
-        {
-            DiskAndPe = new UnattendDiskSection
-            {
-                PeMode = UnattendPeMode.Interactive,
-            },
-        };
-
-        var validation = UnattendValidator.Validate(autonomousPlan);
+        var validation = UnattendValidator.Validate(plan);
         if (!validation.IsValid)
         {
             var summary = string.Join("; ", validation.Errors.Select(e => e.Message));
@@ -150,7 +127,7 @@ public sealed class WinPeProvisioningAnswerFileService : IWinPeProvisioningAnswe
         try
         {
             var bytes = UnattendXmlBuilder.BuildBytes(
-                autonomousPlan,
+                plan,
                 new UnattendWinPeBuildOptions(OmitWindowsPePass: true));
             return OperationResults.Ok(bytes);
         }

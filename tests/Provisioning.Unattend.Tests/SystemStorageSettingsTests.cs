@@ -13,7 +13,6 @@ public sealed class SystemStorageSettingsTests
     {
         var plan = new UnattendPlan
         {
-            DiskAndPe = new() { PeMode = UnattendPeMode.Native },
             System = new()
             {
                 Disable8Dot3Names = true,
@@ -38,7 +37,6 @@ public sealed class SystemStorageSettingsTests
     {
         var plan = new UnattendPlan
         {
-            DiskAndPe = new() { PeMode = UnattendPeMode.Interactive },
             System = new() { PagingFile = UnattendPagingFileMode.None },
         };
 
@@ -57,7 +55,6 @@ public sealed class SystemStorageSettingsTests
     {
         var plan = new UnattendPlan
         {
-            DiskAndPe = new() { PeMode = UnattendPeMode.Interactive },
             System = new()
             {
                 PagingFile = mode,
@@ -121,7 +118,6 @@ public sealed class SystemStorageSettingsTests
     {
         var plan = new UnattendPlan
         {
-            DiskAndPe = new() { PeMode = UnattendPeMode.Native },
             System = new()
             {
                 PagingFile = UnattendPagingFileMode.Custom,

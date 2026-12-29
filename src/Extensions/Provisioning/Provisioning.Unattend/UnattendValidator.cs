@@ -71,7 +71,7 @@ public static partial class UnattendValidator
         var a = plan.AccountsAndNetwork;
         IEnumerable<string> texts =
         [
-            plan.General.ComputerName, plan.DiskAndPe.CustomPeScript, plan.DiskAndPe.CustomDiskpartScript,
+            plan.General.ComputerName,
             a.BuiltinAdministratorPassword, a.Wifi.Ssid, a.Wifi.Password,
             .. a.Accounts.SelectMany(x => new[] { x.Name, x.DisplayName, x.Password }),
             .. plan.AppsAndScripts.Scripts.Select(s => s.Content),
