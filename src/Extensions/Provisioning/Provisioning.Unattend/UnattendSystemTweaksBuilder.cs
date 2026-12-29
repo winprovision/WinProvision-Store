@@ -139,9 +139,9 @@ internal static class UnattendSystemTweaksBuilder
         if (c.Plan.System.PagingFile != UnattendPagingFileMode.Automatic)
         {
             var data = c.Plan.System.PagingFile == UnattendPagingFileMode.Custom
-                ? Invariant($"\"C:\\pagefile.sys {c.Plan.System.PagingInitialMb} {c.Plan.System.PagingMaximumMb}\"")
-                : "\"\"";
-            c.System.Add($"reg.exe add \"HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management\" /v PagingFiles /t REG_MULTI_SZ /d {data} /f;");
+                ? Invariant($" /d \"C:\\pagefile.sys {c.Plan.System.PagingInitialMb} {c.Plan.System.PagingMaximumMb}\"")
+                : "";
+            c.System.Add($"reg.exe add \"HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management\" /v PagingFiles /t REG_MULTI_SZ{data} /f;");
         }
     }
 

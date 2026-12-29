@@ -6,6 +6,10 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não lançado]
 
+### Corrigido
+
+- **Unattend — `PagingFile = None` no `specialize`:** omitido `/d ""` ao chamar `reg.exe add` no PowerShell 5.1 (que descartava o argumento vazio e travava pedindo confirmação para substituir o valor). Testado no `powershell.exe` 5.1 em chave descartável de `HKCU`.
+
 ### Removido
 
 - **Unattend — scripts `pe.cmd` e particionamento:** removidos `UnattendPeDiskStage`, `UnattendPeDrivers`, `UnattendPeFinishStage`, `UnattendPeInstallStage`, `UnattendPeMediaStage`, `UnattendPeScript`, `UnattendWinPeMedia`, `UnattendWinPeScriptBuilder` e os testes correspondentes (o particionamento e a aplicação da imagem pertencem ao módulo WinPE).
