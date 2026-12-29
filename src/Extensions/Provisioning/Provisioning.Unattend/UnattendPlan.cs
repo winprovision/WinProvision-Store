@@ -170,7 +170,19 @@ public sealed record UnattendSystemSection
     public bool AutomaticTime { get; set; }
     public bool AutomaticTimeZone { get; set; }
     public UnattendOemInfo Oem { get; set; } = new();
+    public IReadOnlyList<UnattendEnvironmentVariable> EnvironmentVariables { get; set; } = [];
+    public IReadOnlyList<UnattendFileAssociation> FileAssociations { get; set; } = [];
+    public IReadOnlyList<UnattendNetworkDrive> NetworkDrives { get; set; } = [];
 }
+
+/// <summary>Do sistema com <see cref="Machine"/>; senão, do usuário.</summary>
+public sealed record UnattendEnvironmentVariable(string Name, string Value, bool Machine = false);
+
+/// <summary>Associação padrão das contas novas, por exemplo <c>.txt</c> para <c>txtfile</c>.</summary>
+public sealed record UnattendFileAssociation(string Extension, string ProgId, string ApplicationName = "");
+
+/// <summary>Sem senha: o Windows pede no primeiro uso.</summary>
+public sealed record UnattendNetworkDrive(string Letter, string Path, string Label = "");
 
 /// <summary>Minutos até desligar a tela ou suspender; 0 é nunca e nulo mantém o padrão do Windows.</summary>
 public sealed record UnattendPowerTimeouts

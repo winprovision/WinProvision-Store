@@ -52,6 +52,9 @@ internal static class TestPlans
             PowerPlan = UnattendPowerPlan.Balanced, PowerTimeouts = new() { DisplayOnAc = 15 },
             Dns = new() { Preset = UnattendDnsPreset.Quad9 }, AutomaticTime = true, AutomaticTimeZone = true,
             Oem = new() { Manufacturer = "Fulano", Model = "PC" },
+            EnvironmentVariables = [new("TOOLS", @"C:\Tools", true), new("EDITOR", "notepad")],
+            FileAssociations = [new(".txt", "txtfile")],
+            NetworkDrives = [new("Z:", @"\\servidor\dados", "Dados")],
         },
         AppsAndScripts = new()
         {

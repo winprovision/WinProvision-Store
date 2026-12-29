@@ -66,6 +66,48 @@ public sealed class MachineSettingsTests
         Assert.Equal("appearance.accentColor", error.Code);
     }
 
+    [Fact]
+    public void WritesVariablesAssociationsAndDrives()
+    {
+        var plan = new UnattendPlan
+        {
+            System = new()
+            {
+                EnvironmentVariables = [new("TOOLS", @"C:\Tools", true), new("EDITOR", "note'pad")],
+                FileAssociations = [new(".txt", "txtfile")],
+                NetworkDrives = [new("z:", @"\\servidor\dados\", "Dados")],
+            },
+        };
+        var xml = UnattendXmlBuilder.Build(plan);
+        var files = Files(Build(plan));
+
+        Assert.Contains("SetEnvironmentVariable('TOOLS', 'C:\\Tools', 'Machine');", files["Specialize.ps1"]);
+        Assert.Contains("SetEnvironmentVariable('EDITOR', 'note''pad', 'User');", files["UserOnce.ps1"]);
+        Assert.Contains("/Import-DefaultAppAssociations:", files["Specialize.ps1"]);
+        Assert.Contains("Identifier=\".txt\" ProgId=\"txtfile\"", files["DefaultAssociations.xml"]);
+        Assert.Contains(@"HKU\DefaultUser\Network\Z' -Name 'RemotePath' -Type 'String' -Value '\\servidor\dados';", files["DefaultUser.ps1"]);
+        Assert.Contains("##servidor#dados", files["DefaultUser.ps1"]);
+        Assert.Equal(xml, UnattendXmlBuilder.Build(UnattendXmlImporter.Import(xml).Plan));
+    }
+
+    [Theory]
+    [InlineData("system.environment")]
+    [InlineData("system.associations")]
+    [InlineData("system.drives")]
+    public void RejectsBadUserResources(string code)
+    {
+        var system = code switch
+        {
+            "system.environment" => new UnattendSystemSection { EnvironmentVariables = [new("A=B", "x")] },
+            "system.associations" => new UnattendSystemSection { FileAssociations = [new("txt", "txtfile")] },
+            _ => new UnattendSystemSection { NetworkDrives = [new("C:", @"\\servidor\dados")] },
+        };
+
+        var error = Assert.Single(UnattendValidator.Validate(new UnattendPlan { System = system }).Errors);
+
+        Assert.Equal(code, error.Code);
+    }
+
     [Theory]
     [InlineData("system.powerTimeouts")]
     [InlineData("system.dns")]

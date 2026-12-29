@@ -88,6 +88,7 @@ public static class UnattendXmlBuilder
         UnattendSystemTweaksBuilder.AddSystemSteps(c);
         UnattendSystemTweaksBuilder.AddKeyboardSteps(c);
         UnattendMachineSettingsBuilder.AddSteps(c);
+        UnattendUserResourcesBuilder.AddSteps(c);
         UnattendAppearanceBuilder.AddSteps(c);
         UnattendGuestToolsBuilder.AddSteps(c);
         UnattendScriptsBuilder.AddSteps(c);

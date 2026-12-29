@@ -136,5 +136,8 @@
   "Screen and sleep times must be between 0 and 1440 minutes.": "Os tempos de tela e suspensão devem ficar entre 0 e 1440 minutos.",
   "Custom DNS needs valid IP addresses.": "O DNS personalizado precisa de endereços IP válidos.",
   "Manufacturer information accepts one line of up to 128 characters.": "Os dados do fabricante aceitam uma linha de até 128 caracteres.",
-  "The accent color must look like #RRGGBB.": "A cor de destaque deve ter o formato #RRGGBB."
+  "The accent color must look like #RRGGBB.": "A cor de destaque deve ter o formato #RRGGBB.",
+  "Environment variables need a unique name without '=' and a one-line value.": "As variáveis de ambiente precisam de um nome único sem '=' e de um valor em uma linha.",
+  "Each file association needs a unique extension like .txt and a ProgID.": "Cada associação precisa de uma extensão única, como .txt, e de um ProgID.",
+  "Network drives need a unique letter from D: to Z: and a \\\\server\\share path.": "As unidades de rede precisam de uma letra única de D: a Z: e de um caminho \\\\servidor\\compartilhamento."
 }

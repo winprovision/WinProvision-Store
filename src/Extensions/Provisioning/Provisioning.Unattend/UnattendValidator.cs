@@ -51,6 +51,7 @@ public static partial class UnattendValidator
         CheckMachine(plan, Error);
         if (plan.Appearance.AccentColor.Length > 0 && !UnattendAppearanceBuilder.IsHexColor(plan.Appearance.AccentColor))
             Error("appearance.accentColor", "The accent color must look like #RRGGBB.");
+        CheckUserResources(plan, Error);
         CheckApps(plan, Error);
 
         // Limites que só aparecem ao montar o arquivo (ex.: fragmento XML inválido).
@@ -155,6 +156,37 @@ public static partial class UnattendValidator
         if (new[] { s.Oem.Manufacturer, s.Oem.Model, s.Oem.SupportUrl, s.Oem.SupportPhone }
             .Any(v => v.Length > 128 || v.Any(char.IsControl)))
             error("system.oem", "Manufacturer information accepts one line of up to 128 characters.");
+    }
+
+    private static void CheckUserResources(UnattendPlan plan, Report error)
+    {
+        var s = plan.System;
+        if (s.EnvironmentVariables.Any(v => string.IsNullOrWhiteSpace(v.Name) || v.Name.Length > 255 || v.Name.Contains('=')
+                || v.Name.Any(char.IsControl) || v.Value.Any(char.IsControl))
+            || Repeats(s.EnvironmentVariables.Select(v => $"{v.Machine}:{v.Name}")))
+            error("system.environment", "Environment variables need a unique name without '=' and a one-line value.");
+
+        if (s.FileAssociations.Any(a => a.Extension is not ['.', _, ..] || a.Extension.Any(ch => char.IsWhiteSpace(ch) || char.IsControl(ch) || ch is '\\' or '/')
+                || string.IsNullOrWhiteSpace(a.ProgId) || a.ProgId.Any(char.IsControl) || a.ApplicationName.Any(char.IsControl))
+            || Repeats(s.FileAssociations.Select(a => a.Extension)))
+            error("system.associations", "Each file association needs a unique extension like .txt and a ProgID.");
+
+        if (s.NetworkDrives.Any(d => d.Letter is not [var letter, ':'] || char.ToUpperInvariant(letter) is < 'D' or > 'Z'
+                || !IsShare(d.Path) || d.Label.Any(char.IsControl))
+            || Repeats(s.NetworkDrives.Select(d => d.Letter)))
+            error("system.drives", "Network drives need a unique letter from D: to Z: and a \\\\server\\share path.");
+
+        static bool Repeats(IEnumerable<string> values) =>
+            values.GroupBy(v => v, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1);
+
+        static bool IsShare(string path)
+        {
+            if (!path.StartsWith(@"\\", StringComparison.Ordinal))
+                return false;
+            var parts = path[2..].TrimEnd('\\').Split('\\');
+            return parts.Length >= 2 && parts.All(p => p.Length > 0 && p is not "." and not ".."
+                && !p.Any(ch => char.IsControl(ch) || ch is '"' or '*' or '?' or '<' or '>' or '|' or ':' or '/'));
+        }
     }
 
     private static void CheckAccounts(UnattendPlan plan, Report error, Action<string, string> warn)

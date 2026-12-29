@@ -136,5 +136,8 @@
   "Screen and sleep times must be between 0 and 1440 minutes.": "Screen and sleep times must be between 0 and 1440 minutes.",
   "Custom DNS needs valid IP addresses.": "Custom DNS needs valid IP addresses.",
   "Manufacturer information accepts one line of up to 128 characters.": "Manufacturer information accepts one line of up to 128 characters.",
-  "The accent color must look like #RRGGBB.": "The accent color must look like #RRGGBB."
+  "The accent color must look like #RRGGBB.": "The accent color must look like #RRGGBB.",
+  "Environment variables need a unique name without '=' and a one-line value.": "Environment variables need a unique name without '=' and a one-line value.",
+  "Each file association needs a unique extension like .txt and a ProgID.": "Each file association needs a unique extension like .txt and a ProgID.",
+  "Network drives need a unique letter from D: to Z: and a \\\\server\\share path.": "Network drives need a unique letter from D: to Z: and a \\\\server\\share path."
 }
