@@ -6,8 +6,6 @@
   "Automatic sign-in at first boot": "Automatic sign-in at first boot",
   "+{0} account(s)": "+{0} account(s)",
   "No recovery partition": "No recovery partition",
-  "Compact OS off": "Compact OS off",
-  "{0} driver folder(s)": "{0} driver folder(s)",
   "{0} of {1} apps selected for removal in autounattend.xml": "{0} of {1} apps selected for removal in autounattend.xml",
   "Changes apply to the image during installation": "Changes apply to the image during installation",
   "Apply selection": "Apply selection",

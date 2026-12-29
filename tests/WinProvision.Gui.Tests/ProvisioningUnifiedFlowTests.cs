@@ -178,9 +178,11 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
         Assert.False(vm.IsReady);
 
         var pagingProblem = Assert.Single(vm.Unattend.Problems, p => p.Tab == (int)UnattendSection.System);
+        Assert.False(vm.Unattend.IsStorageExpanded);
         vm.GoToStep(ProvisioningViewModel.ApplyStep);
         vm.Unattend.OpenProblemCommand.Execute(pagingProblem);
         Assert.Equal(ProvisioningViewModel.SystemStep, vm.StepIndex);
+        Assert.True(vm.Unattend.IsStorageExpanded);
     }
 
     [Fact]

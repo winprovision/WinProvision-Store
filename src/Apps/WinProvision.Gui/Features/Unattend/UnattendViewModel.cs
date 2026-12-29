@@ -435,6 +435,7 @@ public sealed partial class UnattendViewModel : ObservableObject
     /// <summary>A seção "opções avançadas" está aberta.</summary>
     [ObservableProperty]
     private bool _isAdvancedOpen;
+    [ObservableProperty] private bool _isStorageExpanded;
 
     /// <summary>Abre a aba onde o problema se corrige; os que valem para o arquivo todo não têm aba.</summary>
     [RelayCommand]
@@ -445,6 +446,8 @@ public sealed partial class UnattendViewModel : ObservableObject
 
         SelectedTab = Tabs[tab];
         IsAdvancedOpen = true;
+        if (problem.Code == "system.paging")
+            IsStorageExpanded = true;
         ProblemOpened?.Invoke(tab);
     }
 
@@ -499,7 +502,7 @@ public sealed partial class UnattendViewModel : ObservableObject
 
     // As abas seguem a ordem de UnattendSection; File não tem aba.
     private static UnattendProblem ToProblem(UnattendIssue issue, bool isError) =>
-        new(Translate(issue), issue.Section == UnattendSection.File ? null : (int)issue.Section, isError);
+        new(Translate(issue), issue.Section == UnattendSection.File ? null : (int)issue.Section, isError, issue.Code);
 
     private IEnumerable<string> SummaryLines() => UnattendPlanSummary.Describe(_plan).Select(line => string.Format(
         System.Globalization.CultureInfo.CurrentCulture,
@@ -622,7 +625,7 @@ public sealed partial class UnattendAccountEditor : ObservableObject
 }
 
 /// <summary>Um erro ou aviso na tela, com a aba que o corrige.</summary>
-public sealed record UnattendProblem(string Text, int? Tab, bool IsError)
+public sealed record UnattendProblem(string Text, int? Tab, bool IsError, string? Code = null)
 {
     public string Glyph => IsError ? "✕" : "!";
 

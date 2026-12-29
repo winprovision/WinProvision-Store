@@ -65,7 +65,7 @@
 
     <TextBlock Classes="pv-section" Text="{t:Translate Advanced options}" Margin="0,12,0,4"/>
 
-    <Expander Classes="pv-row">
+    <Expander Classes="pv-row" IsExpanded="{Binding Unattend.IsStorageExpanded, Mode=TwoWay}">
       <Expander.Header>
         <vm:RowHeader Icon="icon:hardware.storage" Title="{t:Translate Storage}" Subtitle="{t:Translate Applied during specialize.}"/>
       </Expander.Header>
