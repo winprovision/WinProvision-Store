@@ -555,6 +555,147 @@ public sealed class CollectionApplyTests : IDisposable
         Assert.Contains("opções removidas pela política de segurança", item.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void OnlineCollectionScopeClassificationMatchesProvisioningOrchestrator()
+    {
+        Assert.True(CollectionCommands.IsUserScopedOnlineEntry(new BundleEntry("msstore", "9NBLGGH4NNS1", "Store App")));
+        Assert.True(CollectionCommands.IsUserScopedOnlineEntry(new BundleEntry("winget", "App.User", "User")
+        {
+            InstallationOptions = """{"InstallationScope":"user"}""",
+        }));
+        Assert.False(CollectionCommands.IsUserScopedOnlineEntry(new BundleEntry("winget", "App.Default", "Default")));
+        Assert.False(CollectionCommands.IsUserScopedOnlineEntry(new BundleEntry("winget", "App.Machine", "Machine")
+        {
+            InstallationOptions = """{"InstallationScope":"machine"}""",
+        }));
+        Assert.False(CollectionCommands.IsUserScopedOnlineEntry(new BundleEntry("chocolatey", "git", "Git")));
+    }
+
+    [Fact]
+    public async Task RelaunchedChildProcessesOnlyUserScopedOnlineEntriesWithoutProvisioningManagers()
+    {
+        var folder = Path.Combine(_tempDir, "App-Online-Child");
+        Directory.CreateDirectory(folder);
+        var bundlePath = Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName);
+        var childResultPath = Path.Combine(_tempDir, "online-child-result.json");
+
+        using (var stream = File.Create(bundlePath))
+        {
+            PackageBundleCodec.Write(stream, new PackageBundle([
+                new BundleEntry("winget", "App.UserOne", "User One") { InstallationOptions = """{"InstallationScope":"user"}""" },
+                new BundleEntry("msstore", "9NBLGGH4NNS1", "Store App"),
+                new BundleEntry("winget", "App.Machine", "Machine"),
+            ]), BundleFormat.UniGetUI);
+        }
+
+        var fileExistedDuringInstall = false;
+        var winget = new FakeProvider("winget", [], [], onInstall: _ => fileExistedDuringInstall |= File.Exists(childResultPath));
+        var store = new FakeProvider("msstore", [], [], onInstall: _ => fileExistedDuringInstall |= File.Exists(childResultPath));
+        var registry = new ProviderRegistry();
+        registry.Register("winget", () => winget);
+        registry.Register("msstore", () => store);
+        var engines = new FakeEngines(healthy: false);
+        var services = new CliServices(
+            registry,
+            new MultiProviderOrchestrator(registry),
+            engines,
+            Provisioning: null,
+            new FakeEnvironment(),
+            _tempDir,
+            new FakeTools(),
+            _tempDir,
+            @"C:\Program Files\WinProvision Store\winprovision.exe")
+        {
+            AppResultPath = Path.Combine(_tempDir, "unused.json"),
+            CollectionResumeDirectory = Path.Combine(_tempDir, "resume-online-child"),
+            Processes = new RecordingProcesses(),
+        };
+        var runner = new CliRunner(services, new StringWriter(), new StringWriter());
+
+        var code = await runner.RunAsync(["collection", "apply", folder, "--yes", "--relaunched", "--child-result", childResultPath, "--json"]);
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.Empty(engines.Provisioned);
+        Assert.Equal(["App.UserOne"], winget.InstalledAttempts);
+        Assert.Equal(["9NBLGGH4NNS1"], store.InstalledAttempts);
+        Assert.False(fileExistedDuringInstall, "O filho não deve gravar --child-result antes de terminar todos os itens.");
+
+        var result = JsonSerializer.Deserialize(await File.ReadAllTextAsync(childResultPath), CollectionJsonContext.Default.AppCollectionResult);
+        Assert.NotNull(result);
+        Assert.Equal(2, result.Items.Count);
+        Assert.Contains(result.Items, i => i.Id == "App.UserOne" && i.Status == AppCollectionItemStatus.Installed);
+        Assert.Contains(result.Items, i => i.Id == "9NBLGGH4NNS1" && i.Status == AppCollectionItemStatus.Installed);
+    }
+
+    [Fact]
+    public async Task ElevatedParentDelegatesPendingUserEntriesAndPreparesAllManagers()
+    {
+        var folder = Path.Combine(_tempDir, "App-Online-Parent");
+        Directory.CreateDirectory(folder);
+        var bundlePath = Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName);
+
+        using (var stream = File.Create(bundlePath))
+        {
+            PackageBundleCodec.Write(stream, new PackageBundle([
+                new BundleEntry("winget", "App.Default", "Default"),
+                new BundleEntry("winget", "App.User", "User") { InstallationOptions = """{"InstallationScope":"user"}""" },
+                new BundleEntry("msstore", "9NBLGGH4NNS1", "Store App"),
+            ]), BundleFormat.UniGetUI);
+        }
+
+        var winget = new FakeProvider("winget", [], []);
+        var store = new FakeProvider("msstore", [], []);
+        var registry = new ProviderRegistry();
+        registry.Register("winget", () => winget);
+        registry.Register("msstore", () => store);
+        var engines = new FakeEngines(healthy: false);
+        var processes = new RecordingProcesses(onRun: options =>
+        {
+            if (options.Arguments.Contains("/Create"))
+                return new ProcessRunResult(5, "", "Simulação sem tarefa", TimedOut: false);
+            return new ProcessRunResult(0, "", "", TimedOut: false);
+        });
+        var services = new CliServices(
+            registry,
+            new MultiProviderOrchestrator(registry),
+            engines,
+            Provisioning: null,
+            new FakeEnvironment(),
+            _tempDir,
+            new FakeTools(),
+            _tempDir,
+            @"C:\Program Files\WinProvision Store\winprovision.exe")
+        {
+            AppResultPath = Path.Combine(_tempDir, "parent-result.json"),
+            CollectionResumeDirectory = Path.Combine(_tempDir, "resume-parent"),
+            Processes = processes,
+        };
+        var stderr = new StringWriter();
+        var cmd = new CollectionCommands(new CliContext(services, new StringWriter(), stderr));
+        var recorded = new List<(string Provider, string Id, string Status)>();
+
+        await cmd.ApplyOnlineAsync(
+            folder,
+            bundlePath,
+            allowUnsigned: false,
+            relaunched: false,
+            isPrivileged: true,
+            alreadyDone: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            record: (provider, id, _, status, _, _) => recorded.Add((provider, id, status)),
+            cli: WinProvision.Cli.Parsing.CliParser.Parse(["collection", "apply", folder, "--json"]),
+            CancellationToken.None);
+
+        // Todos os provedores são preparados no pai.
+        Assert.Equal(["winget", "msstore"], engines.Provisioned);
+        // Apenas o item sem escopo (elevado) é instalado pelo processo pai; os de usuário nunca caem para elevação.
+        Assert.Equal(["App.Default"], winget.InstalledAttempts);
+        Assert.Empty(store.InstalledAttempts);
+        Assert.Contains(recorded, r => r.Id == "App.User" && r.Status == AppCollectionItemStatus.Failed);
+        Assert.Contains(recorded, r => r.Id == "9NBLGGH4NNS1" && r.Status == AppCollectionItemStatus.Failed);
+        Assert.Contains(recorded, r => r.Id == "App.Default" && r.Status == AppCollectionItemStatus.Installed);
+        Assert.Contains("não foram instalados com elevação", stderr.ToString(), StringComparison.OrdinalIgnoreCase);
+    }
+
     private Harness Build(
         FakeProvider provider,
         FakeEngines engines,

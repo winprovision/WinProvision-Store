@@ -195,9 +195,9 @@ internal sealed class CollectionCommands(CliContext context)
             {
                 await ApplyOfflineAsync(folder, zipPath, allowUnsigned, relaunched, alreadyDone, Record, cli, ct);
             }
-            else if (hasBundle && !relaunched)
+            else if (hasBundle)
             {
-                await ApplyOnlineAsync(bundlePath, alreadyDone, Record, cli, ct);
+                await ApplyOnlineAsync(folder, bundlePath, allowUnsigned, relaunched, System.Environment.IsPrivilegedProcess, alreadyDone, Record, cli, ct);
             }
 
             if (hasOffice && !relaunched)
@@ -224,8 +224,21 @@ internal sealed class CollectionCommands(CliContext context)
         return context.Emit(cli, ApplyCommand, exitCode, StatusFor(exitCode), summary, cliItems, failures);
     }
 
-    private async Task ApplyOnlineAsync(
+    internal static bool IsUserScopedOnlineEntry(BundleEntry entry)
+    {
+        if (string.Equals(entry.ProviderId, ProviderIds.MicrosoftStore, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        var options = BundleInstallOptionsMapper.Parse(entry.InstallationOptions, entry.Version);
+        return options.Scope == PackageScope.User;
+    }
+
+    internal async Task ApplyOnlineAsync(
+        string folder,
         string bundlePath,
+        bool allowUnsigned,
+        bool relaunched,
+        bool isPrivileged,
         HashSet<string> alreadyDone,
         Action<string, string, string, string, string?, int> record,
         CliArguments cli,
@@ -239,16 +252,77 @@ internal sealed class CollectionCommands(CliContext context)
             return;
         }
 
-        var entries = parsed.Value.Entries;
+        IReadOnlyList<BundleEntry> entries = parsed.Value.Entries;
+        if (relaunched)
+            entries = entries.Where(IsUserScopedOnlineEntry).ToList();
+
         var providerReady = new Dictionary<string, OperationResult>(StringComparer.OrdinalIgnoreCase);
         var installedByProvider = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var providerId in entries.Select(e => e.ProviderId).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            var ready = await EnsureProviderReadyAsync(providerId, cli, ct);
-            providerReady[providerId] = ready;
-            if (ready.IsSuccess)
+            if (!relaunched)
+            {
+                // Preparação de gerenciador que exija administrador fica sempre no processo pai.
+                var ready = await EnsureProviderReadyAsync(providerId, cli, ct);
+                providerReady[providerId] = ready;
+                if (ready.IsSuccess)
+                    installedByProvider[providerId] = await LoadInstalledIdsAsync(providerId, ct);
+            }
+            else
+            {
+                providerReady[providerId] = OperationResult.Ok();
                 installedByProvider[providerId] = await LoadInstalledIdsAsync(providerId, ct);
+            }
+        }
+
+        if (!relaunched && isPrivileged)
+        {
+            var userEntries = entries.Where(IsUserScopedOnlineEntry).ToList();
+            if (userEntries.Count > 0)
+            {
+                var pendingUserEntries = new List<BundleEntry>();
+                foreach (var entry in userEntries)
+                {
+                    var name = entry.Name ?? entry.PackageId;
+                    if (alreadyDone.Contains(ItemKey(entry.ProviderId, entry.PackageId)))
+                    {
+                        record(entry.ProviderId, entry.PackageId, name, AppCollectionItemStatus.Skipped, "já processado anteriormente.", ExitCodes.Success);
+                        continue;
+                    }
+
+                    if (providerReady.TryGetValue(entry.ProviderId, out var ready) && !ready.IsSuccess)
+                    {
+                        record(entry.ProviderId, entry.PackageId, name, AppCollectionItemStatus.Failed,
+                            ready.Message ?? $"gerenciador '{entry.ProviderId}' indisponível.", ExitCodes.From(ready));
+                        continue;
+                    }
+
+                    if (installedByProvider.TryGetValue(entry.ProviderId, out var installed) && installed.Contains(entry.PackageId))
+                    {
+                        record(entry.ProviderId, entry.PackageId, name, AppCollectionItemStatus.Skipped, "já instalado.", ExitCodes.Success);
+                        continue;
+                    }
+
+                    pendingUserEntries.Add(entry);
+                }
+
+                if (pendingUserEntries.Count > 0)
+                {
+                    var expected = pendingUserEntries.Select(e => (e.ProviderId, e.PackageId, e.Name ?? e.PackageId)).ToList();
+                    var delegation = await RunUserItemsWithoutElevationAsync(folder, allowUnsigned, expected, ct: ct);
+                    foreach (var childItem in delegation.Items)
+                    {
+                        var childCode = childItem.Status == AppCollectionItemStatus.Failed ? ExitCodes.Failure : ExitCodes.Success;
+                        record(childItem.Provider, childItem.Id, childItem.Id, childItem.Status, childItem.Message, childCode);
+                    }
+                    if (delegation.Error is not null)
+                        context.Stderr.WriteLine($"aviso: itens por usuário não foram instalados com elevação: {delegation.Error}");
+                }
+
+                // Item por usuário nunca herda o token elevado do processo pai; segue só o restante.
+                entries = entries.Where(e => !IsUserScopedOnlineEntry(e)).ToList();
+            }
         }
 
         var policy = await LoadBundleImportPolicyAsync(ct);
