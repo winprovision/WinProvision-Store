@@ -10,7 +10,7 @@
       <Border Grid.Column="1" Classes="pv-badge"><TextBlock Text="autounattend.xml"/></Border>
     </Grid>
 
-    <TextBlock Classes="un-hint" Text="{t:Translate Windows Setup asks where to install. To format disks automatically, create a WinPE media.}"/>
+    <TextBlock Classes="un-hint" Text="{t:Translate 'Windows Setup asks where to install. To format disks automatically, create a WinPE media.'}"/>
 
     <Expander Classes="pv-row">
       <Expander.Header>
