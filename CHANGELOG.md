@@ -6,6 +6,10 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não lançado]
 
+### Removido
+
+- **Unattend — scripts `pe.cmd` e particionamento:** removidos `UnattendPeDiskStage`, `UnattendPeDrivers`, `UnattendPeFinishStage`, `UnattendPeInstallStage`, `UnattendPeMediaStage`, `UnattendPeScript`, `UnattendWinPeMedia`, `UnattendWinPeScriptBuilder` e os testes correspondentes (o particionamento e a aplicação da imagem pertencem ao módulo WinPE).
+
 ### Alterado
 
 - **Unattend — sem disco nem imagem:** o `autounattend.xml`, a interface, a CLI (`--ask-disk` removido) e as predefinições não definem mais disco, partições, imagem nem script `pe.cmd` (em uma ISO oficial da Microsoft, o Setup pergunta o disco). Chave de produto, idioma/teclado e desvio de requisitos do Windows 11 (`LabConfig`) permanecem.

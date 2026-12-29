@@ -44,7 +44,6 @@ public static partial class UnattendValidator
 
         CheckCharacters(plan, Error);
         CheckGeneral(plan, Error, Warn);
-        CheckDisk(plan, Error, Warn);
         CheckAccounts(plan, Error, Warn);
         CheckSystem(plan, Error);
         if (plan.Appearance.ClassicContextMenu)
@@ -126,79 +125,6 @@ public static partial class UnattendValidator
 
         if (g.Architecture == UnattendArchitecture.X86)
             warn("general.x86", "Windows 11 has no 32-bit edition; use x86 only for Windows 10 images.");
-    }
-
-    private static void CheckDisk(UnattendPlan plan, Report error, Action<string, string> warn)
-    {
-        var d = plan.DiskAndPe;
-
-        if (d.DriverPaths.Any(p => string.IsNullOrWhiteSpace(p) || p.AsSpan().ContainsAny(InvalidDriverPathChars)))
-            error("disk.driverPath", "Each driver path must be non-empty and cannot contain line breaks or quotes.");
-
-        if (d.PeMode is UnattendPeMode.GeneratedScript or UnattendPeMode.CustomScript
-            && plan.AppsAndScripts.ExtraComponents.Any(c => c.Pass == "windowsPE"))
-        {
-            error("disk.components", "Custom windowsPE components cannot be combined with a Windows PE .cmd script.");
-        }
-
-        if (d.PeMode == UnattendPeMode.CustomScript && d.CustomPeScript.Trim().Length == 0)
-            error("disk.peScript", "The custom Windows PE script is empty.");
-
-        if (d.AskTargetDisk && d.PeMode == UnattendPeMode.Native)
-            warn("disk.askIgnored", "Native Windows Setup cannot ask which disk to use; use Automatic script (.cmd).");
-
-        if (d.PeMode == UnattendPeMode.Native)
-        {
-            if (d.DiskIndex < 0)
-                error("disk.index", "The disk index cannot be negative.");
-            if (d.Layout == UnattendPartitionLayout.Automatic)
-                error("disk.nativeLayout", "Native Windows Setup requires an explicit GPT or MBR layout; use Automatic script (.cmd) for runtime detection.");
-            if (plan.General.Architecture == UnattendArchitecture.Arm64 && d.Layout == UnattendPartitionLayout.Mbr)
-                error("disk.layout", "ARM64 computers boot only in UEFI mode; use GPT.");
-            if (d.SystemPartitionMb is < 100 or > 4096)
-                error("disk.systemSize", "The system partition must have between 100 and 4096 MB.");
-            if (d.Recovery == UnattendRecoveryMode.Partition && d.RecoveryPartitionMb is < 300 or > 20000)
-                error("disk.recoverySize", "The recovery partition must have between 300 and 20000 MB.");
-            warn("disk.wipe", "Windows Setup will erase the selected disk without asking.");
-            if (UnattendWinPeScriptBuilder.NeedsTargetDiskScript(d))
-                warn("disk.safetyIgnored", "Native Windows Setup ignores the empty, fixed and SATA/NVMe disk checks; use Automatic script (.cmd) to enforce them.");
-            return;
-        }
-
-        if (d.PeMode != UnattendPeMode.GeneratedScript)
-            return;
-
-        if (d.AskTargetDisk && d.CustomDiskpartScript.Trim().Length > 0)
-            error("disk.askCustom", "Choosing the disk during installation cannot be combined with an own diskpart script.");
-        if (!d.AskTargetDisk && d.DiskIndex < 0)
-            error("disk.index", "The disk index cannot be negative.");
-        if (plan.General.Architecture == UnattendArchitecture.Arm64 && d.Layout == UnattendPartitionLayout.Mbr)
-            error("disk.layout", "ARM64 computers boot only in UEFI mode; use GPT.");
-
-        var script = d.CustomDiskpartScript.Trim();
-        if (script.Length == 0)
-        {
-            if (d.SystemPartitionMb is < 100 or > 4096)
-                error("disk.systemSize", "The system partition must have between 100 and 4096 MB.");
-            if (d.Recovery == UnattendRecoveryMode.Partition && d.RecoveryPartitionMb is < 300 or > 20000)
-                error("disk.recoverySize", "The recovery partition must have between 300 and 20000 MB.");
-            if (!d.RequireEmptyDisk && !d.AskTargetDisk)
-                warn("disk.wipe", "Windows Setup will erase the selected disk without asking.");
-            return;
-        }
-
-        var lines = UnattendWinPeScriptBuilder.SplitLines(script)
-            .Select(l => l.Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant())
-            .ToList();
-        foreach (var letter in new[] { "W", "S" })
-        {
-            if (!lines.Contains($"ASSIGNLETTER={letter}"))
-                error("disk.diskpartLetters", "The diskpart script must contain 'ASSIGN LETTER={0}'.", letter);
-        }
-
-        if (d.Layout == UnattendPartitionLayout.Mbr && lines.Contains("CONVERTGPT"))
-            error("disk.layoutConflict", "The diskpart script converts the disk to GPT, but the selected layout is MBR.");
-        warn("disk.wipe", "The custom diskpart script runs without safety checks.");
     }
 
     private static void CheckSystem(UnattendPlan plan, Report error)

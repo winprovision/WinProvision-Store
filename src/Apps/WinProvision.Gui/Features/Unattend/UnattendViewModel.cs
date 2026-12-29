@@ -595,13 +595,11 @@ public sealed partial class UnattendViewModel : ObservableObject
     [RelayCommand]
     private Task PreviewPeScriptAsync() => ShowPeScript?.Invoke() ?? Task.CompletedTask;
 
-    /// <summary>Há um <c>pe.cmd</c> para mostrar.</summary>
-    public bool HasPeScript => IsGeneratedScript || IsCustomScript;
+    /// <summary>Há um <c>pe.cmd</c> para mostrar (removido do Unattend).</summary>
+    public bool HasPeScript => false;
 
-    /// <summary>O <c>pe.cmd</c> legível; no XML ele aparece picado em comandos <c>echo</c>.</summary>
-    public string PeScriptText() => IsXmlValid && HasPeScript
-        ? System.Text.Encoding.UTF8.GetString(UnattendWinPeScriptBuilder.BuildScriptBytes(_plan))
-        : string.Join(Environment.NewLine, Problems);
+    /// <summary>O <c>pe.cmd</c> não é mais gerado pelo Unattend.</summary>
+    public string PeScriptText() => string.Empty;
 
     /// <summary>XML da prévia, ou a lista de erros quando o plano é inválido.</summary>
     public string PreviewText() => IsXmlValid ? UnattendXmlBuilder.Build(_plan) : string.Join(Environment.NewLine, Problems);

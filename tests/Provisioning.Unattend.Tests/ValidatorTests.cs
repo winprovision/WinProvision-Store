@@ -60,19 +60,6 @@ public sealed class ValidatorTests
     }
 
     [Fact]
-    public void RejectsBadDiskSettings()
-    {
-        Rejects("disk.index", Disk(new() { DiskIndex = -1 }));
-        Rejects("disk.layout", Disk(new() { Layout = UnattendPartitionLayout.Mbr }) with { General = new() { Architecture = UnattendArchitecture.Arm64 } });
-        Rejects("disk.layoutConflict", Disk(new() { Layout = UnattendPartitionLayout.Mbr, CustomDiskpartScript = "CONVERT GPT\nASSIGN LETTER=W\nASSIGN LETTER=S" }));
-        Rejects("disk.diskpartLetters", Disk(new() { CustomDiskpartScript = "CLEAN" }));
-        Rejects("disk.peScript", new() { DiskAndPe = new() { PeMode = UnattendPeMode.CustomScript } });
-        Rejects("disk.nativeLayout", new() { DiskAndPe = new() { PeMode = UnattendPeMode.Native, Layout = UnattendPartitionLayout.Automatic } });
-        Rejects("disk.driverPath", new() { DiskAndPe = new() { DriverPaths = [@"D:\bad""path"] } });
-        Rejects("disk.driverPath", new() { DiskAndPe = new() { DriverPaths = ["  "] } });
-    }
-
-    [Fact]
     public void RejectsEmptyScriptsBadXmlAndBadCharacters()
     {
         Rejects("scripts.empty", new() { AppsAndScripts = new() { Scripts = [new(UnattendScriptStage.System, UnattendScriptType.Ps1, "  ")] } });

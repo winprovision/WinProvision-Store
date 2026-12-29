@@ -101,7 +101,7 @@ public sealed class XmlBuilderTests
 
         var winPeCommands = Settings(onDoc, "windowsPE")!.Descendants(U + "RunSynchronousCommand").ToList();
         Assert.Equal(2, winPeCommands.Count);
-        Assert.All(winPeCommands, c => Assert.True(c.Element(U + "Path")!.Value.Length <= UnattendWinPeScriptBuilder.MaxCommandLength));
+        Assert.All(winPeCommands, c => Assert.True(c.Element(U + "Path")!.Value.Length <= 259));
 
         foreach (var value in new[] { "BypassTPMCheck", "BypassSecureBootCheck", "BypassRAMCheck", "BypassCPUCheck", "BypassStorageCheck", "BypassNRO" })
         {
