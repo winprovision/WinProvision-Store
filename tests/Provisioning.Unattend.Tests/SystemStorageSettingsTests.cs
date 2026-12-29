@@ -51,7 +51,7 @@ public sealed class SystemStorageSettingsTests
     [Theory]
     [InlineData(UnattendPagingFileMode.None, "")]
     [InlineData(UnattendPagingFileMode.Custom, @"C:\pagefile.sys 2048 8192")]
-    public void GeneratedPagingCommandWorksInWindowsPowerShell51(UnattendPagingFileMode mode, string expectedValue)
+    public async Task GeneratedPagingCommandWorksInWindowsPowerShell51(UnattendPagingFileMode mode, string expectedValue)
     {
         var plan = new UnattendPlan
         {
@@ -69,7 +69,8 @@ public sealed class SystemStorageSettingsTests
             .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
             .Single(l => l.Contains("reg.exe add", StringComparison.Ordinal) && l.Contains("PagingFiles", StringComparison.Ordinal));
 
-        var subKey = $@"Software\WinProvisionTest\Paging_{Guid.NewGuid():N}";
+        const string parentKeyPath = @"Software\WinProvisionTest";
+        var subKey = $@"{parentKeyPath}\Paging_{Guid.NewGuid():N}";
         var testCommand = commandLine.Replace(
             @"HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management",
             $@"HKCU\{subKey}",
@@ -93,11 +94,26 @@ public sealed class SystemStorageSettingsTests
             };
 
             using var process = Process.Start(psi)!;
-            process.StandardInput.WriteLine(testCommand);
+            var stdoutTask = process.StandardOutput.ReadToEndAsync();
+            var stderrTask = process.StandardError.ReadToEndAsync();
+
+            await process.StandardInput.WriteLineAsync(testCommand);
             process.StandardInput.Close();
 
-            Assert.True(process.WaitForExit(15_000), "powershell.exe 5.1 travou executando o comando de paginação.");
-            Assert.Equal(0, process.ExitCode);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+                Assert.Fail("powershell.exe 5.1 travou executando o comando de paginação.");
+            }
+
+            var stdout = await stdoutTask;
+            var stderr = await stderrTask;
+            Assert.True(process.ExitCode == 0, $"ExitCode={process.ExitCode}; stdout={stdout}; stderr={stderr}");
 
             using var key = Registry.CurrentUser.OpenSubKey(subKey);
             Assert.NotNull(key);
@@ -110,6 +126,31 @@ public sealed class SystemStorageSettingsTests
         finally
         {
             Registry.CurrentUser.DeleteSubKeyTree(subKey, throwOnMissingSubKey: false);
+            TryDeleteEmptyParentKey(parentKeyPath);
+        }
+    }
+
+    private static void TryDeleteEmptyParentKey(string parentKeyPath)
+    {
+        try
+        {
+            using var parent = Registry.CurrentUser.OpenSubKey(parentKeyPath, writable: false);
+            if (parent is not { SubKeyCount: 0, ValueCount: 0 })
+                return;
+        }
+        catch (Exception ex) when (ex is ObjectDisposedException or System.Security.SecurityException)
+        {
+            return;
+        }
+
+        try
+        {
+            // DeleteSubKey não-recursivo falha (sem apagar) se outro teste criar uma subchave em paralelo.
+            Registry.CurrentUser.DeleteSubKey(parentKeyPath, throwOnMissingSubKey: false);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            // Outra execução paralela voltou a usar a chave pai; preserve-a.
         }
     }
 
