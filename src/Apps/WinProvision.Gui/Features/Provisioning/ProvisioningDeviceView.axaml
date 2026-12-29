@@ -10,10 +10,6 @@
       <Border Grid.Column="1" Classes="pv-badge"><TextBlock Text="CLI"/></Border>
     </Grid>
 
-    <vm:SettingsRow Icon="icon:action.settings" Header="{t:Translate Computer name}" Description="{t:Translate Letters digits and hyphens up to 15. Requires a restart}">
-      <TextBox Text="{Binding ComputerName}" MaxLength="15" Width="180" AutomationProperties.Name="{t:Translate Computer name}"/>
-    </vm:SettingsRow>
-
     <Expander Classes="pv-row">
       <Expander.Header>
         <vm:RowHeader Icon="icon:action.options" Title="{t:Translate Screen and sleep}" Subtitle="{t:Translate Plugged in and on battery}"/>
@@ -61,11 +57,5 @@
       </StackPanel>
     </Expander>
 
-    <vm:SettingsRow Icon="icon:action.clean" Header="{t:Translate Clean user temporary files}" Description="{t:Translate Deletes files older than 7 days}">
-      <ToggleSwitch IsChecked="{Binding CleanUserTemp}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Clean user temporary files}"/>
-    </vm:SettingsRow>
-    <vm:SettingsRow Icon="icon:action.clean" Header="{t:Translate Clean Windows temporary files}" Description="{t:Translate Deletes files older than 7 days that you have access to}">
-      <ToggleSwitch IsChecked="{Binding CleanWindowsTemp}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Clean Windows temporary files}"/>
-    </vm:SettingsRow>
   </StackPanel>
 </UserControl>

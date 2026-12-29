@@ -94,18 +94,6 @@ public sealed partial class ProvisioningViewModel
         set => SetOem(OemSupportPhone, value, (o, v) => o.SupportPhone = v);
     }
 
-    public bool CleanUserTemp
-    {
-        get => SystemSettings.TempCleanup?.UserTemp == true;
-        set { if (value != CleanUserTemp) EditCleanup(c => c.UserTemp = value ? true : null); }
-    }
-
-    public bool CleanWindowsTemp
-    {
-        get => SystemSettings.TempCleanup?.WindowsTemp == true;
-        set { if (value != CleanWindowsTemp) EditCleanup(c => c.WindowsTemp = value ? true : null); }
-    }
-
     /// <summary>O nome é de cada perfil: ao trocar, o do anterior não pode seguir para o autounattend.xml.</summary>
     private void ResetComputerName() => Unattend.ComputerName = SystemSettings.ComputerName ?? "";
 
@@ -158,24 +146,13 @@ public sealed partial class ProvisioningViewModel
         RaiseDevice();
     }
 
-    private void EditCleanup(Action<TempCleanupSection> change)
-    {
-        EditSystem(system =>
-        {
-            var section = system.TempCleanup ?? new TempCleanupSection();
-            change(section);
-            system.TempCleanup = section is { UserTemp: null, WindowsTemp: null } ? null : section;
-        });
-        RaiseDevice();
-    }
-
     private void RaiseDevice()
     {
         foreach (var name in (ReadOnlySpan<string>)
             [
                 nameof(DisplayOnAcIndex), nameof(DisplayOnBatteryIndex), nameof(SleepOnAcIndex), nameof(SleepOnBatteryIndex),
                 nameof(ComputerName), nameof(AutomaticTime), nameof(AutomaticTimeZone), nameof(OemManufacturer), nameof(OemModel),
-                nameof(OemSupportUrl), nameof(OemSupportPhone), nameof(CleanUserTemp), nameof(CleanWindowsTemp),
+                nameof(OemSupportUrl), nameof(OemSupportPhone),
             ])
             OnPropertyChanged(name);
     }

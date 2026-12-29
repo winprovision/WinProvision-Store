@@ -24,6 +24,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Removido
 
+- **Opções repetidas no Provisionamento:** o nome do PC aparece só em **Instalação**. A limpeza de temporários saiu da tela.
+
 - **Formatação de disco pelo arquivo de resposta:** saem os modos de particionamento automático, o `pe.cmd` e a opção `--ask-disk`. O instalador do Windows pergunta o disco. A formatação automática é da mídia WinPE.
 
 ## [2.0.0] — 2026-12-25

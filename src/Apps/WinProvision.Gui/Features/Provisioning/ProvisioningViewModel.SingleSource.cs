@@ -70,7 +70,9 @@ public sealed partial class ProvisioningViewModel
         if (look.Theme != UnattendTheme.Default)
         {
             var theme = EnsureTheme();
-            theme.AppsMode = theme.SystemMode = look.Theme == UnattendTheme.Dark ? ThemeMode.Dark : ThemeMode.Light;
+            theme.AppsMode = look.Theme == UnattendTheme.Dark ? ThemeMode.Dark : ThemeMode.Light;
+            var system = look.SystemTheme != UnattendTheme.Default ? look.SystemTheme : look.Theme;
+            theme.SystemMode = system == UnattendTheme.Dark ? ThemeMode.Dark : ThemeMode.Light;
         }
 
         if (look.LeftTaskbar || look.DisableWidgets || look.HideTaskViewButton || look.TaskbarSearch != UnattendSearchMode.Box)
