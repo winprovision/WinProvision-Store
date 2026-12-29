@@ -11,6 +11,7 @@ using WinProvision.Extensions.OfflinePackage;
 using WinProvision.Gui.Shared.Models;
 using WinProvision.Orchestration;
 using WinProvision.Orchestration.Bundles;
+using WinProvision.Platform.InstallOptions;
 
 namespace WinProvision.Gui.Features.Bundles;
 
@@ -256,11 +257,7 @@ public sealed class BundlesService(MultiProviderOrchestrator orchestrator, ISett
     {
         // Configuração ilegível ou ausente equivale a "nada permitido".
         var loaded = settings is null ? null : (await settings.LoadAsync(cancellationToken)).Value?.InstallOptions;
-        var policy = loaded is null
-            ? BundleImportPolicy.Default
-            : new BundleImportPolicy(
-                Arguments: loaded.AllowCustomArguments && loaded.AllowImportingArguments,
-                Commands: loaded.AllowPrePostCommands && loaded.AllowImportingCommands);
+        var policy = BundleImportPolicy.FromSettings(loaded);
         return Read(utf8Json, policy);
     }
 
@@ -277,7 +274,9 @@ public sealed class BundlesService(MultiProviderOrchestrator orchestrator, ISett
         var entries = parsed.Value.Entries.Select(entry =>
         {
             var options = ParseOptions(entry.InstallationOptions);
-            var findings = BundleImportFilter.Apply(options, policy);
+            var findings = BundleImportFilter.Apply(options, policy)
+                .Select(finding => finding with { Label = Localizer.T(finding.Label) })
+                .ToList();
             if (findings.Count > 0)
                 reports.Add(new BundleReportPackage(entry.Name ?? entry.PackageId, entry.PackageId, entry.ProviderId, findings));
             return entry with { InstallationOptions = options.Count == 0 ? null : options.ToJsonString() };

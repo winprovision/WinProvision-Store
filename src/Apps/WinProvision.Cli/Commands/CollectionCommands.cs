@@ -15,6 +15,7 @@ using WinProvision.Core.Process;
 using WinProvision.Engine.Base.Bundles;
 using WinProvision.Extensions.OfflinePackage;
 using WinProvision.Orchestration;
+using WinProvision.Platform.InstallOptions;
 using static WinProvision.Cli.Commands.CliContext;
 using static WinProvision.Cli.Runtime.CliRunner;
 
@@ -250,6 +251,7 @@ internal sealed class CollectionCommands(CliContext context)
                 installedByProvider[providerId] = await LoadInstalledIdsAsync(providerId, ct);
         }
 
+        var policy = await LoadBundleImportPolicyAsync(ct);
         foreach (var entry in entries)
         {
             var name = entry.Name ?? entry.PackageId;
@@ -273,14 +275,37 @@ internal sealed class CollectionCommands(CliContext context)
             }
 
             using var progress = context.ProgressFor(cli, name);
-            var request = BundleInstallOptionsMapper.ToInstallRequest(entry);
+            var request = BundleInstallOptionsMapper.ToInstallRequest(entry, policy, out var findings);
+            var securityWarning = BundleImportFilter.FormatRemovedWarning(findings);
+            if (securityWarning is not null)
+                context.Stderr.WriteLine($"aviso: {entry.ProviderId}/{entry.PackageId}: {securityWarning}.");
+
             var result = await services.Packages.InstallAsync(request, progress, ct);
+            var message = CombineMessages(result.Message ?? (result.IsSuccess || result.Status == OperationStatus.NeedsReboot ? null : "falha ao instalar."), securityWarning);
             if (result.IsSuccess || result.Status == OperationStatus.NeedsReboot)
-                record(entry.ProviderId, entry.PackageId, name, AppCollectionItemStatus.Installed, result.Message, ExitCodes.From(result));
+                record(entry.ProviderId, entry.PackageId, name, AppCollectionItemStatus.Installed, message, ExitCodes.From(result));
             else
-                record(entry.ProviderId, entry.PackageId, name, AppCollectionItemStatus.Failed, result.Message ?? "falha ao instalar.", ExitCodes.From(result));
+                record(entry.ProviderId, entry.PackageId, name, AppCollectionItemStatus.Failed, message ?? "falha ao instalar.", ExitCodes.From(result));
         }
     }
+
+    private async Task<BundleImportPolicy> LoadBundleImportPolicyAsync(CancellationToken ct)
+    {
+        if (services.Settings is not { } settings)
+            return BundleImportPolicy.Default;
+
+        var loaded = await settings.LoadAsync(ct);
+        return BundleImportPolicy.FromSettings(loaded.Value?.InstallOptions);
+    }
+
+    private static string? CombineMessages(string? primary, string? warning) =>
+        (string.IsNullOrWhiteSpace(primary), string.IsNullOrWhiteSpace(warning)) switch
+        {
+            (true, true) => null,
+            (false, true) => primary,
+            (true, false) => warning,
+            (false, false) => $"{primary} ({warning})",
+        };
 
     private async Task ApplyOfflineAsync(
         string folder,

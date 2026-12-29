@@ -1,18 +1,28 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using WinProvision.Contracts.Packages;
 using WinProvision.Engine.Base.Bundles;
+using WinProvision.Platform.InstallOptions;
 
 namespace WinProvision.Cli.Commands;
 
 /// <summary>
 /// Converte o objeto JSON <c>InstallationOptions</c> de um <c>.ubundle</c> (mesmos nomes de campo de
-/// <c>BundlesService.FromJson</c>) em <see cref="InstallOptions"/> e <see cref="InstallRequest"/> sem reflexão (NativeAOT).
+/// <c>BundlesService.FromJson</c>) em <see cref="InstallOptions"/> e <see cref="InstallRequest"/> sem reflexão (NativeAOT),
+/// aplicando a política compartilhada de <see cref="BundleImportFilter"/>.
 /// </summary>
 internal static class BundleInstallOptionsMapper
 {
-    public static InstallRequest ToInstallRequest(BundleEntry entry)
+    public static InstallRequest ToInstallRequest(BundleEntry entry) =>
+        ToInstallRequest(entry, BundleImportPolicy.Default, out _);
+
+    public static InstallRequest ToInstallRequest(
+        BundleEntry entry,
+        BundleImportPolicy? policy,
+        out IReadOnlyList<BundleFinding> findings)
     {
-        var options = Parse(entry.InstallationOptions, entry.Version);
+        var filteredJson = FilterOptions(entry.InstallationOptions, policy ?? BundleImportPolicy.Default, out findings);
+        var options = Parse(filteredJson, entry.Version);
         var identity = new PackageIdentity(entry.ProviderId, entry.PackageId, entry.Source);
         return new InstallRequest(
             identity,
@@ -29,6 +39,38 @@ internal static class BundleInstallOptionsMapper
             InstallLocation = options.InstallLocation,
             Options = options,
         };
+    }
+
+    private static string? FilterOptions(
+        string? json,
+        BundleImportPolicy policy,
+        out IReadOnlyList<BundleFinding> findings)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            findings = [];
+            return null;
+        }
+
+        JsonObject? obj;
+        try
+        {
+            obj = JsonNode.Parse(json) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            findings = [];
+            return null;
+        }
+
+        if (obj is null)
+        {
+            findings = [];
+            return null;
+        }
+
+        findings = BundleImportFilter.Apply(obj, policy);
+        return obj.Count == 0 ? null : obj.ToJsonString();
     }
 
     public static InstallOptions Parse(string? json, string? fallbackVersion = null)

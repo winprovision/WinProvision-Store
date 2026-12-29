@@ -11,6 +11,7 @@ using WinProvision.Core.Process;
 using WinProvision.Core.Tools;
 using WinProvision.Engine.Base.Bundles;
 using WinProvision.Orchestration;
+using WinProvision.Platform.InstallOptions;
 using Xunit;
 
 namespace WinProvision.Cli.Tests;
@@ -447,7 +448,7 @@ public sealed class CollectionApplyTests : IDisposable
     }
 
     [Fact]
-    public void BundleInstallOptionsMapperPreservesSourceAndInstallationOptions()
+    public void BundleInstallOptionsMapperAppliesDefaultSecurityPolicyAndPreservesAllowedOptions()
     {
         var entry = new BundleEntry("winget", "Git.Git", "Git", "2.45.0", Source: "winget")
         {
@@ -463,26 +464,95 @@ public sealed class CollectionApplyTests : IDisposable
                   "PreRelease": true,
                   "Architecture": "x64",
                   "CustomInstallLocation": "C:\\Tools\\Git",
-                  "CustomParameters_Install": ["/NORESTART"]
+                  "CustomParameters_Install": ["/NORESTART"],
+                  "KillBeforeOperation": ["git.exe"],
+                  "PreInstallCommand": "calc.exe"
                 }
                 """,
         };
 
-        var request = BundleInstallOptionsMapper.ToInstallRequest(entry);
+        var request = BundleInstallOptionsMapper.ToInstallRequest(entry, BundleImportPolicy.Default, out var findings);
 
         Assert.Equal("winget", request.Identity.Source);
         Assert.Equal("2.46.0", request.Version);
         Assert.Equal(PackageScope.User, request.Scope);
         Assert.True(request.Silent);
         Assert.True(request.Force);
-        Assert.Equal("/VERYSILENT", request.CustomArguments);
+        Assert.Null(request.CustomArguments);
         Assert.False(request.RunElevated);
         Assert.True(request.SkipHashCheck);
         Assert.True(request.PreRelease);
         Assert.Equal("x64", request.Architecture);
-        Assert.Equal(@"C:\Tools\Git", request.InstallLocation);
+        Assert.Null(request.InstallLocation);
+        Assert.NotNull(request.Options);
+        Assert.Null(request.Options.InstallParameters);
+        Assert.Null(request.Options.KillBeforeOperation);
+        Assert.Null(request.Options.PreInstallCommand);
+        Assert.Contains(findings, f => f.Removed && f.Label == "Arguments for the installer");
+        Assert.Contains(findings, f => f.Removed && f.Label == "Custom installation location");
+        Assert.Contains(findings, f => f.Removed && f.Label == "Processes stopped before the operation");
+        Assert.Contains(findings, f => f.Removed && f.Label == "Command before installation");
+    }
+
+    [Fact]
+    public void BundleInstallOptionsMapperKeepsPermittedArgumentsAndCommandsButAlwaysRemovesKillAndLocation()
+    {
+        var entry = new BundleEntry("winget", "Git.Git", "Git", "2.45.0", Source: "winget")
+        {
+            InstallationOptions = """
+                {
+                  "CustomArguments": "/VERYSILENT",
+                  "CustomParameters_Install": ["/NORESTART"],
+                  "PreInstallCommand": "echo before",
+                  "KillBeforeOperation": ["git.exe"],
+                  "CustomInstallLocation": "C:\\Tools\\Git"
+                }
+                """,
+        };
+
+        var policy = new BundleImportPolicy(Arguments: true, Commands: true);
+        var request = BundleInstallOptionsMapper.ToInstallRequest(entry, policy, out var findings);
+
+        Assert.Equal("/VERYSILENT", request.CustomArguments);
         Assert.NotNull(request.Options);
         Assert.Equal("/NORESTART", request.Options.InstallParameters);
+        Assert.Equal("echo before", request.Options.PreInstallCommand);
+        Assert.Null(request.Options.KillBeforeOperation);
+        Assert.Null(request.InstallLocation);
+        Assert.Contains(findings, f => f.KeptByPermission && f.Label == "Arguments for the installer");
+        Assert.Contains(findings, f => f.KeptByPermission && f.Label == "Command before installation");
+        Assert.Contains(findings, f => f.Removed && f.Label == "Processes stopped before the operation");
+        Assert.Contains(findings, f => f.Removed && f.Label == "Custom installation location");
+    }
+
+    [Fact]
+    public async Task OnlineCollectionLogsSecurityWarningInStderrAndItemMessage()
+    {
+        var folder = Path.Combine(_tempDir, "App-Sec-Warn");
+        Directory.CreateDirectory(folder);
+        var bundlePath = Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName);
+        var resultPath = Path.Combine(_tempDir, "result-sec.json");
+
+        using (var stream = File.Create(bundlePath))
+        {
+            PackageBundleCodec.Write(stream, new PackageBundle([
+                new BundleEntry("winget", "App.Filtered", "Filtered")
+                {
+                    InstallationOptions = """{"CustomArguments":"/BAD","CustomInstallLocation":"C:\\Bad"}""",
+                },
+            ]), BundleFormat.UniGetUI);
+        }
+
+        var harness = Build(new FakeProvider("winget", [], []), new FakeEngines(healthy: true), resultPath, Path.Combine(_tempDir, "resume-sec"));
+        var code = await harness.Runner.RunAsync(["collection", "apply", folder, "--json"]);
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.Contains("opções removidas pela política de segurança", harness.Error.ToString(), StringComparison.OrdinalIgnoreCase);
+
+        var result = JsonSerializer.Deserialize(await File.ReadAllTextAsync(resultPath), CollectionJsonContext.Default.AppCollectionResult);
+        Assert.NotNull(result);
+        var item = Assert.Single(result.Items);
+        Assert.Contains("opções removidas pela política de segurança", item.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     private Harness Build(
