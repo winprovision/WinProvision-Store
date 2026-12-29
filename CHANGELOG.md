@@ -14,6 +14,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 - **Arquivo de resposta:** o plano passa a aceitar plano de energia, tempos de tela e suspensão, DNS, data e hora automáticas dados do fabricante, cor de destaque, transparência, segundos no relógio, ocultar a barra, variáveis de ambiente, associações de arquivo, unidades de rede, Windows Terminal e papel de parede. Ainda sem campos na tela.
 
+- **Pasta de instalação:** os ajustes do perfil passam a ser feitos pelo arquivo de resposta. O perfil levado na pasta instala só programas e Office.
+
 ### Corrigido
 
 - **Mídia WinPE:** passa a levar sempre o aplicativo em uso e o perfil aberto no Provisionamento, aplicado no primeiro logon.

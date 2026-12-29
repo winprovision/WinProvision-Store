@@ -133,6 +133,9 @@ public sealed record UnattendAppearanceSection
     public bool DisableBingResults { get; set; }
     public UnattendTheme Theme { get; set; }
 
+    /// <summary>Barra e Iniciar; <c>Default</c> acompanha <see cref="Theme"/>.</summary>
+    public UnattendTheme SystemTheme { get; set; }
+
     /// <summary><c>#RRGGBB</c>; vazio mantém a cor do Windows.</summary>
     public string AccentColor { get; set; } = "";
 

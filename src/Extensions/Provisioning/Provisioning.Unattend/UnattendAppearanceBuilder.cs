@@ -54,11 +54,13 @@ internal static class UnattendAppearanceBuilder
         if (a.DisableBingResults)
             c.DefaultRegistry(@"Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", 1);
 
-        if (a.Theme != UnattendTheme.Default)
+        var systemTheme = a.SystemTheme != UnattendTheme.Default ? a.SystemTheme : a.Theme;
+        foreach (var (name, theme) in new[] { ("SystemUsesLightTheme", systemTheme), ("AppsUseLightTheme", a.Theme) })
         {
-            var light = a.Theme == UnattendTheme.Light ? 1 : 0;
-            foreach (var name in new[] { "SystemUsesLightTheme", "AppsUseLightTheme" })
-                c.UserOnce.Add(Invariant($"reg.exe add \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize\" /v {name} /t REG_DWORD /d {light} /f;"));
+            if (theme == UnattendTheme.Default)
+                continue;
+            var light = theme == UnattendTheme.Light ? 1 : 0;
+            c.UserOnce.Add(Invariant($"reg.exe add \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize\" /v {name} /t REG_DWORD /d {light} /f;"));
             c.UserOnce.RestartExplorer = true;
         }
 

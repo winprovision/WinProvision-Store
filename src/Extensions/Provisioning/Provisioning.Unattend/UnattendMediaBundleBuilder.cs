@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using WinProvision.Providers.Provisioning.Profile;
 
 namespace WinProvision.Providers.Provisioning.Unattend;
 
@@ -71,15 +72,29 @@ public static class UnattendMediaBundleBuilder
 
         var targetRoot = Path.GetFullPath(options.TargetDirectory);
         var hasProfile = options.ProfileJsonBytes is { Length: > 0 };
-        var plan = hasProfile
-            ? UnattendFirstLogonBuilder.WithProfile(options.Plan)
-            : options.Plan;
+        var plan = options.Plan;
+        var profileBytes = options.ProfileJsonBytes;
+        ProvisioningProfile? loaded = null;
+        if (hasProfile)
+        {
+            // O arquivo de resposta configura; o perfil da mídia leva só programas e Office.
+            loaded = ProvisioningProfileSerializer.Parse(Encoding.UTF8.GetString(profileBytes!).TrimStart('\uFEFF')).Value;
+            if (loaded is not null)
+            {
+                plan = UnattendProfileSettings.Apply(plan, loaded);
+                profileBytes = Encoding.UTF8.GetBytes(ProvisioningProfileSerializer.Serialize(UnattendProfileSettings.SoftwareOnly(loaded)));
+            }
+
+            plan = UnattendFirstLogonBuilder.WithProfile(plan);
+        }
 
         var validation = UnattendValidator.Validate(plan);
         if (!validation.IsValid)
             throw new UnattendException(string.Join(Environment.NewLine, validation.Errors.Select(e => e.Message)));
 
         var warnings = validation.Warnings.ToList();
+        if (hasProfile && loaded is null)
+            warnings.Add(new UnattendIssue("bundle.profile", "The profile could not be read; it was copied unchanged."));
         var written = new List<UnattendBundleFileEntry>();
 
         Directory.CreateDirectory(targetRoot);
@@ -116,7 +131,7 @@ public static class UnattendMediaBundleBuilder
         WriteBytes(Path.Combine(targetRoot, plan.OutputOptions.FileName), UnattendXmlBuilder.BuildBytes(plan));
 
         if (hasProfile)
-            WriteBytes(Path.Combine(winProvRoot, ProfileFileName), options.ProfileJsonBytes!);
+            WriteBytes(Path.Combine(winProvRoot, ProfileFileName), profileBytes!);
 
         foreach (var (source, destination) in validatedAssets)
             CopyFile(source, destination);
