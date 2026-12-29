@@ -237,18 +237,14 @@
               <ComboBox ItemsSource="{Binding Config.ImageSources}" SelectedItem="{Binding Config.ImageSource}" HorizontalAlignment="Stretch"/>
             </StackPanel>
 
-            <UniformGrid Columns="3">
+            <UniformGrid Columns="2">
               <StackPanel Spacing="4" Margin="0,0,10,0">
                 <TextBlock Classes="winpe-label" Text="{t:Translate WinPE language}"/>
                 <TextBox Text="{Binding Config.LocaleLanguage}" PlaceholderText="pt-BR"/>
               </StackPanel>
-              <StackPanel Spacing="4" Margin="0,0,10,0">
+              <StackPanel Spacing="4">
                 <TextBlock Classes="winpe-label" Text="{t:Translate Keyboard layout}"/>
                 <TextBox Text="{Binding Config.LocaleKeyboard}" PlaceholderText="0416:00010416"/>
-              </StackPanel>
-              <StackPanel Spacing="4">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Time zone}"/>
-                <TextBox Text="{Binding Config.LocaleTimeZone}" PlaceholderText="E. South America Standard Time"/>
               </StackPanel>
             </UniformGrid>
 
@@ -397,23 +393,7 @@
               <CheckBox Content="{t:Translate Only install on a disk without partitions (autonomous mode)}" IsChecked="{Binding Config.RequireEmptyDisk}" IsVisible="{Binding !Config.IsInteractiveMode}" Margin="0,0,16,6"/>
               <CheckBox Content="{t:Translate Allow unknown media type (SSD/HDD)}" IsChecked="{Binding Config.AllowUnknownMediaType}" IsVisible="{Binding !Config.IsInteractiveMode}" Margin="0,0,16,6"/>
               <CheckBox Content="CompactOS" IsChecked="{Binding Config.CompactOs}" Margin="0,0,16,6"/>
-              <CheckBox Content="{t:Translate Disable 8.3 short file names}" IsChecked="{Binding Config.Disable8Dot3Names}" Margin="0,0,16,6"/>
             </WrapPanel>
-
-            <UniformGrid Columns="3">
-              <StackPanel Spacing="4" Margin="0,0,10,0">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Paging file mode}"/>
-                <ComboBox ItemsSource="{Binding Config.PagingModes}" SelectedItem="{Binding Config.PagingFileMode}" HorizontalAlignment="Stretch"/>
-              </StackPanel>
-              <StackPanel Spacing="4" Margin="0,0,10,0" IsVisible="{Binding Config.IsCustomPagingFile}">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Initial size (MB)}"/>
-                <NumericUpDown Value="{Binding Config.PagingInitialMb}" Minimum="16" Maximum="131072" Increment="512" FormatString="0"/>
-              </StackPanel>
-              <StackPanel Spacing="4" IsVisible="{Binding Config.IsCustomPagingFile}">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Maximum size (MB)}"/>
-                <NumericUpDown Value="{Binding Config.PagingMaximumMb}" Minimum="16" Maximum="131072" Increment="512" FormatString="0"/>
-              </StackPanel>
-            </UniformGrid>
           </StackPanel>
         </Expander>
 
@@ -574,9 +554,8 @@
               </StackPanel>
             </UniformGrid>
 
-            <!-- WinProvision bootstrap -->
-            <CheckBox Content="{t:Translate Include WinProvision bootstrap on media}" IsChecked="{Binding Config.IncludeWinProvision}"/>
-            <StackPanel Spacing="4" IsVisible="{Binding Config.IncludeWinProvision}">
+            <!-- WinProvision App folder (optional) -->
+            <StackPanel Spacing="4">
               <TextBlock Classes="winpe-label" Text="{t:Translate Extra WinProvision bootstrap folder (optional)}"/>
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <TextBox Text="{Binding Config.BootstrapSourceDirectory}"/>

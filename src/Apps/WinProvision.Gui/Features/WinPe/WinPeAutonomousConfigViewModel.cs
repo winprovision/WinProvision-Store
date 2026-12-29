@@ -72,12 +72,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             new(WinPeRecoveryMode.Partition, Localizer.T("Create recovery partition (WinRE)")),
             new(WinPeRecoveryMode.None, Localizer.T("No recovery partition")),
         ];
-        PagingModes =
-        [
-            new(WinPePagingFileMode.Automatic, Localizer.T("Managed by Windows")),
-            new(WinPePagingFileMode.Custom, Localizer.T("Custom size")),
-            new(WinPePagingFileMode.None, Localizer.T("No paging file")),
-        ];
         FfuDestinationModes =
         [
             new(WinPeFfuDestinationMode.ExternalDrive, Localizer.T("External drive")),
@@ -136,7 +130,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         _osDiskTieBreaker = OsDiskTieBreakers[0];
         _partitionLayout = PartitionLayouts[0];
         _recoveryMode = RecoveryModes[0];
-        _pagingFileMode = PagingModes[0];
         _ffuDestinationMode = FfuDestinationModes[0];
         _ffuCompression = FfuCompressions[0];
         _answerFileMode = AnswerFileModes[0];
@@ -169,7 +162,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     public IReadOnlyList<WinPeChoice<WinPeOsDiskTieBreaker>> OsDiskTieBreakers { get; }
     public IReadOnlyList<WinPeChoice<WinPePartitionLayout>> PartitionLayouts { get; }
     public IReadOnlyList<WinPeChoice<WinPeRecoveryMode>> RecoveryModes { get; }
-    public IReadOnlyList<WinPeChoice<WinPePagingFileMode>> PagingModes { get; }
     public IReadOnlyList<WinPeChoice<WinPeFfuDestinationMode>> FfuDestinationModes { get; }
     public IReadOnlyList<WinPeChoice<WinPeFfuCompression>> FfuCompressions { get; }
     public IReadOnlyList<WinPeChoice<WinPeAnswerFileMode>> AnswerFileModes { get; }
@@ -194,7 +186,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     private WinPeChoice<WinPeExecutionMode> _executionMode;
     [ObservableProperty] private string _localeLanguage = "pt-BR";
     [ObservableProperty] private string _localeKeyboard = "0416:00010416";
-    [ObservableProperty] private string _localeTimeZone = "E. South America Standard Time";
 
     public bool IsInteractiveMode => ExecutionMode.Value == WinPeExecutionMode.Interactive;
     public string DownloadEditionIdLabel => IsInteractiveMode
@@ -262,18 +253,10 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasDestructiveDiskWarning))]
     private bool _allowUnknownMediaType;
     [ObservableProperty] private bool _compactOs;
-    [ObservableProperty] private bool _disable8Dot3Names;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsCustomPagingFile))]
-    private WinPeChoice<WinPePagingFileMode> _pagingFileMode;
-    [ObservableProperty] private decimal? _pagingInitialMb = 4096;
-    [ObservableProperty] private decimal? _pagingMaximumMb = 8192;
 
     public bool IsMultiDiskWipe => WipeScope.Value != WinPeWipeScope.OsDiskOnly;
     public bool ShowDiskTieBreakerOrSecondaryRow => !IsInteractiveMode || IsMultiDiskWipe;
     public bool HasRecoveryPartition => RecoveryMode.Value == WinPeRecoveryMode.Partition;
-    public bool IsCustomPagingFile => PagingFileMode.Value == WinPePagingFileMode.Custom;
     public bool HasDestructiveDiskWarning =>
         WipeScope.Value != WinPeWipeScope.OsDiskOnly
         || (!IsInteractiveMode && AllowUnknownMediaType)
@@ -313,7 +296,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [ObservableProperty] private string _packagesSourceDirectory = string.Empty;
     [ObservableProperty] private string _packagesRelativePath = "$WinPEPackage$";
 
-    [ObservableProperty] private bool _includeWinProvision = true;
     [ObservableProperty] private string _bootstrapSourceDirectory = string.Empty;
 
     public bool IsAnswerFromProvisioning => AnswerFileMode.Value == WinPeAnswerFileMode.FromProvisioning;
@@ -421,7 +403,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             {
                 Language = LocaleLanguage.Trim(),
                 Keyboard = LocaleKeyboard.Trim(),
-                TimeZone = LocaleTimeZone.Trim(),
             },
             Image = new WinPeImageConfig
             {
@@ -453,13 +434,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
                 RequireEmptyDisk = isInteractive ? defaultDisk.RequireEmptyDisk : RequireEmptyDisk,
                 AllowUnknownMediaType = isInteractive ? defaultDisk.AllowUnknownMediaType : AllowUnknownMediaType,
                 CompactOs = CompactOs,
-                Disable8Dot3Names = Disable8Dot3Names,
-                PagingFile = new WinPePagingFileConfig
-                {
-                    Mode = PagingFileMode.Value,
-                    InitialMb = ToInt(PagingInitialMb, 4096),
-                    MaximumMb = ToInt(PagingMaximumMb, 8192),
-                },
             },
             Network = new WinPeNetworkConfig
             {
@@ -519,10 +493,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
                 Enabled = OemEnabled,
                 RelativePath = OemRelativePath.Trim(),
                 FailOnError = OemFailOnError,
-            },
-            Bootstrap = new WinPeBootstrapConfig
-            {
-                IncludeWinProvision = IncludeWinProvision,
             },
             Safety = new WinPeSafetyConfig
             {
@@ -586,7 +556,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             ExecutionMode = Find(ExecutionModes, config.Mode);
             LocaleLanguage = config.Locale.Language;
             LocaleKeyboard = config.Locale.Keyboard;
-            LocaleTimeZone = config.Locale.TimeZone;
 
             ImageSource = Find(ImageSources, config.Image.Source);
             DownloadRelease = Find(WindowsReleases, config.Image.Download.Release);
@@ -616,10 +585,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             RequireEmptyDisk = config.Disk.RequireEmptyDisk;
             AllowUnknownMediaType = config.Disk.AllowUnknownMediaType;
             CompactOs = config.Disk.CompactOs;
-            Disable8Dot3Names = config.Disk.Disable8Dot3Names;
-            PagingFileMode = Find(PagingModes, config.Disk.PagingFile.Mode);
-            PagingInitialMb = config.Disk.PagingFile.InitialMb;
-            PagingMaximumMb = config.Disk.PagingFile.MaximumMb;
 
             TestNetworkBeforeFormat = config.Network.TestBeforeFormat;
             NetworkWaitTimeoutSeconds = config.Network.WaitTimeoutSeconds;
@@ -641,7 +606,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             OemEnabled = config.Oem.Enabled;
             OemRelativePath = config.Oem.RelativePath;
             OemFailOnError = config.Oem.FailOnError;
-            IncludeWinProvision = config.Bootstrap.IncludeWinProvision;
 
             FfuEnabled = config.Ffu.Enabled;
             FfuDestinationMode = Find(FfuDestinationModes, config.Ffu.Destination.Mode);

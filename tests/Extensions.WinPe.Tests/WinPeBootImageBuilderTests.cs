@@ -64,7 +64,6 @@ public sealed class WinPeBootImageBuilderTests
             {
                 Language = "pt-BR",
                 Keyboard = "0416:00010416",
-                TimeZone = "E. South America Standard Time",
             },
             WinPe = new WinPeImageBuildConfig
             {
@@ -124,7 +123,7 @@ public sealed class WinPeBootImageBuilderTests
 
         Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Set-AllIntl:pt-BR"));
         Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Set-InputLocale:0416:00010416"));
-        Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Set-TimeZone:E. South America Standard Time"));
+        Assert.DoesNotContain(runner.Invocations, i => i.Arguments.Any(a => a.StartsWith("/Set-TimeZone:", StringComparison.OrdinalIgnoreCase)));
         Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Set-ScratchSpace:512"));
         Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Add-Driver") && i.Arguments.Contains(@"/Driver:C:\Drivers\net") && i.Arguments.Contains("/Recurse"));
         Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Unmount-Image") && i.Arguments.Contains("/Commit"));
@@ -658,7 +657,7 @@ public sealed class WinPeBootImageBuilderTests
         var hashB = new string('b', 64);
 
         var expectedPayload =
-            $"v2|{WinPeRequiredVersions.AdkAndWinPeVersion}|wim={hashA}|{WinPeOptionalComponentIds.Wmi}|ptbr=True|lang={locale.Language}|kb={locale.Keyboard}|tz={locale.TimeZone}|scratch=512";
+            $"v3|{WinPeRequiredVersions.AdkAndWinPeVersion}|wim={hashA}|{WinPeOptionalComponentIds.Wmi}|ptbr=True|lang={locale.Language}|kb={locale.Keyboard}|scratch=512";
         var expectedKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(expectedPayload)).AsSpan(0, 16)).ToLowerInvariant();
 
         var keyWithPtBr = WinPeBootImageBuilder.ComputeTemplateCacheKey(
@@ -792,7 +791,6 @@ public sealed class WinPeBootImageBuilderTests
             {
                 Language = "es-ES",
                 Keyboard = "0c0a:0000040a",
-                TimeZone = "Romance Standard Time",
             },
             WinPe = new WinPeImageBuildConfig
             {
@@ -813,7 +811,7 @@ public sealed class WinPeBootImageBuilderTests
         Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Set-SysLocale:es-ES"));
         Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Set-UserLocale:es-ES"));
         Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Set-InputLocale:0c0a:0000040a"));
-        Assert.Contains(runner.Invocations, i => i.Arguments.Contains("/Set-TimeZone:Romance Standard Time"));
+        Assert.DoesNotContain(runner.Invocations, i => i.Arguments.Any(a => a.StartsWith("/Set-TimeZone:", StringComparison.OrdinalIgnoreCase)));
     }
 
     [Fact]

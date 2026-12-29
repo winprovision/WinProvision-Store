@@ -160,8 +160,7 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
             return Fail(OperationErrorCode.InvalidArgument, $"Pasta de pacotes MSU de origem não encontrada: '{request.PackagesSourceDirectory}'.");
         }
 
-        if (request.Config.Bootstrap.IncludeWinProvision
-            && !string.IsNullOrWhiteSpace(request.BootstrapSourceDirectory)
+        if (!string.IsNullOrWhiteSpace(request.BootstrapSourceDirectory)
             && !_fileSystem.DirectoryExists(request.BootstrapSourceDirectory))
         {
             return Fail(OperationErrorCode.InvalidArgument, $"Pasta de bootstrap WinProvision de origem não encontrada: '{request.BootstrapSourceDirectory}'.");
@@ -277,7 +276,7 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
         var appDir = Path.Combine(outputDir, ProvisioningMediaLayout.AppRelativeFolder);
         _fileSystem.CreateDirectory(winPeDir);
 
-        if (request.Config.Bootstrap.IncludeWinProvision && !string.IsNullOrWhiteSpace(request.BootstrapSourceDirectory))
+        if (!string.IsNullOrWhiteSpace(request.BootstrapSourceDirectory))
         {
             _fileSystem.CreateDirectory(appDir);
             await CopyDirectoryContentsAsync(

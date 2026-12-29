@@ -596,7 +596,7 @@ public sealed partial class WinPeViewModel : ObservableObject
                 OemSourceDirectory = config.Oem.Enabled ? NullIfWhiteSpace(Config.OemSourceDirectory) : null,
                 DriversSourceDirectory = NullIfWhiteSpace(Config.DriversSourceDirectory),
                 PackagesSourceDirectory = NullIfWhiteSpace(Config.PackagesSourceDirectory),
-                BootstrapSourceDirectory = config.Bootstrap.IncludeWinProvision ? NullIfWhiteSpace(Config.BootstrapSourceDirectory) : null,
+                BootstrapSourceDirectory = NullIfWhiteSpace(Config.BootstrapSourceDirectory),
                 // O campo some da tela ao escolher download: um caminho antigo levaria GBs à mídia sem aviso.
                 LocalImageSourcePath = Config.IsLocalImage ? NullIfWhiteSpace(Config.LocalImageSourcePath) : null,
                 Iso = config.WinPe.OutputTarget == WinPeOutputTarget.Iso

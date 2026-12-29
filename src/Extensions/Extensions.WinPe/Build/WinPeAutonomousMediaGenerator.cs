@@ -709,8 +709,7 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
             return OperationResult.Fail(OperationErrorCode.InvalidArgument, $"Pasta de pacotes MSU de origem não encontrada: '{request.PackagesSourceDirectory}'.");
         }
 
-        if (request.Config.Bootstrap.IncludeWinProvision
-            && !string.IsNullOrWhiteSpace(request.BootstrapSourceDirectory)
+        if (!string.IsNullOrWhiteSpace(request.BootstrapSourceDirectory)
             && (!Path.IsPathFullyQualified(request.BootstrapSourceDirectory) || !_fileSystem.DirectoryExists(request.BootstrapSourceDirectory)))
         {
             return OperationResult.Fail(OperationErrorCode.InvalidArgument, $"Pasta de bootstrap WinProvision de origem não encontrada: '{request.BootstrapSourceDirectory}'.");

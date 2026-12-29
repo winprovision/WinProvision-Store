@@ -52,7 +52,6 @@ public sealed class WinPePostApplyServiceTests
             Disk = new WinPeDiskConfig { Recovery = WinPeRecoveryMode.Partition },
             AnswerFile = new WinPeAnswerFileConfig { Mode = WinPeAnswerFileMode.FromProvisioning },
             Oem = new WinPeOemConfig { Enabled = true, RelativePath = "$OEM$" },
-            Bootstrap = new WinPeBootstrapConfig { IncludeWinProvision = true },
         };
 
         var service = new WinPePostApplyService(runner, fs, new FixedTimeProvider(FixedNow), @"X:\Windows\System32");

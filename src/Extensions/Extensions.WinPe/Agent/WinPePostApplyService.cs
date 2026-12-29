@@ -102,12 +102,8 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
         progress?.Report(new OperationProgress("postapply.drivers", 55, "Injetando drivers e pacotes offline..."));
         await InjectOfflineDriversAndPackagesAsync(request, windowsRoot, scratchDir, warnings, cancellationToken).ConfigureAwait(false);
 
-        // 5. Aplicar ajustes offline (fuso horário, nomes 8.3 e arquivo de paginação).
-        progress?.Report(new OperationProgress("postapply.tweaks", 70, "Aplicando ajustes offline do sistema..."));
-        await ApplyOfflineSettingsAsync(request, windowsRoot, windowsDir, warnings, cancellationToken).ConfigureAwait(false);
-
-        // 6. Copiar $OEM$ e pasta WinProvision\ com robocopy.
-        progress?.Report(new OperationProgress("postapply.oem", 82, "Copiando arquivos $OEM$ e bootstrap do WinProvision..."));
+        // 5. Copiar $OEM$ e pasta WinProvision\App\ com robocopy.
+        progress?.Report(new OperationProgress("postapply.oem", 82, "Copiando arquivos $OEM$ e pasta WinProvision\\App..."));
         var oemResult = await CopyOemAndBootstrapAsync(request, windowsRoot, windowsDir, warnings, cancellationToken).ConfigureAwait(false);
         if (!oemResult.IsSuccess)
             return Fail(oemResult.ErrorCode, oemResult.Message!, oemResult.NativeExitCode);
@@ -231,88 +227,6 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
         }
     }
 
-    private async Task ApplyOfflineSettingsAsync(
-        WinPePostApplyRequest request,
-        string windowsRoot,
-        string windowsDir,
-        List<string> warnings,
-        CancellationToken cancellationToken)
-    {
-        if (!string.IsNullOrWhiteSpace(request.Config.Locale.TimeZone))
-        {
-            var tzRun = await RunToolAsync(
-                "dism.exe",
-                ["/English", $"/Image:{windowsRoot}", $"/Set-TimeZone:{request.Config.Locale.TimeZone}"],
-                ToolTimeout,
-                cancellationToken).ConfigureAwait(false);
-            if (!tzRun.IsSuccess)
-                warnings.Add($"Aviso: não foi possível configurar o fuso horário '{request.Config.Locale.TimeZone}': {tzRun.Message}");
-        }
-
-        var systemHivePath = Path.Combine(windowsDir, "System32", "config", "SYSTEM");
-
-        if (request.Config.Disk.Disable8Dot3Names)
-        {
-            var winDrive = $"{char.ToUpperInvariant(request.WindowsVolumeLetter)}:";
-            await RunToolAsync("fsutil.exe", ["8dot3name", "set", winDrive, "1"], ToolTimeout, cancellationToken).ConfigureAwait(false);
-            await RunToolAsync("fsutil.exe", ["8dot3name", "strip", "/s", "/f", windowsRoot], ToolTimeout, cancellationToken).ConfigureAwait(false);
-
-            var loadRun = await RunToolAsync("reg.exe", ["LOAD", @"HKLM\WP_MOUNT", systemHivePath], ToolTimeout, cancellationToken).ConfigureAwait(false);
-            if (loadRun.IsSuccess)
-            {
-                try
-                {
-                    var addRun = await RunToolAsync(
-                        "reg.exe",
-                        ["ADD", @"HKLM\WP_MOUNT\ControlSet001\Control\FileSystem", "/v", "NtfsDisable8dot3NameCreation", "/t", "REG_DWORD", "/d", "1", "/f"],
-                        ToolTimeout,
-                        cancellationToken).ConfigureAwait(false);
-                    if (!addRun.IsSuccess)
-                        warnings.Add($"Aviso: não foi possível desativar nomes 8.3 no registro offline: {addRun.Message}");
-                }
-                finally
-                {
-                    await RunToolAsync("reg.exe", ["UNLOAD", @"HKLM\WP_MOUNT"], ToolTimeout, CancellationToken.None).ConfigureAwait(false);
-                }
-            }
-        }
-
-        if (request.Config.Disk.PagingFile.Mode != WinPePagingFileMode.Automatic)
-        {
-            var loadRun = await RunToolAsync("reg.exe", ["LOAD", @"HKLM\WP_MOUNT", systemHivePath], ToolTimeout, cancellationToken).ConfigureAwait(false);
-            if (loadRun.IsSuccess)
-            {
-                try
-                {
-                    var regArgs = new List<string>
-                    {
-                        "ADD",
-                        @"HKLM\WP_MOUNT\ControlSet001\Control\Session Manager\Memory Management",
-                        "/v", "PagingFiles",
-                        "/t", "REG_MULTI_SZ",
-                        "/f",
-                    };
-                    if (request.Config.Disk.PagingFile.Mode == WinPePagingFileMode.Custom)
-                    {
-                        var val = string.Create(
-                            CultureInfo.InvariantCulture,
-                            $@"C:\pagefile.sys {request.Config.Disk.PagingFile.InitialMb} {request.Config.Disk.PagingFile.MaximumMb}");
-                        regArgs.Add("/d");
-                        regArgs.Add(val);
-                    }
-
-                    var addRun = await RunToolAsync("reg.exe", regArgs, ToolTimeout, cancellationToken).ConfigureAwait(false);
-                    if (!addRun.IsSuccess)
-                        warnings.Add($"Aviso: não foi possível configurar o arquivo de paginação offline: {addRun.Message}");
-                }
-                finally
-                {
-                    await RunToolAsync("reg.exe", ["UNLOAD", @"HKLM\WP_MOUNT"], ToolTimeout, CancellationToken.None).ConfigureAwait(false);
-                }
-            }
-        }
-    }
-
     private async Task<OperationResult> CopyOemAndBootstrapAsync(
         WinPePostApplyRequest request,
         string windowsRoot,
@@ -361,22 +275,19 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
             }
         }
 
-        if (request.Config.Bootstrap.IncludeWinProvision)
+        // Copia apenas WinProvision\App\ para o Windows instalado quando presente na mídia; WinProvision\WinPE\ nunca vai para o disco.
+        var mediaApp = ResolveMediaSubpath(request.MediaRoot, ProvisioningMediaLayout.AppRelativeFolder);
+        if (mediaApp is not null && _fileSystem.DirectoryExists(mediaApp))
         {
-            // Copia apenas WinProvision\App\ para o Windows instalado; WinProvision\WinPE\ nunca vai para o disco.
-            var mediaApp = ResolveMediaSubpath(request.MediaRoot, ProvisioningMediaLayout.AppRelativeFolder);
-            if (mediaApp is not null && _fileSystem.DirectoryExists(mediaApp))
-            {
-                var targetApp = Path.Combine(windowsRoot, ProvisioningMediaLayout.InstalledAppRelativeFolder);
-                var rc = await RunRobocopyAsync(
-                    mediaApp,
-                    targetApp,
-                    extraArgs: null,
-                    cancellationToken).ConfigureAwait(false);
+            var targetApp = Path.Combine(windowsRoot, ProvisioningMediaLayout.InstalledAppRelativeFolder);
+            var rc = await RunRobocopyAsync(
+                mediaApp,
+                targetApp,
+                extraArgs: null,
+                cancellationToken).ConfigureAwait(false);
 
-                if (!rc.IsSuccess)
-                    warnings.Add($"Aviso na cópia da pasta {ProvisioningMediaLayout.AppRelativeFolder} para '{targetApp}': {rc.Message}");
-            }
+            if (!rc.IsSuccess)
+                warnings.Add($"Aviso na cópia da pasta {ProvisioningMediaLayout.AppRelativeFolder} para '{targetApp}': {rc.Message}");
         }
 
         return OperationResult.Ok();
