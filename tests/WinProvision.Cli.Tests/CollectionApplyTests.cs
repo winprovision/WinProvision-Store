@@ -305,6 +305,73 @@ public sealed class CollectionApplyTests : IDisposable
     }
 
     [Fact]
+    public async Task WaitForChildResultWaitsForIncrementalWritesAndMarksMissingItemsFailed()
+    {
+        var childResultPath = Path.Combine(_tempDir, "incremental-child.json");
+        var polls = 0;
+
+        var expected = new List<(string Provider, string Id, string Name)>
+        {
+            ("winget", "App.UserOne", "User One"),
+            ("winget", "App.UserTwo", "User Two"),
+            ("winget", "App.Missing", "Missing"),
+        };
+
+        // Simula filho que grava primeiro 1 item enquanto ainda está rodando e só grava o 2º antes de terminar.
+        async Task<bool> IsRunningAsync(CancellationToken token)
+        {
+            polls++;
+            if (polls == 1)
+            {
+                var partial = new AppCollectionResult
+                {
+                    SchemaVersion = AppCollectionResult.CurrentSchemaVersion,
+                    StartedAt = DateTimeOffset.UtcNow,
+                    FinishedAt = DateTimeOffset.UtcNow,
+                    Items = [new AppCollectionResultItem { Provider = "winget", Id = "App.UserOne", Status = AppCollectionItemStatus.Installed }],
+                };
+                await File.WriteAllTextAsync(childResultPath, JsonSerializer.Serialize(partial, CollectionJsonContext.Default.AppCollectionResult), token);
+                return true;
+            }
+
+            if (polls == 2)
+            {
+                var final = new AppCollectionResult
+                {
+                    SchemaVersion = AppCollectionResult.CurrentSchemaVersion,
+                    StartedAt = DateTimeOffset.UtcNow,
+                    FinishedAt = DateTimeOffset.UtcNow,
+                    Items =
+                    [
+                        new AppCollectionResultItem { Provider = "winget", Id = "App.UserOne", Status = AppCollectionItemStatus.Installed },
+                        new AppCollectionResultItem { Provider = "winget", Id = "App.UserTwo", Status = AppCollectionItemStatus.Installed },
+                    ],
+                };
+                await File.WriteAllTextAsync(childResultPath, JsonSerializer.Serialize(final, CollectionJsonContext.Default.AppCollectionResult), token);
+                return false;
+            }
+
+            return false;
+        }
+
+        var (timedOut, items) = await CollectionCommands.WaitForChildResultAsync(
+            childResultPath,
+            expected,
+            IsRunningAsync,
+            timeout: TimeSpan.FromSeconds(5),
+            pollInterval: TimeSpan.FromMilliseconds(10),
+            CancellationToken.None);
+
+        Assert.False(timedOut);
+        Assert.Equal(3, items.Count);
+        Assert.Equal(AppCollectionItemStatus.Installed, items.Single(i => i.Id == "App.UserOne").Status);
+        Assert.Equal(AppCollectionItemStatus.Installed, items.Single(i => i.Id == "App.UserTwo").Status);
+        var missing = items.Single(i => i.Id == "App.Missing");
+        Assert.Equal(AppCollectionItemStatus.Failed, missing.Status);
+        Assert.Contains("não foi reportado", missing.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void BundleInstallOptionsMapperPreservesSourceAndInstallationOptions()
     {
         var entry = new BundleEntry("winget", "Git.Git", "Git", "2.45.0", Source: "winget")

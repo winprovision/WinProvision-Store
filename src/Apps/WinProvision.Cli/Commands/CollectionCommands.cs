@@ -178,29 +178,38 @@ internal sealed class CollectionCommands(CliContext context)
             if (status == AppCollectionItemStatus.Failed)
                 failures.Add(new CliFailure($"{provider}/{id}", nameof(OperationErrorCode.Unknown), message ?? "falha ao instalar."));
             exitCode = ExitCodes.Combine(exitCode, itemExitCode);
-            SaveResult(resultPath, startedAt, reportItems);
             if (!relaunched)
+            {
+                SaveResult(resultPath, startedAt, reportItems);
                 SaveResumeState(resumeStatePath, collectionHash, startedAt, reportItems);
+            }
         }
 
         if (!relaunched)
             await TryScheduleResumeAsync(folder, allowUnsigned, requiresInternet: hasBundle || hasOffice, ct);
 
-        if (hasZip)
+        try
         {
-            await ApplyOfflineAsync(folder, zipPath, allowUnsigned, relaunched, alreadyDone, Record, cli, ct);
+            if (hasZip)
+            {
+                await ApplyOfflineAsync(folder, zipPath, allowUnsigned, relaunched, alreadyDone, Record, cli, ct);
+            }
+            else if (hasBundle && !relaunched)
+            {
+                await ApplyOnlineAsync(bundlePath, alreadyDone, Record, cli, ct);
+            }
+
+            if (hasOffice && !relaunched)
+            {
+                await ApplyOfficeAsync(officePath, alreadyDone, Record, cli, ct);
+            }
         }
-        else if (hasBundle && !relaunched)
+        finally
         {
-            await ApplyOnlineAsync(bundlePath, alreadyDone, Record, cli, ct);
+            // O filho (--relaunched) grava --child-result uma única vez ao final para o pai nunca ler resultado parcial.
+            SaveResult(resultPath, startedAt, reportItems);
         }
 
-        if (hasOffice && !relaunched)
-        {
-            await ApplyOfficeAsync(officePath, alreadyDone, Record, cli, ct);
-        }
-
-        SaveResult(resultPath, startedAt, reportItems);
         if (!relaunched && failures.Count > 0)
             SaveResumeState(resumeStatePath, collectionHash, startedAt, reportItems);
 
@@ -320,7 +329,8 @@ internal sealed class CollectionCommands(CliContext context)
             var userSteps = OfflinePackageInstallation.ForPhase(steps, firstLogon: true);
             if (userSteps.Count > 0)
             {
-                var delegation = await RunUserItemsWithoutElevationAsync(folder, allowUnsigned, ct);
+                var expected = userSteps.Select(s => (ProviderIds.InstallerPackages, s.File.Id, s.File.Name)).ToList();
+                var delegation = await RunUserItemsWithoutElevationAsync(folder, allowUnsigned, expected, ct);
                 if (delegation.Error is null)
                 {
                     foreach (var childItem in delegation.Items)
@@ -415,8 +425,79 @@ internal sealed class CollectionCommands(CliContext context)
         return set;
     }
 
+    internal static async Task<(bool TimedOut, IReadOnlyList<AppCollectionResultItem> Items)> WaitForChildResultAsync(
+        string childResultPath,
+        IReadOnlyList<(string Provider, string Id, string Name)> expectedItems,
+        Func<CancellationToken, Task<bool>> isTaskRunning,
+        TimeSpan timeout,
+        TimeSpan pollInterval,
+        CancellationToken ct)
+    {
+        var deadline = DateTimeOffset.UtcNow + timeout;
+        var timedOut = false;
+
+        while (!ct.IsCancellationRequested)
+        {
+            if (DateTimeOffset.UtcNow >= deadline)
+            {
+                timedOut = true;
+                break;
+            }
+
+            if (!await isTaskRunning(ct))
+                break;
+
+            await Task.Delay(pollInterval, ct);
+        }
+
+        // Lê somente após a tarefa encerrar (ou ao estourar a espera), evitando resultado parcial.
+        var childResult = LoadPreviousResult(childResultPath);
+        return (timedOut, ReconcileChildItems(expectedItems, childResult?.Items ?? [], timedOut));
+    }
+
+    internal static IReadOnlyList<AppCollectionResultItem> ReconcileChildItems(
+        IReadOnlyList<(string Provider, string Id, string Name)> expectedItems,
+        IReadOnlyList<AppCollectionResultItem> reportedItems,
+        bool timedOut)
+    {
+        var byKey = new Dictionary<string, AppCollectionResultItem>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in reportedItems)
+            byKey[ItemKey(item.Provider, item.Id)] = item;
+
+        var merged = new List<AppCollectionResultItem>(expectedItems.Count);
+        foreach (var (provider, id, _) in expectedItems)
+        {
+            if (byKey.Remove(ItemKey(provider, id), out var found))
+            {
+                merged.Add(found);
+            }
+            else
+            {
+                var reason = timedOut
+                    ? "tempo esgotado aguardando item por usuário sem elevação."
+                    : "item por usuário não foi reportado pelo processo sem elevação.";
+                merged.Add(new AppCollectionResultItem
+                {
+                    Provider = provider,
+                    Id = id,
+                    Status = AppCollectionItemStatus.Failed,
+                    Message = reason,
+                });
+            }
+        }
+
+        // Preserva quaisquer itens extras reportados pelo filho.
+        foreach (var extra in byKey.Values)
+            merged.Add(extra);
+
+        return merged;
+    }
+
     private async Task<(string? Error, IReadOnlyList<AppCollectionResultItem> Items)> RunUserItemsWithoutElevationAsync(
-        string appFolder, bool allowUnsigned, CancellationToken ct)
+        string appFolder,
+        bool allowUnsigned,
+        IReadOnlyList<(string Provider, string Id, string Name)> expectedItems,
+        CancellationToken ct)
     {
         if (services.Processes is not { } processes)
             return ("executor de processos indisponível.", []);
@@ -442,16 +523,24 @@ internal sealed class CollectionCommands(CliContext context)
                     return ($"schtasks {arguments[0]} falhou ({run.ExitCode}): {run.StandardError.Trim()}", []);
             }
 
-            // Espera o processo sem elevação gravar o resultado consolidado antes de retornar.
-            var deadline = DateTimeOffset.UtcNow.AddMinutes(5);
-            while (DateTimeOffset.UtcNow < deadline && !ct.IsCancellationRequested)
-            {
-                if (LoadPreviousResult(childResultPath) is { } childResult)
-                    return (null, childResult.Items);
-                await Task.Delay(TimeSpan.FromMilliseconds(250), ct);
-            }
+            var (timedOut, items) = await WaitForChildResultAsync(
+                childResultPath,
+                expectedItems,
+                async token =>
+                {
+                    var query = await processes.RunAsync(
+                        new ProcessRunOptions(schtasks, ["/Query", "/TN", name, "/FO", "LIST"], Timeout: TimeSpan.FromSeconds(15)),
+                        token);
+                    return query.ExitCode == 0 && IsSchtasksStatusRunning(query.StandardOutput);
+                },
+                timeout: TimeSpan.FromMinutes(30),
+                pollInterval: TimeSpan.FromMilliseconds(500),
+                ct);
 
-            return ("tempo esgotado aguardando itens por usuário.", []);
+            if (timedOut)
+                return ("tempo esgotado aguardando itens por usuário.", items);
+
+            return (null, items);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
         {
@@ -465,6 +554,11 @@ internal sealed class CollectionCommands(CliContext context)
                 File.Delete(childResultPath);
         }
     }
+
+    internal static bool IsSchtasksStatusRunning(string output) =>
+        output.Contains("Running", StringComparison.OrdinalIgnoreCase)
+        || output.Contains("Em execução", StringComparison.OrdinalIgnoreCase)
+        || output.Contains("Executando", StringComparison.OrdinalIgnoreCase);
 
     private async Task TryScheduleResumeAsync(string appFolder, bool allowUnsigned, bool requiresInternet, CancellationToken ct)
     {
