@@ -233,7 +233,7 @@ internal sealed class UnattendCommands(CliContext context)
         static PlanSource Invalid(string code, string message) => new(null, [], code, message);
     }
 
-    /// <summary>Sem nenhuma seção conhecida o JSON viraria o plano padrão, que apaga o disco 0.</summary>
+    /// <summary>Sem nenhuma seção conhecida o JSON viraria um plano vazio.</summary>
     private static bool IsPlan(string json)
     {
         using var document = JsonDocument.Parse(json);

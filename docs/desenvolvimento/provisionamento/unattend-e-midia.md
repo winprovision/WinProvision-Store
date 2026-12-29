@@ -8,16 +8,15 @@ Para o guia de uso pela interface e pela CLI, consulte [Instalação automatizad
 
 | ID | Descrição |
 | :--- | :--- |
-| `default` | Instalação por script no disco 0 vazio, conta local `Admin`, remoção recomendada de aplicativos pré-instalados e execução do **WinProvision Store** no primeiro logon. |
+| `default` | Conta local `Admin`, remoção recomendada de aplicativos pré-instalados e execução do **WinProvision Store** no primeiro logon. |
 | `clean` | Foco em privacidade: remove aplicativos recomendados, desativa sugestões, widgets e pesquisa na web, exibe extensões de arquivo e inicia o Explorador em *Este Computador*. |
 | `corporate` | Perfil corporativo: expiração de senha (90 dias), bloqueio de conta configurado, caminhos longos habilitados, atualizações com reinício restrito e **WinProvision Store** no primeiro logon. |
-| `vm` | Ambiente de testes/VM: formata o disco 0 sem confirmação, ignora requisitos do Windows 11 e de rede, inclui ferramentas de convidado (VirtualBox, VMware, VirtIO e Parallels) e exibe extensões de arquivo. |
+| `vm` | Ambiente de testes/VM: ignora requisitos do Windows 11 e de rede, inclui ferramentas de convidado (VirtualBox, VMware, VirtIO e Parallels) e exibe extensões de arquivo. |
 
 ## Recursos técnicos e segurança
 
 - **Codificação de senhas (`UnattendPasswordEncoder`)**: aplica o formato oficial aceito pelo Windows Setup quando `PlainText=false`, codificando em Base64 a string UTF-16LE da senha concatenada ao sufixo do elemento (`Password` ou `AdministratorPassword`). Trata-se de ofuscação de compatibilidade do Setup, não de criptografia.
 - **`LabConfig` completo**: quando a opção de ignorar requisitos do Windows 11 está ativa, o arquivo grava as cinco chaves oficiais (`BypassTPMCheck`, `BypassSecureBootCheck`, `BypassRAMCheck`, `BypassCPUCheck` e `BypassStorageCheck`) em dois comandos compactos dentro de `windowsPE` para respeitar o limite de tamanho por comando do Setup.
-- **Script `pe.cmd` e drivers WinPE**: os drivers adicionais configurados são carregados em duas etapas — primeiro com `drvload.exe` antes da execução do `diskpart` (permitindo enxergar controladoras NVMe/RAID/virtuais durante o particionamento) e depois integrados à imagem instalada com `dism.exe /Add-Driver /Image:W:\` após a aplicação da imagem (`Apply-Image`). Entradas interativas no `pe.cmd` são validadas em arquivo auxiliar sem expansão direta de caracteres especiais do `cmd`.
 - **Limpeza de `Wifi.xml`**: perfis Wi-Fi embutidos temporariamente para configuração de rede são removidos após a importação para não permanecerem gravados em disco.
 - **Validação e importação anti-XXE**: todo XML gerado ou importado passa pelo `UnattendValidator` e por parser com `DtdProcessing = DtdProcessing.Prohibit` e limite de 5 MB (`UnattendXmlImporter`), bloqueando ataques de entidades externas (XXE). Arquivos gerados pelo **WinProvision Store** são reimportados integralmente; arquivos externos ou editados manualmente são interpretados pelos elementos padrão, emitindo avisos quando necessário.
 - **Nomes 8.3 e arquivo de paginação no `specialize`:** `Disable8Dot3Names`, `PagingFile`, `PagingInitialMb` e `PagingMaximumMb` ficam em `UnattendSystemSection` e são aplicados pelo próprio XML no pass `specialize`, independentemente do modo WinPE.
@@ -30,7 +29,6 @@ A geração de mídia *zero-touch* (`UnattendMediaBundleBuilder` / `winprovision
 ```text
 <raiz-da-midia>/
 ├── autounattend.xml
-├── pe.cmd                              (quando o modo de script WinPE está ativo)
 ├── $WinPEDriver$/                      (pastas de drivers locais, quando informadas)
 └── WinProvision/
     ├── bundle-manifest.json            (inventário completo com tamanho e SHA-256)
@@ -50,11 +48,11 @@ O `bundle-manifest.json` registra o caminho relativo, o tamanho em bytes e o has
 
 ## Mídia WinPE própria
 
-`UnattendWinPeMedia` entrega o `pe.cmd`, que vai dentro do `boot.wim`, e um `autounattend.xml` sem comandos no `windowsPE`: o `wpeinit` lê o arquivo e executaria o script uma segunda vez.
+A mídia WinPE própria é gerada pelo módulo `Extensions.WinPe`, com `winpe-config.json` (`schemaVersion: 2`) e `winpe-manifest.json` em `WinProvision\WinPE\`, `autounattend.xml` em `WinProvision\Unattend\` e os arquivos do app em `WinProvision\App\`. Quando o arquivo de resposta vem do Provisionamento, ele é gerado sem o pass `windowsPE` para evitar execução dupla pelo `wpeinit`.
 
 ### Geração da mídia
 
-O `boot.wim` já com componentes, idioma e fuso fica em cache quando não há drivers injetados. A chave inclui o SHA-256 do `winpe.wim` do ADK e se o pacote `pt-BR` está mesmo disponível, então reparar ou atualizar o ADK gera outro modelo. O arquivo só recebe o nome definitivo depois de copiado por inteiro; um modelo que não monta é descartado e refeito a partir do `winpe.wim`. Falha ao gravar o cache vira aviso.
+O `boot.wim` já com componentes e idioma fica em cache (chave `v3`) quando não há drivers injetados. A chave inclui o SHA-256 do `winpe.wim` do ADK e se o pacote `pt-BR` está mesmo disponível, então reparar ou atualizar o ADK gera outro modelo. O arquivo só recebe o nome definitivo depois de copiado por inteiro; um modelo que não monta é descartado e refeito a partir do `winpe.wim`. Falha ao gravar o cache vira aviso.
 
 `/Set-AllIntl` só é usado com `en-US` ou com `pt-BR` instalado na imagem; para outros idiomas mudam apenas os formatos regionais e o teclado. Uma montagem deixada por uma geração interrompida é descartada e, se estiver inacessível, remontada antes de nova tentativa.
 
