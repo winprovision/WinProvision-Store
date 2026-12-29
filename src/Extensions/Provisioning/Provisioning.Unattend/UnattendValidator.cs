@@ -46,6 +46,7 @@ public static partial class UnattendValidator
         CheckGeneral(plan, Error, Warn);
         CheckDisk(plan, Error, Warn);
         CheckAccounts(plan, Error, Warn);
+        CheckSystem(plan, Error);
         if (plan.Appearance.ClassicContextMenu)
             Warn("appearance.classicContextMenu", "Classic context menu is no longer supported on recent Windows 11 updates and is ignored.");
         CheckApps(plan, Error);
@@ -173,8 +174,6 @@ public static partial class UnattendValidator
             error("disk.index", "The disk index cannot be negative.");
         if (plan.General.Architecture == UnattendArchitecture.Arm64 && d.Layout == UnattendPartitionLayout.Mbr)
             error("disk.layout", "ARM64 computers boot only in UEFI mode; use GPT.");
-        if (d.PagingFile == UnattendPagingFileMode.Custom && (d.PagingInitialMb < 16 || d.PagingMaximumMb < d.PagingInitialMb))
-            error("disk.paging", "The paging file maximum size must be greater than or equal to the initial size (at least 16 MB).");
 
         var script = d.CustomDiskpartScript.Trim();
         if (script.Length == 0)
@@ -200,6 +199,13 @@ public static partial class UnattendValidator
         if (d.Layout == UnattendPartitionLayout.Mbr && lines.Contains("CONVERTGPT"))
             error("disk.layoutConflict", "The diskpart script converts the disk to GPT, but the selected layout is MBR.");
         warn("disk.wipe", "The custom diskpart script runs without safety checks.");
+    }
+
+    private static void CheckSystem(UnattendPlan plan, Report error)
+    {
+        var s = plan.System;
+        if (s.PagingFile == UnattendPagingFileMode.Custom && (s.PagingInitialMb < 16 || s.PagingMaximumMb < s.PagingInitialMb))
+            error("system.paging", "The paging file maximum size must be greater than or equal to the initial size (at least 16 MB).");
     }
 
     private static void CheckAccounts(UnattendPlan plan, Report error, Action<string, string> warn)

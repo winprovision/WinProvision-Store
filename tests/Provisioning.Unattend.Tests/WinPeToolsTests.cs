@@ -16,7 +16,7 @@ public sealed partial class WinPeToolsTests
     /// Antes de acrescentar uma, confira no boot.wim: <c>7z l boot.wim 2\Windows\System32\*</c>.
     /// </summary>
     private static readonly string[] Allowed =
-        ["bcdboot", "bcdedit", "cmd", "diskpart", "dism", "drvload", "find", "fsutil", "reg", "robocopy", "wpeutil"];
+        ["bcdboot", "bcdedit", "cmd", "diskpart", "dism", "drvload", "find", "reg", "robocopy", "wpeutil"];
 
     private static IEnumerable<UnattendPlan> Plans()
     {
@@ -31,11 +31,14 @@ public sealed partial class WinPeToolsTests
                 OnlyFixedDisk = true,
                 OnlySataNvmeScsi = true,
                 CompactOs = true,
-                Disable8Dot3Names = true,
-                PagingFile = UnattendPagingFileMode.Custom,
                 DriverPaths = [@"D:\drivers"],
                 PauseBeforePartitioning = true,
                 PauseBeforeReboot = true,
+            },
+            System = new()
+            {
+                Disable8Dot3Names = true,
+                PagingFile = UnattendPagingFileMode.Custom,
             },
         };
         yield return everything;

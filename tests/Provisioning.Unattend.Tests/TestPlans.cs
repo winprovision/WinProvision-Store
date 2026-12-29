@@ -20,9 +20,9 @@ internal static class TestPlans
         },
         DiskAndPe = new()
         {
-            PeMode = mode, CompactOs = true, Disable8Dot3Names = true, PauseBeforePartitioning = true,
+            PeMode = mode, CompactOs = true, PauseBeforePartitioning = true,
             PauseBeforeReboot = true, Layout = UnattendPartitionLayout.Automatic, OnlyFixedDisk = true,
-            OnlySataNvmeScsi = true, PagingFile = UnattendPagingFileMode.Custom,
+            OnlySataNvmeScsi = true,
         },
         AccountsAndNetwork = new()
         {
@@ -53,6 +53,8 @@ internal static class TestPlans
             Tweaks = [.. UnattendCatalogs.Tweaks.Select(t => t.Id)],
             NumLock = UnattendLockKey.On, CapsLock = UnattendLockKey.Disabled,
             StickyKeys = UnattendStickyKeys.Disabled,
+            Disable8Dot3Names = true,
+            PagingFile = UnattendPagingFileMode.Custom,
         },
         AppsAndScripts = new()
         {

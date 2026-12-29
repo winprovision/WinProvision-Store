@@ -70,28 +70,5 @@ internal static class UnattendPeInstallStage
             s.Line("call :print \"Setting time zone\"");
             s.Line($"dism.exe /Image:W:\\ /Set-TimeZone:\"{general.TimeZone}\" || call :warn \"Could not set the time zone.\"");
         }
-
-        if (disk.Disable8Dot3Names)
-        {
-            s.Block("""
-                call :print "Disabling 8.3 file names"
-                fsutil.exe 8dot3name set W: 1
-                fsutil.exe 8dot3name strip /s /f W:\
-                reg.exe LOAD HKLM\mount W:\Windows\System32\config\SYSTEM
-                reg.exe ADD HKLM\mount\ControlSet001\Control\FileSystem /v NtfsDisable8dot3NameCreation /t REG_DWORD /d 1 /f || call :warn "Could not disable 8.3 names in the registry."
-                reg.exe UNLOAD HKLM\mount
-                """);
-        }
-
-        if (disk.PagingFile != UnattendPagingFileMode.Automatic)
-        {
-            var data = disk.PagingFile == UnattendPagingFileMode.Custom
-                ? string.Create(CultureInfo.InvariantCulture, $" /d \"C:\\pagefile.sys {disk.PagingInitialMb} {disk.PagingMaximumMb}\"")
-                : "";
-            s.Line("call :print \"Configuring paging file\"");
-            s.Line(@"reg.exe LOAD HKLM\mount W:\Windows\System32\config\SYSTEM");
-            s.Line($"reg.exe add \"HKLM\\mount\\ControlSet001\\Control\\Session Manager\\Memory Management\" /v PagingFiles /t REG_MULTI_SZ /f{data} || call :warn \"Could not configure the paging file.\"");
-            s.Line(@"reg.exe UNLOAD HKLM\mount");
-        }
     }
 }

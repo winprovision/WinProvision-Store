@@ -128,6 +128,21 @@ internal static class UnattendSystemTweaksBuilder
                     break;
             }
         }
+
+        if (c.Plan.System.Disable8Dot3Names)
+        {
+            c.System.Add("fsutil.exe 8dot3name set C: 1;");
+            c.MachineRegistry(@"SYSTEM\CurrentControlSet\Control\FileSystem", "NtfsDisable8dot3NameCreation", 1);
+            c.System.Add("fsutil.exe 8dot3name strip /s /f C:\\;");
+        }
+
+        if (c.Plan.System.PagingFile != UnattendPagingFileMode.Automatic)
+        {
+            var data = c.Plan.System.PagingFile == UnattendPagingFileMode.Custom
+                ? Invariant($"\"C:\\pagefile.sys {c.Plan.System.PagingInitialMb} {c.Plan.System.PagingMaximumMb}\"")
+                : "\"\"";
+            c.System.Add($"reg.exe add \"HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management\" /v PagingFiles /t REG_MULTI_SZ /d {data} /f;");
+        }
     }
 
     internal static void AddKeyboardSteps(UnattendBuildContext c)

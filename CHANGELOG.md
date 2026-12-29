@@ -6,6 +6,10 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não lançado]
 
+### Alterado
+
+- **Unattend — nomes 8.3 e arquivo de paginação:** movidos de `DiskAndPe` para `System` e aplicados pelo próprio `autounattend.xml` no pass `specialize` (inclusive com `PeMode = Native` ou `Interactive`, sem depender de script no WinPE).
+
 ### Adicionado
 
 - **Contratos de mídia e resultado de coleções (`WinProvision.Contracts`):** adicionados os caminhos canônicos da mídia (`WinProvision\WinPE\`, `WinProvision\Unattend\`, `WinProvision\App\`) e do Windows instalado em `ProvisioningMediaLayout`, além do modelo de `result.json` (`schemaVersion: 1`) em `AppCollectionResult`.

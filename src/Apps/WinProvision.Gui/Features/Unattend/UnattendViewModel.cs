@@ -181,6 +181,9 @@ public sealed partial class UnattendViewModel : ObservableObject
     private void Disk(Func<UnattendDiskSection, UnattendDiskSection> change, [CallerMemberName] string property = "") =>
         Set(p => p with { DiskAndPe = change(p.DiskAndPe) }, property);
 
+    private void SystemSection(Func<UnattendSystemSection, UnattendSystemSection> change, [CallerMemberName] string property = "") =>
+        Set(p => p with { System = change(p.System) }, property);
+
     private void Account(Func<UnattendAccountsSection, UnattendAccountsSection> change, [CallerMemberName] string property = "") =>
         Set(p => p with { AccountsAndNetwork = change(p.AccountsAndNetwork) }, property);
 
@@ -299,29 +302,29 @@ public sealed partial class UnattendViewModel : ObservableObject
 
     public UnattendChoice? PagingMode
     {
-        get => Find(PagingModes, _plan.DiskAndPe.PagingFile);
+        get => Find(PagingModes, _plan.System.PagingFile);
         set
         {
             if (value is null)
                 return;
-            Disk(d => d with { PagingFile = (UnattendPagingFileMode)value.Value });
+            SystemSection(s => s with { PagingFile = (UnattendPagingFileMode)value.Value });
             OnPropertyChanged(nameof(IsCustomPaging));
         }
     }
 
-    public bool IsCustomPaging => _plan.DiskAndPe.PagingFile == UnattendPagingFileMode.Custom;
+    public bool IsCustomPaging => _plan.System.PagingFile == UnattendPagingFileMode.Custom;
 
     public string CustomPeScript { get => _plan.DiskAndPe.CustomPeScript; set => Disk(d => d with { CustomPeScript = value ?? "" }); }
     public string CustomDiskpartScript { get => _plan.DiskAndPe.CustomDiskpartScript; set => Disk(d => d with { CustomDiskpartScript = value ?? "" }); }
     public bool CompactOs { get => _plan.DiskAndPe.CompactOs; set => Disk(d => d with { CompactOs = value }); }
-    public bool Disable8Dot3 { get => _plan.DiskAndPe.Disable8Dot3Names; set => Disk(d => d with { Disable8Dot3Names = value }); }
+    public bool Disable8Dot3 { get => _plan.System.Disable8Dot3Names; set => SystemSection(s => s with { Disable8Dot3Names = value }); }
     public bool PauseBeforePartitioning { get => _plan.DiskAndPe.PauseBeforePartitioning; set => Disk(d => d with { PauseBeforePartitioning = value }); }
     public bool PauseBeforeReboot { get => _plan.DiskAndPe.PauseBeforeReboot; set => Disk(d => d with { PauseBeforeReboot = value }); }
     public decimal? DiskIndex { get => _plan.DiskAndPe.DiskIndex; set => Disk(d => d with { DiskIndex = (int)(value ?? 0) }); }
     public decimal? SystemPartitionMb { get => _plan.DiskAndPe.SystemPartitionMb; set => Disk(d => d with { SystemPartitionMb = (int)(value ?? 300) }); }
     public decimal? RecoveryPartitionMb { get => _plan.DiskAndPe.RecoveryPartitionMb; set => Disk(d => d with { RecoveryPartitionMb = (int)(value ?? 1000) }); }
-    public decimal? PagingInitialMb { get => _plan.DiskAndPe.PagingInitialMb; set => Disk(d => d with { PagingInitialMb = (int)(value ?? 0) }); }
-    public decimal? PagingMaximumMb { get => _plan.DiskAndPe.PagingMaximumMb; set => Disk(d => d with { PagingMaximumMb = (int)(value ?? 0) }); }
+    public decimal? PagingInitialMb { get => _plan.System.PagingInitialMb; set => SystemSection(s => s with { PagingInitialMb = (int)(value ?? 0) }); }
+    public decimal? PagingMaximumMb { get => _plan.System.PagingMaximumMb; set => SystemSection(s => s with { PagingMaximumMb = (int)(value ?? 0) }); }
 
     public bool RecoveryPartition
     {

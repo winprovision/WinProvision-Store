@@ -42,7 +42,7 @@ public sealed record UnattendIssue(string Code, string Message)
         "disk.systemSize" => "DiskAndPe.SystemPartitionMb",
         "disk.recoverySize" => "DiskAndPe.RecoveryPartitionMb",
         "disk.askIgnored" or "disk.askCustom" => "DiskAndPe.AskTargetDisk",
-        "disk.paging" => "DiskAndPe.PagingFile",
+        "disk.paging" or "system.paging" => "System.PagingFile",
         "disk.diskpartLetters" => "DiskAndPe.CustomDiskpartScript",
         "accounts.passwordAge" => "AccountsAndNetwork.PasswordMaxAgeDays",
         "accounts.lockout" => "AccountsAndNetwork.Lockout",

@@ -68,7 +68,6 @@ public sealed record UnattendDiskSection
     public UnattendPeMode PeMode { get; set; } = UnattendPeMode.GeneratedScript;
     public string CustomPeScript { get; set; } = "";
     public bool CompactOs { get; set; }
-    public bool Disable8Dot3Names { get; set; }
     public bool PauseBeforePartitioning { get; set; }
     public bool PauseBeforeReboot { get; set; }
     public UnattendPartitionLayout Layout { get; set; } = UnattendPartitionLayout.Gpt;
@@ -86,9 +85,6 @@ public sealed record UnattendDiskSection
     public bool OnlySataNvmeScsi { get; set; }
     public bool OnlyFixedDisk { get; set; }
     public string CustomDiskpartScript { get; set; } = "";
-    public UnattendPagingFileMode PagingFile { get; set; } = UnattendPagingFileMode.Automatic;
-    public int PagingInitialMb { get; set; } = 4096;
-    public int PagingMaximumMb { get; set; } = 8192;
 
     /// <summary>Caminhos extras de drivers carregados no WinPE (ex.: Intel VMD/IRST, VirtIO).</summary>
     public IReadOnlyList<string> DriverPaths { get; set; } = [];
@@ -182,6 +178,11 @@ public sealed record UnattendSystemSection
 
     /// <summary>Subconjunto de <see cref="UnattendCatalogs.StickyKeyFlags"/>.</summary>
     public IReadOnlyList<string> StickyKeyFlags { get; set; } = [];
+
+    public bool Disable8Dot3Names { get; set; }
+    public UnattendPagingFileMode PagingFile { get; set; } = UnattendPagingFileMode.Automatic;
+    public int PagingInitialMb { get; set; } = 4096;
+    public int PagingMaximumMb { get; set; } = 8192;
 }
 
 public sealed record UnattendScript(UnattendScriptStage Stage, UnattendScriptType Type, string Content);
