@@ -368,13 +368,11 @@ public sealed partial class UnattendViewModel
         }
     }
 
+    /// <summary>Acrescenta ao FirstLogon a chamada que aplica a pasta <c>WinProvision\App\</c>.</summary>
     [RelayCommand]
-    private void InsertWinProvision() => InsertWinProvision(null);
-
-    /// <summary>Acrescenta ao FirstLogon a chamada do WinProvision para o perfil indicado (arquivo ou Gist).</summary>
-    public void InsertWinProvision(string? profileSource)
+    private void InsertWinProvision()
     {
-        var next = UnattendFirstLogonBuilder.InsertWinProvision(_plan, profileSource);
+        var next = UnattendFirstLogonBuilder.InsertWinProvision(_plan);
         Set(_ => next, nameof(Plan));
         _scriptStage = ScriptStages[2];
         _scriptType = ScriptTypes[0];

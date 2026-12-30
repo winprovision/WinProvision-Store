@@ -143,6 +143,6 @@ public sealed class BundleTests : IDisposable
     public void BundleMsiFolderMatchesFirstLogonSearchRoot()
     {
         var snippet = UnattendFirstLogonBuilder.BuildWinProvisionSnippet();
-        Assert.Contains($"Join-Path $_.Root '{UnattendMediaBundleBuilder.AppFolder}'", snippet, StringComparison.Ordinal);
+        Assert.Contains($"Join-Path $_ '{UnattendMediaBundleBuilder.AppFolder}'", snippet, StringComparison.Ordinal);
     }
 }

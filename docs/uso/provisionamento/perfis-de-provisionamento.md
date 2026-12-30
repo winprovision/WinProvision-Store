@@ -40,7 +40,9 @@ winprovision apply .\perfil.json
 winprovision apply gist:0123456789abcdef0123456789abcdef
 ```
 
-Programas já instalados são pulados automaticamente durante a execução, e se não houver internet no primeiro logon, a instalação é retomada quando a conexão voltar.
+Programas já instalados são pulados automaticamente durante a execução.
+
+O perfil **não vai dentro** do `autounattend.xml`: no primeiro logon o arquivo aplica só a pasta `WinProvision\App\` (veja [instalação automatizada](instalacao-automatizada-windows.md#primeiro-logon)).
 
 ### Receitas por fase (somente CLI)
 

@@ -22,7 +22,7 @@ Na interface gráfica, as escolhas compartilhadas entre o perfil declarativo e o
 - **Esquema rígido**: o serializador utiliza `UnmappedMemberHandling = Disallow` e tamanho máximo de 1 MB. Qualquer campo desconhecido ou fora do formato esperado é recusado com a posição exata no JSON.
 - **Mesclagem segura do Windows Terminal**: `TerminalSettingsApplier` atualiza apenas as propriedades declaradas no perfil (perfil padrão, esquema de cores, fonte e tamanho) em instalações estáveis, Preview ou sem pacote. Antes de gravar o `settings.json`, o arquivo original é preservado em uma cópia `.bak`.
 - **Simulação (`--dry-run`)**: valida o perfil e exibe o plano de alterações sem modificar o sistema.
-- **Retomada automática e cancelamento**: quando a instalação ocorre no primeiro logon sem conexão imediata, o mecanismo agenda a retomada automática assim que a rede conectar. Execuções em andamento podem ser canceladas de forma limpa.
+- **Cancelamento**: execuções em andamento podem ser canceladas de forma limpa.
 - **Idempotência**: o `ProvisioningCheckpointStore` registra em `%LOCALAPPDATA%\WinProvision\Checkpoints` os instaladores já concluídos por perfil (validade de 7 dias), permitindo pular programas já instalados em execuções subsequentes. Ajustes de registro e sistema são reaplicados com segurança.
 
 ### Restrições de segurança do JSON

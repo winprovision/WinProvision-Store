@@ -58,7 +58,7 @@ public static class UnattendMediaBundleBuilder
     public const string DriversFolder = "$WinPEDriver$";
     public const string ProfileFileName = "winprovision-profile.json";
     public const string ManifestFileName = "bundle-manifest.json";
-    /// <summary>A mídia não leva o WinProvision: sem ele, o primeiro logon não aplica o perfil.</summary>
+    /// <summary>A mídia não leva o WinProvision: sem ele, o primeiro logon não aplica a pasta do App.</summary>
     public const string MissingInstallerCode = "bundle.missingMsi";
 
     private const string FallbackMsiFileName = "WinProvision.Store-installer.msi";
@@ -74,7 +74,7 @@ public static class UnattendMediaBundleBuilder
         var targetRoot = Path.GetFullPath(options.TargetDirectory);
         var hasProfile = options.ProfileJsonBytes is { Length: > 0 };
         var plan = hasProfile
-            ? UnattendFirstLogonBuilder.WithProfile(options.Plan)
+            ? UnattendFirstLogonBuilder.InsertWinProvision(options.Plan)
             : options.Plan;
 
         var validation = UnattendValidator.Validate(plan);

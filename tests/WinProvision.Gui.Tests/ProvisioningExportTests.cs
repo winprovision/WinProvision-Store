@@ -33,7 +33,7 @@ public sealed class ProvisioningExportTests : IDisposable
     }
 
     [Fact]
-    public async Task XmlAndIsoCarryTheProfileAndTheOfficeFile()
+    public async Task XmlAndIsoOnlyApplyTheAppFolder()
     {
         var vm = Create();
         await UseOfficeFileAsync(vm);
@@ -46,17 +46,18 @@ public sealed class ProvisioningExportTests : IDisposable
         foreach (var file in new[] { "autounattend.xml", "unattend.iso" })
         {
             var text = await File.ReadAllTextAsync(At(file));
-            Assert.Contains(profile, text, StringComparison.Ordinal);
-            Assert.Contains(Convert.ToBase64String("<Configuration/>"u8), text, StringComparison.Ordinal);
+            Assert.Contains("collection apply $folder", text, StringComparison.Ordinal);
+            Assert.DoesNotContain(profile, text, StringComparison.Ordinal);
+            Assert.DoesNotContain(Convert.ToBase64String("<Configuration/>"u8), text, StringComparison.Ordinal);
             Assert.DoesNotContain(_root, text, StringComparison.OrdinalIgnoreCase);
         }
 
         Assert.Same(plan, vm.Unattend.Plan);
-        Assert.Contains("WinProvision.Store-*.msi", vm.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains(@"WinProvision\App", vm.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task UsbPreparedAfterTheXmlUsesItsOwnProfileAndAsksForTheInstaller()
+    public async Task UsbPreparedAfterTheXmlAppliesTheAppFolderAndAsksForTheInstaller()
     {
         var vm = Create();
         await vm.ExportAutounattendCommand.ExecuteAsync(null);
@@ -64,7 +65,7 @@ public sealed class ProvisioningExportTests : IDisposable
         await vm.ExportBundleCommand.ExecuteAsync(null);
 
         var xml = await File.ReadAllTextAsync(At("usb", "autounattend.xml"));
-        Assert.Contains("'winprovision-profile.json'", xml, StringComparison.Ordinal);
+        Assert.Contains("collection apply $folder", xml, StringComparison.Ordinal);
         Assert.DoesNotContain("FromBase64String('ew", xml, StringComparison.Ordinal);
         Assert.DoesNotContain(_root, xml, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("falta o instalador", vm.StatusMessage, StringComparison.Ordinal);

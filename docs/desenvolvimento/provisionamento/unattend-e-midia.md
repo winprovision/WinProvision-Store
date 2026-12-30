@@ -38,7 +38,7 @@ A geração de mídia *zero-touch* (`UnattendMediaBundleBuilder` / `winprovision
         └── <assets>                    (wallpapers, XML do Office e anexos referenciados)
 ```
 
-O `bundle-manifest.json` registra o caminho relativo, o tamanho em bytes e o hash SHA-256 de cada arquivo exportado. Durante o `FirstLogon`, o instalador configura o **WinProvision Store**, aplica o perfil embutido e aciona a retomada automática caso a conexão com a internet ainda não esteja disponível.
+O `bundle-manifest.json` registra o caminho relativo, o tamanho em bytes e o hash SHA-256 de cada arquivo exportado. Durante o `FirstLogon`, o script procura `WinProvision\App\` no disco do sistema e nas demais unidades, instala o MSI se preciso e roda só `winprovision collection apply <pasta> --yes` (`UnattendFirstLogonBuilder`); sem a pasta, não faz nada. A retomada após reinício ou falta de rede é do App (`CollectionResumePlanner`). O `winprovision-profile.json` e os anexos vão na mídia para aplicação manual com `winprovision apply`; o primeiro logon não os aplica.
 
 ## Referências
 

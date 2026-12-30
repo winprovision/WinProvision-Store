@@ -170,7 +170,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
             + (system.NetworkDrives?.Count > 0 ? 1 : 0);
     }
 
-    /// <summary>O arquivo do perfil: é ele que o FirstLogon entrega ao <c>winprovision apply</c>.</summary>
+    /// <summary>O arquivo do perfil, para aplicar à mão com <c>winprovision apply</c>.</summary>
     public string ProfileSourceArgument => SelectedProfile.Path;
 
     public string FirstLogonCommand => $"winprovision apply \"{ProfileSourceArgument}\"";
@@ -502,7 +502,8 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     }
 
     /// <summary>
-    /// Exporta o autounattend.xml com este perfil dentro dele. O plano da tela não muda: o que vai para o arquivo é uma cópia.
+    /// Exporta o autounattend.xml que, no primeiro logon, aplica a pasta <c>WinProvision\App\</c>. O plano da tela não muda:
+    /// o que vai para o arquivo é uma cópia.
     /// </summary>
     [RelayCommand]
     private async Task ExportAutounattendAsync()
@@ -510,33 +511,15 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         if (IsBusy || !Persist())
             return;
 
-        await ExportWithProfileAsync(Unattend.SaveAnswerFileAsync);
+        await ExportForFirstLogonAsync(Unattend.SaveAnswerFileAsync);
     }
 
-    private async Task ExportWithProfileAsync(Func<UnattendPlan, Task<bool>> save)
+    private async Task ExportForFirstLogonAsync(Func<UnattendPlan, Task<bool>> save)
     {
-        var profile = SelectedProfile.Profile;
-        var files = new List<UnattendEmbeddedFile>
-        {
-            new(UnattendMediaBundleBuilder.ProfileFileName, System.Text.Encoding.UTF8.GetBytes(ProvisioningProfileSerializer.Serialize(profile))),
-        };
-        if (!Try(() =>
-            {
-                if (profile.Software.Office?.ConfigurationFile?.RelativePath is { } office)
-                    files.Add(new(office, File.ReadAllBytes(Path.GetFullPath(office, _library.Directory))));
-            }))
-            return;
-
-        var saved = await save(UnattendFirstLogonBuilder.WithProfile(Unattend.Plan, files));
-        var notes = new List<string> { Unattend.StatusMessage };
-        if (saved)
-        {
-            notes.Add(Localizer.T("The profile goes inside the file. For it to be applied, put WinProvision.Store-*.msi in a WinProvision folder on the installation USB drive."));
-            if (profile.Appearance.Wallpaper?.Items.Any(item => item.RelativePath is not null) == true)
-                notes.Add(Localizer.T("The wallpaper images are not included in this file; use the zero-touch USB drive to include them."));
-        }
-
-        StatusMessage = string.Join(" ", notes);
+        var saved = await save(UnattendFirstLogonBuilder.InsertWinProvision(Unattend.Plan));
+        StatusMessage = saved
+            ? Unattend.StatusMessage + " " + Localizer.T("At first logon the file applies the WinProvision\\App folder. Export it from the package collection and put it on the installation USB drive; the programs and Office chosen here are not inside this file.")
+            : Unattend.StatusMessage;
     }
 
     /// <summary>Gera o <c>unattend.iso</c> com o mesmo arquivo de resposta.</summary>
@@ -546,7 +529,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         if (IsBusy || !Persist())
             return;
 
-        await ExportWithProfileAsync(Unattend.SaveIsoAsync);
+        await ExportForFirstLogonAsync(Unattend.SaveIsoAsync);
     }
 
     [RelayCommand]
@@ -619,7 +602,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
                 });
 
             StatusMessage = result.Warnings.Any(warning => warning.Code == UnattendMediaBundleBuilder.MissingInstallerCode)
-                ? string.Format(Localizer.T("Files saved in {0}, but the WinProvision installer is missing: copy WinProvision.Store-*.msi to {1}. Without it, the profile is not applied."),
+                ? string.Format(Localizer.T("Files saved in {0}, but the WinProvision installer is missing: copy WinProvision.Store-*.msi to {1}. Without it, the package collection is not applied."),
                     result.TargetDirectory, Path.Combine(result.TargetDirectory, UnattendMediaBundleBuilder.AppFolder))
                 : string.Format(Localizer.T("Zero-touch media ready in {0} ({1} files)."), result.TargetDirectory, result.Files.Count);
         });
@@ -639,7 +622,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
 
         if (Confirm is null || PickOpen is null
             || !await Confirm(Localizer.T("WinProvision installer"),
-                Localizer.T("The media needs the WinProvision installer (.msi, version 2.0 or later) to apply the profile after Windows is installed. Choose the file now?"),
+                Localizer.T("The media needs the WinProvision installer (.msi, version 2.0 or later) to apply the package collection after Windows is installed. Choose the file now?"),
                 Localizer.T("Choose file")))
             return null;
 
