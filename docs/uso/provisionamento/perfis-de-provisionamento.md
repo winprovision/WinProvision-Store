@@ -18,7 +18,7 @@ O editor guia todas as escolhas em sequência:
 5. **Software e Office:** escolhe os aplicativos que serão instalados (ou importa de uma coleção) e permite configurar o Microsoft Office para o perfil.
 6. **Revisar e Aplicar:** mostra a lista de prontidão com cartões clicáveis para voltar a qualquer etapa e os botões finais:
    - **Aplicar neste PC agora** (pode ser cancelado em andamento).
-   - **Exportar `autounattend.xml`**, **Preparar pendrive / pasta zero-touch** e **Gerar ISO (`unattend.iso`)**.
+   - **Exportar `autounattend.xml`**.
    - **Exportar perfil (JSON)** e **Copiar comando FirstLogon**.
    - Atalhos para **Ver histórico** e **Ver logs** da execução.
 

@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Text;
 using WinProvision.Providers.Provisioning.Unattend;
 using Xunit;
@@ -6,7 +5,7 @@ using static WinProvision.Provisioning.Unattend.Tests.TestPlans;
 
 namespace WinProvision.Provisioning.Unattend.Tests;
 
-public sealed class ImportAndIsoTests
+public sealed class ImportTests
 {
     public static TheoryData<string> Plans() => new([.. UnattendPresets.All.Select(p => p.Id), "everything", "profile", "builtin"]);
 
@@ -238,31 +237,5 @@ public sealed class ImportAndIsoTests
             """;
         var codes = UnattendValidator.ValidateXml(xml).Errors.Select(e => e.Code).ToList();
         Assert.Equal(["xml.pass", "xml.component", "xml.password"], codes);
-    }
-
-    [Theory]
-    [InlineData(false, "autounattend.xml")]
-    [InlineData(true, "notautounattend.xml")]
-    public void IsoHoldsTheAnswerFileInBothDirectories(bool notAuto, string name)
-    {
-        var plan = Everything() with { OutputOptions = new() { UseNotAutounattendName = notAuto } };
-        var image = UnattendIsoWriter.Build(plan, new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero));
-
-        Assert.Equal(0, image.Length % 2048);
-        Assert.Equal(image.Length / 2048, BinaryPrimitives.ReadInt32LittleEndian(image.AsSpan(16 * 2048 + 80)));
-        foreach (var (descriptor, encoding, expected) in new[] { (16, Encoding.ASCII, name.ToUpperInvariant()), (17, Encoding.BigEndianUnicode, name) })
-        {
-            var sector = image.AsSpan(descriptor * 2048);
-            Assert.Equal("CD001", Encoding.ASCII.GetString(sector.Slice(1, 5)));
-            var directory = image.AsSpan(BinaryPrimitives.ReadInt32LittleEndian(sector[158..]) * 2048);
-            var file = directory[(directory[0] + directory[directory[0]])..];
-            Assert.Equal(expected + ";1", encoding.GetString(file.Slice(33, file[32])));
-            var content = image.AsSpan(BinaryPrimitives.ReadInt32LittleEndian(file[2..]) * 2048, BinaryPrimitives.ReadInt32LittleEndian(file[10..]));
-            var xmlText = Encoding.UTF8.GetString(content);
-            Assert.DoesNotContain("DiskConfiguration", xmlText, StringComparison.Ordinal);
-            Assert.DoesNotContain("ImageInstall", xmlText, StringComparison.Ordinal);
-            Assert.DoesNotContain("call %d:\\pe.cmd", xmlText, StringComparison.Ordinal);
-            Assert.DoesNotContain(">>X:\\pe.cmd", xmlText, StringComparison.Ordinal);
-        }
     }
 }

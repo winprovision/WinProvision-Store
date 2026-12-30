@@ -325,13 +325,12 @@ winprovision office odt status --json
 
 ## Windows Unattend (`autounattend.xml`)
 
-Geração de planos, arquivos de resposta `autounattend.xml` e pacotes de implantação prontos para mídia de instalação do Windows. Consulte [instalacao-automatizada-windows.md](../provisionamento/instalacao-automatizada-windows.md) e [perfis-de-provisionamento.md](../provisionamento/perfis-de-provisionamento.md) para detalhes completos dos presets e do fluxo de provisionamento.
+Geração de planos e arquivos de resposta `autounattend.xml`. Consulte [instalacao-automatizada-windows.md](../provisionamento/instalacao-automatizada-windows.md) e [perfis-de-provisionamento.md](../provisionamento/perfis-de-provisionamento.md) para detalhes completos dos presets e do fluxo de provisionamento.
 
 ```text
 winprovision unattend presets [--json]
 winprovision unattend plan <origem> --out <plano.json> [sobrescritas] [--json]
 winprovision unattend generate <origem> --out <pasta|arquivo.xml> [sobrescritas] [--not-autounattend] [--json]
-winprovision unattend bundle <origem> --out <pasta> [sobrescritas] [--profile <json>] [--msi <msi>] [--drivers <pasta>] [--not-autounattend] [--json]
 winprovision unattend validate <arquivo.xml> [--json]
 ```
 
@@ -344,7 +343,6 @@ winprovision unattend validate <arquivo.xml> [--json]
 ```powershell
 winprovision unattend presets --json
 winprovision unattend generate --preset clean --language pt-BR --computer-name ESTACAO-01 --out .\unattend
-winprovision unattend bundle --preset corporate --profile .\perfil.json --msi .\WinProvision.Store-2.0.0-x64.msi --drivers .\drivers --out .\bundle
 winprovision unattend validate .\unattend\autounattend.xml --json
 ```
 

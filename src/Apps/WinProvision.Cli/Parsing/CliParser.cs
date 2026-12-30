@@ -127,7 +127,7 @@ public static class CliParser
         ["lan"] = ["peers", "serve", "send", "pull"],
         ["office"] = ["install", "download", "export-xml", "odt", "uninstall"],
         ["office odt"] = ["status", "install"],
-        ["unattend"] = ["presets", "plan", "generate", "bundle", "validate"],
+        ["unattend"] = ["presets", "plan", "generate", "validate"],
         ["profile"] = ["validate"],
         ["bootstrap"] = BootstrapTargets,
         ["completion"] = ["powershell"],
@@ -560,15 +560,14 @@ public static class CliParser
         {
             "presets" => ["json"],
             "plan" or "generate" => [.. planOptions, "out", "not-autounattend", "json"],
-            "bundle" => [.. planOptions, "out", "profile", "msi", "drivers", "not-autounattend", "json"],
             "validate" => ["json"],
-            _ => throw new CliUsageException($"ação desconhecida: 'unattend {subcommand}'. Use presets, plan, generate, bundle ou validate."),
+            _ => throw new CliUsageException($"ação desconhecida: 'unattend {subcommand}'. Use presets, plan, generate ou validate."),
         };
         if (options.Keys.FirstOrDefault(key => !allowed.Contains(key)) is { } extra)
             throw new CliUsageException($"a opção --{extra} não se aplica a 'unattend {subcommand}'.");
 
         Exactly($"unattend {subcommand}", rest, subcommand == "validate" ? 1 : 0, "o arquivo XML");
-        if (subcommand is "plan" or "generate" or "bundle"
+        if (subcommand is "plan" or "generate"
             && !(planOptions.Take(3).Count(options.ContainsKey) == 1 && options.ContainsKey("out")))
         {
             throw new CliUsageException($"'unattend {subcommand}' exige --preset <nome>, --plan <json> ou --from-xml <xml> (apenas um) e --out <caminho>.");

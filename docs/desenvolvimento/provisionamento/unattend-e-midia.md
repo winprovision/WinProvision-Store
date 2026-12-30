@@ -1,6 +1,6 @@
 # Gerador `autounattend.xml` e mídia (`Provisioning.Unattend`)
 
-O módulo `Provisioning.Unattend` gera arquivos de resposta válidos para o Windows Setup, cobrindo os três passes oficiais em sequência: **`windowsPE` → `specialize` → `oobeSystem`**, além de montar pastas *zero-touch* para pendrive e imagens ISO leves.
+O módulo `Provisioning.Unattend` gera arquivos de resposta válidos para o Windows Setup, cobrindo os três passes oficiais em sequência: **`windowsPE` → `specialize` → `oobeSystem`**.
 
 Para o guia de uso pela interface e pela CLI, consulte [Instalação automatizada do Windows](../../uso/provisionamento/instalacao-automatizada-windows.md).
 
@@ -22,23 +22,9 @@ Para o guia de uso pela interface e pela CLI, consulte [Instalação automatizad
 - **Nomes 8.3 e arquivo de paginação no `specialize`:** `Disable8Dot3Names`, `PagingFile`, `PagingInitialMb` e `PagingMaximumMb` ficam em `UnattendSystemSection` e são aplicados pelo próprio XML no pass `specialize`, independentemente do modo WinPE.
 - **Exportação de planos editáveis**: `winprovision unattend plan` grava um JSON editável omitindo segredos (chave de produto, senhas e XML de Wi-Fi), para que sejam adicionados apenas no momento da geração.
 
-## Mídia de instalação e ISO leve
+## Primeiro logon
 
-A geração de mídia *zero-touch* (`UnattendMediaBundleBuilder` / `winprovision unattend bundle`) monta uma estrutura pronta para pendrive de instalação ou gravação em ISO leve (`UnattendIsoWriter`, disponível pela GUI):
-
-```text
-<raiz-da-midia>/
-├── autounattend.xml
-├── $WinPEDriver$/                      (pastas de drivers locais, quando informadas)
-└── WinProvision/
-    ├── bundle-manifest.json            (inventário completo com tamanho e SHA-256)
-    └── App/
-        ├── winprovision-profile.json   (perfil declarativo v2)
-        ├── WinProvision.Store-installer.msi (instalador do aplicativo para o primeiro logon)
-        └── <assets>                    (wallpapers, XML do Office e anexos referenciados)
-```
-
-O `bundle-manifest.json` registra o caminho relativo, o tamanho em bytes e o hash SHA-256 de cada arquivo exportado. Durante o `FirstLogon`, o script procura `WinProvision\App\` no disco do sistema e nas demais unidades, instala o MSI se preciso e roda só `winprovision collection apply <pasta> --yes` (`UnattendFirstLogonBuilder`); sem a pasta, não faz nada. A retomada após reinício ou falta de rede é do App (`CollectionResumePlanner`). O `winprovision-profile.json` e os anexos vão na mídia para aplicação manual com `winprovision apply`; o primeiro logon não os aplica.
+O módulo grava só o arquivo de resposta; a mídia é do **WinPE** (ou o pendrive oficial do Windows) e a pasta `WinProvision\App\` é do **App** (`winprovision collection export`). Durante o `FirstLogon`, o script procura essa pasta no disco do sistema e nas demais unidades, instala o MSI dela se preciso e roda só `winprovision collection apply <pasta> --yes` (`UnattendFirstLogonBuilder`); sem a pasta, não faz nada. A retomada após reinício ou falta de rede é do App (`CollectionResumePlanner`).
 
 ## Referências
 

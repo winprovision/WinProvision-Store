@@ -100,8 +100,6 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     /// <summary>Seletor de arquivo para gravar, com o nome sugerido.</summary>
     public Func<string, Task<string?>>? PickSave { get; set; }
 
-    /// <summary>Seletor de pasta para exportação de mídia zero-touch.</summary>
-    public Func<Task<string?>>? PickFolder { get; set; }
 
     public Func<string, Task>? CopyText { get; set; }
 
@@ -511,25 +509,10 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         if (IsBusy || !Persist())
             return;
 
-        await ExportForFirstLogonAsync(Unattend.SaveAnswerFileAsync);
-    }
-
-    private async Task ExportForFirstLogonAsync(Func<UnattendPlan, Task<bool>> save)
-    {
-        var saved = await save(UnattendFirstLogonBuilder.InsertWinProvision(Unattend.Plan));
+        var saved = await Unattend.SaveAnswerFileAsync(UnattendFirstLogonBuilder.InsertWinProvision(Unattend.Plan));
         StatusMessage = saved
             ? Unattend.StatusMessage + " " + Localizer.T("At first logon the file applies the WinProvision\\App folder. Export it from the package collection and put it on the installation USB drive; the programs and Office chosen here are not inside this file.")
             : Unattend.StatusMessage;
-    }
-
-    /// <summary>Gera o <c>unattend.iso</c> com o mesmo arquivo de resposta.</summary>
-    [RelayCommand]
-    private async Task GenerateIsoAsync()
-    {
-        if (IsBusy || !Persist())
-            return;
-
-        await ExportForFirstLogonAsync(Unattend.SaveIsoAsync);
     }
 
     [RelayCommand]
@@ -561,73 +544,6 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
             .Select(item => item?.RelativePath)
             .OfType<string>()
             .Where(ProvisioningProfileValidator.IsSafeRelativePath);
-
-    /// <summary>Prepara uma pasta/pendrive zero-touch completo com XML, perfil, assets, manifesto SHA-256 e MSI (se disponível).</summary>
-    [RelayCommand]
-    private async Task ExportBundleAsync()
-    {
-        if (IsBusy || PickFolder is null || !Persist())
-            return;
-        if (!Unattend.IsXmlValid)
-        {
-            StatusMessage = Localizer.T("Fix the errors before saving.") + " " + string.Join(" ", Unattend.Problems.Select(problem => problem.Text));
-            return;
-        }
-
-        if (await PickFolder() is not { Length: > 0 } target)
-            return;
-
-        var msiPath = await FindInstallerAsync(target);
-        Try(() =>
-        {
-            var profile = SelectedProfile.Profile;
-            var profileBytes = System.Text.Encoding.UTF8.GetBytes(ProvisioningProfileSerializer.Serialize(profile));
-            var assets = new List<UnattendBundleAsset>();
-
-            foreach (var relative in RelativeFiles(profile))
-            {
-                var source = Path.GetFullPath(relative, _library.Directory);
-                if (File.Exists(source))
-                    assets.Add(new(source, relative));
-            }
-
-            var result = UnattendMediaBundleBuilder.Export(
-                new UnattendMediaBundleOptions
-                {
-                    Plan = Unattend.Plan,
-                    TargetDirectory = target,
-                    ProfileJsonBytes = profileBytes,
-                    ProfileAssets = assets,
-                    MsiPath = msiPath,
-                });
-
-            StatusMessage = result.Warnings.Any(warning => warning.Code == UnattendMediaBundleBuilder.MissingInstallerCode)
-                ? string.Format(Localizer.T("Files saved in {0}, but the WinProvision installer is missing: copy WinProvision.Store-*.msi to {1}. Without it, the package collection is not applied."),
-                    result.TargetDirectory, Path.Combine(result.TargetDirectory, UnattendMediaBundleBuilder.AppFolder))
-                : string.Format(Localizer.T("Zero-touch media ready in {0} ({1} files)."), result.TargetDirectory, result.Files.Count);
-        });
-    }
-
-    /// <summary>O instalador que vai na mídia: ao lado do app ou, se a mídia ainda não tem um, o que a pessoa escolher.</summary>
-    private async Task<string?> FindInstallerAsync(string target)
-    {
-        const string pattern = "WinProvision.Store-*.msi";
-        if (Directory.EnumerateFiles(AppContext.BaseDirectory, pattern).FirstOrDefault() is { } bundled)
-            return bundled;
-
-        var folder = Path.Combine(target, UnattendMediaBundleBuilder.AppFolder);
-        if (Directory.Exists(folder)
-            && (Directory.EnumerateFiles(folder, pattern).Any() || File.Exists(Path.Combine(folder, "winprovision.exe"))))
-            return null;
-
-        if (Confirm is null || PickOpen is null
-            || !await Confirm(Localizer.T("WinProvision installer"),
-                Localizer.T("The media needs the WinProvision installer (.msi, version 2.0 or later) to apply the package collection after Windows is installed. Choose the file now?"),
-                Localizer.T("Choose file")))
-            return null;
-
-        return await PickOpen(["*.msi"]) is { Length: > 0 } path ? path : null;
-    }
 
     // ---- Aplicação ----
 

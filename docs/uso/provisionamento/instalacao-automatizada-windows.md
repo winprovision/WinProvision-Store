@@ -18,8 +18,6 @@ O **WinProvision Store** ajuda você a gerar o arquivo `autounattend.xml` usado 
 3. Na etapa **Sistema e Privacidade**, abra o expansor **Armazenamento** para definir se deseja desativar nomes curtos 8.3 e configurar o arquivo de paginação (aplicados no `specialize`). O disco, as partições e a imagem do Windows são escolhidos pelo Instalador do Windows ou pelo módulo **WinPE**.
 4. Na etapa **Revisar e Aplicar**, escolha:
    - **Exportar `autounattend.xml`:** salva o arquivo de resposta, que no primeiro logon aplica a pasta `WinProvision\App\`.
-   - **Preparar pendrive / pasta zero-touch:** monta a pasta completa com `autounattend.xml`, perfil, instalador do WinProvision Store, papéis de parede e drivers.
-   - **Gerar ISO (`unattend.iso`):** cria uma imagem ISO leve com o mesmo arquivo de resposta *(disponível na interface gráfica)*.
 
 ## Primeiro logon
 
@@ -41,14 +39,11 @@ winprovision unattend generate --preset clean --language pt-BR --computer-name E
 
 # Validar um arquivo XML já pronto
 winprovision unattend validate .\unattend\autounattend.xml
-
-# Preparar pasta completa para pendrive de instalação
-winprovision unattend bundle --preset default --profile .\perfil.json --msi .\WinProvision.Store-2.0.0-x64.msi --drivers .\drivers --out E:\
 ```
 
 Use `--not-autounattend` se quiser gerar o arquivo sem o nome automático `autounattend.xml`. Para todas as opções (edição, idioma, ignorar requisitos do Windows 11), consulte a [Referência da CLI](../cli/referencia-cli.md).
 
-> Para detalhes técnicos sobre segurança, drivers WinPE e estrutura da mídia, consulte [docs/desenvolvimento/provisionamento/unattend-e-midia.md](../../desenvolvimento/provisionamento/unattend-e-midia.md).
+> Para detalhes técnicos sobre segurança e sobre a mídia WinPE, consulte [docs/desenvolvimento/provisionamento/unattend-e-midia.md](../../desenvolvimento/provisionamento/unattend-e-midia.md).
 
 ## Mídia WinPE própria
 

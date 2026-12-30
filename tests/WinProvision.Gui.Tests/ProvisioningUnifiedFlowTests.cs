@@ -136,19 +136,6 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
         Assert.True(File.Exists(vm.SelectedProfile.Path));
     }
 
-    [Fact]
-    public async Task GeneratingTheIsoUsesTheSameAnswerFile()
-    {
-        var vm = Create();
-        var target = Path.Combine(_directory, "unattend.iso");
-        vm.Unattend.PickSave = (_, _) => Task.FromResult<string?>(target);
-
-        await vm.GenerateIsoCommand.ExecuteAsync(null);
-
-        Assert.True(new FileInfo(target).Length > 0);
-        Assert.Contains(UnattendFirstLogonBuilder.Marker, vm.Unattend.PreviewText(), StringComparison.Ordinal);
-    }
-
     [Theory]
     [InlineData(CloudSyncState.Synced, "Sincronizado")]
     [InlineData(CloudSyncState.Syncing, "Sincronizando…")]

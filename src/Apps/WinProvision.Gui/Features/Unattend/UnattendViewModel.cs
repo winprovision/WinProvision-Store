@@ -551,11 +551,6 @@ public sealed partial class UnattendViewModel : ObservableObject
     public Task<bool> SaveAnswerFileAsync(UnattendPlan plan) =>
         SaveAsync(plan.OutputOptions.FileName, "xml", () => UnattendXmlBuilder.BuildBytes(plan));
 
-    public Task<bool> SaveIsoAsync(UnattendPlan plan) => SaveAsync("unattend.iso", "iso", () => UnattendIsoWriter.Build(plan));
-
-    [RelayCommand]
-    private Task CreateIsoAsync() => SaveIsoAsync(_plan);
-
     private async Task<bool> SaveAsync(string name, string extension, Func<byte[]> content)
     {
         if (!IsXmlValid)

@@ -2803,7 +2803,6 @@
   "Answer file (autounattend.xml)": "Arquivo de resposta (autounattend.xml)",
   "File summary": "Resumo do arquivo",
   "Use the name notautounattend.xml": "Usar nome notautounattend.xml",
-  "Generate unattend.iso": "Gerar unattend.iso",
   "Display language": "Idioma de exibição",
   "Leave empty for a random name": "Deixe vazio para um nome aleatório",
   "Windows PE mode": "Modo do Windows PE",

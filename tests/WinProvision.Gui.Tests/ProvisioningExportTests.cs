@@ -21,7 +21,6 @@ public sealed class ProvisioningExportTests : IDisposable
         var vm = new ProvisioningViewModel(apply ?? ((_, _, _) => throw new NotSupportedException()),
             new GitHubProfileClient(new HttpClient(), null!), At("profiles"), new ProvisioningLog(At("provisioning.log")));
         vm.Unattend.PickSave = (name, _) => Task.FromResult<string?>(At(name));
-        vm.PickFolder = () => Task.FromResult<string?>(At("usb"));
         return vm;
     }
 
@@ -33,59 +32,23 @@ public sealed class ProvisioningExportTests : IDisposable
     }
 
     [Fact]
-    public async Task XmlAndIsoOnlyApplyTheAppFolder()
+    public async Task XmlOnlyAppliesTheAppFolder()
     {
         var vm = Create();
         await UseOfficeFileAsync(vm);
         var plan = vm.Unattend.Plan;
 
         await vm.ExportAutounattendCommand.ExecuteAsync(null);
-        await vm.GenerateIsoCommand.ExecuteAsync(null);
 
         var profile = Convert.ToBase64String(Encoding.UTF8.GetBytes(ProvisioningProfileSerializer.Serialize(vm.SelectedProfile.Profile)));
-        foreach (var file in new[] { "autounattend.xml", "unattend.iso" })
-        {
-            var text = await File.ReadAllTextAsync(At(file));
-            Assert.Contains("collection apply $folder", text, StringComparison.Ordinal);
-            Assert.DoesNotContain(profile, text, StringComparison.Ordinal);
-            Assert.DoesNotContain(Convert.ToBase64String("<Configuration/>"u8), text, StringComparison.Ordinal);
-            Assert.DoesNotContain(_root, text, StringComparison.OrdinalIgnoreCase);
-        }
+        var text = await File.ReadAllTextAsync(At("autounattend.xml"));
+        Assert.Contains("collection apply $folder", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(profile, text, StringComparison.Ordinal);
+        Assert.DoesNotContain(Convert.ToBase64String("<Configuration/>"u8), text, StringComparison.Ordinal);
+        Assert.DoesNotContain(_root, text, StringComparison.OrdinalIgnoreCase);
 
         Assert.Same(plan, vm.Unattend.Plan);
         Assert.Contains(@"WinProvision\App", vm.StatusMessage, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task UsbPreparedAfterTheXmlAppliesTheAppFolderAndAsksForTheInstaller()
-    {
-        var vm = Create();
-        await vm.ExportAutounattendCommand.ExecuteAsync(null);
-
-        await vm.ExportBundleCommand.ExecuteAsync(null);
-
-        var xml = await File.ReadAllTextAsync(At("usb", "autounattend.xml"));
-        Assert.Contains("collection apply $folder", xml, StringComparison.Ordinal);
-        Assert.DoesNotContain("FromBase64String('ew", xml, StringComparison.Ordinal);
-        Assert.DoesNotContain(_root, xml, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("falta o instalador", vm.StatusMessage, StringComparison.Ordinal);
-
-        Directory.CreateDirectory(At("usb", "WinProvision", "App"));
-        await File.WriteAllTextAsync(At("usb", "WinProvision", "App", "WinProvision.Store-2.0.0-x64.msi"), "msi");
-        await vm.ExportBundleCommand.ExecuteAsync(null);
-        Assert.Contains("pronta", vm.StatusMessage, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task InvalidAnswerFileIsExplainedBeforeAskingForTheFolder()
-    {
-        var vm = Create();
-        vm.Unattend.ComputerName = "nome inválido!";
-        vm.PickFolder = () => throw new InvalidOperationException();
-
-        await vm.ExportBundleCommand.ExecuteAsync(null);
-
-        Assert.Contains(vm.Unattend.Problems[0].Text, vm.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -268,28 +231,6 @@ public sealed class ProvisioningExportTests : IDisposable
         library.Delete(entry, Erase);
 
         Assert.True(Directory.Exists(At("profiles", entry.Key + ".assets")));
-    }
-
-    [Fact]
-    public async Task UsbTakesTheInstallerThePersonChooses()
-    {
-        var vm = Create();
-        await File.WriteAllTextAsync(At("WinProvision.Store-2.0.0-x64.msi"), "msi");
-        var asked = 0;
-        vm.Confirm = (_, _, _) => Task.FromResult(++asked == 1);
-        vm.PickOpen = _ => Task.FromResult<string?>(At("WinProvision.Store-2.0.0-x64.msi"));
-
-        await vm.ExportBundleCommand.ExecuteAsync(null);
-        Assert.True(File.Exists(At("usb", "WinProvision", "App", "WinProvision.Store-2.0.0-x64.msi")));
-        Assert.Contains("pronta", vm.StatusMessage, StringComparison.Ordinal);
-
-        // A mídia já tem o instalador: não pergunta de novo.
-        await vm.ExportBundleCommand.ExecuteAsync(null);
-        Assert.Equal(1, asked);
-
-        vm.PickFolder = () => Task.FromResult<string?>(At("usb2"));
-        await vm.ExportBundleCommand.ExecuteAsync(null);
-        Assert.Contains("falta o instalador", vm.StatusMessage, StringComparison.Ordinal);
     }
 
     private ProvisioningViewModel Open(UnattendPlanFile file) => new((_, _, _) => throw new NotSupportedException(),
