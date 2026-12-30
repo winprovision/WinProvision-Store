@@ -6,7 +6,6 @@ namespace WinProvision.Providers.Provisioning.Profile;
 
 public static class ProvisioningProfileValidator
 {
-    private static readonly string[] Providers = ["winget", "choco", "store"];
     private static readonly string[] ImageExtensions = [".jpg", ".jpeg", ".png", ".bmp"];
     private static readonly SearchValues<char> InvalidNameChars = SearchValues.Create("<>:\"|?*\\/");
 
@@ -24,36 +23,9 @@ public static class ProvisioningProfileValidator
         if (profile.System is { } system)
             ValidateSystem(system, errors);
 
-        var packages = profile.Software?.Packages ?? [];
-        for (var i = 0; i < packages.Count; i++)
-        {
-            var package = packages[i];
-            if (package is null)
-            {
-                errors.Add($"software.packages[{i}] está vazio.");
-                continue;
-            }
-
-            if (!Providers.Contains(package.Provider, StringComparer.Ordinal))
-                errors.Add($"software.packages[{i}].provider deve ser winget, choco ou store.");
-
-            // O ID vira argumento de linha de comando: nada de vazio, opção disfarçada, espaços ou aspas.
-            if (string.IsNullOrWhiteSpace(package.Id))
-                errors.Add($"software.packages[{i}].id não pode ficar vazio.");
-            else if (package.Id[0] is '-' or '/' || package.Id.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || c is '"' or '\''))
-                errors.Add($"software.packages[{i}].id contém caracteres não permitidos.");
-
-            if (package.Scope is not (null or "user" or "machine"))
-                errors.Add($"software.packages[{i}].scope deve ser user ou machine.");
-        }
-
-        if (profile.Software?.Office is { } office)
-            ValidateOffice(office, errors);
-
         return errors;
     }
 
-    /// <summary>Uma fonte por vez; o conteúdo do XML (PIDKEY, SourcePath, DTD) é verificado ao aplicar, pelo módulo do Office.</summary>
     private static void ValidateDevice(SystemSection system, List<string> errors)
     {
         if (system.ComputerName is { } name && !MachineSettingsApplier.IsComputerName(name))
@@ -69,41 +41,6 @@ public static class ProvisioningProfileValidator
         if (system.TempCleanup?.MinimumAgeDays is < 1 or > TempCleanupSection.MaxAgeDays)
             errors.Add($"system.tempCleanup.minimumAgeDays deve ficar entre 1 e {TempCleanupSection.MaxAgeDays}.");
     }
-
-    private static void ValidateOffice(OfficeSection office, List<string> errors)
-    {
-        if (office.ConfigurationFile is { } file)
-        {
-            if (office.HasDeclarativeFields)
-                errors.Add("software.office: use configurationFile OU os parâmetros declarativos, não os dois.");
-            if (file.RelativePath is null == (file.RemoteRef is null))
-                errors.Add("software.office.configurationFile exige relativePath ou remoteRef (apenas um).");
-            if (file.RelativePath is { } path && !IsSafeRelativePath(path))
-                errors.Add("software.office.configurationFile.relativePath deve ser um caminho relativo sem '..'.");
-            if (file.RemoteRef is { } remote && !GitHubFileRef.TryParse(remote, out _))
-                errors.Add("software.office.configurationFile.remoteRef deve ter o formato owner/repo/caminho[@ref].");
-            if ((file.RelativePath ?? file.RemoteRef) is { } target && !target.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
-                errors.Add("software.office.configurationFile deve apontar para um arquivo .xml.");
-            if (file.Sha256 is not { } hash || !(hash.Length == 64 && hash.All(char.IsAsciiHexDigit)))
-                errors.Add("software.office.configurationFile.sha256 é obrigatório (64 dígitos hexadecimais).");
-            return;
-        }
-
-        if (!IsOfficeToken(office.ProductId))
-            errors.Add("software.office: informe configurationFile ou productId (letras, dígitos, '-' e '_').");
-        if (office.Channel is not null && !IsOfficeToken(office.Channel))
-            errors.Add("software.office.channel inválido.");
-        if (office.Languages is { } languages
-            && (languages.Count == 0 || languages.Any(l => string.IsNullOrEmpty(l) || l.Length > 16 || !l.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'))))
-            errors.Add("software.office.languages deve listar idiomas como pt-br, en-us ou MatchOS.");
-        if (office.ExcludedApps?.Any(a => !IsOfficeToken(a)) == true)
-            errors.Add("software.office.excludedApps contém um nome inválido.");
-        if (office.Architecture is { } architecture && !Enum.IsDefined(architecture))
-            errors.Add("software.office.architecture deve ser X64 ou X86.");
-    }
-
-    private static bool IsOfficeToken(string? value) =>
-        !string.IsNullOrEmpty(value) && value.Length <= 64 && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     public const int MinFontSize = 8;
     public const int MaxFontSize = 32;

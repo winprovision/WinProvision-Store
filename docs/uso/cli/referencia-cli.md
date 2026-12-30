@@ -370,7 +370,7 @@ winprovision error <código-hex-ou-decimal>
 
 **Detalhes operacionais:**
 
-- **`apply`**: aplica um perfil declarativo (`schemaVersion: 2`) com tema, papel de parede, ajustes do sistema e pacotes, a partir de arquivo local, pasta, `gist:ID` ou URL do Gist. Aceita `--dry-run` (simulação sem alterações).
+- **`apply`**: aplica um perfil declarativo (`schemaVersion: 2`) com tema, papel de parede e ajustes do sistema, a partir de arquivo local, pasta, `gist:ID` ou URL do Gist. Aceita `--dry-run` (simulação sem alterações). Programas e Office são do `collection apply`.
 - **`app status|updates|show`**: consulta o **WinProvision Store** aberto por meio de canal local (named pipe) restrito ao próprio usuário. Exige a opção **Permitir que outros programas consultem o app aberto** ativada em **Configurações → Configurações experimentais e opções de desenvolvedor** (ou `winprovision config set interface.backgroundApi true`, reabrindo o aplicativo).
 - **`logs export <caminho.zip>`**: exporta os logs em arquivo `.zip` sem aceitar `--source`, `--level` ou `--lines`.
 - **`error`**: traduz códigos de erro hexadecimais ou decimais comuns de instaladores e motores (ex.: `0x80070005`, `1603`, `3010`).

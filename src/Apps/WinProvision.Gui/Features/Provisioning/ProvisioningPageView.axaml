@@ -84,7 +84,7 @@
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     </Style>
-    <!-- Stepper de sete etapas: sublinhado azul na etapa ativa, check nas concluídas. -->
+    <!-- Stepper: sublinhado azul na etapa ativa, check nas concluídas. -->
     <Style Selector="Button.pv-step">
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0,0,0,2"/>

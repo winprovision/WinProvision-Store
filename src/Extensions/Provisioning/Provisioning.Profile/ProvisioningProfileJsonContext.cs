@@ -47,10 +47,13 @@ public static class ProvisioningProfileSerializer
         if (profile is null)
             return Invalid("o perfil está vazio.");
 
-        // "appearance": null no JSON viraria uma seção nula; o restante do código espera os três grupos.
+        // "appearance": null no JSON viraria uma seção nula; o restante do código espera os dois grupos.
         profile.Appearance ??= new();
         profile.System ??= new();
-        profile.Software ??= new();
+        // Programas e Office são do App (coleção e office.xml).
+        if (profile.Software is { } software && (software.Packages is { Count: > 0 } || software.Office is not null))
+            return Invalid("o perfil não instala mais programas nem o Office: use uma coleção de pacotes e o office.xml (collection apply).");
+        profile.Software = null;
         var errors = ProvisioningProfileValidator.Validate(profile);
         return errors.Count == 0 ? OperationResults.Ok(profile) : Invalid(string.Join(" ", errors));
     }

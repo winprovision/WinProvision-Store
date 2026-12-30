@@ -1,10 +1,9 @@
 using CommunityToolkit.Mvvm.Input;
 using WinProvision.Platform.Localization;
-using WinProvision.Providers.Provisioning.Office;
 
 namespace WinProvision.Gui.Features.Provisioning;
 
-/// <summary>Um dos quatro cards do resumo; o clique leva à etapa que o edita.</summary>
+/// <summary>Um dos três cards do resumo; o clique leva à etapa que o edita.</summary>
 public sealed record ReviewCard(string Icon, string Title, string Summary, bool IsOk, IRelayCommand Go)
 {
     public string Glyph => IsOk ? "✓" : "○";
@@ -29,7 +28,6 @@ public sealed partial class ProvisioningViewModel
                 InstallationCard(),
                 SystemCard(),
                 PersonalizationCard(),
-                SoftwareCard(),
             ];
 
             ReviewCard InstallationCard()
@@ -59,16 +57,6 @@ public sealed partial class ProvisioningViewModel
                 };
                 return Card(2, PersonalizationStep, "icon:object.appearance", Localizer.T("Personalization"),
                     parts.All(part => part is null) ? [Localizer.T("No changes")] : parts);
-            }
-
-            ReviewCard SoftwareCard()
-            {
-                var software = SelectedProfile.Profile.Software;
-                var office = software.Office is not { } section ? null
-                    : OfficeCatalog.Products.FirstOrDefault(p => string.Equals(p.ProductId, section.ProductId, StringComparison.OrdinalIgnoreCase))?.DisplayName
-                        ?? "Microsoft Office";
-                return Card(3, SoftwareStep, "icon:object.package", Localizer.T("Software and Office"),
-                    string.Format(Localizer.T("{0} WinGet apps"), software.Packages.Count), office);
             }
         }
     }

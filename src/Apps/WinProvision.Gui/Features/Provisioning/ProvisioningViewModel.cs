@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Sync;
 using WinProvision.Gui.Features.Unattend;
 using WinProvision.Gui.Shared.Controls;
@@ -14,11 +13,11 @@ namespace WinProvision.Gui.Features.Provisioning;
 
 /// <summary>Aplica um perfil carregado; na composição é o <see cref="ProvisioningRunner.RunAsync"/>.</summary>
 public delegate Task<ProvisioningReport> ProfileApply(
-    LoadedProfile profile, IProgress<OperationProgress>? progress, CancellationToken cancellationToken);
+    LoadedProfile profile, CancellationToken cancellationToken);
 
 /// <summary>Cartão da lista de perfis.</summary>
 public sealed record ProfileCard(
-    ProfileEntry Entry, string Name, string Summary, bool IsDefault,
+    ProfileEntry Entry, string Name, string Summary,
     bool IsSelected, string ActionLabel, IRelayCommand Command, IRelayCommand Rename, IRelayCommand Delete)
 {
     public bool NotSelected => !IsSelected;
@@ -71,7 +70,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         _gitHub = gitHub ?? throw new ArgumentNullException(nameof(gitHub));
         _library = new ProvisioningLibrary(profilesDirectory);
         Title = Localizer.T("Provisioning");
-        SearchPlaceholder = Localizer.T("Search profiles, settings and packages");
+        SearchPlaceholder = Localizer.T("Search profiles and settings");
 
         Profiles = new(_library.Entries);
         _selectedProfile = Profiles[0];
@@ -151,10 +150,6 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
 
     public string SummaryAppearance => DescribeAppearance(SelectedProfile.Profile);
 
-    public string SummaryPackages => string.Format(
-        Localizer.T(SelectedProfile.Profile.Software.Office is null ? "{0} applications" : "{0} apps + Office"),
-        SelectedProfile.Profile.Software.Packages.Count);
-
     /// <summary>Quantos ajustes de sistema o perfil realmente altera.</summary>
     public string SummarySystem => string.Format(Localizer.T("{0} active settings"), CountSystemSettings(SelectedProfile.Profile.System));
 
@@ -192,7 +187,6 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         OnPropertyChanged(nameof(SyncText));
         OnPropertyChanged(nameof(SyncTone));
         OnPropertyChanged(nameof(SummaryAppearance));
-        OnPropertyChanged(nameof(SummaryPackages));
         OnPropertyChanged(nameof(SummarySystem));
         RaiseSystemSummary();
         OnPropertyChanged(nameof(Readiness));
@@ -209,7 +203,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         {
             var selected = entry == SelectedProfile;
             var target = entry;
-            Cards.Add(new(entry, entry.Name, DescribeProfile(entry.Profile), entry.IsDefault, selected,
+            Cards.Add(new(entry, entry.Name, DescribeProfile(entry.Profile), selected,
                 selected ? Localizer.T("Selected") : Localizer.T("Select"),
                 new RelayCommand(() => SelectedProfile = target),
                 new AsyncRelayCommand(async () =>
@@ -221,12 +215,10 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         }
     }
 
-    /// <summary>Resumo do perfil em uma linha: aplicativos, Office, tema e papel de parede.</summary>
+    /// <summary>Resumo do perfil em uma linha: tema e papel de parede.</summary>
     private static string DescribeProfile(ProvisioningProfile profile)
     {
-        var parts = new List<string> { string.Format(Localizer.T("{0} applications"), profile.Software.Packages.Count) };
-        if (profile.Software.Office is not null)
-            parts.Add(Localizer.T("Microsoft Office"));
+        var parts = new List<string>();
         parts.Add(Localizer.T(profile.Appearance.Theme?.AppsMode switch
         {
             ThemeMode.Dark => "Dark theme",
@@ -242,23 +234,18 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     {
         _search = query;
         BuildCards();
-        ShowApps();
     }
 
     /// <summary>Recarrega todas as abas a partir do perfil selecionado.</summary>
     private void Show()
     {
         ShowAppearance();
-        ShowApps();
         ShowGeneral();
-        RaiseOffice();
         ProjectToPlan();
         RefreshSummary();
     }
 
     partial void ShowAppearance();
-
-    partial void ShowApps();
 
     partial void ShowGeneral();
 
@@ -454,7 +441,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         (profile.Metadata ??= new()).Name = name;
         var entry = _library.Add(_library.UniqueKey(name), profile);
 
-        // As imagens e o configuration.xml vêm junto, para o perfil continuar funcionando sem a origem.
+        // As imagens vêm junto, para o perfil continuar funcionando sem a origem.
         var problem = "";
         var items = profile.Appearance.Wallpaper?.Items ?? [];
         for (var i = 0; i < items.Count; i++)
@@ -463,14 +450,6 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
                 continue;
             var file = await loaded.Value.Assets.GetFileAsync(items[i]);
             if (!file.IsSuccess || !Try(() => items[i] = Keep(items[i], _library.ImportImage(entry, file.Value!))))
-                problem = file.Message ?? StatusMessage;
-        }
-
-        if (profile.Software.Office?.ConfigurationFile is { RelativePath: not null } office)
-        {
-            var file = await loaded.Value.Assets.GetFileAsync(office);
-            // O SHA-256 do perfil é mantido: um arquivo trocado no caminho continua sendo recusado.
-            if (!file.IsSuccess || !Try(() => office.RelativePath = _library.ImportOfficeConfiguration(entry, file.Value!).RelativePath))
                 problem = file.Message ?? StatusMessage;
         }
 
@@ -511,7 +490,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
 
         var saved = await Unattend.SaveAnswerFileAsync(UnattendFirstLogonBuilder.InsertWinProvision(Unattend.Plan));
         StatusMessage = saved
-            ? Unattend.StatusMessage + " " + Localizer.T("At first logon the file applies the WinProvision\\App folder. Export it from the package collection and put it on the installation USB drive; the programs and Office chosen here are not inside this file.")
+            ? Unattend.StatusMessage + " " + Localizer.T("At first logon the file applies the WinProvision\\App folder. Export it from the package collection and put it on the installation USB drive.")
             : Unattend.StatusMessage;
     }
 
@@ -538,10 +517,9 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
             StatusMessage = string.Format(Localizer.T("Profile saved to {0}."), target);
     }
 
-    /// <summary>Arquivos ao lado do perfil: imagens e o <c>configuration.xml</c> do Office.</summary>
+    /// <summary>Arquivos ao lado do perfil: as imagens.</summary>
     private static IEnumerable<string> RelativeFiles(ProvisioningProfile profile) =>
-        (profile.Appearance.Wallpaper?.Items ?? []).Append<ProfileFileRef?>(profile.Software.Office?.ConfigurationFile)
-            .Select(item => item?.RelativePath)
+        (profile.Appearance.Wallpaper?.Items ?? []).Select(item => item.RelativePath)
             .OfType<string>()
             .Where(ProvisioningProfileValidator.IsSafeRelativePath);
 
@@ -570,7 +548,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         var entry = SelectedProfile;
         if (IsBusy || Confirm is null || !Persist()
             || !await Confirm(Localizer.T("Apply to this PC"),
-                string.Format(Localizer.T("The profile {0} will be applied now and may change programs, settings and Windows. Continue?"), "\"" + entry.Name + "\""),
+                string.Format(Localizer.T("The profile {0} will be applied now and may change settings and Windows. Continue?"), "\"" + entry.Name + "\""),
                 Localizer.T("Apply to this PC")))
             return;
 
@@ -584,17 +562,12 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
             }
 
             StatusMessage = Localizer.T("Running the profile...");
-            var progress = new Progress<OperationProgress>(p =>
-            {
-                if (CanCancelApply && p.Message is { Length: > 0 } message)
-                    StatusMessage = message;
-            });
             using var applying = _applying = new CancellationTokenSource();
             CanCancelApply = true;
             ProvisioningReport report;
             try
             {
-                report = await _apply(loaded.Value, progress, applying.Token);
+                report = await _apply(loaded.Value, applying.Token);
             }
             catch (OperationCanceledException) when (applying.IsCancellationRequested)
             {

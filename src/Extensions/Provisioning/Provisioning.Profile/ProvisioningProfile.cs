@@ -32,7 +32,12 @@ public sealed class ProvisioningProfile
     public ProfileMetadata? Metadata { get; set; }
     public AppearanceSection Appearance { get; set; } = new();
     public SystemSection System { get; set; } = new();
-    public SoftwareSection Software { get; set; } = new();
+
+    /// <summary>
+    /// Só para ler perfis gravados quando o perfil também instalava: a seção vazia é descartada na leitura; com programas
+    /// ou Office, o perfil é recusado. Nunca é gravada.
+    /// </summary>
+    public LegacySoftwareSection? Software { get; set; }
 }
 
 /// <summary>Aparência do Windows: tema, papel de parede e barra de tarefas.</summary>
@@ -64,38 +69,11 @@ public sealed class SystemSection
     public TempCleanupSection? TempCleanup { get; set; }
 }
 
-/// <summary>Programas a instalar.</summary>
-public sealed class SoftwareSection
+/// <summary>Restos de <c>software</c>: ver <see cref="ProvisioningProfile.Software"/>.</summary>
+public sealed class LegacySoftwareSection
 {
-    public List<ProfilePackage> Packages { get; set; } = [];
-
-    /// <summary>Office pelo ODT. Falhar aqui vira aviso e não interrompe o restante do perfil.</summary>
-    public OfficeSection? Office { get; set; }
-}
-
-public enum OfficeArchitecture { X64, X86 }
-
-/// <summary>
-/// Uma fonte por vez: <see cref="ConfigurationFile"/> OU os parâmetros declarativos (<see cref="ProductId"/> e demais).
-/// Não há chave de produto: o perfil não carrega segredos.
-/// </summary>
-public sealed class OfficeSection
-{
-    /// <summary><c>configuration.xml</c> pronto, com <c>sha256</c> obrigatório.</summary>
-    public ProfileFileRef? ConfigurationFile { get; set; }
-
-    public string? ProductId { get; set; }
-
-    /// <summary>Ausente usa o canal padrão do produto.</summary>
-    public string? Channel { get; set; }
-
-    /// <summary>Ausente usa <c>MatchOS</c>.</summary>
-    public List<string>? Languages { get; set; }
-    public OfficeArchitecture? Architecture { get; set; }
-    public List<string>? ExcludedApps { get; set; }
-
-    public bool HasDeclarativeFields =>
-        ProductId is not null || Channel is not null || Languages is not null || Architecture is not null || ExcludedApps is not null;
+    public List<System.Text.Json.JsonElement>? Packages { get; set; }
+    public System.Text.Json.JsonElement? Office { get; set; }
 }
 
 /// <summary>Arquivo citado pelo perfil: caminho relativo ao perfil ou <c>owner/repo/caminho[@ref]</c> no GitHub.</summary>
@@ -202,15 +180,4 @@ public sealed class NetworkDriveItem
     public string? Path { get; set; }
     public bool Persistent { get; set; } = true;
     public string? Label { get; set; }
-}
-
-public sealed class ProfilePackage
-{
-    /// <summary><c>winget</c>, <c>choco</c> ou <c>store</c>.</summary>
-    public string? Provider { get; set; }
-    public string? Id { get; set; }
-    public string? DisplayName { get; set; }
-
-    /// <summary><c>user</c>, <c>machine</c> ou ausente.</summary>
-    public string? Scope { get; set; }
 }

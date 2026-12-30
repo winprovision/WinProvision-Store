@@ -24,8 +24,6 @@ public sealed partial class ProvisioningPageView : UserControl
             model.Prompt = PromptAsync;
             model.PickOpen = PickOpenAsync;
             model.PickSave = PickSaveAsync;
-            model.PickPackage = PickPackageAsync;
-            model.ShowOffice = () => ShowOfficeAsync(model);
             model.OpenLogs = () => (TopLevel.GetTopLevel(this)?.DataContext as MainWindowViewModel)?.Navigate(NavKeys.Logs);
             UnattendDialogs.Attach(model.Unattend, this);
             model.CopyText = async text =>
@@ -51,7 +49,6 @@ public sealed partial class ProvisioningPageView : UserControl
             ProvisioningViewModel.InstallStep => new ProvisioningInstallView(),
             ProvisioningViewModel.SystemStep => new ProvisioningGeneralView(),
             ProvisioningViewModel.PersonalizationStep => new ProvisioningAppearanceView(),
-            ProvisioningViewModel.SoftwareStep => new ProvisioningAppsView(),
             _ => new ProvisioningApplyView(),
         };
     }
@@ -71,38 +68,6 @@ public sealed partial class ProvisioningPageView : UserControl
                 ModalDialog.Button("OK", () => close(box.Text), accent: true),
                 ModalDialog.Button(Localizer.T("Cancel"), () => close(null)));
         }, ModalDialog.ConfirmationWidth);
-
-    private Task<ProfilePackage?> PickPackageAsync() =>
-        ModalDialog.ShowAsync<ProfilePackage?>(this, Localizer.T("Add package"), close =>
-        {
-            var provider = new ComboBox
-            {
-                ItemsSource = ProvisioningViewModel.PackageProviders.Select(item => item.Label).ToList(),
-                SelectedIndex = 0,
-                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
-            };
-            var id = new TextBox { PlaceholderText = Localizer.T("Package identifier") };
-            var name = new TextBox { PlaceholderText = Localizer.T("Display name (optional)") };
-            ModalDialog.FocusWhenShown(id);
-            var body = new StackPanel { Spacing = 8, Children = { provider, id, name } };
-            void Add() => close(new ProfilePackage
-            {
-                Provider = ProvisioningViewModel.PackageProviders[Math.Max(0, provider.SelectedIndex)].Key,
-                Id = id.Text?.Trim() ?? "",
-                DisplayName = string.IsNullOrWhiteSpace(name.Text) ? null : name.Text.Trim(),
-            });
-            return ModalDialog.Confirmation(body,
-                ModalDialog.Button(Localizer.T("Add"), Add, accent: true),
-                ModalDialog.Button(Localizer.T("Cancel"), () => close(null)));
-        }, ModalDialog.ConfirmationWidth);
-
-    private async Task<bool> ShowOfficeAsync(ProvisioningViewModel model) =>
-        await ModalDialog.ShowAsync<bool>(this, Localizer.T("Configure Microsoft Office"), close =>
-        {
-            var view = new OfficeDialogView { DataContext = model };
-            view.Closed += saved => close(saved);
-            return view;
-        }, maxWidth: 640, maxHeight: 760);
 
     private async Task<string?> PickOpenAsync(string[] patterns)
     {

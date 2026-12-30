@@ -5,12 +5,5 @@
   },
   "system": {
     "longPaths": true
-  },
-  "software": {
-    "packages": [
-      { "provider": "winget", "id": "Git.Git", "scope": "machine" },
-      { "provider": "choco", "id": "7zip" },
-      { "provider": "store", "id": "9N0DX20HK701" }
-    ]
   }
 }

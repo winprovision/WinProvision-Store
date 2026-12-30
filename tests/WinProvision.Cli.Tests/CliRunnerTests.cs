@@ -279,7 +279,7 @@ public sealed class CliRunnerTests
             File.ReadAllText(Path.Combine(dir.FullName, "samples", "workstation-profile.json")));
 
         Assert.True(parsed.IsSuccess, parsed.Message);
-        Assert.Equal(3, parsed.Value!.Software.Packages.Count);
+        Assert.True(parsed.Value!.System.LongPaths);
     }
 
     [Fact]

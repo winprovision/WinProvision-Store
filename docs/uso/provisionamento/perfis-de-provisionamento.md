@@ -1,13 +1,13 @@
 # Perfis de provisionamento
 
-O recurso de **Provisionamento** permite montar um perfil com seus programas, ajustes do Windows, aparência e configuração do Microsoft Office para aplicar no computador atual ou levar em uma instalação limpa do Windows.
+O recurso de **Provisionamento** permite montar um perfil com ajustes do Windows e aparência para aplicar no computador atual, além de gerar o `autounattend.xml`. Programas e Microsoft Office não entram no perfil: eles são da [coleção de pacotes](../pacotes/colecoes.md) e do `office.xml` gerado na [página Office](microsoft-office.md).
 
 ## Ativar na interface
 
 1. Abra **Configurações → Extensões** e ative **Provisionamento**.
 2. A página aparecerá no menu **Mais** (você pode clicar com o botão direito nela para fixar na barra lateral) ou pelo atalho `Ctrl+5`.
 
-## O assistente em 6 etapas
+## O assistente em 5 etapas
 
 O editor guia todas as escolhas em sequência:
 
@@ -15,8 +15,7 @@ O editor guia todas as escolhas em sequência:
 2. **Instalação:** configura o arquivo de resposta da instalação do Windows (veja [Instalação automatizada do Windows](instalacao-automatizada-windows.md)).
 3. **Sistema e Privacidade:** reúne opções de privacidade, **Remover bloatware** (*Recomendado* ou **Gerenciar lista**), plano de energia, DNS, **Caminhos longos (Long Paths)**, **Scripts do PowerShell**, tempos de tela e suspensão, data/hora, informações do fabricante, limpeza de arquivos temporários, **Armazenamento** (desativar nomes curtos 8.3 e arquivo de paginação, aplicados no `specialize`), Windows Terminal, variáveis de ambiente, associações de arquivos e unidades de rede (sem salvar senhas).
 4. **Personalização:** ajusta tema (**Claro**, **Escuro** ou **Sistema**), cor de destaque, transparência, papel de parede (galeria, **Arquivo local** ou **Slideshow (múltiplos)**, com opção **Bloquear alteração**), **Barra de tarefas** e **Explorador de Arquivos**, com **Prévia da área de trabalho** ao vivo.
-5. **Software e Office:** escolhe os aplicativos que serão instalados (ou importa de uma coleção) e permite configurar o Microsoft Office para o perfil.
-6. **Revisar e Aplicar:** mostra a lista de prontidão com cartões clicáveis para voltar a qualquer etapa e os botões finais:
+5. **Revisar e Aplicar:** mostra a lista de prontidão com cartões clicáveis para voltar a qualquer etapa e os botões finais:
    - **Aplicar neste PC agora** (pode ser cancelado em andamento).
    - **Exportar `autounattend.xml`**.
    - **Exportar perfil (JSON)** e **Copiar comando FirstLogon**.
@@ -40,7 +39,7 @@ winprovision apply .\perfil.json
 winprovision apply gist:0123456789abcdef0123456789abcdef
 ```
 
-Programas já instalados são pulados automaticamente durante a execução.
+Perfis gravados antes que listavam programas ou Office deixam de abrir (o arquivo não é apagado). Para instalar programas, use `winprovision collection apply`.
 
 O perfil **não vai dentro** do `autounattend.xml`: no primeiro logon o arquivo aplica só a pasta `WinProvision\App\` (veja [instalação automatizada](instalacao-automatizada-windows.md#primeiro-logon)).
 

@@ -68,6 +68,6 @@
     <vm:SettingsRow Icon="icon:object.cloud" Header="{t:Translate Private cloud}" Description="{Binding CloudSyncText}">
       <Button Content="{t:Translate Sync now}" Command="{Binding SyncNowCommand}" IsEnabled="{Binding HasCloudSync}" MinHeight="32"/>
     </vm:SettingsRow>
-    <TextBlock Classes="pv-hint" Text="{t:Translate Profiles and wallpapers and Office saved in your private cloud}"/>
+    <TextBlock Classes="pv-hint" Text="{t:Translate Profiles and wallpapers saved in your private cloud}"/>
   </StackPanel>
 </UserControl>

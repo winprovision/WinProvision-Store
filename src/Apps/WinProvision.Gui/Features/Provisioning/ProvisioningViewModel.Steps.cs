@@ -12,7 +12,7 @@ public sealed record ProvisioningStep(int Index, string Title, bool IsActive, bo
     public bool IsPending => !IsActive && !IsDone;
 }
 
-/// <summary>Uma linha do checklist da Etapa 6; <see cref="IsOk"/> só é verdadeiro quando a parte está realmente configurada.</summary>
+/// <summary>Uma linha do checklist da Etapa 5; <see cref="IsOk"/> só é verdadeiro quando a parte está realmente configurada.</summary>
 public sealed record ReadinessItem(string Text, bool IsOk)
 {
     public string Glyph => IsOk ? "✓" : "○";
@@ -21,19 +21,18 @@ public sealed record ReadinessItem(string Text, bool IsOk)
 }
 
 /// <summary>
-/// BLOCO-310/349/671: a jornada única de seis etapas. A página só escolhe qual etapa mostrar; cada etapa edita o seu pedaço do
+/// BLOCO-310/349/671: a jornada única de cinco etapas. A página só escolhe qual etapa mostrar; cada etapa edita o seu pedaço do
 /// perfil (v2) ou do <c>UnattendPlan</c>, sem que um conheça o outro.
 /// </summary>
 public sealed partial class ProvisioningViewModel
 {
-    public const int StepCount = 6;
+    public const int StepCount = 5;
 
     public const int ProfilesStep = 0;
     public const int InstallStep = 1;
     public const int SystemStep = 2;
     public const int PersonalizationStep = 3;
-    public const int SoftwareStep = 4;
-    public const int ApplyStep = 5;
+    public const int ApplyStep = 4;
 
     public ObservableCollection<ProvisioningStep> Steps { get; } = [];
 
@@ -46,8 +45,6 @@ public sealed partial class ProvisioningViewModel
     public bool IsPersonalizationStep => StepIndex == PersonalizationStep;
 
     public bool IsSystemStep => StepIndex == SystemStep;
-
-    public bool IsSoftwareStep => StepIndex == SoftwareStep;
 
     public bool IsApplyStep => StepIndex == ApplyStep;
 
@@ -67,7 +64,6 @@ public sealed partial class ProvisioningViewModel
         InstallStep => Localizer.T("Installation"),
         SystemStep => Localizer.T("System and Privacy"),
         PersonalizationStep => Localizer.T("Personalization"),
-        SoftwareStep => Localizer.T("Software and Office"),
         _ => Localizer.T("Review and apply"),
     };
 
@@ -89,7 +85,7 @@ public sealed partial class ProvisioningViewModel
     [RelayCommand(CanExecute = nameof(CanGoNext))]
     private void NextStep() => GoToStep(StepIndex + 1);
 
-    // ---- Etapa 6: o que está pronto, refletindo o estado real das quatro seções técnicas ----
+    // ---- Etapa 5: o que está pronto, refletindo o estado real das três seções técnicas ----
 
     public IReadOnlyList<ReadinessItem> Readiness
     {
@@ -97,13 +93,11 @@ public sealed partial class ProvisioningViewModel
         {
             var profile = SelectedProfile.Profile;
             var appearance = profile.Appearance;
-            var apps = profile.Software.Packages.Count;
             return
             [
                 new(Localizer.T("Installation (autounattend.xml)"), !HasUnattendProblem(UnattendSection.General, UnattendSection.Accounts, UnattendSection.File)),
                 new(Localizer.T("System and Privacy"), !HasUnattendProblem(UnattendSection.System)),
                 new(Localizer.T("Personalization"), appearance.Theme is not null || appearance.Wallpaper is not null || appearance.Taskbar is not null),
-                new(Localizer.T("Software and Office"), apps > 0 || profile.Software.Office is not null),
             ];
         }
     }
@@ -131,7 +125,7 @@ public sealed partial class ProvisioningViewModel
                  {
                      nameof(Readiness), nameof(IsReady), nameof(ReadyTitle), nameof(ReviewCards), nameof(ReviewAlerts), nameof(HasReviewAlerts),
                      nameof(IsStartStep), nameof(IsInstallStep), nameof(IsPersonalizationStep), nameof(IsSystemStep),
-                     nameof(IsSoftwareStep), nameof(IsApplyStep), nameof(CanGoPrevious), nameof(CanGoNext), nameof(NextLabel),
+                     nameof(IsApplyStep), nameof(CanGoPrevious), nameof(CanGoNext), nameof(NextLabel),
                  })
             OnPropertyChanged(name);
 

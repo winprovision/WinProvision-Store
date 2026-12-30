@@ -423,12 +423,9 @@ public static class CliComposition
                 new SystemSettingsApplier(registryService, processRunner, elevationModule.Elevation),
                 new WallpaperApplier(registryService, desktop),
                 new WallpaperLockPolicy(registryService),
-                packageApplier,
                 new TerminalSettingsApplier(),
                 new AdvancedFeaturesApplier(registryService, processRunner, elevationModule.Elevation),
                 desktop: desktop,
-                office: new ProfileOfficeApplier(officeInstaller),
-                checkpoints: ProvisioningCheckpointStore.Default,
                 machine: new MachineSettingsApplier(registryService, processRunner, elevationModule.Elevation),
                 cleanup: new TempCleanupApplier()),
             new GitHubProfileClient(backupHttp, gitHubAuth));

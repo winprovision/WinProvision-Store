@@ -30,7 +30,7 @@ public sealed class GeneralSchemaTests
 
         Assert.NotNull(profile.Appearance);
         Assert.NotNull(profile.System);
-        Assert.Empty(profile.Software.Packages);
+        Assert.Null(profile.Software);
     }
 
     [Theory]

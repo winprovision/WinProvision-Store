@@ -31,9 +31,7 @@ internal sealed class ProfileCommands(CliContext context)
         if (!loaded.IsSuccess || loaded.Value is null)
             return Fail(cli, command, ExitCodes.From(loaded), loaded.ErrorCode, loaded.Message ?? "perfil inválido.");
 
-        var progress = context.ProgressFor(cli, Path.GetFileName(source));
-        var report = await services.Runner.RunAsync(loaded.Value, cli.Has("dry-run"), progress, ct);
-        progress?.Dispose();
+        var report = await services.Runner.RunAsync(loaded.Value, cli.Has("dry-run"), ct);
         var items = report.Steps
             .Select(step => new CliItem("step", Source, step.Name, null, null, null, step.Warning ? "Warning" : step.Status.ToString(),
                 $"{step.Message} ({step.DurationMs} ms)"))

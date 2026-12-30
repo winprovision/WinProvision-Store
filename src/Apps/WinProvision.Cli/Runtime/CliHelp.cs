@@ -205,7 +205,7 @@ public static class CliHelp
           winprovision bootstrap [all|winget|msstore|choco|winps|pwsh|tools] [--force]
           winprovision error <código-hex-ou-decimal>
 
-        Perfil declarativo (tema, papel de parede e pacotes):
+        Perfil declarativo (tema, papel de parede e ajustes do sistema):
           winprovision apply <arquivo.json|pasta|gist:ID|URL do Gist> [--dry-run] [--json]
           winprovision profile validate <arquivo.json> [--json]
 

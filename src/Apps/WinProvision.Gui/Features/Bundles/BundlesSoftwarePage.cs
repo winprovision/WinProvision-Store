@@ -282,6 +282,24 @@ public sealed class BundlesSoftwarePage : AbstractPackagesPage
         if (msiFiles.Count == 0 || msiFiles[0].TryGetLocalPath() is not { } msiPath)
             return;
 
+        string? officePath = null;
+        var officeName = new TextBlock { Text = Localizer.T("None"), Opacity = 0.65, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        async Task PickOfficeAsync()
+        {
+            var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = Localizer.T("Choose office.xml..."),
+                AllowMultiple = false,
+                FileTypeFilter = [new FilePickerFileType("XML") { Patterns = ["*.xml"] }],
+            });
+            // Cancelar o seletor mantém a escolha anterior.
+            if (files.Count > 0 && files[0].TryGetLocalPath() is { } path)
+            {
+                officePath = path;
+                officeName.Text = Path.GetFileName(path);
+            }
+        }
+
         var offline = await ModalDialog.ShowAsync<bool?>(this, Localizer.T("Export WinProvision\\App\\"), close =>
         {
             var body = new StackPanel
@@ -293,6 +311,17 @@ public sealed class BundlesSoftwarePage : AbstractPackagesPage
                     {
                         Text = Localizer.T("Choose whether to export the collection online (collection.ubundle) or offline (collection.zip)."),
                         TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+                    },
+                    new TextBlock { Text = Localizer.T("Office (optional)"), FontWeight = Avalonia.Media.FontWeight.SemiBold },
+                    new StackPanel
+                    {
+                        Orientation = Avalonia.Layout.Orientation.Horizontal,
+                        Spacing = 8,
+                        Children =
+                        {
+                            ModalDialog.Button(Localizer.T("Choose office.xml..."), () => _ = PickOfficeAsync()),
+                            officeName,
+                        },
                     },
                     new StackPanel
                     {
@@ -315,7 +344,7 @@ public sealed class BundlesSoftwarePage : AbstractPackagesPage
         _offlineBusy = true;
         try
         {
-            var result = await _service.ExportAppFolderAsync(outputDir, msiPath, isOffline);
+            var result = await _service.ExportAppFolderAsync(outputDir, msiPath, isOffline, officePath);
             await MessageDialog.ShowAsync(
                 this,
                 Localizer.T("Export WinProvision\\App\\"),

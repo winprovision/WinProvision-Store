@@ -13,7 +13,7 @@ public sealed class ProvisioningSingleSourceTests : IDisposable
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     private ProvisioningViewModel Create() => new(
-        (_, _, _) => throw new NotSupportedException(), new GitHubProfileClient(new HttpClient(), null!), _directory,
+        (_, _) => throw new NotSupportedException(), new GitHubProfileClient(new HttpClient(), null!), _directory,
         new ProvisioningLog(Path.Combine(_directory, "provisioning.log")));
 
     [Fact]
@@ -45,12 +45,14 @@ public sealed class ProvisioningSingleSourceTests : IDisposable
     }
 
     [Fact]
-    public void SwitchingProfilesReloadsThePlan()
+    public async Task SwitchingProfilesReloadsThePlan()
     {
         var vm = Create();
+        vm.IsThemeDark = true;
         Assert.Equal(UnattendTheme.Dark, vm.Unattend.Plan.Appearance.Theme);
 
-        vm.SelectedProfile = vm.Profiles.First(p => p.Key == "escritorio");
+        vm.Prompt = (_, _, _) => Task.FromResult<string?>("Outro");
+        await vm.NewProfileCommand.ExecuteAsync(null);
 
         Assert.Equal(UnattendTheme.Default, vm.Unattend.Plan.Appearance.Theme);
     }
@@ -59,6 +61,7 @@ public sealed class ProvisioningSingleSourceTests : IDisposable
     public void LoadingAPresetBringsItsChoicesIntoTheProfile()
     {
         var vm = Create();
+        vm.IsThemeDark = true;
 
         vm.Unattend.SelectedPreset = vm.Unattend.Presets.First(p => (string)p.Value == UnattendPresets.Clean);
 

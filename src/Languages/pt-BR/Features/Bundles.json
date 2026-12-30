@@ -75,5 +75,7 @@
   "Finished: {0} installed, {1} skipped, {2} failed.": "Concluído: {0} instalado(s), {1} pulado(s), {2} falha(s).",
   "It will be tried again at the next sign-in or when the network connects.": "Haverá nova tentativa no próximo logon ou quando a rede conectar.",
   "The installation stopped before finishing. See the log.": "A instalação parou antes do fim. Veja o log.",
-  "Closing this window does not cancel the installation.": "Fechar esta janela não cancela a instalação."
+  "Closing this window does not cancel the installation.": "Fechar esta janela não cancela a instalação.",
+  "Choose office.xml...": "Escolher office.xml...",
+  "Office (optional)": "Office (opcional)"
 }

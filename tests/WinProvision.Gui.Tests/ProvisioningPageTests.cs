@@ -12,7 +12,7 @@ public sealed class ProvisioningPageTests : IDisposable
     private readonly List<LoadedProfile> _applied = [];
 
     private ProvisioningViewModel Create() => new(
-        (profile, _, _) =>
+        (profile, _) =>
         {
             _applied.Add(profile);
             return Task.FromResult(new ProvisioningReport(false, [new("validation", ProvisioningStepStatus.Applied, "ok", 0)]));
@@ -29,14 +29,14 @@ public sealed class ProvisioningPageTests : IDisposable
     }
 
     [Fact]
-    public void BuiltInProfilesAreValidAndNotWrittenUntilUsed()
+    public void AFreshLibraryStartsWithOneEmptyProfileThatIsNotWrittenUntilUsed()
     {
         var vm = Create();
 
-        Assert.All(vm.Profiles, entry => Assert.Empty(ProvisioningProfileValidator.Validate(entry.Profile)));
-        Assert.Equal(3, vm.Cards.Count);
-        Assert.True(vm.Cards[0].IsSelected);
-        Assert.True(vm.SelectedProfile.IsDefault);
+        var entry = Assert.Single(vm.Profiles);
+        Assert.Empty(ProvisioningProfileValidator.Validate(entry.Profile));
+        Assert.Null(entry.Profile.Appearance.Theme);
+        Assert.True(Assert.Single(vm.Cards).IsSelected);
         Assert.False(Directory.Exists(_directory));
     }
 
@@ -51,15 +51,15 @@ public sealed class ProvisioningPageTests : IDisposable
         vm.Confirm = (_, _, _) => Task.FromResult(true);
         await vm.ApplyCommand.ExecuteAsync(null);
 
-        Assert.Equal(vm.SelectedProfile.Profile.Software.Packages.Count, Assert.Single(_applied).Profile.Software.Packages.Count);
+        Assert.Equal(vm.SelectedProfile.Name, Assert.Single(_applied).Profile.Metadata!.Name);
     }
 
     [Fact]
-    public void StepperWalksTheSixStepsAndHidesTheEdgeButtons()
+    public void StepperWalksTheFiveStepsAndHidesTheEdgeButtons()
     {
         var vm = Create();
 
-        Assert.Equal(6, vm.Steps.Count);
+        Assert.Equal(5, vm.Steps.Count);
         Assert.True(vm.IsStartStep);
         Assert.False(vm.CanGoPrevious);
         Assert.Equal("Próximo: Instalação", vm.NextLabel);
@@ -69,12 +69,12 @@ public sealed class ProvisioningPageTests : IDisposable
 
         Assert.True(vm.IsApplyStep);
         Assert.False(vm.CanGoNext);
-        Assert.All(vm.Steps.Take(5), step => Assert.True(step.IsDone));
-        Assert.True(vm.Steps[5].IsActive);
+        Assert.All(vm.Steps.Take(4), step => Assert.True(step.IsDone));
+        Assert.True(vm.Steps[4].IsActive);
 
         vm.PreviousStepCommand.Execute(null);
-        Assert.True(vm.IsSoftwareStep);
-        Assert.False(vm.Steps[5].IsDone);
+        Assert.True(vm.IsPersonalizationStep);
+        Assert.False(vm.Steps[4].IsDone);
     }
 
     [Fact]
@@ -203,23 +203,6 @@ public sealed class ProvisioningPageTests : IDisposable
     }
 
     [Fact]
-    public void DisabledPackagesLeaveTheProfileButAreRemembered()
-    {
-        var vm = Create();
-        var total = vm.SelectedProfile.Profile.Software.Packages.Count;
-
-        vm.Apps[0].Toggle.Execute(null);
-
-        var reopened = Create();
-        Assert.Equal(total - 1, reopened.SelectedProfile.Profile.Software.Packages.Count);
-        Assert.Equal(total, reopened.Apps.Count);
-        Assert.Single(reopened.Apps, app => !app.IsEnabled);
-
-        reopened.AddPackage(new ProfilePackage { Provider = "choco", Id = "--force" });
-        Assert.Equal(total, reopened.Apps.Count);
-    }
-
-    [Fact]
     public void HistoryComesFromTheProvisioningLog()
     {
         var log = new ProvisioningLog(Path.Combine(_directory, "provisioning.log"));
@@ -245,7 +228,7 @@ public sealed class ProvisioningPageTests : IDisposable
     {
         var log = new ProvisioningLog(Path.Combine(_directory, "provisioning.log"));
         var vm = new ProvisioningViewModel(
-            (profile, _, _) =>
+            (profile, _) =>
             {
                 log.Write($"Início: {profile.Profile.Metadata!.Name}.");
                 log.Write("package:winget:X: Failed - instalar X: erro");

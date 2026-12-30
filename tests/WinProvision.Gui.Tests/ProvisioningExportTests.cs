@@ -18,24 +18,31 @@ public sealed class ProvisioningExportTests : IDisposable
 
     private ProvisioningViewModel Create(ProfileApply? apply = null)
     {
-        var vm = new ProvisioningViewModel(apply ?? ((_, _, _) => throw new NotSupportedException()),
+        var vm = new ProvisioningViewModel(apply ?? ((_, _) => throw new NotSupportedException()),
             new GitHubProfileClient(new HttpClient(), null!), At("profiles"), new ProvisioningLog(At("provisioning.log")));
         vm.Unattend.PickSave = (name, _) => Task.FromResult<string?>(At(name));
         return vm;
     }
 
-    private async Task UseOfficeFileAsync(ProvisioningViewModel vm)
+    private async Task ImportProfileWithImageAsync(ProvisioningViewModel vm, string name)
     {
-        await File.WriteAllTextAsync(At("configuration.xml"), "<Configuration/>");
-        vm.OfficeEnabled = true;
-        await vm.ChooseOfficeFileAsync(At("configuration.xml"));
+        Directory.CreateDirectory(At("source"));
+        await File.WriteAllBytesAsync(At("source", "fundo.png"), [1]);
+        var json = """{"schemaVersion":2,"metadata":{"name":"NAME"},"appearance":{"wallpaper":{"mode":"Single","items":[{"relativePath":"fundo.png"}]}}}""";
+        await File.WriteAllTextAsync(At("source", name + ".json"), json.Replace("NAME", name, StringComparison.Ordinal));
+        await vm.ImportFileAsync(At("source", name + ".json"));
+    }
+
+    private static async Task NewProfileAsync(ProvisioningViewModel vm, string name)
+    {
+        vm.Prompt = (_, _, _) => Task.FromResult<string?>(name);
+        await vm.NewProfileCommand.ExecuteAsync(null);
     }
 
     [Fact]
     public async Task XmlOnlyAppliesTheAppFolder()
     {
         var vm = Create();
-        await UseOfficeFileAsync(vm);
         var plan = vm.Unattend.Plan;
 
         await vm.ExportAutounattendCommand.ExecuteAsync(null);
@@ -44,7 +51,6 @@ public sealed class ProvisioningExportTests : IDisposable
         var text = await File.ReadAllTextAsync(At("autounattend.xml"));
         Assert.Contains("collection apply $folder", text, StringComparison.Ordinal);
         Assert.DoesNotContain(profile, text, StringComparison.Ordinal);
-        Assert.DoesNotContain(Convert.ToBase64String("<Configuration/>"u8), text, StringComparison.Ordinal);
         Assert.DoesNotContain(_root, text, StringComparison.OrdinalIgnoreCase);
 
         Assert.Same(plan, vm.Unattend.Plan);
@@ -52,33 +58,34 @@ public sealed class ProvisioningExportTests : IDisposable
     }
 
     [Fact]
-    public async Task ExportedJsonTakesTheOfficeFileAndImportBringsItBack()
+    public async Task ExportedJsonTakesTheImagesAndImportBringsThemBack()
     {
         var vm = Create();
-        await UseOfficeFileAsync(vm);
+        await ImportProfileWithImageAsync(vm, "Origem");
+        var key = vm.SelectedProfile.Key;
         Directory.CreateDirectory(At("out"));
         vm.PickSave = _ => Task.FromResult<string?>(At("out", "p.json"));
         await vm.ExportJsonCommand.ExecuteAsync(null);
 
         await vm.ImportFileAsync(At("out", "p.json"));
 
-        var file = vm.SelectedProfile.Profile.Software.Office!.ConfigurationFile!;
-        Assert.StartsWith(vm.SelectedProfile.Key + ".assets/", file.RelativePath, StringComparison.Ordinal);
-        Assert.Equal("<Configuration/>", await File.ReadAllTextAsync(At("profiles", file.RelativePath!)));
+        var image = Assert.Single(vm.SelectedProfile.Profile.Appearance.Wallpaper!.Items);
+        Assert.StartsWith(vm.SelectedProfile.Key + ".assets/", image.RelativePath, StringComparison.Ordinal);
+        Assert.True(File.Exists(At("profiles", image.RelativePath!)));
 
-        Directory.Delete(At("out", Path.GetDirectoryName(file.RelativePath!)!.Replace(vm.SelectedProfile.Key, "pos-formatacao", StringComparison.Ordinal)), recursive: true);
+        Directory.Delete(At("out", key + ".assets"), recursive: true);
         await vm.ImportFileAsync(At("out", "p.json"));
-        Assert.Contains("não encontrado", vm.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("não encontrad", vm.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ComputerNameBelongsToEachProfile()
+    public async Task ComputerNameBelongsToEachProfile()
     {
         var vm = Create();
         var first = vm.SelectedProfile;
         vm.ComputerName = "PC-A";
 
-        vm.SelectedProfile = vm.Profiles[1];
+        await NewProfileAsync(vm, "Outro");
         Assert.Equal("", vm.ComputerName);
         Assert.Equal("", vm.Unattend.Plan.General.ComputerName);
 
@@ -91,23 +98,11 @@ public sealed class ProvisioningExportTests : IDisposable
     }
 
     [Fact]
-    public void EveryProviderOfferedByTheDialogIsAccepted()
-    {
-        var vm = Create();
-        var before = vm.Apps.Count;
-
-        foreach (var (_, key) in ProvisioningViewModel.PackageProviders)
-            vm.AddPackage(new ProfilePackage { Provider = key, Id = "Pacote.Teste" });
-
-        Assert.Equal(before + 3, vm.Apps.Count);
-    }
-
-    [Fact]
     public async Task ARunningProfileCanBeCancelled()
     {
         var log = new ProvisioningLog(At("provisioning.log"));
         var started = new TaskCompletionSource();
-        var vm = Create(async (profile, _, token) =>
+        var vm = Create(async (profile, token) =>
         {
             log.Write($"Início: {profile.Profile.Metadata!.Name}.");
             started.SetResult();
@@ -141,19 +136,19 @@ public sealed class ProvisioningExportTests : IDisposable
     public async Task WarningsAreNotReportedAsSuccess()
     {
         var log = new ProvisioningLog(At("provisioning.log"));
-        var vm = Create((profile, _, _) =>
+        var vm = Create((profile, _) =>
         {
             log.Write($"Início: {profile.Profile.Metadata!.Name}.");
-            log.Write("office: Skipped (aviso) - Office não instalado");
+            log.Write("terminal: Skipped (aviso) - Terminal não encontrado");
             log.Write("Fim.");
             return Task.FromResult(new ProvisioningReport(false,
-                [new("office", ProvisioningStepStatus.Skipped, "Office não instalado", 1) { Warning = true }]));
+                [new("terminal", ProvisioningStepStatus.Skipped, "Terminal não encontrado", 1) { Warning = true }]));
         });
         vm.Confirm = (_, _, _) => Task.FromResult(true);
 
         await vm.ApplyCommand.ExecuteAsync(null);
 
-        Assert.Contains("Office não instalado", vm.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("Terminal não encontrado", vm.StatusMessage, StringComparison.Ordinal);
         Assert.Equal("Concluído com avisos", Assert.Single(vm.Runs).Status);
     }
 
@@ -171,11 +166,9 @@ public sealed class ProvisioningExportTests : IDisposable
     {
         var vm = Create();
         vm.Recycle = Erase;
-        await UseOfficeFileAsync(vm);
+        await ImportProfileWithImageAsync(vm, "Guardado");
         var kept = vm.SelectedProfile;
-        await File.WriteAllTextAsync(At("novo.json"), ProvisioningProfileSerializer.Serialize(ProvisioningLibrary.NewProfile("Novo")));
-        await vm.ImportFileAsync(At("novo.json"));
-        await UseOfficeFileAsync(vm);
+        await ImportProfileWithImageAsync(vm, "Novo");
         var entry = vm.SelectedProfile;
         Assert.True(Directory.Exists(At("profiles", entry.Key + ".assets")));
 
@@ -195,7 +188,7 @@ public sealed class ProvisioningExportTests : IDisposable
     }
 
     [Fact]
-    public void ADeletedBuiltInDoesNotComeBackAndTheListIsNeverEmpty()
+    public void TheListIsNeverEmptyAfterDeletingEverything()
     {
         var library = new ProvisioningLibrary(At("profiles"));
         foreach (var entry in library.Entries.ToList())
@@ -233,7 +226,7 @@ public sealed class ProvisioningExportTests : IDisposable
         Assert.True(Directory.Exists(At("profiles", entry.Key + ".assets")));
     }
 
-    private ProvisioningViewModel Open(UnattendPlanFile file) => new((_, _, _) => throw new NotSupportedException(),
+    private ProvisioningViewModel Open(UnattendPlanFile file) => new((_, _) => throw new NotSupportedException(),
         new GitHubProfileClient(new HttpClient(), null!), At("profiles"), new ProvisioningLog(At("provisioning.log")),
         unattend: new UnattendViewModel(file));
 
