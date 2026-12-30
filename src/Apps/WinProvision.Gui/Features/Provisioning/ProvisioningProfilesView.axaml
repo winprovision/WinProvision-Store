@@ -7,7 +7,7 @@
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningProfilesView"
              x:DataType="vm:ProvisioningViewModel">
   <StackPanel Spacing="10">
-    <!-- Ciclo: ISO oficial → autounattend.xml → FirstLogon → Perfil aplicado. -->
+    <!-- Ciclo: ISO oficial → autounattend.xml → FirstLogon → Coleção aplicada. -->
     <StackPanel Orientation="Horizontal" Spacing="14" Opacity="0.75" Margin="0,0,0,6">
       <TextBlock Text="{t:Translate Official ISO}"/>
       <TextBlock Text="→"/>
@@ -15,7 +15,7 @@
       <TextBlock Text="→"/>
       <TextBlock Text="FirstLogon"/>
       <TextBlock Text="→"/>
-      <TextBlock Text="{t:Translate Profile applied}"/>
+      <TextBlock Text="{t:Translate Collection applied}"/>
     </StackPanel>
 
     <Border Classes="pv-warning" IsVisible="{Binding HasUnreadableProfiles}">

@@ -28,6 +28,17 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
         (_, _) => throw new NotSupportedException(), new GitHubProfileClient(new HttpClient(), null!), _directory,
         new ProvisioningLog(Path.Combine(_directory, "provisioning.log")), sync);
 
+    /// <summary>O primeiro logon aplica só a coleção: a faixa do ciclo não pode prometer o perfil.</summary>
+    [Fact]
+    public void TheCycleStripEndsWithTheCollection()
+    {
+        var view = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "src", "Apps", "WinProvision.Gui", "Features", "Provisioning", "ProvisioningProfilesView.axaml"));
+
+        Assert.Contains("{t:Translate Collection applied}", view);
+        Assert.DoesNotContain("{t:Translate Profile applied}", view);
+    }
+
     [Fact]
     public void StepperCanJumpToAnyStepAndLabelsTheNextOne()
     {
