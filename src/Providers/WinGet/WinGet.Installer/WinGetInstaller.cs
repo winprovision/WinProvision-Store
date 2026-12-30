@@ -221,6 +221,14 @@ public sealed class WinGetInstaller
         }
 
         var run = await _client.RunProcessAsync(executable, arguments, Forward, WinGetClient.InstallTimeout, cancellationToken).ConfigureAwait(false);
+        // Sem fonte informada, o WinGet consulta todas e uma fonte com defeito (em geral a msstore) derruba o download.
+        if (run.Value is { ExitCode: not 0 } && string.IsNullOrWhiteSpace(identity.Source))
+        {
+            progress?.Report(new OperationProgress(Stage, Message: "O download falhou; repetindo só na fonte 'winget'..."));
+            arguments.AddRange(["--source", "winget"]);
+            run = await _client.RunProcessAsync(executable, arguments, Forward, WinGetClient.InstallTimeout, cancellationToken).ConfigureAwait(false);
+        }
+
         if (run.Value is null)
             return OperationResult.Fail(run.ErrorCode, run.Message ?? "Falha ao executar o WinGet.", run.NativeExitCode);
 
