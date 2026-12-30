@@ -83,7 +83,7 @@ Erro: Git.Git (WinGet) falhou.
 | `--provider` (`source list\|add\|remove\|reset`) | `winget`, `choco`, `winps`, `pwsh`, `installer` | Identifica o gerenciador alvo da operação de fonte. |
 | `--source` (`logs tail` e `logs clear`) | `app`, `interactive`, `setup-complete`, `first-logon`, `scheduler`, `winget`, `msstore`, `chocolatey`, `winps`, `pwsh`, `installer`, `download` | Nome do arquivo `<fonte>.log` em `%ProgramData%\WinProvision\Logs`. |
 | `--scope` | `user`, `machine` | Escopo de instalação ou desinstalação. |
-| `--phase` | `setup-complete`, `first-logon`, `interactive` | Fase de execução para receitas `apply --phase` e `offline install`. |
+| `--phase` | `first-logon` | Em `offline install`, instala só os pacotes por usuário, sem elevação. |
 | `--level` (`logs tail`) | `debug`, `info`, `warning`, `error` | Severidade mínima das entradas exibidas. |
 
 ---
@@ -143,7 +143,7 @@ winprovision import <caminho.json|.ubundle> [--ignore-unavailable] [--ignore-ver
 winprovision collection apply <pasta> [--allow-unsigned] [--yes] [--silent] [--relaunched] [--json]
 winprovision collection export <saida> --collection <arq> --msi <arq.msi> [--office <office.xml>] [--offline] [--json]
 winprovision offline export <colecao.ubundle> <saida.zip> [--json]
-winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--phase setup-complete|first-logon] [--json]
+winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--phase first-logon] [--json]
 ```
 
 **Observações:**
@@ -350,10 +350,9 @@ winprovision unattend validate .\unattend\autounattend.xml --json
 
 ## Provisionamento e diagnóstico
 
-Execução de receitas e perfis declarativos, verificação de saúde dos motores, comunicação com o aplicativo aberto, gerenciamento de logs e decodificação de erros.
+Aplicação de perfis declarativos, verificação de saúde dos motores, comunicação com o aplicativo aberto, gerenciamento de logs e decodificação de erros.
 
 ```text
-winprovision apply <perfil.json> --phase setup-complete|first-logon|interactive [--continue-on-error] [--json]
 winprovision apply <arquivo.json|pasta|gist:ID|URL do Gist> [--dry-run] [--json]
 winprovision profile validate <arquivo.json> [--json]
 
@@ -370,8 +369,7 @@ winprovision error <código-hex-ou-decimal>
 
 **Detalhes operacionais:**
 
-- **`apply` (receita v1)**: exige `--phase` e aceita `--continue-on-error` (não aceita `--dry-run`).
-- **`apply` (perfil declarativo v2)**: sem `--phase`, aplica tema, papel de parede, ajustes do sistema e pacotes a partir de arquivo local, pasta, `gist:ID` ou URL do Gist. Aceita `--dry-run` (simulação sem alterações; não aceita `--continue-on-error`).
+- **`apply`**: aplica um perfil declarativo (`schemaVersion: 2`) com tema, papel de parede, ajustes do sistema e pacotes, a partir de arquivo local, pasta, `gist:ID` ou URL do Gist. Aceita `--dry-run` (simulação sem alterações).
 - **`app status|updates|show`**: consulta o **WinProvision Store** aberto por meio de canal local (named pipe) restrito ao próprio usuário. Exige a opção **Permitir que outros programas consultem o app aberto** ativada em **Configurações → Configurações experimentais e opções de desenvolvedor** (ou `winprovision config set interface.backgroundApi true`, reabrindo o aplicativo).
 - **`logs export <caminho.zip>`**: exporta os logs em arquivo `.zip` sem aceitar `--source`, `--level` ou `--lines`.
 - **`error`**: traduz códigos de erro hexadecimais ou decimais comuns de instaladores e motores (ex.: `0x80070005`, `1603`, `3010`).

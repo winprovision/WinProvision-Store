@@ -87,7 +87,7 @@ public sealed class CliRunner(
                 "doctor" => await system.DoctorAsync(cli, cancellationToken),
                 "bootstrap" => await system.BootstrapAsync(cli, cancellationToken),
                 "error" => system.ErrorVerb(cli),
-                "apply" => await profiles.RouteApplyAsync(cli, system, cancellationToken),
+                "apply" => await profiles.ApplyAsync(cli, cancellationToken),
                 "profile" => await profiles.ProfileAsync(cli, cancellationToken),
                 "config" => await system.ConfigAsync(cli, cancellationToken),
                 "logs" => await system.LogsAsync(cli, cancellationToken),

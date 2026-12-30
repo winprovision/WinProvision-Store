@@ -49,11 +49,9 @@ using WinProvision.Providers.MicrosoftStore.Installer;
 using WinProvision.Providers.MicrosoftStore.Interop;
 using WinProvision.Providers.MicrosoftStore.Inventory;
 using WinProvision.Providers.MicrosoftStore.Orchestrator;
-using WinProvision.Providers.Provisioning.AppxCleanup;
 using WinProvision.Providers.Provisioning.Office;
 using WinProvision.Providers.Provisioning.Orchestrator;
 using WinProvision.Providers.Provisioning.Profile;
-using WinProvision.Providers.Provisioning.SystemTweaks;
 using WinProvision.Providers.PowerShell.Interop;
 using WinProvision.Providers.PowerShell.Bootstrap;
 using WinProvision.Providers.PowerShell.Catalog;
@@ -85,20 +83,6 @@ namespace WinProvision.Cli.Runtime;
 /// </summary>
 public static class CliComposition
 {
-    private static readonly AsyncLocal<ExecutionPhase?> ActiveApplyPhase = new();
-
-    internal static IDisposable EnterApplyPhase(ExecutionPhase phase)
-    {
-        var previous = ActiveApplyPhase.Value;
-        ActiveApplyPhase.Value = phase;
-        return new ApplyPhaseScope(previous);
-    }
-
-    private sealed class ApplyPhaseScope(ExecutionPhase? previous) : IDisposable
-    {
-        public void Dispose() => ActiveApplyPhase.Value = previous;
-    }
-
     private sealed class LazyCatalogPackageApplier(Lazy<CatalogOrchestrator> orchestrator) : ICatalogPackageApplier
     {
         public Task<CatalogApplyResult> TryInstallAsync(
@@ -341,7 +325,7 @@ public static class CliComposition
             networkAttempts: ProfilePackageApplier.NetworkAttempts,
             catalogApplier: catalogApplier,
             executionPhase: ExecutionPhase.Interactive,
-            phaseProvider: () => ActiveApplyPhase.Value ?? environment.GetCurrent().Phase);
+            phaseProvider: () => environment.GetCurrent().Phase);
         // Sem escopo: o pacote do ODT não declara um, e "--scope machine" não acha instalador.
         var odt = new OdtProvisioner(
             (progress, ct) =>
@@ -355,12 +339,8 @@ public static class CliComposition
             official: new OdtOfficialDownload(processRunner, elevationModule.Elevation));
         var officeInstaller = new OfficeInstaller(downloads, processRunner, elevation: elevationModule.Elevation, provisioner: odt);
         var provisioning = new ProvisioningOrchestrator(
-            new SystemTweakEngine(registryService),
-            new AppxCleanupService(processRunner),
             officeInstaller,
             registryService,
-            paths: null,
-            packages: packageApplier,
             odt: odt,
             uninstaller: new OfficeUninstaller(registryService, processRunner, new GetHelpCmdSource(), elevationModule.Elevation));
 
@@ -502,7 +482,6 @@ public static class CliComposition
                     CacheTotalBytes: 0,
                     CacheEntryCount: 0))
         {
-            SystemRegistry = registryService,
             Processes = processRunner,
             ProgressWindow = OpenProgressWindow,
         };

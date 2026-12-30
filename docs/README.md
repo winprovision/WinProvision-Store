@@ -20,7 +20,7 @@ Para quem mantém, audita ou contribui com o código. Veja o índice completo em
 - **Base técnica:** [arquitetura](desenvolvimento/arquitetura.md) · [desempenho e recursos](desenvolvimento/desempenho-e-recursos.md) · [compilação e distribuição](desenvolvimento/compilacao-e-distribuicao.md)
 - **Pacotes:** [motores e `Tools/`](desenvolvimento/pacotes/motores-e-tools.md) · [Installer Packages](desenvolvimento/pacotes/installer-packages.md) · [pacotes offline](desenvolvimento/pacotes/pacotes-offline.md)
 - **Plataforma:** [configurações, logs e notificações](desenvolvimento/plataforma/configuracoes-logs-e-notificacoes.md) · [agendador e autoatualização](desenvolvimento/plataforma/agendador-e-autoatualizacao.md) · [nuvem e GitHub](desenvolvimento/plataforma/nuvem-e-github.md) · [ícones e interface](desenvolvimento/plataforma/icones-e-interface.md)
-- **Provisionamento:** [perfis e fases](desenvolvimento/provisionamento/perfis-e-fases.md) · [unattend e mídia](desenvolvimento/provisionamento/unattend-e-midia.md)
+- **Provisionamento:** [perfis declarativos](desenvolvimento/provisionamento/perfis-e-fases.md) · [unattend e mídia](desenvolvimento/provisionamento/unattend-e-midia.md)
 - **Office:** [ODT e remoção](desenvolvimento/office/odt-e-remocao.md)
 - **Extensões:** [distribuição LAN](desenvolvimento/extensoes/distribuicao-lan.md) · [Git e Agent Skills](desenvolvimento/extensoes/git-e-agent-skills.md) · [Windows Update e Drivers](desenvolvimento/extensoes/windows-update-e-drivers.md)
 
@@ -36,5 +36,5 @@ Para quem mantém, audita ou contribui com o código. Veja o índice completo em
 | [CONTRIBUTING.md](../.github/CONTRIBUTING.md) | Diretrizes para contribuir com código ou documentação. |
 | [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md) | Avisos de copyright, licenças de terceiros e conformidade de binários. |
 | [installer/README.md](../installer/README.md) | Geração do instalador MSI/Burn (WiX 5), registro no `PATH` e testes em Windows Sandbox. |
-| [samples/README.md](../samples/README.md) | Exemplo de receita de provisionamento por fases (`workstation-profile.json`). |
+| [samples/README.md](../samples/README.md) | Exemplo de perfil declarativo (`workstation-profile.json`). |
 | [Tools/README.md](../Tools/README.md) | Regras de organização, licenciamento e verificação SHA-256 dos utilitários em `Tools/`. |

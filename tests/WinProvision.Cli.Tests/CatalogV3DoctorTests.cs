@@ -10,10 +10,7 @@ using WinProvision.Core.Process;
 using WinProvision.Core.Storage;
 using WinProvision.Core.Tools;
 using WinProvision.Orchestration;
-using WinProvision.Providers.Provisioning.AppxCleanup;
 using WinProvision.Providers.Provisioning.Office;
-using WinProvision.Providers.Provisioning.Orchestrator;
-using WinProvision.Providers.Provisioning.SystemTweaks;
 using WinProvision.Providers.WinProvisionCatalog.Catalog;
 using WinProvision.Providers.WinProvisionCatalog.Orchestrator;
 using Xunit;
@@ -204,62 +201,6 @@ public sealed class CatalogV3DoctorTests : IDisposable
         Assert.Equal("n/d", catalogItem.Catalog.Age);
     }
 
-    [Fact]
-    public async Task ApplySetupCompleteLogsCatalogV3RouteAndReasonToPhaseLogAndStderr()
-    {
-        Directory.CreateDirectory(_tempRoot);
-        var logDir = Path.Combine(_tempRoot, "Logs");
-        var profilePath = Path.Combine(_tempRoot, "setup.json");
-        await File.WriteAllTextAsync(profilePath,
-            """{"schemaVersion":1,"packages":[{"provider":"winget","id":"Example.App","scope":"Machine"}]}""");
-
-        var catalogApplier = new StubCatalogPackageApplier(_ =>
-            CatalogApplyResult.Installed("instalado via cache verificado"));
-        var harness = BuildApplyHarness(logDir, catalogApplier, ExecutionPhase.SetupComplete);
-
-        var code = await harness.Runner.RunAsync(["apply", profilePath, "--phase", "setup-complete"]);
-
-        Assert.Equal(ExitCodes.Success, code);
-        Assert.Contains("Instalando", harness.Error.ToString());
-        Assert.Contains("Verificando", harness.Error.ToString());
-        Assert.DoesNotContain("[catalog.route]", harness.Error.ToString());
-
-        var logFile = Path.Combine(logDir, "setup-complete.log");
-        Assert.True(File.Exists(logFile));
-        var logText = await File.ReadAllTextAsync(logFile);
-        Assert.Contains("[catalog.route]", logText);
-        Assert.Contains("[catalog-v3]", logText);
-        Assert.Contains("Example.App", logText);
-        Assert.Contains("instalado via cache verificado", logText);
-    }
-
-    [Fact]
-    public async Task ApplyFirstLogonWithJsonLogsWinGetFallbackRouteAndReasonToPhaseLog()
-    {
-        Directory.CreateDirectory(_tempRoot);
-        var logDir = Path.Combine(_tempRoot, "Logs");
-        var profilePath = Path.Combine(_tempRoot, "first-logon.json");
-        await File.WriteAllTextAsync(profilePath,
-            """{"schemaVersion":1,"packages":[{"provider":"winget","id":"Fallback.App","scope":"User"}]}""");
-
-        var catalogApplier = new StubCatalogPackageApplier(_ =>
-            CatalogApplyResult.Fallback("pacote ausente no catálogo v3"));
-        var harness = BuildApplyHarness(logDir, catalogApplier, ExecutionPhase.FirstLogon);
-
-        var code = await harness.Runner.RunAsync(["apply", profilePath, "--phase", "first-logon", "--json"]);
-
-        Assert.Equal(ExitCodes.Success, code);
-        Assert.Equal(1, harness.WinGetProvider.Installs);
-
-        var logFile = Path.Combine(logDir, "first-logon.log");
-        Assert.True(File.Exists(logFile));
-        var logText = await File.ReadAllTextAsync(logFile);
-        Assert.Contains("[catalog.route]", logText);
-        Assert.Contains("[winget]", logText);
-        Assert.Contains("Fallback.App", logText);
-        Assert.Contains("pacote ausente no catálogo v3", logText);
-    }
-
     private Harness BuildDoctorHarness(Func<CatalogCacheStatus> catalogStatus, TimeProvider clock)
     {
         var registry = new ProviderRegistry();
@@ -279,48 +220,6 @@ public sealed class CatalogV3DoctorTests : IDisposable
             ExecutablePath: "winprovision.exe",
             CatalogStatus: catalogStatus,
             Clock: clock);
-
-        var output = new StringWriter();
-        var error = new StringWriter();
-        return new Harness(new CliRunner(services, output, error), output, error, provider);
-    }
-
-    private Harness BuildApplyHarness(string logDir, ICatalogPackageApplier catalogApplier, ExecutionPhase phase)
-    {
-        var registry = new ProviderRegistry();
-        var provider = new FakeWinGetProvider();
-        registry.Register(provider.ProviderId, () => provider);
-
-        var multi = new MultiProviderOrchestrator(registry);
-        var packageApplier = new ProfilePackageApplier(
-            multi,
-            bootstrappers: null,
-            checkNetwork: null,
-            retryDelay: TimeSpan.Zero,
-            networkAttempts: 1,
-            catalogApplier: catalogApplier,
-            executionPhase: phase);
-
-        var regService = new WindowsRegistryService();
-        var processes = new ProcessRunner();
-        var provisioning = new ProvisioningOrchestrator(
-            new SystemTweakEngine(regService),
-            new AppxCleanupService(processes),
-            new OfficeInstaller(new NoDownloads(), processes, _tempRoot),
-            regService,
-            packages: packageApplier);
-
-        var toolsRoot = Path.Combine(_tempRoot, "tools-missing");
-        var services = new CliServices(
-            registry,
-            multi,
-            new FakeEngines(),
-            Provisioning: provisioning,
-            Environment: new ExecutionEnvironment(),
-            ToolsRoot: toolsRoot,
-            Tools: new ToolRegistry(toolsRoot, "win-x64"),
-            LogDirectory: logDir,
-            ExecutablePath: "winprovision.exe");
 
         var output = new StringWriter();
         var error = new StringWriter();

@@ -118,7 +118,7 @@ winprovision offline export estacao.ubundle estacao-offline.zip
 winprovision offline install estacao-offline.zip --yes
 
 # Provisionamento, autounattend.xml e Microsoft Office
-winprovision apply samples/workstation-profile.json --phase setup-complete
+winprovision apply samples/workstation-profile.json --dry-run
 winprovision unattend generate --preset clean --language pt-BR --out .\unattend
 winprovision office export-xml --product ProPlus2024Volume --lang pt-br --out .\office.xml
 ```

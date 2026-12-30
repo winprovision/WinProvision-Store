@@ -28,7 +28,7 @@ O módulo grava só o arquivo de resposta; a mídia é do **WinPE** (ou o pendri
 
 ## Referências
 
-- [Perfis declarativos e receitas por fase](perfis-e-fases.md)
+- [Perfis declarativos](perfis-e-fases.md)
 - [Referência da CLI](../../uso/cli/referencia-cli.md)
 - [Pacotes offline](../pacotes/pacotes-offline.md)
 

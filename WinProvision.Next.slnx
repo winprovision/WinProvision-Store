@@ -94,8 +94,6 @@
     <Project Path="src/Extensions/Lan/Platform.LanDistribution/Platform.LanDistribution.csproj" />
   </Folder>
   <Folder Name="/src/Extensions/Provisioning/">
-    <Project Path="src/Extensions/Provisioning/Provisioning.SystemTweaks/Provisioning.SystemTweaks.csproj" />
-    <Project Path="src/Extensions/Provisioning/Provisioning.AppxCleanup/Provisioning.AppxCleanup.csproj" />
     <Project Path="src/Extensions/Provisioning/Provisioning.Office/Provisioning.Office.csproj" />
     <Project Path="src/Extensions/Provisioning/Provisioning.Profile/Provisioning.Profile.csproj" />
     <Project Path="src/Extensions/Provisioning/Provisioning.Unattend/Provisioning.Unattend.csproj" />

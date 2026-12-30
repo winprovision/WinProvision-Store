@@ -20,6 +20,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Removido
 
+- **Receitas por fase removidas:** saíram as receitas `schemaVersion: 1`, `winprovision apply --phase` (e `--continue-on-error`), `offline install --phase setup-complete` com o agendamento por `RunOnce`, e os módulos `SystemTweaks` e `AppxCleanup`. `apply` aceita só o perfil declarativo (`schemaVersion: 2`), e `samples/workstation-profile.json` passou para esse formato.
 - **Unattend — mídia própria removida:** saíram **Preparar pendrive / pasta zero-touch**, **Gerar ISO (`unattend.iso`)** e o comando `winprovision unattend bundle`. O Unattend gera só o `autounattend.xml`; a mídia é do WinPE e a pasta `WinProvision\App\` é do App.
 - **Unattend — sobras de disco removidas:** removidos `UnattendDiskSection` (`DiskAndPe`), `UnattendPeMode`, `UnattendPartitionLayout`, `UnattendRecoveryMode`, `HasPeScript`, `ShowPeScript`, botão `pe.cmd preview` e propriedades órfãs de disco/partições/drivers em `UnattendViewModel`. A importação de XML externo com `DiskConfiguration` ou `ImageInstall` avisa que essas configurações foram ignoradas.
 - **Unattend — scripts `pe.cmd` e particionamento:** removidos `UnattendPeDiskStage`, `UnattendPeDrivers`, `UnattendPeFinishStage`, `UnattendPeInstallStage`, `UnattendPeMediaStage`, `UnattendPeScript`, `UnattendWinPeMedia`, `UnattendWinPeScriptBuilder` e os testes correspondentes (o particionamento e a aplicação da imagem pertencem ao módulo WinPE).

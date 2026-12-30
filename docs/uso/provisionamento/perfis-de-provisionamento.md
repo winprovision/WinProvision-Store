@@ -44,15 +44,6 @@ Programas já instalados são pulados automaticamente durante a execução.
 
 O perfil **não vai dentro** do `autounattend.xml`: no primeiro logon o arquivo aplica só a pasta `WinProvision\App\` (veja [instalação automatizada](instalacao-automatizada-windows.md#primeiro-logon)).
 
-### Receitas por fase (somente CLI)
-
-Para scripts leves divididos entre a etapa de sistema e o primeiro logon do usuário, a CLI também aceita receitas antigas de formato simples (veja o exemplo em [samples/README.md](../../../samples/README.md)):
-
-```powershell
-winprovision apply samples/workstation-profile.json --phase setup-complete
-winprovision apply C:\ProgramData\WinProvision\Pending\first-logon.json --phase first-logon
-```
-
 > Para detalhes técnicos sobre formatos de arquivo e segurança, consulte [docs/desenvolvimento/provisionamento/perfis-e-fases.md](../../desenvolvimento/provisionamento/perfis-e-fases.md).
 
 ## Veja também

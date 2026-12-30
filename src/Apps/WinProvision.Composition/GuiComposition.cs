@@ -63,11 +63,9 @@ using WinProvision.Providers.MicrosoftStore.Installer;
 using WinProvision.Providers.MicrosoftStore.Interop;
 using WinProvision.Providers.MicrosoftStore.Inventory;
 using WinProvision.Providers.MicrosoftStore.Orchestrator;
-using WinProvision.Providers.Provisioning.AppxCleanup;
 using WinProvision.Providers.Provisioning.Office;
 using WinProvision.Providers.Provisioning.Orchestrator;
 using WinProvision.Providers.Provisioning.Profile;
-using WinProvision.Providers.Provisioning.SystemTweaks;
 using WinProvision.Providers.PowerShell.Interop;
 using WinProvision.Providers.PowerShell.Bootstrap;
 using WinProvision.Providers.PowerShell.Catalog;
@@ -299,12 +297,8 @@ public static class GuiComposition
             official: new OdtOfficialDownload(processRunner, elevation));
         var officeInstaller = new OfficeInstaller(downloads, processRunner, elevation: elevation, provisioner: odt);
         var provisioning = new ProvisioningOrchestrator(
-            new SystemTweakEngine(registryService),
-            new AppxCleanupService(processRunner),
             officeInstaller,
             registryService,
-            paths: null,
-            packages: packageApplier,
             odt: odt,
             uninstaller: new OfficeUninstaller(registryService, processRunner, new GetHelpCmdSource(), elevation));
 

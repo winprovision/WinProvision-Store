@@ -79,7 +79,7 @@ public static class CliParser
         ["app"] = ["json"],
         ["bootstrap"] = ["force", "json"],
         ["error"] = [],
-        ["apply"] = ["phase", "continue-on-error", "dry-run", "json"],
+        ["apply"] = ["dry-run", "json"],
         ["profile"] = ["json"],
         ["config"] = ["json"],
         ["logs"] = ["source", "level", "lines", "json"],
@@ -100,7 +100,7 @@ public static class CliParser
     private static readonly string[] SourceValues = ["winget", "msstore", "choco", "winps", "pwsh", "installer", "all"];
     private static readonly string[] SourceManagementValues = ["winget", "choco", "winps", "pwsh", "installer"];
     private static readonly string[] ScopeValues = ["user", "machine"];
-    private static readonly string[] PhaseValues = ["setup-complete", "first-logon", "interactive"];
+    private static readonly string[] PhaseValues = ["first-logon"];
     private static readonly string[] BootstrapTargets = ["all", "winget", "msstore", "choco", "winps", "pwsh", "tools"];
     private static readonly string[] AppActions = ["status", "updates", "show"];
     private static readonly string[] OfflineActions = ["export", "install"];
@@ -727,13 +727,6 @@ public static class CliParser
 
         if (options.TryGetValue("phase", out var phase))
             RequireOneOf("--phase", phase, PhaseValues);
-
-        // Com --phase é a receita antiga (SetupComplete/FirstLogon); sem ele, o perfil declarativo.
-        if (verb == "apply" && options.ContainsKey("phase") && options.ContainsKey("dry-run"))
-            throw new CliUsageException("--dry-run não se aplica a 'apply --phase'.");
-
-        if (verb == "apply" && !options.ContainsKey("phase") && options.ContainsKey("continue-on-error"))
-            throw new CliUsageException("--continue-on-error só se aplica a 'apply --phase'.");
 
         if (verb is "install" or "uninstall" && source is "all")
             throw new CliUsageException($"'{verb}' exige uma fonte específica: winget, msstore, choco, winps ou pwsh.");

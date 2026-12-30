@@ -11,10 +11,8 @@ using WinProvision.Orchestration;
 using WinProvision.Platform.Leftovers;
 using WinProvision.Core.Process;
 using WinProvision.Core.Storage;
-using WinProvision.Providers.Provisioning.AppxCleanup;
 using WinProvision.Providers.Provisioning.Office;
 using WinProvision.Providers.Provisioning.Orchestrator;
-using WinProvision.Providers.Provisioning.SystemTweaks;
 using Xunit;
 
 namespace WinProvision.Cli.Tests;
@@ -246,93 +244,13 @@ public sealed class CliRunnerTests
         Assert.Equal(ToolCatalog.Required.Count, output.Split("\"kind\":\"tool\"").Length - 1);
     }
 
-    [Fact]
-    public async Task ApplyWithoutProvisioningEngineFails()
-    {
-        var profile = Path.Combine(Path.GetTempPath(), $"wp-cli-{Guid.NewGuid():N}.json");
-        await File.WriteAllTextAsync(profile, "{\"schemaVersion\":1}");
-        try
-        {
-            var harness = Build(new FakeProvider("winget", []));
-
-            var code = await harness.Runner.RunAsync(["apply", profile, "--phase", "setup-complete"]);
-
-            Assert.Equal(ExitCodes.Failure, code);
-            Assert.Contains("indisponível", harness.Error.ToString());
-        }
-        finally
-        {
-            File.Delete(profile);
-        }
-    }
-
-    [Fact]
-    public async Task ApplyMalformedProfileIsUsageError()
-    {
-        var profile = Path.Combine(Path.GetTempPath(), $"wp-cli-{Guid.NewGuid():N}.json");
-        await File.WriteAllTextAsync(profile, "{ isto não é json");
-        try
-        {
-            var harness = Build(new FakeProvider("winget", []));
-
-            var code = await harness.Runner.RunAsync(["apply", profile, "--phase", "interactive"]);
-
-            Assert.Equal(ExitCodes.Usage, code);
-        }
-        finally
-        {
-            File.Delete(profile);
-        }
-    }
-
-    /// <summary>A fase first-logon ignora itens de máquina: isso não pode sair como sucesso completo.</summary>
-    [Fact]
-    public async Task ApplyWithSkippedItemsReportsPartial()
-    {
-        var profile = Path.Combine(Path.GetTempPath(), $"wp-cli-{Guid.NewGuid():N}.json");
-        await File.WriteAllTextAsync(profile,
-            """{"schemaVersion":1,"tweaks":[{"id":"hklm-item","scope":"Machine","subKey":"SOFTWARE\\WinProvisionTest","valueName":"V","value":1}]}""");
-        try
-        {
-            var registry = new WindowsRegistryService();
-            var processes = new ProcessRunner();
-            var provisioning = new ProvisioningOrchestrator(
-                new SystemTweakEngine(registry),
-                new AppxCleanupService(processes),
-                new OfficeInstaller(new NoDownloads(), processes, Path.GetTempPath()),
-                registry);
-            var harness = Build(provisioning, new FakeProvider("winget", []));
-
-            var code = await harness.Runner.RunAsync(["apply", profile, "--phase", "first-logon"]);
-
-            Assert.Equal(ExitCodes.Partial, code);
-            Assert.Contains("PARCIAL", harness.Error.ToString());
-            Assert.Contains("hklm-item", harness.Error.ToString());
-        }
-        finally
-        {
-            File.Delete(profile);
-        }
-    }
-
-    private static ProvisioningOrchestrator NewProvisioning()
-    {
-        var registry = new WindowsRegistryService();
-        var processes = new ProcessRunner();
-        return new ProvisioningOrchestrator(
-            new SystemTweakEngine(registry),
-            new AppxCleanupService(processes),
-            new OfficeInstaller(new NoDownloads(), processes, Path.GetTempPath()),
-            registry);
-    }
-
     private static async Task<(int Code, Harness Harness)> ApplyJsonAsync(string json, params string[] extraArguments)
     {
         var profile = Path.Combine(Path.GetTempPath(), $"wp-cli-{Guid.NewGuid():N}.json");
         await File.WriteAllTextAsync(profile, json);
         try
         {
-            var harness = Build(NewProvisioning(), new FakeProvider("winget", []));
+            var harness = Build(new FakeProvider("winget", []));
             var code = await harness.Runner.RunAsync(["apply", profile, .. extraArguments]);
             return (code, harness);
         }
@@ -342,38 +260,38 @@ public sealed class CliRunnerTests
         }
     }
 
-    /// <summary>Uma receita sem itens (ou um arquivo de outro formato lido como receita) não pode sair com exit 0 sem aplicar nada.</summary>
+    /// <summary>A receita antiga (schemaVersion 1) deixou de existir: o perfil a recusa antes de aplicar qualquer coisa.</summary>
     [Theory]
-    [InlineData("""{"schemaVersion":1}""", "--phase", "interactive")]
     [InlineData("""{"schemaVersion":1}""")]
-    [InlineData("""{"schemaVersion":1,"appearance":{"theme":{"appsMode":"Dark"}}}""", "--phase", "first-logon")]
-    public async Task ApplyEmptyRecipeIsUsageError(string json, params string[] extra)
-    {
-        var (code, harness) = await ApplyJsonAsync(json, extra);
+    [InlineData("""{"schemaVersion":1,"tweaks":[]}""")]
+    public void OldRecipeIsNotAValidProfile(string json) =>
+        Assert.False(WinProvision.Providers.Provisioning.Profile.ProvisioningProfileSerializer.Parse(json).IsSuccess);
 
-        Assert.Equal(ExitCodes.Usage, code);
-        Assert.Contains("nada para aplicar", harness.Error.ToString());
+    [Fact]
+    public void SampleProfileIsAValidDeclarativeProfile()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "samples", "workstation-profile.json")))
+            dir = dir.Parent;
+        Assert.NotNull(dir);
+
+        var parsed = WinProvision.Providers.Provisioning.Profile.ProvisioningProfileSerializer.Parse(
+            File.ReadAllText(Path.Combine(dir.FullName, "samples", "workstation-profile.json")));
+
+        Assert.True(parsed.IsSuccess, parsed.Message);
+        Assert.Equal(3, parsed.Value!.Software.Packages.Count);
     }
 
     [Fact]
-    public async Task ApplyDeclarativeProfileRejectsPhase()
+    public async Task ApplyNoLongerAcceptsPhase()
     {
-        var (code, harness) = await ApplyJsonAsync("""{"schemaVersion":2}""", "--phase", "interactive");
+        var (code, harness) = await ApplyJsonAsync("""{"schemaVersion":2}""", "--phase", "first-logon");
 
         Assert.Equal(ExitCodes.Usage, code);
-        Assert.Contains("declarativo", harness.Error.ToString());
+        Assert.Contains("--phase", harness.Error.ToString());
     }
 
-    [Fact]
-    public async Task ApplyRecipeWithoutPhaseRejectsDryRun()
-    {
-        var (code, harness) = await ApplyJsonAsync("""{"schemaVersion":1,"tweaks":[]}""", "--dry-run");
-
-        Assert.Equal(ExitCodes.Usage, code);
-        Assert.Contains("schemaVersion 1", harness.Error.ToString());
-    }
-
-    /// <summary>schemaVersion 2 sem --phase segue para o perfil declarativo (aqui sem o serviço, por isso o erro é de indisponibilidade).</summary>
+    /// <summary>schemaVersion 2 segue para o perfil declarativo (aqui sem o serviço, por isso o erro é de indisponibilidade).</summary>
     [Fact]
     public async Task ApplyDeclarativeProfileGoesToTheProfileEngine()
     {

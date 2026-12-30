@@ -75,8 +75,6 @@
     <ProjectReference Include="..\..\Providers\WinProvisionCatalog\WinProvisionCatalog.Catalog\WinProvisionCatalog.Catalog.csproj" />
     <ProjectReference Include="..\..\Providers\WinProvisionCatalog\WinProvisionCatalog.Installer\WinProvisionCatalog.Installer.csproj" />
     <ProjectReference Include="..\..\Providers\WinProvisionCatalog\WinProvisionCatalog.Orchestrator\WinProvisionCatalog.Orchestrator.csproj" />
-    <ProjectReference Include="..\..\Extensions\Provisioning\Provisioning.SystemTweaks\Provisioning.SystemTweaks.csproj" />
-    <ProjectReference Include="..\..\Extensions\Provisioning\Provisioning.AppxCleanup\Provisioning.AppxCleanup.csproj" />
     <ProjectReference Include="..\..\Extensions\Provisioning\Provisioning.Office\Provisioning.Office.csproj" />
     <ProjectReference Include="..\..\Extensions\Provisioning\Provisioning.Profile\Provisioning.Profile.csproj" />
     <ProjectReference Include="..\..\Extensions\Provisioning\Provisioning.Unattend\Provisioning.Unattend.csproj" />

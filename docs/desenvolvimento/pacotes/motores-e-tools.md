@@ -50,7 +50,7 @@ Cliente HTTPS estático e verificável para `https://cdn.winprovisionstore.com.b
 - **Integridade ponta a ponta**: confere **SHA-256** e tamanho de cada elo da cadeia com streaming e limites rígidos de buffer.
 - **Seleção determinística**: escolhe o instalador correto por arquitetura (`x64`/`arm64`), escopo (máquina/usuário) e idioma.
 - **Cache em disco limitado**: armazena metadados validados localmente para acelerar consultas repetidas.
-- **Prioridade no provisionamento**: utilizado prioritariamente nas fases `SetupComplete` e `FirstLogon`, com fallback automático e seguro para o provedor **WinGet** caso o pacote não esteja no catálogo ou não esteja acessível.
+- **Prioridade no provisionamento**: utilizado prioritariamente em execuções como `NT AUTHORITY\SYSTEM`, com fallback automático e seguro para o provedor **WinGet** caso o pacote não esteja no catálogo ou não esteja acessível.
 
 ## Saúde, Diagnóstico e Reparo
 

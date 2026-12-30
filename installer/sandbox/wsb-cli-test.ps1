@@ -196,19 +196,6 @@ Invoke-Section 'perfil' {
 
     $null = Invoke-Cli 'perfil' "apply $work\profile.json --json" -Expected 0, 1 -TimeoutSec 600
 
-    # Receita no formato antigo, por fase.
-    Set-Json "$work\receita.json" @{
-        schemaVersion = 1
-        tweaks        = @(
-            @{ id = 'maquina'; scope = 'Machine'; subKey = 'SOFTWARE\WinProvisionTeste'; valueName = 'Fase'; value = 7 },
-            @{ id = 'usuario'; scope = 'User'; subKey = 'Software\WinProvisionTeste'; valueName = 'Fase'; value = 8 })
-        packages      = @()
-    }
-    foreach ($phase in 'setup-complete', 'first-logon', 'interactive') {
-        $null = Invoke-Cli 'fases' "apply $work\receita.json --phase $phase --json" -TimeoutSec 600
-    }
-    Test-Effect 'efeito' 'tweak de máquina aplicado' { (Get-Reg 'HKLM:\SOFTWARE\WinProvisionTeste' 'Fase') -eq 7 }
-    Test-Effect 'efeito' 'tweak de usuário aplicado' { (Get-Reg 'HKCU:\Software\WinProvisionTeste' 'Fase') -eq 8 }
 }
 
 Invoke-Section 'agendamento' {

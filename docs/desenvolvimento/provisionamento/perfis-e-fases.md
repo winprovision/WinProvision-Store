@@ -1,6 +1,6 @@
-# Perfis declarativos e receitas por fase (`Provisioning.Profile`, `SystemTweaks`, `AppxCleanup`)
+# Perfis declarativos (`Provisioning.Profile`)
 
-Este guia documenta os detalhes técnicos do perfil declarativo v2 (`schemaVersion: 2`), das receitas por fase v1 (`schemaVersion: 1`) e das garantias de segurança e idempotência na execução.
+Este guia documenta os detalhes técnicos do perfil declarativo v2 (`schemaVersion: 2`) e das garantias de segurança e idempotência na execução.
 
 Para o guia de uso pela interface e CLI, consulte [Perfis de provisionamento](../../uso/provisionamento/perfis-de-provisionamento.md).
 
@@ -37,26 +37,6 @@ Para que perfis possam ser compartilhados e versionados sem vazamento de dados, 
 - Scripts arbitrários embutidos.
 
 > Campos ausentes em `system` e `appearance` não alteram a configuração atual do Windows.
-
-## Receitas por fase v1 (`schemaVersion: 1`)
-
-Para automação leve orientada a fases de instalação do Windows (`Provisioning.Orchestrator`, `Provisioning.SystemTweaks`, `Provisioning.AppxCleanup`), o **WinProvision Store** suporta receitas com `schemaVersion: 1` executadas exclusivamente pela CLI em dois momentos distintos:
-
-1. **`SetupComplete` (`SYSTEM`)**:
-   ```powershell
-   winprovision apply samples/workstation-profile.json --phase setup-complete
-   ```
-   Aplica os itens de escopo de máquina (`tweaks` com `scope: "Machine"` em `HKLM` e `appxCleanup` com `scope: "Provisioned"`), grava os itens pendentes do usuário no manifesto `C:\ProgramData\WinProvision\Pending\first-logon.json` e registra uma entrada em `HKLM\Software\Microsoft\Windows\CurrentVersion\RunOnce`.
-
-2. **`FirstLogon` (usuário)**:
-   ```powershell
-   winprovision apply C:\ProgramData\WinProvision\Pending\first-logon.json --phase first-logon
-   ```
-   Aplica os itens de escopo do usuário (`tweaks` com `scope: "User"` em `HKCU`, `appxCleanup` com `scope: "CurrentUser"`), instala `packages` e `office` declarados (priorizando o **Catálogo WinProvision v3** em `SetupComplete`/`FirstLogon`, com fallback para WinGet) e remove o manifesto pendente quando a etapa é concluída sem falhas.
-
-Em ambas as fases, `appxCleanup` respeita uma *allowlist* interna de pacotes essenciais do sistema operacional, impedindo a remoção acidental de componentes críticos do Windows. Caminhos de registro inseguros são igualmente recusados pelo motor.
-
-Para um exemplo completo de receita e detalhes de cada campo, consulte [samples/README.md](../../../samples/README.md). O script `scripts/dev/Test-ProvisioningPhases.ps1` permite exercitar o ciclo completo de fases; o parâmetro `-Live` realiza alterações reais no sistema e **deve ser executado exclusivamente em uma máquina virtual descartável com privilégios de Administrador**.
 
 ## Referências
 

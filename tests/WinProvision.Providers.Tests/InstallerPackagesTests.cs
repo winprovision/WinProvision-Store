@@ -693,8 +693,6 @@ public sealed class InstallerPackagesTests : IDisposable
 
         Assert.Equal(["maquina"], OfflinePackageInstallation.ForPhase(steps, firstLogon: false).Select(s => s.File.Id));
         Assert.Equal(["usuario"], OfflinePackageInstallation.ForPhase(steps, firstLogon: true).Select(s => s.File.Id));
-        Assert.Equal("\"C:\\a\\winprovision.exe\" offline install \"C:\\Pacote\" --phase first-logon --yes --allow-unsigned",
-            OfflinePackageInstallation.FirstLogonCommand(@"C:\a\winprovision.exe", @"C:\Pacote\", allowUnsigned: true));
     }
 
     [Fact]

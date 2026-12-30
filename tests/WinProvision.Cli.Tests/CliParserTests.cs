@@ -8,7 +8,8 @@ public sealed class CliParserTests
     [Fact]
     public void OfflineInstallAcceptsAPhaseAndExportDoesNot()
     {
-        Assert.Equal("setup-complete", CliParser.Parse(["offline", "install", "p.zip", "--phase", "setup-complete", "--yes"]).Value("phase"));
+        Assert.Equal("first-logon", CliParser.Parse(["offline", "install", "p.zip", "--phase", "first-logon", "--yes"]).Value("phase"));
+        Assert.Throws<CliUsageException>(() => CliParser.Parse(["offline", "install", "p.zip", "--phase", "setup-complete"]));
         Assert.Throws<CliUsageException>(() => CliParser.Parse(["offline", "export", "c.ubundle", "p.zip", "--phase", "first-logon"]));
     }
 
@@ -105,14 +106,11 @@ public sealed class CliParserTests
     }
 
     [Fact]
-    public void ApplyRequiresKnownPhase()
+    public void ApplyTakesOnlyTheProfile()
     {
-        Assert.False(CliParser.Parse(["apply", "perfil.json"]).Has("phase"));
         Assert.True(CliParser.Parse(["apply", "perfil.json", "--dry-run"]).Has("dry-run"));
-        Assert.Throws<CliUsageException>(() => CliParser.Parse(["apply", "perfil.json", "--phase", "first-logon", "--dry-run"]));
+        Assert.Throws<CliUsageException>(() => CliParser.Parse(["apply", "perfil.json", "--phase", "first-logon"]));
         Assert.Throws<CliUsageException>(() => CliParser.Parse(["apply", "perfil.json", "--continue-on-error"]));
-        Assert.Throws<CliUsageException>(() => CliParser.Parse(["apply", "perfil.json", "--phase", "logon"]));
-        Assert.Equal("first-logon", CliParser.Parse(["apply", "perfil.json", "--phase", "first-logon"]).Value("phase"));
     }
 
     [Fact]

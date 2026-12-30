@@ -70,7 +70,7 @@ public static class CliHelp
           winprovision import <arquivo>       Instala pacotes de um arquivo exportado
 
         Provisionamento e Office:
-          winprovision apply <perfil>         Aplica perfil declarativo ou receita de fase
+          winprovision apply <perfil>         Aplica perfil declarativo
           winprovision profile validate       Valida um arquivo de perfil declarativo
           winprovision office                 Instala, baixa, exporta XML ou remove o Office
           winprovision unattend               Planeja, gera ou valida autounattend.xml
@@ -126,7 +126,7 @@ public static class CliHelp
           winprovision source add --provider installer --name <nome> --url <pasta|https://...> [--allow-unsigned]
           winprovision pkg-index <pasta> [--json]   (gera o index.json para publicar a pasta por https)
           winprovision offline export <colecao.ubundle> <saida.zip> [--json]   (instaladores para uso sem internet)
-          winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--phase setup-complete|first-logon] [--json]   (instala sem internet)
+          winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--phase first-logon] [--json]   (instala sem internet)
           winprovision export <caminho.json|.ubundle> [--source <src>] [--include-versions]
           winprovision import <caminho.json|.ubundle> [--ignore-unavailable] [--ignore-versions]
           winprovision collection apply <pasta> [--allow-unsigned] [--yes] [--silent] [--relaunched] [--json]
@@ -204,7 +204,6 @@ public static class CliHelp
           winprovision logs export <caminho.zip> [--json]
           winprovision bootstrap [all|winget|msstore|choco|winps|pwsh|tools] [--force]
           winprovision error <código-hex-ou-decimal>
-          winprovision apply <perfil.json> --phase setup-complete|first-logon|interactive [--continue-on-error] [--json]
 
         Perfil declarativo (tema, papel de parede e pacotes):
           winprovision apply <arquivo.json|pasta|gist:ID|URL do Gist> [--dry-run] [--json]

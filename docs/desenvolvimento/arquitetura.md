@@ -84,7 +84,7 @@ Serviços de suporte desacoplados, cada um em seu próprio projeto:
 
 ### `src/Extensions/` (13 projetos) e `src/Vendor/` (1 projeto)
 
-- **Provisioning** (6 projetos em `src/Extensions/Provisioning/`): `Provisioning.SystemTweaks`, `Provisioning.AppxCleanup`, `Provisioning.Office` (Microsoft Office Deployment Tool — ODT), `Provisioning.Profile`, `Provisioning.Unattend` e `Provisioning.Orchestrator`.
+- **Provisioning** (4 projetos em `src/Extensions/Provisioning/`): `Provisioning.Office` (Microsoft Office Deployment Tool — ODT), `Provisioning.Profile`, `Provisioning.Unattend` e `Provisioning.Orchestrator`.
 - **Distribuição LAN** (`src/Extensions/Lan/Platform.LanDistribution`): descoberta e transferência de pacotes e perfis na rede local usando o protocolo LocalSend v2.
 - **Pacotes Offline** (`Extensions.OfflinePackage`): empacotamento e instalação sem acesso à internet.
 - **Windows Update** (`Extensions.WindowsUpdate`): consulta e gerenciamento de atualizações do sistema operacional.
@@ -97,7 +97,7 @@ Serviços de suporte desacoplados, cada um em seu próprio projeto:
 
 | Projeto | Artefato | Função |
 | --- | --- | --- |
-| `WinProvision.Cli` | `winprovision.exe` | Interface de linha de comando NativeAOT, usada por usuários, scripts, agendador e modos de provisionamento (`SetupComplete` / `FirstLogon`). |
+| `WinProvision.Cli` | `winprovision.exe` | Interface de linha de comando NativeAOT, usada por usuários, scripts, agendador e provisionamento. |
 | `WinProvision.Composition` | Biblioteca | Raiz de composição (`GuiComposition`) que conecta provedores, serviços de plataforma e extensões (incluindo `Extensions.WinPe`) à interface gráfica. |
 | `WinProvision.Gui` | `WinProvision.Gui.exe` | Interface desktop em **Avalonia 12** com compiled bindings, página **WinPE** independente de Provisionamento e publicação NativeAOT conjunta com a CLI. |
 | `WinProvision.PeAgent` | `winpe-agent.exe` | Executa a instalação dentro do WinPE; publicado junto com a CLI. |

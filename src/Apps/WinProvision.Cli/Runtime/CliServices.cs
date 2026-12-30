@@ -33,7 +33,7 @@ public interface ICliEngines
 public sealed record ProfileServices(ProvisioningRunner Runner, IProfileGitHubClient GitHub);
 
 /// <summary>Dependências que o runner usa. Montado por <see cref="CliComposition"/> ou por testes.</summary>
-/// <param name="Provisioning">Motor <c>SetupComplete</c>/<c>FirstLogon</c>. Nulo quando indisponível (testes).</param>
+/// <param name="Provisioning">Office: instalação, download, ODT e remoção. Nulo quando indisponível (testes).</param>
 /// <param name="LogDirectory">Pasta dos logs de <c>apply</c>. Nula desativa o log em arquivo.</param>
 /// <param name="Settings">Preferências gerais de <c>config</c>. Nulo quando indisponível.</param>
 /// <param name="Logs">Leitura e limpeza de <c>logs</c>. Nulo quando indisponível.</param>
@@ -71,9 +71,6 @@ public sealed record CliServices(
 {
     /// <summary>Pedido ao aplicativo aberto; nulo usa o canal real.</summary>
     public Func<string, CancellationToken, Task<AppReply?>>? AppChannel { get; init; }
-
-    /// <summary>Onde o <c>offline install --phase setup-complete</c> agenda o primeiro logon.</summary>
-    public IRegistryService? SystemRegistry { get; init; }
 
     /// <summary>Com que o primeiro logon cria a tarefa sem elevação.</summary>
     public IProcessRunner? Processes { get; init; }
