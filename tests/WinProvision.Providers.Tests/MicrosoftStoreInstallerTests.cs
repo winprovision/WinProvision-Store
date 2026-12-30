@@ -44,7 +44,7 @@ public sealed class MicrosoftStoreInstallerTests
         files.ExistingFiles.Add(files.StoreAlias);
         var runner = new FakeProcessRunner(_ => new ProcessRunResult(exitCode, stdout, stderr, false));
         var remover = new FakeAppxRemover(_ => removeResult ?? OperationResult.Ok("removido"));
-        var installer = new StoreInstaller(new StoreClient(runner, files), remover);
+        var installer = new StoreInstaller(new StoreClient(runner, files), remover, selfUpdateWait: TimeSpan.Zero);
         return (installer, runner, remover);
     }
 
@@ -133,6 +133,23 @@ public sealed class MicrosoftStoreInstallerTests
 
         Assert.False(result.IsSuccess);
         Assert.Equal(OperationErrorCode.ProcessNonZeroExit, result.ErrorCode);
+    }
+
+    /// <summary>A Store se atualiza no meio do pedido (instalação nova) e o Windows encerra o <c>store.exe</c>.</summary>
+    [Fact]
+    public async Task InstallInterruptedByTheStoreSelfUpdateIsRetried()
+    {
+        var files = new FakeStoreFiles();
+        files.ExistingFiles.Add(files.StoreAlias);
+        var calls = 0;
+        var runner = new FakeProcessRunner(_ => new ProcessRunResult(++calls == 1 ? ExitCodeStatusControlC : 0, "", "", false));
+        var installer = new StoreInstaller(new StoreClient(runner, files), new FakeAppxRemover(_ => OperationResult.Ok("ok")),
+            selfUpdateWait: TimeSpan.Zero);
+
+        var result = await installer.InstallAsync(VsCodeProductId);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(2, runner.Calls.Count);
     }
 
     [Fact]

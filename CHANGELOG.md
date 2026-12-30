@@ -8,6 +8,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Corrigido
 
+- **Microsoft Store — instalação nova:** o app espera até cerca de 10 minutos pelo `store.exe` depois do `wsreset` (sem rede, continua desistindo em 30 s) e repete a instalação quando a Store se atualiza no meio dela.
 - **App — itens por usuário:** o processo sem elevação processa só o que recebeu, sem repetir o que já falhou no processo principal (a janela mostrava o erro errado).
 - **App — retomada sem o pendrive:** a retomada do `collection apply` usa uma cópia local da coleção, então funciona mesmo que o pendrive ou a mídia de origem já tenha sido retirada.
 - **Provisionamento — expansor Armazenamento:** abrir um erro `system.paging` expande automaticamente o expansor **Armazenamento** em **Sistema e Privacidade**, deixando os campos de paginação visíveis. Removidas chaves de idioma órfãs de disco/drivers/`Compact OS`.

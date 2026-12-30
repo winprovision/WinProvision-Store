@@ -17,6 +17,10 @@ public sealed class StoreBootstrap : IEngineBootstrap
     private static readonly TimeSpan DefaultPollInterval = TimeSpan.FromSeconds(2);
     private const int DefaultMaxProbeAttempts = 15;
 
+    // Cerca de 10 minutos: numa instalação nova, o store.exe só chega com a versão que o wsreset manda baixar.
+    private const int DefaultDownloadProbeAttempts = 300;
+    private readonly int _downloadProbeAttempts;
+
     private readonly StoreClient _client;
     private readonly IStoreFileProbe _files;
     private readonly IExecutionEnvironment _environment;
@@ -28,8 +32,10 @@ public sealed class StoreBootstrap : IEngineBootstrap
         IStoreFileProbe files,
         IExecutionEnvironment environment,
         TimeSpan? pollInterval = null,
-        int maxProbeAttempts = DefaultMaxProbeAttempts)
+        int maxProbeAttempts = DefaultMaxProbeAttempts,
+        int downloadProbeAttempts = DefaultDownloadProbeAttempts)
     {
+        _downloadProbeAttempts = downloadProbeAttempts;
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _files = files ?? throw new ArgumentNullException(nameof(files));
         _environment = environment ?? throw new ArgumentNullException(nameof(environment));
@@ -96,7 +102,13 @@ public sealed class StoreBootstrap : IEngineBootstrap
         if (run.Value is null)
             return OperationResult.Fail(run.ErrorCode, run.Message ?? "Falha ao executar wsreset.exe.");
 
-        for (int attempt = 1; attempt <= _maxProbeAttempts; attempt++)
+        // Com erro na saída (ex.: sem rede) nada foi pedido à Store: não adianta esperar o download.
+        var failed = $"{run.Value.StandardOutput}\n{run.Value.StandardError}".Contains("Error:", StringComparison.OrdinalIgnoreCase);
+        var attempts = failed ? _maxProbeAttempts : Math.Max(_maxProbeAttempts, _downloadProbeAttempts);
+        if (!failed)
+            progress?.Report(new OperationProgress(ProgressStage, Message: "Aguardando a Microsoft Store ser baixada e registrada..."));
+
+        for (int attempt = 1; attempt <= attempts; attempt++)
         {
             if (attempt > 1 && _pollInterval > TimeSpan.Zero)
                 await Task.Delay(_pollInterval, cancellationToken).ConfigureAwait(false);
