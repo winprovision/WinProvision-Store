@@ -41,6 +41,7 @@ using WinProvision.Gui.Shared.Models;
 using WinProvision.Gui.Shared.Styles;
 using WinProvision.Gui.Shell;
 using WinProvision.Composition;
+using WinProvision.Gui.Features.AppModule;
 using WinProvision.Contracts.Scheduling;
 using WinProvision.Core.Ipc;
 using WinProvision.Core.Diagnostics;
@@ -510,6 +511,8 @@ public partial class App : Application
                 viewModel.Navigate(NavKeys.History);
             };
 
+            var appModel = new AppViewModel(orchestrator, services.AppLauncher!.ApplyAsync);
+
             var window = new MainWindow(
                 discover,
                 updates,
@@ -528,7 +531,8 @@ public partial class App : Application
                     new MoreView { DataContext = viewModel },
                     officeView,
                     new AccountView { DataContext = accountModel },
-                    new WinPeView { DataContext = winPeModel })
+                    new WinPeView { DataContext = winPeModel },
+                    new AppPageView { DataContext = appModel })
             { DataContext = viewModel };
 
             // BLOCO-53: consumo só durante o processamento (memória liberada ao terminar, EcoQoS se minimizado).

@@ -45,7 +45,7 @@ public sealed partial class LogsViewModel : ObservableObject
         Sources =
         [
             new LogSourceChoice(null, Localizer.T("All sources (logs)")),
-            new LogSourceChoice(ProvisioningSource, Localizer.T("Provisioning")),
+            new LogSourceChoice(ProvisioningSource, "Unattend"),
             .. LogSources.Known.Select(source => new LogSourceChoice(source, Label(source))),
         ];
         Levels =

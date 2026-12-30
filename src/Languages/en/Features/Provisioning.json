@@ -257,7 +257,7 @@
   "One folder per line (e.g. Intel VMD/IRST or VirtIO drivers).": "One folder per line (e.g. Intel VMD/IRST or VirtIO drivers).",
   "Notepad": "Notepad",
   "Search profiles and settings": "Search profiles and settings",
-  "At first logon the file applies the WinProvision\\App folder. Export it from the package collection and put it on the installation USB drive.": "At first logon the file applies the WinProvision\\App folder. Export it from the package collection and put it on the installation USB drive.",
+  "At first logon the file applies the WinProvision\\App folder. Export it on the App page and put it on the installation USB drive.": "At first logon the file applies the WinProvision\\App folder. Export it on the App page and put it on the installation USB drive.",
   "The profile {0} will be applied now and may change settings and Windows. Continue?": "The profile {0} will be applied now and may change settings and Windows. Continue?",
   "Profiles and wallpapers saved in your private cloud": "Profiles and wallpapers saved in your private cloud"
 }

@@ -128,64 +128,6 @@ public sealed class BundlesService(MultiProviderOrchestrator orchestrator, ISett
             : OperationResult.Ok(message);
     }
 
-    /// <summary>Exporta a pasta <c>WinProvision\App\</c> com o MSI, a coleção (online ou ZIP offline) e <c>office.xml</c> opcional.</summary>
-    public async Task<OperationResult> ExportAppFolderAsync(string outputDirectory, string msiPath, bool offline, string? officeXmlPath = null)
-    {
-        var tempDir = Path.Combine(Path.GetTempPath(), $"winprovision-app-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(tempDir);
-        try
-        {
-            string? onlinePath = null;
-            string? offlinePath = null;
-            IReadOnlyList<OfflineSkipped> skipped = [];
-
-            if (offline)
-            {
-                var zipPath = Path.Combine(tempDir, WinProvision.Contracts.Provisioning.ProvisioningMediaLayout.OfflineCollectionFileName);
-                var requests = _items
-                    .Select(item => new OfflineRequest(item.Row.Identity.ProviderId, item.Row.Id, item.Row.Name, item.Row.Version))
-                    .ToList();
-                var builder = new OfflinePackageBuilder((request, directory, inner) =>
-                    orchestrator.DownloadForOfflineAsync(new PackageIdentity(request.ProviderId, request.PackageId),
-                        directory, inner, new OperationDescription(request.Name) { Step = true }), AppContext.BaseDirectory);
-                var report = await builder.BuildAsync(requests, zipPath, null, CancellationToken.None);
-                skipped = report.Skipped;
-                if (report.ZipPath is null)
-                    return Summary(report);
-                offlinePath = report.ZipPath;
-            }
-            else
-            {
-                onlinePath = Path.Combine(tempDir, WinProvision.Contracts.Provisioning.ProvisioningMediaLayout.OnlineCollectionFileName);
-                await File.WriteAllBytesAsync(onlinePath, Serialize());
-            }
-
-            var exported = AppFolderExporter.Export(new AppFolderExportRequest(
-                outputDirectory,
-                msiPath,
-                OnlineBundlePath: onlinePath,
-                OfflineZipPath: offlinePath,
-                OfficeXmlPath: officeXmlPath,
-                Skipped: skipped));
-            if (!exported.IsSuccess || exported.Value is null)
-                return exported;
-
-            var message = string.Format(Localizer.T("App folder exported to {0}"), exported.Value.AppDirectory);
-            if (skipped.Count > 0)
-            {
-                message += " " + string.Join(" ", skipped.Select(item => $"{item.Name}: {item.Reason}"));
-                return OperationResult.Fail(OperationErrorCode.NotSupported, message);
-            }
-
-            return OperationResult.Ok(message);
-        }
-        finally
-        {
-            if (Directory.Exists(tempDir))
-                Directory.Delete(tempDir, recursive: true);
-        }
-    }
-
     /// <summary>
     /// Confere o pacote, pergunta o que instalar e instala. <paramref name="confirm"/> devolve nulo para desistir; senão,
     /// se os instaladores sem assinatura foram aceitos.

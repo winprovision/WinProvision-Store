@@ -164,11 +164,11 @@
             </Grid>
         </TabItem>
 
-        <TabItem automation:AutomationProperties.Name="{t:Translate Provisioning}">
+        <TabItem automation:AutomationProperties.Name="Unattend">
             <TabItem.Header>
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <controls:SvgIcon Path="icon:object.document" Width="16" Height="16"/>
-                    <TextBlock Text="{t:Translate Provisioning}" VerticalAlignment="Center"/>
+                    <TextBlock Text="Unattend" VerticalAlignment="Center"/>
                 </StackPanel>
             </TabItem.Header>
             <Grid RowDefinitions="*,Auto" RowSpacing="10" Margin="0,8,0,0">

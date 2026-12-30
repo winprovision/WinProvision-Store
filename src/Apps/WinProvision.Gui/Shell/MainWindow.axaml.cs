@@ -37,6 +37,7 @@ using WinProvision.Gui.Features.Office;
 using WinProvision.Gui.Features.Unattend;
 using WinProvision.Gui.Shared.Controls;
 using WinProvision.Gui.Features.Managers;
+using WinProvision.Gui.Features.AppModule;
 using WinProvision.Gui.Features.Provisioning;
 using WinProvision.Gui.Features.Settings;
 using WinProvision.Gui.Features.Updates;
@@ -64,7 +65,8 @@ public partial class MainWindow : Window
         MoreView morePage,
         OfficeView officePage,
         AccountView accountPage,
-        WinPeView winPePage)
+        WinPeView winPePage,
+        AppPageView appPage)
     {
         InitializeComponent();
         Taskbar.TaskbarProgressPresenter.Attach(this);
@@ -81,7 +83,8 @@ public partial class MainWindow : Window
             [NavKeys.Installed] = (InstalledPageHost, installedPage),
             [NavKeys.Bundles] = (BundlesPageHost, bundlesPage),
             [NavKeys.WinPe] = (WinPePageHost, winPePage),
-            [NavKeys.Provisioning] = (ProvisioningPageHost, provisioningPage),
+            [NavKeys.Unattend] = (UnattendPageHost, provisioningPage),
+            [NavKeys.App] = (AppPageHost, appPage),
             [NavKeys.Managers] = (ManagersPageHost, managersPage),
             [NavKeys.Lan] = (LanPageHost, lanPage),
             [NavKeys.Logs] = (LogsPageHost, logsPage),
@@ -113,7 +116,7 @@ public partial class MainWindow : Window
             (NavKeys.GitRepositories, SearchOf(gitRepositoriesPage)),
             (NavKeys.AgentSkills, SearchOf(agentSkillsPage)),
             (NavKeys.Lan, SearchOf(lanPage)),
-            (NavKeys.Provisioning, SearchOf(provisioningPage)),
+            (NavKeys.Unattend, SearchOf(provisioningPage)),
             (NavKeys.More, morePage.Search),
         ];
         foreach (var page in new AbstractPackagesPage[] { discoverPage, updatesPage, installedPage, bundlesPage })
@@ -314,7 +317,7 @@ public partial class MainWindow : Window
         if (_activePageKey is { } previous && _pageHosts.TryGetValue(previous, out var oldEntry))
         {
             oldEntry.Host.Content = null;
-            if (previous == NavKeys.Provisioning)
+            if (previous == NavKeys.Unattend)
                 CanvasAssetCache.Shared.ClearBitmaps();
         }
 
@@ -430,8 +433,8 @@ public partial class MainWindow : Window
                 e.Handled = TryNavigate(NavKeys.Bundles);
                 break;
 
-            case GlobalShortcutAction.NavigateProvisioning:
-                e.Handled = TryNavigate(NavKeys.Provisioning);
+            case GlobalShortcutAction.NavigateUnattend:
+                e.Handled = TryNavigate(NavKeys.Unattend);
                 break;
 
             case GlobalShortcutAction.CloseOverlay:

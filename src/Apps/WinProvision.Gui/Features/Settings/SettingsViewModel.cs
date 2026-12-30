@@ -189,7 +189,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         nameof(LocalFileNameText), nameof(SelectedMaxBackups), nameof(MaxBackupsCustomText),
         nameof(ProhibitElevation), nameof(CacheAdminOnce), nameof(CacheAdminPerBatch),
         nameof(AllowCustomArguments), nameof(AllowPrePostCommands), nameof(AllowCustomManagerPaths), nameof(AllowImportingArguments), nameof(AllowImportingCommands), nameof(ForceKillProcesses), nameof(ExpandEnvVarsWithPercentSyntax),
-        nameof(WindowsUpdateEnabled), nameof(DriversEnabled), nameof(AgentSkillsEnabled), nameof(GitRepositoriesEnabled), nameof(ProvisioningEnabled), nameof(LanExtensionEnabled), nameof(OfficeExtensionEnabled), nameof(UnattendExtensionEnabled),
+        nameof(WindowsUpdateEnabled), nameof(DriversEnabled), nameof(AgentSkillsEnabled), nameof(GitRepositoriesEnabled), nameof(LanExtensionEnabled), nameof(OfficeExtensionEnabled),
         nameof(SelectedTheme), nameof(UseSystemFont), nameof(SelectedNavMode), nameof(SelectedLanguage),
         nameof(ShowIcons), nameof(ShowIllustrations), nameof(SelectUpdatesByDefault), nameof(SelectedStartup), nameof(AutoSoftwareRendering),
         nameof(KeepRunningInBackground), nameof(ShowTrayIcon), nameof(ShowVersionInTitleBar), nameof(DisableListingTimeout), nameof(OptimizeBackgroundCpu), nameof(InstallInstalledInBundles), nameof(IconDatabaseUrlText), nameof(CheckIntegrityAtStartup), nameof(WaitForInternet), nameof(BackgroundApi),
@@ -579,7 +579,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         base.OnPropertyChanged(e);
         if (e.PropertyName is nameof(WindowsUpdateEnabled) or nameof(DriversEnabled)
             or nameof(AgentSkillsEnabled) or nameof(GitRepositoriesEnabled)
-            or nameof(ProvisioningEnabled) or nameof(LanExtensionEnabled) or nameof(OfficeExtensionEnabled) or nameof(UnattendExtensionEnabled))
+            or nameof(LanExtensionEnabled) or nameof(OfficeExtensionEnabled))
             ExtensionsChanged?.Invoke(CurrentExtensions);
         if (_autoSave && e.PropertyName is nameof(SelectedTheme) or nameof(UseSystemFont) or nameof(SelectedNavMode)
             or nameof(KeepRunningInBackground) or nameof(ShowTrayIcon)
@@ -659,16 +659,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     private bool _gitRepositoriesEnabled;
 
     [ObservableProperty]
-    private bool _provisioningEnabled;
-
-    [ObservableProperty]
     private bool _lanExtensionEnabled;
 
     [ObservableProperty]
     private bool _officeExtensionEnabled;
-
-    [ObservableProperty]
-    private bool _unattendExtensionEnabled;
 
     /// <summary>As extensões ligadas mudaram (chave, importação ou redefinição): a barra lateral acompanha.</summary>
     public event Action<ExtensionSettings>? ExtensionsChanged;
@@ -679,10 +673,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         Drivers = DriversEnabled,
         AgentSkills = AgentSkillsEnabled,
         GitRepositories = GitRepositoriesEnabled,
-        Provisioning = ProvisioningEnabled,
         Lan = LanExtensionEnabled,
         Office = OfficeExtensionEnabled,
-        Unattend = UnattendExtensionEnabled,
     };
 
     // ── Operações ─────────────────────────────────────────────────────────
@@ -918,10 +910,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         DriversEnabled = settings.Extensions.Drivers;
         AgentSkillsEnabled = settings.Extensions.AgentSkills;
         GitRepositoriesEnabled = settings.Extensions.GitRepositories;
-        ProvisioningEnabled = settings.Extensions.Provisioning;
         LanExtensionEnabled = settings.Extensions.Lan;
         OfficeExtensionEnabled = settings.Extensions.Office;
-        UnattendExtensionEnabled = settings.Extensions.Unattend;
 
         AutoUpdateEnabled = settings.AutoUpdate.Enabled;
         SelfUpdateEnabled = settings.AutoUpdate.SelfUpdateEnabled;
@@ -1175,10 +1165,8 @@ public sealed partial class SettingsViewModel : ObservableObject
                     Drivers = DriversEnabled,
                     AgentSkills = AgentSkillsEnabled,
                     GitRepositories = GitRepositoriesEnabled,
-                    Provisioning = ProvisioningEnabled,
                     Lan = LanExtensionEnabled,
                     Office = OfficeExtensionEnabled,
-                    Unattend = UnattendExtensionEnabled,
                 },
                 AutoUpdate = baseline.AutoUpdate with
                 {

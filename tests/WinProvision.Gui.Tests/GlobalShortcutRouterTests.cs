@@ -17,7 +17,7 @@ public sealed class GlobalShortcutRouterTests
     [InlineData(Key.D2, KeyModifiers.Control, false, GlobalShortcutAction.NavigateUpdates)]
     [InlineData(Key.D3, KeyModifiers.Control, false, GlobalShortcutAction.NavigateInstalled)]
     [InlineData(Key.D4, KeyModifiers.Control, false, GlobalShortcutAction.NavigateBundles)]
-    [InlineData(Key.D5, KeyModifiers.Control, false, GlobalShortcutAction.NavigateProvisioning)]
+    [InlineData(Key.D5, KeyModifiers.Control, false, GlobalShortcutAction.NavigateUnattend)]
     [InlineData(Key.F5, KeyModifiers.None, false, GlobalShortcutAction.ReloadPage)]
     [InlineData(Key.R, KeyModifiers.Control, false, GlobalShortcutAction.ReloadPage)]
     [InlineData(Key.Left, KeyModifiers.Alt, false, GlobalShortcutAction.NavigateBack)]

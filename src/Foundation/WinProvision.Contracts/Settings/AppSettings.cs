@@ -180,13 +180,9 @@ public sealed record ExtensionSettings
 
     public bool GitRepositories { get; set; }
 
-    public bool Provisioning { get; set; }
-
     public bool Lan { get; set; }
 
     public bool Office { get; set; }
-
-    public bool Unattend { get; set; }
 
     /// <summary>Extensões fixadas pelos blocos 65/66. Só é lida enquanto <see cref="NavigationSettings.More"/> for nulo.</summary>
     public string Pinned { get; set; } = "";

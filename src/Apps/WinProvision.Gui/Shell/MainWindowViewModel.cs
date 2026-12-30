@@ -53,7 +53,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
             new(NavKeys.Updates, Localizer.T("Software updates"), "icon:action.refresh", "BLOCO-33"),
             new(NavKeys.Installed, Localizer.T("Installed packages"), "icon:nav.installed", "BLOCO-33"),
             new(NavKeys.Bundles, Localizer.T("Package collection"), "icon:nav.collection", "BLOCO-34"),
+            // Os três módulos do provisionamento, juntos: instalação, configuração e programas.
             new(NavKeys.WinPe, "WinPE", "icon:hardware.storage", "BLOCO-595"),
+            new(NavKeys.Unattend, "Unattend", "icon:object.document", "BLOCO-674"),
+            new(NavKeys.App, "App", "icon:object.package", "BLOCO-674"),
         ];
         // Extensões: fora do menu até serem ativadas em Configurações > Extensões (BLOCO-65).
         _extensionItems =
@@ -62,7 +65,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
             new(NavKeys.Drivers, "Drivers", "icon:nav.installed", "BLOCO-63"),
             new(NavKeys.AgentSkills, "Agent Skills", "icon:object.document", "BLOCO-64"),
             new(NavKeys.GitRepositories, Localizer.T("Git repositories"), "icon:nav.collection", "BLOCO-63") { ProviderIconId = ProviderIcons.Git },
-            new(NavKeys.Provisioning, Localizer.T("Provisioning"), "icon:object.document", "BLOCO-35"),
             new(NavKeys.Lan, "LAN", "icon:object.globe", "BLOCO-35"),
             new(NavKeys.Office, "Office", "icon:nav.apps", "BLOCO-86") { ProviderIconId = ProviderIcons.Office },
         ];
@@ -138,7 +140,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     public static bool IsExtensionKey(string key) =>
-        key is NavKeys.WindowsUpdate or NavKeys.Drivers or NavKeys.AgentSkills or NavKeys.GitRepositories or NavKeys.Provisioning or NavKeys.Lan or NavKeys.Office;
+        key is NavKeys.WindowsUpdate or NavKeys.Drivers or NavKeys.AgentSkills or NavKeys.GitRepositories or NavKeys.Lan or NavKeys.Office;
 
     /// <summary>Há extensão desligada, ou seja, ainda há página para acrescentar.</summary>
     public bool HasDisabledExtensions => !_extensionItems.All(IsEnabled);
@@ -246,7 +248,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
         NavKeys.Drivers => _enabledExtensions.Drivers,
         NavKeys.AgentSkills => _enabledExtensions.AgentSkills,
         NavKeys.GitRepositories => _enabledExtensions.GitRepositories,
-        NavKeys.Provisioning => _enabledExtensions.Provisioning,
         NavKeys.Lan => _enabledExtensions.Lan,
         NavKeys.Office => _enabledExtensions.Office,
         _ => true,
@@ -359,7 +360,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsInstalledSelected))]
     [NotifyPropertyChangedFor(nameof(IsBundlesSelected))]
     [NotifyPropertyChangedFor(nameof(IsWinPeSelected))]
-    [NotifyPropertyChangedFor(nameof(IsProvisioningSelected))]
+    [NotifyPropertyChangedFor(nameof(IsUnattendSelected))]
+    [NotifyPropertyChangedFor(nameof(IsAppSelected))]
     [NotifyPropertyChangedFor(nameof(IsManagersSelected))]
     [NotifyPropertyChangedFor(nameof(IsLanSelected))]
     [NotifyPropertyChangedFor(nameof(IsLogsSelected))]
@@ -483,7 +485,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public bool IsWinPeSelected => SelectedNav.Key == NavKeys.WinPe;
 
-    public bool IsProvisioningSelected => SelectedNav.Key == NavKeys.Provisioning;
+    public bool IsUnattendSelected => SelectedNav.Key == NavKeys.Unattend;
+
+    public bool IsAppSelected => SelectedNav.Key == NavKeys.App;
 
     public bool IsManagersSelected => SelectedNav.Key == NavKeys.Managers;
 
@@ -509,10 +513,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public bool IsOfficeSelected => SelectedNav.Key == NavKeys.Office;
 
-
     /// <summary>Páginas ainda não portadas mostram o texto de planejamento no lugar do conteúdo.</summary>
     public bool IsPlaceholderSelected => !(IsDiscoverSelected || IsUpdatesSelected || IsInstalledSelected || IsBundlesSelected || IsWinPeSelected
-        || IsProvisioningSelected || IsManagersSelected || IsLanSelected || IsLogsSelected || IsSettingsSelected
+        || IsUnattendSelected || IsAppSelected || IsManagersSelected || IsLanSelected || IsLogsSelected || IsSettingsSelected
         || IsHistorySelected || IsAccountSelected || IsMoreSelected || IsWindowsUpdateSelected || IsDriversSelected || IsAgentSkillsSelected || IsGitRepositoriesSelected || IsOfficeSelected);
 
     /// <summary>Atualiza o badge da seção Atualizações com a quantidade de atualizações pendentes.</summary>

@@ -13,7 +13,7 @@ O **WinProvision Store** ajuda você a gerar o arquivo `autounattend.xml` usado 
 
 ## Gerar pela interface
 
-1. Ative a extensão **Provisionamento** em **Configurações → Extensões**.
+1. Abra **Unattend** na barra lateral.
 2. Na etapa **Instalação**, escolha uma **Predefinição**, **Idioma**, **Teclado**, **Fuso horário**, **Edição**, **Arquitetura**, **Nome do PC (opcional)**, contas locais em **Gerenciar contas** (incluindo **Login automático** e **Configurar Wi-Fi** se desejar), **Pular requisitos do Windows 11** e **Scripts de implantação**. Você também pode usar **Prévia XML** e **Importar XML**.
 3. Na etapa **Sistema e Privacidade**, abra o expansor **Armazenamento** para definir se deseja desativar nomes curtos 8.3 e configurar o arquivo de paginação (aplicados no `specialize`). O disco, as partições e a imagem do Windows são escolhidos pelo Instalador do Windows ou pelo módulo **WinPE**.
 4. Na etapa **Revisar e Aplicar**, escolha:
@@ -23,7 +23,7 @@ O **WinProvision Store** ajuda você a gerar o arquivo `autounattend.xml` usado 
 
 O `autounattend.xml` com o WinProvision faz uma coisa só no primeiro logon: procura a pasta `WinProvision\App\` no disco do sistema e nas demais unidades (o pendrive de instalação, por exemplo), instala o `WinProvision.Store-*.msi` dela se o aplicativo ainda não estiver instalado e roda `winprovision collection apply` nessa pasta. Sem a pasta, nada acontece. Uma janela mostra o andamento e o resumo; fechá-la não cancela a instalação. Se a rede faltar ou o computador reiniciar, a retomada é da própria aplicação da coleção, com a mesma janela. Ela usa uma cópia local da coleção, então o pendrive pode ser retirado depois do primeiro logon.
 
-Para montar a pasta, use **Coleção de pacotes → Exportar WinProvision\App\** (onde também se escolhe, se quiser, um `office.xml` gerado na página **Office**) ou `winprovision collection export` e copie-a para o pendrive. O XML não muda quando a coleção muda. O registro fica em `C:\ProgramData\WinProvision\Logs\unattend-first-logon.log`.
+Para montar a pasta, use a [página **App**](../pacotes/colecoes.md#página-app) (**Exportar online** ou **Exportar offline (ZIP)**) ou `winprovision collection export` e copie-a para o pendrive. O XML não muda quando a coleção muda. O registro fica em `C:\ProgramData\WinProvision\Logs\unattend-first-logon.log`.
 
 ## Pela linha de comando
 

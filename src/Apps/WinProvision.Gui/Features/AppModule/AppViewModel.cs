@@ -1,0 +1,256 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Packages;
+using WinProvision.Contracts.Provisioning;
+using WinProvision.Engine.Base.Bundles;
+using WinProvision.Extensions.OfflinePackage;
+using WinProvision.Orchestration;
+using WinProvision.Platform.Localization;
+
+namespace WinProvision.Gui.Features.AppModule;
+
+/// <summary>
+/// BLOCO-674: a página do módulo App. Escolhe uma coleção e, se quiser, um <c>office.xml</c>; aplica neste PC ou monta a
+/// pasta <c>WinProvision\App\</c> para levar a outra máquina. A coleção é montada na página de coleções.
+/// </summary>
+public sealed partial class AppViewModel(
+    MultiProviderOrchestrator orchestrator,
+    Func<string?, string?, CancellationToken, Task<OperationResult>> apply) : ObservableObject
+{
+    private const int MaxBundleBytes = 16 * 1024 * 1024;
+
+    private int _packageCount;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CollectionText))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(ExportOfflineCommand))]
+    private string? _collectionPath;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OfficeText), nameof(HasOffice))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
+    private string? _officePath;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MsiText))]
+    [NotifyCanExecuteChangedFor(nameof(ExportOnlineCommand), nameof(ExportOfflineCommand))]
+    private string? _msiPath;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PickCollectionCommand), nameof(PickOfficeCommand), nameof(RemoveOfficeCommand),
+        nameof(PickMsiCommand), nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(ExportOfflineCommand))]
+    private bool _isBusy;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatus))]
+    private string _statusMessage = "";
+
+    /// <summary>Ligados pela tela: seletores de arquivo e a confirmação antes de instalar.</summary>
+    public Func<string, string[], Task<string?>>? PickFile { get; set; }
+
+    public Func<Task<string?>>? PickFolder { get; set; }
+
+    public Func<Task<bool>>? Confirm { get; set; }
+
+    public bool HasStatus => StatusMessage.Length > 0;
+
+    public bool HasOffice => OfficePath is not null;
+
+    public string CollectionText => CollectionPath is not { } path ? Localizer.T("None")
+        : IsOfflinePackage(path) ? string.Format(Localizer.T("{0} · offline ZIP"), Path.GetFileName(path))
+        : string.Format(Localizer.T("{0} · {1} packages"), Path.GetFileName(path), _packageCount);
+
+    public string OfficeText => OfficePath is { } path ? Path.GetFileName(path) : Localizer.T("None (optional)");
+
+    public string MsiText => MsiPath is { } path ? Path.GetFileName(path) : Localizer.T("None");
+
+    private bool IsIdle => !IsBusy;
+
+    private bool CanRemoveOffice => !IsBusy && HasOffice;
+
+    private bool CanApply => !IsBusy && (CollectionPath is not null || OfficePath is not null);
+
+    private bool CanExportOffline => !IsBusy && CollectionPath is not null && MsiPath is not null;
+
+    // Um ZIP offline não volta a ser coleção online.
+    private bool CanExportOnline => CanExportOffline && !IsOfflinePackage(CollectionPath!);
+
+    private static bool IsOfflinePackage(string path) => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private async Task PickCollectionAsync()
+    {
+        if (await Pick(Localizer.T("Choose collection"), ["*.ubundle", "*.json", "*.zip"]) is { } path)
+            await OpenCollectionAsync(path);
+    }
+
+    /// <summary>Aceita o arquivo só se der para ler; senão mantém a escolha anterior.</summary>
+    public async Task OpenCollectionAsync(string path)
+    {
+        StatusMessage = "";
+        if (!IsOfflinePackage(path))
+        {
+            if (await ReadBundleAsync(path) is not { } bundle)
+                return;
+            _packageCount = bundle.Entries.Count;
+        }
+
+        CollectionPath = path;
+        // O mesmo caminho pode ter mudado de conteúdo.
+        OnPropertyChanged(nameof(CollectionText));
+    }
+
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private async Task PickOfficeAsync()
+    {
+        if (await Pick(Localizer.T("Choose office.xml..."), ["*.xml"]) is { } path)
+            OfficePath = path;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRemoveOffice))]
+    private void RemoveOffice() => OfficePath = null;
+
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private async Task PickMsiAsync()
+    {
+        if (await Pick(Localizer.T("Select WinProvision Store MSI installer"), ["*.msi"]) is { } path)
+            MsiPath = path;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanApply))]
+    private async Task ApplyAsync()
+    {
+        if (Confirm is not null && !await Confirm())
+            return;
+
+        await RunAsync(async () =>
+        {
+            StatusMessage = Localizer.T("Applying. Follow the progress window.");
+            var result = await apply(CollectionPath, OfficePath, CancellationToken.None);
+            StatusMessage = result.Status == OperationStatus.NeedsReboot
+                ? Localizer.T("Applied. Restart the computer to finish.")
+                : result.IsSuccess
+                    ? Localizer.T("Applied.")
+                    : result.NativeExitCode is { } code
+                        ? string.Format(Localizer.T("Could not apply everything (code {0})."), code)
+                        : string.Format(Localizer.T("Could not apply everything: {0}"), result.Message);
+        });
+    }
+
+    [RelayCommand(CanExecute = nameof(CanExportOnline))]
+    private Task ExportOnlineAsync() => ExportAsync(offline: false);
+
+    [RelayCommand(CanExecute = nameof(CanExportOffline))]
+    private Task ExportOfflineAsync() => ExportAsync(offline: true);
+
+    private async Task ExportAsync(bool offline)
+    {
+        if (PickFolder is null || await PickFolder() is not { } output)
+            return;
+
+        await RunAsync(async () =>
+        {
+            var collection = CollectionPath!;
+            var workDirectory = Path.Combine(Path.GetTempPath(), $"winprovision-app-{Guid.NewGuid():N}");
+            try
+            {
+                string? online = null, zip = null;
+                IReadOnlyList<OfflineSkipped> skipped = [];
+                if (IsOfflinePackage(collection))
+                {
+                    zip = collection;
+                }
+                else if (!offline)
+                {
+                    online = collection;
+                }
+                else
+                {
+                    if (await ReadBundleAsync(collection) is not { } bundle)
+                        return;
+
+                    StatusMessage = Localizer.T("Downloading the packages...");
+                    Directory.CreateDirectory(workDirectory);
+                    var report = await BuildOfflineAsync(bundle,
+                        Path.Combine(workDirectory, ProvisioningMediaLayout.OfflineCollectionFileName));
+                    skipped = report.Skipped;
+                    if (report.ZipPath is null)
+                    {
+                        StatusMessage = Join(Localizer.T("No package could be included in the offline ZIP."), skipped);
+                        return;
+                    }
+
+                    zip = report.ZipPath;
+                }
+
+                var exported = AppFolderExporter.Export(new AppFolderExportRequest(
+                    output, MsiPath!, OnlineBundlePath: online, OfflineZipPath: zip, OfficeXmlPath: OfficePath, Skipped: skipped));
+                StatusMessage = exported.Value is { } value
+                    ? Join(string.Format(Localizer.T("App folder exported to {0}"), value.AppDirectory), skipped)
+                    : exported.Message ?? "";
+            }
+            finally
+            {
+                if (Directory.Exists(workDirectory))
+                    Directory.Delete(workDirectory, recursive: true);
+            }
+        });
+    }
+
+    private Task<OfflineBuildReport> BuildOfflineAsync(PackageBundle bundle, string zipPath)
+    {
+        var requests = bundle.Entries
+            .Select(entry => new OfflineRequest(entry.ProviderId, entry.PackageId, entry.Name ?? entry.PackageId, entry.Version))
+            .ToList();
+        var builder = new OfflinePackageBuilder((request, directory, token) => orchestrator.DownloadForOfflineAsync(
+            new PackageIdentity(request.ProviderId, request.PackageId), directory, token,
+            new OperationDescription(request.Name) { Step = true }), AppContext.BaseDirectory);
+        return builder.BuildAsync(requests, zipPath, null, CancellationToken.None);
+    }
+
+    private static string Join(string message, IReadOnlyList<OfflineSkipped> skipped) =>
+        skipped.Count == 0 ? message : message + " " + string.Join(" ", skipped.Select(item => $"{item.Name}: {item.Reason}"));
+
+    private async Task<PackageBundle?> ReadBundleAsync(string path)
+    {
+        try
+        {
+            if (new FileInfo(path).Length > MaxBundleBytes)
+            {
+                StatusMessage = Localizer.T("The collection file exceeds 16 MB.");
+                return null;
+            }
+
+            var parsed = PackageBundleCodec.Parse(await File.ReadAllBytesAsync(path));
+            if (parsed.Value is null)
+                StatusMessage = parsed.Message ?? Localizer.T("Could not read the collection.");
+            return parsed.Value;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = ex.Message;
+            return null;
+        }
+    }
+
+    private Task<string?> Pick(string title, string[] patterns) =>
+        PickFile is null ? Task.FromResult<string?>(null) : PickFile(title, patterns);
+
+    private async Task RunAsync(Func<Task> work)
+    {
+        IsBusy = true;
+        try
+        {
+            await work();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+}

@@ -69,7 +69,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         _apply = apply ?? throw new ArgumentNullException(nameof(apply));
         _gitHub = gitHub ?? throw new ArgumentNullException(nameof(gitHub));
         _library = new ProvisioningLibrary(profilesDirectory);
-        Title = Localizer.T("Provisioning");
+        Title = "Unattend";
         SearchPlaceholder = Localizer.T("Search profiles and settings");
 
         Profiles = new(_library.Entries);
@@ -490,7 +490,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
 
         var saved = await Unattend.SaveAnswerFileAsync(UnattendFirstLogonBuilder.InsertWinProvision(Unattend.Plan));
         StatusMessage = saved
-            ? Unattend.StatusMessage + " " + Localizer.T("At first logon the file applies the WinProvision\\App folder. Export it from the package collection and put it on the installation USB drive.")
+            ? Unattend.StatusMessage + " " + Localizer.T("At first logon the file applies the WinProvision\\App folder. Export it on the App page and put it on the installation USB drive.")
             : Unattend.StatusMessage;
     }
 

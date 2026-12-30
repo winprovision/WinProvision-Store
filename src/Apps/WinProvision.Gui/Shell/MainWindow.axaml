@@ -127,10 +127,14 @@
                                 Grid.Row="0"
                                 IsVisible="{Binding IsWinPeSelected}"/>
 
-                <!-- Páginas exclusivas do WinProvision (BLOCO-35): Provisionamento, Gerenciadores, LAN e Logs. -->
-                <ContentControl x:Name="ProvisioningPageHost"
+                <!-- Páginas exclusivas do WinProvision (BLOCO-35): Unattend, App, Gerenciadores, LAN e Logs. -->
+                <ContentControl x:Name="UnattendPageHost"
                                 Grid.Row="0"
-                                IsVisible="{Binding IsProvisioningSelected}"/>
+                                IsVisible="{Binding IsUnattendSelected}"/>
+
+                <ContentControl x:Name="AppPageHost"
+                                Grid.Row="0"
+                                IsVisible="{Binding IsAppSelected}"/>
 
                 <ContentControl x:Name="ManagersPageHost"
                                 Grid.Row="0"

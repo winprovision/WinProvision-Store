@@ -26,6 +26,15 @@ Antes de abrir uma coleção importada que contenha opções fora do padrão —
 
 Na mesma página, você também pode gerar um arquivo `.zip` com os instaladores da coleção (**Exportar para uso offline**) ou instalar um pacote `.zip` já preparado (**Instalar pacote offline**). Veja o passo a passo completo em [Pacotes offline](pacotes-offline.md).
 
+## Página App
+
+A página **App** aplica uma coleção já pronta, sem abri-la para edição:
+
+- **Coleção:** um `.ubundle`, um `.json` do WinGet ou um `.zip` offline.
+- **Office (opcional):** um `office.xml` gerado na [página Office](../provisionamento/microsoft-office.md).
+- **Aplicar neste PC:** depois da sua confirmação, pede administrador uma vez e roda `winprovision collection apply`. Uma janela mostra o andamento e o resumo; se a rede faltar ou o computador reiniciar, a instalação é retomada.
+- **Levar para outra máquina:** escolha o MSI do WinProvision Store e use **Exportar online** ou **Exportar offline (ZIP)** para montar a pasta `WinProvision\App\`, usada no [primeiro logon](../provisionamento/instalacao-automatizada-windows.md#primeiro-logon). Um `.zip` já é offline e só permite a segunda.
+
 ## Pela linha de comando
 
 ```powershell

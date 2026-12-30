@@ -1,11 +1,10 @@
 # Perfis de provisionamento
 
-O recurso de **Provisionamento** permite montar um perfil com ajustes do Windows e aparência para aplicar no computador atual, além de gerar o `autounattend.xml`. Programas e Microsoft Office não entram no perfil: eles são da [coleção de pacotes](../pacotes/colecoes.md) e do `office.xml` gerado na [página Office](microsoft-office.md).
+A página **Unattend** permite montar um perfil com ajustes do Windows e aparência para aplicar no computador atual, além de gerar o `autounattend.xml`. Programas e Microsoft Office não entram no perfil: eles são da [coleção de pacotes](../pacotes/colecoes.md) e do `office.xml` gerado na [página Office](microsoft-office.md).
 
-## Ativar na interface
+## Abrir na interface
 
-1. Abra **Configurações → Extensões** e ative **Provisionamento**.
-2. A página aparecerá no menu **Mais** (você pode clicar com o botão direito nela para fixar na barra lateral) ou pelo atalho `Ctrl+5`.
+**Unattend** fica na barra lateral, entre **WinPE** e **App**, e abre também pelo atalho `Ctrl+5`.
 
 ## O assistente em 5 etapas
 
