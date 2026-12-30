@@ -778,6 +778,30 @@ public sealed class CollectionApplyTests : IDisposable
     }
 
     [Fact]
+    public async Task RelaunchedChildProcessesOnlyWhatTheParentDelegated()
+    {
+        var folder = Path.Combine(_tempDir, "App");
+        Directory.CreateDirectory(folder);
+        using (var stream = File.Create(Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName)))
+        {
+            const string user = """{"InstallationScope":"user"}""";
+            PackageBundleCodec.Write(stream, new PackageBundle([
+                new BundleEntry("winget", "App.FailedInParent", "A") { InstallationOptions = user },
+                new BundleEntry("winget", "App.Delegated", "B") { InstallationOptions = user },
+            ]), BundleFormat.UniGetUI);
+        }
+
+        var childResultPath = Path.Combine(_tempDir, "child.json");
+        await File.WriteAllLinesAsync(childResultPath + ".items", ["winget|App.Delegated"]);
+        var provider = new FakeProvider("winget", [], []);
+        var harness = Build(provider, new FakeEngines(healthy: true));
+
+        await harness.Runner.RunAsync(["collection", "apply", folder, "--yes", "--relaunched", "--child-result", childResultPath, "--json"]);
+
+        Assert.Equal(["App.Delegated"], provider.InstalledAttempts);
+    }
+
+    [Fact]
     public async Task RelaunchedChildDoesNotRepeatWhatTheParentAlreadyRecorded()
     {
         var folder = Path.Combine(_tempDir, "App-Child-State");

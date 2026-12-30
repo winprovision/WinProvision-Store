@@ -270,7 +270,11 @@ internal sealed class CollectionCommands(CliContext context)
 
         IReadOnlyList<BundleEntry> entries = parsed.Value.Entries;
         if (relaunched)
-            entries = entries.Where(IsUserScopedOnlineEntry).ToList();
+        {
+            var delegated = DelegatedKeys(cli);
+            entries = entries.Where(e => IsUserScopedOnlineEntry(e)
+                && (delegated is null || delegated.Contains(ItemKey(e.ProviderId, e.PackageId)))).ToList();
+        }
 
         var providerReady = new Dictionary<string, OperationResult>(StringComparer.OrdinalIgnoreCase);
         var installedByProvider = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
@@ -563,6 +567,8 @@ internal sealed class CollectionCommands(CliContext context)
         if (health.IsSuccess && health.Value)
             return OperationResult.Ok();
 
+        // A preparação da Microsoft Store pode levar minutos: a janela diz o que está esperando.
+        Working(providerId == ProviderIds.MicrosoftStore ? "Microsoft Store" : providerId);
         using var progress = context.ProgressFor(cli, $"Preparando {providerId}");
         var provisioned = await services.Engines.ProvisionAsync(providerId, progress, ct);
         return provisioned.IsSuccess ? OperationResult.Ok() : provisioned;
@@ -688,6 +694,8 @@ internal sealed class CollectionCommands(CliContext context)
                 services.ExecutablePath,
                 CollectionResumePlanner.ArgumentsForLeastPrivilege(appFolder, allowUnsigned, childResultPath),
                 DateTime.Now);
+            // O filho processa só o delegado: o que o pai já registrou (inclusive falha) não se repete.
+            await File.WriteAllLinesAsync(DelegatedItemsPath(childResultPath), expectedItems.Select(e => ItemKey(e.Provider, e.Id)), ct);
             using (var writer = XmlWriter.Create(xml, new XmlWriterSettings { Encoding = Encoding.Unicode }))
                 definition.Save(writer);
 
@@ -742,6 +750,8 @@ internal sealed class CollectionCommands(CliContext context)
                 File.Delete(xml);
             if (File.Exists(childResultPath))
                 File.Delete(childResultPath);
+            if (File.Exists(DelegatedItemsPath(childResultPath)))
+                File.Delete(DelegatedItemsPath(childResultPath));
             if (File.Exists(ChildProgressPath(childResultPath)))
                 File.Delete(ChildProgressPath(childResultPath));
         }
@@ -988,6 +998,16 @@ internal sealed class CollectionCommands(CliContext context)
         var path = Path.Combine(resumeFolder, CollectionResumePlanner.AttemptsFileName);
         return File.Exists(path) && int.TryParse(File.ReadAllText(path).Trim(), out var count)
             && count >= CollectionResumePlanner.MaxAttempts;
+    }
+
+    private static string DelegatedItemsPath(string childResultPath) => childResultPath + ".items";
+
+    private static HashSet<string>? DelegatedKeys(CliArguments cli)
+    {
+        var path = cli.Value("child-result") is { Length: > 0 } result ? DelegatedItemsPath(Path.GetFullPath(result)) : null;
+        return path is not null && File.Exists(path)
+            ? new HashSet<string>(File.ReadAllLines(path), StringComparer.OrdinalIgnoreCase)
+            : null;
     }
 
     private static string ChildProgressPath(string childResultPath) => childResultPath + ".progress";

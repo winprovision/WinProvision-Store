@@ -8,6 +8,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Corrigido
 
+- **App — itens por usuário:** o processo sem elevação processa só o que recebeu, sem repetir o que já falhou no processo principal (a janela mostrava o erro errado).
 - **App — retomada sem o pendrive:** a retomada do `collection apply` usa uma cópia local da coleção, então funciona mesmo que o pendrive ou a mídia de origem já tenha sido retirada.
 - **Provisionamento — expansor Armazenamento:** abrir um erro `system.paging` expande automaticamente o expansor **Armazenamento** em **Sistema e Privacidade**, deixando os campos de paginação visíveis. Removidas chaves de idioma órfãs de disco/drivers/`Compact OS`.
 - **Unattend — tradução de aviso de importação e drivers do WinPE:** atualizada a chave de tradução (`pt-BR` e `en`) do aviso `import.commands`, incluído o caso de drivers em `Microsoft-Windows-PnpCustomizationsWinPE` descartados na importação de XML externo e removidas chaves de idioma órfãs de disco/`pe.cmd`.
