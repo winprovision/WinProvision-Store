@@ -81,6 +81,9 @@ public sealed record CliServices(
     /// <summary>Caminho do <c>result.json</c> de <c>collection apply</c>; nulo usa <c>ProvisioningMediaLayout.InstalledAppResultPath</c>.</summary>
     public string? AppResultPath { get; init; }
 
+    /// <summary>Abre a janela de andamento ligada ao pipe dado; falso quando ela não abre. Nulo: sem janela.</summary>
+    public Func<string, bool>? ProgressWindow { get; init; }
+
     /// <summary>Pasta da tarefa de retomada de <c>collection apply</c>; nulo usa <c>%WINDIR%\Setup\Scripts\WinProvisionCollectionResume</c>.</summary>
     public string? CollectionResumeDirectory { get; init; }
 }

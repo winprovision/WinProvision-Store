@@ -68,5 +68,12 @@
   "Select destination folder": "Select destination folder",
   "Export WinProvision\\App\\": "Export WinProvision\\App\\",
   "App folder exported to {0}": "App folder exported to {0}",
-  "Choose whether to export the collection online (collection.ubundle) or offline (collection.zip).": "Choose whether to export the collection online (collection.ubundle) or offline (collection.zip)."
+  "Choose whether to export the collection online (collection.ubundle) or offline (collection.zip).": "Choose whether to export the collection online (collection.ubundle) or offline (collection.zip).",
+  "Preparing the package collection...": "Preparing the package collection...",
+  "Installing {0}...": "Installing {0}...",
+  "Skipped": "Skipped",
+  "Finished: {0} installed, {1} skipped, {2} failed.": "Finished: {0} installed, {1} skipped, {2} failed.",
+  "It will be tried again at the next sign-in or when the network connects.": "It will be tried again at the next sign-in or when the network connects.",
+  "The installation stopped before finishing. See the log.": "The installation stopped before finishing. See the log.",
+  "Closing this window does not cancel the installation.": "Closing this window does not cancel the installation."
 }

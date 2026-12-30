@@ -21,6 +21,7 @@ using WinProvision.Platform.Notifications;
 using WinProvision.Platform.Scheduler;
 using WinProvision.Core.Storage;
 using WinProvision.Core.Tools;
+using WinProvision.Core.Ipc;
 using WinProvision.Core.Elevation;
 using WinProvision.Engine.Base.NuGet;
 using WinProvision.Extensions.WinPe;
@@ -503,7 +504,32 @@ public static class CliComposition
         {
             SystemRegistry = registryService,
             Processes = processRunner,
+            ProgressWindow = OpenProgressWindow,
         };
+    }
+
+    /// <summary>
+    /// Abre o aplicativo instalado ao lado da CLI no modo de andamento. Pelo shell, para a janela não herdar a saída da CLI:
+    /// quem lê essa saída (o primeiro logon e a retomada) ficaria esperando a janela fechar.
+    /// </summary>
+    private static bool OpenProgressWindow(string pipeName)
+    {
+        var app = Path.Combine(AppContext.BaseDirectory, "WinProvision.Gui.exe");
+        if (!File.Exists(app))
+            return false;
+
+        try
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(app) { UseShellExecute = true };
+            start.ArgumentList.Add(CollectionProgressChannel.Argument);
+            start.ArgumentList.Add(pipeName);
+            using var process = System.Diagnostics.Process.Start(start);
+            return process is not null;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException)
+        {
+            return false;
+        }
     }
 
     internal static CatalogClientOptions CreateCatalogClientOptions(

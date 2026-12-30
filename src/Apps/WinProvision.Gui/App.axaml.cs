@@ -120,7 +120,11 @@ public partial class App : Application
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
             Resources.MergedDictionaries.Add(new WindowsMicaStyles());
 
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { Args: [CollectionProgressChannel.Argument, var pipeName] } progressOnly)
+        {
+            progressOnly.MainWindow = CollectionProgressWindow.Open(pipeName);
+        }
+        else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             // Raiz de composição da GUI (GuiComposition): provedores reais, orquestrador, gestão de motores,
             // provisionamento, LAN e logs. Os provedores só são criados no primeiro uso.

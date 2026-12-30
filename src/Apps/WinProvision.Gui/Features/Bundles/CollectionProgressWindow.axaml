@@ -1,0 +1,37 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:WinProvision.Gui.Features.Bundles"
+        xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+        x:Class="WinProvision.Gui.Features.Bundles.CollectionProgressWindow"
+        x:DataType="vm:CollectionProgressViewModel"
+        Title="WinProvision Store"
+        Width="560" Height="460" MinWidth="420" MinHeight="300"
+        WindowStartupLocation="CenterScreen">
+
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="20">
+    <TextBlock Text="{t:Translate Package collection}" FontSize="20" FontWeight="SemiBold"/>
+    <TextBlock Grid.Row="1" Text="{Binding Current}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+    <ProgressBar Grid.Row="2" IsIndeterminate="True" IsVisible="{Binding IsRunning}" Margin="0,8,0,0"/>
+
+    <ScrollViewer Grid.Row="3" Margin="0,12">
+      <ItemsControl ItemsSource="{Binding Items}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:CollectionProgressRow">
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,4">
+              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Grid.Column="1" Text="{Binding Status}" Margin="12,0,0,0"/>
+              <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Detail}" TextWrapping="Wrap" Opacity="0.7" FontSize="12"
+                         IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <Grid Grid.Row="4" ColumnDefinitions="*,Auto">
+      <TextBlock Text="{t:Translate Closing this window does not cancel the installation.}" IsVisible="{Binding IsRunning}"
+                 TextWrapping="Wrap" VerticalAlignment="Center" Opacity="0.7" FontSize="12"/>
+      <Button Grid.Column="1" Content="{t:Translate Close}" Click="OnClose" MinWidth="90" HorizontalContentAlignment="Center"/>
+    </Grid>
+  </Grid>
+</Window>

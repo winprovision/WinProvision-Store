@@ -8,6 +8,7 @@ using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Providers;
 using WinProvision.Contracts.Provisioning;
 using WinProvision.Core.Elevation;
+using WinProvision.Core.Ipc;
 using WinProvision.Core.Process;
 using WinProvision.Core.Tools;
 using WinProvision.Engine.Base.Bundles;
@@ -843,6 +844,80 @@ public sealed class CollectionApplyTests : IDisposable
         Assert.Equal([("0001", true), ("0002", false)], files.Installed);
     }
 
+    [Theory]
+    [InlineData(true, null, true)]
+    [InlineData(true, "--silent", false)]
+    [InlineData(true, "--json", false)]
+    [InlineData(false, null, false)]
+    public async Task ProgressWindowFollowsTheRunAndTheResumeKeepsSilence(bool interactive, string? option, bool shown)
+    {
+        var folder = Path.Combine(_tempDir, "App");
+        Directory.CreateDirectory(folder);
+        using (var stream = File.Create(Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName)))
+        {
+            PackageBundleCodec.Write(stream, new PackageBundle([
+                new BundleEntry("winget", "App.Fail", "Fail"),
+                new BundleEntry("winget", "App.Ok", "Ok"),
+            ]), BundleFormat.UniGetUI);
+        }
+
+        var messages = new List<CollectionProgressMessage>();
+        Task? window = null;
+        var resumeDir = Path.Combine(_tempDir, "resume");
+        var harness = Build(new FakeProvider("winget", [], ["App.Fail"]), new FakeEngines(healthy: true), resumeDir: resumeDir,
+            processes: new RecordingProcesses());
+        var runner = new CliRunner(
+            harness.Services with
+            {
+                Environment = new FakeEnvironment(interactive),
+                ProgressWindow = pipe =>
+                {
+                    window = CollectionProgressChannel.ReadAsync(pipe, messages.Add, CancellationToken.None);
+                    return true;
+                },
+            },
+            new StringWriter(), new StringWriter());
+
+        await runner.RunAsync(option is null ? ["collection", "apply", folder, "--yes"] : ["collection", "apply", folder, "--yes", option]);
+
+        var script = await File.ReadAllTextAsync(Path.Combine(resumeDir, "resume.ps1"));
+        Assert.Equal(option is not null, script.Contains("--yes --silent;", StringComparison.Ordinal));
+        Assert.Equal(shown, window is not null);
+        if (window is null)
+            return;
+
+        await window;
+        Assert.Contains(messages, m => m.Kind == CollectionProgressChannel.Working && m.Name == "Ok");
+        Assert.Equal(
+            [("Fail", AppCollectionItemStatus.Failed), ("Ok", AppCollectionItemStatus.Installed)],
+            messages.Where(m => m.Kind == CollectionProgressChannel.Item).Select(m => (m.Name!, m.Status!)));
+        Assert.True(messages[^1] is { Kind: CollectionProgressChannel.Done, Resume: true });
+    }
+
+    [Fact]
+    public async Task ParentReceivesWhatTheChildAlreadyFinished()
+    {
+        var path = Path.Combine(_tempDir, "child.json");
+        string Result(string id) => JsonSerializer.Serialize(new AppCollectionResult
+        {
+            SchemaVersion = AppCollectionResult.CurrentSchemaVersion,
+            Items = [new() { Provider = "winget", Id = id, Status = AppCollectionItemStatus.Installed }],
+        }, CollectionJsonContext.Default.AppCollectionResult);
+        await File.WriteAllTextAsync(path + ".progress", Result("A.Um"));
+        var seen = new List<string>();
+
+        await CollectionCommands.WaitForChildResultAsync(path, [("winget", "A.Um", "Um")],
+            async token =>
+            {
+                await File.WriteAllTextAsync(path, Result("A.Um"), token);
+                return true;
+            },
+            TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(10), CancellationToken.None,
+            items => seen.AddRange(items.Select(i => i.Id)));
+
+        Assert.Equal(["A.Um"], seen);
+    }
+
     private sealed class FakeFileInstaller : IPackageProvider, IPackageFileInstaller
     {
         public List<(string Folder, bool AllowUnsigned)> Installed { get; } = [];
@@ -917,13 +992,13 @@ public sealed class CollectionApplyTests : IDisposable
         }
     }
 
-    private sealed class FakeEnvironment : IExecutionEnvironment
+    private sealed class FakeEnvironment(bool interactive = false) : IExecutionEnvironment
     {
         public WinProvision.Contracts.Execution.ExecutionContextInfo GetCurrent(
             WinProvision.Contracts.Execution.ExecutionPhase? explicitPhase = null) =>
             new(explicitPhase ?? WinProvision.Contracts.Execution.ExecutionPhase.Interactive,
                 WinProvision.Contracts.Execution.PrivilegeLevel.StandardUser,
-                IsInteractiveSession: false,
+                IsInteractiveSession: interactive,
                 "X64");
     }
 

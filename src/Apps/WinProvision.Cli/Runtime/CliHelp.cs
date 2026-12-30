@@ -129,7 +129,7 @@ public static class CliHelp
           winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--phase setup-complete|first-logon] [--json]   (instala sem internet)
           winprovision export <caminho.json|.ubundle> [--source <src>] [--include-versions]
           winprovision import <caminho.json|.ubundle> [--ignore-unavailable] [--ignore-versions]
-          winprovision collection apply <pasta> [--allow-unsigned] [--yes] [--relaunched] [--json]
+          winprovision collection apply <pasta> [--allow-unsigned] [--yes] [--silent] [--relaunched] [--json]
                        Aplica collection.zip (offline) ou collection.ubundle (online) e office.xml opcional, gravando result.json.
           winprovision collection export <saida> --collection <arq> --msi <arq.msi> [--office <office.xml>] [--offline] [--json]
                        Monta WinProvision\App\ com o MSI, a coleção (online ou ZIP offline) e office.xml opcional.

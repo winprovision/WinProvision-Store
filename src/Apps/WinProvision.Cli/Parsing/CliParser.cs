@@ -71,7 +71,7 @@ public static class CliParser
         ["source"] = ["provider", "name", "url", "allow-unsigned", "force", "json"],
         ["pkg-index"] = ["json"],
         ["offline"] = ["yes", "allow-unsigned", "phase", "relaunched", "json"],
-        ["collection"] = ["allow-unsigned", "yes", "relaunched", "child-result", "collection", "msi", "office", "offline", "json"],
+        ["collection"] = ["silent", "allow-unsigned", "yes", "relaunched", "child-result", "collection", "msi", "office", "offline", "json"],
         ["export"] = ["source", "include-versions"],
         ["import"] = ["ignore-unavailable", "ignore-versions"],
         ["doctor"] = ["json"],

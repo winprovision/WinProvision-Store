@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Xml;
+using WinProvision.Core.Ipc;
 using WinProvision.Cli.Output;
 using WinProvision.Cli.Parsing;
 using WinProvision.Cli.Runtime;
@@ -28,6 +29,8 @@ namespace WinProvision.Cli.Commands;
 /// </summary>
 internal sealed class CollectionCommands(CliContext context)
 {
+    private CollectionProgressPublisher? _window;
+
     private const string ApplyCommand = "collection apply";
     private const string ExportCommand = "collection export";
     private const string OfficeProvider = "office";
@@ -167,8 +170,12 @@ internal sealed class CollectionCommands(CliContext context)
         var exitCode = ExitCodes.Success;
         var allowUnsigned = cli.Has("allow-unsigned");
 
+        await using var window = relaunched ? null : OpenProgressWindow(cli);
+        _window = window;
+
         void Record(string provider, string id, string name, string status, string? message, int itemExitCode)
         {
+            Show(provider, id, name, status, message);
             reportItems.Add(new AppCollectionResultItem
             {
                 Provider = provider,
@@ -185,10 +192,15 @@ internal sealed class CollectionCommands(CliContext context)
                 SaveResult(resultPath, startedAt, reportItems);
                 SaveResumeState(resumeStatePath, collectionHash, startedAt, reportItems);
             }
+            else if (!string.IsNullOrWhiteSpace(childResultPath))
+            {
+                // Andamento para a janela do processo pai; o resultado continua sendo gravado só no fim.
+                SaveResult(ChildProgressPath(resultPath), startedAt, reportItems);
+            }
         }
 
         if (!relaunched)
-            await TryScheduleResumeAsync(folder, allowUnsigned, requiresInternet: hasBundle || hasOffice, ct);
+            await TryScheduleResumeAsync(folder, allowUnsigned, requiresInternet: hasBundle || hasOffice, IsSilent(cli), ct);
 
         try
         {
@@ -217,6 +229,9 @@ internal sealed class CollectionCommands(CliContext context)
 
         if (!relaunched && failures.Count == 0)
             await TryClearResumeAsync(ct);
+
+        // A retomada continua registrada quando há falha.
+        window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Done, Resume: failures.Count > 0));
 
         var installedCount = reportItems.Count(i => i.Status == AppCollectionItemStatus.Installed);
         var skippedCount = reportItems.Count(i => i.Status == AppCollectionItemStatus.Skipped);
@@ -350,6 +365,7 @@ internal sealed class CollectionCommands(CliContext context)
                 continue;
             }
 
+            Working(name);
             using var progress = context.ProgressFor(cli, name);
             var request = BundleInstallOptionsMapper.ToInstallRequest(entry, policy, out var findings);
             var securityWarning = BundleImportFilter.FormatRemovedWarning(findings);
@@ -395,6 +411,7 @@ internal sealed class CollectionCommands(CliContext context)
 
         foreach (var id in pending)
         {
+            Working(id);
             using var progress = context.ProgressFor(cli, id);
             var result = await services.Packages.InstallAsync(
                 new InstallRequest(new PackageIdentity(ProviderIds.WinGet, id), Silent: true), progress, ct);
@@ -493,6 +510,7 @@ internal sealed class CollectionCommands(CliContext context)
                 continue;
             }
 
+            Working(name);
             var result = await services.Packages.InstallFileAsync(
                 new PackageIdentity(ProviderIds.InstallerPackages, id, "offline"),
                 step.Path,
@@ -526,6 +544,7 @@ internal sealed class CollectionCommands(CliContext context)
             return;
         }
 
+        Working("Microsoft Office");
         using var progress = context.ProgressFor(cli, "Microsoft Office");
         var result = await provisioning.InstallOfficeFromConfigAsync(null, officePath, progress, ct);
         if (result.IsSuccess || result.Status == OperationStatus.NeedsReboot)
@@ -568,7 +587,8 @@ internal sealed class CollectionCommands(CliContext context)
         Func<CancellationToken, Task<bool>> isTaskAlive,
         TimeSpan timeout,
         TimeSpan pollInterval,
-        CancellationToken ct)
+        CancellationToken ct,
+        Action<IReadOnlyList<AppCollectionResultItem>>? onProgress = null)
     {
         var deadline = DateTimeOffset.UtcNow + timeout;
         var timedOut = false;
@@ -584,6 +604,9 @@ internal sealed class CollectionCommands(CliContext context)
                 timedOut = true;
                 break;
             }
+
+            if (onProgress is not null && LoadPreviousResult(ChildProgressPath(childResultPath)) is { } partial)
+                onProgress(partial.Items);
 
             stopped = await isTaskAlive(ct) ? 0 : stopped + 1;
             if (stopped >= StoppedChecksBeforeGivingUp)
@@ -690,7 +713,8 @@ internal sealed class CollectionCommands(CliContext context)
                 token => IsScheduledTaskAliveAsync(processes, token),
                 timeout ?? TimeSpan.FromMinutes(30),
                 pollInterval ?? TimeSpan.FromSeconds(2),
-                ct);
+                ct,
+                _window is null ? null : items => ShowChildItems(expectedItems, items));
 
             return (timedOut ? "tempo esgotado aguardando itens por usuário." : null, items);
         }
@@ -714,6 +738,8 @@ internal sealed class CollectionCommands(CliContext context)
                 File.Delete(xml);
             if (File.Exists(childResultPath))
                 File.Delete(childResultPath);
+            if (File.Exists(ChildProgressPath(childResultPath)))
+                File.Delete(ChildProgressPath(childResultPath));
         }
     }
 
@@ -770,7 +796,7 @@ internal sealed class CollectionCommands(CliContext context)
         return run.TimedOut || run.ExitCode != 0 || run.StandardOutput.Trim() is "2" or "4";
     }
 
-    private async Task TryScheduleResumeAsync(string appFolder, bool allowUnsigned, bool requiresInternet, CancellationToken ct)
+    private async Task TryScheduleResumeAsync(string appFolder, bool allowUnsigned, bool requiresInternet, bool silent, CancellationToken ct)
     {
         if (services.Processes is not { } processes)
             return;
@@ -781,7 +807,7 @@ internal sealed class CollectionCommands(CliContext context)
         try
         {
             Directory.CreateDirectory(folder);
-            var script = CollectionResumePlanner.BuildResumeScript(services.ExecutablePath, appFolder, allowUnsigned, logPath, requiresInternet);
+            var script = CollectionResumePlanner.BuildResumeScript(services.ExecutablePath, appFolder, allowUnsigned, logPath, requiresInternet, silent);
             await File.WriteAllTextAsync(scriptPath, script, new UTF8Encoding(false), ct);
 
             var powershell = Path.Combine(System.Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
@@ -922,6 +948,44 @@ internal sealed class CollectionCommands(CliContext context)
     }
 
     private static string ItemKey(string provider, string id) => $"{provider}|{id}";
+
+    private static string ChildProgressPath(string childResultPath) => childResultPath + ".progress";
+
+    private static bool IsSilent(CliArguments cli) => cli.Has("silent") || cli.Has("json");
+
+    /// <summary>A janela é só exibição: sem ela (modo silencioso, sessão sem tela ou falha ao abrir) nada muda.</summary>
+    private CollectionProgressPublisher? OpenProgressWindow(CliArguments cli)
+    {
+        if (IsSilent(cli) || services.ProgressWindow is not { } open || !services.Environment.GetCurrent().IsInteractiveSession)
+            return null;
+
+        var pipeName = CollectionProgressChannel.NewPipeName();
+        var publisher = new CollectionProgressPublisher(pipeName);
+        if (open(pipeName))
+            return publisher;
+
+        // Ninguém vai conectar: encerra sem esperar.
+        _ = publisher.DisposeAsync().AsTask();
+        return null;
+    }
+
+    private void Working(string name) =>
+        _window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Working, Name: name));
+
+    private void Show(string provider, string id, string name, string status, string? message) =>
+        _window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Item, ItemKey(provider, id), name, status, message));
+
+    /// <summary>Repassa à janela o que o processo sem elevação já concluiu; a janela atualiza a linha pela chave.</summary>
+    private void ShowChildItems(
+        IReadOnlyList<(string Provider, string Id, string Name)> expectedItems,
+        IReadOnlyList<AppCollectionResultItem> items)
+    {
+        foreach (var item in items)
+        {
+            var name = expectedItems.FirstOrDefault(e => ItemKey(e.Provider, e.Id) == ItemKey(item.Provider, item.Id)).Name;
+            Show(item.Provider, item.Id, name ?? item.Id, item.Status, item.Message);
+        }
+    }
 
     private int Refuse(string command, CliArguments cli, int code, string subject, OperationErrorCode error, string message) =>
         context.Emit(cli, command, code, "failed", null, null, [new CliFailure(subject, error.ToString(), message)]);

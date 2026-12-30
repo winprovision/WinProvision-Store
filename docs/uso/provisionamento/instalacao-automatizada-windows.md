@@ -23,7 +23,7 @@ O **WinProvision Store** ajuda você a gerar o arquivo `autounattend.xml` usado 
 
 ## Primeiro logon
 
-O `autounattend.xml` com o WinProvision faz uma coisa só no primeiro logon: procura a pasta `WinProvision\App\` no disco do sistema e nas demais unidades (o pendrive de instalação, por exemplo), instala o `WinProvision.Store-*.msi` dela se o aplicativo ainda não estiver instalado e roda `winprovision collection apply` nessa pasta. Sem a pasta, nada acontece. Se a rede faltar ou o computador reiniciar, a retomada é da própria aplicação da coleção.
+O `autounattend.xml` com o WinProvision faz uma coisa só no primeiro logon: procura a pasta `WinProvision\App\` no disco do sistema e nas demais unidades (o pendrive de instalação, por exemplo), instala o `WinProvision.Store-*.msi` dela se o aplicativo ainda não estiver instalado e roda `winprovision collection apply` nessa pasta. Sem a pasta, nada acontece. Uma janela mostra o andamento e o resumo; fechá-la não cancela a instalação. Se a rede faltar ou o computador reiniciar, a retomada é da própria aplicação da coleção, com a mesma janela.
 
 Para montar a pasta, use **Coleção de pacotes → Exportar WinProvision\App\** ou `winprovision collection export` e copie-a para o pendrive. O XML não muda quando a coleção muda. Os programas e o Office escolhidos na extensão **Provisionamento** não vão dentro do XML. O registro fica em `C:\ProgramData\WinProvision\Logs\unattend-first-logon.log`.
 
