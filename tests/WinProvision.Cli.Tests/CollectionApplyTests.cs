@@ -1,3 +1,4 @@
+using Microsoft.Win32;
 using System.Text.Json;
 using WinProvision.Cli.Commands;
 using WinProvision.Cli.Output;
@@ -10,6 +11,7 @@ using WinProvision.Contracts.Provisioning;
 using WinProvision.Core.Elevation;
 using WinProvision.Core.Ipc;
 using WinProvision.Core.Process;
+using WinProvision.Core.Storage;
 using WinProvision.Core.Tools;
 using WinProvision.Engine.Base.Bundles;
 using WinProvision.Orchestration;
@@ -1008,6 +1010,70 @@ public sealed class CollectionApplyTests : IDisposable
         Assert.False(Directory.Exists(resumeDir));
     }
 
+    /// <summary>Só vale o que o hipervisor pede e está num CD/DVD: VirtualBox não roda o instalador do VirtIO.</summary>
+    [Theory]
+    [InlineData("innotek GmbH", "VirtualBoxWindowsAdditions", "VirtualBox Guest Additions")]
+    [InlineData("QEMU", "virtio", "VirtIO Guest Tools")]
+    [InlineData("VMware, Inc.", "vmware", "VMware Tools")]
+    [InlineData("Dell Inc.", "virtio", null)]
+    public void GuestToolsFollowTheHypervisor(string manufacturer, string disc, string? expected)
+    {
+        foreach (var file in new[] { "VBoxWindowsAdditions.exe", "virtio-win-guest-tools.exe", "setup.exe" })
+        {
+            if (file.StartsWith(disc == "vmware" ? "setup" : disc == "virtio" ? "virtio" : "VBox", StringComparison.Ordinal))
+                File.WriteAllText(Path.Combine(_tempDir, file), "");
+        }
+
+        var tools = new VmGuestTools(new BiosRegistry(manufacturer), new RecordingProcesses(), () => [_tempDir], _ => "VMware Tools");
+
+        Assert.Equal(expected, tools.Find()?.Name);
+    }
+
+    [Fact]
+    public async Task GuestToolsAcceptRebootPendingAndReportFailure()
+    {
+        var installer = new VmGuestTools.Installer("VMware Tools", [(@"D:\setup.exe", ["/s"])]);
+        var codes = new Queue<int>([3010, 1603]);
+        var processes = new FixedExitProcesses(codes.Dequeue);
+        var tools = new VmGuestTools(new BiosRegistry("VMware, Inc."), processes);
+
+        Assert.True((await tools.InstallAsync(installer)).IsSuccess);
+        Assert.False((await tools.InstallAsync(installer)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task ApplyInstallsGuestToolsAndReportsThem()
+    {
+        var folder = Path.Combine(_tempDir, "App");
+        Directory.CreateDirectory(folder);
+        using (var stream = File.Create(Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName)))
+            PackageBundleCodec.Write(stream, new PackageBundle([new BundleEntry("winget", "App.Ok", "Ok")]), BundleFormat.UniGetUI);
+        File.WriteAllText(Path.Combine(_tempDir, "virtio-win-guest-tools.exe"), "");
+        var tools = new VmGuestTools(new BiosRegistry("QEMU"), new FixedExitProcesses(() => 0), () => [_tempDir]);
+        var harness = Build(new FakeProvider("winget", [], []), new FakeEngines(healthy: true), guestTools: tools);
+
+        await harness.Runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]);
+
+        Assert.Contains("\"VirtIO Guest Tools\"", harness.Output.ToString(), StringComparison.Ordinal);
+    }
+
+    private sealed class FixedExitProcesses(Func<int> exitCode) : IProcessRunner
+    {
+        public Task<ProcessRunResult> RunAsync(ProcessRunOptions options, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new ProcessRunResult(exitCode(), "", "", false));
+    }
+
+    private sealed class BiosRegistry(string manufacturer) : IRegistryService
+    {
+        public string? GetString(RegistryHive hive, string subKey, string valueName, RegistryView view = RegistryView.Default) =>
+            valueName == "SystemManufacturer" ? manufacturer : null;
+
+        public void SetString(RegistryHive hive, string subKey, string valueName, string value, RegistryView view = RegistryView.Default) => throw new NotSupportedException();
+        public void SetDWord(RegistryHive hive, string subKey, string valueName, int value, RegistryView view = RegistryView.Default) => throw new NotSupportedException();
+        public void DeleteValue(RegistryHive hive, string subKey, string valueName, RegistryView view = RegistryView.Default) => throw new NotSupportedException();
+        public IReadOnlyList<string> GetSubKeyNames(RegistryHive hive, string subKey, RegistryView view = RegistryView.Default) => [];
+    }
+
     private sealed class FakeFileInstaller : IPackageProvider, IPackageFileInstaller
     {
         public List<(string Folder, bool AllowUnsigned)> Installed { get; } = [];
@@ -1040,7 +1106,8 @@ public sealed class CollectionApplyTests : IDisposable
         FakeEngines engines,
         string? resultPath = null,
         string? resumeDir = null,
-        RecordingProcesses? processes = null)
+        RecordingProcesses? processes = null,
+        VmGuestTools? guestTools = null)
     {
         var registry = new ProviderRegistry();
         registry.Register(provider.ProviderId, () => provider);
@@ -1050,7 +1117,7 @@ public sealed class CollectionApplyTests : IDisposable
             packages,
             engines,
             Provisioning: null,
-            new FakeEnvironment(),
+            new FakeEnvironment(elevated: guestTools is not null),
             _tempDir,
             new FakeTools(),
             _tempDir,
@@ -1059,6 +1126,7 @@ public sealed class CollectionApplyTests : IDisposable
             AppResultPath = resultPath ?? Path.Combine(_tempDir, "result.json"),
             CollectionResumeDirectory = resumeDir ?? Path.Combine(_tempDir, "resume"),
             Processes = processes,
+            GuestTools = guestTools,
         };
 
         var stdout = new StringWriter();
@@ -1082,12 +1150,12 @@ public sealed class CollectionApplyTests : IDisposable
         }
     }
 
-    private sealed class FakeEnvironment(bool interactive = false) : IExecutionEnvironment
+    private sealed class FakeEnvironment(bool interactive = false, bool elevated = false) : IExecutionEnvironment
     {
         public WinProvision.Contracts.Execution.ExecutionContextInfo GetCurrent(
             WinProvision.Contracts.Execution.ExecutionPhase? explicitPhase = null) =>
             new(explicitPhase ?? WinProvision.Contracts.Execution.ExecutionPhase.Interactive,
-                WinProvision.Contracts.Execution.PrivilegeLevel.StandardUser,
+                elevated ? WinProvision.Contracts.Execution.PrivilegeLevel.Administrator : WinProvision.Contracts.Execution.PrivilegeLevel.StandardUser,
                 IsInteractiveSession: interactive,
                 "X64");
     }

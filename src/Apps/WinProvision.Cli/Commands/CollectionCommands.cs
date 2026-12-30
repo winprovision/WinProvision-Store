@@ -7,6 +7,7 @@ using WinProvision.Core.Ipc;
 using WinProvision.Cli.Output;
 using WinProvision.Cli.Parsing;
 using WinProvision.Cli.Runtime;
+using WinProvision.Contracts.Execution;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Providers;
@@ -34,6 +35,7 @@ internal sealed class CollectionCommands(CliContext context)
     private const string ApplyCommand = "collection apply";
     private const string ExportCommand = "collection export";
     private const string OfficeProvider = "office";
+    private const string VmToolsProvider = "vmtools";
     private readonly CliServices services = context.Services;
 
     public async Task<int> ExportAsync(CliArguments cli, CancellationToken ct)
@@ -204,6 +206,10 @@ internal sealed class CollectionCommands(CliContext context)
 
         try
         {
+            // Antes dos pacotes: os drivers da VM podem ser o que falta para a rede.
+            if (!relaunched)
+                await ApplyVmToolsAsync(alreadyDone, Record, ct);
+
             if (hasZip)
             {
                 await ApplyOfflineAsync(folder, zipPath, allowUnsigned, relaunched, alreadyDone, Record, cli, ct);
@@ -530,6 +536,33 @@ internal sealed class CollectionCommands(CliContext context)
             else
                 record(ProviderIds.InstallerPackages, id, name, AppCollectionItemStatus.Failed, result.Message ?? "falha ao instalar.", ExitCodes.From(result));
         }
+    }
+
+    private async Task ApplyVmToolsAsync(
+        HashSet<string> alreadyDone,
+        Action<string, string, string, string, string?, int> record,
+        CancellationToken ct)
+    {
+        // Instalar driver exige administrador.
+        if (services.GuestTools is not { } tools
+            || services.Environment.GetCurrent().Privilege == PrivilegeLevel.StandardUser
+            || tools.Find() is not { } installer)
+        {
+            return;
+        }
+
+        var name = installer.Name;
+        if (alreadyDone.Contains(ItemKey(VmToolsProvider, name)))
+        {
+            record(VmToolsProvider, name, name, AppCollectionItemStatus.Skipped, "já processado anteriormente.", ExitCodes.Success);
+            return;
+        }
+
+        Working(name);
+        var result = await tools.InstallAsync(installer, ct);
+        record(VmToolsProvider, name, name,
+            result.IsSuccess ? AppCollectionItemStatus.Installed : AppCollectionItemStatus.Failed,
+            result.Message, ExitCodes.From(result));
     }
 
     private async Task ApplyOfficeAsync(

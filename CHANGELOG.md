@@ -27,6 +27,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Alterado
 
+- As ferramentas de máquina virtual (VirtualBox, VMware, VirtIO e Parallels) saem do Unattend: quem as instala é o `collection apply`, pela imagem conectada à máquina virtual.
 - **Unattend — primeiro logon só aplica a coleção:** o `autounattend.xml` procura a pasta `WinProvision\App\`, instala o MSI se preciso e roda `winprovision collection apply`; sem a pasta, não faz nada. O perfil e o Office do assistente de Provisionamento deixam de ir dentro do XML e de ser aplicados no primeiro logon, e a tarefa `WinProvision Resume` deixa de ser criada (a retomada é da coleção).
 - **Provisionamento — assistente em 6 etapas:** removida a etapa **Disco e WinPE** (`ProvisioningDiskView`). **Desativar nomes de arquivo 8.3** e **Arquivo de paginação** agora ficam no expansor recolhido **Armazenamento** dentro de **Sistema e Privacidade**, e aparecem no cartão **Sistema e Privacidade** da revisão. Erros `system.paging` passam a marcar e navegar para **Sistema e Privacidade** (`UnattendSection.Disk` removido).
 - **WinPE — `winpe-config.json` v2:** removidos fuso horário, nomes 8.3, arquivo de paginação (agora exclusivos do Unattend) e a opção `includeWinProvision` (a presença da pasta `WinProvision\App\` basta para copiá-la). O WinPE não aplica mais `/Set-TimeZone`, `fsutil 8dot3name` nem `PagingFiles` na pós-aplicação nem no `boot.wim`.

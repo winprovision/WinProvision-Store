@@ -11,7 +11,7 @@ Para o guia de uso pela interface e pela CLI, consulte [Instalação automatizad
 | `default` | Conta local `Admin`, remoção recomendada de aplicativos pré-instalados e execução do **WinProvision Store** no primeiro logon. |
 | `clean` | Foco em privacidade: remove aplicativos recomendados, desativa sugestões, widgets e pesquisa na web, exibe extensões de arquivo e inicia o Explorador em *Este Computador*. |
 | `corporate` | Perfil corporativo: expiração de senha (90 dias), bloqueio de conta configurado, caminhos longos habilitados, atualizações com reinício restrito e **WinProvision Store** no primeiro logon. |
-| `vm` | Ambiente de testes/VM: ignora requisitos do Windows 11 e de rede, inclui ferramentas de convidado (VirtualBox, VMware, VirtIO e Parallels) e exibe extensões de arquivo. |
+| `vm` | Ambiente de testes/VM: ignora requisitos do Windows 11 e de rede e exibe extensões de arquivo. |
 
 ## Recursos técnicos e segurança
 

@@ -1,3 +1,4 @@
+using WinProvision.Extensions.OfflinePackage;
 using WinProvision.Core.Storage;
 using WinProvision.Core.Process;
 using WinProvision.Platform.Leftovers;
@@ -74,6 +75,9 @@ public sealed record CliServices(
 
     /// <summary>Com que o primeiro logon cria a tarefa sem elevação.</summary>
     public IProcessRunner? Processes { get; init; }
+
+    /// <summary>Ferramentas de convidado que o <c>collection apply</c> instala numa máquina virtual; nulo: não instala.</summary>
+    public VmGuestTools? GuestTools { get; init; }
 
     /// <summary>Caminho do <c>result.json</c> de <c>collection apply</c>; nulo usa <c>ProvisioningMediaLayout.InstalledAppResultPath</c>.</summary>
     public string? AppResultPath { get; init; }

@@ -1,3 +1,4 @@
+using WinProvision.Extensions.OfflinePackage;
 using WinProvision.Platform.Leftovers;
 using WinProvision.Providers.WinGet.ComCatalog;
 using WinProvision.Providers.WinGet.ComInstaller;
@@ -484,6 +485,7 @@ public static class CliComposition
         {
             Processes = processRunner,
             ProgressWindow = OpenProgressWindow,
+            GuestTools = new VmGuestTools(registryService, processRunner),
         };
     }
 

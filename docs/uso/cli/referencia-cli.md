@@ -151,6 +151,7 @@ winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--p
 - `--allow-unsigned` em `source add` é permitido exclusivamente com `--provider installer`.
 - `pkg-index <pasta>` gera o arquivo `index.json` com metadados e hashes SHA-256 para publicar uma pasta de instaladores via HTTPS.
 - `offline export` empacota os instaladores de uma coleção `.ubundle` em um arquivo `.zip` autossuficiente para instalação sem acesso à internet.
+- Numa máquina virtual, `collection apply` elevado instala antes dos pacotes as ferramentas de convidado (VirtualBox Guest Additions, VMware Tools, VirtIO Guest Tools ou Parallels Tools), se a imagem delas estiver conectada como CD/DVD. A escolha é conectar a imagem.
 - `collection apply` mostra uma janela com o andamento de cada item e o resumo (`WinProvision.Gui.exe --collection-progress`), aberta também na retomada. Fechá-la não cancela nada. Não há janela com `--silent`, `--json` ou em sessão não interativa, e a retomada de uma execução silenciosa continua silenciosa.
 - `collection apply` elevado instala sem elevação os itens por usuário (Microsoft Store e `InstallationScope: "user"`). As dependências de máquina desses itens do WinGet são instaladas antes, com elevação.
 - `collection apply` offline instala sem assinatura digital só os pacotes do WinGet, cujo SHA-256 foi conferido com o manifesto na exportação. Os demais continuam exigindo `--allow-unsigned`.

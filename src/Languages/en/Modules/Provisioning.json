@@ -8,7 +8,7 @@
   "Local Admin account, recommended app removal and WinProvision at first logon.": "Local Admin account, recommended app removal and WinProvision at first logon.",
   "Removes recommended apps, disables suggestions, widgets and web search.": "Removes recommended apps, disables suggestions, widgets and web search.",
   "Password expiration, account lockout, restrained updates and WinProvision at first logon.": "Password expiration, account lockout, restrained updates and WinProvision at first logon.",
-  "Skips Windows 11 requirements and installs guest tools.": "Skips Windows 11 requirements and installs guest tools.",
+  "Skips Windows 11 and network requirements.": "Skips Windows 11 and network requirements.",
   "Clean / Privacy": "Clean / Privacy",
   "Corporate / IT": "Corporate / IT",
   "VM / Testing": "VM / Testing",

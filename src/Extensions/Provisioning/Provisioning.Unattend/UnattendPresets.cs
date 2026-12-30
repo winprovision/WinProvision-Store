@@ -14,7 +14,7 @@ public static class UnattendPresets
         new(Default, "Default", "Local Admin account, recommended app removal and WinProvision at first logon.", CreateDefault),
         new(Clean, "Clean / Privacy", "Removes recommended apps, disables suggestions, widgets and web search.", CreateClean),
         new(Corporate, "Corporate / IT", "Password expiration, account lockout, restrained updates and WinProvision at first logon.", CreateCorporate),
-        new(VirtualMachine, "VM / Testing", "Skips Windows 11 requirements and installs guest tools.", CreateVirtualMachine),
+        new(VirtualMachine, "VM / Testing", "Skips Windows 11 and network requirements.", CreateVirtualMachine),
     ];
 
     public static UnattendPreset? Find(string id) =>
@@ -81,10 +81,6 @@ public static class UnattendPresets
             AccountsAndNetwork = plan.AccountsAndNetwork with
             {
                 Wifi = new() { Mode = UnattendWifiMode.Skip },
-                VirtualBoxGuestAdditions = true,
-                VmwareTools = true,
-                VirtIoGuestTools = true,
-                ParallelsTools = true,
             },
             Appearance = new() { ShowFileExtensions = true },
             AppsAndScripts = new(),

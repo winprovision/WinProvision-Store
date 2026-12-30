@@ -9,7 +9,7 @@ O **WinProvision Store** ajuda você a gerar o arquivo `autounattend.xml` usado 
 | **Padrão** | `default` | Uso geral: cria a conta local `Admin`, remove aplicativos pré-instalados recomendados e configura o WinProvision Store no primeiro logon. |
 | **Limpo / Privacidade** | `clean` | Foco em privacidade: remove aplicativos recomendados, desativa sugestões, widgets e pesquisa na web, mostra extensões de arquivos e abre o Explorador em *Este Computador*. |
 | **Corporativo / TI** | `corporate` | Ambiente de trabalho: regras de expiração e bloqueio de senha, caminhos longos ativados, controle de reinício do Windows Update e WinProvision Store no primeiro logon. |
-| **VM / Testes** | `vm` | Máquinas virtuais e testes: ignora requisitos do Windows 11 e de rede, inclui ferramentas de VM (VirtualBox, VMware, VirtIO e Parallels) e mostra extensões de arquivos. |
+| **VM / Testes** | `vm` | Máquinas virtuais e testes: ignora requisitos do Windows 11 e de rede e mostra extensões de arquivos. |
 
 ## Gerar pela interface
 

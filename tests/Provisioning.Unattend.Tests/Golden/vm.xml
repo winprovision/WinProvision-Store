@@ -120,40 +120,6 @@ foreach( $file in $Document.unattend.Extensions.File ) {
     $bytes = $encoding.GetPreamble() + $encoding.GetBytes( $text );
     [System.IO.File]::WriteAllBytes( $path, $bytes );
 }</ExtractScript>
-    <File path="C:\Windows\Setup\Scripts\VBoxGuestAdditions.ps1">foreach( $letter in 'DEFGHIJKLMNOPQRSTUVWXYZ'.ToCharArray() ) {
-    $exe = "${letter}:\VBoxWindowsAdditions.exe";
-    if( Test-Path -LiteralPath $exe ) {
-        $certs = "${letter}:\cert";
-        Start-Process -FilePath "${certs}\VBoxCertUtil.exe" -ArgumentList "add-trusted-publisher ${certs}\vbox*.cer", "--root ${certs}\vbox*.cer" -Wait;
-        Start-Process -FilePath $exe -ArgumentList '/with_wddm', '/S' -Wait;
-        return;
-    }
-}
-'VBoxGuestAdditions.iso is not attached to this VM.';</File>
-    <File path="C:\Windows\Setup\Scripts\VMwareTools.ps1">foreach( $letter in 'DEFGHIJKLMNOPQRSTUVWXYZ'.ToCharArray() ) {
-    $exe = "${letter}:\setup.exe";
-    if( ( Get-Item -LiteralPath $exe -ErrorAction 'SilentlyContinue' ).VersionInfo.ProductName -eq 'VMware Tools' ) {
-        Start-Process -FilePath $exe -ArgumentList '/s /v /qn REBOOT=R' -Wait;
-        return;
-    }
-}
-'VMware Tools image (windows.iso) is not attached to this VM.';</File>
-    <File path="C:\Windows\Setup\Scripts\VirtIoGuestTools.ps1">foreach( $letter in 'DEFGHIJKLMNOPQRSTUVWXYZ'.ToCharArray() ) {
-    $exe = "${letter}:\virtio-win-guest-tools.exe";
-    if( Test-Path -LiteralPath $exe ) {
-        Start-Process -FilePath $exe -ArgumentList '/passive', '/norestart' -Wait;
-        return;
-    }
-}
-'VirtIO Guest Tools image is not attached to this VM.';</File>
-    <File path="C:\Windows\Setup\Scripts\ParallelsTools.ps1">foreach( $letter in 'DEFGHIJKLMNOPQRSTUVWXYZ'.ToCharArray() ) {
-    $exe = "${letter}:\PTAgent.exe";
-    if( Test-Path -LiteralPath $exe ) {
-        Start-Process -FilePath $exe -ArgumentList '/install_silent' -Wait;
-        return;
-    }
-}
-'Parallels Tools image is not attached to this VM.';</File>
     <File path="C:\Windows\Setup\Scripts\DefaultUser.ps1">$scripts = @(
 	{
 reg.exe add "HKU\DefaultUser\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "HideFileExt" /t REG_DWORD /d 0 /f;
@@ -200,18 +166,6 @@ Set-ItemProperty -LiteralPath 'Registry::HKLM\SOFTWARE\Microsoft\Windows NT\Curr
 	};
 	{
 Remove-Item -LiteralPath 'C:\Windows\Panther\unattend.xml', 'C:\Windows\Panther\unattend-original.xml' -Force -ErrorAction 'SilentlyContinue' -Verbose;
-	};
-	{
-&amp; 'C:\Windows\Setup\Scripts\VBoxGuestAdditions.ps1';
-	};
-	{
-&amp; 'C:\Windows\Setup\Scripts\VMwareTools.ps1';
-	};
-	{
-&amp; 'C:\Windows\Setup\Scripts\VirtIoGuestTools.ps1';
-	};
-	{
-&amp; 'C:\Windows\Setup\Scripts\ParallelsTools.ps1';
 	};
 );
 

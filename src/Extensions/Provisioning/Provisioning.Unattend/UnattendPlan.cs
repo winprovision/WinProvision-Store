@@ -97,10 +97,6 @@ public sealed record UnattendAccountsSection
     public int LockoutDurationMinutes { get; set; } = 10;
     public int LockoutWindowMinutes { get; set; } = 10;
     public UnattendWifi Wifi { get; set; } = new();
-    public bool VirtualBoxGuestAdditions { get; set; }
-    public bool VmwareTools { get; set; }
-    public bool VirtIoGuestTools { get; set; }
-    public bool ParallelsTools { get; set; }
     public bool DisableCoreIsolation { get; set; }
 
     public override string ToString() => $"UnattendAccountsSection {{ Mode = {Mode}, Accounts = {Accounts.Count} }}";

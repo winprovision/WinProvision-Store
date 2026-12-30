@@ -372,10 +372,6 @@ public sealed partial class UnattendViewModel : ObservableObject
     public bool WifiHidden { get => _plan.AccountsAndNetwork.Wifi.Hidden; set => Wifi(w => w with { Hidden = value }); }
     public bool WifiAutoConnect { get => _plan.AccountsAndNetwork.Wifi.ConnectAutomatically; set => Wifi(w => w with { ConnectAutomatically = value }); }
     public string WifiProfileXml { get => _plan.AccountsAndNetwork.Wifi.ProfileXml; set => Wifi(w => w with { ProfileXml = value ?? "" }); }
-    public bool VirtualBoxTools { get => _plan.AccountsAndNetwork.VirtualBoxGuestAdditions; set => Account(a => a with { VirtualBoxGuestAdditions = value }); }
-    public bool VmwareTools { get => _plan.AccountsAndNetwork.VmwareTools; set => Account(a => a with { VmwareTools = value }); }
-    public bool VirtIoTools { get => _plan.AccountsAndNetwork.VirtIoGuestTools; set => Account(a => a with { VirtIoGuestTools = value }); }
-    public bool ParallelsTools { get => _plan.AccountsAndNetwork.ParallelsTools; set => Account(a => a with { ParallelsTools = value }); }
     public bool DisableCoreIsolation { get => _plan.AccountsAndNetwork.DisableCoreIsolation; set => Account(a => a with { DisableCoreIsolation = value }); }
 
     [RelayCommand]

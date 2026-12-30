@@ -29,7 +29,7 @@ internal static class TestPlans
             PasswordExpiration = UnattendPasswordExpiration.Days,
             Lockout = UnattendLockoutMode.Custom,
             Wifi = new() { Mode = UnattendWifiMode.Configure, Ssid = "Casa d'Ana", Password = "12345678", Hidden = true, Authentication = UnattendWifiAuthentication.Wpa3 },
-            VirtualBoxGuestAdditions = true, VmwareTools = true, VirtIoGuestTools = true, ParallelsTools = true,
+            
             DisableCoreIsolation = true,
         },
         Appearance = new()

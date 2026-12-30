@@ -82,7 +82,6 @@ public static class UnattendXmlBuilder
         UnattendSystemTweaksBuilder.AddSystemSteps(c);
         UnattendSystemTweaksBuilder.AddKeyboardSteps(c);
         UnattendAppearanceBuilder.AddSteps(c);
-        UnattendGuestToolsBuilder.AddSteps(c);
         UnattendScriptsBuilder.AddSteps(c);
 
         var windowsPe = UnattendWinPeBuilder.Build(plan, c.Component, winPeOptions).ToList();
