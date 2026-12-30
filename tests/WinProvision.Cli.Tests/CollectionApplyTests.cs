@@ -3,6 +3,7 @@ using WinProvision.Cli.Commands;
 using WinProvision.Cli.Output;
 using WinProvision.Cli.Runtime;
 using WinProvision.Contracts.Operations;
+using WinProvision.Extensions.OfflinePackage;
 using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Providers;
 using WinProvision.Contracts.Provisioning;
@@ -820,8 +821,57 @@ public sealed class CollectionApplyTests : IDisposable
         Assert.Equal("App.User", Assert.Single(merged).Id);
     }
 
+    [Fact]
+    public async Task OfflineCollectionAcceptsUnsignedOnlyFromWinGetPackages()
+    {
+        var folder = Path.Combine(_tempDir, "App-Offline-Hash");
+        Directory.CreateDirectory(folder);
+        var builder = new OfflinePackageBuilder(async (request, directory, token) =>
+        {
+            await File.WriteAllTextAsync(Path.Combine(directory, request.PackageId + ".exe"), "instalador", token);
+            await File.WriteAllTextAsync(Path.Combine(directory, request.PackageId + ".json"), """{ "version": "1.0" }""", token);
+            return OperationResult.Ok();
+        });
+        await builder.BuildAsync(
+            [new OfflineRequest("winget", "Do.WinGet", "Do WinGet"), new OfflineRequest("installer", "Da.Pasta", "Da Pasta")],
+            Path.Combine(folder, ProvisioningMediaLayout.OfflineCollectionFileName));
+        var files = new FakeFileInstaller();
+        var harness = Build(files, new FakeEngines(healthy: true));
+
+        await harness.Runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]);
+
+        Assert.Equal([("0001", true), ("0002", false)], files.Installed);
+    }
+
+    private sealed class FakeFileInstaller : IPackageProvider, IPackageFileInstaller
+    {
+        public List<(string Folder, bool AllowUnsigned)> Installed { get; } = [];
+        public string ProviderId => "installer";
+
+        public Task<OperationResult<PackageFileInfo>> InspectFileAsync(string path, CancellationToken cancellationToken = default)
+        {
+            var id = Path.GetFileNameWithoutExtension(path);
+            return Task.FromResult(OperationResults.Ok(new PackageFileInfo(id, id, "1.0", null, null, false, false)));
+        }
+
+        public Task<OperationResult> InstallFileAsync(string path, bool allowUnsigned, IProgress<OperationProgress>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            Installed.Add((Path.GetFileName(Path.GetDirectoryName(path))!, allowUnsigned));
+            return Task.FromResult(OperationResult.Ok());
+        }
+
+        public Task<OperationResult<bool>> CheckHealthAsync(CancellationToken cancellationToken = default) => Task.FromResult(OperationResults.Ok(true));
+        public Task<OperationResult<IReadOnlyList<PackageSearchResult>>> SearchAsync(string query, int limit = 25, CancellationToken cancellationToken = default) => Task.FromResult(OperationResults.Ok<IReadOnlyList<PackageSearchResult>>([]));
+        public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetInstalledAsync(CancellationToken cancellationToken = default) => Task.FromResult(OperationResults.Ok<IReadOnlyList<InstalledPackage>>([]));
+        public Task<OperationResult<IReadOnlyList<InstalledPackage>>> GetUpgradesAsync(bool includeUnknown = false, CancellationToken cancellationToken = default) => Task.FromResult(OperationResults.Ok<IReadOnlyList<InstalledPackage>>([]));
+        public Task<OperationResult> InstallAsync(InstallRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default) => Task.FromResult(OperationResult.Ok());
+        public Task<OperationResult> UpgradeAsync(InstallRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default) => Task.FromResult(OperationResult.Ok());
+        public Task<OperationResult> UninstallAsync(UninstallRequest request, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default) => Task.FromResult(OperationResult.Ok());
+    }
+
     private Harness Build(
-        FakeProvider provider,
+        IPackageProvider provider,
         FakeEngines engines,
         string? resultPath = null,
         string? resumeDir = null,

@@ -4,7 +4,8 @@ using WinProvision.Contracts.Providers;
 namespace WinProvision.Extensions.OfflinePackage;
 
 /// <summary>Um instalador do pacote na ordem em que roda. <paramref name="Requires"/> são as dependências dele.</summary>
-public sealed record OfflineStep(string Path, PackageFileInfo File, bool IsDependency, IReadOnlyList<string> Requires);
+/// <param name="FromWinGet">Veio do <c>winget download</c>: o SHA-256 foi conferido com o manifesto ao montar o pacote.</param>
+public sealed record OfflineStep(string Path, PackageFileInfo File, bool IsDependency, IReadOnlyList<string> Requires, bool FromWinGet = false);
 
 public sealed record OfflineOutcome(PackageFileInfo File, bool IsDependency, OperationResult Result);
 
@@ -23,6 +24,7 @@ public static class OfflinePackageInstallation
         foreach (var item in package.Index.Items)
         {
             var requires = new List<string>();
+            var fromWinGet = string.Equals(item.ProviderId, "winget", StringComparison.OrdinalIgnoreCase);
             foreach (var relative in item.Dependencies)
             {
                 var read = await inspect(package.PathOf(relative), cancellationToken).ConfigureAwait(false);
@@ -31,7 +33,7 @@ public static class OfflinePackageInstallation
                 if (!known.TryGetValue($"{file.Id}\n{file.Version}", out var path))
                 {
                     path = known[$"{file.Id}\n{file.Version}"] = package.PathOf(relative);
-                    dependencies.Add(new OfflineStep(path, file, true, []));
+                    dependencies.Add(new OfflineStep(path, file, true, [], fromWinGet));
                 }
 
                 requires.Add(path);
@@ -40,7 +42,7 @@ public static class OfflinePackageInstallation
             var main = await inspect(package.PathOf(item.File), cancellationToken).ConfigureAwait(false);
             if (main.Value is not { } info)
                 return Fail(item.File, main);
-            items.Add(new OfflineStep(package.PathOf(item.File), info, false, requires));
+            items.Add(new OfflineStep(package.PathOf(item.File), info, false, requires, fromWinGet));
         }
 
         return OperationResults.Ok<IReadOnlyList<OfflineStep>>([.. dependencies, .. items]);

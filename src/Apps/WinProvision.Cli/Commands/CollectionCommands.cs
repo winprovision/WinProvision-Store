@@ -496,7 +496,8 @@ internal sealed class CollectionCommands(CliContext context)
             var result = await services.Packages.InstallFileAsync(
                 new PackageIdentity(ProviderIds.InstallerPackages, id, "offline"),
                 step.Path,
-                allowUnsigned,
+                // Instalador sem assinatura (ex.: 7-Zip) vale quando o hash dele veio do manifesto do WinGet.
+                allowUnsigned || step.FromWinGet,
                 ct);
             if (result.IsSuccess || result.Status == OperationStatus.NeedsReboot)
                 record(ProviderIds.InstallerPackages, id, name, AppCollectionItemStatus.Installed, result.Message, ExitCodes.From(result));

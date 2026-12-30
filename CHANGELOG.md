@@ -13,6 +13,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - **Unattend — `PagingFile = None` no `specialize`:** omitido `/d ""` ao chamar `reg.exe add` no PowerShell 5.1 (que descartava o argumento vazio e travava pedindo confirmação para substituir o valor). Testado no `powershell.exe` 5.1 em chave descartável de `HKCU`.
 - **Coleção offline — download do WinGet:** se o `winget download` sem fonte falhar (por exemplo, erro de certificado da Microsoft Store), o download é repetido só na fonte `winget`.
 - **Coleções — UTF-8 com BOM:** um `.ubundle` ou JSON do WinGet salvo com BOM (padrão do PowerShell 5.1) deixa de ser recusado como "JSON inválido".
+- **App — coleção offline:** `collection apply` instala pacotes do WinGet sem assinatura digital (ex.: 7-Zip), cujo SHA-256 foi conferido com o manifesto na exportação.
 
 ### Removido
 
