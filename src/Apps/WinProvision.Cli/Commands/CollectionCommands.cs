@@ -231,7 +231,7 @@ internal sealed class CollectionCommands(CliContext context)
             await TryClearResumeAsync(ct);
 
         // A retomada continua registrada quando há falha.
-        window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Done, Resume: failures.Count > 0));
+        window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Done, Resume: failures.Count > 0 && !IsLastResumeAttempt(resumeFolder)));
 
         var installedCount = reportItems.Count(i => i.Status == AppCollectionItemStatus.Installed);
         var skippedCount = reportItems.Count(i => i.Status == AppCollectionItemStatus.Skipped);
@@ -328,6 +328,8 @@ internal sealed class CollectionCommands(CliContext context)
                     await InstallDependenciesAsync(pendingUserEntries, installedByProvider, cli, ct);
                     var expected = pendingUserEntries.Select(e => (e.ProviderId, e.PackageId, e.Name ?? e.PackageId)).ToList();
                     var delegation = await RunUserItemsWithoutElevationAsync(folder, allowUnsigned, expected, ct: ct);
+                    // A janela fica com o nome de cada item; o resultado abaixo só traz o id.
+                    ShowChildItems(expected, delegation.Items);
                     foreach (var childItem in delegation.Items)
                     {
                         var childCode = childItem.Status == AppCollectionItemStatus.Failed ? ExitCodes.Failure : ExitCodes.Success;
@@ -487,6 +489,8 @@ internal sealed class CollectionCommands(CliContext context)
             {
                 var expected = userSteps.Select(s => (ProviderIds.InstallerPackages, s.File.Id, s.File.Name)).ToList();
                 var delegation = await RunUserItemsWithoutElevationAsync(folder, allowUnsigned, expected, ct: ct);
+                // A janela fica com o nome de cada item; o resultado abaixo só traz o id.
+                ShowChildItems(expected, delegation.Items);
                 foreach (var childItem in delegation.Items)
                 {
                     var childCode = childItem.Status == AppCollectionItemStatus.Failed ? ExitCodes.Failure : ExitCodes.Success;
@@ -976,6 +980,14 @@ internal sealed class CollectionCommands(CliContext context)
         }
 
         return destination;
+    }
+
+    /// <summary>O script de retomada conta a tentativa antes de chamar a CLI; na última, ele remove a tarefa.</summary>
+    private static bool IsLastResumeAttempt(string resumeFolder)
+    {
+        var path = Path.Combine(resumeFolder, CollectionResumePlanner.AttemptsFileName);
+        return File.Exists(path) && int.TryParse(File.ReadAllText(path).Trim(), out var count)
+            && count >= CollectionResumePlanner.MaxAttempts;
     }
 
     private static string ChildProgressPath(string childResultPath) => childResultPath + ".progress";

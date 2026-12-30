@@ -8,6 +8,8 @@ namespace WinProvision.Cli.Commands;
 internal static class CollectionResumePlanner
 {
     public const string TaskName = "WinProvision Collection Resume";
+    public const string AttemptsFileName = "attempts.txt";
+    public const int MaxAttempts = 3;
     public const string DefaultFolder = @"%WINDIR%\Setup\Scripts\WinProvisionCollectionResume";
 
     internal const string TestOnlineFunction =
@@ -40,7 +42,7 @@ internal static class CollectionResumePlanner
             try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}
             {{networkGate}}
             $folder = Split-Path -Parent $PSCommandPath;
-            $attempts = Join-Path $folder 'attempts.txt';
+            $attempts = Join-Path $folder '{{AttemptsFileName}}';
             $count = 1 + [int](Get-Content -LiteralPath $attempts -ErrorAction SilentlyContinue);
             Set-Content -LiteralPath $attempts -Value $count;
             & {
@@ -48,7 +50,7 @@ internal static class CollectionResumePlanner
                 & '{{escapedExe}}' collection apply '{{escapedFolder}}' --yes{{unsignedFlag}}{{silentFlag}};
                 "winprovision exit code: $LASTEXITCODE";
             } 2>&1 | ForEach-Object { "$_" } | Out-File -FilePath '{{escapedLog}}' -Append -Encoding utf8;
-            if ($LASTEXITCODE -in 0, 3010 -or $count -ge 3) {
+            if ($LASTEXITCODE -in 0, 3010 -or $count -ge {{MaxAttempts}}) {
                 Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue;
                 Unregister-ScheduledTask -TaskName '{{TaskName}}' -Confirm:$false -ErrorAction SilentlyContinue;
             }

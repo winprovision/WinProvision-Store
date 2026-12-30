@@ -918,6 +918,43 @@ public sealed class CollectionApplyTests : IDisposable
         Assert.Equal(["A.Um"], seen);
     }
 
+    [Theory]
+    [InlineData("2", true)]
+    [InlineData("3", false)]
+    public async Task TheWindowOnlyPromisesAnotherAttemptWhenThereIsOne(string attempts, bool resume)
+    {
+        var folder = Path.Combine(_tempDir, "App");
+        Directory.CreateDirectory(folder);
+        using (var stream = File.Create(Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName)))
+        {
+            PackageBundleCodec.Write(stream, new PackageBundle([new BundleEntry("winget", "App.Fail", "Fail")]), BundleFormat.UniGetUI);
+        }
+
+        var resumeDir = Path.Combine(_tempDir, "resume");
+        Directory.CreateDirectory(resumeDir);
+        await File.WriteAllTextAsync(Path.Combine(resumeDir, "attempts.txt"), attempts + "\r\n");
+        var messages = new List<CollectionProgressMessage>();
+        Task? window = null;
+        var harness = Build(new FakeProvider("winget", [], ["App.Fail"]), new FakeEngines(healthy: true), resumeDir: resumeDir,
+            processes: new RecordingProcesses());
+        var runner = new CliRunner(
+            harness.Services with
+            {
+                Environment = new FakeEnvironment(interactive: true),
+                ProgressWindow = pipe =>
+                {
+                    window = CollectionProgressChannel.ReadAsync(pipe, messages.Add, CancellationToken.None);
+                    return true;
+                },
+            },
+            new StringWriter(), new StringWriter());
+
+        await runner.RunAsync(["collection", "apply", folder, "--yes"]);
+
+        await window!;
+        Assert.Equal(resume, messages[^1].Resume);
+    }
+
     [Fact]
     public async Task ResumeWorksAfterTheOriginalFolderIsGone()
     {
