@@ -807,7 +807,8 @@ internal sealed class CollectionCommands(CliContext context)
         try
         {
             Directory.CreateDirectory(folder);
-            var script = CollectionResumePlanner.BuildResumeScript(services.ExecutablePath, appFolder, allowUnsigned, logPath, requiresInternet, silent);
+            var localFolder = CopyCollection(appFolder, Path.Combine(folder, "App"));
+            var script = CollectionResumePlanner.BuildResumeScript(services.ExecutablePath, localFolder, allowUnsigned, logPath, requiresInternet, silent);
             await File.WriteAllTextAsync(scriptPath, script, new UTF8Encoding(false), ct);
 
             var powershell = Path.Combine(System.Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
@@ -948,6 +949,34 @@ internal sealed class CollectionCommands(CliContext context)
     }
 
     private static string ItemKey(string provider, string id) => $"{provider}|{id}";
+
+    /// <summary>
+    /// A retomada lê uma cópia local: o pendrive ou a mídia de onde a coleção veio pode não estar mais lá depois do reinício.
+    /// </summary>
+    private static string CopyCollection(string source, string destination)
+    {
+        if (string.Equals(Path.TrimEndingDirectorySeparator(source), destination, StringComparison.OrdinalIgnoreCase))
+            return destination;
+
+        Directory.CreateDirectory(destination);
+        foreach (var name in new[] { ProvisioningMediaLayout.OfflineCollectionFileName, ProvisioningMediaLayout.OnlineCollectionFileName, ProvisioningMediaLayout.OfficeXmlFileName })
+        {
+            var file = Path.Combine(source, name);
+            var copy = Path.Combine(destination, name);
+            if (File.Exists(file))
+            {
+                File.Copy(file, copy, overwrite: true);
+                // Vindo de um DVD, o arquivo chega somente leitura e travaria a limpeza da pasta.
+                File.SetAttributes(copy, FileAttributes.Normal);
+            }
+            else
+            {
+                File.Delete(copy);
+            }
+        }
+
+        return destination;
+    }
 
     private static string ChildProgressPath(string childResultPath) => childResultPath + ".progress";
 

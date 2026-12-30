@@ -918,6 +918,35 @@ public sealed class CollectionApplyTests : IDisposable
         Assert.Equal(["A.Um"], seen);
     }
 
+    [Fact]
+    public async Task ResumeWorksAfterTheOriginalFolderIsGone()
+    {
+        var folder = Path.Combine(_tempDir, "pendrive", "App");
+        Directory.CreateDirectory(folder);
+        var bundle = Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName);
+        using (var stream = File.Create(bundle))
+        {
+            PackageBundleCodec.Write(stream, new PackageBundle([new BundleEntry("winget", "App.Ok", "Ok")]), BundleFormat.UniGetUI);
+        }
+
+        // Como num DVD.
+        File.SetAttributes(bundle, FileAttributes.ReadOnly);
+        var resumeDir = Path.Combine(_tempDir, "resume");
+        var first = Build(new FakeProvider("winget", [], ["App.Ok"]), new FakeEngines(healthy: true), resumeDir: resumeDir,
+            processes: new RecordingProcesses());
+        await first.Runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]);
+        File.SetAttributes(bundle, FileAttributes.Normal);
+        Directory.Delete(folder, recursive: true);
+
+        var local = Path.Combine(resumeDir, "App");
+        Assert.Contains($"collection apply '{local}'", await File.ReadAllTextAsync(Path.Combine(resumeDir, "resume.ps1")), StringComparison.Ordinal);
+        var second = Build(new FakeProvider("winget", [], []), new FakeEngines(healthy: true), resumeDir: resumeDir,
+            processes: new RecordingProcesses());
+
+        Assert.Equal(ExitCodes.Success, await second.Runner.RunAsync(["collection", "apply", local, "--yes", "--json"]));
+        Assert.False(Directory.Exists(resumeDir));
+    }
+
     private sealed class FakeFileInstaller : IPackageProvider, IPackageFileInstaller
     {
         public List<(string Folder, bool AllowUnsigned)> Installed { get; } = [];
