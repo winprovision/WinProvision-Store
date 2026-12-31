@@ -11,7 +11,8 @@ namespace WinProvision.Composition;
 /// de administrador. Preparo dos gerenciadores, itens por usuário, janela de andamento, resultado e retomada são do comando.
 /// </summary>
 public sealed class AppCollectionLauncher(
-    IElevationService elevation, IProcessRunner processes, string cliExecutable, string workDirectory)
+    IElevationService elevation, IProcessRunner processes, string cliExecutable, string workDirectory,
+    Func<bool>? isAdministratorAccount = null)
 {
     private const int RebootRequiredExitCode = 3010;
     private const int WarningsExitCode = 4;
@@ -22,6 +23,11 @@ public sealed class AppCollectionLauncher(
     {
         if (collectionPath is null && officeXmlPath is null && profilePath is null)
             return OperationResult.Fail(OperationErrorCode.InvalidArgument, "nenhum perfil, coleção ou office.xml foi escolhido.");
+
+        // Com a senha de outro administrador no UAC, os programas por usuário iriam para a conta errada.
+        if (isAdministratorAccount?.Invoke() == false)
+            return OperationResult.Fail(OperationErrorCode.ElevationRequired,
+                "esta conta não é administradora; entre com uma conta de administrador para aplicar.");
 
         var folder = Path.Combine(workDirectory, Guid.NewGuid().ToString("N"));
         try

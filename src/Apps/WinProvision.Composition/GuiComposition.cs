@@ -155,7 +155,8 @@ public static class GuiComposition
         var logHub = new LogHub(logDirectory, logPreferences.MaxMegabytes * 1024L * 1024, logPreferences.BackupCount);
         AppLog.Initialize(logHub.For(LogSources.App));
         var environment = new ExecutionEnvironment();
-        var elevationModule = ElevationModule.Create(environment, tools, settings, () => Environment.UserInteractive);
+        var elevationModule = ElevationModule.Create(environment, tools, settings, () => Environment.UserInteractive,
+            logger: logHub.For(LogSources.App));
         var processRunner = elevationModule.ProcessRunner;
         var elevation = elevationModule.Elevation;
         var downloads = logHub.Downloads(new DownloadService(tools, processRunner));
@@ -456,7 +457,8 @@ public static class GuiComposition
             WinPeMediaClient: winPeMediaClient,
             WinPeAnswerFileService: winPeAnswerFileService,
             WinPeUsbMediaCreator: winPeUsbMediaCreator,
-            AppLauncher: new AppCollectionLauncher(elevation, processRunner, cliExecutable, Path.Combine(userData, "app-apply")));
+            AppLauncher: new AppCollectionLauncher(elevation, processRunner, cliExecutable, Path.Combine(userData, "app-apply"),
+                SessionUser.IsAdministratorAccount));
     }
 
     /// <summary>"Executar agora": a tarefa roda no processo da CLI, o mesmo que o agendador dispara.</summary>

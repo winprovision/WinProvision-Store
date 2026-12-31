@@ -184,6 +184,9 @@ internal sealed class CollectionCommands(CliContext context)
         var newUsers = cli.Has("new-users");
 
         var relaunched = cli.Has("relaunched");
+
+        // O computador não suspende no meio; o pedido é solto ao sair, com ou sem erro.
+        using var awake = relaunched ? null : services.KeepAwake?.Invoke();
         var childResultPath = cli.Value("child-result");
         var resultPath = relaunched && !string.IsNullOrWhiteSpace(childResultPath)
             ? Path.GetFullPath(childResultPath)
@@ -192,12 +195,35 @@ internal sealed class CollectionCommands(CliContext context)
         var resumeFolder = System.Environment.ExpandEnvironmentVariables(
             services.CollectionResumeDirectory ?? CollectionResumePlanner.DefaultFolder);
         var resumeStatePath = Path.Combine(resumeFolder, "resume-state.json");
+        // A instalação é de um administrador, na própria sessão: numa conta comum (mesmo com a senha de outro
+        // administrador no UAC) os itens por usuário iriam para a conta errada. Nada é instalado.
+        var waitsForAdministrator = !relaunched && (cli.Has("wait-for-admin")
+            || services.ElevatedAsAnotherUser?.Invoke() == true
+            || services.IsAdministratorAccount?.Invoke() == false);
+        if (waitsForAdministrator && services.Environment.GetCurrent().Privilege == PrivilegeLevel.StandardUser)
+            return await RefuseStandardAccountAsync(cli, folder, resumeFolder, await ArmThroughElevationAsync(cli, folder, resumeFolder, ct));
+
         // A retomada pode disparar enquanto a primeira execução ainda espera a internet: instalaria tudo duas vezes.
         string? lockError = null;
         using var running = relaunched ? null
             : TryHoldApplyLock(CollectionResumePlanner.LockPath(resumeFolder), System.Environment.IsPrivilegedProcess, out lockError);
         if (lockError is not null)
             return Refuse(ApplyCommand, cli, ExitCodes.Failure, folder, OperationErrorCode.InstallerLocked, lockError);
+
+        var requiresInternet = hasBundle || hasOffice || portable?.Profile.System.Dns?.Preset is not null;
+        if (waitsForAdministrator)
+        {
+            var armedPath = Path.Combine(resumeFolder, ProvisioningMediaLayout.ResumeArmedFileName);
+            Forget(Path.Combine(resumeFolder, CollectionResumePlanner.GaveUpFileName));
+            Forget(Path.Combine(resumeFolder, CollectionResumePlanner.AttemptsFileName));
+            Forget(armedPath);
+            await TryScheduleAnswerCleanupAsync(ct);
+            var armed = await TryScheduleResumeAsync(folder, portable, allowUnsigned: cli.Has("allow-unsigned"), requiresInternet,
+                IsSilent(cli), newUsers, anyAdministrator: true, ct);
+            if (armed)
+                MarkArmed(armedPath);
+            return await RefuseStandardAccountAsync(cli, folder, resumeFolder, armed);
+        }
 
         var collectionHash = ComputeCollectionHash(
             hasZip ? zipPath : null,
@@ -266,8 +292,22 @@ internal sealed class CollectionCommands(CliContext context)
             }
         }
 
-        if (!relaunched)
-            await TryScheduleResumeAsync(folder, portable, allowUnsigned, requiresInternet: hasBundle || hasOffice || portable?.Profile.System.Dns?.Preset is not null, IsSilent(cli), newUsers, ct);
+        // Depois de desistir, a mesma coleção só roda de novo quando alguém pedir: não volta a disparar sozinha.
+        var gaveUpPath = Path.Combine(resumeFolder, CollectionResumePlanner.GaveUpFileName);
+        var gaveUp = File.Exists(gaveUpPath) && previousState is not null;
+        if (!relaunched && !gaveUp)
+        {
+            Forget(gaveUpPath);
+            // Outra coleção não herda as tentativas. O estado é gravado já aqui para a retomada a reconhecer mesmo que o
+            // primeiro item reinicie o computador.
+            if (previousState is null)
+            {
+                Forget(Path.Combine(resumeFolder, CollectionResumePlanner.AttemptsFileName));
+                if (services.Processes is not null)
+                    SaveResumeState(resumeStatePath, collectionHash, startedAt, []);
+            }
+            await TryScheduleResumeAsync(folder, portable, allowUnsigned, requiresInternet, IsSilent(cli), newUsers, anyAdministrator: false, ct);
+        }
 
         Func<Task>? pendingSettings = null;
         try
@@ -329,7 +369,7 @@ internal sealed class CollectionCommands(CliContext context)
             await TryClearResumeAsync(ct);
 
         // A retomada continua registrada quando há falha.
-        window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Done, Resume: failures.Count > 0 && !IsLastResumeAttempt(resumeFolder)));
+        window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Done, Resume: failures.Count > 0 && !gaveUp && !IsLastResumeAttempt(resumeFolder)));
 
         var installedCount = reportItems.Count(i => i.Status == AppCollectionItemStatus.Installed);
         var skippedCount = reportItems.Count(i => i.Status == AppCollectionItemStatus.Skipped);
@@ -735,7 +775,6 @@ internal sealed class CollectionCommands(CliContext context)
         var hooks = new ProvisioningRunHooks
         {
             IsDone = name => alreadyDone.Contains(ItemKey(SettingsProvider, name)),
-            SkipUserSettings = services.ElevatedAsAnotherUser?.Invoke() == true,
             Retries = Retries,
             Delay = PauseAsync,
             Starting = description => Working(description, AppCollectionGroup.Settings),
@@ -1126,15 +1165,133 @@ internal sealed class CollectionCommands(CliContext context)
         return run.TimedOut || run.ExitCode != 0 || run.StandardOutput.Trim() is "2" or "4";
     }
 
-    private async Task TryScheduleResumeAsync(
-        string appFolder, PortableProfile? profile, bool allowUnsigned, bool requiresInternet, bool silent, bool newUsers, CancellationToken ct)
+    private void Forget(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            context.Stderr.WriteLine($"aviso: não foi possível apagar '{path}': {ex.Message}");
+        }
+    }
+
+    /// <summary>Quem pediu a elevação confere este arquivo: o código de saída é o mesmo com ou sem retomada.</summary>
+    private void MarkArmed(string path)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, "");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            context.Stderr.WriteLine($"aviso: não foi possível gravar '{path}': {ex.Message}");
+        }
+    }
+
+    /// <summary>Só a mídia WinPE grava o script; sem ele não há cópias do arquivo de resposta a cuidar.</summary>
+    private async Task TryScheduleAnswerCleanupAsync(CancellationToken ct)
+    {
+        var script = System.Environment.ExpandEnvironmentVariables(services.FirstRunScriptPath ?? CollectionResumePlanner.DefaultFirstRunScript);
+        if (services.Processes is not { } processes || !File.Exists(script))
+            return;
+
+        try
+        {
+            var powershell = Path.Combine(System.Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+            var run = await processes.RunAsync(new ProcessRunOptions(powershell,
+                ["-NoProfile", "-NonInteractive", "-Command", CollectionResumePlanner.BuildCleanupRegisterCommand(script)],
+                Timeout: TimeSpan.FromSeconds(30)), ct);
+            if (run.TimedOut || run.ExitCode != 0)
+                AppendLog($"a limpeza do arquivo de resposta não foi registrada (exit {run.ExitCode}): {run.StandardError.Trim()}");
+        }
+        catch (Exception ex) when (ex is IOException or Win32Exception)
+        {
+            AppendLog($"a limpeza do arquivo de resposta não foi registrada: {ex.Message}");
+        }
+    }
+
+    private Task<int> RefuseStandardAccountAsync(CliArguments cli, string folder, string resumeFolder, bool armed)
+    {
+        var message = "esta conta não é administradora; nada foi instalado. " + (armed
+            ? "A instalação continua sozinha no próximo logon de um administrador."
+            : "Entre com uma conta de administrador e rode o collection apply de novo.");
+        context.Stderr.WriteLine($"aviso: {message}");
+        AppendLog($"{message} Pasta: {folder}");
+        return Task.FromResult(Refuse(ApplyCommand, cli, ExitCodes.AccessDenied, folder, OperationErrorCode.ElevationRequired, message));
+    }
+
+    /// <summary>
+    /// Sem administrador não dá para registrar a retomada: pede a elevação uma vez, só para isso. O processo elevado
+    /// não instala nada.
+    /// </summary>
+    private async Task<bool> ArmThroughElevationAsync(CliArguments cli, string folder, string resumeFolder, CancellationToken ct)
+    {
+        if (cli.Has("wait-for-admin") || services.Elevation is not { } elevation || services.Processes is not { } processes)
+            return false;
+
+        List<string> arguments = ["collection", "apply", folder, "--yes", "--wait-for-admin"];
+        foreach (var flag in new[] { "allow-unsigned", "new-users" })
+        {
+            if (cli.Has(flag))
+                arguments.Add($"--{flag}");
+        }
+
+        // Com --json a retomada também não pode abrir janela.
+        if (IsSilent(cli))
+            arguments.Add("--silent");
+
+        var prepared = await elevation.PrepareAsync(services.ExecutablePath, arguments, ct);
+        if (prepared.Value is not { } command)
+            return false;
+
+        var armedPath = Path.Combine(resumeFolder, ProvisioningMediaLayout.ResumeArmedFileName);
+        var since = DateTime.UtcNow.AddSeconds(-5);
+        try
+        {
+            // Sem tempo máximo: copiar um collection.zip grande demora, e o UAC expira sozinho.
+            var run = await processes.RunAsync(new ProcessRunOptions(command.FileName, command.Arguments), ct);
+            // Só conta o que o processo elevado confirmou agora, não o que sobrou de outra vez.
+            return run is { TimedOut: false, ExitCode: ExitCodes.AccessDenied }
+                && File.Exists(armedPath) && File.GetLastWriteTimeUtc(armedPath) >= since;
+        }
+        catch (Exception ex) when (ex is IOException or Win32Exception)
+        {
+            return false;
+        }
+    }
+
+    private string ApplyLogPath() => Path.Combine(
+        services.LogDirectory ?? Path.GetDirectoryName(services.AppResultPath ?? ProvisioningMediaLayout.InstalledAppResultPath)!,
+        "collection-apply.log");
+
+    private void AppendLog(string line)
+    {
+        try
+        {
+            var path = ApplyLogPath();
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.AppendAllText(path, $"{DateTime.Now:s} {line}{System.Environment.NewLine}", new UTF8Encoding(false));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Sem administrador o log da máquina pode ser só de leitura: a mensagem já saiu no console.
+        }
+    }
+
+    private async Task<bool> TryScheduleResumeAsync(
+        string appFolder, PortableProfile? profile, bool allowUnsigned, bool requiresInternet, bool silent, bool newUsers,
+        bool anyAdministrator, CancellationToken ct)
     {
         if (services.Processes is not { } processes)
-            return;
+            return false;
 
         var folder = System.Environment.ExpandEnvironmentVariables(services.CollectionResumeDirectory ?? CollectionResumePlanner.DefaultFolder);
         var scriptPath = Path.Combine(folder, "resume.ps1");
-        var logPath = Path.Combine(services.LogDirectory ?? Path.GetDirectoryName(services.AppResultPath ?? ProvisioningMediaLayout.InstalledAppResultPath)!, "collection-apply.log");
+        var logPath = ApplyLogPath();
         try
         {
             Directory.CreateDirectory(folder);
@@ -1142,19 +1299,24 @@ internal sealed class CollectionCommands(CliContext context)
             var script = CollectionResumePlanner.BuildResumeScript(
                 services.ExecutablePath, localFolder, allowUnsigned, logPath, requiresInternet, silent, newUsers,
                 CollectionResumePlanner.LockPath(folder));
-            await File.WriteAllTextAsync(scriptPath, script, new UTF8Encoding(false), ct);
+            // Com BOM: sem ele o PowerShell 5.1 lê o arquivo na página ANSI e corrompe os caminhos com acento.
+            await File.WriteAllTextAsync(scriptPath, script, new UTF8Encoding(true), ct);
 
             var powershell = Path.Combine(System.Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
-            var register = CollectionResumePlanner.BuildRegisterCommand(scriptPath);
+            var register = CollectionResumePlanner.BuildRegisterCommand(scriptPath, anyAdministrator);
             var run = await processes.RunAsync(new ProcessRunOptions(powershell, ["-NoProfile", "-NonInteractive", "-Command", register], Timeout: TimeSpan.FromSeconds(30)), ct);
             if (run.TimedOut || run.ExitCode != 0)
             {
                 context.Stderr.WriteLine($"aviso: falha ao registrar tarefa de retomada (exit {run.ExitCode}): {run.StandardError.Trim()}");
+                return false;
             }
+
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
         {
             context.Stderr.WriteLine($"aviso: retomada automática indisponível: {ex.Message}");
+            return false;
         }
     }
 

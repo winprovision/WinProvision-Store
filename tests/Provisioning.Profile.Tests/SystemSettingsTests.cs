@@ -25,6 +25,22 @@ internal sealed class FakeElevation : IElevationService
     public bool Deny { get; set; }
     public bool UseElevator { get; set; }
     public int Requests { get; private set; }
+    public List<string> Batches { get; } = [];
+
+    public IAsyncDisposable BeginBatch()
+    {
+        Batches.Add($"begin {Requests}");
+        return new Batch(this);
+    }
+
+    private sealed class Batch(FakeElevation owner) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync()
+        {
+            owner.Batches.Add($"end {owner.Requests}");
+            return ValueTask.CompletedTask;
+        }
+    }
 
     public Task<OperationResult<ElevatedCommand>> PrepareAsync(
         string fileName, IReadOnlyList<string> arguments, CancellationToken cancellationToken = default)

@@ -17,6 +17,8 @@ public sealed class ElevationGate(IElevationService elevation, IProcessRunner pr
 
     public void Reset() => _refused = false;
 
+    public IAsyncDisposable BeginBatch() => elevation.BeginBatch();
+
     public async Task<OperationResult<ElevatedCommand>> PrepareAsync(
         string fileName, IReadOnlyList<string> arguments, CancellationToken cancellationToken = default)
     {

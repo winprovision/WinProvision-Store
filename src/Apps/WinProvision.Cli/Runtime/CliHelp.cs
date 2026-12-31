@@ -129,9 +129,11 @@ public static class CliHelp
           winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--phase first-logon] [--json]   (instala sem internet)
           winprovision export <caminho.json|.ubundle> [--source <src>] [--include-versions]
           winprovision import <caminho.json|.ubundle> [--ignore-unavailable] [--ignore-versions]
-          winprovision collection apply <pasta> [--new-users] [--allow-unsigned] [--yes] [--silent] [--relaunched] [--json]
+          winprovision collection apply <pasta> [--new-users] [--allow-unsigned] [--yes] [--silent] [--relaunched] [--wait-for-admin] [--json]
                        Aplica profile.json (Configurações), depois collection.zip (offline) ou collection.ubundle (online)
                        e por fim office.xml, todos opcionais, com 2 novas tentativas por item, gravando result.json.
+                       Só instala numa conta de administrador; em outra, avisa e fica para o logon de um administrador
+                       (--wait-for-admin só registra essa retomada). Pede para não suspender enquanto roda.
                        --new-users aplica os ajustes de usuário também às contas criadas depois (perfil Default).
           winprovision collection export <saida> --msi <arq.msi> [--collection <arq>] [--profile <perfil.json|pasta>] [--office <office.xml>] [--offline] [--json]
                        Monta WinProvision\App\ com o MSI, a coleção (online ou ZIP offline), o perfil com as imagens

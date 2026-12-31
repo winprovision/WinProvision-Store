@@ -6,6 +6,18 @@ namespace WinProvision.Provisioning.Unattend.Tests;
 
 public sealed class ValidatorTests
 {
+    [Theory]
+    [InlineData("""["PreventDeviceEncryption"]""", true, false)]
+    [InlineData("""["PreventDeviceEncryption","Outro"]""", true, true)]
+    [InlineData("""["Outro"]""", false, true)]
+    public void EncryptionSavedAmongTheOldTweaksBecomesThePlanOption(string tweaks, bool prevents, bool reported)
+    {
+        var json = $$$"""{"System":{"Tweaks":{{{tweaks}}}}}""";
+
+        Assert.Equal(prevents, UnattendPlanStore.FromJson(json)!.System.PreventDeviceEncryption);
+        Assert.Equal(reported, UnattendPlanStore.RemovedChoices(json).Contains("System.Tweaks"));
+    }
+
     [Fact]
     public void ExternalXmlAccountProblemsAreWarnings()
     {

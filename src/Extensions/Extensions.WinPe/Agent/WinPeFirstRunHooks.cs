@@ -21,9 +21,10 @@ namespace WinProvision.Extensions.WinPe.Agent;
 /// </remarks>
 internal static partial class WinPeFirstRunHooks
 {
-    internal const string ScriptName = "WinProvisionFirstRun.ps1";
+    internal const string ScriptName = ProvisioningMediaLayout.FirstRunScriptName;
     internal const string OriginalSetupComplete = "SetupComplete.original.cmd";
     internal const string OpenTaskName = "WinProvision Open App";
+    internal const string CleanupTaskName = ProvisioningMediaLayout.AnswerCleanupTaskName;
 
     private const string Component = "Microsoft-Windows-Shell-Setup";
     private static readonly XNamespace Ns = "urn:schemas-microsoft-com:unattend";
@@ -185,7 +186,7 @@ internal static partial class WinPeFirstRunHooks
 
     /// <summary>O script que os dois gatilhos rodam. O arquivo de trava impede duas instalações ao mesmo tempo.</summary>
     internal static string BuildScript() => $$"""
-        param([ValidateSet('SetupComplete', 'FirstLogon', 'Cleanup')][string]$Phase = 'FirstLogon')
+        param([ValidateSet('SetupComplete', 'FirstLogon', 'Cleanup', 'Startup')][string]$Phase = 'FirstLogon')
         $ProgressPreference = 'SilentlyContinue';
         try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}
         $folder = "$env:SystemDrive\{{ProvisioningMediaLayout.InstalledAppRelativeFolder}}";
@@ -200,7 +201,8 @@ internal static partial class WinPeFirstRunHooks
         }
 
         # Cached copies of the answer file. They carry passwords and the Wi-Fi key.
-        $answers = @("$env:SystemRoot\Panther\unattend.xml", "$env:SystemRoot\Panther\unattend-original.xml", "$env:SystemRoot\Panther\Unattend\unattend.xml");
+        $answers = @("$env:SystemRoot\Panther\unattend.xml", "$env:SystemRoot\Panther\unattend-original.xml", "$env:SystemRoot\Panther\Unattend\unattend.xml",
+            "$env:SystemRoot\System32\Sysprep\unattend.xml", "$env:SystemDrive\unattend.xml", "$env:SystemDrive\autounattend.xml");
 
         # Later FirstLogonCommands are in the same files, so only the secrets go now; the last command deletes the files.
         function Clear-AnswerFileSecrets([string[]]$Paths) {
@@ -223,10 +225,28 @@ internal static partial class WinPeFirstRunHooks
             }
         }
 
-        if ($Phase -eq 'Cleanup') {
+        if ($Phase -eq 'Startup') {
+            Clear-AnswerFileSecrets $answers
+            # Before anyone signs in the commands are still needed: keep the files and try at a later startup.
+            $signedIn = Get-CimInstance Win32_UserProfile -Filter 'Special = False' -ErrorAction SilentlyContinue |
+                Where-Object { $_.LocalPath -notlike '*\defaultuser*' };
+            if (-not $signedIn) { return }
+        }
+        if ($Phase -in 'Cleanup', 'Startup') {
             foreach ($path in $answers) { Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue }
+            Unregister-ScheduledTask -TaskName '{{CleanupTaskName}}' -Confirm:$false -ErrorAction SilentlyContinue;
             return
         }
+
+        # An interrupted or non-elevated logon never reaches the last command: a later startup finishes the cleanup.
+        try {
+            $null = Register-ScheduledTask -Force -ErrorAction Stop -TaskName '{{CleanupTaskName}}' `
+                -Action (New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Phase Startup") `
+                -Trigger (New-ScheduledTaskTrigger -AtStartup) `
+                -Principal (New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest) `
+                -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries);
+        }
+        catch { Write-FirstRunLog "Could not schedule the answer file cleanup: $_" }
         if ($Phase -eq 'FirstLogon') { Clear-AnswerFileSecrets $answers }
 
         function Install-WinProvision {
@@ -274,8 +294,24 @@ internal static partial class WinPeFirstRunHooks
         $content = @('{{ProvisioningMediaLayout.ProfileFileName}}', '{{ProvisioningMediaLayout.OfflineCollectionFileName}}', '{{ProvisioningMediaLayout.OnlineCollectionFileName}}', '{{ProvisioningMediaLayout.OfficeXmlFileName}}') |
             Where-Object { Test-Path -LiteralPath (Join-Path $folder $_) };
         if ($content) {
+            $since = (Get-Date).ToUniversalTime().AddSeconds(-5);
             & $exe collection apply $folder --yes --new-users 2>&1 | ForEach-Object { "$_" } | Out-File -FilePath $log -Append -Encoding utf8;
-            Write-FirstRunLog "collection apply exit code: $LASTEXITCODE";
+            $code = $LASTEXITCODE;
+            Write-FirstRunLog "collection apply exit code: $code";
+            # Deny-only groups are claims too: an administrator without elevation is still one.
+            if ($code -eq 5 -and -not ([Security.Principal.WindowsIdentity]::GetCurrent().Claims | Where-Object Value -eq 'S-1-5-32-544')) {
+                $armed = Get-Item -LiteralPath "$env:SystemRoot\Setup\Scripts\{{ProvisioningMediaLayout.CollectionResumeFolderName}}\{{ProvisioningMediaLayout.ResumeArmedFileName}}" -ErrorAction SilentlyContinue;
+                $pt = (Get-UICulture).Name -like 'pt*';
+                if ($armed -and $armed.LastWriteTimeUtc -ge $since) {
+                    $message = "This account is not an administrator.`nSign in as an administrator: the setup continues by itself.";
+                    if ($pt) { $message = "Esta conta não é administradora.`nEntre com um administrador: a preparação continua sozinha." }
+                }
+                else {
+                    $message = "This account is not an administrator and nothing was installed.`nSign in as an administrator and apply $folder in WinProvision Store > App.";
+                    if ($pt) { $message = "Esta conta não é administradora e nada foi instalado.`nEntre com um administrador e aplique $folder em WinProvision Store > App." }
+                }
+                $null = (New-Object -ComObject WScript.Shell).Popup($message, 0, 'WinProvision Store', 0x30 -bor 0x40000);
+            }
         }
 
         # A scheduled task with limited rights opens the app without the administrator token, even before the shell is ready.

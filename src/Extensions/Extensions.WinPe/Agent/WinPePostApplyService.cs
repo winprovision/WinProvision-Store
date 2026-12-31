@@ -282,6 +282,16 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
         if (mediaApp is not null && _fileSystem.DirectoryExists(mediaApp))
         {
             var targetApp = Path.Combine(windowsRoot, ProvisioningMediaLayout.InstalledAppRelativeFolder);
+            // O primeiro logon executa elevado o que está aqui: só administradores e o sistema escrevem. A pasta de cima
+            // também, para ninguém a renomear. Antes da cópia, para os arquivos já nascerem com a permissão.
+            var root = Path.Combine(windowsRoot, ProvisioningMediaLayout.RootFolder);
+            _fileSystem.CreateDirectory(root);
+            var secured = await RunToolAsync("icacls.exe",
+                [root, "/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-32-545:(OI)(CI)RX"],
+                TimeSpan.FromMinutes(5), cancellationToken).ConfigureAwait(false);
+            if (!secured.IsSuccess)
+                return OperationResult.Fail(secured.ErrorCode, $"Não foi possível proteger a pasta '{root}': {secured.Message}", secured.NativeExitCode);
+
             var rc = await RunRobocopyAsync(
                 mediaApp,
                 targetApp,

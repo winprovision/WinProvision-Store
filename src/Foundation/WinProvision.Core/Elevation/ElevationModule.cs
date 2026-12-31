@@ -1,4 +1,5 @@
 using WinProvision.Contracts.Settings;
+using WinProvision.Core.Diagnostics;
 using WinProvision.Core.Process;
 using WinProvision.Core.Tools;
 
@@ -15,10 +16,11 @@ public sealed record ElevationModule(IElevationService Elevation, IProcessRunner
         IToolLocator tools,
         ISettingsStore settings,
         Func<bool> isInteractive,
-        IProcessRunner? processRunner = null)
+        IProcessRunner? processRunner = null,
+        IStructuredLogger? logger = null)
     {
         var runner = new TokenSwitchFallbackProcessRunner(processRunner ?? new ProcessRunner());
-        var cache = new ElevationCache(runner);
+        var cache = new ElevationCache(runner, logger: logger);
         var service = new WinProvisionElevationService(
             environment, tools, isInteractive, new SettingsElevationPolicyProvider(settings), cache);
         return new ElevationModule(service, runner, cache);

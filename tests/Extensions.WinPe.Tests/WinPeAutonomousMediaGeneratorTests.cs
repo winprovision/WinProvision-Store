@@ -355,6 +355,43 @@ public sealed class WinPeAutonomousMediaGeneratorTests
         Assert.Equal(0, bootBuilder.Calls);
     }
 
+    [Theory]
+    [InlineData("Users", null, false)]
+    [InlineData("Administrators", "Beltrano", false)]
+    [InlineData("Administrators", "Fulano", true)]
+    [InlineData("Administrators;Power Users", "Administrator", true)]
+    [InlineData("Administrators", null, true)]
+    public async Task GenerateAsync_RequiresTheFirstAndTheAutoLogonAccountsToBeAdministrators(string firstGroup, string? autoLogon, bool accepted)
+    {
+        var logon = autoLogon is null ? "" : $"<AutoLogon><Enabled>true</Enabled><Username>{autoLogon}</Username></AutoLogon>";
+        var fs = CreateBaseFs();
+        fs.AddTextFile(AnswerPath,
+            $"""
+            <unattend xmlns="urn:schemas-microsoft-com:unattend">
+              <settings pass="oobeSystem">
+                <component name="Microsoft-Windows-Shell-Setup">
+                  <UserAccounts><LocalAccounts>
+                    <LocalAccount><Name>Fulano</Name><Group>{firstGroup}</Group></LocalAccount>
+                    <LocalAccount><Name>Beltrano</Name><Group>Users</Group></LocalAccount>
+                  </LocalAccounts></UserAccounts>
+                  {logon}
+                </component>
+              </settings>
+            </unattend>
+            """);
+        var bootBuilder = new FakeBootImageBuilder(fs);
+        var generator = CreateGenerator(fs, bootBuilder, new FakeMediaStager(fs), new FakeIsoBuilder(), new FakeUsbCreator());
+
+        var result = await generator.GenerateAsync(CreateRequest(WinPeOutputTarget.Iso));
+
+        Assert.Equal(accepted, result.IsSuccess);
+        if (!accepted)
+        {
+            Assert.Contains("não é administradora", result.Message, StringComparison.Ordinal);
+            Assert.Equal(0, bootBuilder.Calls);
+        }
+    }
+
     private static WinPeAutonomousMediaGenerator CreateGenerator(
         FakeBuildFileSystem fs,
         IWinPeBootImageBuilder bootBuilder,

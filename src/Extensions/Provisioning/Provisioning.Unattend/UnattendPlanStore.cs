@@ -20,6 +20,12 @@ public static partial class UnattendPlanStore
         ("AppsAndScripts", "RemovedApps"), ("AppsAndScripts", "AppLockerPolicyXml"), ("AppsAndScripts", "ExtraComponents"),
     ];
 
+    /// <summary>Ajuste que deixou a lista de <c>System.Tweaks</c> e virou um campo próprio do plano.</summary>
+    private const string EncryptionTweak = "PreventDeviceEncryption";
+
+    private static bool IsEncryptionTweak(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<string>(out var id) && id == EncryptionTweak;
+
     /// <summary>
     /// Escolhas de um plano salvo que o arquivo de resposta já não leva. Campos com o valor padrão antigo não contam.
     /// </summary>
@@ -32,7 +38,7 @@ public static partial class UnattendPlanStore
         foreach (var (section, field) in Removed)
         {
             var node = field.Length == 0 ? stored[section] : (stored[section] as JsonObject)?[field];
-            if (IsChosen(node))
+            if ((section, field) == ("System", "Tweaks") && node is JsonArray tweaks ? !tweaks.All(IsEncryptionTweak) : IsChosen(node))
                 found.Add(field.Length == 0 ? section : $"{section}.{field}");
         }
 
@@ -107,6 +113,9 @@ public static partial class UnattendPlanStore
         {
             accounts.Remove("AutoLogon");
         }
+
+        if (stored["System"] is JsonObject system && system["Tweaks"] is JsonArray chosen && chosen.Any(IsEncryptionTweak))
+            system[EncryptionTweak] = true;
 
         Overlay(defaults, stored);
         return defaults.Deserialize(UnattendJsonContext.Default.UnattendPlan) is { } plan ? WithoutOldTrigger(plan) : null;

@@ -91,6 +91,18 @@ public sealed record CliServices(
     /// <summary>O processo é de outra conta que não a da sessão (UAC com outro administrador); nulo: não.</summary>
     public Func<bool>? ElevatedAsAnotherUser { get; init; }
 
+    /// <summary>Se a conta que roda a CLI é de administrador, elevada ou não.</summary>
+    public Func<bool>? IsAdministratorAccount { get; init; }
+
+    /// <summary>Elevação usada para registrar a retomada quando a conta não é administradora.</summary>
+    public IElevationService? Elevation { get; init; }
+
+    /// <summary>Script do primeiro logon da mídia WinPE; nulo usa o caminho padrão do Windows.</summary>
+    public string? FirstRunScriptPath { get; init; }
+
+    /// <summary>Impede a suspensão do computador até o descarte.</summary>
+    public Func<IDisposable?>? KeepAwake { get; init; }
+
     /// <summary>Pasta da tarefa de retomada de <c>collection apply</c>; nulo usa <c>%WINDIR%\Setup\Scripts\WinProvisionCollectionResume</c>.</summary>
     public string? CollectionResumeDirectory { get; init; }
 }

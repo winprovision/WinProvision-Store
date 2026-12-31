@@ -22,7 +22,7 @@ O editor guia todas as escolhas em sequência:
 
 ## Ajustes do Windows, bloatware e tela de bloqueio
 
-Cada ajuste e cada aplicativo removido aparece como um item próprio no resultado; a falha de um não impede os demais. O que vale para a máquina pede administrador; o que é do usuário vale para a **conta que aplicou o perfil** e, se você pedir, também para as [contas criadas depois](#novos-usuários). Alguns itens só valem depois de reiniciar ou de entrar de novo.
+Cada ajuste e cada aplicativo removido aparece como um item próprio no resultado; a falha de um não impede os demais. O que vale para a máquina pede administrador, uma única vez para o lote inteiro; o que é do usuário vale para a **conta que aplicou o perfil** e, se você pedir, também para as [contas criadas depois](#novos-usuários). Alguns itens só valem depois de reiniciar ou de entrar de novo.
 
 Aparecem como aviso, sem alteração ou alterados em parte:
 

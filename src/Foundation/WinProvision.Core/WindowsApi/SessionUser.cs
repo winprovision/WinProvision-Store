@@ -31,6 +31,17 @@ public static class SessionUser
         }
     }
 
+    /// <summary>
+    /// Se a conta do processo é administradora. Sem elevação, o grupo Administradores continua no token como
+    /// "só para negar", por isso <c>IsInRole</c> não basta.
+    /// </summary>
+    public static bool IsAdministratorAccount()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null).Value;
+        return identity.IsSystem || identity.Claims.Any(claim => claim.Value == administrators);
+    }
+
     private static unsafe string? Query(WTS_INFO_CLASS info)
     {
         PWSTR buffer = default;

@@ -25,9 +25,6 @@ public sealed record ProvisioningRunHooks
 {
     public Func<string, bool> IsDone { get; init; } = static _ => false;
 
-    /// <summary>O processo é de outra conta (UAC com outro administrador): os ajustes do usuário não são aplicados.</summary>
-    public bool SkipUserSettings { get; init; }
-
     public int Retries { get; init; }
 
     public Func<CancellationToken, Task> Delay { get; init; } = static _ => Task.CompletedTask;

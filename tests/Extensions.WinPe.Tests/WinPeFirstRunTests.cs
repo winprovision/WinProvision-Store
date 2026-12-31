@@ -229,6 +229,102 @@ public sealed class WinPeFirstRunTests
     }
 
     [Fact]
+    public void SetupCompleteAndFirstLogonScheduleTheCleanupAsSystemBeforeAnythingElse()
+    {
+        var script = WinPeFirstRunHooks.BuildScript();
+
+        var register = script.IndexOf("Register-ScheduledTask -Force -ErrorAction Stop -TaskName 'WinProvision Answer File Cleanup'", StringComparison.Ordinal);
+        Assert.InRange(register, 0, script.IndexOf("if ($Phase -eq 'SetupComplete') { return }", StringComparison.Ordinal));
+        Assert.InRange(register, 0, script.IndexOf("Clear-AnswerFileSecrets $answers }", StringComparison.Ordinal));
+        Assert.Contains("-UserId 'S-1-5-18' -LogonType ServiceAccount", script, StringComparison.Ordinal);
+        Assert.Contains("-AtStartup", script, StringComparison.Ordinal);
+        Assert.Contains("-Phase Startup", script, StringComparison.Ordinal);
+        AssertParses(script);
+    }
+
+    /// <summary>O trecho roda de verdade, com o Windows trocado por uma pasta temporária e o Agendador por dublês.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StartupClearsSecretsAndDeletesTheCopiesOnlyAfterSomeoneSignedIn(bool signedIn)
+    {
+        var windows = Directory.CreateTempSubdirectory("winprovision-startup-");
+        try
+        {
+            const string answer = "<unattend><Password><Value>segredo</Value></Password><CommandLine>fica.cmd</CommandLine></unattend>";
+            var copies = new[] { @"Panther\unattend.xml", @"System32\Sysprep\unattend.xml", "unattend.xml", "autounattend.xml" }
+                .Select(relative => Path.Combine(windows.FullName, relative)).ToList();
+            foreach (var copy in copies)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+                File.WriteAllText(copy, answer);
+            }
+
+            var file = Path.Combine(windows.FullName, "script.ps1");
+            // No texto, e não no ambiente: sem o SystemRoot verdadeiro o PowerShell não carrega os módulos.
+            var script = WinPeFirstRunHooks.BuildScript()
+                .Replace("$env:SystemRoot", windows.FullName, StringComparison.Ordinal)
+                .Replace("$env:SystemDrive", windows.FullName, StringComparison.Ordinal)
+                .Replace("$env:ProgramData", windows.FullName, StringComparison.Ordinal);
+            Assert.DoesNotContain("$env:System", script, StringComparison.Ordinal);
+            File.WriteAllText(file, script, new UTF8Encoding(true));
+            var test = Path.Combine(windows.FullName, "test.ps1");
+            var profiles = signedIn ? @"[pscustomobject]@{ LocalPath = 'C:\Users\Fulano' }" : @"[pscustomobject]@{ LocalPath = 'C:\Users\defaultuser0' }";
+            File.WriteAllText(test, $$"""
+                function Get-CimInstance { {{profiles}} }
+                function Unregister-ScheduledTask { 'unregistered' }
+                & '{{file}}' -Phase Startup;
+                """, new UTF8Encoding(true));
+
+            var output = RunPowerShell("-ExecutionPolicy", "Bypass", "-File", test);
+
+            Assert.Equal(signedIn, output.Contains("unregistered", StringComparison.Ordinal));
+            foreach (var copy in copies)
+            {
+                Assert.Equal(!signedIn, File.Exists(copy));
+                if (!signedIn)
+                {
+                    var left = File.ReadAllText(copy);
+                    Assert.DoesNotContain("segredo", left, StringComparison.Ordinal);
+                    Assert.Contains("fica.cmd", left, StringComparison.Ordinal);
+                }
+            }
+        }
+        finally
+        {
+            windows.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void AStandardAccountIsToldTheRealOutcomeAfterTheApply()
+    {
+        var script = WinPeFirstRunHooks.BuildScript();
+
+        var apply = script.IndexOf("collection apply $folder", StringComparison.Ordinal);
+        Assert.InRange(apply, 0, script.IndexOf("Esta conta não é administradora", StringComparison.Ordinal));
+        Assert.Contains(@"Setup\Scripts\WinProvisionCollectionResume\armed", script, StringComparison.Ordinal);
+        Assert.Contains("$code -eq 5", script, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(5)]
+    public async Task OnlyAdministratorsAndTheSystemWriteInTheInstalledFolder(int icaclsExitCode)
+    {
+        var calls = new List<ProcessRunOptions>();
+
+        var result = await ApplyAsync(MediaWithApp(), robocopyExitCode: 1, calls, icaclsExitCode);
+
+        var names = calls.Select(c => Path.GetFileName(c.FileName)).ToList();
+        var icacls = calls[names.IndexOf("icacls.exe")];
+        Assert.Equal([@"W:\WinProvision", "/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-32-545:(OI)(CI)RX"],
+            icacls.Arguments);
+        Assert.Equal(icaclsExitCode == 0, result.IsSuccess);
+        Assert.Equal(icaclsExitCode == 0, calls.Any(c => c.Arguments.Contains(@"W:\WinProvision\App")));
+    }
+
+    [Fact]
     public void LockRetriesOnlyWhileTheOtherTriggerHoldsIt()
     {
         var folder = Directory.CreateTempSubdirectory("winprovision-lock-");
@@ -315,10 +411,16 @@ public sealed class WinPeFirstRunTests
     }
 
     private static async Task<OperationResult<WinPePostApplyResult>> ApplyAsync(
-        WinPePartitionPlannerTests.FakePartitionFileSystem fs, int robocopyExitCode)
+        WinPePartitionPlannerTests.FakePartitionFileSystem fs, int robocopyExitCode,
+        List<ProcessRunOptions>? calls = null, int icaclsExitCode = 0)
     {
-        var runner = new Runner(options => new ProcessRunResult(
-            options.FileName.EndsWith("robocopy.exe", StringComparison.OrdinalIgnoreCase) ? robocopyExitCode : 0, "", "", false));
+        var runner = new Runner(options =>
+        {
+            calls?.Add(options);
+            var exit = options.FileName.EndsWith("robocopy.exe", StringComparison.OrdinalIgnoreCase) ? robocopyExitCode
+                : options.FileName.EndsWith("icacls.exe", StringComparison.OrdinalIgnoreCase) ? icaclsExitCode : 0;
+            return new ProcessRunResult(exit, "", "", false);
+        });
         var disk = new WinPeDiskInfo(
             0, "NVMe", "SER-0", 256L * WinPeDiskSelector.BytesPerGiB, WinPeStorageBusType.Nvme, false, false, true, false, false,
             WinPeDiskPartitionStyle.Gpt, 3, ["S:\\", "W:\\"]);

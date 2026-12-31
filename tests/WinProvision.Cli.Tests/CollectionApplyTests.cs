@@ -995,6 +995,10 @@ public sealed class CollectionApplyTests : IDisposable
 
         var resumeDir = Path.Combine(_tempDir, "resume");
         Directory.CreateDirectory(resumeDir);
+        // As tentativas só contam para a coleção que já rodou.
+        var previous = Build(new FakeProvider("winget", [], ["App.Fail"]), new FakeEngines(healthy: true), resumeDir: resumeDir,
+            processes: new RecordingProcesses());
+        await previous.Runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]);
         await File.WriteAllTextAsync(Path.Combine(resumeDir, "attempts.txt"), attempts + "\r\n");
         var messages = new List<CollectionProgressMessage>();
         Task? window = null;
@@ -1345,23 +1349,320 @@ public sealed class CollectionApplyTests : IDisposable
         }
     }
 
+    /// <summary>Com a senha de outro administrador no UAC, os itens por usuário iriam para a conta errada.</summary>
     [Fact]
-    public async Task StepWithWarningEndsAsPartialAndUserSettingsAreNotAppliedToAnotherAccount()
+    public async Task ElevatedWithAnotherAdministratorInstallsNothingAndWaitsForAnAdministratorLogon()
     {
-        var folder = SettingsFolder("App-Other-Account");
+        var folder = SettingsFolder("App-Other-Account", packageId: "App.User");
         var resumeDir = Path.Combine(_tempDir, "resume-other-account");
-        var events = new List<string>();
-        var harness = BuildWithSettings(new FakeProvider("winget", [], []), () => 0, events, resumeDir);
-        var runner = new CliRunner(harness.Services with { ElevatedAsAnotherUser = () => true }, harness.Output, harness.Error);
+        var provider = new FakeProvider("winget", [], []);
+        var processes = new RecordingProcesses();
+        var harness = Build(provider, new FakeEngines(healthy: true), resumeDir: resumeDir, processes: processes);
+        var awake = new Awake();
+        var runner = new CliRunner(harness.Services with
+        {
+            Environment = new FakeEnvironment(elevated: true),
+            ElevatedAsAnotherUser = () => true,
+            KeepAwake = awake.Start,
+            LogDirectory = _tempDir,
+        }, harness.Output, harness.Error);
 
-        Assert.Equal(ExitCodes.Partial, await runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]));
+        Assert.Equal(ExitCodes.AccessDenied, await runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]));
 
-        var explorer = SettingsResult().Items.Single(i => i.Id == "explorer");
-        Assert.Equal((AppCollectionItemStatus.Skipped, true), (explorer.Status, explorer.Warning));
-        Assert.Contains("outra conta", explorer.Message, StringComparison.Ordinal);
-        // O que é da máquina continua sendo aplicado, e avisos não deixam retomada.
-        Assert.Equal(["elevated"], events);
-        Assert.False(Directory.Exists(resumeDir));
+        Assert.Empty(provider.InstalledAttempts);
+        Assert.True(File.Exists(Path.Combine(resumeDir, "resume.ps1")));
+        var register = Assert.Single(processes.Commands).Arguments[^1];
+        Assert.Contains("-GroupId 'S-1-5-32-544'", register, StringComparison.Ordinal);
+        Assert.DoesNotContain("-UserId", register, StringComparison.Ordinal);
+        Assert.Contains("próximo logon de um administrador", harness.Error.ToString(), StringComparison.Ordinal);
+        Assert.Contains("não é administradora", await File.ReadAllTextAsync(Path.Combine(_tempDir, "collection-apply.log")),
+            StringComparison.Ordinal);
+        Assert.Equal((1, 0), (awake.Started, awake.Held));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task StandardAccountAsksOnceToArmTheResumeAndInstallsNothing(bool refused, bool armed)
+    {
+        var folder = SettingsFolder($"App-Standard-{refused}", packageId: "App.User");
+        var resumeDir = Path.Combine(_tempDir, $"resume-standard-{refused}");
+        var provider = new FakeProvider("winget", [], []);
+        var processes = new RecordingProcesses(onRun: _ =>
+        {
+            // O processo elevado registra a retomada, deixa a confirmação e termina com o mesmo código.
+            Directory.CreateDirectory(resumeDir);
+            File.WriteAllText(Path.Combine(resumeDir, ProvisioningMediaLayout.ResumeArmedFileName), "");
+            return new ProcessRunResult(ExitCodes.AccessDenied, "", "", TimedOut: false);
+        });
+        var harness = Build(provider, new FakeEngines(healthy: true), resumeDir: resumeDir, processes: processes);
+        var runner = new CliRunner(harness.Services with
+        {
+            IsAdministratorAccount = () => false,
+            Elevation = new FakeElevation(refused),
+            LogDirectory = _tempDir,
+        }, harness.Output, harness.Error);
+
+        Assert.Equal(ExitCodes.AccessDenied, await runner.RunAsync(["collection", "apply", folder, "--yes", "--new-users", "--json"]));
+
+        Assert.Empty(provider.InstalledAttempts);
+        if (armed)
+            {
+            var child = Assert.Single(processes.Commands);
+            // Com --json a retomada precisa ser silenciosa; a cópia grande não tem tempo máximo.
+            Assert.Equal(["collection", "apply", folder, "--yes", "--wait-for-admin", "--new-users", "--silent"], child.Arguments);
+            Assert.Null(child.Timeout);
+        }
+        else
+            Assert.Empty(processes.Commands);
+        Assert.Contains(armed ? "próximo logon de um administrador" : "rode o collection apply de novo", harness.Error.ToString(),
+            StringComparison.Ordinal);
+    }
+
+    /// <summary>Confirmação que sobrou de outra vez, ou tarefa que não foi registrada: nada de prometer retomada.</summary>
+    [Fact]
+    public async Task AResumeThatWasNotRegisteredIsNotAnnounced()
+    {
+        var folder = SettingsFolder("App-Not-Armed", packageId: "App.User");
+        var resumeDir = Directory.CreateDirectory(Path.Combine(_tempDir, "resume-not-armed")).FullName;
+        var armed = Path.Combine(resumeDir, ProvisioningMediaLayout.ResumeArmedFileName);
+        await File.WriteAllTextAsync(armed, "");
+        File.SetLastWriteTimeUtc(armed, DateTime.UtcNow.AddHours(-1));
+        var harness = Build(new FakeProvider("winget", [], []), new FakeEngines(healthy: true), resumeDir: resumeDir,
+            processes: new RecordingProcesses(onRun: _ => new ProcessRunResult(ExitCodes.AccessDenied, "", "", false)));
+        var parent = new CliRunner(harness.Services with
+        {
+            IsAdministratorAccount = () => false,
+            Elevation = new FakeElevation(refuse: false),
+            LogDirectory = _tempDir,
+        }, harness.Output, harness.Error);
+
+        await parent.RunAsync(["collection", "apply", folder, "--yes"]);
+
+        Assert.DoesNotContain("continua sozinha", harness.Error.ToString(), StringComparison.Ordinal);
+
+        var child = new CliRunner(harness.Services with
+        {
+            Environment = new FakeEnvironment(elevated: true),
+            Processes = new RecordingProcesses(onRun: _ => new ProcessRunResult(1, "", "Acesso negado", false)),
+            LogDirectory = _tempDir,
+        }, harness.Output, harness.Error);
+
+        await child.RunAsync(["collection", "apply", folder, "--yes", "--wait-for-admin"]);
+
+        Assert.False(File.Exists(armed));
+        Assert.DoesNotContain("continua sozinha", harness.Error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheElevatedWaitSchedulesTheAnswerFileCleanupOfTheInstallationMedia()
+    {
+        var folder = SettingsFolder("App-Cleanup", packageId: "App.User");
+        var resumeDir = Path.Combine(_tempDir, "resume-cleanup");
+        var script = Path.Combine(_tempDir, ProvisioningMediaLayout.FirstRunScriptName);
+        await File.WriteAllTextAsync(script, "#");
+        var processes = new RecordingProcesses();
+        var harness = Build(new FakeProvider("winget", [], []), new FakeEngines(healthy: true), resumeDir: resumeDir, processes: processes);
+        var runner = new CliRunner(harness.Services with
+        {
+            Environment = new FakeEnvironment(elevated: true),
+            FirstRunScriptPath = script,
+        }, harness.Output, harness.Error);
+
+        await runner.RunAsync(["collection", "apply", folder, "--yes", "--wait-for-admin", "--json"]);
+
+        var cleanup = processes.Commands[0].Arguments[^1];
+        Assert.Contains("WinProvision Answer File Cleanup", cleanup, StringComparison.Ordinal);
+        Assert.Contains("-LogonType ServiceAccount", cleanup, StringComparison.Ordinal);
+        Assert.Contains($"-File \"{script}\" -Phase Startup", cleanup, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(resumeDir, ProvisioningMediaLayout.ResumeArmedFileName)));
+    }
+
+    [Fact]
+    public async Task TheResumeScriptIsWrittenWithABom()
+    {
+        var folder = SettingsFolder("App-Coleção", packageId: "App.Fail");
+        var resumeDir = Path.Combine(_tempDir, "retomada-ação");
+        var harness = Build(new FakeProvider("winget", [], ["App.Fail"]), new FakeEngines(healthy: true), resumeDir: resumeDir,
+            processes: new RecordingProcesses());
+
+        await harness.Runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]);
+
+        var bytes = await File.ReadAllBytesAsync(Path.Combine(resumeDir, "resume.ps1"));
+        Assert.Equal([0xEF, 0xBB, 0xBF], bytes.Take(3));
+        Assert.Contains("retomada-ação", System.Text.Encoding.UTF8.GetString(bytes), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task AttemptsBelongToOneCollection(bool anotherCollection, bool waitForAdministrator)
+    {
+        var name = $"attempts-{anotherCollection}-{waitForAdministrator}";
+        var folder = SettingsFolder($"App-{name}", packageId: "App.Fail");
+        var resumeDir = Path.Combine(_tempDir, name);
+        CliRunner Run() => new(Build(new FakeProvider("winget", [], ["App.Fail", "App.Other"]), new FakeEngines(healthy: true),
+            resumeDir: resumeDir, processes: new RecordingProcesses()).Services with
+        {
+            Environment = new FakeEnvironment(elevated: true),
+        }, new StringWriter(), new StringWriter());
+        await Run().RunAsync(["collection", "apply", folder, "--yes", "--json", "--relaunched"]);
+        await Run().RunAsync(["collection", "apply", folder, "--yes", "--json"]);
+        var attempts = Path.Combine(resumeDir, CollectionResumePlanner.AttemptsFileName);
+        await File.WriteAllTextAsync(attempts, "2");
+
+        var next = anotherCollection ? SettingsFolder($"App-{name}-b", packageId: "App.Other") : folder;
+        string[] wait = waitForAdministrator ? ["--wait-for-admin"] : [];
+        await Run().RunAsync(["collection", "apply", next, "--yes", "--json", .. wait]);
+
+        Assert.Equal(!anotherCollection && !waitForAdministrator, File.Exists(attempts));
+    }
+
+    [Fact]
+    public async Task AResumeAlreadyPastTheLimitGivesUpWithoutCallingTheCommand()
+    {
+        var resumeDir = Directory.CreateDirectory(Path.Combine(_tempDir, "resume-past")).FullName;
+        var marker = Path.Combine(_tempDir, "past-marker.txt");
+        var fakeExe = Path.Combine(_tempDir, "past-winprovision.cmd");
+        await File.WriteAllTextAsync(fakeExe, $"@echo %* > \"{marker}\"\r\n@exit /b 1\r\n");
+        await File.WriteAllTextAsync(Path.Combine(resumeDir, CollectionResumePlanner.AttemptsFileName), "3");
+        var script = CollectionResumePlanner.BuildResumeScript(
+                fakeExe, @"C:\Temp\App", allowUnsigned: false, Path.Combine(_tempDir, "past.log"), requiresInternet: false,
+                lockPath: CollectionResumePlanner.LockPath(resumeDir))
+            .Replace("Unregister-ScheduledTask", "# Unregister-ScheduledTask", StringComparison.Ordinal);
+        var scriptPath = Path.Combine(resumeDir, "resume.ps1");
+        await File.WriteAllTextAsync(scriptPath, script, new System.Text.UTF8Encoding(true));
+
+        var start = new System.Diagnostics.ProcessStartInfo(
+            Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+            ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath])
+        { UseShellExecute = false, CreateNoWindow = true };
+        using var process = System.Diagnostics.Process.Start(start)!;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        await process.WaitForExitAsync(timeout.Token);
+
+        Assert.False(File.Exists(marker));
+        Assert.True(File.Exists(Path.Combine(resumeDir, CollectionResumePlanner.GaveUpFileName)));
+    }
+
+    [Fact]
+    public async Task WaitForAdministratorOnlyArmsTheResumeEvenIfTheAccountLooksFine()
+    {
+        var folder = SettingsFolder("App-Wait", packageId: "App.User");
+        var resumeDir = Path.Combine(_tempDir, "resume-wait");
+        var provider = new FakeProvider("winget", [], []);
+        var harness = Build(provider, new FakeEngines(healthy: true), resumeDir: resumeDir, processes: new RecordingProcesses());
+        var runner = new CliRunner(harness.Services with { Environment = new FakeEnvironment(elevated: true) },
+            harness.Output, harness.Error);
+
+        Assert.Equal(ExitCodes.AccessDenied, await runner.RunAsync(["collection", "apply", folder, "--yes", "--wait-for-admin", "--json"]));
+
+        Assert.Empty(provider.InstalledAttempts);
+        Assert.True(File.Exists(Path.Combine(resumeDir, "resume.ps1")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheComputerStaysAwakeOnlyWhileTheApplyRuns(bool fails)
+    {
+        var folder = SettingsFolder($"App-Awake-{fails}", packageId: "App.Ok");
+        var awake = new Awake();
+        var heldDuringInstall = 0;
+        var provider = new FakeProvider("winget", [], fails ? ["App.Ok"] : [], onInstall: _ => heldDuringInstall = awake.Held);
+        var harness = Build(provider, new FakeEngines(healthy: true), resumeDir: Path.Combine(_tempDir, $"resume-awake-{fails}"));
+        var runner = new CliRunner(harness.Services with { KeepAwake = awake.Start }, harness.Output, harness.Error);
+
+        await runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]);
+
+        Assert.Equal((1, 1, 0), (awake.Started, heldDuringInstall, awake.Held));
+    }
+
+    private sealed class Awake
+    {
+        public int Started { get; private set; }
+        public int Held { get; private set; }
+
+        public IDisposable Start()
+        {
+            Started++;
+            Held++;
+            return new Release(this);
+        }
+
+        private sealed class Release(Awake owner) : IDisposable
+        {
+            public void Dispose() => owner.Held--;
+        }
+    }
+
+    [Fact]
+    public async Task AfterGivingUpTheSameCollectionRunsByHandWithoutArmingTheResumeAgain()
+    {
+        var folder = SettingsFolder("App-GaveUp", packageId: "App.Fail");
+        var resumeDir = Path.Combine(_tempDir, "resume-gave-up");
+        var first = Build(new FakeProvider("winget", [], ["App.Fail"]), new FakeEngines(healthy: true), resumeDir: resumeDir,
+            processes: new RecordingProcesses());
+        await first.Runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]);
+        var marker = Path.Combine(resumeDir, CollectionResumePlanner.GaveUpFileName);
+        await File.WriteAllTextAsync(marker, "3");
+
+        var processes = new RecordingProcesses();
+        var again = new FakeProvider("winget", [], ["App.Fail"]);
+        var second = Build(again, new FakeEngines(healthy: true), resumeDir: resumeDir, processes: processes);
+        Assert.Equal(ExitCodes.Failure, await second.Runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]));
+
+        Assert.NotEmpty(again.InstalledAttempts);
+        Assert.DoesNotContain(processes.Commands, c => c.Arguments[^1].Contains("Register-ScheduledTask", StringComparison.Ordinal));
+        Assert.True(File.Exists(marker));
+
+        // Outra coleção é um começo novo.
+        var other = SettingsFolder("App-GaveUp-Other", packageId: "App.Other");
+        var third = Build(new FakeProvider("winget", [], ["App.Other"]), new FakeEngines(healthy: true), resumeDir: resumeDir,
+            processes: processes);
+        await third.Runner.RunAsync(["collection", "apply", other, "--yes", "--json"]);
+
+        Assert.Contains(processes.Commands, c => c.Arguments[^1].Contains("Register-ScheduledTask", StringComparison.Ordinal));
+        Assert.False(File.Exists(marker));
+    }
+
+    [Fact]
+    public async Task TheThirdFailedResumeStopsTheTaskAndKeepsTheSummary()
+    {
+        var resumeDir = Directory.CreateDirectory(Path.Combine(_tempDir, "resume-third")).FullName;
+        var fakeExe = Path.Combine(_tempDir, "failing-winprovision.cmd");
+        await File.WriteAllTextAsync(fakeExe, "@exit /b 1\r\n");
+        var log = Path.Combine(_tempDir, "third.log");
+        var state = Path.Combine(resumeDir, "resume-state.json");
+        await File.WriteAllTextAsync(state, "{}");
+        var script = CollectionResumePlanner.BuildResumeScript(
+                fakeExe, @"C:\Temp\App", allowUnsigned: false, log, requiresInternet: false,
+                lockPath: CollectionResumePlanner.LockPath(resumeDir))
+            // Sem tocar no Agendador de Tarefas: a remoção só é registrada.
+            .Replace("Unregister-ScheduledTask -TaskName", "Add-Content -LiteralPath (Join-Path $folder 'unregistered') -Value", StringComparison.Ordinal)
+            .Replace(" -Confirm:$false -ErrorAction SilentlyContinue", "", StringComparison.Ordinal);
+        var scriptPath = Path.Combine(resumeDir, "resume.ps1");
+        await File.WriteAllTextAsync(scriptPath, script, new System.Text.UTF8Encoding(true));
+        var unregistered = Path.Combine(resumeDir, "unregistered");
+
+        for (var attempt = 1; attempt <= CollectionResumePlanner.MaxAttempts; attempt++)
+        {
+            Assert.False(File.Exists(unregistered));
+            var start = new System.Diagnostics.ProcessStartInfo(
+                Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+                ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath])
+            { UseShellExecute = false, CreateNoWindow = true };
+            using var process = System.Diagnostics.Process.Start(start)!;
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            await process.WaitForExitAsync(timeout.Token);
+        }
+
+        Assert.True(File.Exists(unregistered));
+        Assert.True(File.Exists(state));
+        Assert.True(File.Exists(Path.Combine(resumeDir, CollectionResumePlanner.GaveUpFileName)));
+        Assert.False(File.Exists(Path.Combine(resumeDir, CollectionResumePlanner.AttemptsFileName)));
+        Assert.Contains("desistiu", await File.ReadAllTextAsync(log), StringComparison.Ordinal);
     }
 
     [Fact]

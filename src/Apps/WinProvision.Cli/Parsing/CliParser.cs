@@ -55,7 +55,7 @@ public static class CliParser
     {
         "exact", "versions", "json", "all", "include-unknown", "include-suppressed", "silent", "interactive", "force",
         "include-versions", "ignore-unavailable", "ignore-versions", "continue-on-error", "background",
-        "check", "apply", "remove-msi", "no-updates", "allow-unsigned", "yes", "relaunched",
+        "check", "apply", "remove-msi", "no-updates", "allow-unsigned", "yes", "relaunched", "wait-for-admin",
         "dry-run", "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend", "bypass-win11", "offline",
         "new-users",
     };
@@ -72,7 +72,7 @@ public static class CliParser
         ["source"] = ["provider", "name", "url", "allow-unsigned", "force", "json"],
         ["pkg-index"] = ["json"],
         ["offline"] = ["yes", "allow-unsigned", "phase", "relaunched", "json"],
-        ["collection"] = ["silent", "allow-unsigned", "yes", "relaunched", "child-result", "collection", "msi", "office", "offline", "json", "profile", "new-users"],
+        ["collection"] = ["silent", "allow-unsigned", "yes", "relaunched", "child-result", "wait-for-admin", "collection", "msi", "office", "offline", "json", "profile", "new-users"],
         ["export"] = ["source", "include-versions"],
         ["import"] = ["ignore-unavailable", "ignore-versions"],
         ["doctor"] = ["json"],
@@ -301,6 +301,7 @@ public static class CliParser
                 if (!options.ContainsKey("msi"))
                     throw new CliUsageException("'collection export' exige --msi.");
                 if (options.ContainsKey("allow-unsigned") || options.ContainsKey("yes") || options.ContainsKey("relaunched") || options.ContainsKey("child-result")
+                    || options.ContainsKey("wait-for-admin")
                     || options.ContainsKey("new-users"))
                 {
                     throw new CliUsageException("--allow-unsigned, --yes, --relaunched, --child-result e --new-users só valem em 'collection apply'.");

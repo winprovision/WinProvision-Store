@@ -29,7 +29,6 @@ public sealed class ProvisioningRunner(
     private readonly ProvisioningLog _log = log ?? ProvisioningLog.Default;
 
     private const string AlreadyDone = "já processado anteriormente.";
-    private const string OtherAccount = "não aplicado: o administrador é outra conta; aplique pela conta do usuário.";
 
     /// <summary>Repetir só adianta quando a causa pode passar sozinha; uma recusa do UAC nunca é pedida de novo.</summary>
     public static bool IsWorthRetrying(OperationResult result)
@@ -59,6 +58,8 @@ public sealed class ProvisioningRunner(
         ArgumentNullException.ThrowIfNull(loaded);
         ArgumentNullException.ThrowIfNull(hooks);
         gate?.Reset();
+        // Um só pedido de administrador para os itens de máquina deste lote; os de usuário rodam neste processo.
+        await using var batch = dryRun ? null : gate?.BeginBatch();
         try
         {
             return await RunCoreAsync(loaded, hooks, dryRun, applyToNewUsers, cancellationToken).ConfigureAwait(false);
@@ -114,7 +115,7 @@ public sealed class ProvisioningRunner(
 
         if (profile.Appearance?.Theme is { } themeSection)
         {
-            if (await UserStepAsync("theme", Describe(themeSection), () => Task.FromResult(theme.Apply(themeSection))))
+            if (await StepAsync("theme", Describe(themeSection), () => Task.FromResult(theme.Apply(themeSection))))
                 shellChanged = true;
         }
         else
@@ -124,7 +125,7 @@ public sealed class ProvisioningRunner(
 
         if (profile.Appearance?.Taskbar is { } taskbarSection && TaskbarApplier.HasSettings(taskbarSection))
         {
-            if (await UserStepAsync("taskbar", "ajustar a barra de tarefas", () => taskbar.ApplyAsync(taskbarSection, cancellationToken)))
+            if (await StepAsync("taskbar", "ajustar a barra de tarefas", () => taskbar.ApplyAsync(taskbarSection, cancellationToken)))
                 shellChanged = true;
         }
 
@@ -132,7 +133,7 @@ public sealed class ProvisioningRunner(
         if (profile.Appearance?.Wallpaper is { Mode: not WallpaperMode.None } section)
         {
             var description = $"{section.Mode} ({section.Fit}), {section.Items.Count} imagem(ns)";
-            wallpaperFailed = !await UserStepAsync("wallpaper", description, () => wallpaper.ApplyAsync(section, loaded.Assets, cancellationToken));
+            wallpaperFailed = !await StepAsync("wallpaper", description, () => wallpaper.ApplyAsync(section, loaded.Assets, cancellationToken));
         }
         else
         {
@@ -144,7 +145,7 @@ public sealed class ProvisioningRunner(
             Add(steps, "wallpaperLock", ProvisioningStepStatus.Skipped, "o perfil não define papel de parede.", 0);
         else if (wallpaperFailed && lockSection.LockChanges)
             Add(steps, "wallpaperLock", ProvisioningStepStatus.Skipped, "o papel de parede falhou; o bloqueio não foi aplicado.", 0);
-        else if (await UserStepAsync("wallpaperLock", lockSection.LockChanges ? "bloquear a troca do papel de parede" : "liberar a troca do papel de parede",
+        else if (await StepAsync("wallpaperLock", lockSection.LockChanges ? "bloquear a troca do papel de parede" : "liberar a troca do papel de parede",
                 () => Task.FromResult(wallpaperLock.Apply(lockSection.LockChanges))))
         {
             shellChanged = true;
@@ -155,7 +156,7 @@ public sealed class ProvisioningRunner(
             && (explorer.ShowFileExtensions is not null || explorer.ShowHiddenFiles is not null || explorer.ShowProtectedFiles is not null
                 || explorer.OpenExplorerToThisPc is not null))
         {
-            if (await UserStepAsync("explorer", "ajustar o Explorador (vale nas próximas janelas)", () => Task.FromResult(settings.ApplyExplorer(explorer))))
+            if (await StepAsync("explorer", "ajustar o Explorador (vale nas próximas janelas)", () => Task.FromResult(settings.ApplyExplorer(explorer))))
                 shellChanged = true;
         }
 
@@ -167,7 +168,7 @@ public sealed class ProvisioningRunner(
             await StepAsync("longPaths", longPaths ? "habilitar caminhos longos" : "desabilitar caminhos longos",
                 () => settings.ApplyLongPathsAsync(longPaths, cancellationToken));
         if (system?.PowerShellExecutionPolicy is not null)
-            await UserStepAsync("powershellPolicy", "permitir scripts do PowerShell do usuário (RemoteSigned)",
+            await StepAsync("powershellPolicy", "permitir scripts do PowerShell do usuário (RemoteSigned)",
                 () => settings.ApplyExecutionPolicyAsync(cancellationToken));
 
         if (system?.PowerTimeouts is { } timeouts)
@@ -181,7 +182,7 @@ public sealed class ProvisioningRunner(
                 m => m.ApplyComputerNameAsync(computerName, cancellationToken));
 
         if (system?.Terminal is { } terminalSection)
-            await UserStepAsync("terminal", "ajustar o Windows Terminal", () => Task.FromResult(terminal.Apply(terminalSection)));
+            await StepAsync("terminal", "ajustar o Windows Terminal", () => Task.FromResult(terminal.Apply(terminalSection)));
 
         // Os valores das variáveis não vão para o log.
         foreach (var variable in system?.EnvironmentVariables ?? [])
@@ -189,7 +190,7 @@ public sealed class ProvisioningRunner(
             var name = $"env:{variable.Scope}:{variable.Name}";
             var description = $"gravar a variável {variable.Name}";
             Task<OperationResult> Apply() => advanced.ApplyVariableAsync(variable, cancellationToken);
-            await (variable.Scope == EnvironmentScope.User ? UserStepAsync(name, description, Apply) : StepAsync(name, description, Apply));
+            await (variable.Scope == EnvironmentScope.User ? StepAsync(name, description, Apply) : StepAsync(name, description, Apply));
         }
 
         if (system?.FileAssociations is { Count: > 0 } associations)
@@ -197,7 +198,7 @@ public sealed class ProvisioningRunner(
                 () => advanced.ApplyAssociationsAsync(associations, cancellationToken));
 
         foreach (var drive in system?.NetworkDrives ?? [])
-            await UserStepAsync($"drive:{drive.Letter}", $"mapear {drive.Letter} para {drive.Path}",
+            await StepAsync($"drive:{drive.Letter}", $"mapear {drive.Letter} para {drive.Path}",
                 () => advanced.ApplyDriveAsync(drive, cancellationToken));
 
         var lockScreen = profile.Appearance?.LockScreen;
@@ -301,34 +302,7 @@ public sealed class ProvisioningRunner(
 
         Task<bool> ChangeStepAsync(string name, string description, WindowsChange change)
         {
-            var userPart = hooks.SkipUserSettings && change.Actions.Any(a => a.Scopes.HasFlag(WindowsScopes.CurrentUser));
-            if (userPart)
-            {
-                // Sobra só o que é da máquina.
-                var machineOnly = change.Actions.Where(a => a.Scopes.HasFlag(WindowsScopes.Machine))
-                    .Select(a => a with { Scopes = a.Scopes & ~WindowsScopes.CurrentUser }).ToList();
-                if (machineOnly.Count == 0)
-                    return UserStepAsync(name, description, Unavailable);
-                change = change with { Actions = machineOnly };
-            }
-
-            return StepAsync(name, description, async () =>
-            {
-                var result = windows is null ? await Unavailable() : await windows.ApplyAsync(change, cancellationToken);
-                return userPart && result.IsSuccess && result.Status != OperationStatus.NeedsReboot
-                    ? new(OperationStatus.PartialSuccess, Message: "só a parte da máquina foi aplicada; a do usuário não, porque o administrador é outra conta.")
-                    : result;
-            });
-        }
-
-        Task<bool> UserStepAsync(string name, string description, Func<Task<OperationResult>> action)
-        {
-            if (!hooks.SkipUserSettings || dryRun || hooks.IsDone(name))
-                return StepAsync(name, description, action);
-
-            Add(steps, name, ProvisioningStepStatus.Skipped, $"{description}: {OtherAccount}", 0, warning: true);
-            hooks.Finished(steps[^1], description);
-            return Task.FromResult(true);
+            return StepAsync(name, description, () => windows is null ? Unavailable() : windows.ApplyAsync(change, cancellationToken));
         }
 
         Task<bool> MachineStepAsync(string name, string description, Func<MachineSettingsApplier, Task<OperationResult>> action) =>

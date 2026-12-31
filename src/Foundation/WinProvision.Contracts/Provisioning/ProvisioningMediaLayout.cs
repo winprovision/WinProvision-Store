@@ -50,5 +50,17 @@ public static class ProvisioningMediaLayout
     public const string InstalledPantherDirectoryRelativePath = @"Windows\Panther";
     public const string InstalledPantherAnswerFileRelativePath = @"Windows\Panther\unattend.xml";
     public const string InstalledAppRelativeFolder = @"WinProvision\App";
+    /// <summary>Script do primeiro logon que a mídia WinPE grava em <c>Windows\Setup\Scripts</c>.</summary>
+    public const string FirstRunScriptName = "WinProvisionFirstRun.ps1";
+
+    /// <summary>Tarefa que apaga as cópias do arquivo de resposta quando o primeiro logon não chega ao fim.</summary>
+    public const string AnswerCleanupTaskName = "WinProvision Answer File Cleanup";
+
+    /// <summary>Pasta da retomada do <c>collection apply</c> em <c>Windows\Setup\Scripts</c>.</summary>
+    public const string CollectionResumeFolderName = "WinProvisionCollectionResume";
+
+    /// <summary>Gravado na pasta da retomada quando a tarefa para o logon de um administrador foi mesmo registrada.</summary>
+    public const string ResumeArmedFileName = "armed";
+
     public const string InstalledAppResultPath = @"C:\ProgramData\WinProvision\App\result.json";
 }

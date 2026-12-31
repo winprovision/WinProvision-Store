@@ -168,7 +168,8 @@ public static class CliComposition
         LogSanitizer.HiddenUserName = logPreferences.RedactUsername ? Environment.UserName : null;
         var logHub = new LogHub(logDirectory, logPreferences.MaxMegabytes * 1024L * 1024, logPreferences.BackupCount);
         var environment = new ExecutionEnvironment();
-        var elevationModule = ElevationModule.Create(environment, tools, settings, () => Environment.UserInteractive);
+        var elevationModule = ElevationModule.Create(environment, tools, settings, () => Environment.UserInteractive,
+            logger: logHub.For(LogSources.App));
         var processRunner = elevationModule.ProcessRunner;
 
         // LAN (BLOCO-27): cache de instaladores consultado pelo download só quando lan.enabled está ligado.
@@ -488,6 +489,9 @@ public static class CliComposition
             ProgressWindow = OpenProgressWindow,
             GuestTools = new VmGuestTools(registryService, processRunner),
             ElevatedAsAnotherUser = SessionUser.IsAnotherUser,
+            IsAdministratorAccount = SessionUser.IsAdministratorAccount,
+            Elevation = elevationModule.Elevation,
+            KeepAwake = () => SleepBlocker.TryStart("WinProvision collection apply"),
         };
     }
 

@@ -206,6 +206,19 @@ public sealed class AppModuleTests : IDisposable
         Assert.Empty(Directory.GetDirectories(Path.Combine(_root, "work")));
     }
 
+    [Fact]
+    public async Task ApplyInAStandardAccountDoesNotAskForAnotherAdministrator()
+    {
+        var launcher = new AppCollectionLauncher(
+            new Elevation(), new Runner(_ => throw new InvalidOperationException("não deveria executar")), "winprovision.exe",
+            Path.Combine(_root, "work"), isAdministratorAccount: () => false);
+
+        var result = await launcher.ApplyAsync(NewFile("c.ubundle", Bundle), null, null);
+
+        Assert.Equal(OperationErrorCode.ElevationRequired, result.ErrorCode);
+        Assert.Contains("não é administradora", result.Message, StringComparison.Ordinal);
+    }
+
     private sealed class Elevation(bool refuse = false) : IElevationService
     {
         public Task<OperationResult<ElevatedCommand>> PrepareAsync(

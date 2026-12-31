@@ -743,16 +743,51 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
                 .Descendants()
                 .Any(e => e.Name.LocalName.Equals("RunSynchronousCommand", StringComparison.OrdinalIgnoreCase));
 
-            return hasWindowsPeCommands
+            if (hasWindowsPeCommands)
+            {
+                return OperationResult.Fail(
+                    OperationErrorCode.InvalidArgument,
+                    "O arquivo de resposta contém RunSynchronousCommand no pass 'windowsPE', o que causaria execução dupla no WinPE autônomo.");
+            }
+
+            return NonAdministratorAccount(doc) is { } account
                 ? OperationResult.Fail(
                     OperationErrorCode.InvalidArgument,
-                    "O arquivo de resposta contém RunSynchronousCommand no pass 'windowsPE', o que causaria execução dupla no WinPE autônomo.")
+                    $"A conta '{account}' do arquivo de resposta não é administradora. A primeira conta local e a do logon automático precisam ser: é nelas que o WinProvision prepara o computador.")
                 : OperationResult.Ok();
         }
         catch (XmlException ex)
         {
             return OperationResult.Fail(OperationErrorCode.InvalidArgument, $"Arquivo de resposta XML inválido: {ex.Message}");
         }
+    }
+
+    /// <summary>A primeira conta local ou a do logon automático, se alguma delas não for administradora.</summary>
+    private static string? NonAdministratorAccount(XDocument document)
+    {
+        static string Child(XElement element, string name) =>
+            element.Elements().FirstOrDefault(e => e.Name.LocalName == name)?.Value.Trim() ?? "";
+        bool IsAdministrator(XElement account) => Child(account, "Group").Split(';', StringSplitOptions.TrimEntries)
+            .Contains("Administrators", StringComparer.OrdinalIgnoreCase);
+
+        var accounts = document.Descendants().Where(e => e.Name.LocalName == "LocalAccount").ToList();
+        if (accounts.Count == 0)
+            return null;
+        if (!IsAdministrator(accounts[0]))
+            return Child(accounts[0], "Name");
+
+        foreach (var logon in document.Descendants().Where(e => e.Name.LocalName == "AutoLogon"
+            && !string.Equals(Child(e, "Enabled"), "false", StringComparison.OrdinalIgnoreCase)))
+        {
+            var user = Child(logon, "Username");
+            if (accounts.FirstOrDefault(a => string.Equals(Child(a, "Name"), user, StringComparison.OrdinalIgnoreCase)) is { } account
+                && !IsAdministrator(account))
+            {
+                return user;
+            }
+        }
+
+        return null;
     }
 
     private OperationResult ValidateAdkEnvironment(

@@ -6,6 +6,16 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não lançado]
 
+### Alterado
+
+- **App — só em conta de administrador:** numa conta comum, `collection apply` (e **Aplicar neste PC** da página App) não instala nada, mesmo com a senha de outro administrador no UAC, e a retomada fica para o logon de um administrador. Antes, os programas por usuário podiam ir para a conta errada.
+- **App — suspensão por inatividade:** `collection apply` pede ao Windows que não suspenda por inatividade enquanto roda (botão de energia e tampa continuam valendo).
+- **Mídia WinPE — pasta protegida:** só Administradores e SYSTEM escrevem em `C:\WinProvision`, e um arquivo de resposta cuja primeira conta (ou a do logon automático) não seja administradora é recusado.
+- **Unattend — plano antigo:** `PreventDeviceEncryption` salvo entre os ajustes volta a valer como opção do plano.
+- **App — retomada esgotada:** depois de 3 tentativas a retomada para de disparar, mas mantém a cópia da pasta e o estado para uma nova tentativa manual.
+- **Perfil — um só UAC:** aplicar um perfil sem elevação pede administrador uma vez para todos os itens de máquina, e não a cada item.
+- **Mídia WinPE — primeiro logon interrompido ou sem elevação:** as senhas saem das cópias do arquivo de resposta na inicialização seguinte, e as cópias são apagadas depois do primeiro logon.
+
 ### Corrigido
 
 - **Senhas do arquivo de resposta:** todas as cópias em `Windows\Panther` (inclusive `Panther\Unattend\unattend.xml`, gravada pela mídia WinPE) passam a ser limpas no primeiro logon e apagadas no fim dele, também com chave OEM.

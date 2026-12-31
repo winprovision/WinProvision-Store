@@ -174,6 +174,21 @@ public sealed class RunnerTests
         Assert.True(report.Steps.Count(s => s.Status == ProvisioningStepStatus.Failed) >= 2);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OneElevationBatchCoversEveryMachineStep(bool dryRun)
+    {
+        using var harness = new Harness();
+
+        await harness.RunAsync(PowerPlanThenExplorer, dryRun);
+
+        if (dryRun)
+            Assert.Empty(harness.Elevation.Batches);
+        else
+            Assert.Equal(["begin 0", $"end {harness.Elevation.Requests}"], harness.Elevation.Batches);
+    }
+
     private sealed class HookedProcesses(Harness harness) : IProcessRunner
     {
         public Task<ProcessRunResult> RunAsync(ProcessRunOptions options, CancellationToken cancellationToken = default)
