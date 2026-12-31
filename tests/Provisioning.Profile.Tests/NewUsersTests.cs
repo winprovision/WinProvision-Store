@@ -81,6 +81,8 @@ public sealed partial class NewUsersTests
         Assert.True(report.Succeeded);
         var script = Assert.Single(scripts);
         Assert.Contains("& $wpReg load $wpHive (Join-Path $wpDefault 'NTUSER.DAT')", script, StringComparison.Ordinal);
+        // A restauração do Iniciar, no primeiro logon, pode estar com o mesmo hive carregado por um instante.
+        Assert.Contains("for ($try = 0; $try -lt 20; $try++) {", script, StringComparison.Ordinal);
         Assert.Contains("$wpReg=\"$env:SystemRoot\\System32\\reg.exe\"", script, StringComparison.Ordinal);
         Assert.DoesNotContain("reg.exe load", script, StringComparison.Ordinal);
         Assert.True(script.IndexOf("$Error.Clear(); [GC]::Collect()", StringComparison.Ordinal) > 0);

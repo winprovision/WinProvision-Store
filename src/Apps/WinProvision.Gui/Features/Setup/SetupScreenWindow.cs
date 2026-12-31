@@ -24,6 +24,8 @@ internal sealed partial class SetupScreenWindow : Window
     private const string ReplaceSignal = @"Local\WinProvision.SetupScreen";
 
     private readonly SetupScreenViewModel _model;
+    private readonly DispatcherTimer _taskbar = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private readonly Stopwatch _sinceOpened = new();
     private IDisposable? _replace;
     private int _run;
     private bool _leaving;
@@ -46,6 +48,10 @@ internal sealed partial class SetupScreenWindow : Window
                 WindowState = WindowState.FullScreen;
         };
         Activated += (_, _) => Topmost = true;
+
+        // Sem o primeiro plano a barra de tarefas e o menu Iniciar ficam por cima: ver SetupScreenTaskbar.
+        _taskbar.Tick += (_, _) => SetupScreenTaskbar.Keep(TryGetPlatformHandle()?.Handle ?? 0,
+            WindowState == WindowState.Minimized, yielded: !Topmost, _sinceOpened.Elapsed);
 
         model.CloseRequested = Close;
         model.MinimizeRequested = () => WindowState = WindowState.Minimized;
@@ -70,8 +76,14 @@ internal sealed partial class SetupScreenWindow : Window
         {
             window.ReplaceOlderScreen();
             window.Listen(pipeName, connectTimeout: null, CancellationToken.None);
+            window._sinceOpened.Start();
+            window._taskbar.Start();
         };
-        window.Closed += (_, _) => window._replace?.Dispose();
+        window.Closed += (_, _) =>
+        {
+            window._taskbar.Stop();
+            window._replace?.Dispose();
+        };
         return window;
     }
 

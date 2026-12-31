@@ -42,6 +42,112 @@ public sealed class WinPeFirstRunTests
         Assert.True(fs.FileExists(Scripts + @"\" + ProvisioningMediaLayout.FirstRunPendingName));
     }
 
+    [Theory]
+    [InlineData(1, true)] // o valor não existe: é criado e marcado para sair
+    [InlineData(0, false)] // já estava na imagem: nem é regravado nem será apagado
+    public async Task TheDefaultProfileKeepsStartClosedOnlyWhenTheImageDoesNotAlready(int queryExitCode, bool adds)
+    {
+        var fs = MediaWithApp();
+        fs.AddFile(@"W:\Users\Default\NTUSER.DAT", "hive");
+        var calls = new List<ProcessRunOptions>();
+
+        var result = await ApplyAsync(fs, robocopyExitCode: 1, calls, regQueryExitCode: queryExitCode);
+
+        Assert.True(result.IsSuccess, result.Message);
+        var verbs = calls.Where(c => Path.GetFileName(c.FileName) == "reg.exe").Select(c => c.Arguments[0]);
+        Assert.Equal(adds ? ["load", "query", "add", "unload"] : ["load", "query", "unload"], verbs);
+        Assert.Equal(adds, fs.FileExists(Scripts + @"\" + WinPeFirstRunHooks.StartMarkerFileName));
+    }
+
+    [Fact]
+    public async Task AMarkerThatCannotBeWrittenIsOnlyAWarningAndTheValueIsNotCreated()
+    {
+        var fs = MediaWithApp();
+        fs.AddFile(@"W:\Users\Default\NTUSER.DAT", "hive");
+        fs.FailingWriteSuffix = WinPeFirstRunHooks.StartMarkerFileName;
+        var calls = new List<ProcessRunOptions>();
+
+        var result = await ApplyAsync(fs, robocopyExitCode: 1, calls);
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Contains(result.Value!.Warnings, w => w.Contains("falha simulada", StringComparison.Ordinal));
+        var verbs = calls.Where(c => Path.GetFileName(c.FileName) == "reg.exe").Select(c => c.Arguments[0]);
+        Assert.Equal(["load", "query", "unload"], verbs);
+    }
+
+    [Theory]
+    [InlineData(true, true, true)] // administrador: tarefa que volta no logon seguinte, se o computador reiniciar
+    [InlineData(true, false, true)] // o MSI falha: a tarefa já foi agendada
+    [InlineData(false, true, false)] // conta comum: um processo à parte
+    public void TheFirstLogonSchedulesTheStartMenuRestoreBeforeWhatMayFail(bool administrator, bool installed, bool task)
+    {
+        using var machine = new FakeMachine(administrator, installed);
+        machine.MarkStartSetting();
+        if (!installed)
+            machine.AddInstaller();
+
+        var output = machine.Run("FirstLogon", refused: false, $@"Local\WinProvision.Test.{Guid.NewGuid():N}");
+
+        Assert.Equal(task, output.Contains("start -TaskName WinProvision Restore Start Menu", StringComparison.Ordinal));
+        Assert.Equal(!task, output.Contains("restore ", StringComparison.Ordinal));
+        // Só depois da área de trabalho: nada é apagado dentro dos comandos do primeiro logon.
+        Assert.True(machine.UserStartSetting);
+        Assert.DoesNotContain("reg ", output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, "", true, true)] // tudo sai
+    [InlineData(true, "load", false, false)] // o perfil Default não carrega: tenta no logon seguinte
+    [InlineData(true, "delete", false, false)]
+    [InlineData(true, "unload", false, false)] // o hive ficou carregado: não vale como feito
+    [InlineData(false, "", false, true)] // conta comum: sai da conta; o Default espera um administrador
+    public void TheStartMenuSettingLeavesAfterTheDesktop(bool administrator, string failing, bool unmarked, bool unregistered)
+    {
+        using var machine = new FakeMachine(administrator, installed: false);
+        machine.MarkStartSetting();
+
+        var output = machine.Run("RestoreStart", refused: false, $@"Local\WinProvision.Test.{Guid.NewGuid():N}",
+            failingReg: failing);
+
+        Assert.False(machine.UserStartSetting);
+        Assert.Equal(administrator, output.Contains("reg load ", StringComparison.Ordinal));
+        Assert.Equal(administrator && failing != "load", output.Contains("reg delete ", StringComparison.Ordinal));
+        Assert.Equal(unmarked, !File.Exists(machine.StartMarker));
+        Assert.Equal(unregistered, output.Contains("unregister -TaskName WinProvision Restore Start Menu", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheStartMenuRestoreWaitsForTheApplyThatMayHoldTheDefaultProfile()
+    {
+        using var machine = new FakeMachine(administrator: true, installed: true);
+        machine.MarkStartSetting();
+        var mutex = $@"Local\WinProvision.Test.{Guid.NewGuid():N}";
+        using var applying = new Mutex(false, mutex);
+
+        var output = machine.Run("RestoreStart", refused: false, mutex);
+
+        // Os dublês não dormem: a espera chega ao limite antes de o perfil ser carregado.
+        Assert.InRange(output.LastIndexOf("slept 5", StringComparison.Ordinal), 0,
+            output.IndexOf("reg load ", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("RestoreStart")]
+    [InlineData("FirstLogon")]
+    [InlineData("Startup")]
+    public void AStartMenuSettingTheMediaDidNotCreateStays(string phase)
+    {
+        using var machine = new FakeMachine(administrator: true, installed: true);
+        machine.MarkStartSetting();
+        File.Delete(machine.StartMarker);
+
+        var output = machine.Run(phase, refused: false, $@"Local\WinProvision.Test.{Guid.NewGuid():N}");
+
+        Assert.True(machine.UserStartSetting);
+        Assert.DoesNotContain("reg ", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Restore Start Menu", output, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task WithoutAppFolderNothingIsHooked()
     {
@@ -698,6 +804,25 @@ public sealed class WinPeFirstRunTests
 
         public string Pending => Path.Combine(_root.FullName, ProvisioningMediaLayout.FirstRunPendingName);
 
+        public string StartMarker => Path.Combine(_root.FullName, WinPeFirstRunHooks.StartMarkerFileName);
+
+        /// <summary>O valor na conta (numa chave de teste) e o marcador de que a mídia o criou.</summary>
+        public void MarkStartSetting()
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(_marker + "-start");
+            key.SetValue(WinPeFirstRunHooks.StartShownValue, 1);
+            File.WriteAllText(StartMarker, "");
+        }
+
+        public bool UserStartSetting
+        {
+            get
+            {
+                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(_marker + "-start");
+                return key?.GetValue(WinPeFirstRunHooks.StartShownValue) is not null;
+            }
+        }
+
         /// <summary>Um MSI que falha: o msiexec é trocado por um dublê.</summary>
         public void AddInstaller()
         {
@@ -730,7 +855,8 @@ public sealed class WinPeFirstRunTests
 
         public string UserLog => Path.Combine(_root.FullName, "Local", "WinProvision", "Logs", "first-run.log");
 
-        public string Run(string phase, bool refused, string mutex, bool taskStarts = true, string shell = "explorer")
+        public string Run(string phase, bool refused, string mutex, bool taskStarts = true, string shell = "explorer",
+            string failingReg = "")
         {
             var script = WinPeFirstRunHooks.BuildScript()
                 .Replace("$env:SystemRoot", _root.FullName, StringComparison.Ordinal)
@@ -738,6 +864,7 @@ public sealed class WinPeFirstRunTests
                 .Replace("$env:ProgramData", _root.FullName, StringComparison.Ordinal)
                 .Replace("$env:LOCALAPPDATA", Path.Combine(_root.FullName, "Local"), StringComparison.Ordinal)
                 .Replace("Join-Path \"$env:ProgramFiles\\WinProvision Store\" 'winprovision.exe'", $"'{_exe}'", StringComparison.Ordinal)
+                .Replace($@"HKCU:\{WinPeFirstRunHooks.StartShownKey}", $@"HKCU:\{_marker}-start", StringComparison.Ordinal)
                 .Replace(ProvisioningMediaLayout.FirstRunRunningName, mutex, StringComparison.Ordinal)
                 .Replace(WinPeFirstRunHooks.LogonMarkerKey, _marker, StringComparison.Ordinal)
                 .Replace(WinPeFirstRunHooks.NetworkPromptOffKey, $@"HKCU:\{_marker}-net\NetworkPromptOff", StringComparison.Ordinal)
@@ -763,8 +890,14 @@ public sealed class WinPeFirstRunTests
                 function Start-Process {
                     if ($args -contains 'msiexec.exe') { return [pscustomobject]@{ ExitCode = 1603 } }
                     if ("$args" -like '*-Phase Message*') { [Console]::WriteLine("message $args"); return }
+                    if ("$args" -like '*-Phase RestoreStart*') { [Console]::WriteLine("restore $args"); return }
                     [Console]::WriteLine("runas $args");
                     if ('{{refused}}' -eq 'True') { throw 'canceled by the user' }
+                }
+                # Never the real reg.exe: these tests must not load or change any hive.
+                function reg.exe {
+                    [Console]::WriteLine("reg $args");
+                    $global:LASTEXITCODE = if ($args[0] -eq '{{failingReg}}') { 1 } else { 0 }
                 }
                 function Start-Sleep($Seconds) { [Console]::WriteLine("slept $Seconds") }
                 function Register-ScheduledTask { [Console]::WriteLine("register $args") }
@@ -792,6 +925,7 @@ public sealed class WinPeFirstRunTests
         public void Dispose()
         {
             Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(_marker, throwOnMissingSubKey: false);
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(_marker + "-start", throwOnMissingSubKey: false);
             Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(_marker + "-net", throwOnMissingSubKey: false);
             _root.Delete(recursive: true);
         }
@@ -890,13 +1024,14 @@ public sealed class WinPeFirstRunTests
 
     private static async Task<OperationResult<WinPePostApplyResult>> ApplyAsync(
         WinPePartitionPlannerTests.FakePartitionFileSystem fs, int robocopyExitCode,
-        List<ProcessRunOptions>? calls = null, int icaclsExitCode = 0)
+        List<ProcessRunOptions>? calls = null, int icaclsExitCode = 0, int regQueryExitCode = 1)
     {
         var runner = new Runner(options =>
         {
             calls?.Add(options);
             var exit = options.FileName.EndsWith("robocopy.exe", StringComparison.OrdinalIgnoreCase) ? robocopyExitCode
-                : options.FileName.EndsWith("icacls.exe", StringComparison.OrdinalIgnoreCase) ? icaclsExitCode : 0;
+                : options.FileName.EndsWith("icacls.exe", StringComparison.OrdinalIgnoreCase) ? icaclsExitCode
+                : options.FileName.EndsWith("reg.exe", StringComparison.OrdinalIgnoreCase) && options.Arguments[0] == "query" ? regQueryExitCode : 0;
             return new ProcessRunResult(exit, "", "", false);
         });
         var disk = new WinPeDiskInfo(

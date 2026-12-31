@@ -42,6 +42,21 @@ internal static partial class WinPeFirstRunHooks
     /// </summary>
     internal const string NetworkPromptOffKey = @"HKLM:\SYSTEM\CurrentControlSet\Control\Network\NewNetworkWindowOff";
 
+    /// <summary>
+    /// Com o valor no perfil Default, o Windows 11 não abre o Iniciar sozinho no primeiro logon, por cima da tela de
+    /// preparação. A Microsoft não o documenta; a fonte é da comunidade:
+    /// https://oofhours.com/2024/04/27/new-tweak-added-to-autopilot-branding/
+    /// </summary>
+    internal const string StartShownKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
+    internal const string StartShownValue = "StartShownOnUpgrade";
+
+    /// <summary>Existe só quando foi a mídia que criou o valor: sem ele, nada é apagado.</summary>
+    internal const string StartMarkerFileName = "WinProvisionFirstRun.startmenu";
+    internal const string RestoreStartTaskName = "WinProvision Restore Start Menu";
+
+    /// <summary>Onde o perfil Default é carregado enquanto o valor é gravado ou apagado.</summary>
+    internal const string DefaultHiveMount = @"HKLM\WinProvisionDefault";
+
     internal const string AwaitAdministratorName = "WinProvisionAwaitAdministrator.cmd";
     internal const string StartupFolder = @"ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp";
 
@@ -249,7 +264,7 @@ internal static partial class WinPeFirstRunHooks
 
     /// <summary>O script que os gatilhos rodam. O arquivo de trava impede duas instalações ao mesmo tempo.</summary>
     internal static string BuildScript() => $$"""
-        param([ValidateSet('SetupComplete', 'FirstLogon', 'Apply', 'Cleanup', 'Startup', 'AwaitAdministrator', 'Message')][string]$Phase = 'FirstLogon', [switch]$FromStartup, [string]$Message, [int]$Icon)
+        param([ValidateSet('SetupComplete', 'FirstLogon', 'Apply', 'Cleanup', 'Startup', 'AwaitAdministrator', 'Message', 'RestoreStart')][string]$Phase = 'FirstLogon', [switch]$FromStartup, [string]$Message, [int]$Icon)
         $ProgressPreference = 'SilentlyContinue';
         # Deny-only groups are claims too: an administrator without elevation is still one.
         function Test-Administrator { [bool]([Security.Principal.WindowsIdentity]::GetCurrent().Claims | Where-Object Value -eq 'S-1-5-32-544') }
@@ -311,7 +326,7 @@ internal static partial class WinPeFirstRunHooks
 
         # Exists while this script runs: the setup screen waits for it before restarting or signing out. A message on
         # screen is not work to wait for.
-        if ($Phase -ne 'Message') { $running = New-Object System.Threading.Mutex($false, '{{ProvisioningMediaLayout.FirstRunRunningName}}') }
+        if ($Phase -notin 'Message', 'RestoreStart') { $running = New-Object System.Threading.Mutex($false, '{{ProvisioningMediaLayout.FirstRunRunningName}}') }
 
         # SetupComplete (SYSTEM) creates the log and a standard account can only read it: that account gets its own.
         try { [IO.File]::Open($log, 'Append', 'Write', 'ReadWrite').Dispose() }
@@ -364,6 +379,44 @@ internal static partial class WinPeFirstRunHooks
             }
         }
 
+        # The value that keeps Start closed goes away after the first logon. The marker says the media created it.
+        $startMarker = Join-Path $PSScriptRoot '{{StartMarkerFileName}}';
+        $startTask = '{{RestoreStartTaskName}}';
+        function Remove-UserStartSetting {
+            try {
+                if (Get-ItemProperty -LiteralPath "HKCU:\{{StartShownKey}}" -Name '{{StartShownValue}}' -ErrorAction SilentlyContinue) {
+                    Remove-ItemProperty -LiteralPath "HKCU:\{{StartShownKey}}" -Name '{{StartShownValue}}' -ErrorAction Stop;
+                }
+                return $true
+            }
+            catch { Write-FirstRunLog "Could not remove {{StartShownValue}} from this account: $_"; return $false }
+        }
+        function Remove-DefaultStartSetting {
+            & reg.exe load '{{DefaultHiveMount}}' "$env:SystemDrive\Users\Default\NTUSER.DAT" 2>&1 | Out-Null;
+            if ($LASTEXITCODE -ne 0) { Write-FirstRunLog 'Could not load the Default profile.'; return $false }
+            $removed = $false;
+            $unloaded = $false;
+            try {
+                & reg.exe query '{{DefaultHiveMount}}\{{StartShownKey}}' /v '{{StartShownValue}}' 2>&1 | Out-Null;
+                if ($LASTEXITCODE -ne 0) { $removed = $true }
+                else {
+                    & reg.exe delete '{{DefaultHiveMount}}\{{StartShownKey}}' /v '{{StartShownValue}}' /f 2>&1 | Out-Null;
+                    $removed = $LASTEXITCODE -eq 0;
+                    if (-not $removed) { Write-FirstRunLog 'Could not remove {{StartShownValue}} from the Default profile.' }
+                }
+            }
+            finally {
+                for ($try = 0; $try -lt 10 -and -not $unloaded; $try++) {
+                    [GC]::Collect(); [GC]::WaitForPendingFinalizers();
+                    & reg.exe unload '{{DefaultHiveMount}}' 2>&1 | Out-Null;
+                    $unloaded = $LASTEXITCODE -eq 0;
+                    if (-not $unloaded) { Start-Sleep -Milliseconds 500 }
+                }
+                if (-not $unloaded) { Write-FirstRunLog 'Could not unload the Default profile.' }
+            }
+            return ($removed -and $unloaded)
+        }
+
         if ($Phase -eq 'Startup') {
             Clear-AnswerFileSecrets $answers
             # This task can fire while the first logon is still running its commands. The files go only when the FirstLogon
@@ -378,6 +431,8 @@ internal static partial class WinPeFirstRunHooks
                 if (-not $earlier) { return }
             }
         }
+        # As SYSTEM only the Default profile is within reach: the account is handled by its own task.
+        if ($Phase -eq 'Startup' -and (Test-Path -LiteralPath $startMarker)) { $null = Remove-DefaultStartSetting }
         if ($Phase -in 'Cleanup', 'Startup') {
             Write-FirstRunLog 'Cleanup started.';
             Remove-Item -LiteralPath $pending -Force -ErrorAction SilentlyContinue;
@@ -487,6 +542,28 @@ internal static partial class WinPeFirstRunHooks
             return
         }
 
+        # Start reads the value when the desktop first shows: it goes away only after that, whatever happens to the setup.
+        if ($Phase -eq 'RestoreStart') {
+            if (-not (Test-Path -LiteralPath $startMarker)) { return }
+            Wait-Desktop -Attempts 2160 -PendingAttempts 720;
+            Start-Sleep -Seconds 60;
+            # "collection apply --new-users" loads the same Default profile: whoever applies holds this mutex.
+            for ($i = 0; $i -lt 2160; $i++) {
+                try { [Threading.Mutex]::OpenExisting('{{ProvisioningMediaLayout.FirstRunRunningName}}').Dispose() }
+                catch [Threading.WaitHandleCannotBeOpenedException] { break }
+                catch {}
+                Start-Sleep -Seconds 5;
+            }
+            $done = Remove-UserStartSetting;
+            # A standard account cannot change the Default profile: the marker stays for an administrator.
+            if (Test-Administrator) {
+                if ((Remove-DefaultStartSetting) -and $done) { Remove-Item -LiteralPath $startMarker -Force -ErrorAction SilentlyContinue }
+                else { return }
+            }
+            Unregister-ScheduledTask -TaskName $startTask -Confirm:$false -ErrorAction SilentlyContinue;
+            return
+        }
+
         # Before the desktop: the network discovery question would cover the setup screen.
         if ($Phase -in 'SetupComplete', 'FirstLogon') {
             try { if (-not (Test-Path -LiteralPath '{{NetworkPromptOffKey}}')) { $null = New-Item -Path '{{NetworkPromptOffKey}}' -Force -ErrorAction Stop } }
@@ -503,6 +580,32 @@ internal static partial class WinPeFirstRunHooks
         }
         catch { Write-FirstRunLog "Could not schedule the answer file cleanup: $_" }
         if ($Phase -eq 'FirstLogon') { Clear-AnswerFileSecrets $answers }
+
+        # Before anything that may fail. The logon trigger covers a restart before the desktop.
+        if ($Phase -eq 'FirstLogon' -and (Test-Path -LiteralPath $startMarker)) {
+            $arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Phase RestoreStart";
+            $restoring = $false;
+            if (Test-Administrator) {
+                try {
+                    $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name;
+                    $null = Register-ScheduledTask -Force -ErrorAction Stop -TaskName $startTask `
+                        -Action (New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arguments) `
+                        -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $user) `
+                        -Principal (New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest) `
+                        -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero));
+                    Start-ScheduledTask -TaskName $startTask -ErrorAction Stop;
+                    $restoring = $true;
+                }
+                catch { Write-FirstRunLog "Could not schedule the Start menu restore: $_" }
+            }
+            if (-not $restoring) {
+                try {
+                    Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -WindowStyle Hidden -ErrorAction Stop `
+                        -ArgumentList $arguments;
+                }
+                catch { Write-FirstRunLog "Could not start the Start menu restore: $_" }
+            }
+        }
 
         function Install-WinProvision {
             if (Test-Path -LiteralPath $exe) { return $true }

@@ -310,6 +310,7 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
             try
             {
                 await WinPeFirstRunHooks.InstallAsync(_fileSystem, windowsRoot, cancellationToken).ConfigureAwait(false);
+                await KeepStartClosedOnFirstLogonAsync(windowsRoot, warnings, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or XmlException)
             {
@@ -320,6 +321,66 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
         }
 
         return OperationResult.Ok();
+    }
+
+    // Grava StartShownOnUpgrade no perfil Default, de onde as contas novas o copiam; o primeiro logon o apaga. Se o valor já
+    // está lá, é de quem montou a imagem: nem é regravado nem, sem o marcador, apagado. Falhar aqui não para a instalação.
+    private async Task KeepStartClosedOnFirstLogonAsync(string windowsRoot, List<string> warnings, CancellationToken cancellationToken)
+    {
+        var hive = Path.Combine(windowsRoot, "Users", "Default", "NTUSER.DAT");
+        if (!_fileSystem.FileExists(hive))
+            return;
+
+        const string warning = "Aviso: o menu Iniciar pode abrir sobre a tela de preparação";
+        var loaded = await RunToolAsync("reg.exe", ["load", WinPeFirstRunHooks.DefaultHiveMount, hive], ToolTimeout, cancellationToken)
+            .ConfigureAwait(false);
+        if (!loaded.IsSuccess)
+        {
+            warnings.Add($"{warning}: {loaded.Message}");
+            return;
+        }
+
+        try
+        {
+            var key = $@"{WinPeFirstRunHooks.DefaultHiveMount}\{WinPeFirstRunHooks.StartShownKey}";
+            var query = await RunToolAsync("reg.exe", ["query", key, "/v", WinPeFirstRunHooks.StartShownValue], ToolTimeout,
+                cancellationToken).ConfigureAwait(false);
+            if (query.IsSuccess)
+                return;
+
+            // 1 é "não encontrado"; outra falha não prova que o valor não existe.
+            if (query.NativeExitCode != 1)
+            {
+                warnings.Add($"{warning}: {query.Message}");
+                return;
+            }
+
+            // O marcador antes do valor: uma interrupção entre os dois não deixa um valor que ninguém apaga.
+            // Sem o marcador o valor não é gravado.
+            try
+            {
+                _fileSystem.WriteAllText(
+                    Path.Combine(windowsRoot, "Windows", "Setup", "Scripts", WinPeFirstRunHooks.StartMarkerFileName), "");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                warnings.Add($"{warning}: {ex.Message}");
+                return;
+            }
+
+            var added = await RunToolAsync("reg.exe",
+                ["add", key, "/v", WinPeFirstRunHooks.StartShownValue, "/t", "REG_DWORD", "/d", "1", "/f"], ToolTimeout,
+                cancellationToken).ConfigureAwait(false);
+            if (!added.IsSuccess)
+                warnings.Add($"{warning}: {added.Message}");
+        }
+        finally
+        {
+            var unloaded = await RunToolAsync("reg.exe", ["unload", WinPeFirstRunHooks.DefaultHiveMount], ToolTimeout,
+                CancellationToken.None).ConfigureAwait(false);
+            if (!unloaded.IsSuccess)
+                warnings.Add($"Aviso: o perfil Default do Windows aplicado não foi descarregado: {unloaded.Message}");
+        }
     }
 
     private async Task<OperationResult> RunRobocopyAsync(

@@ -579,7 +579,15 @@ public sealed class WinPePartitionPlannerTests
 
         public byte[]? ReadAllBytes(string path) => ReadAllText(path) is { } text ? System.Text.Encoding.UTF8.GetBytes(text) : null;
 
-        public void WriteAllText(string path, string content) => AddFile(path, content);
+        /// <summary>Gravar um arquivo com este fim falha, como num volume com problema.</summary>
+        public string? FailingWriteSuffix { get; set; }
+
+        public void WriteAllText(string path, string content)
+        {
+            if (FailingWriteSuffix is { } suffix && path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("falha simulada de gravação.");
+            AddFile(path, content);
+        }
 
         public Task CopyFileAsync(string sourcePath, string destinationPath, CancellationToken cancellationToken = default)
         {

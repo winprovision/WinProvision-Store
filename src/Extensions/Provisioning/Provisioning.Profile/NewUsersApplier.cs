@@ -241,7 +241,11 @@ public sealed class NewUsersApplier(IProcessRunner processes, IElevationService 
             $wpDefault=(Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList').Default
             $wpReg="$env:SystemRoot\System32\reg.exe"
             if (Test-Path -LiteralPath $userRoot) { & $wpReg unload $wpHive | Out-Null }
+            for ($try = 0; $try -lt 20; $try++) {
             & $wpReg load $wpHive (Join-Path $wpDefault 'NTUSER.DAT') | Out-Null
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep -Milliseconds 500
+            }
             if ($LASTEXITCODE -ne 0) { [Console]::Out.WriteLine('{{Marker}}load'); exit 1 }
             try {
 
