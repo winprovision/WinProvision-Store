@@ -68,6 +68,7 @@ public sealed class WinPeReparsePointSecurityTests
         fs.AddDirectoryReparsePoint(@"C:\SrcPackages", @"C:\SecretTarget");
 
         // Bootstrap com arquivo normal + symlink de arquivo:
+        fs.AddTextFile(@"C:\SrcBootstrap\WinProvision.Store-2.0.0-x64.msi", "msi");
         fs.AddTextFile(@"C:\SrcBootstrap\profile.json", "{}");
         fs.AddFileReparsePoint(@"C:\SrcBootstrap\link.bin");
 

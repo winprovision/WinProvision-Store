@@ -190,6 +190,15 @@ internal sealed class CollectionCommands(CliContext context)
         var resumeFolder = System.Environment.ExpandEnvironmentVariables(
             services.CollectionResumeDirectory ?? CollectionResumePlanner.DefaultFolder);
         var resumeStatePath = Path.Combine(resumeFolder, "resume-state.json");
+        var mutexName = CollectionResumePlanner.MutexName(resumeFolder);
+        // A retomada pode disparar enquanto a primeira execução ainda espera a internet: instalaria tudo duas vezes.
+        using var running = relaunched ? null : TryHoldApplyMutex(mutexName);
+        if (!relaunched && running is null)
+        {
+            return Refuse(ApplyCommand, cli, ExitCodes.Failure, folder, OperationErrorCode.InstallerLocked,
+                "outro collection apply já está em andamento.");
+        }
+
         var collectionHash = ComputeCollectionHash(
             hasZip ? zipPath : null,
             hasBundle ? bundlePath : null,
@@ -749,7 +758,8 @@ internal sealed class CollectionCommands(CliContext context)
                 {
                     if (!pending.Contains(step.Name))
                         return;
-                    if (step.NeedsNetwork)
+                    // Com a internet confirmada, o que só avisa (DNS sem adaptador físico) não fica pendente para sempre.
+                    if (step is { NeedsNetwork: true, Status: ProvisioningStepStatus.Failed })
                         waiting[step.Name] = (step, description);
                     else
                         Report(step, description);
@@ -1105,7 +1115,8 @@ internal sealed class CollectionCommands(CliContext context)
             Directory.CreateDirectory(folder);
             var localFolder = CopyCollection(appFolder, Path.Combine(folder, "App"), profile);
             var script = CollectionResumePlanner.BuildResumeScript(
-                services.ExecutablePath, localFolder, allowUnsigned, logPath, requiresInternet, silent, newUsers);
+                services.ExecutablePath, localFolder, allowUnsigned, logPath, requiresInternet, silent, newUsers,
+                CollectionResumePlanner.MutexName(folder));
             await File.WriteAllTextAsync(scriptPath, script, new UTF8Encoding(false), ct);
 
             var powershell = Path.Combine(System.Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
@@ -1187,7 +1198,27 @@ internal sealed class CollectionCommands(CliContext context)
         }
     }
 
-    private static string ComputeCollectionHash(
+    /// <summary>
+    /// O mutex existe enquanto o processo dono não o fecha; não é adquirido, então não depende da thread que o criou.
+    /// Nulo: outro processo já o tem.
+    /// </summary>
+    private static Mutex? TryHoldApplyMutex(string name)
+    {
+        try
+        {
+            var mutex = new Mutex(initiallyOwned: false, name, out var created);
+            if (created)
+                return mutex;
+            mutex.Dispose();
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    internal static string ComputeCollectionHash(
         string? zipPath, string? bundlePath, string? officePath, IReadOnlyList<string> profileFiles)
     {
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -1198,7 +1229,14 @@ internal sealed class CollectionCommands(CliContext context)
 
             sha.AppendData(Encoding.UTF8.GetBytes(Path.GetFileName(path)));
             sha.AppendData([0]);
-            sha.AppendData(File.ReadAllBytes(path));
+            // Em blocos: um collection.zip passa de 2 GB, o limite de um array.
+            using (var stream = File.OpenRead(path))
+            {
+                var buffer = new byte[1 << 20];
+                for (int read; (read = stream.Read(buffer)) > 0;)
+                    sha.AppendData(buffer, 0, read);
+            }
+
             sha.AppendData([0]);
         }
 

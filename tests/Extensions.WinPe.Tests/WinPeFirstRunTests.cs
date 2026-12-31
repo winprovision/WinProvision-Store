@@ -1,0 +1,274 @@
+using System.Diagnostics;
+using System.Text;
+using System.Xml.Linq;
+using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Provisioning;
+using WinProvision.Contracts.WinPe;
+using WinProvision.Core.Process;
+using WinProvision.Extensions.WinPe;
+using WinProvision.Extensions.WinPe.Agent;
+using WinProvision.Extensions.WinPe.Disk;
+using WinProvision.Providers.Provisioning.Unattend;
+using Xunit;
+
+namespace Extensions.WinPe.Tests;
+
+public sealed class WinPeFirstRunTests
+{
+    private static readonly XNamespace Ns = "urn:schemas-microsoft-com:unattend";
+
+    private const string Scripts = @"W:\Windows\Setup\Scripts";
+    private const string Panther = @"W:\Windows\Panther\unattend.xml";
+
+    [Fact]
+    public async Task AppFolderCreatesBothTriggersAndAMinimalAnswerFile()
+    {
+        var fs = MediaWithApp();
+
+        var result = await ApplyAsync(fs, robocopyExitCode: 1);
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Contains("-Phase SetupComplete", fs.ReadAllText(Scripts + @"\SetupComplete.cmd"), StringComparison.Ordinal);
+        Assert.StartsWith("\uFEFFparam(", fs.ReadAllText(Scripts + @"\WinProvisionFirstRun.ps1"), StringComparison.Ordinal);
+        var answer = XDocument.Parse(fs.ReadAllText(Panther)!);
+        var settings = Assert.Single(answer.Root!.Elements(Ns + "settings"));
+        Assert.Equal("oobeSystem", (string?)settings.Attribute("pass"));
+        // Só o comando: nada que pule as perguntas do OOBE.
+        var component = Assert.Single(settings.Elements(Ns + "component"));
+        Assert.Equal("FirstLogonCommands", Assert.Single(component.Elements()).Name.LocalName);
+        Assert.Contains("-Phase FirstLogon", answer.Descendants(Ns + "CommandLine").Single().Value, StringComparison.Ordinal);
+        Assert.True(fs.FileExists(@"W:\Windows\Panther\Unattend\unattend.xml"));
+    }
+
+    [Fact]
+    public async Task WithoutAppFolderNothingIsHooked()
+    {
+        var fs = new WinPePartitionPlannerTests.FakePartitionFileSystem();
+
+        var result = await ApplyAsync(fs, robocopyExitCode: 1);
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.False(fs.FileExists(Scripts + @"\SetupComplete.cmd"));
+        Assert.False(fs.FileExists(Panther));
+    }
+
+    [Fact]
+    public async Task AppFolderCopyFailureFailsTheInstallation()
+    {
+        var result = await ApplyAsync(MediaWithApp(), robocopyExitCode: 8);
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains(ProvisioningMediaLayout.AppRelativeFolder, result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ExistingSetupCompleteAndCommandsAreKept()
+    {
+        var fs = MediaWithApp();
+        fs.AddFile(Scripts + @"\SetupComplete.cmd", "echo oem");
+        fs.AddFile(Panther, """
+            <unattend xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
+              <settings pass="oobeSystem">
+                <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64">
+                  <FirstLogonCommands>
+                    <SynchronousCommand wcm:action="add"><Order>1</Order><CommandLine>user.cmd</CommandLine></SynchronousCommand>
+                  </FirstLogonCommands>
+                </component>
+              </settings>
+            </unattend>
+            """);
+
+        var result = await ApplyAsync(fs, robocopyExitCode: 1);
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Equal("echo oem", fs.ReadAllText(Scripts + @"\SetupComplete.original.cmd"));
+        Assert.Contains("call \"%~dp0SetupComplete.original.cmd\"", fs.ReadAllText(Scripts + @"\SetupComplete.cmd"), StringComparison.Ordinal);
+        var commands = XDocument.Parse(fs.ReadAllText(Panther)!).Descendants(Ns + "SynchronousCommand").ToList();
+        Assert.Equal(["1", "2"], commands.Select(c => c.Element(Ns + "Order")!.Value));
+        Assert.Equal("user.cmd", commands[1].Element(Ns + "CommandLine")!.Value);
+
+        // Aplicar de novo não duplica o gatilho.
+        var again = WinPeFirstRunHooks.AddFirstLogonCommand(fs.ReadAllBytes(Panther));
+        Assert.Equal(2, XDocument.Parse(again).Descendants(Ns + "SynchronousCommand").Count());
+    }
+
+    [Fact]
+    public void SnippetOfTheGeneratedAnswerFileIsRemovedSoOnlyOneTriggerApplies()
+    {
+        var generated = UnattendXmlBuilder.Build(UnattendFirstLogonBuilder.InsertWinProvision(new UnattendPlan
+        {
+            AppsAndScripts = new() { Scripts = [new(UnattendScriptStage.FirstLogon, UnattendScriptType.Ps1, "'antes';")] },
+        }));
+        Assert.Contains("collection apply", FirstLogonScripts(generated), StringComparison.Ordinal);
+
+        var merged = WinPeFirstRunHooks.AddFirstLogonCommand(Encoding.UTF8.GetBytes(generated));
+        var scripts = FirstLogonScripts(merged);
+
+        Assert.DoesNotContain("collection apply", scripts, StringComparison.Ordinal);
+        Assert.Contains("'antes';", scripts, StringComparison.Ordinal);
+        AssertParses(scripts);
+    }
+
+    [Fact]
+    public void FirstRunScriptParsesAndAppliesForNewUsers()
+    {
+        var script = WinPeFirstRunHooks.BuildScript();
+
+        Assert.Contains("collection apply $folder --yes --new-users", script, StringComparison.Ordinal);
+        AssertParses(script);
+    }
+
+    [Fact]
+    public void ShellSetupInASecondOobePassIsReusedAndOrdersStayUnique()
+    {
+        const string answer = """
+            <unattend xmlns="urn:schemas-microsoft-com:unattend">
+              <settings pass="oobeSystem"><component name="Microsoft-Windows-International-Core" processorArchitecture="amd64" /></settings>
+              <settings pass="oobeSystem">
+                <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64">
+                  <FirstLogonCommands>
+                    <SynchronousCommand><Order>1</Order><CommandLine>segundo.cmd</CommandLine></SynchronousCommand>
+                    <SynchronousCommand><Order>0</Order><CommandLine>primeiro.cmd</CommandLine></SynchronousCommand>
+                  </FirstLogonCommands>
+                </component>
+              </settings>
+            </unattend>
+            """;
+
+        var document = XDocument.Parse(WinPeFirstRunHooks.AddFirstLogonCommand(Encoding.UTF8.GetBytes(answer)));
+
+        Assert.Single(document.Descendants(), e => (string?)e.Attribute("name") == "Microsoft-Windows-Shell-Setup");
+        var commands = document.Descendants().Where(e => e.Name.LocalName == "SynchronousCommand")
+            .Select(e => (Order: (int)e.Elements().Single(c => c.Name.LocalName == "Order"), Line: e.Elements().Single(c => c.Name.LocalName == "CommandLine").Value))
+            .OrderBy(c => c.Order)
+            .ToList();
+        Assert.Equal([1, 2, 3], commands.Select(c => c.Order));
+        Assert.Contains("WinProvisionFirstRun.ps1", commands[0].Line, StringComparison.Ordinal);
+        Assert.Equal(["primeiro.cmd", "segundo.cmd"], commands.Skip(1).Select(c => c.Line));
+    }
+
+    [Fact]
+    public void AnswerFileInWindows1252KeepsItsAccents()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        var bytes = Encoding.GetEncoding(1252).GetBytes(
+            "<?xml version=\"1.0\" encoding=\"windows-1252\"?><unattend xmlns=\"urn:schemas-microsoft-com:unattend\"><!-- João Conceição --></unattend>");
+
+        var merged = WinPeFirstRunHooks.AddFirstLogonCommand(bytes);
+
+        Assert.Contains("João Conceição", merged, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LockRetriesOnlyWhileTheOtherTriggerHoldsIt()
+    {
+        var folder = Directory.CreateTempSubdirectory("winprovision-lock-");
+        try
+        {
+            var script = Path.Combine(folder.FullName, "script.ps1");
+            File.WriteAllText(script, WinPeFirstRunHooks.BuildScript(), new UTF8Encoding(true));
+            var held = Path.Combine(folder.FullName, "held.lock");
+            using var other = new FileStream(held, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+            // Só a função da trava é carregada do script; uma pasta no lugar do arquivo dá acesso negado.
+            var test = Path.Combine(folder.FullName, "test.ps1");
+            File.WriteAllText(test, $$"""
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile('{{script}}', [ref]$null, [ref]$null);
+                $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $args[0].Name -eq 'Open-FirstRunLock' }, $true) |
+                    ForEach-Object { Invoke-Expression $_.Extent.Text };
+                function Write-FirstRunLog($Text) { }
+                $script:slept = 0;
+                function Start-Sleep { $script:slept++ }
+                $denied = Open-FirstRunLock '{{folder.FullName}}';
+                "denied=$($null -eq $denied) slept=$script:slept";
+                $busy = Open-FirstRunLock '{{held}}' 3;
+                "busy=$($null -eq $busy) slept=$script:slept";
+                """, new UTF8Encoding(true));
+
+            var output = RunPowerShell("-ExecutionPolicy", "Bypass", "-File", test);
+
+            Assert.Contains("denied=True slept=0", output, StringComparison.Ordinal);
+            Assert.Contains("busy=True slept=3", output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    private static string RunPowerShell(params string[] arguments)
+    {
+        var start = new ProcessStartInfo("powershell.exe") { RedirectStandardOutput = true, UseShellExecute = false };
+        foreach (var argument in new[] { "-NoProfile", "-NonInteractive" }.Concat(arguments))
+            start.ArgumentList.Add(argument);
+        using var process = Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        if (!process.WaitForExit(TimeSpan.FromSeconds(60)))
+        {
+            process.Kill(entireProcessTree: true);
+            Assert.Fail("o PowerShell não terminou.");
+        }
+
+        return output.Result;
+    }
+
+    private static string FirstLogonScripts(string answerXml) => string.Join('\n', XDocument.Parse(answerXml)
+        .Descendants()
+        .Where(e => e.Name.LocalName == "File" && ((string?)e.Attribute("path"))?.EndsWith(".ps1", StringComparison.Ordinal) == true)
+        .Select(e => e.Value));
+
+    private static void AssertParses(string script)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"winprovision-firstrun-{Guid.NewGuid():N}.ps1");
+        File.WriteAllText(path, script, new UTF8Encoding(true));
+        try
+        {
+            var command = $"$e = $null; $null = [System.Management.Automation.Language.Parser]::ParseFile('{path}', [ref]$null, [ref]$e); $e | ForEach-Object Message";
+            var start = new ProcessStartInfo("powershell.exe") { RedirectStandardOutput = true, UseShellExecute = false };
+            foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-Command", command })
+                start.ArgumentList.Add(argument);
+            using var process = Process.Start(start)!;
+            var output = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            Assert.Equal(0, process.ExitCode);
+            Assert.Equal(string.Empty, output.Trim());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static WinPePartitionPlannerTests.FakePartitionFileSystem MediaWithApp()
+    {
+        var fs = new WinPePartitionPlannerTests.FakePartitionFileSystem();
+        fs.CreateDirectory(@"M:\WinProvision\App");
+        return fs;
+    }
+
+    private static async Task<OperationResult<WinPePostApplyResult>> ApplyAsync(
+        WinPePartitionPlannerTests.FakePartitionFileSystem fs, int robocopyExitCode)
+    {
+        var runner = new Runner(options => new ProcessRunResult(
+            options.FileName.EndsWith("robocopy.exe", StringComparison.OrdinalIgnoreCase) ? robocopyExitCode : 0, "", "", false));
+        var disk = new WinPeDiskInfo(
+            0, "NVMe", "SER-0", 256L * WinPeDiskSelector.BytesPerGiB, WinPeStorageBusType.Nvme, false, false, true, false, false,
+            WinPeDiskPartitionStyle.Gpt, 3, ["S:\\", "W:\\"]);
+        var service = new WinPePostApplyService(runner, fs, TimeProvider.System, @"X:\Windows\System32");
+        return await service.ApplyAsync(new WinPePostApplyRequest(
+            Config: new WinPeAutonomousConfig
+            {
+                Disk = new WinPeDiskConfig { Recovery = WinPeRecoveryMode.None },
+                AnswerFile = new WinPeAnswerFileConfig { Mode = WinPeAnswerFileMode.None },
+            },
+            DiskPlan: new WinPeDiskSelectionPlan(disk, [disk], [], [], [], WinPePartitionLayout.Gpt, [WinPeDiskIdentity.FromDisk(disk)]),
+            PostPartitionSnapshot: new WinPeDiskProbeSnapshot(WinPeFirmwareType.Uefi, null, [disk], []),
+            MediaRoot: @"M:\",
+            AnswerFilePath: null));
+    }
+
+    private sealed class Runner(Func<ProcessRunOptions, ProcessRunResult> handler) : IProcessRunner
+    {
+        public Task<ProcessRunResult> RunAsync(ProcessRunOptions options, CancellationToken cancellationToken = default) =>
+            Task.FromResult(handler(options));
+    }
+}

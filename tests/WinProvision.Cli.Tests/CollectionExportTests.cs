@@ -54,6 +54,21 @@ public sealed class CollectionExportTests : IDisposable
     }
 
     [Fact]
+    public async Task InstallerWithAnUnrecognizedNameIsRefused()
+    {
+        var msi = Path.Combine(_tempDir, "setup.msi");
+        var bundle = Path.Combine(_tempDir, "c.ubundle");
+        await File.WriteAllTextAsync(msi, "msi-stub");
+        await File.WriteAllTextAsync(bundle, "{}");
+        var outRoot = Path.Combine(_tempDir, "recusada");
+
+        var result = AppFolderExporter.Export(new AppFolderExportRequest(outRoot, msi, OnlineBundlePath: bundle));
+
+        Assert.False(result.IsSuccess);
+        Assert.False(Directory.Exists(outRoot));
+    }
+
+    [Fact]
     public void ResolveAppDirectoryDoesNotDuplicateSuffix()
     {
         var already = Path.Combine(_tempDir, ProvisioningMediaLayout.AppRelativeFolder);

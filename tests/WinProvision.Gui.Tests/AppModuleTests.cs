@@ -76,7 +76,7 @@ public sealed class AppModuleTests : IDisposable
         Assert.False(model.ExportOnlineCommand.CanExecute(null));
         Assert.False(model.ExportOfflineCommand.CanExecute(null));
 
-        model.MsiPath = NewFile("instalador.msi");
+        model.MsiPath = NewFile("WinProvision.Store-2.0.0-x64.msi");
         Assert.True(model.ExportOnlineCommand.CanExecute(null));
         Assert.True(model.ExportOfflineCommand.CanExecute(null));
 
@@ -109,7 +109,7 @@ public sealed class AppModuleTests : IDisposable
         var model = NewModel([]);
         var output = Path.Combine(_root, "midia");
         await model.OpenCollectionAsync(NewFile("c.ubundle", Bundle));
-        model.MsiPath = NewFile("instalador.msi");
+        model.MsiPath = NewFile("WinProvision.Store-2.0.0-x64.msi");
         model.OfficePath = NewFile("meu-office.xml", "<Configuration/>");
         model.PickFolder = () => Task.FromResult<string?>(output);
 
@@ -117,7 +117,7 @@ public sealed class AppModuleTests : IDisposable
 
         var app = Path.Combine(output, "WinProvision", "App");
         Assert.Equal(Bundle, File.ReadAllText(Path.Combine(app, ProvisioningMediaLayout.OnlineCollectionFileName)));
-        Assert.True(File.Exists(Path.Combine(app, "instalador.msi")));
+        Assert.True(File.Exists(Path.Combine(app, "WinProvision.Store-2.0.0-x64.msi")));
         Assert.True(File.Exists(Path.Combine(app, ProvisioningMediaLayout.OfficeXmlFileName)));
     }
 
@@ -141,7 +141,7 @@ public sealed class AppModuleTests : IDisposable
         Assert.True(model.ApplyCommand.CanExecute(null));
         Assert.False(model.ExportOfflineCommand.CanExecute(null));
 
-        model.MsiPath = NewFile("instalador.msi");
+        model.MsiPath = NewFile("WinProvision.Store-2.0.0-x64.msi");
         model.PickFolder = () => Task.FromResult<string?>(Path.Combine(_root, "midia"));
         await model.ExportOnlineCommand.ExecuteAsync(null);
 

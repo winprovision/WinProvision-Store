@@ -715,6 +715,13 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
             return OperationResult.Fail(OperationErrorCode.InvalidArgument, $"Pasta de bootstrap WinProvision de origem não encontrada: '{request.BootstrapSourceDirectory}'.");
         }
 
+        // Antes de montar o boot.wim: a pasta App vai para o Windows novo e sem o MSI nada a aplica.
+        if (!string.IsNullOrWhiteSpace(request.BootstrapSourceDirectory)
+            && WinPeAppFolder.RequireInstaller(request.BootstrapSourceDirectory, _fileSystem) is { IsSuccess: false } noInstaller)
+        {
+            return noInstaller;
+        }
+
         return OperationResult.Ok();
     }
 

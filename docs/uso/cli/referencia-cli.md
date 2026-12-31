@@ -153,6 +153,8 @@ winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--p
 - `offline export` empacota os instaladores de uma coleção `.ubundle` em um arquivo `.zip` autossuficiente para instalação sem acesso à internet.
 - `collection apply` aplica o que houver na pasta, nesta ordem: `profile.json` (Configurações), a coleção (`collection.zip` ou `collection.ubundle`) e o `office.xml`. Basta um deles. A falha de um item não para os demais, e cada programa, Office ou etapa de configuração tem 2 novas tentativas (não há nova tentativa para elevação recusada, pedido inválido, operação não suportada ou hash que não confere). UAC recusado não é pedido de novo por nenhum instalador.
 - As Configurações não esperam a internet; sem ela, o que precisa de rede (programas, Office e a troca de DNS sem adaptador conectado) espera cerca de 5 minutos, sem gastar tentativas, e depois fica para a retomada. A janela mostra que está aguardando (`waitingForNetwork` no canal).
+- Com internet confirmada, a troca de DNS que ainda assim não acha adaptador físico com rota termina com aviso, sem ficar pendente.
+- Só um `collection apply` roda por vez: um segundo sai com código `1` sem instalar nada, e a retomada que o encontra em andamento sai sem gastar tentativa.
 - Uma etapa que termina com aviso tem `"warning": true` e o motivo em `message`; sem falhas, o código de saída é `4`, e não há retomada.
 - Se o UAC foi confirmado com a conta de outro administrador, os ajustes de usuário do perfil não são aplicados (iriam para essa conta) e saem como aviso; os da máquina são aplicados.
 - Na retomada (logon ou rede conectada), o que já foi concluído não se repete; uma pasta só com o perfil retoma sem rede.

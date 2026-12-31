@@ -37,6 +37,13 @@ public static class AppFolderExporter
         if (string.IsNullOrWhiteSpace(request.MsiPath) || !File.Exists(request.MsiPath))
             return OperationResults.Fail<AppFolderExportResult>(OperationErrorCode.InvalidArgument, $"Instalador MSI não encontrado: '{request.MsiPath}'.");
 
+        // Com outro nome o primeiro logon não o acharia, e a mídia seria recusada.
+        if (!ProvisioningMediaLayout.IsInstallerFileName(request.MsiPath))
+        {
+            return OperationResults.Fail<AppFolderExportResult>(OperationErrorCode.InvalidArgument,
+                $"O instalador precisa ter o nome {ProvisioningMediaLayout.InstallerSearchPattern}: '{Path.GetFileName(request.MsiPath)}' não seria reconhecido.");
+        }
+
         var hasOnline = !string.IsNullOrWhiteSpace(request.OnlineBundlePath);
         var hasOffline = !string.IsNullOrWhiteSpace(request.OfflineZipPath);
         var hasProfile = !string.IsNullOrWhiteSpace(request.ProfilePath);
@@ -137,7 +144,7 @@ public static class AppFolderExporter
     private static void RemovePreviousExportedMsis(string appDirectory, string keepMsiPath)
     {
         var keepFull = Path.GetFullPath(keepMsiPath);
-        foreach (var file in Directory.EnumerateFiles(appDirectory, "WinProvision.Store-*.msi"))
+        foreach (var file in Directory.EnumerateFiles(appDirectory, ProvisioningMediaLayout.InstallerSearchPattern))
         {
             if (!string.Equals(Path.GetFullPath(file), keepFull, StringComparison.OrdinalIgnoreCase))
                 File.Delete(file);

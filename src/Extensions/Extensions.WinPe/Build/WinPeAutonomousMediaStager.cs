@@ -160,10 +160,13 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
             return Fail(OperationErrorCode.InvalidArgument, $"Pasta de pacotes MSU de origem não encontrada: '{request.PackagesSourceDirectory}'.");
         }
 
-        if (!string.IsNullOrWhiteSpace(request.BootstrapSourceDirectory)
-            && !_fileSystem.DirectoryExists(request.BootstrapSourceDirectory))
+        if (!string.IsNullOrWhiteSpace(request.BootstrapSourceDirectory))
         {
-            return Fail(OperationErrorCode.InvalidArgument, $"Pasta de bootstrap WinProvision de origem não encontrada: '{request.BootstrapSourceDirectory}'.");
+            if (!_fileSystem.DirectoryExists(request.BootstrapSourceDirectory))
+                return Fail(OperationErrorCode.InvalidArgument, $"Pasta de bootstrap WinProvision de origem não encontrada: '{request.BootstrapSourceDirectory}'.");
+
+            if (WinPeAppFolder.RequireInstaller(request.BootstrapSourceDirectory, _fileSystem) is { IsSuccess: false } noInstaller)
+                return Fail(noInstaller.ErrorCode, noInstaller.Message!);
         }
 
         // 6. Segurança da pasta de saída: nunca seguir reparse point e nunca apagar pasta que não criamos.

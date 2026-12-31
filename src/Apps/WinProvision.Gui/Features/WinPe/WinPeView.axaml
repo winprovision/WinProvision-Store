@@ -556,11 +556,12 @@
 
             <!-- WinProvision App folder (optional) -->
             <StackPanel Spacing="4">
-              <TextBlock Classes="winpe-label" Text="{t:Translate Extra WinProvision bootstrap folder (optional)}"/>
+              <TextBlock Classes="winpe-label" Text="{t:Translate WinProvision App folder for the new Windows (optional)}"/>
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <TextBox Text="{Binding Config.BootstrapSourceDirectory}"/>
                 <Button Grid.Column="1" Content="{t:Translate Browse...}" Command="{Binding BrowseBootstrapFolderCommand}"/>
               </Grid>
+              <TextBlock Classes="winpe-hint" TextWrapping="Wrap" Text="{t:Translate 'Exported on the App page. WinProvision is installed on the new Windows, applies the folder at first logon and opens. The MSI installer is required.'}"/>
             </StackPanel>
           </StackPanel>
         </Expander>

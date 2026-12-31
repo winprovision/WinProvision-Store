@@ -659,6 +659,7 @@ public sealed class WinPeUsbMediaCreatorTests
         fs.AddTextFile(@"C:\SrcOem\$$\System32\custom.txt", "oem-win");
         fs.AddTextFile(@"C:\SrcDrivers\nvme\nvme.inf", "driver");
         fs.AddTextFile(@"C:\SrcPackages\kb.msu", "msu");
+        fs.AddTextFile(@"C:\SrcBootstrap\WinProvision.Store-2.0.0-x64.msi", "msi");
         fs.AddTextFile(@"C:\SrcBootstrap\winprovision-profile.json", "{\"name\":\"padrao\"}");
 
         string? localImagePath = null;

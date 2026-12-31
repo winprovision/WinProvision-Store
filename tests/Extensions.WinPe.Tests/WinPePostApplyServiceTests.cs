@@ -20,7 +20,7 @@ public sealed class WinPePostApplyServiceTests
     {
         var fs = new WinPePartitionPlannerTests.FakePartitionFileSystem();
         fs.AddBinaryFile(@"W:\Windows\System32\Recovery\winre.wim", 500 * MiB, new string('r', 64));
-        fs.AddFile(@"M:\WinProvision\Unattend\autounattend.xml", "<unattend />");
+        fs.AddFile(@"M:\WinProvision\Unattend\autounattend.xml", "<unattend xmlns=\"urn:schemas-microsoft-com:unattend\" />");
         fs.CreateDirectory(@"M:\$WinPEDriver$");
         fs.CreateDirectory(@"M:\$OEM$");
         fs.CreateDirectory(@"M:\$OEM$\$$");

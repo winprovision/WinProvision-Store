@@ -16,6 +16,19 @@ public static class ProvisioningMediaLayout
     public const string UnattendRelativeFolder = @"WinProvision\Unattend";
     public const string AppRelativeFolder = @"WinProvision\App";
 
+    /// <summary>Instalador do WinProvision dentro de <c>WinProvision\App\</c>.</summary>
+    public const string InstallerPrefix = "WinProvision.Store-";
+    public const string InstallerExtension = ".msi";
+    public const string InstallerSearchPattern = InstallerPrefix + "*" + InstallerExtension;
+
+    public static bool IsInstallerFileName(string path) =>
+        Path.GetFileName(path) is var name
+        && name.StartsWith(InstallerPrefix, StringComparison.OrdinalIgnoreCase)
+        && name.EndsWith(InstallerExtension, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Primeira linha do trecho que um arquivo de resposta gerado pelo app usa para aplicar a pasta App no primeiro logon.</summary>
+    public const string AnswerFileScriptMarker = "# WinProvision zero-touch";
+
     public const string WinPeConfigFileName = "winpe-config.json";
     public const string WinPeManifestFileName = "winpe-manifest.json";
     public const string WinPeUiProfileFileName = "pe-ui-profile.json";

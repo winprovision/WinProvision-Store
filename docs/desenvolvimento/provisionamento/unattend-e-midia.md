@@ -36,6 +36,19 @@ O módulo grava só o arquivo de resposta; a mídia é do **WinPE** (ou o pendri
 
 A mídia WinPE própria é gerada pelo módulo `Extensions.WinPe`, com `winpe-config.json` (`schemaVersion: 2`) e `winpe-manifest.json` em `WinProvision\WinPE\`, `autounattend.xml` em `WinProvision\Unattend\` e os arquivos do app em `WinProvision\App\`. Quando o arquivo de resposta vem do Provisionamento, ele é gerado sem o pass `windowsPE` para evitar execução dupla pelo `wpeinit`.
 
+### WinProvision no Windows instalado
+
+A pasta App levada na mídia (campo **Pasta App do WinProvision para o Windows novo**, `bootstrapSourceDirectory`) precisa ter o `WinProvision.Store-*.msi`; sem ele a mídia não é gerada. Depois de aplicar a imagem, o agente copia `WinProvision\App\` para `C:\WinProvision\App` (falha na cópia é falha da instalação), grava `Windows\Setup\Scripts\WinProvisionFirstRun.ps1` e liga dois gatilhos (`WinPeFirstRunHooks`):
+
+| Gatilho | Contexto | O que faz |
+| :--- | :--- | :--- |
+| `Windows\Setup\Scripts\SetupComplete.cmd` | `SYSTEM` | Só instala o MSI. |
+| `FirstLogonCommands` em `Panther\unattend.xml` | Primeiro logon, elevado para administradores | Instala o MSI se faltar, roda `collection apply C:\WinProvision\App --yes --new-users` e abre o aplicativo sem elevação (tarefa temporária `WinProvision Open App`). |
+
+O segundo gatilho existe porque o Windows [ignora o `SetupComplete.cmd`](https://learn.microsoft.com/windows-hardware/manufacture/desktop/add-a-custom-script-to-windows-setup) com chave OEM, exceto no Enterprise e no Server. Um `SetupComplete.cmd` do `$OEM$` é chamado depois do nosso, e os comandos do arquivo de resposta são mantidos, e o do WinProvision entra como `Order` 1 nos [`FirstLogonCommands`](https://learn.microsoft.com/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-firstlogoncommands). Sem arquivo de resposta, é criado um só com esse comando, para o OOBE continuar perguntando tudo. O trecho `# WinProvision zero-touch` que o Unattend embute é retirado, para haver um disparo só.
+
+Um arquivo de trava impede duas instalações do MSI ao mesmo tempo. Se a instalação falhar no primeiro logon, uma mensagem aparece na tela; os registros ficam em `C:\ProgramData\WinProvision\Logs\first-run.log` e `first-run-msi-*.log`.
+
 ### Geração da mídia
 
 O `boot.wim` já com componentes e idioma fica em cache (chave `v3`) quando não há drivers injetados. A chave inclui o SHA-256 do `winpe.wim` do ADK e se o pacote `pt-BR` está mesmo disponível, então reparar ou atualizar o ADK gera outro modelo. O arquivo só recebe o nome definitivo depois de copiado por inteiro; um modelo que não monta é descartado e refeito a partir do `winpe.wim`. Falha ao gravar o cache vira aviso.

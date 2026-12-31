@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace WinProvision.Cli.Commands;
 
 /// <summary>
@@ -15,6 +18,11 @@ internal static class CollectionResumePlanner
     internal const string TestOnlineFunction =
         "function Test-WinProvisionOnline { [bool](Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object { $_.IPv4Connectivity -eq 'Internet' -or $_.IPv6Connectivity -eq 'Internet' }) }";
 
+    /// <summary>Um nome por pasta de retomada: a execução original e a retomada usam a mesma.</summary>
+    public static string MutexName(string resumeFolder) =>
+        @"Global\WinProvision.CollectionApply." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(System.Environment.ExpandEnvironmentVariables(resumeFolder))).ToUpperInvariant())))[..16];
+
     public static string BuildResumeScript(
         string executablePath,
         string appFolder,
@@ -22,8 +30,10 @@ internal static class CollectionResumePlanner
         string logPath,
         bool requiresInternet = true,
         bool silent = false,
-        bool newUsers = false)
+        bool newUsers = false,
+        string? mutexName = null)
     {
+        var escapedMutex = EscapeSingleQuoted(mutexName ?? MutexName(DefaultFolder));
         var escapedExe = EscapeSingleQuoted(executablePath);
         var escapedFolder = EscapeSingleQuoted(appFolder);
         var escapedLog = EscapeSingleQuoted(logPath);
@@ -43,6 +53,14 @@ internal static class CollectionResumePlanner
             $ProgressPreference = 'SilentlyContinue';
             try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}
             {{networkGate}}
+            # Outra execução em andamento: sai sem gastar tentativa nem apagar a retomada.
+            function Test-WinProvisionApplying {
+                $running = $null;
+                try { $found = [System.Threading.Mutex]::TryOpenExisting('{{escapedMutex}}', [ref]$running) } catch { return $true }
+                if ($found) { $running.Dispose() }
+                return $found
+            }
+            if (Test-WinProvisionApplying) { exit }
             $folder = Split-Path -Parent $PSCommandPath;
             $attempts = Join-Path $folder '{{AttemptsFileName}}';
             $count = 1 + [int](Get-Content -LiteralPath $attempts -ErrorAction SilentlyContinue);
@@ -52,6 +70,10 @@ internal static class CollectionResumePlanner
                 & '{{escapedExe}}' collection apply '{{escapedFolder}}' --yes{{unsignedFlag}}{{newUsersFlag}}{{silentFlag}};
                 "winprovision exit code: $LASTEXITCODE";
             } 2>&1 | ForEach-Object { "$_" } | Out-File -FilePath '{{escapedLog}}' -Append -Encoding utf8;
+            if ($LASTEXITCODE -notin 0, 4, 3010 -and (Test-WinProvisionApplying)) {
+                Set-Content -LiteralPath $attempts -Value ($count - 1);
+                exit
+            }
             if ($LASTEXITCODE -in 0, 4, 3010 -or $count -ge {{MaxAttempts}}) {
                 Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue;
                 Unregister-ScheduledTask -TaskName '{{TaskName}}' -Confirm:$false -ErrorAction SilentlyContinue;

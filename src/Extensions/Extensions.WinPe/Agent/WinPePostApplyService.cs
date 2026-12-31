@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Xml;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Provisioning;
 using WinProvision.Contracts.WinPe;
@@ -12,6 +13,7 @@ namespace WinProvision.Extensions.WinPe.Agent;
 /// <c>bcdboot</c> (UEFI), WinRE na partição Recovery (com o <c>reagentc</c> do Windows aplicado), arquivo de resposta nos locais oficiais
 /// (<c>Windows\Panther\unattend.xml</c> e <c>Windows\Panther\Unattend\unattend.xml</c>), drivers offline,
 /// pacotes MSU, ajustes offline (fuso, 8.3, paginação), <c>$OEM$</c> e bootstrap <c>WinProvision\</c> com <c>robocopy</c>,
+/// gatilhos que instalam o WinProvision no primeiro uso (<see cref="WinPeFirstRunHooks"/>)
 /// e gravação do carimbo <c>winprovision-media-stamp.json</c>.
 /// </summary>
 public sealed class WinPePostApplyService : IWinPePostApplyService
@@ -286,8 +288,25 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
                 extraArgs: null,
                 cancellationToken).ConfigureAwait(false);
 
+            // Sem a pasta o Windows novo ficaria sem o que foi pedido: a instalação falha.
             if (!rc.IsSuccess)
-                warnings.Add($"Aviso na cópia da pasta {ProvisioningMediaLayout.AppRelativeFolder} para '{targetApp}': {rc.Message}");
+            {
+                return OperationResult.Fail(
+                    rc.ErrorCode,
+                    $"Falha ao copiar a pasta {ProvisioningMediaLayout.AppRelativeFolder} para '{targetApp}': {rc.Message}",
+                    rc.NativeExitCode);
+            }
+
+            try
+            {
+                await WinPeFirstRunHooks.InstallAsync(_fileSystem, windowsRoot, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or XmlException)
+            {
+                return OperationResult.Fail(
+                    OperationErrorCode.Unknown,
+                    $"Não foi possível preparar a instalação do WinProvision no primeiro logon: {ex.Message}");
+            }
         }
 
         return OperationResult.Ok();
@@ -306,6 +325,8 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
             "/E",
             "/XX",
             "/COPY:DAT",
+            // Arquivos de uma ISO chegam somente leitura, e o SetupComplete.cmd do $OEM$ ainda é regravado.
+            "/A-:R",
             "/DCOPY:DAT",
             "/R:2",
             "/W:5",

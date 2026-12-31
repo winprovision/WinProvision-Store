@@ -17,6 +17,8 @@ public sealed class RealWinPePartitionFileSystem : IWinPePartitionFileSystem
     public string? ReadAllText(string path) =>
         File.Exists(path) ? File.ReadAllText(path, Encoding.UTF8) : null;
 
+    public byte[]? ReadAllBytes(string path) => File.Exists(path) ? File.ReadAllBytes(path) : null;
+
     public void WriteAllText(string path, string content)
     {
         var parent = Path.GetDirectoryName(path);

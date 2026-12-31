@@ -6,7 +6,7 @@ namespace WinProvision.Providers.Provisioning.Unattend;
 /// <summary>Trecho de FirstLogon que entrega a máquina recém-instalada ao módulo App.</summary>
 public static partial class UnattendFirstLogonBuilder
 {
-    public const string Marker = "# WinProvision zero-touch";
+    public const string Marker = ProvisioningMediaLayout.AnswerFileScriptMarker;
 
     public const string LogPath = @"C:\ProgramData\WinProvision\Logs\unattend-first-logon.log";
 

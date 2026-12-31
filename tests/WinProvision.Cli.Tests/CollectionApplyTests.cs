@@ -1363,22 +1363,88 @@ public sealed class CollectionApplyTests : IDisposable
     }
 
     [Fact]
-    public async Task DnsWithoutAnAdapterStaysPendingWithTheResumeRegistered()
+    public async Task DnsWithoutAnAdapterAndOnlineEndsAsAWarning()
     {
         var folder = SettingsFolder("App-Dns", """{"schemaVersion":3,"system":{"dns":{"preset":"Cloudflare"}}}""");
         var resumeDir = Path.Combine(_tempDir, "resume-dns");
         var events = new List<string>();
         var harness = BuildWithSettings(new FakeProvider("winget", [], []), () => 3, events, resumeDir);
 
-        Assert.Equal(ExitCodes.Failure, await harness.Runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]));
+        Assert.Equal(ExitCodes.Partial, await harness.Runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]));
 
         var dns = SettingsResult().Items.Single();
-        Assert.Equal(AppCollectionItemStatus.Failed, dns.Status);
-        Assert.Contains("retomada", dns.Message, StringComparison.Ordinal);
+        Assert.True(dns.Warning);
+        Assert.NotEqual(AppCollectionItemStatus.Failed, dns.Status);
         Assert.Equal(["elevated", "elevated"], events);
-        var script = await File.ReadAllTextAsync(Path.Combine(resumeDir, "resume.ps1"));
-        Assert.Contains("Test-WinProvisionOnline", script, StringComparison.Ordinal);
-        Assert.Contains("0, 4, 3010", script, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(resumeDir));
+    }
+
+    [Fact]
+    public async Task SecondApplyWhileOneIsRunningDoesNothing()
+    {
+        var folder = SettingsFolder("App-Busy", packageId: "App.Ok");
+        var resumeDir = Path.Combine(_tempDir, "resume-busy");
+        var provider = new FakeProvider("winget", [], []);
+        var processes = new RecordingProcesses();
+        var harness = Build(provider, new FakeEngines(healthy: true), resumeDir: resumeDir, processes: processes);
+
+        using (new Mutex(initiallyOwned: false, CollectionResumePlanner.MutexName(resumeDir)))
+        {
+            Assert.Equal(ExitCodes.Failure, await harness.Runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]));
+        }
+
+        Assert.Empty(provider.InstalledAttempts);
+        Assert.Empty(processes.Commands);
+        Assert.False(Directory.Exists(resumeDir));
+    }
+
+    [Fact]
+    public async Task ResumeWhileApplyIsRunningLeavesTheAttemptAndTheResume()
+    {
+        var resumeDir = Directory.CreateDirectory(Path.Combine(_tempDir, "resume-held")).FullName;
+        var marker = Path.Combine(_tempDir, "held-marker.txt");
+        var fakeExe = Path.Combine(_tempDir, "held-winprovision.cmd");
+        await File.WriteAllTextAsync(fakeExe, $"@echo %* > \"{marker}\"\r\n@exit /b 0\r\n");
+        var name = CollectionResumePlanner.MutexName(resumeDir);
+        var script = CollectionResumePlanner.BuildResumeScript(
+                fakeExe, @"C:\Temp\App", allowUnsigned: false, Path.Combine(_tempDir, "held.log"), requiresInternet: false, mutexName: name)
+            .Replace("Unregister-ScheduledTask", "# Unregister-ScheduledTask", StringComparison.Ordinal);
+        var scriptPath = Path.Combine(resumeDir, "resume.ps1");
+        await File.WriteAllTextAsync(scriptPath, script);
+
+        using (new Mutex(initiallyOwned: false, name))
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(
+                Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+                ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath])
+            { UseShellExecute = false, CreateNoWindow = true };
+            using var process = System.Diagnostics.Process.Start(start)!;
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            await process.WaitForExitAsync(timeout.Token);
+        }
+
+        Assert.False(File.Exists(marker));
+        Assert.False(File.Exists(Path.Combine(resumeDir, CollectionResumePlanner.AttemptsFileName)));
+        Assert.True(File.Exists(scriptPath));
+    }
+
+    [Fact]
+    public async Task HashOfACollectionOverTwoGigabytesDoesNotLoadItIntoMemory()
+    {
+        var path = Path.Combine(_tempDir, "big.zip");
+        await File.WriteAllBytesAsync(path, []);
+        // Esparso: o arquivo não ocupa o disco.
+        using (var fsutil = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+            Path.Combine(Environment.SystemDirectory, "fsutil.exe"), ["sparse", "setflag", path])
+        { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!)
+        {
+            await fsutil.WaitForExitAsync();
+        }
+
+        await using (var stream = new FileStream(path, FileMode.Open, FileAccess.Write))
+            stream.SetLength(int.MaxValue + 1L);
+
+        Assert.Equal(64, CollectionCommands.ComputeCollectionHash(path, null, null, []).Length);
     }
 
     [Theory]

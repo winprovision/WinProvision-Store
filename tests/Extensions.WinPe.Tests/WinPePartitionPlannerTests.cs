@@ -577,6 +577,8 @@ public sealed class WinPePartitionPlannerTests
         public void CreateDirectory(string path) => _dirs.Add(path);
         public string? ReadAllText(string path) => _textFiles.TryGetValue(path, out var text) ? text : null;
 
+        public byte[]? ReadAllBytes(string path) => ReadAllText(path) is { } text ? System.Text.Encoding.UTF8.GetBytes(text) : null;
+
         public void WriteAllText(string path, string content) => AddFile(path, content);
 
         public Task CopyFileAsync(string sourcePath, string destinationPath, CancellationToken cancellationToken = default)

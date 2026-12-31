@@ -61,6 +61,12 @@ A página **WinPE** do aplicativo cria uma mídia que instala o Windows 11 (`x64
 > [!WARNING]
 > Gerar o pendrive apaga **todo** o conteúdo dele. No computador de destino, a instalação apaga o disco do Windows e, se o escopo de limpeza incluir, outros discos internos. Faça cópia do que precisar antes.
 
+### WinProvision no Windows novo
+
+Para o computador instalado já sair com o WinProvision, exporte a pasta `WinProvision\App\` na página **App** (ela leva o instalador MSI, o perfil, a coleção e o `office.xml`) e informe-a em **Pasta App do WinProvision para o Windows novo**, na página **WinPE**. Sem o MSI na pasta, ou se a pasta for um link ou junção (a cópia não os segue), a mídia não é gerada.
+
+No primeiro logon do computador instalado, com ou sem arquivo de resposta e também em máquinas com chave OEM, o WinProvision é instalado, aplica a pasta (com a janela de andamento, valendo também para novos usuários) e é aberto. Se a instalação do aplicativo falhar, uma mensagem aparece na tela e o registro fica em `C:\ProgramData\WinProvision\Logs\first-run.log`. A primeira conta precisa ser de administrador.
+
 Senhas de proxy e de compartilhamento de rede, se preenchidas, ficam em texto claro na mídia. Se a instalação falhar, a tela do WinPE diz o que aconteceu com o disco, permite tentar de novo e salvar os registros em `WinProvision\Logs` no volume escolhido. Numa instalação concluída, os registros ficam em `C:\Windows\Panther`.
 
 ## Veja também

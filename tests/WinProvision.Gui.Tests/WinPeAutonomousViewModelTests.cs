@@ -363,6 +363,64 @@ public sealed class WinPeAutonomousViewModelTests
     }
 
     [Fact]
+    public async Task LinkedAppFolderBlocksGeneration()
+    {
+        var root = Directory.CreateTempSubdirectory("winpe-app-link-");
+        var link = Path.Combine(root.FullName, "link");
+        try
+        {
+            var target = root.CreateSubdirectory("real").FullName;
+            File.WriteAllText(Path.Combine(target, "WinProvision.Store-2.0.0-x64.msi"), "msi");
+            // Junção: não exige administrador, ao contrário do link simbólico.
+            using (var mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", link, target])
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!)
+            {
+                await mklink.WaitForExitAsync();
+                Assert.Equal(0, mklink.ExitCode);
+            }
+
+            var vm = CreateViewModel(ReadyStatus());
+            await vm.CheckAsync();
+            vm.Config.BootstrapSourceDirectory = link;
+            vm.Revalidate();
+
+            Assert.Contains(vm.ValidationErrors, e => e.Code == "ui.appFolder.link");
+            Assert.False(vm.CanGenerate);
+        }
+        finally
+        {
+            // A junção sai primeiro, sem recursão: não apaga o destino.
+            if (Directory.Exists(link))
+                Directory.Delete(link);
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task AppFolderWithoutInstallerBlocksGeneration()
+    {
+        var folder = Directory.CreateTempSubdirectory("winpe-app-");
+        try
+        {
+            var vm = CreateViewModel(ReadyStatus());
+            await vm.CheckAsync();
+
+            vm.Config.BootstrapSourceDirectory = folder.FullName;
+            vm.Revalidate();
+            Assert.Contains(vm.ValidationErrors, e => e.Code == "ui.appFolder.msi");
+            Assert.False(vm.CanGenerate);
+
+            File.WriteAllText(Path.Combine(folder.FullName, "WinProvision.Store-2.0.0-x64.msi"), "msi");
+            vm.Revalidate();
+            Assert.DoesNotContain(vm.ValidationErrors, e => e.Code == "ui.appFolder.msi");
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task GenerateMediaCanBeCancelledWithoutError()
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

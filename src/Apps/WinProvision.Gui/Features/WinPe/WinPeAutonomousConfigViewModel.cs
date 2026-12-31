@@ -678,6 +678,15 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             errors.Add(new("ui.answerFile.required", Localizer.T("Select an imported autounattend.xml file.")));
         }
 
+        if (IsLinkedFolder(BootstrapSourceDirectory))
+        {
+            errors.Add(new("ui.appFolder.link", Localizer.T("The WinProvision App folder is a link or junction. Choose the folder it points to.")));
+        }
+        else if (IsAppFolderWithoutInstaller(BootstrapSourceDirectory))
+        {
+            errors.Add(new("ui.appFolder.msi", Localizer.T("The WinProvision App folder has no MSI installer. Export it on the App page.")));
+        }
+
         switch (config.WinPe.OutputTarget)
         {
             case WinPeOutputTarget.Iso:
@@ -777,6 +786,32 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     {
         if (!_suppressChangedEvent)
             ConfigChanged?.Invoke();
+    }
+
+    private static bool IsLinkedFolder(string? folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder))
+            return false;
+
+        var info = new DirectoryInfo(Path.TrimEndingDirectorySeparator(folder.Trim()));
+        return info.Exists && (info.Attributes & FileAttributes.ReparsePoint) != 0;
+    }
+
+    /// <summary>Uma pasta que não existe fica para o gerador relatar; aqui só o que dá para corrigir antes do UAC.</summary>
+    private static bool IsAppFolderWithoutInstaller(string? folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder))
+            return false;
+
+        try
+        {
+            var path = folder.Trim();
+            return Directory.Exists(path) && !Directory.EnumerateFiles(path).Any(ProvisioningMediaLayout.IsInstallerFileName);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
+        }
     }
 
     private static WinPeChoice<T> Find<T>(IReadOnlyList<WinPeChoice<T>> list, T value) where T : notnull =>

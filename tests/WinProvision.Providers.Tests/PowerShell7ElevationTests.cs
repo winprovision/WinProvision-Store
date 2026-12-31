@@ -36,4 +36,21 @@ public sealed class PowerShell7ElevationTests
         Assert.Contains(@"C:\app\winprovision.exe", call.Arguments);
         Assert.Contains("pwsh", call.Arguments);
     }
+
+    [Fact]
+    public async Task RefusedPromptIsNotWorthRetrying()
+    {
+        var runner = new FakeProcessRunner(_ => new ProcessRunResult(999, string.Empty, string.Empty, TimedOut: false));
+        var environment = new FakeExecutionEnvironment(PrivilegeLevel.StandardUser);
+        var tools = new FakeToolLocator();
+        tools.Tools["gsudo"] = OperationResults.Ok(new ToolLocation("gsudo", "1", @"C:\tools\" + ElevatorCommandLine.ExecutableName, new string('a', 64)));
+        var elevation = new WinProvisionElevationService(environment, tools, () => true, new FixedElevationPolicy(), new ElevationCache(runner));
+        var bootstrap = new PowerShell7Bootstrap(new PowerShell7Host(runner), environment,
+            new FakeDownloadService(_ => OperationResult.Ok()), package: null, elevation,
+            () => @"C:\app\winprovision.exe", () => null);
+
+        var result = await bootstrap.ProvisionAsync();
+
+        Assert.Equal(OperationErrorCode.ElevationRequired, result.ErrorCode);
+    }
 }
