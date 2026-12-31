@@ -415,18 +415,22 @@ public static class CliComposition
         var cloudBackupRunner = new CloudBackupRunner(backupService);
 
         // Perfis declarativos (BLOCO-264).
+        var gate = new ElevationGate(elevationModule.Elevation, processRunner);
         var desktop = new WindowsDesktopShell();
         var profiles = new ProfileServices(
             new ProvisioningRunner(
                 new ThemeApplier(registryService, desktop),
-                new TaskbarApplier(registryService, desktop, processRunner, elevationModule.Elevation),
-                new SystemSettingsApplier(registryService, processRunner, elevationModule.Elevation),
+                new TaskbarApplier(registryService, desktop, gate, gate),
+                new SystemSettingsApplier(registryService, gate, gate),
                 new WallpaperApplier(registryService, desktop),
                 new WallpaperLockPolicy(registryService),
                 new TerminalSettingsApplier(),
-                new AdvancedFeaturesApplier(registryService, processRunner, elevationModule.Elevation),
+                new AdvancedFeaturesApplier(registryService, gate, gate),
                 desktop: desktop,
-                machine: new MachineSettingsApplier(registryService, processRunner, elevationModule.Elevation)),
+                machine: new MachineSettingsApplier(registryService, gate, gate),
+                windows: new WindowsChangesApplier(registryService, gate, gate),
+                lockImage: new LockScreenImageApplier(registryService, gate, gate),
+                gate: gate),
             new GitHubProfileClient(backupHttp, gitHubAuth));
 
         var scheduler = new SchedulerService(

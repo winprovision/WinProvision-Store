@@ -13,7 +13,6 @@ public sealed class WallpaperApplier(IRegistryService registry, IDesktopShell de
 {
     public const string DesktopKey = @"Control Panel\Desktop";
     public const string BackgroundKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers";
-    private const long MaxImageBytes = 50 * 1024 * 1024;
 
     public static string DefaultDirectory { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "Wallpapers");
@@ -28,30 +27,12 @@ public sealed class WallpaperApplier(IRegistryService registry, IDesktopShell de
             return OperationResult.Ok();
 
         var sources = new List<(string Path, string Hash, string Name)>();
-        try
+        foreach (var item in section.Items)
         {
-            foreach (var item in section.Items)
-            {
-                var file = await assets.GetFileAsync(item, cancellationToken).ConfigureAwait(false);
-                if (!file.IsSuccess || file.Value is null)
-                    return OperationResult.Fail(file.ErrorCode, file.Message!);
-
-                var name = ProvisioningProfileValidator.TargetName(item);
-                if (new FileInfo(file.Value).Length > MaxImageBytes)
-                    return OperationResult.Fail(OperationErrorCode.InvalidArgument, $"imagem '{name}' grande demais.");
-
-                string hash;
-                await using (var stream = File.OpenRead(file.Value))
-                    hash = Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false));
-                if (item.Sha256 is { } expected && !expected.Equals(hash, StringComparison.OrdinalIgnoreCase))
-                    return OperationResult.Fail(OperationErrorCode.HashMismatch, $"imagem '{name}' não confere com o sha256 do perfil.");
-
-                sources.Add((file.Value, hash, name));
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return OperationResult.Fail(OperationErrorCode.Unknown, $"não foi possível ler as imagens: {ex.Message}");
+            var source = await ImageFiles.ReadAsync(item, assets, cancellationToken).ConfigureAwait(false);
+            if (!source.IsSuccess)
+                return OperationResult.Fail(source.ErrorCode, source.Message!);
+            sources.Add(source.Value);
         }
 
         return RegistryWrites.Guard("Papel de parede", () => section.Mode == WallpaperMode.Single

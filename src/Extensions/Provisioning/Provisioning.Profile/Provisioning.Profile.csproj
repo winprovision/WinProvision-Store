@@ -9,4 +9,7 @@
     <ProjectReference Include="..\..\..\Foundation\WinProvision.Contracts\WinProvision.Contracts.csproj" />
     <ProjectReference Include="..\..\..\Foundation\WinProvision.Core\WinProvision.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\*" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

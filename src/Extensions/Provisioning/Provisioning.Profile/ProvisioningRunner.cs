@@ -1,11 +1,12 @@
 using System.Diagnostics;
 using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Provisioning;
 
 namespace WinProvision.Providers.Provisioning.Profile;
 
 /// <summary>
-/// Aplica um perfil na ordem: validação → tema → barra de tarefas → papel de parede → política de bloqueio → sistema → recursos avançados.
-/// Tela de bloqueio, ajustes do catálogo e remoção de aplicativos ainda não são aplicados: saem como etapas puladas, com aviso (a simulação não avisa).
+/// Aplica um perfil na ordem: validação → tema → barra de tarefas → papel de parede → política de bloqueio → sistema → recursos avançados
+/// → tela de bloqueio → ajustes do catálogo → remoção de aplicativos. Cada ajuste e cada aplicativo é uma etapa.
 /// Uma etapa que falha não impede as demais, exceto a validação. Com <c>dryRun</c> só descreve o que faria.
 /// </summary>
 public sealed class ProvisioningRunner(
@@ -18,7 +19,10 @@ public sealed class ProvisioningRunner(
     AdvancedFeaturesApplier advanced,
     ProvisioningLog? log = null,
     IDesktopShell? desktop = null,
-    MachineSettingsApplier? machine = null)
+    MachineSettingsApplier? machine = null,
+    WindowsChangesApplier? windows = null,
+    LockScreenImageApplier? lockImage = null,
+    ElevationGate? gate = null)
 {
     private readonly ProvisioningLog _log = log ?? ProvisioningLog.Default;
 
@@ -29,6 +33,7 @@ public sealed class ProvisioningRunner(
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(loaded);
+        gate?.Reset();
         try
         {
             return await RunCoreAsync(loaded, dryRun, cancellationToken).ConfigureAwait(false);
@@ -163,14 +168,20 @@ public sealed class ProvisioningRunner(
                 () => advanced.ApplyDriveAsync(drive, cancellationToken));
 
         var lockScreen = profile.Appearance?.LockScreen;
-        if (lockScreen?.Image is not null)
-            NotApplied("lockScreenImage", "a imagem da tela de bloqueio");
+        if (lockScreen?.Image is { } image)
+            await StepAsync("lockScreenImage", "definir a imagem da tela de bloqueio", () => lockImage is null
+                ? Unavailable()
+                : lockImage.ApplyAsync(image, loaded.Assets, cancellationToken));
         if (lockScreen?.DisableTips == true)
-            NotApplied("lockScreenTips", "desligar as dicas e os anúncios da tela de bloqueio");
-        if (system?.Tweaks is { Count: > 0 } tweaks)
-            NotApplied("tweaks", $"ajustes do Windows ({string.Join(", ", tweaks)})");
-        if (system?.RemovedApps is { Count: > 0 } apps)
-            NotApplied("removedApps", $"remoção de aplicativos ({string.Join(", ", apps)})");
+            await ChangeStepAsync("lockScreenTips", "desligar as dicas e os anúncios da tela de bloqueio", WindowsChanges.LockScreenTips);
+        foreach (var id in system?.Tweaks ?? [])
+            await ChangeStepAsync($"tweak:{id}", $"aplicar o ajuste {WindowsCatalogs.Tweaks.First(t => t.Id == id).Name}",
+                WindowsChanges.Tweak(id));
+        foreach (var id in system?.RemovedApps ?? [])
+        {
+            var app = WindowsCatalogs.Apps.First(a => a.Id == id);
+            await ChangeStepAsync($"app:{id}", $"remover {app.Name}", WindowsChanges.Removal(app));
+        }
 
         if (shellChanged && !dryRun)
             RefreshShell();
@@ -179,13 +190,14 @@ public sealed class ProvisioningRunner(
 
         return new ProvisioningReport(dryRun, steps);
 
-        void NotApplied(string name, string description) => Add(steps, name, ProvisioningStepStatus.Skipped,
-            $"não aplicado: {description}. Esta versão ainda não aplica este item; nada foi alterado.", 0, warning: !dryRun);
+        static Task<OperationResult> Unavailable() =>
+            Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "este ajuste não está disponível neste host."));
+
+        Task<bool> ChangeStepAsync(string name, string description, WindowsChange change) =>
+            StepAsync(name, description, () => windows is null ? Unavailable() : windows.ApplyAsync(change, cancellationToken));
 
         Task<bool> MachineStepAsync(string name, string description, Func<MachineSettingsApplier, Task<OperationResult>> action) =>
-            StepAsync(name, description, () => machine is null
-                ? Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "este ajuste não está disponível neste host."))
-                : action(machine));
+            StepAsync(name, description, () => machine is null ? Unavailable() : action(machine));
 
         async Task<bool> StepAsync(string name, string description, Func<Task<OperationResult>> action)
         {

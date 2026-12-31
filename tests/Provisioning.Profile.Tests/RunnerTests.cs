@@ -102,22 +102,38 @@ public sealed class RunnerTests
         public FakeRegistry Registry { get; } = new();
         public FakeDesktop Desktop { get; } = new();
         public Func<ProcessRunResult>? OnProcess { get; set; }
+        public FakeElevation Elevation { get; } = new();
+        public List<ProcessRunOptions> Runs { get; } = [];
+        public Func<string, ProcessRunResult>? OnScript { get; set; }
+        public string LockScreenDirectory => Path.Combine(_folder.Path, "lock");
+
+        /// <summary>Scripts de PowerShell pedidos, já decodificados.</summary>
+        public IEnumerable<string> Scripts => Runs.Select(Decode).OfType<string>();
+
+        public static string? Decode(ProcessRunOptions run) =>
+            run.Arguments is [.., "-EncodedCommand", var encoded]
+                ? System.Text.Encoding.Unicode.GetString(Convert.FromBase64String(encoded))
+                : null;
         public string LogFile => Path.Combine(_folder.Path, "provisioning.log");
 
         public async Task<ProvisioningReport> RunAsync(string json, bool dryRun = false, CancellationToken cancellationToken = default)
         {
             _folder.Write("a.jpg", "a");
             var loaded = (await new LocalProfileSource(_folder.Write("profile.json", json)).LoadAsync()).Value!;
+            var gate = new ElevationGate(Elevation, new HookedProcesses(this));
             var runner = new ProvisioningRunner(
                 new ThemeApplier(Registry, Desktop),
                 new TaskbarApplier(Registry, Desktop),
-                new SystemSettingsApplier(Registry, new HookedProcesses(this), new FakeElevation()),
+                new SystemSettingsApplier(Registry, gate, gate),
                 new WallpaperApplier(Registry, Desktop, Path.Combine(_folder.Path, "out")),
                 new WallpaperLockPolicy(Registry),
                 new TerminalSettingsApplier(_folder.Path),
-                new AdvancedFeaturesApplier(Registry, new FakeProcesses(), new FakeElevation(), new FakeEnvironment()),
+                new AdvancedFeaturesApplier(Registry, new FakeProcesses(), gate, new FakeEnvironment()),
                 new ProvisioningLog(LogFile),
-                Desktop);
+                Desktop,
+                windows: new WindowsChangesApplier(Registry, gate, gate, () => "S-1-5-21-1", _ => false),
+                lockImage: new LockScreenImageApplier(Registry, gate, gate, LockScreenDirectory),
+                gate: gate);
             return await runner.RunAsync(loaded, dryRun, cancellationToken);
         }
     }
@@ -157,7 +173,11 @@ public sealed class RunnerTests
 
     private sealed class HookedProcesses(Harness harness) : IProcessRunner
     {
-        public Task<ProcessRunResult> RunAsync(ProcessRunOptions options, CancellationToken cancellationToken = default) =>
-            Task.FromResult(harness.OnProcess?.Invoke() ?? new ProcessRunResult(0, "", "", false));
+        public Task<ProcessRunResult> RunAsync(ProcessRunOptions options, CancellationToken cancellationToken = default)
+        {
+            harness.Runs.Add(options);
+            var scripted = Harness.Decode(options) is { } script ? harness.OnScript?.Invoke(script) : null;
+            return Task.FromResult(scripted ?? harness.OnProcess?.Invoke() ?? new ProcessRunResult(0, "", "", false));
+        }
     }
 }

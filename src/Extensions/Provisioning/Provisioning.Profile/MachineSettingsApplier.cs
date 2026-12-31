@@ -75,7 +75,7 @@ public sealed partial class MachineSettingsApplier(
             return Task.FromResult(OperationResult.Ok());
 
         var script = $"$ErrorActionPreference='Stop'; $key='HKLM:\\{OemKey}'; if (-not (Test-Path $key)) {{ New-Item -Path $key -Force | Out-Null }}"
-            + string.Concat(changes.Select(item => $"; Set-ItemProperty -LiteralPath $key -Name {item.Name} -Value {Quote(item.Value!)}"));
+            + string.Concat(changes.Select(item => $"; Set-ItemProperty -LiteralPath $key -Name {item.Name} -Value {PowerShellText.Quote(item.Value!)}"));
         return RunPowerShellAsync(script, "as informações OEM não foram gravadas.", cancellationToken);
     }
 
@@ -86,7 +86,7 @@ public sealed partial class MachineSettingsApplier(
         if (string.Equals(name, _currentName(), StringComparison.OrdinalIgnoreCase))
             return OperationResult.Ok();
 
-        var result = await RunPowerShellAsync($"$ErrorActionPreference='Stop'; Rename-Computer -NewName {Quote(name)} -Force",
+        var result = await RunPowerShellAsync($"$ErrorActionPreference='Stop'; Rename-Computer -NewName {PowerShellText.Quote(name)} -Force",
             "o computador não foi renomeado.", cancellationToken).ConfigureAwait(false);
         return result.IsSuccess ? OperationResult.RebootRequired($"o nome {name} vale depois de reiniciar.") : result;
     }
@@ -94,9 +94,6 @@ public sealed partial class MachineSettingsApplier(
     /// <summary>De 1 a 15 letras, números ou hífens, sem ser só números nem começar ou terminar com hífen.</summary>
     public static bool IsComputerName(string? name) =>
         name is not null && ComputerNamePattern().IsMatch(name) && !name.All(char.IsAsciiDigit);
-
-    // O PowerShell também trata as aspas curvas como aspas simples: todas são dobradas.
-    private static string Quote(string value) => "'" + SingleQuotes().Replace(value, "$0$0") + "'";
 
     private async Task<OperationResult> RunPowerShellAsync(string script, string failure, CancellationToken cancellationToken)
     {
@@ -114,7 +111,4 @@ public sealed partial class MachineSettingsApplier(
 
     [GeneratedRegex(@"\A(?!-)[A-Za-z0-9-]{1,15}(?<!-)\z")]
     private static partial Regex ComputerNamePattern();
-
-    [GeneratedRegex("['\u2018\u2019\u201A\u201B]")]
-    private static partial Regex SingleQuotes();
 }

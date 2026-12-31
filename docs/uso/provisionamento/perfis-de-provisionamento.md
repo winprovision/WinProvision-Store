@@ -20,9 +20,25 @@ O editor guia todas as escolhas em sequência:
    - **Exportar perfil (JSON)** e **Copiar comando FirstLogon**.
    - Atalhos para **Ver histórico** e **Ver logs** da execução.
 
-## O que o perfil ainda não aplica
+## Ajustes do Windows, bloatware e tela de bloqueio
 
-A imagem e as dicas da **Tela de bloqueio**, os **Ajustes do Windows** e os aplicativos de **Remover bloatware** do perfil são gravados, mas ainda não são aplicados: a execução os lista como etapas puladas, com aviso, e nada muda no Windows. As escolhas do `autounattend.xml` na mesma página são independentes.
+Cada ajuste e cada aplicativo removido aparece como um item próprio no resultado; a falha de um não impede os demais. O que vale para a máquina pede administrador; o que é do usuário vale só para a **conta que aplicou o perfil** (contas criadas depois ainda não recebem). Alguns itens só valem depois de reiniciar ou de entrar de novo.
+
+Aparecem como aviso, sem alteração ou alterados em parte:
+
+- **Apagar junções antigas:** só é seguro durante a instalação do Windows.
+- **Permitir desinstalar o Microsoft Edge:** só é possível durante a instalação (arquivo protegido do sistema).
+- **Remover o Teams:** os pacotes são removidos, mas o Windows pode proteger a chave que bloqueia a instalação automática do Teams Chat.
+- **Área de Trabalho Remota:** não existe no Windows Home.
+- **Imagem da tela de bloqueio:** só no Windows Enterprise, Education e Server.
+- **Apagar Windows.old:** só a pasta vazia; com conteúdo, use a Limpeza de Disco.
+- **Impedir criptografia do dispositivo:** não descriptografa um disco já criptografado; avisa também quando não consegue conferir.
+
+**Desativar a Restauração do Sistema** pode apagar os pontos de restauração que já existem na unidade do sistema.
+
+Se você recusar o pedido de administrador, ele não é repetido: os itens seguintes que precisam dele falham, e os do usuário continuam.
+
+Remover um aplicativo não tem volta pelo perfil. Reinstale pelos recursos opcionais do Windows ou pela origem do aplicativo; a própria Microsoft Store está na lista, e sem ela a reinstalação por lá não é possível. As escolhas do `autounattend.xml` na mesma página são independentes.
 
 ## Segurança ao compartilhar perfis
 

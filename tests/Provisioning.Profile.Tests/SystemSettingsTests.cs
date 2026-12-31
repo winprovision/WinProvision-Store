@@ -23,6 +23,7 @@ internal sealed class FakeProcesses : IProcessRunner
 internal sealed class FakeElevation : IElevationService
 {
     public bool Deny { get; set; }
+    public bool UseElevator { get; set; }
     public int Requests { get; private set; }
 
     public Task<OperationResult<ElevatedCommand>> PrepareAsync(
@@ -31,7 +32,7 @@ internal sealed class FakeElevation : IElevationService
         Requests++;
         return Task.FromResult(Deny
             ? OperationResults.Fail<ElevatedCommand>(OperationErrorCode.ElevationRequired, "sem administrador")
-            : OperationResults.Ok(new ElevatedCommand(fileName, arguments)));
+            : OperationResults.Ok(new ElevatedCommand(UseElevator ? "WinProvision Elevator.exe" : fileName, arguments)));
     }
 }
 

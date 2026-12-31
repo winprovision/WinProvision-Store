@@ -395,6 +395,7 @@ public static class GuiComposition
             RealWinPeBuildFileSystem.Instance,
             new RealWinPeUsbHostContext(registryService));
 
+        var gate = new ElevationGate(elevation, processRunner);
         return new GuiServices(
             packages,
             engines,
@@ -432,14 +433,17 @@ public static class GuiComposition
             // Perfis declarativos (BLOCO-265): os mesmos aplicadores da CLI.
             new ProvisioningRunner(
                 new ThemeApplier(registryService, desktop),
-                new TaskbarApplier(registryService, desktop, processRunner, elevation),
-                new SystemSettingsApplier(registryService, processRunner, elevation),
+                new TaskbarApplier(registryService, desktop, gate, gate),
+                new SystemSettingsApplier(registryService, gate, gate),
                 new WallpaperApplier(registryService, desktop),
                 new WallpaperLockPolicy(registryService),
                 new TerminalSettingsApplier(),
-                new AdvancedFeaturesApplier(registryService, processRunner, elevation),
+                new AdvancedFeaturesApplier(registryService, gate, gate),
                 desktop: desktop,
-                machine: new MachineSettingsApplier(registryService, processRunner, elevation)),
+                machine: new MachineSettingsApplier(registryService, gate, gate),
+                windows: new WindowsChangesApplier(registryService, gate, gate),
+                lockImage: new LockScreenImageApplier(registryService, gate, gate),
+                gate: gate),
             new GitHubProfileClient(backupHttp, gitHubAuth),
             cloudSync,
             profilesDirectory,
