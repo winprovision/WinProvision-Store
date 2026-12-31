@@ -178,8 +178,11 @@ internal sealed partial class SetupScreenWindow : Window
             return;
 
         _leaving = true;
-        // Sair no meio do script deixaria para trás a tarefa que abre o aplicativo.
-        await SetupScreenSystem.WaitForScriptAsync(ProvisioningMediaLayout.FirstRunRunningName, TimeSpan.FromMinutes(1));
+        // Sair no meio do script deixaria para trás a tarefa que abre o aplicativo, e os comandos seguintes do arquivo de
+        // resposta (os do usuário e a limpeza) não rodariam.
+        var pending = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Setup", "Scripts",
+            ProvisioningMediaLayout.FirstRunPendingName);
+        await SetupScreenSystem.WaitForScriptAsync(ProvisioningMediaLayout.FirstRunRunningName, pending, TimeSpan.FromMinutes(5));
         await new ProcessRunner().RunAsync(new ProcessRunOptions(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), arguments));
         _leaving = false;
     }

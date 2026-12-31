@@ -336,6 +336,8 @@ public sealed class WinPeFirstRunTests
                 .Replace("$env:LOCALAPPDATA", Path.Combine(root.FullName, "Local"), StringComparison.Ordinal)
                 .Replace("Join-Path \"$env:ProgramFiles\\WinProvision Store\" 'winprovision.exe'", $"'{cli}'", StringComparison.Ordinal);
             Assert.Contains(cli, script, StringComparison.Ordinal);
+            var marker = $@"Software\WinProvisionTest-{Guid.NewGuid():N}";
+            script = script.Replace(WinPeFirstRunHooks.LogonMarkerKey, marker, StringComparison.Ordinal);
             var file = Path.Combine(root.FullName, "script.ps1");
             File.WriteAllText(file, script, new UTF8Encoding(true));
             var test = Path.Combine(root.FullName, "test.ps1");
@@ -352,6 +354,7 @@ public sealed class WinPeFirstRunTests
                 """, new UTF8Encoding(true));
 
             RunPowerShell("-ExecutionPolicy", "Bypass", "-File", test);
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(marker, throwOnMissingSubKey: false);
 
             var userLog = Path.Combine(root.FullName, "Local", "WinProvision", "Logs", "first-run.log");
             Assert.True(File.Exists(userLog), "sem log por usuário");
@@ -395,6 +398,207 @@ public sealed class WinPeFirstRunTests
             icacls.Arguments);
         Assert.Equal(icaclsExitCode == 0, result.IsSuccess);
         Assert.Equal(icaclsExitCode == 0, calls.Any(c => c.Arguments.Contains(@"W:\WinProvision\App")));
+    }
+
+    [Fact]
+    public async Task AppFolderLeavesATriggerThatWaitsForAnAdministrator()
+    {
+        var fs = MediaWithApp();
+
+        var result = await ApplyAsync(fs, robocopyExitCode: 1);
+
+        Assert.True(result.IsSuccess, result.Message);
+        var trigger = fs.ReadAllText(@"W:\ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\WinProvisionAwaitAdministrator.cmd");
+        Assert.Contains(@"""%SystemRoot%\Setup\Scripts\WinProvisionFirstRun.ps1"" -Phase AwaitAdministrator", trigger, StringComparison.Ordinal);
+        // Pastas com arquivo de administrador não viram junção de uma conta comum.
+        foreach (var file in WinPeFirstRunHooks.ProtectedDataFiles)
+            Assert.Equal("", fs.ReadAllText(@"W:\" + file));
+    }
+
+    [Fact]
+    public void TheInstallerRemovesTheWaitingTrigger()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "WinProvision.Next.slnx")))
+            root = root.Parent;
+        var package = XDocument.Load(Path.Combine(root!.FullName, "installer", "WinProvision.Installer", "Package.wxs"));
+
+        var remove = Assert.Single(package.Descendants(), e => e.Name.LocalName == "RemoveFile");
+        Assert.Equal(WinPeFirstRunHooks.AwaitAdministratorName, (string?)remove.Attribute("Name"));
+        var folder = package.Descendants().Single(e => e.Name.LocalName == "Directory"
+            && (string?)e.Attribute("Id") == (string?)remove.Parent!.Attribute("Directory"));
+        var names = folder.AncestorsAndSelf().Where(e => e.Name.LocalName == "Directory").Select(e => (string?)e.Attribute("Name")).Reverse();
+        Assert.Equal(WinPeFirstRunHooks.StartupFolder, @"ProgramData\" + string.Join('\\', names));
+    }
+
+    [Theory]
+    [InlineData(true, 1, false)] // o MSI falha: tenta de novo nos dois logons seguintes
+    [InlineData(true, 3, true)] // terceira falha: para de pedir
+    [InlineData(false, 1, true)] // sem MSI não há o que pedir
+    public void AFailingInstallationStopsAskingForElevation(bool hasInstaller, int logons, bool removed)
+    {
+        using var machine = new FakeMachine(administrator: true, installed: false);
+        if (hasInstaller)
+            machine.AddInstaller();
+
+        var output = "";
+        for (var logon = 0; logon < logons; logon++)
+            output = machine.Run("FirstLogon -FromStartup", refused: false, $@"Local\WinProvision.Test.{Guid.NewGuid():N}");
+
+        Assert.Equal(!removed, File.Exists(machine.Trigger));
+        Assert.Contains("popup ", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AFirstLogonThatAlreadyFailedIsThisLogonsAttempt()
+    {
+        using var machine = new FakeMachine(administrator: true, installed: false);
+        machine.AddInstaller();
+        var mutex = $@"Local\WinProvision.Test.{Guid.NewGuid():N}";
+
+        machine.Run("FirstLogon", refused: false, mutex);
+        var output = machine.Run("AwaitAdministrator", refused: false, mutex);
+
+        Assert.DoesNotContain("runas ", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheRunningSignalIsSeenFromEverySession() =>
+        Assert.StartsWith(@"Global\", ProvisioningMediaLayout.FirstRunRunningName, StringComparison.Ordinal);
+
+    [Fact]
+    public void TheRestartWaitLastsFromTheFirstLogonUntilTheCleanup()
+    {
+        using var machine = new FakeMachine(administrator: true, installed: true);
+        var mutex = $@"Local\WinProvision.Test.{Guid.NewGuid():N}";
+
+        machine.Run("FirstLogon -FromStartup", refused: false, mutex);
+        Assert.False(File.Exists(machine.Pending));
+
+        machine.Run("FirstLogon", refused: false, mutex);
+        Assert.True(File.Exists(machine.Pending));
+
+        machine.Run("Cleanup", refused: false, mutex);
+        Assert.False(File.Exists(machine.Pending));
+    }
+
+    [Theory]
+    [InlineData(false, false, false, false, false)] // conta comum: nada
+    [InlineData(true, true, false, false, false)] // app já instalado: nada
+    [InlineData(true, false, false, false, true)] // administrador: avisa e pede o UAC uma vez
+    [InlineData(true, false, true, false, true)] // UAC recusado: não repete no mesmo logon e o gatilho fica
+    [InlineData(true, false, false, true, false)] // primeiro logon em andamento
+    public void TheWaitingTriggerAsksOnlyAnAdministratorWhileTheAppIsMissing(
+        bool administrator, bool installed, bool refused, bool running, bool asks)
+    {
+        using var machine = new FakeMachine(administrator, installed);
+        var mutex = $@"Local\WinProvision.Test.{Guid.NewGuid():N}";
+        using var held = running ? new Mutex(false, mutex) : null;
+
+        var output = machine.Run("AwaitAdministrator", refused, mutex);
+
+        Assert.Equal(asks ? 1 : 0, output.Split("runas ").Length - 1);
+        Assert.Equal(asks ? 1 : 0, output.Split("popup ").Length - 1);
+        if (asks)
+            Assert.Contains("-Phase FirstLogon", output, StringComparison.Ordinal);
+        Assert.True(File.Exists(machine.Trigger));
+        Assert.Equal(refused, File.Exists(machine.UserLog)
+            && File.ReadAllText(machine.UserLog).Contains("Elevation was not granted", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(false, false, true)] // conta comum sem o app: espera um administrador
+    [InlineData(true, true, false)] // instalado: o gatilho some
+    public void FirstLogonWaitsForAnAdministratorOrRemovesTheTrigger(bool administrator, bool installed, bool waits)
+    {
+        using var machine = new FakeMachine(administrator, installed);
+
+        var output = machine.Run("FirstLogon", refused: false, $@"Local\WinProvision.Test.{Guid.NewGuid():N}");
+
+        Assert.Equal(waits, File.Exists(machine.Trigger));
+        Assert.Equal(waits, output.Contains("popup ", StringComparison.Ordinal));
+        Assert.DoesNotContain("msiexec ", output, StringComparison.Ordinal);
+    }
+
+    /// <summary>O script de verdade, com as pastas, a conta, a janela de aviso e o UAC trocados por dublês.</summary>
+    private sealed class FakeMachine : IDisposable
+    {
+        private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("winprovision-await-");
+        private readonly bool _administrator;
+        private readonly string _exe;
+
+        private readonly string _marker = $@"Software\WinProvisionTest-{Guid.NewGuid():N}";
+
+        public FakeMachine(bool administrator, bool installed)
+        {
+            _administrator = administrator;
+            _exe = Path.Combine(_root.FullName, "winprovision.cmd");
+            if (installed)
+                File.WriteAllText(_exe, "@exit /b 0\r\n");
+            Directory.CreateDirectory(Path.GetDirectoryName(Trigger)!);
+            File.WriteAllText(Trigger, "");
+        }
+
+        public string Trigger => Path.Combine(_root.FullName, @"Microsoft\Windows\Start Menu\Programs\StartUp", WinPeFirstRunHooks.AwaitAdministratorName);
+
+        public string Pending => Path.Combine(_root.FullName, ProvisioningMediaLayout.FirstRunPendingName);
+
+        /// <summary>Um MSI que falha: o msiexec é trocado por um dublê.</summary>
+        public void AddInstaller()
+        {
+            var app = Directory.CreateDirectory(Path.Combine(_root.FullName, "WinProvision", "App"));
+            File.WriteAllText(Path.Combine(app.FullName, "WinProvision.Store-2.0.0-x64.msi"), "");
+        }
+
+        public string UserLog => Path.Combine(_root.FullName, "Local", "WinProvision", "Logs", "first-run.log");
+
+        public string Run(string phase, bool refused, string mutex)
+        {
+            var script = WinPeFirstRunHooks.BuildScript()
+                .Replace("$env:SystemRoot", _root.FullName, StringComparison.Ordinal)
+                .Replace("$env:SystemDrive", _root.FullName, StringComparison.Ordinal)
+                .Replace("$env:ProgramData", _root.FullName, StringComparison.Ordinal)
+                .Replace("$env:LOCALAPPDATA", Path.Combine(_root.FullName, "Local"), StringComparison.Ordinal)
+                .Replace("Join-Path \"$env:ProgramFiles\\WinProvision Store\" 'winprovision.exe'", $"'{_exe}'", StringComparison.Ordinal)
+                .Replace(ProvisioningMediaLayout.FirstRunRunningName, mutex, StringComparison.Ordinal)
+                .Replace(WinPeFirstRunHooks.LogonMarkerKey, _marker, StringComparison.Ordinal)
+                .Replace("[bool]([Security.Principal.WindowsIdentity]::GetCurrent().Claims | Where-Object Value -eq 'S-1-5-32-544')",
+                    _administrator ? "$true" : "$false", StringComparison.Ordinal);
+            var file = Path.Combine(_root.FullName, "script.ps1");
+            File.WriteAllText(file, script, new UTF8Encoding(true));
+            var test = Path.Combine(_root.FullName, "test.ps1");
+            File.WriteAllText(test, $$"""
+                function New-Object {
+                    if ($args -contains '-ComObject') {
+                        $shell = [pscustomobject]@{};
+                        $shell | Add-Member -MemberType ScriptMethod -Name Popup -Value { [Console]::WriteLine("popup $($args[0])"); 1 };
+                        return $shell
+                    }
+                    Microsoft.PowerShell.Utility\New-Object @args
+                }
+                function Start-Process {
+                    if ($args -contains 'msiexec.exe') { return [pscustomobject]@{ ExitCode = 1603 } }
+                    [Console]::WriteLine("runas $args");
+                    if ('{{refused}}' -eq 'True') { throw 'canceled by the user' }
+                }
+                function Start-Sleep { }
+                function Register-ScheduledTask { }
+                function New-ScheduledTaskAction { }
+                function New-ScheduledTaskTrigger { }
+                function New-ScheduledTaskPrincipal { }
+                function New-ScheduledTaskSettingsSet { }
+                function Start-ScheduledTask { }
+                function Unregister-ScheduledTask { }
+                & '{{file}}' -Phase {{phase}};
+                """, new UTF8Encoding(true));
+            return RunPowerShell("-ExecutionPolicy", "Bypass", "-File", test);
+        }
+
+        public void Dispose()
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(_marker, throwOnMissingSubKey: false);
+            _root.Delete(recursive: true);
+        }
     }
 
     [Fact]

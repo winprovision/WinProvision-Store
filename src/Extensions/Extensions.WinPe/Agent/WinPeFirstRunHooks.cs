@@ -13,6 +13,8 @@ namespace WinProvision.Extensions.WinPe.Agent;
 /// Microsoft. <c>SetupComplete.cmd</c> (SYSTEM) só instala o MSI; o Windows o ignora com chave OEM, exceto no Enterprise e
 /// no Server. Por isso o <c>FirstLogonCommands</c> instala o que faltar, aplica a pasta e abre o aplicativo. Sem arquivo de
 /// resposta é criado um que só tem esses comandos, então o OOBE continua fazendo todas as perguntas.
+/// Um terceiro gatilho, na pasta Inicializar de todos os usuários, cobre o app que não chegou a ser instalado (chave OEM com
+/// primeira conta comum): só age no logon de um administrador e sai assim que o MSI é instalado.
 /// </summary>
 /// <remarks>
 /// https://learn.microsoft.com/windows-hardware/manufacture/desktop/add-a-custom-script-to-windows-setup
@@ -25,6 +27,24 @@ internal static partial class WinPeFirstRunHooks
     internal const string OriginalSetupComplete = "SetupComplete.original.cmd";
     internal const string OpenTaskName = "WinProvision Open App";
     internal const string CleanupTaskName = ProvisioningMediaLayout.AnswerCleanupTaskName;
+
+    internal const string AwaitAdministratorName = "WinProvisionAwaitAdministrator.cmd";
+    internal const string StartupFolder = @"ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp";
+
+    internal static readonly string[] ProtectedDataFiles =
+    [
+        @"ProgramData\WinProvision\provisioning.log",
+        @"ProgramData\WinProvision\App\keep",
+        @"ProgramData\WinProvision\LockScreen\keep",
+        @"ProgramData\WinProvision\Logs\first-run.log",
+        @"ProgramData\WinProvision\Logs\first-run-msi-SetupComplete.log",
+        @"ProgramData\WinProvision\Logs\first-run-msi-FirstLogon.log",
+        @"ProgramData\WinProvision\Logs\collection-apply.log",
+        @"ProgramData\WinProvision\Logs\collection-setup.log",
+    ];
+
+    /// <summary>Chave volátil do usuário: o Windows a apaga no fim da sessão.</summary>
+    internal const string LogonMarkerKey = @"Software\WinProvisionFirstRunThisLogon";
 
     private const string Component = "Microsoft-Windows-Shell-Setup";
     private static readonly XNamespace Ns = "urn:schemas-microsoft-com:unattend";
@@ -45,6 +65,32 @@ internal static partial class WinPeFirstRunHooks
         fileSystem.WriteAllText(Path.Combine(scripts, ScriptName), "\uFEFF" + BuildScript());
         await HookSetupCompleteAsync(fileSystem, scripts, cancellationToken).ConfigureAwait(false);
         HookFirstLogon(fileSystem, windowsRoot);
+        HookAdministratorLogon(fileSystem, windowsRoot);
+        CreateLogFiles(fileSystem, windowsRoot);
+    }
+
+    // Uma conta comum cria pastas em ProgramData e poderia trocar uma vazia por uma junção, desviando o que o processo
+    // elevado grava. Criados aqui, os arquivos são dos administradores: a conta comum não os apaga nem os substitui, e uma
+    // pasta que não está vazia não vira junção. As permissões herdadas ficam, para o aplicativo continuar registrando.
+    private static void CreateLogFiles(IWinPePartitionFileSystem fileSystem, string windowsRoot)
+    {
+        foreach (var relative in ProtectedDataFiles)
+        {
+            var path = Path.Combine(windowsRoot, relative);
+            fileSystem.CreateDirectory(Path.GetDirectoryName(path)!);
+            if (!fileSystem.FileExists(path))
+                fileSystem.WriteAllText(path, "");
+        }
+    }
+
+    // Um arquivo, e não a chave Run: dispensa carregar o registro do Windows aplicado. Só administradores escrevem na pasta.
+    private static void HookAdministratorLogon(IWinPePartitionFileSystem fileSystem, string windowsRoot)
+    {
+        var startup = Path.Combine(windowsRoot, StartupFolder);
+        fileSystem.CreateDirectory(startup);
+        fileSystem.WriteAllText(Path.Combine(startup, AwaitAdministratorName),
+            "@echo off\r\n"
+            + $"\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"%SystemRoot%\\Setup\\Scripts\\{ScriptName}\" -Phase AwaitAdministrator\r\n");
     }
 
     private static async Task HookSetupCompleteAsync(IWinPePartitionFileSystem fileSystem, string scripts, CancellationToken cancellationToken)
@@ -184,20 +230,59 @@ internal static partial class WinPeFirstRunHooks
     [GeneratedRegex(ProvisioningMediaLayout.AnswerFileScriptMarker + @"\n.*?Out-File -FilePath \$log[^\n]*;", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
     private static partial Regex GeneratedSnippet();
 
-    /// <summary>O script que os dois gatilhos rodam. O arquivo de trava impede duas instalações ao mesmo tempo.</summary>
+    /// <summary>O script que os gatilhos rodam. O arquivo de trava impede duas instalações ao mesmo tempo.</summary>
     internal static string BuildScript() => $$"""
-        param([ValidateSet('SetupComplete', 'FirstLogon', 'Cleanup', 'Startup')][string]$Phase = 'FirstLogon')
+        param([ValidateSet('SetupComplete', 'FirstLogon', 'Cleanup', 'Startup', 'AwaitAdministrator')][string]$Phase = 'FirstLogon', [switch]$FromStartup)
         $ProgressPreference = 'SilentlyContinue';
+        # Deny-only groups are claims too: an administrator without elevation is still one.
+        function Test-Administrator { [bool]([Security.Principal.WindowsIdentity]::GetCurrent().Claims | Where-Object Value -eq 'S-1-5-32-544') }
+        function Show-FirstRunMessage([string]$English, [string]$Portuguese, [int]$Icon) {
+            $text = if ((Get-UICulture).Name -like 'pt*') { $Portuguese } else { $English };
+            $null = (New-Object -ComObject WScript.Shell).Popup($text, 0, 'WinProvision Store', $Icon -bor 0x40000);
+        }
+        $waiting = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\{{AwaitAdministratorName}}";
         try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}
         $folder = "$env:SystemDrive\{{ProvisioningMediaLayout.InstalledAppRelativeFolder}}";
         $logs = "$env:ProgramData\WinProvision\Logs";
         New-Item -ItemType Directory -Force -Path $logs | Out-Null;
-        # Exists while this script runs: the setup screen waits for it before restarting or signing out.
-        $running = New-Object System.Threading.Mutex($false, '{{ProvisioningMediaLayout.FirstRunRunningName}}');
         $log = Join-Path $logs 'first-run.log';
         $exe = Join-Path "$env:ProgramFiles\WinProvision Store" 'winprovision.exe';
         $app = Join-Path "$env:ProgramFiles\WinProvision Store" 'WinProvision.Gui.exe';
         $firstLogonDone = Join-Path $logs 'first-logon.done';
+
+        $thisLogon = '{{LogonMarkerKey}}';
+        # Once per logon: the first logon commands, even when they already failed, are this logon's attempt.
+        if ($Phase -eq 'FirstLogon') {
+            try { [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($thisLogon, $true, [Microsoft.Win32.RegistryOptions]::Volatile).Dispose() }
+            catch {}
+        }
+
+        # Runs at every logon until the app is installed. It only asks an administrator, and only once per logon.
+        if ($Phase -eq 'AwaitAdministrator') {
+            if (-not (Test-Administrator)) { return }
+            # The system may run the Startup folder while the first logon commands are still working.
+            Start-Sleep -Seconds 30;
+            if (Test-Path -LiteralPath $exe) { return }
+            if ($key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($thisLogon)) { $key.Dispose(); return }
+            try { [Threading.Mutex]::OpenExisting('{{ProvisioningMediaLayout.FirstRunRunningName}}').Dispose(); return }
+            catch [Threading.WaitHandleCannotBeOpenedException] {}
+            catch { return }
+            Show-FirstRunMessage "WinProvision Store is not installed yet.`nConfirm the next window to continue the setup of this computer." "O WinProvision Store ainda não foi instalado.`nConfirme a próxima janela para continuar a preparação deste computador." 0x40;
+            try {
+                Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Verb RunAs -WindowStyle Hidden -ErrorAction Stop `
+                    -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Phase FirstLogon -FromStartup";
+            }
+            catch {
+                $own = "$env:LOCALAPPDATA\WinProvision\Logs";
+                $null = New-Item -ItemType Directory -Force -Path $own -ErrorAction SilentlyContinue;
+                "$(Get-Date -Format s) [$Phase] Elevation was not granted; it is asked again at the next logon: $_" |
+                    Out-File -FilePath (Join-Path $own 'first-run.log') -Append -Encoding utf8;
+            }
+            return
+        }
+
+        # Exists while this script runs: the setup screen waits for it before restarting or signing out.
+        $running = New-Object System.Threading.Mutex($false, '{{ProvisioningMediaLayout.FirstRunRunningName}}');
 
         # SetupComplete (SYSTEM) creates the log and a standard account can only read it: that account gets its own.
         try { [IO.File]::Open($log, 'Append', 'Write', 'ReadWrite').Dispose() }
@@ -214,8 +299,16 @@ internal static partial class WinPeFirstRunHooks
 
         # Tells the startup cleanup that the first logon no longer needs the answer file.
         function Set-FirstLogonDone {
-            if ($Phase -eq 'FirstLogon') { Set-Content -LiteralPath $firstLogonDone -Value (Get-Date -Format s) -ErrorAction SilentlyContinue }
+            if ($Phase -ne 'FirstLogon') { return }
+            # A standard account may have left a link with this name: it is removed, never written through.
+            Remove-Item -LiteralPath $firstLogonDone -Force -ErrorAction SilentlyContinue;
+            Set-Content -LiteralPath $firstLogonDone -Value (Get-Date -Format s) -ErrorAction SilentlyContinue;
         }
+
+        # The setup screen holds "Restart" and "Sign out" while this file exists: the answer file may still have commands
+        # after this one, ending with Cleanup. The Startup folder trigger has no command after it.
+        $pending = Join-Path $PSScriptRoot '{{ProvisioningMediaLayout.FirstRunPendingName}}';
+        if ($Phase -eq 'FirstLogon' -and -not $FromStartup) { Set-Content -LiteralPath $pending -Value '' -ErrorAction SilentlyContinue }
 
         # Cached copies of the answer file. They carry passwords and the Wi-Fi key.
         $answers = @("$env:SystemRoot\Panther\unattend.xml", "$env:SystemRoot\Panther\unattend-original.xml", "$env:SystemRoot\Panther\Unattend\unattend.xml",
@@ -255,6 +348,7 @@ internal static partial class WinPeFirstRunHooks
             }
         }
         if ($Phase -in 'Cleanup', 'Startup') {
+            Remove-Item -LiteralPath $pending -Force -ErrorAction SilentlyContinue;
             foreach ($path in $answers) { Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue }
             Unregister-ScheduledTask -TaskName '{{CleanupTaskName}}' -Confirm:$false -ErrorAction SilentlyContinue;
             return
@@ -297,20 +391,42 @@ internal static partial class WinPeFirstRunHooks
             }
             return $null
         }
+        # A standard account cannot install: the Startup folder trigger waits for an administrator.
+        if ($Phase -eq 'FirstLogon' -and -not (Test-Path -LiteralPath $exe) -and -not (Test-Administrator) -and (Test-Path -LiteralPath $waiting)) {
+            Write-FirstRunLog 'This account is not an administrator: the installation waits for one.';
+            Set-FirstLogonDone;
+            # The message waits for a click: another session must not take this run as still working.
+            $running.Dispose();
+            Show-FirstRunMessage "Nothing was installed yet: this account is not an administrator.`nSign in as an administrator: the setup continues." "Nada foi instalado ainda: esta conta não é administradora.`nEntre com um administrador: a preparação continua." 0x30;
+            exit 5
+        }
+
         $lock = Open-FirstRunLock (Join-Path $PSScriptRoot 'WinProvisionFirstRun.lock');
         $installed = $false;
         try { $installed = Install-WinProvision }
         catch { Write-FirstRunLog "Install failed: $_" }
         finally { if ($lock) { $lock.Dispose() } }
+        if ($installed) { Remove-Item -LiteralPath $waiting -Force -ErrorAction SilentlyContinue }
+        elseif ($Phase -eq 'FirstLogon' -and (Test-Path -LiteralPath $waiting) -and (Test-Administrator)) {
+            # An installer that keeps failing, or that is not there, would ask for elevation at every logon.
+            $failures = Join-Path $PSScriptRoot 'WinProvisionFirstRun.failures';
+            $count = 1 + [int](Get-Content -LiteralPath $failures -ErrorAction SilentlyContinue);
+            Set-Content -LiteralPath $failures -Value $count -ErrorAction SilentlyContinue;
+            $msi = Get-ChildItem -LiteralPath $folder -Filter '{{ProvisioningMediaLayout.InstallerSearchPattern}}' -File -ErrorAction SilentlyContinue;
+            if (-not $msi -or $count -ge 3) {
+                Remove-Item -LiteralPath $waiting -Force -ErrorAction SilentlyContinue;
+                Write-FirstRunLog "The installation is not asked again at logon (failures: $count).";
+            }
+        }
 
         if ($Phase -eq 'SetupComplete') { return }
 
         if (-not $installed) {
             Write-FirstRunLog 'WinProvision was not installed.';
             Set-FirstLogonDone;
-            $message = "WinProvision Store could not be installed.`nSee $log";
-            if ((Get-UICulture).Name -like 'pt*') { $message = "Não foi possível instalar o WinProvision Store.`nVeja $log" }
-            $null = (New-Object -ComObject WScript.Shell).Popup($message, 0, 'WinProvision Store', 0x10 -bor 0x40000);
+            # The message waits for a click: another session must not take this run as still working.
+            $running.Dispose();
+            Show-FirstRunMessage "WinProvision Store could not be installed.`nSee $log" "Não foi possível instalar o WinProvision Store.`nVeja $log" 0x10;
             exit 1
         }
 
@@ -325,8 +441,7 @@ internal static partial class WinPeFirstRunHooks
             };
             $code = $LASTEXITCODE;
             Write-FirstRunLog "collection apply exit code: $code";
-            # Deny-only groups are claims too: an administrator without elevation is still one.
-            if ($code -eq 5 -and -not ([Security.Principal.WindowsIdentity]::GetCurrent().Claims | Where-Object Value -eq 'S-1-5-32-544')) {
+            if ($code -eq 5 -and -not (Test-Administrator)) {
                 $armed = Get-Item -LiteralPath "$env:SystemRoot\Setup\Scripts\{{ProvisioningMediaLayout.CollectionResumeFolderName}}\{{ProvisioningMediaLayout.ResumeArmedFileName}}" -ErrorAction SilentlyContinue;
                 $pt = (Get-UICulture).Name -like 'pt*';
                 if ($armed -and $armed.LastWriteTimeUtc -ge $since) {

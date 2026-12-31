@@ -68,11 +68,31 @@
                    Action="set" System="yes" />
     </Component>
 
+    <!-- A mídia WinPE deixa este arquivo para instalar o app no logon de um administrador. Instalado por qualquer caminho, ele
+         sai, para não voltar a agir depois de uma desinstalação. -->
+    <StandardDirectory Id="CommonAppDataFolder">
+      <Directory Id="MicrosoftData" Name="Microsoft">
+        <Directory Id="WindowsData" Name="Windows">
+          <Directory Id="StartMenuData" Name="Start Menu">
+            <Directory Id="ProgramsData" Name="Programs">
+              <Directory Id="StartupData" Name="StartUp" />
+            </Directory>
+          </Directory>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <Component Id="RemoveAwaitAdministratorComponent" Directory="StartupData" Guid="5D1B8A6E-9C24-4E7B-A3F0-2B6C9E15D840">
+      <RegistryValue Root="HKLM" Key="Software\WinProvision\Installer" Name="AwaitAdministratorRemoved"
+                     Type="integer" Value="1" KeyPath="yes" />
+      <RemoveFile Id="RemoveAwaitAdministrator" Name="WinProvisionAwaitAdministrator.cmd" On="install" />
+    </Component>
+
     <Feature Id="Main" Title="WinProvision Store" Description="!(loc.MainDescription)" AllowAbsent="no"
              ConfigurableDirectory="INSTALLFOLDER">
       <ComponentGroupRef Id="AppShortcuts" />
       <ComponentRef Id="InstallMetadataComponent" />
       <ComponentRef Id="CliPathComponent" />
+      <ComponentRef Id="RemoveAwaitAdministratorComponent" />
       <Files Include="$(PublishDir)\**" Directory="INSTALLFOLDER">
         <Exclude Files="$(PublishDir)\WinProvision.Gui.exe" />
         <Exclude Files="$(PublishDir)\**\*.pdb" />

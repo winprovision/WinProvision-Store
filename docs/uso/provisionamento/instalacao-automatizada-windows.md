@@ -13,7 +13,7 @@ O **WinProvision Store** gera o arquivo `autounattend.xml` usado pelo instalador
 ## Gerar pela interface
 
 1. Abra **Provisionamento** na barra lateral e a aba **Windows**.
-2. Escolha uma **Predefinição**, **Idioma**, **Teclado**, **Fuso horário**, **Edição**, **Arquitetura**, **Nome do PC (opcional)**, contas locais em **Gerenciar contas** (incluindo **Login automático** e **Configurar Wi-Fi** se desejar), **Configurações expressas de privacidade**, **Pular requisitos do Windows 11** e **Prevenir criptografia BitLocker automática** (em **Requisitos e modo offline**). Em **Avançado** ficam o **Armazenamento** e os **Scripts de implantação**. Use **Prévia XML** para conferir o arquivo.
+2. Escolha uma **Predefinição**, **Idioma**, **Teclado**, **Fuso horário**, **Edição**, **Arquitetura**, **Nome do PC (opcional)**, contas locais em **Gerenciar contas** (incluindo **Login automático** e **Configurar Wi-Fi** se desejar), **Privacidade expressa**, **Pular requisitos do Windows 11** e **Prevenir criptografia BitLocker automática** (em **Requisitos e modo offline**). Em **Avançado** ficam o **Armazenamento** e os **Scripts de implantação**. Use **Prévia XML** para conferir o arquivo.
 
    Com contas locais, a primeira é sempre administradora, e o Windows entra uma vez sozinho como ela (ou como o `Administrator` interno, se você escolher).
 3. No expansor **Armazenamento**, defina se deseja desativar nomes curtos 8.3 e configurar o arquivo de paginação (aplicados no `specialize`). O disco, as partições e a imagem do Windows são escolhidos pelo Instalador do Windows ou pela **mídia WinPE**.
@@ -64,7 +64,7 @@ A aba **Gerar mídia** da página **Provisionamento** cria uma mídia que instal
 
 Para o computador instalado já sair com o WinProvision, exporte a pasta `WinProvision\App\` em **Exportações**, no topo da aba **Gerar mídia** (ela leva o instalador MSI, o perfil, a coleção e o `office.xml`), e informe-a em **Pasta App do WinProvision para o Windows novo**, na mesma aba. Sem o MSI na pasta, ou se a pasta for um link ou junção (a cópia não os segue), a mídia não é gerada.
 
-No primeiro logon do computador instalado, com ou sem arquivo de resposta e também em máquinas com chave OEM, o WinProvision é instalado, aplica a pasta (valendo também para novos usuários) e é aberto. Se a instalação do aplicativo falhar, uma mensagem aparece na tela e o registro fica em `C:\ProgramData\WinProvision\Logs\first-run.log`. A primeira conta precisa ser de administrador: se não for, a tela avisa e oferece **Sair da conta**, nada da pasta é instalado e a instalação continua no logon de um administrador (pede o UAC uma vez para registrar isso).
+No primeiro logon do computador instalado, com ou sem arquivo de resposta e também em máquinas com chave OEM, o WinProvision é instalado, aplica a pasta (valendo também para novos usuários) e é aberto. Se a instalação do aplicativo falhar, uma mensagem aparece na tela e o registro fica em `C:\ProgramData\WinProvision\Logs\first-run.log`. A primeira conta precisa ser de administrador: se não for, nada da pasta é instalado e a instalação continua no logon de um administrador. Com o aplicativo já instalado, a tela avisa, oferece **Sair da conta** e pede o UAC uma vez para registrar essa continuação. Sem o aplicativo (chave OEM), a conta comum vê só uma caixa de mensagem, e o logon de um administrador mostra um aviso e pede o UAC para instalar e aplicar a pasta; se o UAC for recusado, o pedido volta no próximo logon de administrador.
 
 #### Tela do primeiro logon
 

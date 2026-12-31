@@ -175,11 +175,17 @@ public sealed class SetupScreenViewModelTests
     {
         var name = $@"Local\wp-test-{Guid.NewGuid():N}";
         var script = new Mutex(false, name);
-        var wait = SetupScreenSystem.WaitForScriptAsync(name, TimeSpan.FromSeconds(30));
+        var pending = Path.GetTempFileName();
+        var wait = SetupScreenSystem.WaitForScriptAsync(name, pending, TimeSpan.FromSeconds(30));
         await Task.Delay(300);
         Assert.False(wait.IsCompleted);
 
+        // O script terminou, mas a limpeza do arquivo de resposta ainda não rodou.
         script.Dispose();
+        await Task.Delay(1200);
+        Assert.False(wait.IsCompleted);
+
+        File.Delete(pending);
 
         await wait.WaitAsync(TimeSpan.FromSeconds(10));
     }

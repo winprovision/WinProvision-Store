@@ -1518,6 +1518,38 @@ public sealed class CollectionApplyTests : IDisposable
         Assert.Equal((1, 0), (awake.Started, awake.Held));
     }
 
+    /// <summary>Processo elevado que nunca pode instalar: a retomada precisa chegar ao limite, e não recomeçar.</summary>
+    [Fact]
+    public async Task AnElevatedResumeThatCannotInstallKeepsCountingUntilItGivesUp()
+    {
+        var folder = SettingsFolder("App-Never-Installs", packageId: "App.User");
+        var resumeDir = Path.Combine(_tempDir, "resume-never-installs");
+        var processes = new RecordingProcesses();
+        var harness = Build(new FakeProvider("winget", [], []), new FakeEngines(healthy: true), resumeDir: resumeDir,
+            processes: processes);
+        var runner = new CliRunner(harness.Services with
+        {
+            Environment = new FakeEnvironment(elevated: true),
+            ElevatedAsAnotherUser = () => true,
+            LogDirectory = _tempDir,
+        }, harness.Output, harness.Error);
+        string[] command = ["collection", "apply", folder, "--yes"];
+        await runner.RunAsync(command);
+        var attempts = Path.Combine(resumeDir, "attempts.txt");
+
+        // A tarefa conta a tentativa antes de chamar a CLI.
+        await File.WriteAllTextAsync(attempts, "2");
+        await runner.RunAsync(command);
+        Assert.Equal("2", await File.ReadAllTextAsync(attempts));
+
+        // Desistiu: não é registrada de novo.
+        await File.WriteAllTextAsync(Path.Combine(resumeDir, "gave-up"), "3");
+        var registered = processes.Commands.Count;
+        Assert.Equal(ExitCodes.AccessDenied, await runner.RunAsync(command));
+        Assert.Equal(registered, processes.Commands.Count);
+        Assert.True(File.Exists(Path.Combine(resumeDir, "gave-up")));
+    }
+
     [Theory]
     [InlineData(false, true)]
     [InlineData(true, false)]

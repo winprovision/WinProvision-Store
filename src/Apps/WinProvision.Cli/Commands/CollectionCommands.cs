@@ -225,12 +225,22 @@ internal sealed class CollectionCommands(CliContext context)
         if (waitsForAdministrator)
         {
             var armedPath = Path.Combine(resumeFolder, ProvisioningMediaLayout.ResumeArmedFileName);
-            Forget(Path.Combine(resumeFolder, CollectionResumePlanner.GaveUpFileName));
-            Forget(Path.Combine(resumeFolder, CollectionResumePlanner.AttemptsFileName));
+            var waiting = LoadResumeState(resumeStatePath, collectionHash);
             Forget(armedPath);
+            // A contagem só recomeça com outra coleção ou a pedido de uma conta comum (--wait-for-admin). Uma retomada
+            // elevada que continua sem poder instalar gasta tentativas e desiste, em vez de repetir para sempre.
+            if (waiting is null || cli.Has("wait-for-admin"))
+            {
+                Forget(Path.Combine(resumeFolder, CollectionResumePlanner.GaveUpFileName));
+                Forget(Path.Combine(resumeFolder, CollectionResumePlanner.AttemptsFileName));
+            }
+            else if (File.Exists(Path.Combine(resumeFolder, CollectionResumePlanner.GaveUpFileName)))
+            {
+                return await RefuseStandardAccountAsync(cli, folder, resumeFolder, armed: false);
+            }
+
             // Sem o estado, a primeira retomada se veria como outra coleção e zeraria a própria contagem.
-            SaveResumeState(resumeStatePath, collectionHash, DateTimeOffset.UtcNow,
-                LoadResumeState(resumeStatePath, collectionHash)?.Items ?? []);
+            SaveResumeState(resumeStatePath, collectionHash, DateTimeOffset.UtcNow, waiting?.Items ?? []);
             await TryScheduleAnswerCleanupAsync(ct);
             var armed = await TryScheduleResumeAsync(folder, portable, allowUnsigned: cli.Has("allow-unsigned"), requiresInternet,
                 IsSilent(cli), newUsers, anyAdministrator: true, cli.Has("setup-screen"), ct);

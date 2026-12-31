@@ -62,7 +62,12 @@ public static class ProvisioningMediaLayout
     /// <summary>
     /// Mutex que o script do primeiro logon mantém enquanto roda: a tela espera por ele antes de reiniciar ou sair da conta.
     /// </summary>
-    public const string FirstRunRunningName = @"Local\WinProvision.FirstRun";
+    public const string FirstRunRunningName = @"Global\WinProvision.FirstRun";
+
+    /// <summary>
+    /// Arquivo ao lado do script do primeiro logon que existe até a limpeza, o último comando do arquivo de resposta.
+    /// </summary>
+    public const string FirstRunPendingName = "WinProvisionFirstRun.pending";
 
     /// <summary>Tarefa que apaga as cópias do arquivo de resposta quando o primeiro logon não chega ao fim.</summary>
     public const string AnswerCleanupTaskName = "WinProvision Answer File Cleanup";

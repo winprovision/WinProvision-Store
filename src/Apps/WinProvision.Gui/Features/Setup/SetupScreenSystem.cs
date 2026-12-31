@@ -6,17 +6,21 @@ namespace WinProvision.Gui.Features.Setup;
 /// <summary>O que a tela combina com os outros processos: o script do primeiro logon, a CLI e as outras telas.</summary>
 public static class SetupScreenSystem
 {
-    /// <summary>Volta quando o mutex do script deixa de existir (ou nunca existiu, como na retomada) ou no tempo máximo.</summary>
-    public static async Task WaitForScriptAsync(string mutexName, TimeSpan timeout)
+    /// <summary>
+    /// Volta quando o mutex do script e o arquivo de pendência deixam de existir (ou nunca existiram, como na retomada) ou no
+    /// tempo máximo.
+    /// </summary>
+    public static async Task WaitForScriptAsync(string mutexName, string pendingFile, TimeSpan timeout)
     {
         var deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
         while (Environment.TickCount64 < deadline)
         {
             try
             {
-                if (!Mutex.TryOpenExisting(mutexName, out var running))
+                if (Mutex.TryOpenExisting(mutexName, out var running))
+                    running.Dispose();
+                else if (!File.Exists(pendingFile))
                     return;
-                running.Dispose();
             }
             catch (UnauthorizedAccessException)
             {
