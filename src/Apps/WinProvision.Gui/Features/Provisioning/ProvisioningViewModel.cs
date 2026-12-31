@@ -285,6 +285,9 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         return true;
     }
 
+    /// <summary>O perfil aberto, gravado, para viajar na mídia; <c>null</c> se não puder ser gravado.</summary>
+    public string? SaveSelectedProfile() => Persist() ? SelectedProfile.Path : null;
+
     // ---- Sincronização automática ----
 
     public bool HasCloudSync => _sync is { State: not CloudSyncState.Disabled };

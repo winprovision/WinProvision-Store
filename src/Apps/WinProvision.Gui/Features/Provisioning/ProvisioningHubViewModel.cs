@@ -1,8 +1,15 @@
+using System.IO.Compression;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Provisioning;
+using WinProvision.Engine.Base.Bundles;
+using WinProvision.Extensions.OfflinePackage;
 using WinProvision.Gui.Features.AppModule;
 using WinProvision.Gui.Features.WinPe;
 using WinProvision.Platform.Localization;
+using WinProvision.Providers.Provisioning.Profile;
 
 namespace WinProvision.Gui.Features.Provisioning;
 
@@ -14,8 +21,23 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
     public const int WindowsTab = 2;
     public const int MediaTab = 3;
 
-    public ProvisioningHubViewModel(ProvisioningViewModel settings, AppViewModel app, WinPeViewModel winPe)
+    private readonly Func<IProgress<OperationProgress>?, CancellationToken, Task<OperationResult<string>>>? _officialInstaller;
+
+    /// <summary>Folga mínima em disco para continuar baixando pacotes da mídia offline.</summary>
+    private const long MinimumFreeBytes = 2L * 1024 * 1024 * 1024;
+
+    private readonly OfflineDownload _offlineDownload;
+    private readonly Func<string, long> _freeSpace;
+
+    public ProvisioningHubViewModel(ProvisioningViewModel settings, AppViewModel app, WinPeViewModel winPe,
+        Func<IProgress<OperationProgress>?, CancellationToken, Task<OperationResult<string>>>? officialInstaller = null,
+        OfflineDownload? offlineDownload = null,
+        Func<string, long>? freeSpace = null)
     {
+        _officialInstaller = officialInstaller;
+        _offlineDownload = offlineDownload ?? app.DownloadForOfflineAsync;
+        _freeSpace = freeSpace ?? (path => new DriveInfo(Path.GetPathRoot(Path.GetFullPath(path))!).AvailableFreeSpace);
+        winPe.PrepareAppFolder = PrepareAppFolderAsync;
         Settings = settings;
         App = app;
         WinPe = winPe;
@@ -38,6 +60,17 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
     [ObservableProperty]
     private int _selectedTab;
 
+    /// <summary>Como os programas vão na mídia. Online é o padrão; a escolha não é guardada entre aberturas.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OnlinePrograms))]
+    private bool _offlinePrograms;
+
+    public bool OnlinePrograms
+    {
+        get => !OfflinePrograms;
+        set => OfflinePrograms = !value;
+    }
+
     // ---- Os três cartões de Gerar mídia ----
 
     public string SettingsStatus =>
@@ -51,27 +84,232 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
 
     public string WindowsDetail => WinPe.Config.HasAnswerFile ? Settings.InstallationSummary : "";
 
-    /// <summary>
-    /// Perfil, coleção e Office só chegam à mídia pela pasta App: sem ela, o que os cartões mostram fica de fora.
-    /// </summary>
+    /// <summary>A pasta App escolhida à mão vai no lugar do que está nas abas.</summary>
     public bool HasAppFolderWarning =>
-        (App.HasProfile || App.HasCollection || App.HasOffice || Settings.Changes.Total > 0)
-        && IsMissingOrEmpty(WinPe.Config.BootstrapSourceDirectory);
+        HasSomethingToTake && !string.IsNullOrWhiteSpace(WinPe.Config.BootstrapSourceDirectory);
 
-    private static bool IsMissingOrEmpty(string folder)
+    /// <summary>O perfil escolhido na aba Programas não é o que a mídia leva.</summary>
+    public bool HasProgramsProfileNotice => App.ProfilePath is { } path
+        && !path.Equals(Settings.SelectedProfile.Path, StringComparison.OrdinalIgnoreCase)
+        && string.IsNullOrWhiteSpace(WinPe.Config.BootstrapSourceDirectory);
+
+    private bool HasSomethingToTake => App.HasCollection || App.HasOffice || Settings.Changes.Total > 0;
+
+    /// <summary>
+    /// BLOCO-720: Gerar mídia leva sozinho o perfil aberto em Configurações e a coleção e o <c>office.xml</c> da aba
+    /// Programas, com o MSI escolhido ou o da release oficial desta versão. Online, a mídia leva a lista de pacotes e o
+    /// Windows novo os baixa; offline, leva o ZIP com os instaladores.
+    /// </summary>
+    private async Task<OperationResult<string?>> PrepareAppFolderAsync(string directory,
+        IProgress<OperationProgress> progress, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(folder))
-            return true;
+        if (!HasSomethingToTake)
+            return OperationResults.Ok<string?>(null);
+
+        // O que vem das abas é copiado antes do primeiro download: editar uma aba ou um arquivo enquanto ele dura não
+        // altera esta mídia.
+        var collection = App.CollectionPath;
+        var offline = OfflinePrograms;
+        var office = App.OfficePath;
+        var snapshot = Path.Combine(directory, "abas");
+        PortableProfile? profile = null;
+        if (Settings.Changes.Total > 0)
+        {
+            if (Settings.SaveSelectedProfile() is not { } profilePath)
+                return Fail(OperationErrorCode.InvalidArgument, Settings.StatusMessage);
+            var read = await ProfileFolder.ReadAsync(profilePath, cancellationToken);
+            if (!read.IsSuccess)
+                return Fail(read.ErrorCode, read.Message ?? "");
+            ProfileFolder.Copy(read.Value!, snapshot);
+            profile = read.Value! with { ProfilePath = Path.Combine(snapshot, LocalProfileSource.FileName) };
+        }
+
+        if (office is not null)
+            office = await CopyAsync(office, Path.Combine(snapshot, ProvisioningMediaLayout.OfficeXmlFileName), cancellationToken);
+
+        string? onlinePath = null, zipPath = null, bundlePath = null;
+        if (collection is not null)
+        {
+            var isZip = AppViewModel.IsOfflinePackage(collection);
+            if (isZip && offline)
+            {
+                // Direto no lugar final: um ZIP de gigabytes não é copiado duas vezes.
+                zipPath = await CopyAsync(collection, Path.Combine(AppFolderExporter.ResolveAppDirectory(directory),
+                    ProvisioningMediaLayout.OfflineCollectionFileName), cancellationToken);
+            }
+            else if (isZip)
+            {
+                var list = await ListFromZipAsync(collection, snapshot, cancellationToken);
+                if (!list.IsSuccess)
+                    return Fail(list.ErrorCode, list.Message ?? "");
+                onlinePath = list.Value;
+            }
+            else
+            {
+                bundlePath = await CopyAsync(collection, Path.Combine(snapshot, Path.GetFileName(collection)), cancellationToken);
+                if (!offline)
+                    onlinePath = bundlePath;
+            }
+        }
+
+        var msi = App.MsiPath;
+        if (msi is null)
+        {
+            if (_officialInstaller is null)
+                return Fail(OperationErrorCode.PackageNotFound, Localizer.T("Choose the MSI installer under Exports and generate again."));
+
+            progress.Report(new OperationProgress("installer", null, Localizer.T("Downloading the official WinProvision installer...")));
+            var official = await _officialInstaller(progress, cancellationToken);
+            if (!official.IsSuccess)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return Fail(official.ErrorCode, official.ErrorCode == OperationErrorCode.NotSupported
+                    ? Localizer.T("The official release of this version cannot apply the App folder on the new Windows. Choose the MSI installer under Exports and generate again.")
+                    : string.Format(
+                        Localizer.T("Could not get the MSI of the official release of this version: {0} Choose the MSI installer under Exports and generate again."),
+                        official.Message));
+            }
+
+            msi = official.Value!;
+        }
+
+        // Antes de baixar pacotes: um MSI com outro nome seria recusado só no fim.
+        if (!ProvisioningMediaLayout.IsInstallerFileName(msi))
+            return Fail(OperationErrorCode.InvalidArgument, string.Format(Localizer.T("The installer must be named {0}."),
+                ProvisioningMediaLayout.InstallerSearchPattern));
+
+        if (offline && bundlePath is not null)
+        {
+            var built = await BuildOfflineAsync(bundlePath, directory, progress, cancellationToken);
+            if (!built.IsSuccess)
+                return Fail(built.ErrorCode, built.Message ?? "");
+            zipPath = built.Value;
+        }
+
+        progress.Report(new OperationProgress("app", null, Localizer.T("Preparing the App folder for the media...")));
+        var exported = await Task.Run(() => AppFolderExporter.Export(new AppFolderExportRequest(
+            directory, msi,
+            OnlineBundlePath: onlinePath,
+            OfflineZipPath: zipPath,
+            OfficeXmlPath: office,
+            ProfilePath: profile?.ProfilePath,
+            ProfileImages: profile?.Images), cancellationToken), cancellationToken);
+        return exported.Value is { } value
+            ? OperationResults.Ok<string?>(value.AppDirectory)
+            : Fail(exported.ErrorCode, exported.Message ?? "");
+    }
+
+    private static async Task<string> CopyAsync(string source, string destination, CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        await using var input = File.OpenRead(source);
+        await using var output = File.Create(destination);
+        await input.CopyToAsync(output, cancellationToken);
+        return destination;
+    }
+
+    /// <summary>Baixa os pacotes e monta o ZIP já no lugar dele na pasta App; um pacote que não baixa impede a mídia.</summary>
+    private async Task<OperationResult<string>> BuildOfflineAsync(string collection, string directory,
+        IProgress<OperationProgress> progress, CancellationToken cancellationToken)
+    {
+        if (await App.ReadBundleAsync(collection) is not { } bundle)
+            return OperationResults.Fail<string>(OperationErrorCode.InvalidArgument, App.StatusMessage);
+
+        var requests = AppViewModel.OfflineRequests(bundle);
+        if (requests.Count == 0)
+            return OperationResults.Fail<string>(OperationErrorCode.InvalidArgument,
+                Localizer.T("The chosen collection has no package that can be downloaded."));
+        var zipPath = Path.Combine(AppFolderExporter.ResolveAppDirectory(directory), ProvisioningMediaLayout.OfflineCollectionFileName);
+        var temporary = Path.GetTempPath();
+        var noSpace = Localizer.T("There is not enough free disk space to build the offline package.");
+        long downloaded = 0;
+        var done = 0;
+        var outOfSpace = false;
+        var builder = new OfflinePackageBuilder(async (request, folder, token) =>
+        {
+            // Downloads ficam na pasta temporária; o ZIP, depois, ocupa o mesmo tanto no destino.
+            if (outOfSpace || _freeSpace(temporary) < MinimumFreeBytes || _freeSpace(directory) < downloaded + MinimumFreeBytes)
+            {
+                outOfSpace = true;
+                return OperationResult.Fail(OperationErrorCode.Unknown, noSpace);
+            }
+
+            done++;
+            progress.Report(new OperationProgress("offline", (done - 1) * 100.0 / requests.Count,
+                string.Format(Localizer.T("Downloading {0} ({1} of {2})..."), request.Name, done, requests.Count)));
+            var result = await _offlineDownload(request, folder, token);
+            if (result.IsSuccess)
+                downloaded += new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories).Sum(file => file.Length);
+            return result;
+        }, AppContext.BaseDirectory);
 
         try
         {
-            return !Directory.Exists(folder.Trim()) || !Directory.EnumerateFiles(folder.Trim()).Any();
+            var report = await builder.BuildAsync(requests, zipPath, null, cancellationToken, packaging: () =>
+            {
+                if (outOfSpace || _freeSpace(directory) < downloaded)
+                    throw new IOException(noSpace);
+            });
+            if (outOfSpace)
+                return OperationResults.Fail<string>(OperationErrorCode.Unknown, noSpace);
+            if (report.Skipped.Count > 0 || report.ZipPath is null)
+                return OperationResults.Fail<string>(OperationErrorCode.PackageNotFound, string.Format(
+                    Localizer.T("These packages could not be downloaded, so the media was not generated: {0}"),
+                    string.Join(" ", report.Skipped.Select(item => $"{item.Name}: {item.Reason}"))));
+            // Sem a dependência, o programa pode não instalar no Windows novo, sem internet. Versão diferente passa.
+            var incomplete = report.Items.Where(item => item.MissingDependencies is not null).ToList();
+            if (incomplete.Count > 0)
+                return OperationResults.Fail<string>(OperationErrorCode.PackageNotFound, string.Format(
+                    Localizer.T("These packages have a dependency that could not be prepared, so the media was not generated: {0}"),
+                    string.Join(" ", incomplete.Select(item => $"{item.Name}: {string.Join(' ', item.MissingDependencies!)}"))));
+            return OperationResults.Ok(report.ZipPath);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return true;
+            return OperationResults.Fail<string>(OperationErrorCode.Unknown, ex.Message);
         }
     }
+
+    /// <summary>Online com um ZIP offline escolhido: a mídia leva só a lista dos pacotes dele, como coleção.</summary>
+    private static async Task<OperationResult<string>> ListFromZipAsync(string zipPath, string directory,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            OfflineIndex? index = null;
+            await using (var file = File.OpenRead(zipPath))
+            using (var archive = new ZipArchive(file, ZipArchiveMode.Read))
+            {
+                if (archive.GetEntry(OfflinePackageBuilder.IndexFileName) is { } entry)
+                {
+                    await using var content = entry.Open();
+                    index = await JsonSerializer.DeserializeAsync(content, OfflineIndexJsonContext.Default.OfflineIndex, cancellationToken);
+                }
+            }
+
+            if (index?.Items is not { Count: > 0 } items)
+                return Unreadable();
+
+            // Os que ficaram fora do ZIP também são da coleção: online, podem ser baixados.
+            var entries = items.Select(item => new BundleEntry(item.ProviderId, item.PackageId, item.Name))
+                .Concat((index.Skipped ?? []).Select(item => new BundleEntry(item.ProviderId, item.PackageId, item.Name)));
+            Directory.CreateDirectory(directory);
+            var path = Path.Combine(directory, ProvisioningMediaLayout.OnlineCollectionFileName);
+            await using (var output = File.Create(path))
+                PackageBundleCodec.Write(output, new PackageBundle([.. entries]), BundleFormat.UniGetUI);
+            return OperationResults.Ok(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+        {
+            return Unreadable();
+        }
+
+        static OperationResult<string> Unreadable() => OperationResults.Fail<string>(OperationErrorCode.InvalidArgument,
+            Localizer.T("Could not read the package list of the offline ZIP. Choose Offline or an online collection."));
+    }
+
+    private static OperationResult<string?> Fail(OperationErrorCode code, string message) =>
+        OperationResults.Fail<string?>(code, message);
 
     private void RaiseCards()
     {
@@ -80,6 +318,7 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
         OnPropertyChanged(nameof(WindowsStatus));
         OnPropertyChanged(nameof(WindowsDetail));
         OnPropertyChanged(nameof(HasAppFolderWarning));
+        OnPropertyChanged(nameof(HasProgramsProfileNotice));
     }
 
     [RelayCommand]

@@ -27,7 +27,8 @@ public sealed record AppFolderExportResult(
 /// </summary>
 public static class AppFolderExporter
 {
-    public static OperationResult<AppFolderExportResult> Export(AppFolderExportRequest request)
+    public static OperationResult<AppFolderExportResult> Export(AppFolderExportRequest request,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -47,8 +48,9 @@ public static class AppFolderExporter
         var hasOnline = !string.IsNullOrWhiteSpace(request.OnlineBundlePath);
         var hasOffline = !string.IsNullOrWhiteSpace(request.OfflineZipPath);
         var hasProfile = !string.IsNullOrWhiteSpace(request.ProfilePath);
-        if ((hasOnline && hasOffline) || (!hasOnline && !hasOffline && !hasProfile))
-            return OperationResults.Fail<AppFolderExportResult>(OperationErrorCode.InvalidArgument, "Informe uma coleção, online (.ubundle) ou offline (.zip), ou um perfil.");
+        var hasOffice = !string.IsNullOrWhiteSpace(request.OfficeXmlPath);
+        if ((hasOnline && hasOffline) || (!hasOnline && !hasOffline && !hasProfile && !hasOffice))
+            return OperationResults.Fail<AppFolderExportResult>(OperationErrorCode.InvalidArgument, "Informe uma coleção, online (.ubundle) ou offline (.zip), um perfil ou um office.xml.");
 
         var profileImages = request.ProfileImages ?? [];
         // As imagens são gravadas no mesmo caminho dentro da pasta App: nada pode sair dela.
@@ -85,19 +87,19 @@ public static class AppFolderExporter
             var officeDestination = Path.Combine(appDirectory, ProvisioningMediaLayout.OfficeXmlFileName);
 
             // Copia primeiro para não apagar nada antes de garantir que os novos arquivos foram gravados.
-            CopyIfDifferent(request.MsiPath, destMsi);
+            CopyIfDifferent(request.MsiPath, destMsi, cancellationToken);
             if (sourceCollection is not null)
-                CopyIfDifferent(sourceCollection, destCollection);
+                CopyIfDifferent(sourceCollection, destCollection, cancellationToken);
 
             var profileDestination = Path.Combine(appDirectory, ProvisioningMediaLayout.ProfileFileName);
             if (hasProfile)
             {
-                CopyIfDifferent(request.ProfilePath!, profileDestination);
+                CopyIfDifferent(request.ProfilePath!, profileDestination, cancellationToken);
                 foreach (var image in profileImages)
                 {
                     var destination = Path.GetFullPath(image, appDirectory);
                     Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-                    CopyIfDifferent(Path.GetFullPath(image, profileFolder), destination);
+                    CopyIfDifferent(Path.GetFullPath(image, profileFolder), destination, cancellationToken);
                 }
             }
             else
@@ -108,7 +110,7 @@ public static class AppFolderExporter
             string? destOffice = null;
             if (!string.IsNullOrWhiteSpace(request.OfficeXmlPath))
             {
-                CopyIfDifferent(request.OfficeXmlPath, officeDestination);
+                CopyIfDifferent(request.OfficeXmlPath, officeDestination, cancellationToken);
                 destOffice = officeDestination;
             }
             else
@@ -160,8 +162,9 @@ public static class AppFolderExporter
             : Path.Combine(full, ProvisioningMediaLayout.AppRelativeFolder);
     }
 
-    private static void CopyIfDifferent(string source, string destination)
+    private static void CopyIfDifferent(string source, string destination, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var fullSource = Path.GetFullPath(source);
         var fullDestination = Path.GetFullPath(destination);
         if (string.Equals(fullSource, fullDestination, StringComparison.OrdinalIgnoreCase))
@@ -170,7 +173,24 @@ public static class AppFolderExporter
         // Somente leitura (o que veio de um DVD) impediria sobrescrever agora ou na próxima exportação.
         if (File.Exists(fullDestination))
             File.SetAttributes(fullDestination, FileAttributes.Normal);
-        File.Copy(fullSource, fullDestination, overwrite: true);
+        if (cancellationToken.CanBeCanceled)
+        {
+            // Em blocos: o ZIP offline tem gigabytes e o File.Copy não pode ser interrompido.
+            using var input = File.OpenRead(fullSource);
+            using var output = File.Create(fullDestination);
+            var buffer = new byte[1024 * 1024];
+            int read;
+            while ((read = input.Read(buffer)) > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                output.Write(buffer, 0, read);
+            }
+        }
+        else
+        {
+            File.Copy(fullSource, fullDestination, overwrite: true);
+        }
+
         File.SetAttributes(fullDestination, FileAttributes.Normal);
     }
 }

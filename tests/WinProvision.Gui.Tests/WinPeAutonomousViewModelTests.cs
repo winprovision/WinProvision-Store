@@ -753,6 +753,30 @@ public sealed class WinPeAutonomousViewModelTests
         Assert.True(config.ShowDiskTieBreakerOrSecondaryRow);
     }
 
+    [Fact]
+    public async Task TheAnswerFileIsBuiltBeforeTheAppFolderSoAnInvalidPlanDownloadsNothing()
+    {
+        var mediaClient = new FakeMediaClient();
+        var vm = CreateViewModel(ReadyStatus(), mediaClient: mediaClient,
+            answerFileService: new FakeAnswerFileService([]));
+        var prepared = false;
+        vm.PrepareAppFolder = (_, _, _) =>
+        {
+            prepared = true;
+            return Task.FromResult(OperationResults.Ok<string?>(null));
+        };
+        await vm.CheckAsync();
+        vm.Config.OutputTarget = vm.Config.OutputTargets.First(c => c.Value == WinPeOutputTarget.Iso);
+        vm.Config.IsoOutputPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".iso");
+        vm.Config.AnswerFileMode = vm.Config.AnswerFileModes.Single(m => m.Value == WinPeAnswerFileMode.FromProvisioning);
+
+        await vm.GenerateMediaAsync();
+
+        Assert.NotEmpty(vm.ErrorMessage);
+        Assert.False(prepared);
+        Assert.Equal(0, mediaClient.Calls);
+    }
+
     private static WinPeViewModel CreateViewModel(
         WinPeEnvironmentStatus status,
         FakeMediaClient? mediaClient = null,

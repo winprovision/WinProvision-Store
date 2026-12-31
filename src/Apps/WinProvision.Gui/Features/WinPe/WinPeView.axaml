@@ -536,7 +536,7 @@
                 <TextBox Text="{Binding Config.BootstrapSourceDirectory}"/>
                 <Button Grid.Column="1" Content="{t:Translate Browse...}" Command="{Binding BrowseBootstrapFolderCommand}"/>
               </Grid>
-              <TextBlock Classes="winpe-hint" TextWrapping="Wrap" Text="{t:Translate 'Exported under Exports, at the top of this tab. WinProvision is installed on the new Windows, applies the folder at first logon and opens. The MSI installer is required.'}"/>
+              <TextBlock Classes="winpe-hint" TextWrapping="Wrap" Text="{t:Translate 'Leave empty and Generate media builds this folder from the tabs. A folder chosen here takes priority. WinProvision is installed on the new Windows, applies the folder at first logon and opens. The MSI installer is required.'}"/>
             </StackPanel>
           </StackPanel>
         </Expander>

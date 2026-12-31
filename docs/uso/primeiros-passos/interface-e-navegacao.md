@@ -19,7 +19,7 @@ A página tem quatro abas; cada uma guarda o que você fez ao trocar para outra 
 | **Configurações** | Perfil com os ajustes do Windows (sistema, privacidade, remoção de aplicativos, aparência, tela de bloqueio) e **Aplicar neste PC**. Cada seção mostra quantas alterações tem. Veja [perfis de provisionamento](../provisionamento/perfis-de-provisionamento.md). |
 | **Programas** | Perfil, coleção de pacotes e `office.xml` para aplicar neste PC. Veja [coleções](../pacotes/colecoes.md#aba-programas). |
 | **Windows** | Instalação do Windows (`autounattend.xml`). Veja [instalação automatizada](../provisionamento/instalacao-automatizada-windows.md). |
-| **Gerar mídia** | [Mídia WinPE](../provisionamento/instalacao-automatizada-windows.md#mídia-winpe-própria) (ISO, pendrive ou pasta), com um cartão para cada uma das outras abas, o tamanho estimado e, em **Exportações**, o `autounattend.xml`, o perfil, o comando FirstLogon e a pasta `WinProvision\App\`. |
+| **Gerar mídia** | [Mídia WinPE](../provisionamento/instalacao-automatizada-windows.md#mídia-winpe-própria) (ISO, pendrive ou pasta), com um cartão para cada uma das outras abas, o tamanho estimado, a inclusão automática do que está nas abas e, em **Exportações**, o `autounattend.xml`, o perfil, o comando FirstLogon e a pasta `WinProvision\App\`. |
 
 ## Atalhos de teclado
 

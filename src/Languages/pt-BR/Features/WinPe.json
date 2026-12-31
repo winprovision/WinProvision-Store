@@ -190,7 +190,8 @@
   "MSU packages relative path on media": "Caminho relativo dos pacotes MSU na mídia",
   "Include WinProvision bootstrap on media": "Incluir WinProvision na mídia",
   "WinProvision App folder for the new Windows (optional)": "Pasta App do WinProvision para o Windows novo (opcional)",
-  "Exported under Exports, at the top of this tab. WinProvision is installed on the new Windows, applies the folder at first logon and opens. The MSI installer is required.": "Montada em Exportações, no topo desta aba. O WinProvision é instalado no Windows novo, aplica a pasta no primeiro logon e é aberto. O instalador MSI é obrigatório.",
+  "Leave empty and Generate media builds this folder from the tabs. A folder chosen here takes priority. WinProvision is installed on the new Windows, applies the folder at first logon and opens. The MSI installer is required.": "Deixe vazio e Gerar mídia monta esta pasta com o que está nas abas. Uma pasta escolhida aqui tem prioridade. O WinProvision é instalado no Windows novo, aplica a pasta no primeiro logon e é aberto. O instalador MSI é obrigatório.",
+  "Preparing the App folder for the media...": "Preparando a pasta App da mídia...",
   "The WinProvision App folder has no MSI installer. Export it under Exports.": "A pasta App do WinProvision não tem o instalador MSI. Exporte-a em Exportações.",
   "The WinProvision App folder is a link or junction. Choose the folder it points to.": "A pasta WinProvision App é um link ou junção. Escolha a pasta para a qual ele aponta.",
   "5. Optional FFU disk backup": "5. Backup FFU opcional do disco",
@@ -262,6 +263,6 @@
   "Warns on battery": "Avisa na bateria",
   "With pauses": "Com pausas",
   "With proxy": "Com proxy",
-  "Generate media does not include the profile, collection or Office by itself. Choose them on the Programs tab, export the App folder under Exports (the MSI installer is required) and choose that folder in section 4.": "Gerar mídia não inclui sozinho o perfil, a coleção nem o Office. Escolha-os na aba Programas, exporte a pasta App em Exportações (o instalador MSI é obrigatório) e escolha essa pasta na seção 4.",
+  "The App folder chosen in section 4 goes into the media instead of what is chosen in the tabs. Clear the field to use the tabs.": "A pasta App escolhida na seção 4 vai para a mídia no lugar do que está nas abas. Limpe o campo para usar as abas.",
   "No answer file": "Sem arquivo de resposta"
 }

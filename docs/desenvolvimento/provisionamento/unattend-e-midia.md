@@ -40,7 +40,7 @@ A mídia WinPE própria é gerada pelo módulo `Extensions.WinPe`, com `winpe-co
 
 ### WinProvision no Windows instalado
 
-A pasta App levada na mídia (campo **Pasta App do WinProvision para o Windows novo**, `bootstrapSourceDirectory`) precisa ter o `WinProvision.Store-*.msi`; sem ele a mídia não é gerada. Depois de aplicar a imagem, o agente copia `WinProvision\App\` para `C:\WinProvision\App` (falha na cópia é falha da instalação), grava `Windows\Setup\Scripts\WinProvisionFirstRun.ps1` e liga três gatilhos (`WinPeFirstRunHooks`):
+A pasta App levada na mídia (campo **Pasta App do WinProvision para o Windows novo**, `bootstrapSourceDirectory`) precisa ter o `WinProvision.Store-*.msi`; sem ele a mídia não é gerada. Com o campo vazio, a GUI monta a pasta numa pasta temporária (`ProvisioningHubViewModel`, apagada depois da geração; sobras `winpe-app-*` sem a trava `.lock` em uso são apagadas no começo da próxima) com o que está nas abas (copiado antes do primeiro download, depois do `autounattend.xml`) e, sem MSI escolhido, baixa o da release `v<versão em execução>` do repositório oficial, com o SHA-256 obrigatório; até a `2.0.0`, cujo MSI não aplica a pasta, não há download (`OfficialInstallerProvider`, cópia guardada em `%LOCALAPPDATA%\WinProvision\media-installer`). Depois de aplicar a imagem, o agente copia `WinProvision\App\` para `C:\WinProvision\App` (falha na cópia é falha da instalação), grava `Windows\Setup\Scripts\WinProvisionFirstRun.ps1` e liga três gatilhos (`WinPeFirstRunHooks`):
 
 | Gatilho | Contexto | O que faz |
 | :--- | :--- | :--- |

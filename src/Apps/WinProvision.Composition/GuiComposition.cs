@@ -130,7 +130,8 @@ public sealed record GuiServices(
     IWinPeAutonomousMediaClient? WinPeMediaClient = null,
     IWinPeProvisioningAnswerFileService? WinPeAnswerFileService = null,
     IWinPeUsbMediaCreator? WinPeUsbMediaCreator = null,
-    AppCollectionLauncher? AppLauncher = null);
+    AppCollectionLauncher? AppLauncher = null,
+    OfficialInstallerProvider? OfficialInstaller = null);
 
 /// <summary>
 /// Raiz de composição da GUI. Espelha <c>CliComposition</c>: cada motor é criado sob demanda (<see cref="Lazy{T}"/>), e o
@@ -458,7 +459,11 @@ public static class GuiComposition
             WinPeAnswerFileService: winPeAnswerFileService,
             WinPeUsbMediaCreator: winPeUsbMediaCreator,
             AppLauncher: new AppCollectionLauncher(elevation, processRunner, cliExecutable, Path.Combine(userData, "app-apply"),
-                SessionUser.IsAdministratorAccount));
+                SessionUser.IsAdministratorAccount),
+            // MSI que Gerar mídia leva quando a pessoa não escolhe um: só a release oficial desta versão.
+            OfficialInstaller: new OfficialInstallerProvider(new HttpClient(), downloads,
+                typeof(GuiComposition).Assembly.GetName().Version ?? new Version(0, 0, 0),
+                Path.Combine(userData, "media-installer")));
     }
 
     /// <summary>"Executar agora": a tarefa roda no processo da CLI, o mesmo que o agendador dispara.</summary>

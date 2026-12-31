@@ -48,5 +48,14 @@
       </Grid>
     </Border>
   </UniformGrid>
+    <StackPanel Orientation="Horizontal" Spacing="12">
+      <TextBlock Text="{t:Translate Programs}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      <RadioButton GroupName="MediaPrograms" Content="Online" IsChecked="{Binding OnlinePrograms}"/>
+      <RadioButton GroupName="MediaPrograms" Content="Offline" IsChecked="{Binding OfflinePrograms}"/>
+    </StackPanel>
+    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OnlinePrograms}"
+               Text="{t:Translate 'Online: the new Windows downloads the programs during installation (internet required).'}"/>
+    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflinePrograms}"
+               Text="{t:Translate 'Offline: the packages are downloaded now and carried in the media. Office is not included offline: it is downloaded during installation. The offline installers are not counted in the estimated size.'}"/>
   </StackPanel>
 </UserControl>

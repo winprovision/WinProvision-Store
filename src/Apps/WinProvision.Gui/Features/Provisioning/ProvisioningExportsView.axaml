@@ -22,8 +22,12 @@
 
       <TextBlock Classes="pv-section" Text="{t:Translate Take it to another computer}" Margin="0,10,0,0"/>
       <TextBlock Classes="pv-hint" Text="{t:Translate 'Takes the profile, collection and Office chosen on the Programs tab.'}"/>
+      <TextBlock Classes="pv-hint" Text="{t:Translate 'Generate media also uses this installer. Without one, it downloads the MSI of the official release of this version.'}" TextWrapping="Wrap"/>
       <vm:SettingsRow Icon="icon:object.package" Header="{t:Translate Installer}" Description="{Binding App.MsiText}">
-        <Button Content="{t:Translate Choose MSI...}" Command="{Binding App.PickMsiCommand}" MinHeight="32"/>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="{t:Translate Remove}" Command="{Binding App.RemoveMsiCommand}" IsVisible="{Binding App.HasMsi}" MinHeight="32"/>
+          <Button Content="{t:Translate Choose MSI...}" Command="{Binding App.PickMsiCommand}" MinHeight="32"/>
+        </StackPanel>
       </vm:SettingsRow>
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button Content="{t:Translate Export online}" Command="{Binding App.ExportOnlineCommand}" MinHeight="34"/>

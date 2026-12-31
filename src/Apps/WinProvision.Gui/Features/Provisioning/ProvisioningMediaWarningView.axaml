@@ -4,9 +4,14 @@
              xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningMediaWarningView"
              x:DataType="vm:ProvisioningHubViewModel">
-  <!-- Fica junto do botão Gerar mídia: o que foi preparado nas abas não entra sozinho na mídia. -->
+  <!-- Fica junto do botão Gerar mídia: a pasta escolhida à mão deixa de fora o que foi preparado nas abas. -->
+  <StackPanel Spacing="8">
   <Border Classes="pv-warning" IsVisible="{Binding HasAppFolderWarning}">
     <TextBlock TextWrapping="Wrap"
-               Text="{t:Translate 'Generate media does not include the profile, collection or Office by itself. Choose them on the Programs tab, export the App folder under Exports (the MSI installer is required) and choose that folder in section 4.'}"/>
+               Text="{t:Translate 'The App folder chosen in section 4 goes into the media instead of what is chosen in the tabs. Clear the field to use the tabs.'}"/>
   </Border>
+  <Border Classes="pv-warning" IsVisible="{Binding HasProgramsProfileNotice}">
+    <TextBlock TextWrapping="Wrap" Text="{t:Translate 'The profile chosen on the Programs tab does not go into the media: Generate media takes the profile open on the Settings tab.'}"/>
+  </Border>
+  </StackPanel>
 </UserControl>

@@ -129,6 +129,12 @@ public sealed partial class WinPeViewModel : ObservableObject
     public Func<Task<string?>>? PickFolder { get; set; }
     public Func<WinPeUsbCandidateItem, Task<bool>>? ConfirmUsbErase { get; set; }
 
+    /// <summary>
+    /// Ligado pela página Provisionamento: monta na pasta indicada a <c>WinProvision\App\</c> com o que está nas abas e
+    /// devolve o caminho dela, ou <c>null</c> se não há o que levar. Não é chamado com a pasta escolhida à mão.
+    /// </summary>
+    public Func<string, IProgress<OperationProgress>, CancellationToken, Task<OperationResult<string?>>>? PrepareAppFolder { get; set; }
+
     public IRelayCommand BackCommand { get; }
     public IAsyncRelayCommand CheckCommand { get; }
     public IAsyncRelayCommand InstallOrRepairCommand { get; }
@@ -576,10 +582,13 @@ public sealed partial class WinPeViewModel : ObservableObject
         ProgressMessage = Localizer.T("Preparing WinPE media generation...");
 
         string? temporaryAnswerFilePath = null;
+        string? temporaryAppFolder = null;
+        FileStream? appFolderLock = null;
 
         try
         {
             var config = Config.BuildConfig();
+            await Task.Run(DeleteLeftoverAppFolders, cts.Token);
 
             // O gerador nunca substitui uma ISO; avisar aqui evita o pedido de elevação à toa.
             if (config.WinPe.OutputTarget == WinPeOutputTarget.Iso)
@@ -592,34 +601,8 @@ public sealed partial class WinPeViewModel : ObservableObject
                 }
             }
 
-            // 1. Para pendrive USB: atualiza a lista, confere se o disco não mudou e exige confirmação APAGAR.
-            WinPeUsbTarget? usbTarget = null;
-            if (config.WinPe.OutputTarget == WinPeOutputTarget.UsbDualPartition)
-            {
-                if (ConfirmUsbErase is null)
-                {
-                    ErrorMessage = Localizer.T("USB confirmation dialog is required before erasing a drive.");
-                    return;
-                }
-
-                ProgressMessage = Localizer.T("Refreshing USB drives before confirmation...");
-                var usbConfirm = await Usb.RevalidateAndConfirmAsync(ConfirmUsbErase, cts.Token);
-                if (usbConfirm.Status == OperationStatus.Cancelled)
-                {
-                    StatusMessage = usbConfirm.Message ?? Localizer.T("WinPE media generation cancelled.");
-                    return;
-                }
-
-                if (!usbConfirm.IsSuccess || usbConfirm.Value is null)
-                {
-                    ErrorMessage = usbConfirm.Message ?? Localizer.T("USB drive validation failed.");
-                    return;
-                }
-
-                usbTarget = usbConfirm.Value;
-            }
-
-            // 2. Arquivo de resposta: se vier do Provisionamento, gera XML compatível em arquivo temporário.
+            // 1. Arquivo de resposta: se vier do Provisionamento, gera XML compatível em arquivo temporário. Antes de baixar
+            // qualquer coisa: um plano inválido falha logo, e editar a aba Windows depois não muda esta mídia.
             string? answerFileSourcePath = null;
             if (config.AnswerFile.Mode == WinPeAnswerFileMode.FromProvisioning)
             {
@@ -650,6 +633,55 @@ public sealed partial class WinPeViewModel : ObservableObject
                 answerFileSourcePath = NullIfWhiteSpace(Config.AnswerFileSourcePath);
             }
 
+            // A pasta App é montada antes de pedir para apagar o pendrive: sem o instalador, nada é tocado.
+            var appFolder = NullIfWhiteSpace(Config.BootstrapSourceDirectory);
+            if (appFolder is null && PrepareAppFolder is not null)
+            {
+                temporaryAppFolder = Path.Combine(_temporaryDirectory, $"{AppFolderPrefix}{Guid.NewGuid():N}");
+                Directory.CreateDirectory(_temporaryDirectory);
+                // Enquanto a trava estiver aberta, outra geração não apaga esta pasta como sobra.
+                appFolderLock = LockAppFolder(temporaryAppFolder);
+                ProgressMessage = Localizer.T("Preparing the App folder for the media...");
+                var prepared = await PrepareAppFolder(temporaryAppFolder,
+                    new DirectProgress(step => _dispatch(() => ApplyProgress(step))), cts.Token);
+                cts.Token.ThrowIfCancellationRequested();
+                if (!prepared.IsSuccess)
+                {
+                    ErrorMessage = prepared.Message ?? Localizer.T("Failed to generate WinPE media.");
+                    return;
+                }
+
+                appFolder = prepared.Value;
+                IsProgressIndeterminate = true;
+            }
+
+            // 2. Para pendrive USB: atualiza a lista, confere se o disco não mudou e exige confirmação APAGAR.
+            WinPeUsbTarget? usbTarget = null;
+            if (config.WinPe.OutputTarget == WinPeOutputTarget.UsbDualPartition)
+            {
+                if (ConfirmUsbErase is null)
+                {
+                    ErrorMessage = Localizer.T("USB confirmation dialog is required before erasing a drive.");
+                    return;
+                }
+
+                ProgressMessage = Localizer.T("Refreshing USB drives before confirmation...");
+                var usbConfirm = await Usb.RevalidateAndConfirmAsync(ConfirmUsbErase, cts.Token);
+                if (usbConfirm.Status == OperationStatus.Cancelled)
+                {
+                    StatusMessage = usbConfirm.Message ?? Localizer.T("WinPE media generation cancelled.");
+                    return;
+                }
+
+                if (!usbConfirm.IsSuccess || usbConfirm.Value is null)
+                {
+                    ErrorMessage = usbConfirm.Message ?? Localizer.T("USB drive validation failed.");
+                    return;
+                }
+
+                usbTarget = usbConfirm.Value;
+            }
+
             // 3. Montar o pedido completo para o destino escolhido (ISO, USB ou Pasta).
             var request = new WinPeAutonomousMediaGenerationRequest
             {
@@ -658,7 +690,7 @@ public sealed partial class WinPeViewModel : ObservableObject
                 OemSourceDirectory = config.Oem.Enabled ? NullIfWhiteSpace(Config.OemSourceDirectory) : null,
                 DriversSourceDirectory = NullIfWhiteSpace(Config.DriversSourceDirectory),
                 PackagesSourceDirectory = NullIfWhiteSpace(Config.PackagesSourceDirectory),
-                BootstrapSourceDirectory = NullIfWhiteSpace(Config.BootstrapSourceDirectory),
+                BootstrapSourceDirectory = appFolder,
                 // O campo some da tela ao escolher download: um caminho antigo levaria GBs à mídia sem aviso.
                 LocalImageSourcePath = Config.IsLocalImage ? NullIfWhiteSpace(Config.LocalImageSourcePath) : null,
                 Iso = config.WinPe.OutputTarget == WinPeOutputTarget.Iso
@@ -713,6 +745,8 @@ public sealed partial class WinPeViewModel : ObservableObject
         finally
         {
             TryDeleteFile(temporaryAnswerFilePath);
+            TryDeleteDirectory(temporaryAppFolder);
+            appFolderLock?.Dispose();
             _operationCts = null;
             ProgressMessage = string.Empty;
             IsBusy = false;
@@ -866,6 +900,44 @@ public sealed partial class WinPeViewModel : ObservableObject
 
     private static string? NullIfWhiteSpace(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private const string AppFolderPrefix = "winpe-app-";
+
+    private static FileStream LockAppFolder(string folder) => new(folder + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite,
+        FileShare.None, 1, FileOptions.DeleteOnClose);
+
+    // Sobras de uma geração interrompida (queda, desligamento): podem ter gigabytes.
+    private void DeleteLeftoverAppFolders()
+    {
+        if (!Directory.Exists(_temporaryDirectory))
+            return;
+
+        foreach (var folder in Directory.GetDirectories(_temporaryDirectory, AppFolderPrefix + "*"))
+        {
+            try
+            {
+                using var owned = LockAppFolder(folder);
+                TryDeleteDirectory(folder);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Em uso por outra geração.
+            }
+        }
+    }
+
+    private static void TryDeleteDirectory(string? path)
+    {
+        try
+        {
+            if (path is not null && Directory.Exists(path))
+                Directory.Delete(path, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Melhor esforço na limpeza da pasta App temporária.
+        }
+    }
 
     private static void TryDeleteFile(string? path)
     {

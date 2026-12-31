@@ -48,7 +48,7 @@ Use `--not-autounattend` se quiser gerar o arquivo sem o nome automático `autou
 
 A aba **Gerar mídia** da página **Provisionamento** cria uma mídia que instala o Windows 11 (`x64`) pelo próprio WinProvision, sem passar pelo instalador da Microsoft. Ela pode usar o arquivo de resposta do plano salvo na aba **Windows**.
 
-No topo, três cartões (**Configurações**, **Programas** e **Windows**) mostram o que está escolhido em cada aba, com o botão **Editar**. **Gerar mídia** não inclui sozinho o perfil, a coleção nem o `office.xml`: eles só entram pela pasta `WinProvision\App\`, exportada com o que foi escolhido na aba **Programas** e apontada na seção 4. Um aviso acima do rodapé aparece quando há o que levar e a pasta não foi escolhida ou está vazia. As seções ficam fechadas, com o resumo do que está escolhido à direita. Acima do rodapé aparecem os erros e avisos e o tamanho estimado da mídia, calculado pelos arquivos do ADK e pelos que você apontou (a imagem baixada no WinPE não entra).
+No topo, três cartões (**Configurações**, **Programas** e **Windows**) mostram o que está escolhido em cada aba, com o botão **Editar**. **Gerar mídia** leva sozinho o que está nas abas (veja [WinProvision no Windows novo](#winprovision-no-windows-novo)). Um aviso acima do rodapé aparece quando uma pasta App escolhida na seção 4 vai no lugar delas. As seções ficam fechadas, com o resumo do que está escolhido à direita. Acima do rodapé aparecem os erros e avisos e o tamanho estimado da mídia, calculado pelos arquivos do ADK e pelos que você apontou (a imagem baixada no WinPE e a pasta App montada a partir das abas não entram).
 
 **Requisitos:** Windows ADK e complemento WinPE (a aba mostra o estado e oferece **Instalar ou reparar**), permissão de administrador e, no computador de destino, firmware UEFI. Instalações em BIOS/MBR não são suportadas.
 
@@ -64,7 +64,18 @@ No topo, três cartões (**Configurações**, **Programas** e **Windows**) mostr
 
 ### WinProvision no Windows novo
 
-Para o computador instalado já sair com o WinProvision, exporte a pasta `WinProvision\App\` em **Exportações**, no topo da aba **Gerar mídia** (ela leva o instalador MSI, o perfil, a coleção e o `office.xml`), e informe-a em **Pasta App do WinProvision para o Windows novo**, na mesma aba. Sem o MSI na pasta, ou se a pasta for um link ou junção (a cópia não os segue), a mídia não é gerada.
+Para o computador instalado já sair com o WinProvision, **Gerar mídia** monta a pasta `WinProvision\App\` sozinho quando há o que levar:
+
+- o perfil aberto na aba **Configurações**, se tiver alguma alteração (o perfil escolhido na aba **Programas** não vale aqui);
+- a coleção e o `office.xml` da aba **Programas**. Em **Programas**, na aba **Gerar mídia**, escolha **Online** (padrão) ou **Offline** (veja abaixo);
+- o MSI escolhido em **Exportações**. Sem escolha, o da [release oficial no GitHub](https://github.com/winprovision/WinProvision-Store/releases) com a mesma versão do aplicativo em execução, conferido pelo SHA-256 publicado nela. Se não der para obtê-lo, a mídia não é gerada. Até a versão 2.0.0 não há download, porque essa release não aplica a pasta App: escolha o MSI em **Exportações**.
+
+Sem perfil alterado, coleção nem Office, a mídia sai sem a pasta App. Um perfil escolhido só na aba **Programas** não vai, e a tela avisa.
+
+- **Online:** a mídia leva a lista de pacotes e o Windows novo os baixa na instalação. Se a coleção escolhida for um `.zip` offline, vai só a lista dele, sem os instaladores.
+- **Offline:** os pacotes são baixados ao gerar e vão na mídia em `collection.zip` (um `.zip` já escolhido vai como está). Se algum pacote ou dependência não puder ser baixado, a coleção não tiver pacotes ou faltar espaço em disco, a mídia não é gerada (versão diferente da pedida não impede); dá para cancelar durante o download. O Office não vai no modo offline e é baixado durante a instalação. Os instaladores offline não entram no tamanho estimado. Pacotes que não são do WinGet e não têm assinatura digital são recusados na instalação offline (veja [Pacotes offline](../pacotes/pacotes-offline.md)).
+
+Uma pasta informada em **Pasta App do WinProvision para o Windows novo** (seção 4) tem prioridade e vai no lugar do que está nas abas. Ela pode ser montada em **Exportações**, no topo da aba **Gerar mídia**. Sem o MSI na pasta, ou se a pasta for um link ou junção (a cópia não os segue), a mídia não é gerada.
 
 No primeiro logon do computador instalado, com ou sem arquivo de resposta e também em máquinas com chave OEM, o WinProvision é instalado, aplica a pasta (valendo também para novos usuários) e é aberto. Se a instalação do aplicativo falhar, uma mensagem aparece na tela e o registro fica em `C:\ProgramData\WinProvision\Logs\first-run.log`. A primeira conta precisa ser de administrador: se não for, nada da pasta é instalado e a instalação continua no logon de um administrador. Com o aplicativo já instalado, a tela avisa, oferece **Sair da conta** e pede o UAC uma vez para registrar essa continuação. Sem o aplicativo (chave OEM), a conta comum vê só uma caixa de mensagem, e o logon de um administrador mostra um aviso e pede o UAC para instalar e aplicar a pasta; se o UAC for recusado, o pedido volta no próximo logon de administrador.
 

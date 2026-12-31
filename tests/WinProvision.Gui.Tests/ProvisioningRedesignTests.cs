@@ -229,20 +229,16 @@ public sealed class ProvisioningRedesignTests : IDisposable
     }
 
     [Fact]
-    public void TheCardsWarnWhenTheAppFolderWouldLeaveTheChoicesOut()
+    public void TheCardsWarnWhenAChosenAppFolderLeavesTheTabsOut()
     {
         var hub = Hub();
+        hub.Settings.EnableLongPaths = true;
         Assert.False(hub.HasAppFolderWarning);
 
-        hub.Settings.EnableLongPaths = true;
+        hub.WinPe.Config.BootstrapSourceDirectory = _directory;
         Assert.True(hub.HasAppFolderWarning);
 
-        var folder = Path.Combine(_directory, "App");
-        Directory.CreateDirectory(folder);
-        hub.WinPe.Config.BootstrapSourceDirectory = folder;
-        Assert.True(hub.HasAppFolderWarning);
-
-        Write(Path.Combine(folder, "WinProvision.msi"), 1);
+        hub.Settings.EnableLongPaths = false;
         Assert.False(hub.HasAppFolderWarning);
     }
 

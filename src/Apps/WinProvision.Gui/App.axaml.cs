@@ -517,7 +517,8 @@ public partial class App : Application
             };
 
             var appModel = new AppViewModel(orchestrator, services.AppLauncher!.ApplyAsync);
-            var provisioningHub = new ProvisioningHubViewModel(provisioningModel, appModel, winPeModel);
+            var provisioningHub = new ProvisioningHubViewModel(provisioningModel, appModel, winPeModel,
+                services.OfficialInstaller is { } installer ? installer.GetAsync : null);
 
             var window = new MainWindow(
                 discover,

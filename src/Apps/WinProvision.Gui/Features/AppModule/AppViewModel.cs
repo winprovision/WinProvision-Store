@@ -36,17 +36,18 @@ public sealed partial class AppViewModel(
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(OfficeText), nameof(HasOffice))]
-    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(RemoveOfficeCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(ExportOfflineCommand),
+        nameof(RemoveOfficeCommand))]
     private string? _officePath;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MsiText))]
-    [NotifyCanExecuteChangedFor(nameof(ExportOnlineCommand), nameof(ExportOfflineCommand))]
+    [NotifyPropertyChangedFor(nameof(MsiText), nameof(HasMsi))]
+    [NotifyCanExecuteChangedFor(nameof(ExportOnlineCommand), nameof(ExportOfflineCommand), nameof(RemoveMsiCommand))]
     private string? _msiPath;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(PickCollectionCommand), nameof(PickOfficeCommand), nameof(RemoveOfficeCommand),
-        nameof(PickProfileCommand), nameof(RemoveProfileCommand), nameof(RemoveCollectionCommand), nameof(PickMsiCommand), nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(ExportOfflineCommand))]
+        nameof(PickProfileCommand), nameof(RemoveProfileCommand), nameof(RemoveCollectionCommand), nameof(PickMsiCommand), nameof(RemoveMsiCommand), nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(ExportOfflineCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -89,11 +90,15 @@ public sealed partial class AppViewModel(
         }
     }
 
+    public bool HasMsi => MsiPath is not null;
+
     public string MsiText => MsiPath is { } path ? Path.GetFileName(path) : Localizer.T("None");
 
     private bool IsIdle => !IsBusy;
 
     private bool CanRemoveOffice => !IsBusy && HasOffice;
+
+    private bool CanRemoveMsi => !IsBusy && HasMsi;
 
     private bool CanRemoveProfile => !IsBusy && HasProfile;
 
@@ -105,9 +110,9 @@ public sealed partial class AppViewModel(
 
     // Um ZIP offline não volta a ser coleção online.
     private bool CanExportOnline => !IsBusy && MsiPath is not null
-        && (CollectionPath is null ? ProfilePath is not null : !IsOfflinePackage(CollectionPath));
+        && (CollectionPath is null ? ProfilePath is not null || OfficePath is not null : !IsOfflinePackage(CollectionPath));
 
-    private static bool IsOfflinePackage(string path) => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+    internal static bool IsOfflinePackage(string path) => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private async Task PickCollectionAsync()
@@ -173,6 +178,9 @@ public sealed partial class AppViewModel(
             MsiPath = path;
     }
 
+    [RelayCommand(CanExecute = nameof(CanRemoveMsi))]
+    private void RemoveMsi() => MsiPath = null;
+
     [RelayCommand(CanExecute = nameof(CanApply))]
     private async Task ApplyAsync()
     {
@@ -229,7 +237,7 @@ public sealed partial class AppViewModel(
                 IReadOnlyList<OfflineSkipped> skipped = [];
                 if (collection is null)
                 {
-                    // Só o perfil.
+                    // Sem coleção: perfil, Office ou os dois.
                 }
                 else if (IsOfflinePackage(collection))
                 {
@@ -275,19 +283,21 @@ public sealed partial class AppViewModel(
 
     private Task<OfflineBuildReport> BuildOfflineAsync(PackageBundle bundle, string zipPath)
     {
-        var requests = bundle.Entries
-            .Select(entry => new OfflineRequest(entry.ProviderId, entry.PackageId, entry.Name ?? entry.PackageId, entry.Version))
-            .ToList();
-        var builder = new OfflinePackageBuilder((request, directory, token) => orchestrator.DownloadForOfflineAsync(
-            new PackageIdentity(request.ProviderId, request.PackageId), directory, token,
-            new OperationDescription(request.Name) { Step = true }), AppContext.BaseDirectory);
-        return builder.BuildAsync(requests, zipPath, null, CancellationToken.None);
+        var builder = new OfflinePackageBuilder(DownloadForOfflineAsync, AppContext.BaseDirectory);
+        return builder.BuildAsync(OfflineRequests(bundle), zipPath, null, CancellationToken.None);
     }
+
+    internal static List<OfflineRequest> OfflineRequests(PackageBundle bundle) => [.. bundle.Entries
+        .Select(entry => new OfflineRequest(entry.ProviderId, entry.PackageId, entry.Name ?? entry.PackageId, entry.Version))];
+
+    internal Task<OperationResult> DownloadForOfflineAsync(OfflineRequest request, string directory, CancellationToken cancellationToken) =>
+        orchestrator.DownloadForOfflineAsync(new PackageIdentity(request.ProviderId, request.PackageId), directory,
+            cancellationToken, new OperationDescription(request.Name) { Step = true });
 
     private static string Join(string message, IReadOnlyList<OfflineSkipped> skipped) =>
         skipped.Count == 0 ? message : message + " " + string.Join(" ", skipped.Select(item => $"{item.Name}: {item.Reason}"));
 
-    private async Task<PackageBundle?> ReadBundleAsync(string path)
+    internal async Task<PackageBundle?> ReadBundleAsync(string path)
     {
         try
         {
