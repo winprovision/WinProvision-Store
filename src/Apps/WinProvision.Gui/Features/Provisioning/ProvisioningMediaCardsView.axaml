@@ -48,7 +48,7 @@
       </Grid>
     </Border>
   </UniformGrid>
-    <StackPanel Orientation="Horizontal" Spacing="12">
+    <StackPanel Orientation="Horizontal" Spacing="12" IsEnabled="{Binding !WinPe.IsBusy}">
       <TextBlock Text="{t:Translate Programs}" FontWeight="SemiBold" VerticalAlignment="Center"/>
       <RadioButton GroupName="MediaPrograms" Content="Online" IsChecked="{Binding OnlinePrograms}"/>
       <RadioButton GroupName="MediaPrograms" Content="Offline" IsChecked="{Binding OfflinePrograms}"/>
@@ -57,5 +57,15 @@
                Text="{t:Translate 'Online: the new Windows downloads the programs during installation (internet required).'}"/>
     <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflinePrograms}"
                Text="{t:Translate 'Offline: the packages are downloaded now and carried in the media. Office is not included offline: it is downloaded during installation. The offline installers are not counted in the estimated size.'}"/>
+    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding SkipsNetworkTest}"
+               Text="{t:Translate 'With a local image, this media does not test the network connection before formatting, even if the option in the Network section is checked. Your choice is kept.'}"/>
+    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflineStillDownloadsImage}"
+               Text="{t:Translate 'Internet is still required: the Windows image is downloaded in WinPE. Choose a local image file so that WinPE does not need internet.'}"/>
+    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflineStillNeedsNetworkBackup}"
+               Text="{t:Translate 'Network is still required: the FFU backup goes to a network share, so WinPE tests the addresses of the Network section before formatting (the default ones need internet).'}"/>
+    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflineStillDownloadsOffice}"
+               Text="{t:Translate 'Internet is still required: Microsoft Office is downloaded on the new Windows at the first sign-in.'}"/>
+    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflinePrograms}"
+               Text="{t:Translate 'Without the option Allow setup without internet (Windows tab), the first Windows setup (OOBE) may require a network.'}"/>
   </StackPanel>
 </UserControl>

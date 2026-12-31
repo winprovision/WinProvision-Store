@@ -259,6 +259,76 @@ public sealed class ProvisioningMediaAppFolderTests : IDisposable
         Assert.Equal(["WinProvision.Store-9.9.9-x64.msi", "collection.zip"], _media.Files);
     }
 
+    private void UseLocalImage(ProvisioningHubViewModel hub)
+    {
+        var config = hub.WinPe.Config;
+        config.ImageSource = config.ImageSources.Single(s => s.Value == WinPeImageSource.LocalMedia);
+        config.LocalImageSourcePath = NewFile("install.wim");
+    }
+
+    [Fact]
+    public async Task OfflineWithALocalImageDoesNotRequireTheNetworkTest()
+    {
+        var hub = await OfflineHub();
+        UseLocalImage(hub);
+        hub.WinPe.Config.TestNetworkBeforeFormat = true;
+
+        await Generate(hub);
+
+        Assert.False(_media.Config!.Network.TestBeforeFormat);
+        Assert.True(hub.SkipsNetworkTest);
+        // A escolha da pessoa continua na tela, no JSON salvo e na mídia online.
+        Assert.True(hub.WinPe.Config.TestNetworkBeforeFormat);
+        Assert.True(hub.WinPe.Config.BuildSanitizedConfigForSave().Network.TestBeforeFormat);
+        hub.OnlinePrograms = true;
+        Assert.True(hub.WinPe.Config.BuildConfig().Network.TestBeforeFormat);
+        Assert.False(hub.SkipsNetworkTest);
+    }
+
+    [Fact]
+    public async Task OfflineKeepsTheNetworkTestWithAChosenAppFolder()
+    {
+        var hub = await OfflineHub();
+        UseLocalImage(hub);
+        hub.WinPe.Config.TestNetworkBeforeFormat = true;
+
+        hub.WinPe.Config.BootstrapSourceDirectory = Path.Combine(_root, "App");
+
+        Assert.True(hub.WinPe.Config.BuildConfig().Network.TestBeforeFormat);
+        Assert.False(hub.SkipsNetworkTest);
+    }
+
+    [Fact]
+    public async Task OfflineKeepsTheNetworkTestForADownloadedImageAndANetworkBackup()
+    {
+        var hub = await OfflineHub();
+        var config = hub.WinPe.Config;
+
+        Assert.True(config.BuildConfig().Network.TestBeforeFormat);
+        Assert.True(hub.OfflineStillDownloadsImage);
+        Assert.False(hub.SkipsNetworkTest);
+
+        UseLocalImage(hub);
+        config.FfuEnabled = true;
+        config.FfuDestinationMode = config.FfuDestinationModes.Single(m => m.Value == WinPeFfuDestinationMode.NetworkShare);
+
+        Assert.True(config.BuildConfig().Network.TestBeforeFormat);
+        Assert.True(hub.OfflineStillNeedsNetworkBackup);
+        Assert.False(hub.OfflineStillDownloadsImage);
+        Assert.False(hub.SkipsNetworkTest);
+    }
+
+    [Fact]
+    public async Task OfflineSaysTheOfficeStillNeedsInternet()
+    {
+        var hub = await OfflineHub();
+        Assert.False(hub.OfflineStillDownloadsOffice);
+
+        hub.App.OfficePath = NewFile("office.xml", "<Configuration/>");
+
+        Assert.True(hub.OfflineStillDownloadsOffice);
+    }
+
     [Fact]
     public async Task OnlineWithAnOfflineZipChosenCarriesOnlyTheList()
     {
@@ -354,6 +424,8 @@ public sealed class ProvisioningMediaAppFolderTests : IDisposable
     {
         public int Calls { get; private set; }
 
+        public WinPeAutonomousConfig? Config { get; private set; }
+
         public string? Folder { get; private set; }
 
         public string[] Files { get; private set; } = [];
@@ -371,6 +443,7 @@ public sealed class ProvisioningMediaAppFolderTests : IDisposable
             CancellationToken cancellationToken = default)
         {
             Calls++;
+            Config = request.Config;
             Folder = request.BootstrapSourceDirectory;
             if (Folder is not null)
             {

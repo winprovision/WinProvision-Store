@@ -263,6 +263,17 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         || (IsDownloadImage && DownloadStrategy.Value == WinPeDownloadStrategy.WipeThenDownload);
 
     // ---- 3. Rede ----
+    /// <summary>Programas "Offline" em Gerar mídia; a aba avisa aqui. Não vai no JSON salvo.</summary>
+    [ObservableProperty] private bool _offlinePrograms;
+
+    /// <summary>Download da imagem e backup FFU em rede não funcionam sem o teste.</summary>
+    private bool RequiresNetworkTest => IsDownloadImage || (FfuEnabled && IsFfuNetworkShare);
+
+    /// <summary>A pasta App escolhida à mão pode levar uma coleção online: com ela o teste não é dispensado.</summary>
+    private bool SkipsOptionalNetworkTest => OfflinePrograms && string.IsNullOrWhiteSpace(BootstrapSourceDirectory)
+        // Sem endereços, o teste fica ligado para o validador apontar o erro antes de a configuração ser salva.
+        && SplitLines(NetworkTestEndpointsText).Count > 0;
+
     [ObservableProperty] private bool _testNetworkBeforeFormat;
     [ObservableProperty] private decimal? _networkWaitTimeoutSeconds = 120;
     [ObservableProperty] private string _networkTestEndpointsText = "https://download.microsoft.com\nhttps://go.microsoft.com";
@@ -438,10 +449,8 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             },
             Network = new WinPeNetworkConfig
             {
-                // Download e backup em rede exigem o teste; com imagem local ele é opcional e desligado por padrão.
-                TestBeforeFormat = TestNetworkBeforeFormat
-                    || IsDownloadImage
-                    || (FfuEnabled && IsFfuNetworkShare),
+                // Com imagem local o teste é opcional, e a mídia offline sai sem ele: o computador pode não ter rede.
+                TestBeforeFormat = RequiresNetworkTest || (TestNetworkBeforeFormat && !SkipsOptionalNetworkTest),
                 WaitTimeoutSeconds = ToInt(NetworkWaitTimeoutSeconds, 120),
                 TestEndpoints = SplitLines(NetworkTestEndpointsText),
                 Proxy = new WinPeProxyConfig
@@ -535,6 +544,8 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         {
             Network = config.Network with
             {
+                // O arquivo guarda a escolha da pessoa, não o que a mídia offline dispensa.
+                TestBeforeFormat = RequiresNetworkTest || TestNetworkBeforeFormat,
                 Proxy = config.Network.Proxy with { Password = null },
             },
             Ffu = config.Ffu with

@@ -45,7 +45,10 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
         winPe.Config.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(WinPeAutonomousConfigViewModel.BootstrapSourceDirectory)
-                or nameof(WinPeAutonomousConfigViewModel.AnswerFileMode))
+                or nameof(WinPeAutonomousConfigViewModel.AnswerFileMode)
+                or nameof(WinPeAutonomousConfigViewModel.ImageSource)
+                or nameof(WinPeAutonomousConfigViewModel.FfuEnabled)
+                or nameof(WinPeAutonomousConfigViewModel.FfuDestinationMode))
                 RaiseCards();
         };
     }
@@ -70,6 +73,27 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
         get => !OfflinePrograms;
         set => OfflinePrograms = !value;
     }
+
+    partial void OnOfflineProgramsChanged(bool value)
+    {
+        WinPe.Config.OfflinePrograms = value;
+        RaiseCards();
+    }
+
+    // ---- O que a mídia offline dispensa ou ainda precisa de rede ----
+
+    public bool SkipsNetworkTest => OfflinePrograms && WinPe.Config.IsLocalImage && !HasNetworkBackup
+        && string.IsNullOrWhiteSpace(WinPe.Config.BootstrapSourceDirectory);
+
+    public bool OfflineStillDownloadsImage => OfflinePrograms && WinPe.Config.IsDownloadImage;
+
+    public bool OfflineStillNeedsNetworkBackup => OfflinePrograms && HasNetworkBackup;
+
+    /// <summary>A pasta App escolhida à mão vai como está: o Office das abas não entra nela.</summary>
+    public bool OfflineStillDownloadsOffice => OfflinePrograms && App.HasOffice
+        && string.IsNullOrWhiteSpace(WinPe.Config.BootstrapSourceDirectory);
+
+    private bool HasNetworkBackup => WinPe.Config is { FfuEnabled: true, IsFfuNetworkShare: true };
 
     // ---- Os três cartões de Gerar mídia ----
 
@@ -319,6 +343,10 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
         OnPropertyChanged(nameof(WindowsDetail));
         OnPropertyChanged(nameof(HasAppFolderWarning));
         OnPropertyChanged(nameof(HasProgramsProfileNotice));
+        OnPropertyChanged(nameof(SkipsNetworkTest));
+        OnPropertyChanged(nameof(OfflineStillDownloadsImage));
+        OnPropertyChanged(nameof(OfflineStillNeedsNetworkBackup));
+        OnPropertyChanged(nameof(OfflineStillDownloadsOffice));
     }
 
     [RelayCommand]
