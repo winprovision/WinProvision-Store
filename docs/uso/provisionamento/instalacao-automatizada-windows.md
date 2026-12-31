@@ -68,9 +68,11 @@ No primeiro logon do computador instalado, com ou sem arquivo de resposta e tamb
 
 #### Tela do primeiro logon
 
-A aplicação começa sozinha numa tela cheia, **Preparando seu computador**, no idioma do Windows. Ela mostra quantos itens já foram concluídos, as etapas **Preparação**, **Configurações**, **Programas** e **Resumo** (etapa sem itens não aparece) e o andamento de cada item, com até 3 tentativas. Sem internet, os itens ficam em **Aguardando** e a instalação retoma sozinha.
+A aplicação começa sozinha, logo depois que a área de trabalho aparece, numa tela cheia, **Preparando seu computador**, no idioma do Windows. Ela mostra quantos itens já foram concluídos, as etapas **Preparação**, **Configurações**, **Programas** e **Resumo** (etapa sem itens não aparece) e o andamento de cada item, com até 3 tentativas. Sem internet, os itens ficam em **Aguardando** e a instalação retoma sozinha.
 
-No fim, o resumo diz se o computador está pronto, pede para reiniciar (**Reiniciar agora** ou **Depois**) ou lista as falhas, com **Tentar de novo**. O computador só reinicia pelo botão. **Minimizar** e **Concluir** não cancelam nem desfazem nada, e **Ver log** abre o registro. O WinProvision Store é aberto por trás da tela. A retomada depois de um reinício ou da volta da rede usa a mesma tela.
+No fim, o resumo diz se o computador está pronto, pede para reiniciar (**Reiniciar agora** ou **Depois**) ou lista as falhas, com **Tentar de novo**. O computador só reinicia pelo botão. **Minimizar** e **Concluir** não cancelam nem desfazem nada, e **Ver log** abre o registro. O WinProvision Store é aberto por trás da tela. A retomada depois de um reinício ou da volta da rede usa a mesma tela. Se o computador reiniciar no meio, ela continua no próximo logon.
+
+O Windows não pergunta se o computador pode ser descoberto na rede: ela fica como pública, sem descoberta.
 
 Senhas de proxy e de compartilhamento de rede, se preenchidas, ficam em texto claro na mídia. Se a instalação falhar, a tela do WinPE diz o que aconteceu com o disco, permite tentar de novo e salvar os registros em `WinProvision\Logs` no volume escolhido. Numa instalação concluída, os registros ficam em `C:\Windows\Panther`.
 

@@ -38,6 +38,8 @@ public sealed class WinPeFirstRunTests
         Assert.Equal("FirstLogonCommands", Assert.Single(component.Elements()).Name.LocalName);
         Assert.Equal(["FirstLogon", "Cleanup"], answer.Descendants(Ns + "CommandLine").Select(c => c.Value.Split(' ')[^1]));
         Assert.True(fs.FileExists(@"W:\Windows\Panther\Unattend\unattend.xml"));
+        // Antes de qualquer FirstLogonCommand, e também sem SetupComplete (chave OEM).
+        Assert.True(fs.FileExists(Scripts + @"\" + ProvisioningMediaLayout.FirstRunPendingName));
     }
 
     [Fact]
@@ -248,12 +250,13 @@ public sealed class WinPeFirstRunTests
 
     /// <summary>O trecho roda de verdade, com o Windows trocado por uma pasta temporária e o Agendador por dublês.</summary>
     [Theory]
-    [InlineData("Fulano", false, false, false)] // primeiro logon em andamento
-    [InlineData("Fulano", false, true, true)] // alguém já tinha entrado antes deste boot
-    [InlineData("Fulano", true, false, true)] // a fase FirstLogon já terminou
-    [InlineData("defaultuser0", false, true, false)]
+    [InlineData("Fulano", null, false, false)] // primeiro logon em andamento
+    [InlineData("Fulano", null, true, true)] // alguém já tinha entrado antes deste boot
+    [InlineData("Fulano", -2, false, true)] // a fase FirstLogon terminou antes deste boot
+    [InlineData("Fulano", 0, false, false)] // terminou neste boot: os comandos seguintes podem estar rodando
+    [InlineData("defaultuser0", null, true, false)]
     public void StartupClearsSecretsAndKeepsTheCopiesWhileTheFirstLogonMayBeRunning(
-        string user, bool firstLogonDone, bool profileFromEarlierBoot, bool deletes)
+        string user, int? doneHoursFromNow, bool profileFromEarlierBoot, bool deletes)
     {
         var windows = Directory.CreateTempSubdirectory("winprovision-startup-");
         try
@@ -268,10 +271,12 @@ public sealed class WinPeFirstRunTests
             }
 
             var profile = Directory.CreateDirectory(Path.Combine(windows.FullName, "Users", user)).FullName;
-            if (firstLogonDone)
+            if (doneHoursFromNow is { } hours)
             {
                 var logs = Directory.CreateDirectory(Path.Combine(windows.FullName, "WinProvision", "Logs"));
-                File.WriteAllText(Path.Combine(logs.FullName, "first-logon.done"), "");
+                var done = Path.Combine(logs.FullName, "first-logon.done");
+                File.WriteAllText(done, "");
+                File.SetLastWriteTime(done, DateTime.Now.AddHours(hours));
             }
 
             var file = Path.Combine(windows.FullName, "script.ps1");
@@ -337,7 +342,8 @@ public sealed class WinPeFirstRunTests
                 .Replace("Join-Path \"$env:ProgramFiles\\WinProvision Store\" 'winprovision.exe'", $"'{cli}'", StringComparison.Ordinal);
             Assert.Contains(cli, script, StringComparison.Ordinal);
             var marker = $@"Software\WinProvisionTest-{Guid.NewGuid():N}";
-            script = script.Replace(WinPeFirstRunHooks.LogonMarkerKey, marker, StringComparison.Ordinal);
+            script = script.Replace(WinPeFirstRunHooks.LogonMarkerKey, marker, StringComparison.Ordinal)
+                .Replace(WinPeFirstRunHooks.NetworkPromptOffKey, $@"HKCU:\{marker}-net\NetworkPromptOff", StringComparison.Ordinal);
             var file = Path.Combine(root.FullName, "script.ps1");
             File.WriteAllText(file, script, new UTF8Encoding(true));
             var test = Path.Combine(root.FullName, "test.ps1");
@@ -355,6 +361,7 @@ public sealed class WinPeFirstRunTests
 
             RunPowerShell("-ExecutionPolicy", "Bypass", "-File", test);
             Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(marker, throwOnMissingSubKey: false);
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(marker + "-net", throwOnMissingSubKey: false);
 
             var userLog = Path.Combine(root.FullName, "Local", "WinProvision", "Logs", "first-run.log");
             Assert.True(File.Exists(userLog), "sem log por usuário");
@@ -467,18 +474,27 @@ public sealed class WinPeFirstRunTests
         Assert.StartsWith(@"Global\", ProvisioningMediaLayout.FirstRunRunningName, StringComparison.Ordinal);
 
     [Fact]
-    public void TheRestartWaitLastsFromTheFirstLogonUntilTheCleanup()
+    public void TheRestartWaitLastsFromTheMediaUntilTheCleanup()
     {
         using var machine = new FakeMachine(administrator: true, installed: true);
         var mutex = $@"Local\WinProvision.Test.{Guid.NewGuid():N}";
 
-        machine.Run("FirstLogon -FromStartup", refused: false, mutex);
+        // Quem cria é a mídia: o primeiro comando pode começar depois da limpeza e não pode recriar a espera.
+        machine.Run("FirstLogon", refused: false, mutex);
         Assert.False(File.Exists(machine.Pending));
 
+        File.WriteAllText(machine.Pending, "");
         machine.Run("FirstLogon", refused: false, mutex);
         Assert.True(File.Exists(machine.Pending));
 
         machine.Run("Cleanup", refused: false, mutex);
+        Assert.False(File.Exists(machine.Pending));
+        Assert.Contains("[Cleanup] Cleanup started.", machine.Log, StringComparison.Ordinal);
+        Assert.Contains("[Cleanup] Cleanup finished.", machine.Log, StringComparison.Ordinal);
+
+        // O gatilho da pasta Inicializar não tem comandos depois dele.
+        File.WriteAllText(machine.Pending, "");
+        machine.Run("FirstLogon -FromStartup", refused: false, mutex);
         Assert.False(File.Exists(machine.Pending));
     }
 
@@ -516,8 +532,147 @@ public sealed class WinPeFirstRunTests
         var output = machine.Run("FirstLogon", refused: false, $@"Local\WinProvision.Test.{Guid.NewGuid():N}");
 
         Assert.Equal(waits, File.Exists(machine.Trigger));
-        Assert.Equal(waits, output.Contains("popup ", StringComparison.Ordinal));
+        // O comando não fica preso num aviso sob a animação: outro processo o mostra.
+        Assert.DoesNotContain("popup ", output, StringComparison.Ordinal);
+        Assert.Equal(waits, output.Contains("-Phase Message", StringComparison.Ordinal));
         Assert.DoesNotContain("msiexec ", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FirstLogonOnlySchedulesTheApplyForTheSameUserElevated()
+    {
+        using var machine = new FakeMachine(administrator: true, installed: true);
+        machine.AddProfile();
+
+        var output = machine.Run("FirstLogon", refused: false, $@"Local\WinProvision.Test.{Guid.NewGuid():N}");
+
+        Assert.DoesNotContain("aplicado", machine.Log, StringComparison.Ordinal);
+        Assert.Contains("start -TaskName WinProvision First Run Apply", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("WinProvision Open App", output, StringComparison.Ordinal);
+        var script = WinPeFirstRunHooks.BuildScript();
+        Assert.Contains("-LogonType Interactive -RunLevel Highest", script, StringComparison.Ordinal);
+        Assert.Contains("-AtLogOn -User $user", script, StringComparison.Ordinal);
+        Assert.True(machine.NetworkPromptOff);
+    }
+
+    [Fact]
+    public void TheTaskAppliesOpensTheAppAndRemovesItself()
+    {
+        using var machine = new FakeMachine(administrator: true, installed: true);
+        machine.AddProfile();
+
+        var output = machine.Run("Apply", refused: false, $@"Local\WinProvision.Test.{Guid.NewGuid():N}");
+
+        Assert.Contains("aplicado collection apply", machine.Log, StringComparison.Ordinal);
+        Assert.Contains("start -TaskName WinProvision Open App", output, StringComparison.Ordinal);
+        // A tarefa sai antes de o aplicativo abrir: um reinício ali não aplica tudo de novo.
+        Assert.InRange(output.IndexOf("unregister -TaskName WinProvision First Run Apply", StringComparison.Ordinal),
+            0, output.IndexOf("start -TaskName WinProvision Open App", StringComparison.Ordinal));
+        Assert.False(File.Exists(machine.Attempts));
+        Assert.DoesNotContain("did not show up", machine.Log, StringComparison.Ordinal);
+    }
+
+    /// <summary>Sem o Explorer ou com a animação a área de trabalho não chegou; com ela, o pendente espera pouco.</summary>
+    [Theory]
+    [InlineData("", false, "did not show up", 180)]
+    [InlineData("explorer,FirstLogonAnim", false, "did not show up", 180)]
+    [InlineData("explorer", true, "did not report their end", 23)]
+    public void TheTaskWaitsForTheDesktopButNotForever(string processes, bool commandsPending, string logged, int waits)
+    {
+        using var machine = new FakeMachine(administrator: true, installed: true);
+        machine.AddProfile();
+        if (commandsPending)
+            File.WriteAllText(machine.Pending, "");
+
+        var output = machine.Run("Apply", refused: false, $@"Local\WinProvision.Test.{Guid.NewGuid():N}", shell: processes);
+
+        Assert.Contains(logged, machine.Log, StringComparison.Ordinal);
+        Assert.Contains("aplicado collection apply", machine.Log, StringComparison.Ordinal);
+        Assert.Equal(waits, output.Split("slept 5").Length - 1);
+    }
+
+    /// <summary>Os três avisos do primeiro logon: instalador ausente, instalação que falha e conta comum.</summary>
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    public void NoMessageHoldsTheFirstLogon(bool administrator, bool installed, bool hasInstaller)
+    {
+        using var machine = new FakeMachine(administrator, installed);
+        if (hasInstaller)
+            machine.AddInstaller();
+        if (installed)
+        {
+            machine.AddProfile();
+            machine.RefuseApply();
+        }
+
+        var output = machine.Run("FirstLogon", refused: false, $@"Local\WinProvision.Test.{Guid.NewGuid():N}");
+
+        Assert.DoesNotContain("popup ", output, StringComparison.Ordinal);
+        Assert.Single(output.Split('\n'), line => line.Contains("-Phase Message -Message ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheMessageProcessShowsTheTextOnTheDesktopWithoutHoldingTheRestart()
+    {
+        using var machine = new FakeMachine(administrator: false, installed: false);
+        var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes("Não foi possível"));
+        var mutex = $@"Local\WinProvision.Test.{Guid.NewGuid():N}";
+
+        var output = machine.Run($"Message -Message {encoded} -Icon 48", refused: false, mutex);
+
+        Assert.Contains("popup Não foi possível", output, StringComparison.Ordinal);
+        Assert.Contains("mutex False", output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("1", true)] // reinício antes de a CLI registrar a retomada: aplica de novo
+    [InlineData("3", false)] // no máximo três vezes
+    [InlineData("\0\0", true)] // arquivo cortado por queda de energia: não trava a tarefa
+    [InlineData("x", true)]
+    public void AnInterruptedApplyContinuesAtTheNextLogonWithoutLooping(string attempts, bool applies)
+    {
+        using var machine = new FakeMachine(administrator: true, installed: true);
+        machine.AddProfile();
+        File.WriteAllText(machine.Attempts, attempts);
+
+        var output = machine.Run("Apply", refused: false, $@"Local\WinProvision.Test.{Guid.NewGuid():N}");
+
+        Assert.Equal(applies, machine.Log.Contains("aplicado collection apply", StringComparison.Ordinal));
+        Assert.Contains("unregister -TaskName WinProvision First Run Apply", output, StringComparison.Ordinal);
+        Assert.False(File.Exists(machine.Attempts));
+    }
+
+    [Theory]
+    [InlineData(true, false)] // a tarefa não começa (outra conta no UAC, Agendador recusando)
+    [InlineData(false, true)] // conta comum
+    public void WithoutTheTaskTheApplyRunsWithinTheFirstLogon(bool administrator, bool taskStarts)
+    {
+        using var machine = new FakeMachine(administrator, installed: true);
+        machine.AddProfile();
+
+        var output = machine.Run("FirstLogon", refused: false, $@"Local\WinProvision.Test.{Guid.NewGuid():N}", taskStarts);
+
+        Assert.Contains("aplicado collection apply", machine.Log, StringComparison.Ordinal);
+        Assert.Contains("start -TaskName WinProvision Open App", output, StringComparison.Ordinal);
+        Assert.False(File.Exists(machine.Attempts));
+        // Uma tarefa só atrasada é encerrada antes de a aplicação rodar aqui.
+        Assert.InRange(output.IndexOf("stop -TaskName WinProvision First Run Apply", StringComparison.Ordinal),
+            0, output.IndexOf("start -TaskName WinProvision Open App", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("SetupComplete", true)]
+    [InlineData("Cleanup", false)]
+    public void TheNetworkQuestionIsTurnedOffOnlyBeforeTheDesktop(string phase, bool off)
+    {
+        using var machine = new FakeMachine(administrator: true, installed: true);
+
+        machine.Run(phase, refused: false, $@"Local\WinProvision.Test.{Guid.NewGuid():N}");
+
+        Assert.Equal(off, machine.NetworkPromptOff);
     }
 
     /// <summary>O script de verdade, com as pastas, a conta, a janela de aviso e o UAC trocados por dublês.</summary>
@@ -534,7 +689,7 @@ public sealed class WinPeFirstRunTests
             _administrator = administrator;
             _exe = Path.Combine(_root.FullName, "winprovision.cmd");
             if (installed)
-                File.WriteAllText(_exe, "@exit /b 0\r\n");
+                File.WriteAllText(_exe, "@echo aplicado %*\r\n@exit /b 0\r\n");
             Directory.CreateDirectory(Path.GetDirectoryName(Trigger)!);
             File.WriteAllText(Trigger, "");
         }
@@ -550,9 +705,32 @@ public sealed class WinPeFirstRunTests
             File.WriteAllText(Path.Combine(app.FullName, "WinProvision.Store-2.0.0-x64.msi"), "");
         }
 
+        public string Log => File.ReadAllText(Path.Combine(_root.FullName, "WinProvision", "Logs", "first-run.log"));
+
+        public string Attempts => Path.Combine(_root.FullName, WinPeFirstRunHooks.ApplyAttemptsFileName);
+
+        /// <summary>A CLI recusa como numa conta comum.</summary>
+        public void RefuseApply() => File.WriteAllText(_exe, "@echo recusado\r\n@exit /b 5\r\n");
+
+        public void AddProfile()
+        {
+            var app = Directory.CreateDirectory(Path.Combine(_root.FullName, "WinProvision", "App"));
+            File.WriteAllText(Path.Combine(app.FullName, "profile.json"), "{}");
+        }
+
+        /// <summary>Se a chave que cala a pergunta de rede foi criada (numa chave de teste do usuário).</summary>
+        public bool NetworkPromptOff
+        {
+            get
+            {
+                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(_marker + @"-net\NetworkPromptOff");
+                return key is not null;
+            }
+        }
+
         public string UserLog => Path.Combine(_root.FullName, "Local", "WinProvision", "Logs", "first-run.log");
 
-        public string Run(string phase, bool refused, string mutex)
+        public string Run(string phase, bool refused, string mutex, bool taskStarts = true, string shell = "explorer")
         {
             var script = WinPeFirstRunHooks.BuildScript()
                 .Replace("$env:SystemRoot", _root.FullName, StringComparison.Ordinal)
@@ -562,6 +740,7 @@ public sealed class WinPeFirstRunTests
                 .Replace("Join-Path \"$env:ProgramFiles\\WinProvision Store\" 'winprovision.exe'", $"'{_exe}'", StringComparison.Ordinal)
                 .Replace(ProvisioningMediaLayout.FirstRunRunningName, mutex, StringComparison.Ordinal)
                 .Replace(WinPeFirstRunHooks.LogonMarkerKey, _marker, StringComparison.Ordinal)
+                .Replace(WinPeFirstRunHooks.NetworkPromptOffKey, $@"HKCU:\{_marker}-net\NetworkPromptOff", StringComparison.Ordinal)
                 .Replace("[bool]([Security.Principal.WindowsIdentity]::GetCurrent().Claims | Where-Object Value -eq 'S-1-5-32-544')",
                     _administrator ? "$true" : "$false", StringComparison.Ordinal);
             var file = Path.Combine(_root.FullName, "script.ps1");
@@ -571,24 +750,40 @@ public sealed class WinPeFirstRunTests
                 function New-Object {
                     if ($args -contains '-ComObject') {
                         $shell = [pscustomobject]@{};
-                        $shell | Add-Member -MemberType ScriptMethod -Name Popup -Value { [Console]::WriteLine("popup $($args[0])"); 1 };
+                        $shell | Add-Member -MemberType ScriptMethod -Name Popup -Value {
+                            $held = $null;
+                            [Console]::WriteLine("popup $($args[0])");
+                            [Console]::WriteLine("mutex $([Threading.Mutex]::TryOpenExisting('{{mutex}}', [ref]$held))");
+                            1
+                        };
                         return $shell
                     }
                     Microsoft.PowerShell.Utility\New-Object @args
                 }
                 function Start-Process {
                     if ($args -contains 'msiexec.exe') { return [pscustomobject]@{ ExitCode = 1603 } }
+                    if ("$args" -like '*-Phase Message*') { [Console]::WriteLine("message $args"); return }
                     [Console]::WriteLine("runas $args");
                     if ('{{refused}}' -eq 'True') { throw 'canceled by the user' }
                 }
-                function Start-Sleep { }
-                function Register-ScheduledTask { }
-                function New-ScheduledTaskAction { }
-                function New-ScheduledTaskTrigger { }
-                function New-ScheduledTaskPrincipal { }
-                function New-ScheduledTaskSettingsSet { }
-                function Start-ScheduledTask { }
-                function Unregister-ScheduledTask { }
+                function Start-Sleep($Seconds) { [Console]::WriteLine("slept $Seconds") }
+                function Register-ScheduledTask { [Console]::WriteLine("register $args") }
+                function New-ScheduledTaskAction { "action $args" }
+                function New-ScheduledTaskTrigger { "trigger $args" }
+                function New-ScheduledTaskPrincipal { "principal $args" }
+                function New-ScheduledTaskSettingsSet { "settings $args" }
+                function Stop-ScheduledTask { [Console]::WriteLine("stop $args") }
+                # The real task starts in another process and counts itself first.
+                function Start-ScheduledTask {
+                    [Console]::WriteLine("start $args");
+                    if ('{{taskStarts}}' -eq 'True' -and "$args" -like '*First Run Apply*') { Set-Content -LiteralPath '{{Attempts}}' -Value 0 }
+                }
+                function Unregister-ScheduledTask { [Console]::WriteLine("unregister $args") }
+                function Get-Process {
+                    $session = [Diagnostics.Process]::GetCurrentProcess().SessionId;
+                    '{{shell}}' -split ',' | Where-Object { $_ } | ForEach-Object { [pscustomobject]@{ ProcessName = $_; SessionId = $session } }
+                }
+                [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false;
                 & '{{file}}' -Phase {{phase}};
                 """, new UTF8Encoding(true));
             return RunPowerShell("-ExecutionPolicy", "Bypass", "-File", test);
@@ -597,6 +792,7 @@ public sealed class WinPeFirstRunTests
         public void Dispose()
         {
             Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(_marker, throwOnMissingSubKey: false);
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(_marker + "-net", throwOnMissingSubKey: false);
             _root.Delete(recursive: true);
         }
     }
@@ -639,7 +835,12 @@ public sealed class WinPeFirstRunTests
 
     private static string RunPowerShell(params string[] arguments)
     {
-        var start = new ProcessStartInfo("powershell.exe") { RedirectStandardOutput = true, UseShellExecute = false };
+        var start = new ProcessStartInfo("powershell.exe")
+        {
+            RedirectStandardOutput = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            UseShellExecute = false,
+        };
         foreach (var argument in new[] { "-NoProfile", "-NonInteractive" }.Concat(arguments))
             start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;

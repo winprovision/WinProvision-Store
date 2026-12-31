@@ -11,8 +11,10 @@ namespace WinProvision.Extensions.WinPe.Agent;
 /// <summary>
 /// Faz o Windows recém-aplicado instalar o WinProvision e aplicar <c>C:\WinProvision\App</c>, por dois gatilhos da
 /// Microsoft. <c>SetupComplete.cmd</c> (SYSTEM) só instala o MSI; o Windows o ignora com chave OEM, exceto no Enterprise e
-/// no Server. Por isso o <c>FirstLogonCommands</c> instala o que faltar, aplica a pasta e abre o aplicativo. Sem arquivo de
-/// resposta é criado um que só tem esses comandos, então o OOBE continua fazendo todas as perguntas.
+/// no Server. Por isso o <c>FirstLogonCommands</c> instala o que faltar e só agenda a aplicação: o Windows não mostra a área
+/// de trabalho enquanto esses comandos rodam, e a animação do primeiro logon cobriria a tela de andamento. A tarefa
+/// <see cref="ApplyTaskName"/> (mesmo usuário, elevada, interativa) espera a área de trabalho, aplica a pasta e abre o
+/// aplicativo. Sem arquivo de resposta é criado um que só tem esses comandos, então o OOBE continua fazendo todas as perguntas.
 /// Um terceiro gatilho, na pasta Inicializar de todos os usuários, cobre o app que não chegou a ser instalado (chave OEM com
 /// primeira conta comum): só age no logon de um administrador e sai assim que o MSI é instalado.
 /// </summary>
@@ -20,6 +22,7 @@ namespace WinProvision.Extensions.WinPe.Agent;
 /// https://learn.microsoft.com/windows-hardware/manufacture/desktop/add-a-custom-script-to-windows-setup
 /// https://learn.microsoft.com/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-firstlogoncommands
 /// https://learn.microsoft.com/windows-hardware/manufacture/desktop/windows-setup-automation-overview
+/// https://learn.microsoft.com/powershell/module/scheduledtasks/register-scheduledtask
 /// </remarks>
 internal static partial class WinPeFirstRunHooks
 {
@@ -27,6 +30,17 @@ internal static partial class WinPeFirstRunHooks
     internal const string OriginalSetupComplete = "SetupComplete.original.cmd";
     internal const string OpenTaskName = "WinProvision Open App";
     internal const string CleanupTaskName = ProvisioningMediaLayout.AnswerCleanupTaskName;
+    internal const string ApplyTaskName = ProvisioningMediaLayout.FirstRunApplyTaskName;
+
+    /// <summary>Guarda o número de vezes que a tarefa começou; o primeiro logon o usa para saber que ela começou.</summary>
+    internal const string ApplyAttemptsFileName = "WinProvisionFirstRun.apply";
+
+    /// <summary>
+    /// Com a chave presente, o Windows não pergunta se o computador pode ser descoberto na rede, que fica como pública.
+    /// A Microsoft a documenta para o Windows 7 e o Server 2008 R2:
+    /// https://learn.microsoft.com/previous-versions/windows/it-pro/windows-server-2008-R2-and-2008/gg252535(v=ws.10)
+    /// </summary>
+    internal const string NetworkPromptOffKey = @"HKLM:\SYSTEM\CurrentControlSet\Control\Network\NewNetworkWindowOff";
 
     internal const string AwaitAdministratorName = "WinProvisionAwaitAdministrator.cmd";
     internal const string StartupFolder = @"ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp";
@@ -67,6 +81,9 @@ internal static partial class WinPeFirstRunHooks
         HookFirstLogon(fileSystem, windowsRoot);
         HookAdministratorLogon(fileSystem, windowsRoot);
         CreateLogFiles(fileSystem, windowsRoot);
+        // Criado aqui, e não pelo primeiro comando: os FirstLogonCommands podem começar juntos, e o SetupComplete não roda
+        // com chave OEM. A limpeza, o último comando, o apaga.
+        fileSystem.WriteAllText(Path.Combine(scripts, ProvisioningMediaLayout.FirstRunPendingName), "");
     }
 
     // Uma conta comum cria pastas em ProgramData e poderia trocar uma vazia por uma junção, desviando o que o processo
@@ -232,13 +249,24 @@ internal static partial class WinPeFirstRunHooks
 
     /// <summary>O script que os gatilhos rodam. O arquivo de trava impede duas instalações ao mesmo tempo.</summary>
     internal static string BuildScript() => $$"""
-        param([ValidateSet('SetupComplete', 'FirstLogon', 'Cleanup', 'Startup', 'AwaitAdministrator')][string]$Phase = 'FirstLogon', [switch]$FromStartup)
+        param([ValidateSet('SetupComplete', 'FirstLogon', 'Apply', 'Cleanup', 'Startup', 'AwaitAdministrator', 'Message')][string]$Phase = 'FirstLogon', [switch]$FromStartup, [string]$Message, [int]$Icon)
         $ProgressPreference = 'SilentlyContinue';
         # Deny-only groups are claims too: an administrator without elevation is still one.
         function Test-Administrator { [bool]([Security.Principal.WindowsIdentity]::GetCurrent().Claims | Where-Object Value -eq 'S-1-5-32-544') }
-        function Show-FirstRunMessage([string]$English, [string]$Portuguese, [int]$Icon) {
+        function Show-Popup([string]$Text, [int]$Kind) {
+            $null = (New-Object -ComObject WScript.Shell).Popup($Text, 0, 'WinProvision Store', $Kind -bor 0x40000);
+        }
+        # A popup waits for a click. Inside the first logon commands it would hold the logon behind the animation, where
+        # nobody sees it: another process shows it once the desktop is up.
+        function Show-FirstRunMessage([string]$English, [string]$Portuguese, [int]$Kind) {
             $text = if ((Get-UICulture).Name -like 'pt*') { $Portuguese } else { $English };
-            $null = (New-Object -ComObject WScript.Shell).Popup($text, 0, 'WinProvision Store', $Icon -bor 0x40000);
+            if ($Phase -ne 'FirstLogon' -or $FromStartup) { Show-Popup $text $Kind; return }
+            $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($text));
+            try {
+                Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -WindowStyle Hidden -ErrorAction Stop `
+                    -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Phase Message -Message $encoded -Icon $Kind";
+            }
+            catch { Write-FirstRunLog "Could not show the message: $_" }
         }
         $waiting = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\{{AwaitAdministratorName}}";
         try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}
@@ -281,8 +309,9 @@ internal static partial class WinPeFirstRunHooks
             return
         }
 
-        # Exists while this script runs: the setup screen waits for it before restarting or signing out.
-        $running = New-Object System.Threading.Mutex($false, '{{ProvisioningMediaLayout.FirstRunRunningName}}');
+        # Exists while this script runs: the setup screen waits for it before restarting or signing out. A message on
+        # screen is not work to wait for.
+        if ($Phase -ne 'Message') { $running = New-Object System.Threading.Mutex($false, '{{ProvisioningMediaLayout.FirstRunRunningName}}') }
 
         # SetupComplete (SYSTEM) creates the log and a standard account can only read it: that account gets its own.
         try { [IO.File]::Open($log, 'Append', 'Write', 'ReadWrite').Dispose() }
@@ -305,10 +334,10 @@ internal static partial class WinPeFirstRunHooks
             Set-Content -LiteralPath $firstLogonDone -Value (Get-Date -Format s) -ErrorAction SilentlyContinue;
         }
 
-        # The setup screen holds "Restart" and "Sign out" while this file exists: the answer file may still have commands
-        # after this one, ending with Cleanup. The Startup folder trigger has no command after it.
+        # Created on the media. The setup screen holds "Restart" and "Sign out" while it exists: the answer file may still have
+        # commands running, ending with Cleanup. The Startup folder trigger has no command after it.
         $pending = Join-Path $PSScriptRoot '{{ProvisioningMediaLayout.FirstRunPendingName}}';
-        if ($Phase -eq 'FirstLogon' -and -not $FromStartup) { Set-Content -LiteralPath $pending -Value '' -ErrorAction SilentlyContinue }
+        if ($Phase -eq 'FirstLogon' -and $FromStartup) { Remove-Item -LiteralPath $pending -Force -ErrorAction SilentlyContinue }
 
         # Cached copies of the answer file. They carry passwords and the Wi-Fi key.
         $answers = @("$env:SystemRoot\Panther\unattend.xml", "$env:SystemRoot\Panther\unattend-original.xml", "$env:SystemRoot\Panther\Unattend\unattend.xml",
@@ -337,10 +366,12 @@ internal static partial class WinPeFirstRunHooks
 
         if ($Phase -eq 'Startup') {
             Clear-AnswerFileSecrets $answers
-            # This task can fire while the first logon is still running its commands. The files go only after the FirstLogon
-            # phase ended, or when someone had already signed in before this boot (an interrupted logon).
-            if (-not (Test-Path -LiteralPath $firstLogonDone)) {
-                $boot = (Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue).LastBootUpTime;
+            # This task can fire while the first logon is still running its commands. The files go only when the FirstLogon
+            # phase ended before this boot, or when someone had already signed in before it (an interrupted logon).
+            # A mark left during this boot does not count: the later commands may still be running.
+            $boot = (Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue).LastBootUpTime;
+            $done = Get-Item -LiteralPath $firstLogonDone -Force -ErrorAction SilentlyContinue;
+            if (-not ($done -and $done.LastWriteTime -lt $boot)) {
                 $earlier = Get-CimInstance Win32_UserProfile -Filter 'Special = False' -ErrorAction SilentlyContinue |
                     Where-Object { $_.LocalPath -notlike '*\defaultuser*' } |
                     Where-Object { $item = Get-Item -LiteralPath $_.LocalPath -Force -ErrorAction SilentlyContinue; $item -and $item.CreationTime -lt $boot };
@@ -348,10 +379,118 @@ internal static partial class WinPeFirstRunHooks
             }
         }
         if ($Phase -in 'Cleanup', 'Startup') {
+            Write-FirstRunLog 'Cleanup started.';
             Remove-Item -LiteralPath $pending -Force -ErrorAction SilentlyContinue;
             foreach ($path in $answers) { Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue }
             Unregister-ScheduledTask -TaskName '{{CleanupTaskName}}' -Confirm:$false -ErrorAction SilentlyContinue;
+            Write-FirstRunLog 'Cleanup finished.';
             return
+        }
+
+        # The setup screen needs the desktop: the first logon animation covers it until the first logon commands end.
+        # Explorer alone is not enough, so the pending file (removed by the last command) and the animation count too.
+        # A pending file that stays with the desktop already up is not waited for long: no Cleanup may be coming.
+        function Wait-Desktop([int]$Attempts = 180, [int]$Seconds = 5, [int]$PendingAttempts = 24) {
+            $session = [Diagnostics.Process]::GetCurrentProcess().SessionId;
+            $held = 0;
+            for ($i = 0; $i -lt $Attempts; $i++) {
+                $mine = @(Get-Process -Name explorer, FirstLogonAnim -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session | ForEach-Object ProcessName);
+                if ($mine -contains 'explorer' -and $mine -notcontains 'FirstLogonAnim') {
+                    if (-not (Test-Path -LiteralPath $pending)) {
+                        Start-Sleep -Seconds 10;
+                        return
+                    }
+                    if (++$held -ge $PendingAttempts) {
+                        Write-FirstRunLog 'The first logon commands did not report their end; going on.';
+                        return
+                    }
+                }
+                Start-Sleep -Seconds $Seconds;
+            }
+            Write-FirstRunLog 'The desktop did not show up in time; going on.';
+        }
+
+        if ($Phase -eq 'Message') {
+            Wait-Desktop;
+            Show-Popup ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Message))) $Icon;
+            return
+        }
+
+        function Invoke-FirstRunApply {
+            $content = @('{{ProvisioningMediaLayout.ProfileFileName}}', '{{ProvisioningMediaLayout.OfflineCollectionFileName}}', '{{ProvisioningMediaLayout.OnlineCollectionFileName}}', '{{ProvisioningMediaLayout.OfficeXmlFileName}}') |
+                Where-Object { Test-Path -LiteralPath (Join-Path $folder $_) };
+            if ($content) {
+                $since = (Get-Date).ToUniversalTime().AddSeconds(-5);
+                $screenShown = $false;
+                & $exe collection apply $folder --yes --new-users --setup-screen 2>&1 | ForEach-Object {
+                    if ("$_" -eq '{{ProvisioningMediaLayout.SetupScreenShownMarker}}') { $screenShown = $true }
+                    Add-FirstRunLog "$_"
+                };
+                $code = $LASTEXITCODE;
+                Write-FirstRunLog "collection apply exit code: $code";
+                if ($code -eq 5 -and -not (Test-Administrator)) {
+                    $armed = Get-Item -LiteralPath "$env:SystemRoot\Setup\Scripts\{{ProvisioningMediaLayout.CollectionResumeFolderName}}\{{ProvisioningMediaLayout.ResumeArmedFileName}}" -ErrorAction SilentlyContinue;
+                    if ($armed -and $armed.LastWriteTimeUtc -ge $since) {
+                        $english = "This account is not an administrator.`nSign in as an administrator: the setup continues by itself.";
+                        $portuguese = "Esta conta não é administradora.`nEntre com um administrador: a preparação continua sozinha.";
+                    }
+                    else {
+                        $english = "This account is not an administrator and nothing was installed.`nSign in as an administrator and apply $folder in WinProvision Store > Provisioning > Programs.";
+                        $portuguese = "Esta conta não é administradora e nada foi instalado.`nEntre com um administrador e aplique $folder em WinProvision Store > Provisionamento > Programas.";
+                    }
+                    # The setup screen already says it; the popup is only for when the screen did not open.
+                    if (-not $screenShown) {
+                        Show-FirstRunMessage $english $portuguese 0x30;
+                    }
+                }
+            }
+
+            # Done: a restart while the app opens must not apply everything again.
+            Remove-ApplyTask;
+
+            # A scheduled task with limited rights opens the app without the administrator token, even before the shell is ready.
+            try {
+                $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name;
+                $null = Register-ScheduledTask -Force -ErrorAction Stop -TaskName '{{OpenTaskName}}' `
+                    -Action (New-ScheduledTaskAction -Execute $app) `
+                    -Principal (New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited) `
+                    -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero));
+                Start-ScheduledTask -TaskName '{{OpenTaskName}}' -ErrorAction Stop;
+                Start-Sleep -Seconds 10;
+                Unregister-ScheduledTask -TaskName '{{OpenTaskName}}' -Confirm:$false;
+            }
+            catch { Write-FirstRunLog "Could not open the app: $_" }
+        }
+
+        $applyTask = '{{ApplyTaskName}}';
+        $applyAttempts = Join-Path $PSScriptRoot '{{ApplyAttemptsFileName}}';
+        function Remove-ApplyTask {
+            Unregister-ScheduledTask -TaskName $applyTask -Confirm:$false -ErrorAction SilentlyContinue;
+            Remove-Item -LiteralPath $applyAttempts -Force -ErrorAction SilentlyContinue;
+        }
+
+        # Runs in the task, and again at the next logon when a restart interrupted it.
+        if ($Phase -eq 'Apply') {
+            # A file cut short by a power loss counts as never started instead of failing the task at every logon.
+            # The CLI removes this task when it registers its own retake, so a restart after that is the retake's job.
+            $started = 0;
+            $null = [int]::TryParse("$(Get-Content -LiteralPath $applyAttempts -ErrorAction SilentlyContinue)", [ref]$started);
+            $count = 1 + $started;
+            Set-Content -LiteralPath $applyAttempts -Value $count -ErrorAction SilentlyContinue;
+            if ($count -gt 3) {
+                Write-FirstRunLog 'The setup was interrupted three times; it is not started again.';
+                Remove-ApplyTask;
+                return
+            }
+            Wait-Desktop;
+            Invoke-FirstRunApply;
+            return
+        }
+
+        # Before the desktop: the network discovery question would cover the setup screen.
+        if ($Phase -in 'SetupComplete', 'FirstLogon') {
+            try { if (-not (Test-Path -LiteralPath '{{NetworkPromptOffKey}}')) { $null = New-Item -Path '{{NetworkPromptOffKey}}' -Force -ErrorAction Stop } }
+            catch { Write-FirstRunLog "Could not turn off the network discovery question: $_" }
         }
 
         # An interrupted or non-elevated logon never reaches the last command: a later startup finishes the cleanup.
@@ -395,7 +534,7 @@ internal static partial class WinPeFirstRunHooks
         if ($Phase -eq 'FirstLogon' -and -not (Test-Path -LiteralPath $exe) -and -not (Test-Administrator) -and (Test-Path -LiteralPath $waiting)) {
             Write-FirstRunLog 'This account is not an administrator: the installation waits for one.';
             Set-FirstLogonDone;
-            # The message waits for a click: another session must not take this run as still working.
+            # A message that waits for a click: another session must not take this run as still working.
             $running.Dispose();
             Show-FirstRunMessage "Nothing was installed yet: this account is not an administrator.`nSign in as an administrator: the setup continues." "Nada foi instalado ainda: esta conta não é administradora.`nEntre com um administrador: a preparação continua." 0x30;
             exit 5
@@ -430,47 +569,33 @@ internal static partial class WinPeFirstRunHooks
             exit 1
         }
 
-        $content = @('{{ProvisioningMediaLayout.ProfileFileName}}', '{{ProvisioningMediaLayout.OfflineCollectionFileName}}', '{{ProvisioningMediaLayout.OnlineCollectionFileName}}', '{{ProvisioningMediaLayout.OfficeXmlFileName}}') |
-            Where-Object { Test-Path -LiteralPath (Join-Path $folder $_) };
-        if ($content) {
-            $since = (Get-Date).ToUniversalTime().AddSeconds(-5);
-            $screenShown = $false;
-            & $exe collection apply $folder --yes --new-users --setup-screen 2>&1 | ForEach-Object {
-                if ("$_" -eq '{{ProvisioningMediaLayout.SetupScreenShownMarker}}') { $screenShown = $true }
-                Add-FirstRunLog "$_"
-            };
-            $code = $LASTEXITCODE;
-            Write-FirstRunLog "collection apply exit code: $code";
-            if ($code -eq 5 -and -not (Test-Administrator)) {
-                $armed = Get-Item -LiteralPath "$env:SystemRoot\Setup\Scripts\{{ProvisioningMediaLayout.CollectionResumeFolderName}}\{{ProvisioningMediaLayout.ResumeArmedFileName}}" -ErrorAction SilentlyContinue;
-                $pt = (Get-UICulture).Name -like 'pt*';
-                if ($armed -and $armed.LastWriteTimeUtc -ge $since) {
-                    $message = "This account is not an administrator.`nSign in as an administrator: the setup continues by itself.";
-                    if ($pt) { $message = "Esta conta não é administradora.`nEntre com um administrador: a preparação continua sozinha." }
-                }
-                else {
-                    $message = "This account is not an administrator and nothing was installed.`nSign in as an administrator and apply $folder in WinProvision Store > Provisioning > Programs.";
-                    if ($pt) { $message = "Esta conta não é administradora e nada foi instalado.`nEntre com um administrador e aplique $folder em WinProvision Store > Provisionamento > Programas." }
-                }
-                # The setup screen already says it; the popup is only for when the screen did not open.
-                if (-not $screenShown) {
-                    $null = (New-Object -ComObject WScript.Shell).Popup($message, 0, 'WinProvision Store', 0x30 -bor 0x40000);
+        # Only schedules the apply: it has to run after this command returns. The task must be seen starting, or the apply
+        # runs right here (standard account, another administrator's credentials, Task Scheduler refusing).
+        $scheduled = $false;
+        if (Test-Administrator) {
+            try {
+                Remove-Item -LiteralPath $applyAttempts -Force -ErrorAction SilentlyContinue;
+                $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name;
+                $null = Register-ScheduledTask -Force -ErrorAction Stop -TaskName $applyTask `
+                    -Action (New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Phase Apply") `
+                    -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $user) `
+                    -Principal (New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest) `
+                    -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -Priority 4);
+                Start-ScheduledTask -TaskName $applyTask -ErrorAction Stop;
+                for ($i = 0; $i -lt 120 -and -not $scheduled; $i++) {
+                    $scheduled = Test-Path -LiteralPath $applyAttempts;
+                    if (-not $scheduled) { Start-Sleep -Seconds 1 }
                 }
             }
+            catch { Write-FirstRunLog "Could not schedule the setup: $_" }
         }
-
-        # A scheduled task with limited rights opens the app without the administrator token, even before the shell is ready.
-        try {
-            $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name;
-            $null = Register-ScheduledTask -Force -ErrorAction Stop -TaskName '{{OpenTaskName}}' `
-                -Action (New-ScheduledTaskAction -Execute $app) `
-                -Principal (New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited) `
-                -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero));
-            Start-ScheduledTask -TaskName '{{OpenTaskName}}' -ErrorAction Stop;
-            Start-Sleep -Seconds 10;
-            Unregister-ScheduledTask -TaskName '{{OpenTaskName}}' -Confirm:$false;
+        if (-not $scheduled) {
+            # A task that is only late must not apply at the same time.
+            Stop-ScheduledTask -TaskName $applyTask -ErrorAction SilentlyContinue;
+            Remove-ApplyTask;
+            Write-FirstRunLog 'Applying within the first logon.';
+            Invoke-FirstRunApply;
         }
-        catch { Write-FirstRunLog "Could not open the app: $_" }
         Set-FirstLogonDone;
         """.ReplaceLineEndings("\r\n");
 }

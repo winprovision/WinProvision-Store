@@ -127,6 +127,10 @@ internal static class CollectionResumePlanner
                 -Trigger @(({{logon}}), $connected) `
                 -Principal ({{principal}}) `
                 -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 6));
+            # A retomada assume: a aplicação do primeiro logon não recomeça. Remover a tarefa não encerra a que está rodando.
+            Unregister-ScheduledTask -TaskName '{{ProvisioningMediaLayout.FirstRunApplyTaskName}}' -Confirm:$false -ErrorAction SilentlyContinue;
+            # Sem a tarefa para remover, o PowerShell 5.1 sairia com 1 e o registro feito pareceria falho.
+            exit 0;
             """.ReplaceLineEndings("\n");
     }
 

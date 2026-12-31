@@ -75,6 +75,12 @@ public static class ProvisioningMediaLayout
     /// <summary>Pasta da retomada do <c>collection apply</c> em <c>Windows\Setup\Scripts</c>.</summary>
     public const string CollectionResumeFolderName = "WinProvisionCollectionResume";
 
+    /// <summary>
+    /// Tarefa que aplica a pasta App depois do primeiro logon. O registro da retomada do <c>collection apply</c> a remove:
+    /// daí em diante, um reinício é assunto da retomada, mesmo que ela termine antes do logon seguinte.
+    /// </summary>
+    public const string FirstRunApplyTaskName = "WinProvision First Run Apply";
+
     /// <summary>Gravado na pasta da retomada quando a tarefa para o logon de um administrador foi mesmo registrada.</summary>
     public const string ResumeArmedFileName = "armed";
 

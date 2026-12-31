@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Win32;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -213,6 +214,35 @@ public sealed class CollectionApplyTests : IDisposable
         Assert.Equal(["App.One", "App.Two"], provider.InstalledAttempts);
     }
 
+    /// <summary>A tarefa do primeiro logon pode não existir (conta comum, retomada depois de reinício).</summary>
+    [Fact]
+    public void RegisteringTheResumeSucceedsWithoutAFirstRunApplyTask()
+    {
+        var script = """
+            function Get-CimClass { }
+            function New-CimInstance { }
+            function New-ScheduledTaskTrigger { }
+            function New-ScheduledTaskAction { }
+            function New-ScheduledTaskPrincipal { }
+            function New-ScheduledTaskSettingsSet { }
+            function Register-ScheduledTask { }
+            function Unregister-ScheduledTask { [CmdletBinding()] param($TaskName, [switch]$Confirm) $PSCmdlet.WriteError([Management.Automation.ErrorRecord]::new([Exception]::new('missing'), 'missing', 'ObjectNotFound', $TaskName)) }
+
+            """ + CollectionResumePlanner.BuildRegisterCommand(@"C:\Windows\Setup\Scripts\resume.ps1");
+        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"))
+        {
+            CreateNoWindow = true,
+            UseShellExecute = false,
+        };
+        foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-EncodedCommand", Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script)) })
+            start.ArgumentList.Add(argument);
+
+        using var process = Process.Start(start)!;
+        process.WaitForExit();
+
+        Assert.Equal(0, process.ExitCode);
+    }
+
     [Fact]
     public void ResumeScriptPreservesOnlineCheckRetriesEventTriggerAndLeastPrivilegeArgs()
     {
@@ -232,6 +262,9 @@ public sealed class CollectionApplyTests : IDisposable
         var register = CollectionResumePlanner.BuildRegisterCommand(@"C:\Windows\Setup\Scripts\WinProvisionCollectionResume\resume.ps1");
         Assert.Contains("EventID=10000", register, StringComparison.Ordinal);
         Assert.Contains("New-ScheduledTaskTrigger -AtLogOn", register, StringComparison.Ordinal);
+        // Registrada a retomada, a tarefa do primeiro logon sai: ela não reaplica depois de um reinício.
+        Assert.InRange(register.IndexOf("Unregister-ScheduledTask -TaskName 'WinProvision First Run Apply'", StringComparison.Ordinal),
+            register.IndexOf("Register-ScheduledTask -Force -TaskName 'WinProvision Collection Resume'", StringComparison.Ordinal) + 1, register.Length);
 
         var leastPrivilegeArgs = CollectionResumePlanner.ArgumentsForLeastPrivilege(@"C:\WinProvision\App\", allowUnsigned: false, @"C:\Temp\child.json");
         Assert.Contains("--relaunched", leastPrivilegeArgs, StringComparison.Ordinal);
