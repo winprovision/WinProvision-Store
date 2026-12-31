@@ -28,12 +28,13 @@ Na mesma página, você também pode gerar um arquivo `.zip` com os instaladores
 
 ## Página App
 
-A página **App** aplica uma coleção já pronta, sem abri-la para edição:
+A página **App** aplica um perfil de configurações, uma coleção já pronta (sem abri-la para edição) e o Office. Cada um é opcional:
 
+- **Perfil de configurações (opcional):** o `.json` de um [perfil](../provisionamento/perfis-de-provisionamento.md). As imagens que ele cita precisam estar ao lado dele.
 - **Coleção:** um `.ubundle`, um `.json` do WinGet ou um `.zip` offline.
 - **Office (opcional):** um `office.xml` gerado na [página Office](../provisionamento/microsoft-office.md).
-- **Aplicar neste PC:** depois da sua confirmação, pede administrador uma vez e roda `winprovision collection apply`. Uma janela mostra o andamento e o resumo; se a rede faltar ou o computador reiniciar, a instalação é retomada.
-- **Levar para outra máquina:** escolha o MSI do WinProvision Store e use **Exportar online** ou **Exportar offline (ZIP)** para montar a pasta `WinProvision\App\`, usada no [primeiro logon](../provisionamento/instalacao-automatizada-windows.md#primeiro-logon). Um `.zip` já é offline e só permite a segunda.
+- **Aplicar neste PC:** depois da sua confirmação, pede administrador uma vez e roda `winprovision collection apply`, que aplica as configurações, depois os programas e por fim o Office. Uma janela mostra o andamento e o resumo; se a rede faltar ou o computador reiniciar, a instalação é retomada.
+- **Levar para outra máquina:** escolha o MSI do WinProvision Store e use **Exportar online** ou **Exportar offline (ZIP)** para montar a pasta `WinProvision\App\`, usada no [primeiro logon](../provisionamento/instalacao-automatizada-windows.md#primeiro-logon). Um `.zip` já é offline e só permite a segunda. Só o perfil, sem coleção, usa **Exportar online**.
 
 ## Pela linha de comando
 

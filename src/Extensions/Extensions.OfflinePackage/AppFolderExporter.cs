@@ -9,18 +9,21 @@ public sealed record AppFolderExportRequest(
     string? OnlineBundlePath = null,
     string? OfflineZipPath = null,
     string? OfficeXmlPath = null,
-    IReadOnlyList<OfflineSkipped>? Skipped = null);
+    IReadOnlyList<OfflineSkipped>? Skipped = null,
+    string? ProfilePath = null,
+    IReadOnlyList<string>? ProfileImages = null);
 
 public sealed record AppFolderExportResult(
     string AppDirectory,
     string MsiPath,
     string? CollectionPath,
     string? OfficeXmlPath,
-    IReadOnlyList<OfflineSkipped> Skipped);
+    IReadOnlyList<OfflineSkipped> Skipped,
+    string? ProfilePath = null);
 
 /// <summary>
 /// Monta a pasta <c>WinProvision\App\</c> pronta para a mídia de instalação (MSI + coleção online ou ZIP offline +
-/// <c>office.xml</c> opcional), usando os caminhos canônicos de <see cref="ProvisioningMediaLayout"/>.
+/// <c>office.xml</c> e <c>profile.json</c> com as imagens dele, opcionais), usando os caminhos canônicos de <see cref="ProvisioningMediaLayout"/>.
 /// </summary>
 public static class AppFolderExporter
 {
@@ -36,11 +39,23 @@ public static class AppFolderExporter
 
         var hasOnline = !string.IsNullOrWhiteSpace(request.OnlineBundlePath);
         var hasOffline = !string.IsNullOrWhiteSpace(request.OfflineZipPath);
-        if (hasOnline == hasOffline)
-            return OperationResults.Fail<AppFolderExportResult>(OperationErrorCode.InvalidArgument, "Informe exatamente uma coleção: online (.ubundle) ou offline (.zip).");
+        var hasProfile = !string.IsNullOrWhiteSpace(request.ProfilePath);
+        if ((hasOnline && hasOffline) || (!hasOnline && !hasOffline && !hasProfile))
+            return OperationResults.Fail<AppFolderExportResult>(OperationErrorCode.InvalidArgument, "Informe uma coleção, online (.ubundle) ou offline (.zip), ou um perfil.");
 
-        var sourceCollection = hasOffline ? request.OfflineZipPath! : request.OnlineBundlePath!;
-        if (!File.Exists(sourceCollection))
+        var profileImages = request.ProfileImages ?? [];
+        // As imagens são gravadas no mesmo caminho dentro da pasta App: nada pode sair dela.
+        if (profileImages.FirstOrDefault(image => Path.IsPathRooted(image) || image.Split('/', '\\').Contains("..")) is { } outside)
+            return OperationResults.Fail<AppFolderExportResult>(OperationErrorCode.InvalidArgument, $"Caminho de imagem inválido no perfil: '{outside}'.");
+        var profileFolder = hasProfile ? Path.GetDirectoryName(Path.GetFullPath(request.ProfilePath!))! : "";
+        if (hasProfile && profileImages.Select(image => Path.GetFullPath(image, profileFolder)).Prepend(request.ProfilePath!)
+                .FirstOrDefault(file => !File.Exists(file)) is { } missing)
+        {
+            return OperationResults.Fail<AppFolderExportResult>(OperationErrorCode.InvalidArgument, $"Arquivo do perfil não encontrado: '{missing}'.");
+        }
+
+        var sourceCollection = hasOffline ? request.OfflineZipPath : hasOnline ? request.OnlineBundlePath : null;
+        if (sourceCollection is not null && !File.Exists(sourceCollection))
             return OperationResults.Fail<AppFolderExportResult>(OperationErrorCode.InvalidArgument, $"Coleção não encontrada: '{sourceCollection}'.");
 
         if (!string.IsNullOrWhiteSpace(request.OfficeXmlPath) && !File.Exists(request.OfficeXmlPath))
@@ -64,7 +79,24 @@ public static class AppFolderExporter
 
             // Copia primeiro para não apagar nada antes de garantir que os novos arquivos foram gravados.
             CopyIfDifferent(request.MsiPath, destMsi);
-            CopyIfDifferent(sourceCollection, destCollection);
+            if (sourceCollection is not null)
+                CopyIfDifferent(sourceCollection, destCollection);
+
+            var profileDestination = Path.Combine(appDirectory, ProvisioningMediaLayout.ProfileFileName);
+            if (hasProfile)
+            {
+                CopyIfDifferent(request.ProfilePath!, profileDestination);
+                foreach (var image in profileImages)
+                {
+                    var destination = Path.GetFullPath(image, appDirectory);
+                    Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                    CopyIfDifferent(Path.GetFullPath(image, profileFolder), destination);
+                }
+            }
+            else
+            {
+                DeleteIfExists(profileDestination);
+            }
 
             string? destOffice = null;
             if (!string.IsNullOrWhiteSpace(request.OfficeXmlPath))
@@ -78,14 +110,17 @@ public static class AppFolderExporter
             }
 
             DeleteIfExists(otherCollection);
+            if (sourceCollection is null)
+                DeleteIfExists(destCollection);
             RemovePreviousExportedMsis(appDirectory, destMsi);
 
             return OperationResults.Ok(new AppFolderExportResult(
                 appDirectory,
                 destMsi,
-                destCollection,
+                sourceCollection is null ? null : destCollection,
                 destOffice,
-                request.Skipped ?? []));
+                request.Skipped ?? [],
+                hasProfile ? profileDestination : null));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -125,6 +160,10 @@ public static class AppFolderExporter
         if (string.Equals(fullSource, fullDestination, StringComparison.OrdinalIgnoreCase))
             return;
 
+        // Somente leitura (o que veio de um DVD) impediria sobrescrever agora ou na próxima exportação.
+        if (File.Exists(fullDestination))
+            File.SetAttributes(fullDestination, FileAttributes.Normal);
         File.Copy(fullSource, fullDestination, overwrite: true);
+        File.SetAttributes(fullDestination, FileAttributes.Normal);
     }
 }

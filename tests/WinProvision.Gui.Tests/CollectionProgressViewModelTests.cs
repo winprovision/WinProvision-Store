@@ -25,6 +25,21 @@ public sealed class CollectionProgressViewModelTests
     }
 
     [Fact]
+    public void WaitingForTheInternetAndWarningsAreShownWithTheReason()
+    {
+        var model = new CollectionProgressViewModel();
+        var preparing = model.Current;
+
+        model.Handle(new(CollectionProgressChannel.Working, WaitingForNetwork: true));
+        Assert.NotEqual(preparing, model.Current);
+
+        model.Handle(new(CollectionProgressChannel.Item, "settings|theme", "Tema", AppCollectionItemStatus.Installed, "aplicado em parte.", Warning: true));
+
+        var row = Assert.Single(model.Items);
+        Assert.Equal("aplicado em parte.", row.Detail);
+    }
+
+    [Fact]
     public void ClosedChannelWithoutTheEndMeansInterrupted()
     {
         var model = new CollectionProgressViewModel();

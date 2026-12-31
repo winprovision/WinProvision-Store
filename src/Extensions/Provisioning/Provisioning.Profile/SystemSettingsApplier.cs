@@ -114,7 +114,9 @@ public sealed class SystemSettingsApplier(IRegistryService registry, IProcessRun
 
         var result = await RunElevatedAsync(PowerShellPath, ["-NoProfile", "-NonInteractive", "-Command", script],
             "o DNS não foi alterado.", cancellationToken).ConfigureAwait(false);
-        return result.NativeExitCode == 3 ? Warning("nenhum adaptador de rede físico conectado; o DNS não mudou.") : result;
+        return result.NativeExitCode == 3
+            ? new(OperationStatus.PartialSuccess, OperationErrorCode.NetworkUnavailable, "nenhum adaptador de rede físico conectado; o DNS não mudou.")
+            : result;
     }
 
     // Num processo com Bypass (primeiro logon), Set-ExecutionPolicy grava e mesmo assim lança erro, porque o escopo

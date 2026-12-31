@@ -21,7 +21,8 @@ internal static class CollectionResumePlanner
         bool allowUnsigned,
         string logPath,
         bool requiresInternet = true,
-        bool silent = false)
+        bool silent = false,
+        bool newUsers = false)
     {
         var escapedExe = EscapeSingleQuoted(executablePath);
         var escapedFolder = EscapeSingleQuoted(appFolder);
@@ -29,6 +30,7 @@ internal static class CollectionResumePlanner
         var unsignedFlag = allowUnsigned ? " --allow-unsigned" : "";
         // A retomada mostra a janela como a execução original, a menos que ela tenha sido silenciosa.
         var silentFlag = silent ? " --silent" : "";
+        var newUsersFlag = newUsers ? " --new-users" : "";
         var networkGate = requiresInternet
             ? $$"""
                 {{TestOnlineFunction}}
@@ -47,10 +49,10 @@ internal static class CollectionResumePlanner
             Set-Content -LiteralPath $attempts -Value $count;
             & {
                 "Resuming collection apply (attempt $count).";
-                & '{{escapedExe}}' collection apply '{{escapedFolder}}' --yes{{unsignedFlag}}{{silentFlag}};
+                & '{{escapedExe}}' collection apply '{{escapedFolder}}' --yes{{unsignedFlag}}{{newUsersFlag}}{{silentFlag}};
                 "winprovision exit code: $LASTEXITCODE";
             } 2>&1 | ForEach-Object { "$_" } | Out-File -FilePath '{{escapedLog}}' -Append -Encoding utf8;
-            if ($LASTEXITCODE -in 0, 3010 -or $count -ge {{MaxAttempts}}) {
+            if ($LASTEXITCODE -in 0, 4, 3010 -or $count -ge {{MaxAttempts}}) {
                 Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue;
                 Unregister-ScheduledTask -TaskName '{{TaskName}}' -Confirm:$false -ErrorAction SilentlyContinue;
             }

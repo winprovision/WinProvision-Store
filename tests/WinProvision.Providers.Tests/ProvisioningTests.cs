@@ -131,6 +131,36 @@ public sealed class ProvisioningTests
     }
 
     [Fact]
+    public async Task OfficeReportsARefusedElevationAsSuch()
+    {
+        var root = NewTempRoot();
+        try
+        {
+            var runner = new FakeProcessRunner(_ => new ProcessRunResult(999, "", "", false));
+            var installer = new OfficeInstaller(new ProvisioningFakeDownloads(), runner, root, new RefusingElevator());
+
+            var result = await installer.InstallAsync(
+                new OfficeDeploymentToolSource(new Uri("https://example.invalid/odt.exe"), Sha),
+                new OfficeDeploymentPlan("O365ProPlusRetail", ["pt-br"], []));
+
+            Assert.Equal(OperationErrorCode.ElevationRequired, result.ErrorCode);
+            Assert.Single(runner.Calls);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private sealed class RefusingElevator : WinProvision.Core.Elevation.IElevationService
+    {
+        public Task<OperationResult<WinProvision.Core.Elevation.ElevatedCommand>> PrepareAsync(
+            string fileName, IReadOnlyList<string> arguments, CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Ok(new WinProvision.Core.Elevation.ElevatedCommand(
+                WinProvision.Core.Elevation.ElevatorCommandLine.ExecutableName, [fileName, .. arguments])));
+    }
+
+    [Fact]
     public async Task OfficeVerifiedDownloadThenExtractThenConfigureLeavesNothingOnDisk()
     {
         var root = NewTempRoot();

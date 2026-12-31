@@ -24,7 +24,7 @@ Para o guia de uso pela interface e pela CLI, consulte [Instalação automatizad
 
 ## Primeiro logon
 
-O módulo grava só o arquivo de resposta; a mídia é do **WinPE** (ou o pendrive oficial do Windows) e a pasta `WinProvision\App\` é do **App** (`winprovision collection export`). Durante o `FirstLogon`, o script procura essa pasta no disco do sistema e nas demais unidades, instala o MSI dela se preciso e roda só `winprovision collection apply <pasta> --yes` (`UnattendFirstLogonBuilder`); sem a pasta, não faz nada. A retomada após reinício ou falta de rede é do App (`CollectionResumePlanner`).
+O módulo grava só o arquivo de resposta; a mídia é do **WinPE** (ou o pendrive oficial do Windows) e a pasta `WinProvision\App\` é do **App** (`winprovision collection export`), que pode levar também o `profile.json` e as imagens dele. Durante o `FirstLogon`, o script procura essa pasta no disco do sistema e nas demais unidades, instala o MSI dela se preciso e roda só `winprovision collection apply <pasta> --yes` (`UnattendFirstLogonBuilder`); sem a pasta, não faz nada. A retomada após reinício ou falta de rede é do App (`CollectionResumePlanner`).
 
 ## Referências
 

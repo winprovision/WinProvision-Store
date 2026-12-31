@@ -7,29 +7,36 @@ using WinProvision.Engine.Base.Bundles;
 using WinProvision.Extensions.OfflinePackage;
 using WinProvision.Orchestration;
 using WinProvision.Platform.Localization;
+using WinProvision.Providers.Provisioning.Profile;
 
 namespace WinProvision.Gui.Features.AppModule;
 
 /// <summary>
-/// BLOCO-674: a página do módulo App. Escolhe uma coleção e, se quiser, um <c>office.xml</c>; aplica neste PC ou monta a
-/// pasta <c>WinProvision\App\</c> para levar a outra máquina. A coleção é montada na página de coleções.
+/// BLOCO-674: a página do módulo App. Escolhe um perfil de Configurações, uma coleção e um <c>office.xml</c>; aplica neste
+/// PC ou monta a pasta <c>WinProvision\App\</c> para levar a outra máquina. A coleção é montada na página de coleções.
 /// </summary>
 public sealed partial class AppViewModel(
     MultiProviderOrchestrator orchestrator,
-    Func<string?, string?, CancellationToken, Task<OperationResult>> apply) : ObservableObject
+    Func<string?, string?, string?, CancellationToken, Task<OperationResult>> apply) : ObservableObject
 {
     private const int MaxBundleBytes = 16 * 1024 * 1024;
 
     private int _packageCount;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CollectionText))]
-    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(ExportOfflineCommand))]
+    [NotifyPropertyChangedFor(nameof(ProfileText), nameof(HasProfile))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(RemoveProfileCommand))]
+    private string? _profilePath;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CollectionText), nameof(HasCollection))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(ExportOfflineCommand),
+        nameof(RemoveCollectionCommand))]
     private string? _collectionPath;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(OfficeText), nameof(HasOffice))]
-    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(RemoveOfficeCommand))]
     private string? _officePath;
 
     [ObservableProperty]
@@ -39,7 +46,7 @@ public sealed partial class AppViewModel(
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(PickCollectionCommand), nameof(PickOfficeCommand), nameof(RemoveOfficeCommand),
-        nameof(PickMsiCommand), nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(ExportOfflineCommand))]
+        nameof(PickProfileCommand), nameof(RemoveProfileCommand), nameof(RemoveCollectionCommand), nameof(PickMsiCommand), nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(ExportOfflineCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -57,7 +64,13 @@ public sealed partial class AppViewModel(
 
     public bool HasOffice => OfficePath is not null;
 
-    public string CollectionText => CollectionPath is not { } path ? Localizer.T("None")
+    public bool HasProfile => ProfilePath is not null;
+
+    public bool HasCollection => CollectionPath is not null;
+
+    public string ProfileText => ProfilePath is { } path ? Path.GetFileName(path) : Localizer.T("None (optional)");
+
+    public string CollectionText => CollectionPath is not { } path ? Localizer.T("None (optional)")
         : IsOfflinePackage(path) ? string.Format(Localizer.T("{0} · offline ZIP"), Path.GetFileName(path))
         : string.Format(Localizer.T("{0} · {1} packages"), Path.GetFileName(path), _packageCount);
 
@@ -69,12 +82,17 @@ public sealed partial class AppViewModel(
 
     private bool CanRemoveOffice => !IsBusy && HasOffice;
 
-    private bool CanApply => !IsBusy && (CollectionPath is not null || OfficePath is not null);
+    private bool CanRemoveProfile => !IsBusy && HasProfile;
+
+    private bool CanRemoveCollection => !IsBusy && HasCollection;
+
+    private bool CanApply => !IsBusy && (CollectionPath is not null || OfficePath is not null || ProfilePath is not null);
 
     private bool CanExportOffline => !IsBusy && CollectionPath is not null && MsiPath is not null;
 
     // Um ZIP offline não volta a ser coleção online.
-    private bool CanExportOnline => CanExportOffline && !IsOfflinePackage(CollectionPath!);
+    private bool CanExportOnline => !IsBusy && MsiPath is not null
+        && (CollectionPath is null ? ProfilePath is not null : !IsOfflinePackage(CollectionPath));
 
     private static bool IsOfflinePackage(string path) => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
@@ -100,6 +118,30 @@ public sealed partial class AppViewModel(
         // O mesmo caminho pode ter mudado de conteúdo.
         OnPropertyChanged(nameof(CollectionText));
     }
+
+    [RelayCommand(CanExecute = nameof(CanRemoveCollection))]
+    private void RemoveCollection() => CollectionPath = null;
+
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private async Task PickProfileAsync()
+    {
+        if (await Pick(Localizer.T("Choose settings profile..."), ["*.json"]) is { } path)
+            await OpenProfileAsync(path);
+    }
+
+    /// <summary>Aceita o perfil só se ele puder ir junto, com as imagens; senão mantém a escolha anterior.</summary>
+    public async Task OpenProfileAsync(string path)
+    {
+        StatusMessage = "";
+        var profile = await ProfileFolder.ReadAsync(path);
+        if (profile.IsSuccess)
+            ProfilePath = profile.Value!.ProfilePath;
+        else
+            StatusMessage = profile.Message ?? "";
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRemoveProfile))]
+    private void RemoveProfile() => ProfilePath = null;
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private async Task PickOfficeAsync()
@@ -127,9 +169,11 @@ public sealed partial class AppViewModel(
         await RunAsync(async () =>
         {
             StatusMessage = Localizer.T("Applying. Follow the progress window.");
-            var result = await apply(CollectionPath, OfficePath, CancellationToken.None);
+            var result = await apply(CollectionPath, OfficePath, ProfilePath, CancellationToken.None);
             StatusMessage = result.Status == OperationStatus.NeedsReboot
                 ? Localizer.T("Applied. Restart the computer to finish.")
+                : result.Status == OperationStatus.PartialSuccess
+                    ? Localizer.T("Applied with warnings. The reasons are in the progress window.")
                 : result.IsSuccess
                     ? Localizer.T("Applied.")
                     : result.NativeExitCode is { } code
@@ -151,13 +195,30 @@ public sealed partial class AppViewModel(
 
         await RunAsync(async () =>
         {
-            var collection = CollectionPath!;
+            var collection = CollectionPath;
+            PortableProfile? profile = null;
+            if (ProfilePath is not null)
+            {
+                var read = await ProfileFolder.ReadAsync(ProfilePath);
+                if (!read.IsSuccess)
+                {
+                    StatusMessage = read.Message ?? "";
+                    return;
+                }
+
+                profile = read.Value;
+            }
+
             var workDirectory = Path.Combine(Path.GetTempPath(), $"winprovision-app-{Guid.NewGuid():N}");
             try
             {
                 string? online = null, zip = null;
                 IReadOnlyList<OfflineSkipped> skipped = [];
-                if (IsOfflinePackage(collection))
+                if (collection is null)
+                {
+                    // Só o perfil.
+                }
+                else if (IsOfflinePackage(collection))
                 {
                     zip = collection;
                 }
@@ -185,7 +246,8 @@ public sealed partial class AppViewModel(
                 }
 
                 var exported = AppFolderExporter.Export(new AppFolderExportRequest(
-                    output, MsiPath!, OnlineBundlePath: online, OfflineZipPath: zip, OfficeXmlPath: OfficePath, Skipped: skipped));
+                    output, MsiPath!, OnlineBundlePath: online, OfflineZipPath: zip, OfficeXmlPath: OfficePath, Skipped: skipped,
+                    ProfilePath: profile?.ProfilePath, ProfileImages: profile?.Images));
                 StatusMessage = exported.Value is { } value
                     ? Join(string.Format(Localizer.T("App folder exported to {0}"), value.AppDirectory), skipped)
                     : exported.Message ?? "";

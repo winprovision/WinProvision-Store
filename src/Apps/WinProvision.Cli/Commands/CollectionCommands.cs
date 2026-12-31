@@ -18,14 +18,16 @@ using WinProvision.Engine.Base.Bundles;
 using WinProvision.Extensions.OfflinePackage;
 using WinProvision.Orchestration;
 using WinProvision.Platform.InstallOptions;
+using WinProvision.Providers.Provisioning.Profile;
 using static WinProvision.Cli.Commands.CliContext;
 using static WinProvision.Cli.Runtime.CliRunner;
 
 namespace WinProvision.Cli.Commands;
 
 /// <summary>
-/// <c>winprovision collection apply &lt;pasta&gt;</c>: aplica <c>collection.zip</c> (offline) ou
-/// <c>collection.ubundle</c> (online) e <c>office.xml</c> opcional, gravando <c>result.json</c> e
+/// <c>winprovision collection apply &lt;pasta&gt;</c>: aplica, nesta ordem, o <c>profile.json</c> (Configurações),
+/// <c>collection.zip</c> (offline) ou <c>collection.ubundle</c> (online) e o <c>office.xml</c>, todos opcionais,
+/// com novas tentativas por item, gravando <c>result.json</c> e
 /// preservando a regra de elevação por usuário (<see cref="FirstLogonTask"/>) e a retomada após reinício ou queda de rede.
 /// </summary>
 internal sealed class CollectionCommands(CliContext context)
@@ -36,22 +38,42 @@ internal sealed class CollectionCommands(CliContext context)
     private const string ExportCommand = "collection export";
     private const string OfficeProvider = "office";
     private const string VmToolsProvider = "vmtools";
+    private const string SettingsProvider = "settings";
+    private const int Retries = 2;
+    private static readonly TimeSpan RetryPause = TimeSpan.FromSeconds(10);
+
+    /// <summary>Com a pausa entre as consultas, cerca de 5 minutos, como na tarefa de retomada.</summary>
+    private const int NetworkPolls = 30;
+
+    private const int OfflineExitCode = 10;
+    private const string LeftForResume = "sem internet; fica para a retomada.";
+    private bool? _online;
     private readonly CliServices services = context.Services;
 
     public async Task<int> ExportAsync(CliArguments cli, CancellationToken ct)
     {
         var outputDir = Path.GetFullPath(cli.Positional(0)!);
-        var collectionPath = Path.GetFullPath(cli.Value("collection")!);
+        var collectionPath = cli.Value("collection") is { } collection ? Path.GetFullPath(collection) : null;
+        var profilePath = cli.Value("profile") is { } profile ? Path.GetFullPath(profile) : null;
         var msiPath = Path.GetFullPath(cli.Value("msi")!);
         var officePath = cli.Value("office") is { } office ? Path.GetFullPath(office) : null;
         var offline = cli.Has("offline");
 
-        if (!File.Exists(collectionPath))
+        if (collectionPath is not null && !File.Exists(collectionPath))
             return Refuse(ExportCommand, cli, ExitCodes.Usage, collectionPath, OperationErrorCode.InvalidArgument, "arquivo de coleção não encontrado.");
         if (!File.Exists(msiPath))
             return Refuse(ExportCommand, cli, ExitCodes.Usage, msiPath, OperationErrorCode.InvalidArgument, "instalador MSI não encontrado.");
         if (officePath is not null && !File.Exists(officePath))
             return Refuse(ExportCommand, cli, ExitCodes.Usage, officePath, OperationErrorCode.InvalidArgument, "arquivo office.xml não encontrado.");
+
+        PortableProfile? portable = null;
+        if (profilePath is not null)
+        {
+            var read = await ProfileFolder.ReadAsync(profilePath, ct);
+            if (!read.IsSuccess || read.Value is null)
+                return Refuse(ExportCommand, cli, ExitCodes.Usage, profilePath, read.ErrorCode, read.Message ?? "perfil inválido.");
+            portable = read.Value;
+        }
 
         IReadOnlyList<OfflineSkipped> skipped = [];
         string? tempZip = null;
@@ -60,7 +82,7 @@ internal sealed class CollectionCommands(CliContext context)
 
         try
         {
-            if (offline && collectionPath.EndsWith(".ubundle", StringComparison.OrdinalIgnoreCase))
+            if (offline && collectionPath!.EndsWith(".ubundle", StringComparison.OrdinalIgnoreCase))
             {
                 var parsed = PackageBundleCodec.Parse(await File.ReadAllBytesAsync(collectionPath, ct));
                 if (!parsed.IsSuccess || parsed.Value is null)
@@ -83,7 +105,7 @@ internal sealed class CollectionCommands(CliContext context)
 
                 offlineZipPath = report.ZipPath;
             }
-            else if (collectionPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            else if (collectionPath?.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) == true)
             {
                 offlineZipPath = collectionPath;
             }
@@ -98,7 +120,9 @@ internal sealed class CollectionCommands(CliContext context)
                 OnlineBundlePath: onlineBundlePath,
                 OfflineZipPath: offlineZipPath,
                 OfficeXmlPath: officePath,
-                Skipped: skipped));
+                Skipped: skipped,
+                ProfilePath: portable?.ProfilePath,
+                ProfileImages: portable?.Images));
 
             if (!exported.IsSuccess || exported.Value is null)
                 return Refuse(ExportCommand, cli, ExitCodes.From(exported), outputDir, exported.ErrorCode, exported.Message ?? "falha ao exportar pasta App.");
@@ -112,6 +136,9 @@ internal sealed class CollectionCommands(CliContext context)
                 items.Add(new("file", "app", Path.GetFileName(value.CollectionPath), Path.GetFileName(value.CollectionPath), null, null, "copied", value.CollectionPath));
             if (value.OfficeXmlPath is not null)
                 items.Add(new("file", "app", Path.GetFileName(value.OfficeXmlPath), Path.GetFileName(value.OfficeXmlPath), null, null, "copied", value.OfficeXmlPath));
+
+            if (value.ProfilePath is not null)
+                items.Add(new("file", "app", Path.GetFileName(value.ProfilePath), Path.GetFileName(value.ProfilePath), null, null, "copied", value.ProfilePath));
 
             var failures = skipped.Select(s => new CliFailure($"{s.ProviderId}/{s.PackageId}", nameof(OperationErrorCode.NotSupported), s.Reason)).ToList();
             var code = failures.Count > 0 ? ExitCodes.Partial : ExitCodes.Success;
@@ -138,12 +165,21 @@ internal sealed class CollectionCommands(CliContext context)
         var hasZip = File.Exists(zipPath);
         var hasBundle = !hasZip && File.Exists(bundlePath);
         var hasOffice = File.Exists(officePath);
+        var profilePath = Path.Combine(folder, ProvisioningMediaLayout.ProfileFileName);
+        var hasProfile = File.Exists(profilePath);
 
-        if (!hasZip && !hasBundle && !hasOffice)
+        if (!hasZip && !hasBundle && !hasOffice && !hasProfile)
         {
             return Refuse(ApplyCommand, cli, ExitCodes.Usage, folder, OperationErrorCode.InvalidArgument,
-                $"nenhum arquivo esperado encontrado ({ProvisioningMediaLayout.OfflineCollectionFileName}, {ProvisioningMediaLayout.OnlineCollectionFileName} ou {ProvisioningMediaLayout.OfficeXmlFileName}).");
+                $"nenhum arquivo esperado encontrado ({ProvisioningMediaLayout.ProfileFileName}, {ProvisioningMediaLayout.OfflineCollectionFileName}, {ProvisioningMediaLayout.OnlineCollectionFileName} ou {ProvisioningMediaLayout.OfficeXmlFileName}).");
         }
+
+        // Uma imagem que falte vira falha da própria etapa; aqui ela só não entra na cópia nem no hash.
+        var portable = hasProfile ? (await ProfileFolder.ReadAvailableAsync(profilePath, ct)).Value : null;
+        var profileFiles = !hasProfile ? []
+            : portable is null ? [profilePath]
+            : portable.Images.Select(image => Path.GetFullPath(image, folder)).Prepend(profilePath).ToList();
+        var newUsers = cli.Has("new-users");
 
         var relaunched = cli.Has("relaunched");
         var childResultPath = cli.Value("child-result");
@@ -157,7 +193,8 @@ internal sealed class CollectionCommands(CliContext context)
         var collectionHash = ComputeCollectionHash(
             hasZip ? zipPath : null,
             hasBundle ? bundlePath : null,
-            hasOffice ? officePath : null);
+            hasOffice ? officePath : null,
+            profileFiles);
         // O filho também lê o estado (só o pai o grava): sem isso ele repetiria o que o pai já registrou.
         var previousState = LoadResumeState(resumeStatePath, collectionHash);
         var alreadyDone = previousState?.Items
@@ -175,24 +212,43 @@ internal sealed class CollectionCommands(CliContext context)
         await using var window = relaunched ? null : OpenProgressWindow(cli);
         _window = window;
 
+        var previousWarnings = (previousState?.Items ?? []).Where(i => i.Warning)
+            .ToDictionary(i => ItemKey(i.Provider, i.Id), i => i.Message, StringComparer.OrdinalIgnoreCase);
+        // Os ajustes de novos usuários vão num script só: se a limpeza ou a descarga do hive falhou, são todos refeitos.
+        if (previousState?.Items.Any(i => i.Provider == SettingsProvider && i.Status == AppCollectionItemStatus.Failed
+                && i.Id is "newUsers:" + NewUsersApplier.CleanupStep or "newUsers:" + NewUsersApplier.UnloadStep) == true)
+        {
+            alreadyDone.RemoveWhere(key => key.StartsWith(ItemKey(SettingsProvider, "newUsers:"), StringComparison.OrdinalIgnoreCase));
+        }
+
+        // O que já estava concluído continua no estado mesmo que esta execução pare antes de chegar lá.
+        IReadOnlyList<AppCollectionResultItem> StateItems() =>
+        [
+            .. reportItems,
+            .. (previousState?.Items ?? []).Where(previous => alreadyDone.Contains(ItemKey(previous.Provider, previous.Id))
+                && !reportItems.Any(i => ItemKey(i.Provider, i.Id) == ItemKey(previous.Provider, previous.Id))),
+        ];
+
         void Record(string provider, string id, string name, string status, string? message, int itemExitCode)
         {
-            Show(provider, id, name, status, message);
+            Show(provider, id, name, status, message, itemExitCode == ExitCodes.Partial);
             reportItems.Add(new AppCollectionResultItem
             {
                 Provider = provider,
                 Id = id,
                 Status = status,
                 Message = message,
+                Group = GroupOf(provider),
+                Warning = itemExitCode == ExitCodes.Partial,
             });
-            cliItems.Add(new CliItem("package", provider, id, name, null, null, status, message));
+            cliItems.Add(new CliItem(provider == SettingsProvider ? "step" : "package", provider, id, name, null, null, status, message));
             if (status == AppCollectionItemStatus.Failed)
                 failures.Add(new CliFailure($"{provider}/{id}", nameof(OperationErrorCode.Unknown), message ?? "falha ao instalar."));
             exitCode = ExitCodes.Combine(exitCode, itemExitCode);
             if (!relaunched)
             {
                 SaveResult(resultPath, startedAt, reportItems);
-                SaveResumeState(resumeStatePath, collectionHash, startedAt, reportItems);
+                SaveResumeState(resumeStatePath, collectionHash, startedAt, StateItems());
             }
             else if (!string.IsNullOrWhiteSpace(childResultPath))
             {
@@ -202,7 +258,7 @@ internal sealed class CollectionCommands(CliContext context)
         }
 
         if (!relaunched)
-            await TryScheduleResumeAsync(folder, allowUnsigned, requiresInternet: hasBundle || hasOffice, IsSilent(cli), ct);
+            await TryScheduleResumeAsync(folder, portable, allowUnsigned, requiresInternet: hasBundle || hasOffice || portable?.Profile.System.Dns?.Preset is not null, IsSilent(cli), newUsers, ct);
 
         try
         {
@@ -210,9 +266,24 @@ internal sealed class CollectionCommands(CliContext context)
             if (!relaunched)
                 await ApplyVmToolsAsync(alreadyDone, Record, ct);
 
+            // Configurações primeiro: não dependem de internet e não esperam os programas.
+            if (hasProfile && !relaunched)
+                await ApplySettingsAsync(profilePath, newUsers, alreadyDone, previousWarnings, Record, ct);
+
             if (hasZip)
             {
                 await ApplyOfflineAsync(folder, zipPath, allowUnsigned, relaunched, alreadyDone, Record, cli, ct);
+            }
+            else if (hasBundle && !relaunched && await PendingOnlineEntriesAsync(bundlePath, alreadyDone, ct) is { } pending
+                && !await WaitForInternetAsync(ct))
+            {
+                foreach (var entry in pending)
+                {
+                    var done = alreadyDone.Contains(ItemKey(entry.ProviderId, entry.PackageId));
+                    Record(entry.ProviderId, entry.PackageId, entry.Name ?? entry.PackageId,
+                        done ? AppCollectionItemStatus.Skipped : AppCollectionItemStatus.Failed,
+                        done ? "já processado anteriormente." : LeftForResume, done ? ExitCodes.Success : ExitCodes.Failure);
+                }
             }
             else if (hasBundle)
             {
@@ -221,7 +292,15 @@ internal sealed class CollectionCommands(CliContext context)
 
             if (hasOffice && !relaunched)
             {
-                await ApplyOfficeAsync(officePath, alreadyDone, Record, cli, ct);
+                if (!alreadyDone.Contains(ItemKey(OfficeProvider, ProvisioningMediaLayout.OfficeXmlFileName)) && !await WaitForInternetAsync(ct))
+                {
+                    Record(OfficeProvider, ProvisioningMediaLayout.OfficeXmlFileName, "Microsoft Office",
+                        AppCollectionItemStatus.Failed, LeftForResume, ExitCodes.Failure);
+                }
+                else
+                {
+                    await ApplyOfficeAsync(officePath, alreadyDone, Record, cli, ct);
+                }
             }
         }
         finally
@@ -231,7 +310,7 @@ internal sealed class CollectionCommands(CliContext context)
         }
 
         if (!relaunched && failures.Count > 0)
-            SaveResumeState(resumeStatePath, collectionHash, startedAt, reportItems);
+            SaveResumeState(resumeStatePath, collectionHash, startedAt, StateItems());
 
         if (!relaunched && failures.Count == 0)
             await TryClearResumeAsync(ct);
@@ -242,7 +321,9 @@ internal sealed class CollectionCommands(CliContext context)
         var installedCount = reportItems.Count(i => i.Status == AppCollectionItemStatus.Installed);
         var skippedCount = reportItems.Count(i => i.Status == AppCollectionItemStatus.Skipped);
         var failedCount = reportItems.Count(i => i.Status == AppCollectionItemStatus.Failed);
-        var summary = $"{installedCount} instalado(s), {skippedCount} pulado(s), {failedCount} falha(s). Resultado em {resultPath}.";
+        var warningCount = reportItems.Count(i => i.Warning);
+        var warnings = warningCount > 0 ? $", {warningCount} com aviso" : "";
+        var summary = $"{installedCount} instalado(s), {skippedCount} pulado(s), {failedCount} falha(s){warnings}. Resultado em {resultPath}.";
         return context.Emit(cli, ApplyCommand, exitCode, StatusFor(exitCode), summary, cliItems, failures);
     }
 
@@ -384,7 +465,7 @@ internal sealed class CollectionCommands(CliContext context)
             if (securityWarning is not null)
                 context.Stderr.WriteLine($"aviso: {entry.ProviderId}/{entry.PackageId}: {securityWarning}.");
 
-            var result = await services.Packages.InstallAsync(request, progress, ct);
+            var result = await WithRetriesAsync(() => services.Packages.InstallAsync(request, progress, ct), ct);
             var message = CombineMessages(result.Message ?? (result.IsSuccess || result.Status == OperationStatus.NeedsReboot ? null : "falha ao instalar."), securityWarning);
             if (result.IsSuccess || result.Status == OperationStatus.NeedsReboot)
                 record(entry.ProviderId, entry.PackageId, name, AppCollectionItemStatus.Installed, message, ExitCodes.From(result));
@@ -406,10 +487,12 @@ internal sealed class CollectionCommands(CliContext context)
         var pending = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in userEntries.Where(e => string.Equals(e.ProviderId, ProviderIds.WinGet, StringComparison.OrdinalIgnoreCase)))
         {
-            var details = await services.Packages.GetDetailsAsync(new PackageIdentity(entry.ProviderId, entry.PackageId, entry.Source), ct);
-            if (!details.IsSuccess || details.Value is null)
+            OperationResult<PackageDetails>? details = null;
+            var queried = await WithRetriesAsync(async () => details = await services.Packages.GetDetailsAsync(
+                new PackageIdentity(entry.ProviderId, entry.PackageId, entry.Source), ct), ct);
+            if (!queried.IsSuccess || details?.Value is null)
             {
-                context.Stderr.WriteLine($"aviso: dependências de {entry.PackageId} não consultadas: {details.Message}");
+                context.Stderr.WriteLine($"aviso: dependências de {entry.PackageId} não consultadas: {queried.Message}");
                 continue;
             }
 
@@ -425,8 +508,8 @@ internal sealed class CollectionCommands(CliContext context)
         {
             Working(id);
             using var progress = context.ProgressFor(cli, id);
-            var result = await services.Packages.InstallAsync(
-                new InstallRequest(new PackageIdentity(ProviderIds.WinGet, id), Silent: true), progress, ct);
+            var result = await WithRetriesAsync(() => services.Packages.InstallAsync(
+                new InstallRequest(new PackageIdentity(ProviderIds.WinGet, id), Silent: true), progress, ct), ct);
             if (!result.IsSuccess && result.Status != OperationStatus.NeedsReboot)
                 context.Stderr.WriteLine($"aviso: dependência {id} não instalada: {result.Message}");
         }
@@ -525,12 +608,12 @@ internal sealed class CollectionCommands(CliContext context)
             }
 
             Working(name);
-            var result = await services.Packages.InstallFileAsync(
+            var result = await WithRetriesAsync(() => services.Packages.InstallFileAsync(
                 new PackageIdentity(ProviderIds.InstallerPackages, id, "offline"),
                 step.Path,
                 // Instalador sem assinatura (ex.: 7-Zip) vale quando o hash dele veio do manifesto do WinGet.
                 allowUnsigned || step.FromWinGet,
-                ct);
+                ct), ct);
             if (result.IsSuccess || result.Status == OperationStatus.NeedsReboot)
                 record(ProviderIds.InstallerPackages, id, name, AppCollectionItemStatus.Installed, result.Message, ExitCodes.From(result));
             else
@@ -558,8 +641,8 @@ internal sealed class CollectionCommands(CliContext context)
             return;
         }
 
-        Working(name);
-        var result = await tools.InstallAsync(installer, ct);
+        Working(name, AppCollectionGroup.Preparation);
+        var result = await WithRetriesAsync(() => tools.InstallAsync(installer, ct), ct);
         record(VmToolsProvider, name, name,
             result.IsSuccess ? AppCollectionItemStatus.Installed : AppCollectionItemStatus.Failed,
             result.Message, ExitCodes.From(result));
@@ -587,12 +670,177 @@ internal sealed class CollectionCommands(CliContext context)
 
         Working("Microsoft Office");
         using var progress = context.ProgressFor(cli, "Microsoft Office");
-        var result = await provisioning.InstallOfficeFromConfigAsync(null, officePath, progress, ct);
+        var result = await WithRetriesAsync(() => provisioning.InstallOfficeFromConfigAsync(null, officePath, progress, ct), ct);
         if (result.IsSuccess || result.Status == OperationStatus.NeedsReboot)
             record(OfficeProvider, id, "Microsoft Office", AppCollectionItemStatus.Installed, result.Message, ExitCodes.From(result));
         else
             record(OfficeProvider, id, "Microsoft Office", AppCollectionItemStatus.Failed, result.Message ?? "falha ao instalar o Office.", ExitCodes.From(result));
     }
+
+    private async Task ApplySettingsAsync(
+        string profilePath,
+        bool newUsers,
+        HashSet<string> alreadyDone,
+        Dictionary<string, string?> previousWarnings,
+        Action<string, string, string, string, string?, int> record,
+        CancellationToken ct)
+    {
+        const string file = ProvisioningMediaLayout.ProfileFileName;
+        if (services.Profiles is not { } profiles)
+        {
+            record(SettingsProvider, file, file, AppCollectionItemStatus.Failed, "motor de provisionamento indisponível.", ExitCodes.Failure);
+            return;
+        }
+
+        var loaded = await new LocalProfileSource(profilePath).LoadAsync(ct);
+        if (!loaded.IsSuccess || loaded.Value is null)
+        {
+            record(SettingsProvider, file, file, AppCollectionItemStatus.Failed, loaded.Message ?? "perfil inválido.", ExitCodes.From(loaded));
+            return;
+        }
+
+        void Report(ProvisioningStep step, string description)
+        {
+            var key = ItemKey(SettingsProvider, step.Name);
+            // O aviso de uma execução anterior continua valendo quando a etapa não é refeita.
+            var carried = step is { Status: ProvisioningStepStatus.Skipped, Warning: false } && previousWarnings.ContainsKey(key);
+            record(SettingsProvider, step.Name, description,
+                step.Status switch
+                {
+                    ProvisioningStepStatus.Applied => AppCollectionItemStatus.Installed,
+                    ProvisioningStepStatus.Skipped => AppCollectionItemStatus.Skipped,
+                    _ => AppCollectionItemStatus.Failed,
+                },
+                carried ? previousWarnings[key] : step.Message,
+                step.Status == ProvisioningStepStatus.Failed ? ExitCodes.Failure
+                    : step.NeedsReboot ? ExitCodes.RebootRequired
+                    : step.Warning || carried ? ExitCodes.Partial : ExitCodes.Success);
+        }
+
+        var waiting = new Dictionary<string, (ProvisioningStep Step, string Description)>(StringComparer.OrdinalIgnoreCase);
+        var hooks = new ProvisioningRunHooks
+        {
+            IsDone = name => alreadyDone.Contains(ItemKey(SettingsProvider, name)),
+            SkipUserSettings = services.ElevatedAsAnotherUser?.Invoke() == true,
+            Retries = Retries,
+            Delay = PauseAsync,
+            Starting = description => Working(description, AppCollectionGroup.Settings),
+            Finished = (step, description) =>
+            {
+                if (step.NeedsNetwork)
+                    waiting[step.Name] = (step, description);
+                else
+                    Report(step, description);
+            },
+        };
+        await profiles.Runner.RunAsync(loaded.Value, hooks, dryRun: false, newUsers, ct);
+        if (waiting.Count == 0)
+            return;
+
+        // As etapas que dependem de rede esperam a internet e são refeitas sozinhas.
+        if (await WaitForInternetAsync(ct))
+        {
+            var pending = waiting.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            waiting.Clear();
+            await profiles.Runner.RunAsync(loaded.Value, hooks with
+            {
+                IsDone = name => !pending.Contains(name),
+                Finished = (step, description) =>
+                {
+                    if (!pending.Contains(step.Name))
+                        return;
+                    if (step.NeedsNetwork)
+                        waiting[step.Name] = (step, description);
+                    else
+                        Report(step, description);
+                },
+            }, dryRun: false, newUsers, ct);
+        }
+
+        foreach (var (step, description) in waiting.Values)
+        {
+            record(SettingsProvider, step.Name, description, AppCollectionItemStatus.Failed,
+                $"{step.Message} Fica para a retomada.", ExitCodes.Failure);
+        }
+    }
+
+    /// <summary>Os itens da coleção online, se algum ainda precisa de rede.</summary>
+    private static async Task<IReadOnlyList<BundleEntry>?> PendingOnlineEntriesAsync(
+        string bundlePath, HashSet<string> alreadyDone, CancellationToken ct)
+    {
+        var parsed = PackageBundleCodec.Parse(await File.ReadAllBytesAsync(bundlePath, ct));
+        return parsed.Value?.Entries is { } entries && entries.Any(e => !alreadyDone.Contains(ItemKey(e.ProviderId, e.PackageId)))
+            ? entries
+            : null;
+    }
+
+    /// <summary>Espera uma vez por execução, sem gastar tentativas dos itens. Falso: passou do limite.</summary>
+    private async Task<bool> WaitForInternetAsync(CancellationToken ct)
+    {
+        if (_online is { } known)
+            return known;
+
+        for (var poll = 0; ; poll++)
+        {
+            if (await IsOnlineAsync(ct))
+                return (_online = true).Value;
+            if (poll >= NetworkPolls)
+                return (_online = false).Value;
+            if (poll == 0)
+            {
+                context.Stderr.WriteLine("aviso: sem internet; aguardando a conexão antes de continuar.");
+                _window?.Publish(new CollectionProgressMessage(
+                    CollectionProgressChannel.Working, Group: AppCollectionGroup.Preparation, WaitingForNetwork: true));
+            }
+
+            await PauseAsync(ct);
+        }
+    }
+
+    /// <summary>A mesma pergunta que a tarefa de retomada faz. Se não der para perguntar, segue como se houvesse internet.</summary>
+    private async Task<bool> IsOnlineAsync(CancellationToken ct)
+    {
+        if (services.Processes is not { } processes)
+            return true;
+
+        var powershell = Path.Combine(System.Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+        var command = $"{CollectionResumePlanner.TestOnlineFunction}; if (-not (Test-WinProvisionOnline)) {{ exit {OfflineExitCode} }}";
+        var run = await processes.RunAsync(
+            new ProcessRunOptions(powershell, ["-NoProfile", "-NonInteractive", "-Command", command], Timeout: TimeSpan.FromSeconds(30)),
+            ct);
+        return run.ExitCode != OfflineExitCode;
+    }
+
+    private Task PauseAsync(CancellationToken ct) => services.RetryDelay?.Invoke(ct) ?? Task.Delay(RetryPause, ct);
+
+    /// <summary>Até duas novas tentativas. Um provedor que lança vira falha do item e não para os demais.</summary>
+    private async Task<OperationResult> WithRetriesAsync(Func<Task<OperationResult>> action, CancellationToken ct)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            OperationResult result;
+            try
+            {
+                result = await action();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                result = OperationResult.Fail(OperationErrorCode.Unknown, ex.Message);
+            }
+
+            // O hash divergente do WinGet é do manifesto: repetir baixaria o mesmo arquivo.
+            if (attempt >= Retries || !ProvisioningRunner.IsWorthRetrying(result) || OperationDiagnostics.IsHashMismatch(result))
+                return result;
+            await PauseAsync(ct);
+        }
+    }
+
+    private static string GroupOf(string provider) => provider switch
+    {
+        SettingsProvider => AppCollectionGroup.Settings,
+        VmToolsProvider => AppCollectionGroup.Preparation,
+        _ => AppCollectionGroup.Programs,
+    };
 
     private async Task<OperationResult> EnsureProviderReadyAsync(string providerId, CliArguments cli, CancellationToken ct)
     {
@@ -601,9 +849,9 @@ internal sealed class CollectionCommands(CliContext context)
             return OperationResult.Ok();
 
         // A preparação da Microsoft Store pode levar minutos: a janela diz o que está esperando.
-        Working(providerId == ProviderIds.MicrosoftStore ? "Microsoft Store" : providerId);
+        Working(providerId == ProviderIds.MicrosoftStore ? "Microsoft Store" : providerId, AppCollectionGroup.Preparation);
         using var progress = context.ProgressFor(cli, $"Preparando {providerId}");
-        var provisioned = await services.Engines.ProvisionAsync(providerId, progress, ct);
+        var provisioned = await WithRetriesAsync(() => services.Engines.ProvisionAsync(providerId, progress, ct), ct);
         return provisioned.IsSuccess ? OperationResult.Ok() : provisioned;
     }
 
@@ -843,7 +1091,8 @@ internal sealed class CollectionCommands(CliContext context)
         return run.TimedOut || run.ExitCode != 0 || run.StandardOutput.Trim() is "2" or "4";
     }
 
-    private async Task TryScheduleResumeAsync(string appFolder, bool allowUnsigned, bool requiresInternet, bool silent, CancellationToken ct)
+    private async Task TryScheduleResumeAsync(
+        string appFolder, PortableProfile? profile, bool allowUnsigned, bool requiresInternet, bool silent, bool newUsers, CancellationToken ct)
     {
         if (services.Processes is not { } processes)
             return;
@@ -854,8 +1103,9 @@ internal sealed class CollectionCommands(CliContext context)
         try
         {
             Directory.CreateDirectory(folder);
-            var localFolder = CopyCollection(appFolder, Path.Combine(folder, "App"));
-            var script = CollectionResumePlanner.BuildResumeScript(services.ExecutablePath, localFolder, allowUnsigned, logPath, requiresInternet, silent);
+            var localFolder = CopyCollection(appFolder, Path.Combine(folder, "App"), profile);
+            var script = CollectionResumePlanner.BuildResumeScript(
+                services.ExecutablePath, localFolder, allowUnsigned, logPath, requiresInternet, silent, newUsers);
             await File.WriteAllTextAsync(scriptPath, script, new UTF8Encoding(false), ct);
 
             var powershell = Path.Combine(System.Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
@@ -937,10 +1187,11 @@ internal sealed class CollectionCommands(CliContext context)
         }
     }
 
-    private static string ComputeCollectionHash(string? zipPath, string? bundlePath, string? officePath)
+    private static string ComputeCollectionHash(
+        string? zipPath, string? bundlePath, string? officePath, IReadOnlyList<string> profileFiles)
     {
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        foreach (var path in new[] { zipPath, bundlePath, officePath })
+        foreach (var path in new[] { zipPath, bundlePath, officePath }.Concat(profileFiles))
         {
             if (path is null || !File.Exists(path))
                 continue;
@@ -1000,13 +1251,14 @@ internal sealed class CollectionCommands(CliContext context)
     /// <summary>
     /// A retomada lê uma cópia local: o pendrive ou a mídia de onde a coleção veio pode não estar mais lá depois do reinício.
     /// </summary>
-    private static string CopyCollection(string source, string destination)
+    private static string CopyCollection(string source, string destination, PortableProfile? profile)
     {
         if (string.Equals(Path.TrimEndingDirectorySeparator(source), destination, StringComparison.OrdinalIgnoreCase))
             return destination;
 
         Directory.CreateDirectory(destination);
-        foreach (var name in new[] { ProvisioningMediaLayout.OfflineCollectionFileName, ProvisioningMediaLayout.OnlineCollectionFileName, ProvisioningMediaLayout.OfficeXmlFileName })
+        foreach (var name in new[] { ProvisioningMediaLayout.OfflineCollectionFileName, ProvisioningMediaLayout.OnlineCollectionFileName,
+                     ProvisioningMediaLayout.OfficeXmlFileName, ProvisioningMediaLayout.ProfileFileName })
         {
             var file = Path.Combine(source, name);
             var copy = Path.Combine(destination, name);
@@ -1021,6 +1273,9 @@ internal sealed class CollectionCommands(CliContext context)
                 File.Delete(copy);
             }
         }
+
+        if (profile is not null)
+            ProfileFolder.Copy(profile, destination);
 
         return destination;
     }
@@ -1063,11 +1318,12 @@ internal sealed class CollectionCommands(CliContext context)
         return null;
     }
 
-    private void Working(string name) =>
-        _window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Working, Name: name));
+    private void Working(string name, string group = AppCollectionGroup.Programs) =>
+        _window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Working, Name: name, Group: group));
 
-    private void Show(string provider, string id, string name, string status, string? message) =>
-        _window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Item, ItemKey(provider, id), name, status, message));
+    private void Show(string provider, string id, string name, string status, string? message, bool warning = false) =>
+        _window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Item, ItemKey(provider, id), name, status, message,
+            Group: GroupOf(provider), Warning: warning ? true : null));
 
     /// <summary>Repassa à janela o que o processo sem elevação já concluiu; a janela atualiza a linha pela chave.</summary>
     private void ShowChildItems(
@@ -1077,7 +1333,7 @@ internal sealed class CollectionCommands(CliContext context)
         foreach (var item in items)
         {
             var name = expectedItems.FirstOrDefault(e => ItemKey(e.Provider, e.Id) == ItemKey(item.Provider, item.Id)).Name;
-            Show(item.Provider, item.Id, name ?? item.Id, item.Status, item.Message);
+            Show(item.Provider, item.Id, name ?? item.Id, item.Status, item.Message, item.Warning);
         }
     }
 

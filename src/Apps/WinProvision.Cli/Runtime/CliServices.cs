@@ -85,6 +85,12 @@ public sealed record CliServices(
     /// <summary>Abre a janela de andamento ligada ao pipe dado; falso quando ela não abre. Nulo: sem janela.</summary>
     public Func<string, bool>? ProgressWindow { get; init; }
 
+    /// <summary>Espera entre as tentativas de um item de <c>collection apply</c>; nulo espera alguns segundos.</summary>
+    public Func<CancellationToken, Task>? RetryDelay { get; init; }
+
+    /// <summary>O processo é de outra conta que não a da sessão (UAC com outro administrador); nulo: não.</summary>
+    public Func<bool>? ElevatedAsAnotherUser { get; init; }
+
     /// <summary>Pasta da tarefa de retomada de <c>collection apply</c>; nulo usa <c>%WINDIR%\Setup\Scripts\WinProvisionCollectionResume</c>.</summary>
     public string? CollectionResumeDirectory { get; init; }
 }

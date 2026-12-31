@@ -307,6 +307,22 @@ public sealed class CatalogPackageInstaller
         string executedFileName,
         IReadOnlyList<string> executedArguments)
     {
+        // UAC recusado: não há reserva nem nova tentativa, que pediriam administrador outra vez.
+        if (ElevatorCommandLine.IsRefusal(executedFileName, exitCode))
+        {
+            return new CatalogInstallResult
+            {
+                Status = CatalogInstallStatus.Failed,
+                StartedInstaller = false,
+                FallbackAllowed = false,
+                ErrorCode = OperationErrorCode.ElevationRequired,
+                ExitCode = exitCode,
+                Reason = "Elevação recusada ou indisponível; instalação abortada sem reserva.",
+                ExecutedFileName = executedFileName,
+                ExecutedArguments = executedArguments
+            };
+        }
+
         var isExplicitSuccess = exitCode == 0 || installer.SuccessCodes.Contains(exitCode);
         var isRebootRequired = !isExplicitSuccess
             && (installer.RebootCodes.Contains(exitCode) || IsDefaultRebootCode(effectiveType, exitCode));

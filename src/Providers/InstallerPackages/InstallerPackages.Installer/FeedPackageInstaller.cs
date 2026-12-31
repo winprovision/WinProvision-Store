@@ -253,6 +253,9 @@ public sealed class FeedPackageInstaller(
                 continue;
             }
 
+            if (ElevatorCommandLine.IsRefusal(command, run.ExitCode))
+                return OperationResult.ElevationRequired($"'{name}' exige privilégios de administrador, que não foram concedidos.");
+
             // O que o manifesto declara vale antes da tabela padrão.
             if (details.RebootCodes?.Contains(run.ExitCode) == true)
                 return OperationResult.RebootRequired($"Instalação concluída: {name}. Reinicialização necessária.");

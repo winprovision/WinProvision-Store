@@ -27,7 +27,7 @@ public sealed class AppModuleTests : IDisposable
     }
 
     private static AppViewModel NewModel(List<(string?, string?)> applied, OperationResult? result = null) =>
-        new(new MultiProviderOrchestrator(new ProviderRegistry()), (collection, office, _) =>
+        new(new MultiProviderOrchestrator(new ProviderRegistry()), (collection, office, _, _) =>
         {
             applied.Add((collection, office));
             return Task.FromResult(result ?? OperationResult.Ok());
@@ -51,6 +51,21 @@ public sealed class AppModuleTests : IDisposable
 
         Assert.Equal(good, model.CollectionPath);
         Assert.True(model.HasStatus);
+    }
+
+    [Fact]
+    public async Task TheCollectionIsOptionalAndCanBeCleared()
+    {
+        var model = NewModel([]);
+        var none = model.CollectionText;
+        Assert.False(model.RemoveCollectionCommand.CanExecute(null));
+        await model.OpenCollectionAsync(NewFile("c.ubundle", Bundle));
+
+        model.RemoveCollectionCommand.Execute(null);
+
+        Assert.Null(model.CollectionPath);
+        Assert.False(model.HasCollection);
+        Assert.Equal(none, model.CollectionText);
     }
 
     [Fact]
@@ -106,6 +121,53 @@ public sealed class AppModuleTests : IDisposable
         Assert.True(File.Exists(Path.Combine(app, ProvisioningMediaLayout.OfficeXmlFileName)));
     }
 
+    private const string Profile =
+        """{"schemaVersion":3,"appearance":{"lockScreen":{"image":{"relativePath":"tela.png"}}}}""";
+
+    [Fact]
+    public async Task ProfileAloneCanBeAppliedAndExportedWithItsImages()
+    {
+        var applied = new List<(string?, string?)>();
+        var model = NewModel(applied);
+        var profile = NewFile("meu-perfil.json", Profile);
+
+        // Sem a imagem ao lado, o perfil não é aceito.
+        await model.OpenProfileAsync(profile);
+        Assert.Null(model.ProfilePath);
+        Assert.True(model.HasStatus);
+
+        NewFile("tela.png", "imagem");
+        await model.OpenProfileAsync(profile);
+        Assert.True(model.ApplyCommand.CanExecute(null));
+        Assert.False(model.ExportOfflineCommand.CanExecute(null));
+
+        model.MsiPath = NewFile("instalador.msi");
+        model.PickFolder = () => Task.FromResult<string?>(Path.Combine(_root, "midia"));
+        await model.ExportOnlineCommand.ExecuteAsync(null);
+
+        var app = Path.Combine(_root, "midia", "WinProvision", "App");
+        Assert.Equal(Profile, File.ReadAllText(Path.Combine(app, ProvisioningMediaLayout.ProfileFileName)));
+        Assert.True(File.Exists(Path.Combine(app, "tela.png")));
+    }
+
+    [Fact]
+    public async Task ApplyStagesTheProfileAndItsImages()
+    {
+        NewFile("tela.png", "imagem");
+        var files = new List<string>();
+        var runner = new Runner(options =>
+        {
+            files = [.. Directory.GetFiles(options.Arguments[^1]).Select(path => Path.GetFileName(path)).Order()];
+            return new ProcessRunResult(0, "", "", false);
+        });
+        var launcher = new AppCollectionLauncher(new Elevation(), runner, "winprovision.exe", Path.Combine(_root, "work"));
+
+        var result = await launcher.ApplyAsync(null, null, NewFile("p.json", Profile));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([ProvisioningMediaLayout.ProfileFileName, "tela.png"], files);
+    }
+
     [Theory]
     [InlineData("c.ubundle", "collection.ubundle", 0, OperationStatus.Success)]
     [InlineData("c.zip", "collection.zip", 3010, OperationStatus.NeedsReboot)]
@@ -124,7 +186,7 @@ public sealed class AppModuleTests : IDisposable
         });
         var launcher = new AppCollectionLauncher(new Elevation(), runner, "winprovision.exe", work);
 
-        var result = await launcher.ApplyAsync(NewFile(source), NewFile("escolhido.xml"));
+        var result = await launcher.ApplyAsync(NewFile(source), NewFile("escolhido.xml"), null);
 
         Assert.Equal(expected, result.Status);
         Assert.Equal([staged, ProvisioningMediaLayout.OfficeXmlFileName], files);
@@ -138,7 +200,7 @@ public sealed class AppModuleTests : IDisposable
             new Runner(_ => throw new InvalidOperationException("não deveria executar")), "winprovision.exe",
             Path.Combine(_root, "work"));
 
-        var result = await launcher.ApplyAsync(NewFile("c.ubundle", Bundle), null);
+        var result = await launcher.ApplyAsync(NewFile("c.ubundle", Bundle), null, null);
 
         Assert.Equal(OperationErrorCode.ElevationRequired, result.ErrorCode);
         Assert.Empty(Directory.GetDirectories(Path.Combine(_root, "work")));

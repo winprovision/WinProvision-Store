@@ -186,6 +186,18 @@ public sealed class InstallerPackagesTests : IDisposable
         Assert.Single(_elevation.Calls);
     }
 
+    [Fact]
+    public async Task ARefusedElevationAtTheElevatorIsNotAnInstallerFailure()
+    {
+        Exe("app", """{ "id": "App", "version": "1.0", "installer": "nsis" }""");
+        _sources.Add("Empresa", _feed);
+        _onRun = options => options.FileName == Elevation.Tool ? 999 : throw new Win32Exception(740);
+
+        var result = await Create().InstallAsync(new InstallRequest(Package("App")));
+
+        Assert.Equal(OperationErrorCode.ElevationRequired, result.ErrorCode);
+    }
+
     [Theory]
     [InlineData(1602, OperationStatus.Cancelled)]
     [InlineData(5, OperationStatus.Failed)]
@@ -759,7 +771,7 @@ public sealed class InstallerPackagesTests : IDisposable
 
     private sealed class Elevation : IElevationService
     {
-        public const string Tool = "elevator.exe";
+        public const string Tool = WinProvision.Core.Elevation.ElevatorCommandLine.ExecutableName;
 
         public List<(string File, IReadOnlyList<string> Arguments)> Calls { get; } = [];
 

@@ -16,6 +16,7 @@ using WinProvision.Core.Tools;
 using WinProvision.Engine.Base.Bundles;
 using WinProvision.Orchestration;
 using WinProvision.Platform.InstallOptions;
+using WinProvision.Providers.Provisioning.Profile;
 using Xunit;
 
 namespace WinProvision.Cli.Tests;
@@ -73,7 +74,8 @@ public sealed class CollectionApplyTests : IDisposable
 
         Assert.Equal(ExitCodes.Failure, code);
         Assert.Equal(["winget"], engines.Provisioned);
-        Assert.Equal(["App.Fail", "App.Ok"], provider.InstalledAttempts);
+        // Duas novas tentativas para o que falha; o item seguinte não é afetado.
+        Assert.Equal(["App.Fail", "App.Fail", "App.Fail", "App.Ok"], provider.InstalledAttempts);
 
         var result = JsonSerializer.Deserialize(await File.ReadAllTextAsync(resultPath), CollectionJsonContext.Default.AppCollectionResult);
         Assert.NotNull(result);
@@ -87,6 +89,9 @@ public sealed class CollectionApplyTests : IDisposable
         Assert.True(File.Exists(Path.Combine(resumeDir, "resume.ps1")));
         Assert.NotEmpty(processes.Commands);
     }
+
+    private static IEnumerable<string?> GroupsOf(string json) =>
+        JsonSerializer.Deserialize(json, CollectionJsonContext.Default.AppCollectionResult)!.Items.Select(item => item.Group);
 
     [Fact]
     public async Task ResumeIsRegisteredBeforeFirstInstallAndWarnsWhenRegistrationFails()
@@ -106,8 +111,11 @@ public sealed class CollectionApplyTests : IDisposable
 
         var events = new List<string>();
         var processes = new RecordingProcesses(
-            onRun: _ =>
+            onRun: options =>
             {
+                // A consulta de internet da primeira execução não é o registro da tarefa.
+                if (options.Arguments.Any(a => a.Contains("Test-WinProvisionOnline", StringComparison.Ordinal)))
+                    return new ProcessRunResult(0, "", "", TimedOut: false);
                 events.Add("register");
                 return new ProcessRunResult(5, "", "Acesso negado", TimedOut: false);
             });
@@ -153,6 +161,7 @@ public sealed class CollectionApplyTests : IDisposable
         var secondHarness = Build(secondProvider, new FakeEngines(healthy: true), resultPath, resumeDir, new RecordingProcesses());
         Assert.Equal(ExitCodes.Success, await secondHarness.Runner.RunAsync(["collection", "apply", folder, "--json"]));
         Assert.Equal(["App.Retry"], secondProvider.InstalledAttempts);
+        Assert.All(GroupsOf(await File.ReadAllTextAsync(resultPath)), group => Assert.Equal(AppCollectionGroup.Programs, group));
 
         var updated = JsonSerializer.Deserialize(await File.ReadAllTextAsync(resultPath), CollectionJsonContext.Default.AppCollectionResult);
         Assert.NotNull(updated);
@@ -780,6 +789,32 @@ public sealed class CollectionApplyTests : IDisposable
     }
 
     [Fact]
+    public async Task ProviderExceptionWhileReadingDependenciesDoesNotAbortTheApply()
+    {
+        var folder = Path.Combine(_tempDir, "App-Broken-Details");
+        Directory.CreateDirectory(folder);
+        var bundlePath = Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName);
+        using (var stream = File.Create(bundlePath))
+        {
+            PackageBundleCodec.Write(stream, new PackageBundle([
+                new BundleEntry("winget", "App.User", "A") { InstallationOptions = """{"InstallationScope":"user"}""" },
+                new BundleEntry("winget", "App.Machine", "B"),
+            ]), BundleFormat.UniGetUI);
+        }
+
+        var provider = new FakeProvider("winget", [], []) { DetailsThrow = true };
+        var harness = Build(provider, new FakeEngines(healthy: true),
+            processes: new RecordingProcesses(onRun: options => new ProcessRunResult(options.Arguments.Contains("/Create") ? 5 : 0, "", "", TimedOut: false)));
+        var cmd = new CollectionCommands(new CliContext(harness.Services, harness.Output, harness.Error));
+
+        await cmd.ApplyOnlineAsync(folder, bundlePath, allowUnsigned: false, relaunched: false, isPrivileged: true,
+            alreadyDone: new HashSet<string>(StringComparer.OrdinalIgnoreCase), record: (_, _, _, _, _, _) => { },
+            cli: WinProvision.Cli.Parsing.CliParser.Parse(["collection", "apply", folder, "--json"]), CancellationToken.None);
+
+        Assert.Equal(["App.Machine"], provider.InstalledAttempts);
+    }
+
+    [Fact]
     public async Task RelaunchedChildProcessesOnlyWhatTheParentDelegated()
     {
         var folder = Path.Combine(_tempDir, "App");
@@ -1057,6 +1092,389 @@ public sealed class CollectionApplyTests : IDisposable
         Assert.Contains("\"VirtIO Guest Tools\"", harness.Output.ToString(), StringComparison.Ordinal);
     }
 
+    private const string SettingsProfile = """{"schemaVersion":3,"system":{"explorer":{"showFileExtensions":true},"longPaths":true}}""";
+
+    private string SettingsFolder(string name, string profile = SettingsProfile, string? packageId = null)
+    {
+        var folder = Path.Combine(_tempDir, name);
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, ProvisioningMediaLayout.ProfileFileName), profile);
+        if (packageId is not null)
+        {
+            using var stream = File.Create(Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName));
+            PackageBundleCodec.Write(stream, new PackageBundle([new BundleEntry("winget", packageId, packageId)]), BundleFormat.UniGetUI);
+        }
+
+        return folder;
+    }
+
+    /// <summary>Perfil aplicado só em dublês: o registro em memória e o processo "elevado" que devolve o código dado.</summary>
+    private Harness BuildWithSettings(
+        FakeProvider provider, Func<int> elevatedExit, List<string> events, string resumeDir, bool refuseElevation = false)
+    {
+        var harness = Build(provider, new FakeEngines(healthy: true), Path.Combine(_tempDir, "settings-result.json"), resumeDir,
+            new RecordingProcesses());
+        var elevated = new RecordingProcesses(onRun: options =>
+        {
+            events.Add(options.Arguments.Contains("-EncodedCommand") ? "newUsers" : "elevated");
+            return new ProcessRunResult(elevatedExit(), "", "", TimedOut: false);
+        });
+        var gate = new ElevationGate(new FakeElevation(refuseElevation), elevated);
+        var registry = new MemoryRegistry();
+        var desktop = new SilentDesktop();
+        var runner = new ProvisioningRunner(
+            new ThemeApplier(registry, desktop),
+            new TaskbarApplier(registry, desktop, gate, gate),
+            new SystemSettingsApplier(registry, gate, gate),
+            new WallpaperApplier(registry, desktop),
+            new WallpaperLockPolicy(registry),
+            new TerminalSettingsApplier(),
+            new AdvancedFeaturesApplier(registry, gate, gate),
+            new ProvisioningLog(Path.Combine(_tempDir, "provisioning.log"), Path.Combine(_tempDir, "provisioning-2.log")),
+            gate: gate,
+            newUsers: new NewUsersApplier(gate, gate, Path.Combine(_tempDir, "NewUsers")));
+        var services = harness.Services with
+        {
+            Profiles = new ProfileServices(runner, null!),
+            RetryDelay = _ => Task.CompletedTask,
+        };
+        return new Harness(new CliRunner(services, harness.Output, harness.Error), services, harness.Output, harness.Error);
+    }
+
+    private AppCollectionResult SettingsResult() => JsonSerializer.Deserialize(
+        File.ReadAllText(Path.Combine(_tempDir, "settings-result.json")), CollectionJsonContext.Default.AppCollectionResult)!;
+
+    [Fact]
+    public async Task SettingsRunBeforeProgramsWithRetriesAndTheResumeDoesNotRepeatWhatWasDone()
+    {
+        var folder = SettingsFolder("App-Settings", packageId: "App.Ok");
+        var resumeDir = Path.Combine(_tempDir, "resume-settings");
+        var events = new List<string>();
+        var provider = new FakeProvider("winget", [], [], onInstall: id => events.Add($"install {id}"));
+        var first = BuildWithSettings(provider, () => 1, events, resumeDir);
+
+        Assert.NotEqual(ExitCodes.Success, await first.Runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]));
+
+        // A etapa que falha é tentada três vezes e não impede o programa.
+        Assert.Equal(["elevated", "elevated", "elevated", "install App.Ok"], events);
+        var items = SettingsResult().Items;
+        Assert.Equal(["explorer", "longPaths", "App.Ok"], items.Select(i => i.Id));
+        Assert.Equal([AppCollectionGroup.Settings, AppCollectionGroup.Settings, AppCollectionGroup.Programs], items.Select(i => i.Group));
+        Assert.Equal(AppCollectionItemStatus.Failed, items[1].Status);
+
+        events.Clear();
+        var second = BuildWithSettings(new FakeProvider("winget", [], [], onInstall: id => events.Add($"install {id}")), () => 0,
+            events, resumeDir);
+
+        Assert.Equal(ExitCodes.Success, await second.Runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]));
+
+        Assert.Equal(["elevated"], events);
+        Assert.Equal([AppCollectionItemStatus.Skipped, AppCollectionItemStatus.Installed, AppCollectionItemStatus.Skipped],
+            SettingsResult().Items.Select(i => i.Status));
+        Assert.False(Directory.Exists(resumeDir));
+    }
+
+    [Fact]
+    public async Task ProfileAloneIsAValidFolderAndItsResumeDoesNotWaitForTheInternet()
+    {
+        var folder = SettingsFolder("App-Only-Profile", """
+            {"schemaVersion":3,"appearance":{"lockScreen":{"disableTips":true}},"system":{"longPaths":true}}
+            """);
+        var resumeDir = Path.Combine(_tempDir, "resume-only-profile");
+        var events = new List<string>();
+        var harness = BuildWithSettings(new FakeProvider("winget", [], []), () => 1, events, resumeDir);
+
+        await harness.Runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]);
+
+        var script = await File.ReadAllTextAsync(Path.Combine(resumeDir, "resume.ps1"));
+        Assert.DoesNotContain("Test-WinProvisionOnline", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("--new-users", script, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(resumeDir, "App", ProvisioningMediaLayout.ProfileFileName)));
+        Assert.Contains(SettingsResult().Items, i => i.Id == "longPaths");
+    }
+
+    [Fact]
+    public async Task RefusedElevationIsNotAskedAgain()
+    {
+        var folder = SettingsFolder("App-Refused");
+        var events = new List<string>();
+        var harness = BuildWithSettings(new FakeProvider("winget", [], []), () => 0, events, Path.Combine(_tempDir, "resume-refused"),
+            refuseElevation: true);
+
+        await harness.Runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]);
+
+        Assert.Empty(events);
+        Assert.Equal(AppCollectionItemStatus.Failed, SettingsResult().Items.Single(i => i.Id == "longPaths").Status);
+    }
+
+    [Fact]
+    public async Task NewUsersOptionAppliesToFutureAccountsAndSurvivesTheResume()
+    {
+        var folder = SettingsFolder("App-NewUsers", """{"schemaVersion":3,"system":{"explorer":{"showFileExtensions":true}}}""");
+        var resumeDir = Path.Combine(_tempDir, "resume-new-users");
+        var events = new List<string>();
+        var harness = BuildWithSettings(new FakeProvider("winget", [], []), () => 1, events, resumeDir);
+
+        await harness.Runner.RunAsync(["collection", "apply", folder, "--yes", "--new-users", "--json"]);
+
+        Assert.Equal(["newUsers", "newUsers", "newUsers"], events);
+        Assert.Contains(SettingsResult().Items, i => i.Id.StartsWith("newUsers:", StringComparison.Ordinal));
+        Assert.Contains("--yes --new-users --silent;", await File.ReadAllTextAsync(Path.Combine(resumeDir, "resume.ps1")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ProgressChannelSaysWhichGroupEachStepBelongsTo()
+    {
+        var folder = SettingsFolder("App-Window", packageId: "App.Ok");
+        var messages = new List<CollectionProgressMessage>();
+        Task? window = null;
+        var harness = BuildWithSettings(new FakeProvider("winget", [], []), () => 0, [], Path.Combine(_tempDir, "resume-window"));
+        var runner = new CliRunner(
+            harness.Services with
+            {
+                Environment = new FakeEnvironment(interactive: true),
+                ProgressWindow = pipe =>
+                {
+                    window = CollectionProgressChannel.ReadAsync(pipe, messages.Add, CancellationToken.None);
+                    return true;
+                },
+            },
+            new StringWriter(), new StringWriter());
+
+        await runner.RunAsync(["collection", "apply", folder, "--yes"]);
+        await window!;
+
+        Assert.Equal(
+            [AppCollectionGroup.Settings, AppCollectionGroup.Settings, AppCollectionGroup.Programs],
+            messages.Where(m => m.Kind == CollectionProgressChannel.Item).Select(m => m.Group));
+        Assert.Contains(messages, m => m.Kind == CollectionProgressChannel.Working && m.Group == AppCollectionGroup.Settings);
+    }
+
+    [Fact]
+    public async Task ResumeCopyTakesTheImagesOfTheProfile()
+    {
+        var folder = SettingsFolder("App-Images", """
+            {"schemaVersion":3,"appearance":{"wallpaper":{"mode":"Single","items":[{"relativePath":"img/fundo.jpg"}]}}}
+            """);
+        Directory.CreateDirectory(Path.Combine(folder, "img"));
+        File.WriteAllText(Path.Combine(folder, "img", "fundo.jpg"), "imagem");
+        var resumeDir = Path.Combine(_tempDir, "resume-images");
+        var harness = BuildWithSettings(new FakeProvider("winget", [], []), () => 0, [], resumeDir);
+        // Sem interface gráfica real: o dublê aceita o papel de parede; a falha abaixo mantém a pasta de retomada.
+        File.WriteAllText(Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName), "isto não é uma coleção");
+
+        await harness.Runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]);
+
+        Assert.Equal("imagem", File.ReadAllText(Path.Combine(resumeDir, "App", "img", "fundo.jpg")));
+    }
+
+    [Fact]
+    public async Task ExportTakesTheProfileWithOrWithoutACollection()
+    {
+        var source = SettingsFolder("perfil-origem", """
+            {"schemaVersion":3,"appearance":{"lockScreen":{"image":{"relativePath":"img/tela.png"}}}}
+            """);
+        Directory.CreateDirectory(Path.Combine(source, "img"));
+        File.WriteAllText(Path.Combine(source, "img", "tela.png"), "imagem");
+        var msi = Path.Combine(_tempDir, "WinProvision.Store-1.0.msi");
+        File.WriteAllText(msi, "msi");
+        var output = Path.Combine(_tempDir, "midia");
+        var harness = Build(new FakeProvider("winget", [], []), new FakeEngines(healthy: true));
+
+        Assert.Equal(ExitCodes.Success,
+            await harness.Runner.RunAsync(["collection", "export", output, "--msi", msi, "--profile", source, "--json"]));
+
+        var app = Path.Combine(output, "WinProvision", "App");
+        Assert.True(File.Exists(Path.Combine(app, ProvisioningMediaLayout.ProfileFileName)));
+        Assert.Equal("imagem", File.ReadAllText(Path.Combine(app, "img", "tela.png")));
+        Assert.False(File.Exists(Path.Combine(app, ProvisioningMediaLayout.OnlineCollectionFileName)));
+
+        File.Delete(Path.Combine(source, "img", "tela.png"));
+        Assert.Equal(ExitCodes.Usage,
+            await harness.Runner.RunAsync(["collection", "export", output, "--msi", msi, "--profile", source, "--json"]));
+        Assert.Equal(ExitCodes.Usage,
+            await harness.Runner.RunAsync(["collection", "apply", app, "--profile", source, "--json"]));
+    }
+
+    private sealed class FakeElevation(bool refuse) : IElevationService
+    {
+        public Task<OperationResult<ElevatedCommand>> PrepareAsync(
+            string fileName, IReadOnlyList<string> arguments, CancellationToken cancellationToken = default) =>
+            Task.FromResult(refuse
+                ? OperationResults.Fail<ElevatedCommand>(OperationErrorCode.ElevationRequired, "sem administrador")
+                : OperationResults.Ok(new ElevatedCommand(fileName, arguments)));
+    }
+
+    private sealed class MemoryRegistry : IRegistryService
+    {
+        private readonly Dictionary<string, string> _values = new(StringComparer.OrdinalIgnoreCase);
+
+        public string? GetString(RegistryHive hive, string subKey, string valueName, RegistryView view = RegistryView.Default) =>
+            _values.GetValueOrDefault($"{hive}|{subKey}|{valueName}");
+
+        public void SetString(RegistryHive hive, string subKey, string valueName, string value, RegistryView view = RegistryView.Default) =>
+            _values[$"{hive}|{subKey}|{valueName}"] = value;
+
+        public void SetDWord(RegistryHive hive, string subKey, string valueName, int value, RegistryView view = RegistryView.Default) =>
+            SetString(hive, subKey, valueName, value.ToString(System.Globalization.CultureInfo.InvariantCulture), view);
+
+        public void DeleteValue(RegistryHive hive, string subKey, string valueName, RegistryView view = RegistryView.Default) =>
+            _values.Remove($"{hive}|{subKey}|{valueName}");
+
+        public IReadOnlyList<string> GetSubKeyNames(RegistryHive hive, string subKey, RegistryView view = RegistryView.Default) => [];
+    }
+
+    private sealed class SilentDesktop : IDesktopShell
+    {
+        public OperationResult SetWallpaper(string imagePath) => OperationResult.Ok();
+        public OperationResult SetSlideshow(string folder, WallpaperFit fit, TimeSpan interval, bool shuffle) => OperationResult.Ok();
+        public void NotifyThemeChanged()
+        {
+        }
+
+        public void NotifyTaskbarChanged()
+        {
+        }
+
+        public OperationResult SetTaskbarAutoHide(bool autoHide) => OperationResult.Ok();
+
+        public void RefreshExplorer()
+        {
+        }
+    }
+
+    [Fact]
+    public async Task StepWithWarningEndsAsPartialAndUserSettingsAreNotAppliedToAnotherAccount()
+    {
+        var folder = SettingsFolder("App-Other-Account");
+        var resumeDir = Path.Combine(_tempDir, "resume-other-account");
+        var events = new List<string>();
+        var harness = BuildWithSettings(new FakeProvider("winget", [], []), () => 0, events, resumeDir);
+        var runner = new CliRunner(harness.Services with { ElevatedAsAnotherUser = () => true }, harness.Output, harness.Error);
+
+        Assert.Equal(ExitCodes.Partial, await runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]));
+
+        var explorer = SettingsResult().Items.Single(i => i.Id == "explorer");
+        Assert.Equal((AppCollectionItemStatus.Skipped, true), (explorer.Status, explorer.Warning));
+        Assert.Contains("outra conta", explorer.Message, StringComparison.Ordinal);
+        // O que é da máquina continua sendo aplicado, e avisos não deixam retomada.
+        Assert.Equal(["elevated"], events);
+        Assert.False(Directory.Exists(resumeDir));
+    }
+
+    [Fact]
+    public async Task DnsWithoutAnAdapterStaysPendingWithTheResumeRegistered()
+    {
+        var folder = SettingsFolder("App-Dns", """{"schemaVersion":3,"system":{"dns":{"preset":"Cloudflare"}}}""");
+        var resumeDir = Path.Combine(_tempDir, "resume-dns");
+        var events = new List<string>();
+        var harness = BuildWithSettings(new FakeProvider("winget", [], []), () => 3, events, resumeDir);
+
+        Assert.Equal(ExitCodes.Failure, await harness.Runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]));
+
+        var dns = SettingsResult().Items.Single();
+        Assert.Equal(AppCollectionItemStatus.Failed, dns.Status);
+        Assert.Contains("retomada", dns.Message, StringComparison.Ordinal);
+        Assert.Equal(["elevated", "elevated"], events);
+        var script = await File.ReadAllTextAsync(Path.Combine(resumeDir, "resume.ps1"));
+        Assert.Contains("Test-WinProvisionOnline", script, StringComparison.Ordinal);
+        Assert.Contains("0, 4, 3010", script, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(3, true)]
+    [InlineData(int.MaxValue, false)]
+    public async Task WithoutInternetTheFirstRunWaitsBeforeInstalling(int offlinePolls, bool installs)
+    {
+        var folder = SettingsFolder("App-Offline-" + installs, packageId: "App.Ok");
+        var resumeDir = Path.Combine(_tempDir, "resume-offline-" + installs);
+        var polls = 0;
+        var processes = new RecordingProcesses(onRun: options =>
+            new ProcessRunResult(
+                options.Arguments.Any(a => a.Contains("Test-WinProvisionOnline", StringComparison.Ordinal)) && ++polls <= offlinePolls ? 10 : 0,
+                "", "", TimedOut: false));
+        var provider = new FakeProvider("winget", [], []);
+        var messages = new List<CollectionProgressMessage>();
+        Task? window = null;
+        var harness = BuildWithSettings(provider, () => 0, [], resumeDir);
+        var runner = new CliRunner(
+            harness.Services with
+            {
+                Processes = processes,
+                Environment = new FakeEnvironment(interactive: true),
+                ProgressWindow = pipe =>
+                {
+                    window = CollectionProgressChannel.ReadAsync(pipe, messages.Add, CancellationToken.None);
+                    return true;
+                },
+            },
+            harness.Output, harness.Error);
+
+        var exit = await runner.RunAsync(["collection", "apply", folder, "--yes"]);
+        await window!;
+
+        Assert.Equal(installs ? ["App.Ok"] : [], provider.InstalledAttempts);
+        Assert.Equal(installs ? ExitCodes.Success : ExitCodes.Failure, exit);
+        Assert.Equal(installs ? 4 : 31, polls);
+        Assert.Single(messages, m => m.WaitingForNetwork == true);
+        Assert.Equal(!installs, File.Exists(Path.Combine(resumeDir, "resume.ps1")));
+    }
+
+    [Fact]
+    public async Task HashMismatchIsNotTriedAgain()
+    {
+        var folder = SettingsFolder("App-Hash", "{\"schemaVersion\":3}", packageId: "App.Hash");
+        var provider = new FakeProvider("winget", [], ["App.Hash"])
+        {
+            Failure = OperationResult.Fail(OperationErrorCode.ProcessNonZeroExit, "hash divergente", unchecked((int)0x8A150011)),
+        };
+        var harness = Build(provider, new FakeEngines(healthy: true));
+
+        await harness.Runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]);
+
+        Assert.Equal(["App.Hash"], provider.InstalledAttempts);
+    }
+
+    [Fact]
+    public async Task FailedCleanupOfTheNewUsersHiveRedoesTheirSettings()
+    {
+        var folder = SettingsFolder("App-Cleanup", """{"schemaVersion":3,"system":{"explorer":{"showFileExtensions":true}}}""",
+            packageId: "App.Fail");
+        var resumeDir = Path.Combine(_tempDir, "resume-cleanup");
+        var events = new List<string>();
+        var first = BuildWithSettings(new FakeProvider("winget", [], ["App.Fail"]), () => 0, events, resumeDir);
+        await first.Runner.RunAsync(["collection", "apply", folder, "--yes", "--new-users", "--json"]);
+        Assert.Contains("newUsers", events);
+
+        var statePath = Path.Combine(resumeDir, "resume-state.json");
+        var state = JsonSerializer.Deserialize(File.ReadAllText(statePath), CollectionJsonContext.Default.CollectionResumeState)!;
+        state.Items = [.. state.Items, new AppCollectionResultItem { Provider = "settings", Id = "newUsers:cleanup", Status = AppCollectionItemStatus.Failed }];
+        File.WriteAllText(statePath, JsonSerializer.Serialize(state, CollectionJsonContext.Default.CollectionResumeState));
+        events.Clear();
+
+        var second = BuildWithSettings(new FakeProvider("winget", [], []), () => 0, events, resumeDir);
+        await second.Runner.RunAsync(["collection", "apply", folder, "--yes", "--new-users", "--json"]);
+
+        Assert.Contains("newUsers", events);
+    }
+
+    [Fact]
+    public async Task OneMissingImageDoesNotDropTheOthersFromTheResumeCopy()
+    {
+        var folder = SettingsFolder("App-Missing-Image", """
+            {"schemaVersion":3,"appearance":{"wallpaper":{"mode":"Single","items":[{"relativePath":"img/fundo.jpg"}]},"lockScreen":{"image":{"relativePath":"img/sumiu.png"}}}}
+            """);
+        Directory.CreateDirectory(Path.Combine(folder, "img"));
+        File.WriteAllText(Path.Combine(folder, "img", "fundo.jpg"), "imagem");
+        File.WriteAllText(Path.Combine(folder, ProvisioningMediaLayout.OnlineCollectionFileName), "isto não é uma coleção");
+        var resumeDir = Path.Combine(_tempDir, "resume-missing-image");
+        var harness = BuildWithSettings(new FakeProvider("winget", [], []), () => 0, [], resumeDir);
+
+        await harness.Runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]);
+
+        Assert.True(File.Exists(Path.Combine(resumeDir, "App", "img", "fundo.jpg")));
+    }
+
     private sealed class FixedExitProcesses(Func<int> exitCode) : IProcessRunner
     {
         public Task<ProcessRunResult> RunAsync(ProcessRunOptions options, CancellationToken cancellationToken = default) =>
@@ -1127,6 +1545,7 @@ public sealed class CollectionApplyTests : IDisposable
             CollectionResumeDirectory = resumeDir ?? Path.Combine(_tempDir, "resume"),
             Processes = processes,
             GuestTools = guestTools,
+            RetryDelay = _ => Task.CompletedTask,
         };
 
         var stdout = new StringWriter();
@@ -1189,7 +1608,7 @@ public sealed class CollectionApplyTests : IDisposable
         : IPackageProvider, IPackageDetailsProvider
     {
         public Task<OperationResult<PackageDetails>> GetDetailsAsync(PackageIdentity identity, CancellationToken cancellationToken = default) =>
-            Task.FromResult(OperationResults.Ok(new PackageDetails(identity, identity.PackageId, "1.0.0", null, null, null, null)
+            DetailsThrow ? throw new IOException("consulta quebrada") : Task.FromResult(OperationResults.Ok(new PackageDetails(identity, identity.PackageId, "1.0.0", null, null, null, null)
             {
                 Dependencies = dependencies?.GetValueOrDefault(identity.PackageId) ?? [],
             }));
@@ -1198,6 +1617,8 @@ public sealed class CollectionApplyTests : IDisposable
             Task.FromResult(OperationResults.Ok<IReadOnlyList<string>>([]));
 
         public string ProviderId { get; } = id;
+        public OperationResult? Failure { get; init; }
+        public bool DetailsThrow { get; init; }
         public List<string> InstalledAttempts { get; } = [];
 
         public Task<OperationResult<bool>> CheckHealthAsync(CancellationToken cancellationToken = default) =>
@@ -1221,7 +1642,7 @@ public sealed class CollectionApplyTests : IDisposable
             onInstall?.Invoke(request.Identity.PackageId);
             InstalledAttempts.Add(request.Identity.PackageId);
             return failIds.Contains(request.Identity.PackageId)
-                ? Task.FromResult(OperationResult.Fail(OperationErrorCode.NetworkUnavailable, "falha simulada"))
+                ? Task.FromResult(Failure ?? OperationResult.Fail(OperationErrorCode.NetworkUnavailable, "falha simulada"))
                 : Task.FromResult(OperationResult.Ok("instalado"));
         }
 

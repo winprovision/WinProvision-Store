@@ -78,9 +78,9 @@ winprovision apply .\perfil.json
 winprovision apply gist:0123456789abcdef0123456789abcdef
 ```
 
-Perfis de versões anteriores (`schemaVersion` 1 ou 2) não são lidos e precisam ser recriados (o arquivo não é apagado). Para instalar programas, use `winprovision collection apply`.
+Perfis de versões anteriores (`schemaVersion` 1 ou 2) não são lidos e precisam ser recriados (o arquivo não é apagado). Para instalar programas, use `winprovision collection apply`, que também aplica o perfil (`profile.json`) que estiver na mesma pasta.
 
-O perfil **não vai dentro** do `autounattend.xml`: no primeiro logon o arquivo aplica só a pasta `WinProvision\App\` (veja [instalação automatizada](instalacao-automatizada-windows.md#primeiro-logon)).
+O perfil **não vai dentro** do `autounattend.xml`: no primeiro logon o arquivo aplica a pasta `WinProvision\App\`, que pode levar o `profile.json` e as imagens dele (página **App** ou `collection export --profile`) (veja [instalação automatizada](instalacao-automatizada-windows.md#primeiro-logon)).
 
 > Para detalhes técnicos sobre formatos de arquivo e segurança, consulte [docs/desenvolvimento/provisionamento/perfis-e-fases.md](../../desenvolvimento/provisionamento/perfis-e-fases.md).
 

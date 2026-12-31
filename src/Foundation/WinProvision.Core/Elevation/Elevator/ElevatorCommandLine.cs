@@ -17,6 +17,9 @@ public static class ElevatorCommandLine
     /// <summary>Idle time after which a per-batch consent expires.</summary>
     public static readonly TimeSpan BatchIdleWindow = TimeSpan.FromMinutes(5);
 
+    /// <summary>O elevador saiu sem executar: UAC recusado ou elevação indisponível.</summary>
+    public static bool IsRefusal(string fileName, int exitCode) => exitCode == ErrorExitCode && IsElevator(fileName);
+
     public static bool IsElevator(string fileName) =>
         string.Equals(Path.GetFileName(fileName), ExecutableName, StringComparison.OrdinalIgnoreCase);
 

@@ -487,6 +487,7 @@ public static class CliComposition
             Processes = processRunner,
             ProgressWindow = OpenProgressWindow,
             GuestTools = new VmGuestTools(registryService, processRunner),
+            ElevatedAsAnotherUser = SessionUser.IsAnotherUser,
         };
     }
 

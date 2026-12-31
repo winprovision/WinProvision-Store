@@ -10,9 +10,12 @@ namespace WinProvision.Core.Ipc;
 /// Andamento de <c>collection apply</c> para a janela. <paramref name="Kind"/>: <see cref="CollectionProgressChannel.Working"/>
 /// (o que está em andamento, em <paramref name="Name"/>), <see cref="CollectionProgressChannel.Item"/> (resultado de um
 /// item) ou <see cref="CollectionProgressChannel.Done"/>. <paramref name="Resume"/>: ainda haverá nova tentativa.
+/// <paramref name="Group"/>: <c>preparation</c>, <c>settings</c> ou <c>programs</c>.
+/// <paramref name="Warning"/>: o item terminou com aviso. <paramref name="WaitingForNetwork"/>: aguardando internet.
 /// </summary>
 public sealed record CollectionProgressMessage(
-    string Kind, string? Key = null, string? Name = null, string? Status = null, string? Message = null, bool Resume = false);
+    string Kind, string? Key = null, string? Name = null, string? Status = null, string? Message = null, bool Resume = false, string? Group = null,
+    bool? Warning = null, bool? WaitingForNetwork = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(CollectionProgressMessage))]

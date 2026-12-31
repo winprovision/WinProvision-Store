@@ -72,7 +72,7 @@ public static class CliParser
         ["source"] = ["provider", "name", "url", "allow-unsigned", "force", "json"],
         ["pkg-index"] = ["json"],
         ["offline"] = ["yes", "allow-unsigned", "phase", "relaunched", "json"],
-        ["collection"] = ["silent", "allow-unsigned", "yes", "relaunched", "child-result", "collection", "msi", "office", "offline", "json"],
+        ["collection"] = ["silent", "allow-unsigned", "yes", "relaunched", "child-result", "collection", "msi", "office", "offline", "json", "profile", "new-users"],
         ["export"] = ["source", "include-versions"],
         ["import"] = ["ignore-unavailable", "ignore-versions"],
         ["doctor"] = ["json"],
@@ -282,18 +282,26 @@ public static class CliParser
             if (subcommand == "apply")
             {
                 Exactly("collection apply", rest, 1, "<pasta>");
-                if (options.ContainsKey("collection") || options.ContainsKey("msi") || options.ContainsKey("office") || options.ContainsKey("offline"))
-                    throw new CliUsageException("--collection, --msi, --office e --offline só valem em 'collection export'.");
+                if (options.ContainsKey("collection") || options.ContainsKey("msi") || options.ContainsKey("office") || options.ContainsKey("offline")
+                    || options.ContainsKey("profile"))
+                {
+                    throw new CliUsageException("--collection, --msi, --office, --offline e --profile só valem em 'collection export'.");
+                }
             }
             else
             {
                 Exactly("collection export", rest, 1, "<pasta-destino>");
-                if (!options.ContainsKey("collection"))
-                    throw new CliUsageException("'collection export' exige --collection.");
+                if (!options.ContainsKey("collection") && !options.ContainsKey("profile"))
+                    throw new CliUsageException("'collection export' exige --collection ou --profile.");
+                if (options.ContainsKey("offline") && !options.ContainsKey("collection"))
+                    throw new CliUsageException("--offline exige --collection.");
                 if (!options.ContainsKey("msi"))
                     throw new CliUsageException("'collection export' exige --msi.");
-                if (options.ContainsKey("allow-unsigned") || options.ContainsKey("yes") || options.ContainsKey("relaunched") || options.ContainsKey("child-result"))
-                    throw new CliUsageException("--allow-unsigned, --yes, --relaunched e --child-result só valem em 'collection apply'.");
+                if (options.ContainsKey("allow-unsigned") || options.ContainsKey("yes") || options.ContainsKey("relaunched") || options.ContainsKey("child-result")
+                    || options.ContainsKey("new-users"))
+                {
+                    throw new CliUsageException("--allow-unsigned, --yes, --relaunched, --child-result e --new-users só valem em 'collection apply'.");
+                }
             }
         }
 

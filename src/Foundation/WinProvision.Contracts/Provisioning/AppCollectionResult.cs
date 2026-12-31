@@ -15,6 +15,16 @@ public static class AppCollectionItemStatus
         || string.Equals(status, Failed, StringComparison.Ordinal);
 }
 
+/// <summary>
+/// Em que parte da aplicação o item está; o Office vai junto dos programas.
+/// </summary>
+public static class AppCollectionGroup
+{
+    public const string Preparation = "preparation";
+    public const string Settings = "settings";
+    public const string Programs = "programs";
+}
+
 /// <summary>Resultado da aplicação de um item da coleção em <c>result.json</c>.</summary>
 public sealed record AppCollectionResultItem
 {
@@ -29,6 +39,15 @@ public sealed record AppCollectionResultItem
 
     [JsonPropertyName("message")]
     public string? Message { get; set; }
+
+    /// <summary>Um dos <see cref="AppCollectionGroup"/>.</summary>
+    [JsonPropertyName("group")]
+    public string? Group { get; set; }
+
+    /// <summary>Terminou sem falha, mas não fez tudo; o motivo está em <see cref="Message"/>.</summary>
+    [JsonPropertyName("warning")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Warning { get; set; }
 }
 
 /// <summary>

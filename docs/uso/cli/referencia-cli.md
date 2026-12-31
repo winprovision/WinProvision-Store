@@ -140,8 +140,8 @@ winprovision source reset [--provider winget|choco|winps|pwsh|installer] [--forc
 winprovision pkg-index <pasta> [--json]
 winprovision export <caminho.json|.ubundle> [--source <src>] [--include-versions]
 winprovision import <caminho.json|.ubundle> [--ignore-unavailable] [--ignore-versions]
-winprovision collection apply <pasta> [--allow-unsigned] [--yes] [--silent] [--relaunched] [--json]
-winprovision collection export <saida> --collection <arq> --msi <arq.msi> [--office <office.xml>] [--offline] [--json]
+winprovision collection apply <pasta> [--new-users] [--allow-unsigned] [--yes] [--silent] [--relaunched] [--json]
+winprovision collection export <saida> --msi <arq.msi> [--collection <arq>] [--profile <perfil.json|pasta>] [--office <office.xml>] [--offline] [--json]
 winprovision offline export <colecao.ubundle> <saida.zip> [--json]
 winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--phase first-logon] [--json]
 ```
@@ -151,6 +151,14 @@ winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--p
 - `--allow-unsigned` em `source add` é permitido exclusivamente com `--provider installer`.
 - `pkg-index <pasta>` gera o arquivo `index.json` com metadados e hashes SHA-256 para publicar uma pasta de instaladores via HTTPS.
 - `offline export` empacota os instaladores de uma coleção `.ubundle` em um arquivo `.zip` autossuficiente para instalação sem acesso à internet.
+- `collection apply` aplica o que houver na pasta, nesta ordem: `profile.json` (Configurações), a coleção (`collection.zip` ou `collection.ubundle`) e o `office.xml`. Basta um deles. A falha de um item não para os demais, e cada programa, Office ou etapa de configuração tem 2 novas tentativas (não há nova tentativa para elevação recusada, pedido inválido, operação não suportada ou hash que não confere). UAC recusado não é pedido de novo por nenhum instalador.
+- As Configurações não esperam a internet; sem ela, o que precisa de rede (programas, Office e a troca de DNS sem adaptador conectado) espera cerca de 5 minutos, sem gastar tentativas, e depois fica para a retomada. A janela mostra que está aguardando (`waitingForNetwork` no canal).
+- Uma etapa que termina com aviso tem `"warning": true` e o motivo em `message`; sem falhas, o código de saída é `4`, e não há retomada.
+- Se o UAC foi confirmado com a conta de outro administrador, os ajustes de usuário do perfil não são aplicados (iriam para essa conta) e saem como aviso; os da máquina são aplicados.
+- Na retomada (logon ou rede conectada), o que já foi concluído não se repete; uma pasta só com o perfil retoma sem rede.
+- `collection apply --new-users` (desligada por padrão) aplica os ajustes de usuário também às [contas criadas depois](../provisionamento/perfis-de-provisionamento.md#novos-usuários).
+- Em `result.json` e no canal da janela de andamento, cada item tem o campo `group`: `preparation`, `settings` ou `programs` (o Office entra em `programs`). As etapas de configuração usam `provider` `settings`.
+- `collection export` exige `--collection` ou `--profile`; `--offline` exige `--collection`. O perfil vai com as imagens que ele cita, que precisam estar no disco, ao lado dele (`relativePath`).
 - Numa máquina virtual, `collection apply` elevado instala antes dos pacotes as ferramentas de convidado (VirtualBox Guest Additions, VMware Tools, VirtIO Guest Tools ou Parallels Tools), se a imagem delas estiver conectada como CD/DVD. A escolha é conectar a imagem.
 - `collection apply` mostra uma janela com o andamento de cada item e o resumo (`WinProvision.Gui.exe --collection-progress`), aberta também na retomada. Fechá-la não cancela nada. Não há janela com `--silent`, `--json` ou em sessão não interativa, e a retomada de uma execução silenciosa continua silenciosa.
 - `collection apply` elevado instala sem elevação os itens por usuário (Microsoft Store e `InstallationScope: "user"`). As dependências de máquina desses itens do WinGet são instaladas antes, com elevação.
@@ -370,7 +378,7 @@ winprovision error <código-hex-ou-decimal>
 
 **Detalhes operacionais:**
 
-- **`apply`**: aplica um perfil declarativo (`schemaVersion: 3`) com tema, papel de parede e ajustes do sistema, a partir de arquivo local, pasta, `gist:ID` ou URL do Gist. Aceita `--dry-run` (simulação sem alterações) e `--new-users` (desligada por padrão: os ajustes de usuário valem também para [contas criadas depois](../provisionamento/perfis-de-provisionamento.md#novos-usuários)). Programas e Office são do `collection apply`.
+- **`apply`**: aplica um perfil declarativo (`schemaVersion: 3`) com tema, papel de parede e ajustes do sistema, a partir de arquivo local, pasta, `gist:ID` ou URL do Gist. Aceita `--dry-run` (simulação sem alterações) e `--new-users` (desligada por padrão: os ajustes de usuário valem também para [contas criadas depois](../provisionamento/perfis-de-provisionamento.md#novos-usuários)). Programas e Office são do `collection apply`, que também aplica um `profile.json` posto na pasta.
 - **`app status|updates|show`**: consulta o **WinProvision Store** aberto por meio de canal local (named pipe) restrito ao próprio usuário. Exige a opção **Permitir que outros programas consultem o app aberto** ativada em **Configurações → Configurações experimentais e opções de desenvolvedor** (ou `winprovision config set interface.backgroundApi true`, reabrindo o aplicativo).
 - **`logs export <caminho.zip>`**: exporta os logs em arquivo `.zip` sem aceitar `--source`, `--level` ou `--lines`.
 - **`error`**: traduz códigos de erro hexadecimais ou decimais comuns de instaladores e motores (ex.: `0x80070005`, `1603`, `3010`).
@@ -399,7 +407,7 @@ Em operações que combinam múltiplos pacotes ou tarefas, prevalece o código d
 | `0` | Sucesso total, ou operação idempotente (pacote já instalado/atualizado). |
 | `1` | Falha operacional em pacote, tarefa ou comunicação com o aplicativo, ou sobra que `--leftovers remove` não removeu. |
 | `2` | Erro de sintaxe, opção inválida, argumento ausente ou perfil malformado. |
-| `4` | Aplicação parcial de perfil: não houve falhas, mas há itens pulados ou com aviso (`apply`). |
+| `4` | Aplicação parcial: não houve falhas, mas há itens pulados ou com aviso (`apply` e `collection apply`). |
 | `5` | Permissão insuficiente (`ERROR_ACCESS_DENIED` / elevação necessária). |
 | `130` | Operação cancelada pelo usuário (`Ctrl+C`). |
 | `3010` | Sucesso, porém reinicialização do Windows necessária (`ERROR_SUCCESS_REBOOT_REQUIRED`). |

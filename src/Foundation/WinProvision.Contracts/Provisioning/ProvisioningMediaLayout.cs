@@ -23,6 +23,7 @@ public static class ProvisioningMediaLayout
     public const string OnlineCollectionFileName = "collection.ubundle";
     public const string OfflineCollectionFileName = "collection.zip";
     public const string OfficeXmlFileName = "office.xml";
+    public const string ProfileFileName = "profile.json";
     public const string AppResultFileName = "result.json";
 
     public const string WinPeConfigRelativePath = @"WinProvision\WinPE\winpe-config.json";

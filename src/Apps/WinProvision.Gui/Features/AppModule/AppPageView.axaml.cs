@@ -19,7 +19,7 @@ public sealed partial class AppPageView : UserControl
             model.PickFile = PickFileAsync;
             model.PickFolder = PickFolderAsync;
             model.Confirm = () => MessageDialog.ShowAsync(this, Localizer.T("Apply to this PC"),
-                Localizer.T("The chosen collection and Office will be installed on this computer now. Continue?"),
+                Localizer.T("The chosen settings, collection and Office will be applied to this computer now. Continue?"),
                 Localizer.T("Apply to this PC"));
         };
     }

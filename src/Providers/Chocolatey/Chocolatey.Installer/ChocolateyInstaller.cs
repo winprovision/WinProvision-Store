@@ -219,6 +219,9 @@ public sealed class ChocolateyInstaller
         if (run.Value is null)
             return OperationResult.Fail(run.ErrorCode, run.Message ?? "Falha ao executar o Chocolatey.", run.NativeExitCode);
 
+        if (ElevatorCommandLine.IsRefusal(fileName, run.Value.ExitCode))
+            return OperationResult.ElevationRequired("A permissão de administrador não foi concedida.");
+
         return MapOutcome(action, run.Value.ExitCode, identity.PackageId);
     }
 

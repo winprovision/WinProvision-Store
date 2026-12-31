@@ -28,18 +28,40 @@ public sealed class ProvisioningRunner(
 {
     private readonly ProvisioningLog _log = log ?? ProvisioningLog.Default;
 
+    private const string AlreadyDone = "já processado anteriormente.";
+    private const string OtherAccount = "não aplicado: o administrador é outra conta; aplique pela conta do usuário.";
+
+    /// <summary>Repetir só adianta quando a causa pode passar sozinha; uma recusa do UAC nunca é pedida de novo.</summary>
+    public static bool IsWorthRetrying(OperationResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return !result.IsSuccess
+            && result.Status is not (OperationStatus.NeedsReboot or OperationStatus.RequiresElevation or OperationStatus.Cancelled)
+            && result.ErrorCode is not (OperationErrorCode.ElevationRequired or OperationErrorCode.InvalidArgument
+                or OperationErrorCode.NotSupported or OperationErrorCode.HashMismatch or OperationErrorCode.Cancelled);
+    }
+
     /// <summary>Cancelar interrompe na etapa atual e lança <see cref="OperationCanceledException"/>; o que já foi aplicado permanece.</summary>
-    public async Task<ProvisioningReport> RunAsync(
+    public Task<ProvisioningReport> RunAsync(
         LoadedProfile loaded,
         bool dryRun = false,
         bool applyToNewUsers = false,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        RunAsync(loaded, new ProvisioningRunHooks(), dryRun, applyToNewUsers, cancellationToken);
+
+    public async Task<ProvisioningReport> RunAsync(
+        LoadedProfile loaded,
+        ProvisioningRunHooks hooks,
+        bool dryRun,
+        bool applyToNewUsers,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(loaded);
+        ArgumentNullException.ThrowIfNull(hooks);
         gate?.Reset();
         try
         {
-            return await RunCoreAsync(loaded, dryRun, applyToNewUsers, cancellationToken).ConfigureAwait(false);
+            return await RunCoreAsync(loaded, hooks, dryRun, applyToNewUsers, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -69,6 +91,7 @@ public sealed class ProvisioningRunner(
 
     private async Task<ProvisioningReport> RunCoreAsync(
         LoadedProfile loaded,
+        ProvisioningRunHooks hooks,
         bool dryRun,
         bool applyToNewUsers,
         CancellationToken cancellationToken)
@@ -82,6 +105,7 @@ public sealed class ProvisioningRunner(
         if (errors.Count > 0)
         {
             Add(steps, "validation", ProvisioningStepStatus.Failed, string.Join(" ", errors), 0);
+            hooks.Finished(steps[^1], "validar o perfil");
             _log.Write(ProvisioningHistory.End);
             return new ProvisioningReport(dryRun, steps);
         }
@@ -90,7 +114,7 @@ public sealed class ProvisioningRunner(
 
         if (profile.Appearance?.Theme is { } themeSection)
         {
-            if (await StepAsync("theme", Describe(themeSection), () => Task.FromResult(theme.Apply(themeSection))))
+            if (await UserStepAsync("theme", Describe(themeSection), () => Task.FromResult(theme.Apply(themeSection))))
                 shellChanged = true;
         }
         else
@@ -100,7 +124,7 @@ public sealed class ProvisioningRunner(
 
         if (profile.Appearance?.Taskbar is { } taskbarSection)
         {
-            if (await StepAsync("taskbar", "ajustar a barra de tarefas", () => taskbar.ApplyAsync(taskbarSection, cancellationToken)))
+            if (await UserStepAsync("taskbar", "ajustar a barra de tarefas", () => taskbar.ApplyAsync(taskbarSection, cancellationToken)))
                 shellChanged = true;
         }
 
@@ -108,7 +132,7 @@ public sealed class ProvisioningRunner(
         if (profile.Appearance?.Wallpaper is { Mode: not WallpaperMode.None } section)
         {
             var description = $"{section.Mode} ({section.Fit}), {section.Items.Count} imagem(ns)";
-            wallpaperFailed = !await StepAsync("wallpaper", description, () => wallpaper.ApplyAsync(section, loaded.Assets, cancellationToken));
+            wallpaperFailed = !await UserStepAsync("wallpaper", description, () => wallpaper.ApplyAsync(section, loaded.Assets, cancellationToken));
         }
         else
         {
@@ -120,7 +144,7 @@ public sealed class ProvisioningRunner(
             Add(steps, "wallpaperLock", ProvisioningStepStatus.Skipped, "o perfil não define papel de parede.", 0);
         else if (wallpaperFailed && lockSection.LockChanges)
             Add(steps, "wallpaperLock", ProvisioningStepStatus.Skipped, "o papel de parede falhou; o bloqueio não foi aplicado.", 0);
-        else if (await StepAsync("wallpaperLock", lockSection.LockChanges ? "bloquear a troca do papel de parede" : "liberar a troca do papel de parede",
+        else if (await UserStepAsync("wallpaperLock", lockSection.LockChanges ? "bloquear a troca do papel de parede" : "liberar a troca do papel de parede",
                 () => Task.FromResult(wallpaperLock.Apply(lockSection.LockChanges))))
         {
             shellChanged = true;
@@ -130,7 +154,7 @@ public sealed class ProvisioningRunner(
         if (system?.Explorer is { } explorer
             && (explorer.ShowFileExtensions is not null || explorer.ShowHiddenFiles is not null || explorer.OpenExplorerToThisPc is not null))
         {
-            if (await StepAsync("explorer", "ajustar o Explorador (vale nas próximas janelas)", () => Task.FromResult(settings.ApplyExplorer(explorer))))
+            if (await UserStepAsync("explorer", "ajustar o Explorador (vale nas próximas janelas)", () => Task.FromResult(settings.ApplyExplorer(explorer))))
                 shellChanged = true;
         }
 
@@ -142,7 +166,7 @@ public sealed class ProvisioningRunner(
             await StepAsync("longPaths", longPaths ? "habilitar caminhos longos" : "desabilitar caminhos longos",
                 () => settings.ApplyLongPathsAsync(longPaths, cancellationToken));
         if (system?.PowerShellExecutionPolicy is not null)
-            await StepAsync("powershellPolicy", "permitir scripts do PowerShell do usuário (RemoteSigned)",
+            await UserStepAsync("powershellPolicy", "permitir scripts do PowerShell do usuário (RemoteSigned)",
                 () => settings.ApplyExecutionPolicyAsync(cancellationToken));
 
         if (system?.PowerTimeouts is { } timeouts)
@@ -156,19 +180,23 @@ public sealed class ProvisioningRunner(
                 m => m.ApplyComputerNameAsync(computerName, cancellationToken));
 
         if (system?.Terminal is { } terminalSection)
-            await StepAsync("terminal", "ajustar o Windows Terminal", () => Task.FromResult(terminal.Apply(terminalSection)));
+            await UserStepAsync("terminal", "ajustar o Windows Terminal", () => Task.FromResult(terminal.Apply(terminalSection)));
 
         // Os valores das variáveis não vão para o log.
         foreach (var variable in system?.EnvironmentVariables ?? [])
-            await StepAsync($"env:{variable.Scope}:{variable.Name}", $"gravar a variável {variable.Name}",
-                () => advanced.ApplyVariableAsync(variable, cancellationToken));
+        {
+            var name = $"env:{variable.Scope}:{variable.Name}";
+            var description = $"gravar a variável {variable.Name}";
+            Task<OperationResult> Apply() => advanced.ApplyVariableAsync(variable, cancellationToken);
+            await (variable.Scope == EnvironmentScope.User ? UserStepAsync(name, description, Apply) : StepAsync(name, description, Apply));
+        }
 
         if (system?.FileAssociations is { Count: > 0 } associations)
             await StepAsync("fileAssociations", $"importar {associations.Count} associação(ões) para as novas contas de usuário",
                 () => advanced.ApplyAssociationsAsync(associations, cancellationToken));
 
         foreach (var drive in system?.NetworkDrives ?? [])
-            await StepAsync($"drive:{drive.Letter}", $"mapear {drive.Letter} para {drive.Path}",
+            await UserStepAsync($"drive:{drive.Letter}", $"mapear {drive.Letter} para {drive.Path}",
                 () => advanced.ApplyDriveAsync(drive, cancellationToken));
 
         var lockScreen = profile.Appearance?.LockScreen;
@@ -212,17 +240,38 @@ public sealed class ProvisioningRunner(
                 return;
             }
 
+            // Os itens vão juntos num único script: ou todos já estão feitos, ou todos são refeitos.
+            if (items.Count > 0 && items.All(item => hooks.IsDone($"newUsers:{item.Name}")))
+            {
+                foreach (var item in items)
+                {
+                    Add(steps, $"newUsers:{item.Name}", ProvisioningStepStatus.Skipped, AlreadyDone, 0);
+                    hooks.Finished(steps[^1], $"para novos usuários, {item.Description}");
+                }
+
+                return;
+            }
+
+            if (items.Count > 0)
+                hooks.Starting("aplicar os ajustes para novos usuários");
             var watch = Stopwatch.StartNew();
             IReadOnlyList<(NewUserItem Item, OperationResult Result)> results;
-            try
+            for (var attempt = 0; ; attempt++)
             {
-                results = newUsers is null
-                    ? [.. items.Select(item => (item, Unavailable().Result))]
-                    : await newUsers.ApplyAsync(items, loaded.Assets, cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-            {
-                results = [.. items.Select(item => (item, OperationResult.Fail(OperationErrorCode.Unknown, ex.Message)))];
+                try
+                {
+                    results = newUsers is null
+                        ? [.. items.Select(item => (item, Unavailable().Result))]
+                        : await newUsers.ApplyAsync(items, loaded.Assets, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    results = [.. items.Select(item => (item, OperationResult.Fail(OperationErrorCode.Unknown, ex.Message)))];
+                }
+
+                if (attempt >= hooks.Retries || !results.Any(r => IsWorthRetrying(r.Result)))
+                    break;
+                await hooks.Delay(cancellationToken).ConfigureAwait(false);
             }
 
             foreach (var (item, result) in results)
@@ -232,11 +281,41 @@ public sealed class ProvisioningRunner(
                     : $"para novos usuários, {item.Description}: {result.Message}";
                 Add(steps, $"newUsers:{item.Name}", result.IsSuccess ? ProvisioningStepStatus.Applied : ProvisioningStepStatus.Failed,
                     message, watch.ElapsedMilliseconds, result.Status == OperationStatus.PartialSuccess);
+                hooks.Finished(steps[^1], $"para novos usuários, {item.Description}");
             }
         }
 
-        Task<bool> ChangeStepAsync(string name, string description, WindowsChange change) =>
-            StepAsync(name, description, () => windows is null ? Unavailable() : windows.ApplyAsync(change, cancellationToken));
+        Task<bool> ChangeStepAsync(string name, string description, WindowsChange change)
+        {
+            var userPart = hooks.SkipUserSettings && change.Actions.Any(a => a.Scopes.HasFlag(WindowsScopes.CurrentUser));
+            if (userPart)
+            {
+                // Sobra só o que é da máquina.
+                var machineOnly = change.Actions.Where(a => a.Scopes.HasFlag(WindowsScopes.Machine))
+                    .Select(a => a with { Scopes = a.Scopes & ~WindowsScopes.CurrentUser }).ToList();
+                if (machineOnly.Count == 0)
+                    return UserStepAsync(name, description, Unavailable);
+                change = change with { Actions = machineOnly };
+            }
+
+            return StepAsync(name, description, async () =>
+            {
+                var result = windows is null ? await Unavailable() : await windows.ApplyAsync(change, cancellationToken);
+                return userPart && result.IsSuccess && result.Status != OperationStatus.NeedsReboot
+                    ? new(OperationStatus.PartialSuccess, Message: "só a parte da máquina foi aplicada; a do usuário não, porque o administrador é outra conta.")
+                    : result;
+            });
+        }
+
+        Task<bool> UserStepAsync(string name, string description, Func<Task<OperationResult>> action)
+        {
+            if (!hooks.SkipUserSettings || dryRun || hooks.IsDone(name))
+                return StepAsync(name, description, action);
+
+            Add(steps, name, ProvisioningStepStatus.Skipped, $"{description}: {OtherAccount}", 0, warning: true);
+            hooks.Finished(steps[^1], description);
+            return Task.FromResult(true);
+        }
 
         Task<bool> MachineStepAsync(string name, string description, Func<MachineSettingsApplier, Task<OperationResult>> action) =>
             StepAsync(name, description, () => machine is null ? Unavailable() : action(machine));
@@ -250,19 +329,34 @@ public sealed class ProvisioningRunner(
                 return true;
             }
 
+            if (hooks.IsDone(name))
+            {
+                Add(steps, name, ProvisioningStepStatus.Skipped, AlreadyDone, 0);
+                hooks.Finished(steps[^1], description);
+                return true;
+            }
+
+            hooks.Starting(description);
             var watch = Stopwatch.StartNew();
             OperationResult result;
-            try
+            for (var attempt = 0; ; attempt++)
             {
-                result = await action().ConfigureAwait(false);
-                // Os provedores devolvem o cancelamento como resultado; não é uma falha da etapa.
-                if (!result.IsSuccess)
-                    cancellationToken.ThrowIfCancellationRequested();
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-            {
-                // Um provedor que lança (inclusive por tempo esgotado) não pode abortar os demais itens.
-                result = OperationResult.Fail(OperationErrorCode.Unknown, ex.Message);
+                try
+                {
+                    result = await action().ConfigureAwait(false);
+                    // Os provedores devolvem o cancelamento como resultado; não é uma falha da etapa.
+                    if (!result.IsSuccess)
+                        cancellationToken.ThrowIfCancellationRequested();
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    // Um provedor que lança (inclusive por tempo esgotado) não pode abortar os demais itens.
+                    result = OperationResult.Fail(OperationErrorCode.Unknown, ex.Message);
+                }
+
+                if (attempt >= hooks.Retries || !IsWorthRetrying(result))
+                    break;
+                await hooks.Delay(cancellationToken).ConfigureAwait(false);
             }
 
             var message = result.IsSuccess
@@ -271,6 +365,12 @@ public sealed class ProvisioningRunner(
                 : $"{description}: {result.Message}";
             Add(steps, name, result.IsSuccess ? ProvisioningStepStatus.Applied : ProvisioningStepStatus.Failed,
                 message, watch.ElapsedMilliseconds, result.Status == OperationStatus.PartialSuccess);
+            steps[^1] = steps[^1] with
+            {
+                NeedsReboot = result.Status == OperationStatus.NeedsReboot,
+                NeedsNetwork = result.ErrorCode == OperationErrorCode.NetworkUnavailable,
+            };
+            hooks.Finished(steps[^1], description);
             return result.IsSuccess;
         }
     }

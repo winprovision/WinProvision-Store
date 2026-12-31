@@ -239,7 +239,9 @@ public sealed class OfficeInstaller(
         var run = await _processRunner
             .RunAsync(new ProcessRunOptions(fileName, arguments, Timeout: timeout), cancellationToken)
             .ConfigureAwait(false);
-        return OperationResults.Ok(run);
+        return ElevatorCommandLine.IsRefusal(fileName, run.ExitCode)
+            ? OperationResults.Fail<ProcessRunResult>(OperationErrorCode.ElevationRequired, "a permissão de administrador não foi concedida.")
+            : OperationResults.Ok(run);
     }
 
     private static OperationResult Native(ProcessRunResult run, string message) =>

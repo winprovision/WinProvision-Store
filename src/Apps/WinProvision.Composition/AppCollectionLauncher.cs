@@ -2,6 +2,7 @@ using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Provisioning;
 using WinProvision.Core.Elevation;
 using WinProvision.Core.Process;
+using WinProvision.Providers.Provisioning.Profile;
 
 namespace WinProvision.Composition;
 
@@ -13,13 +14,14 @@ public sealed class AppCollectionLauncher(
     IElevationService elevation, IProcessRunner processes, string cliExecutable, string workDirectory)
 {
     private const int RebootRequiredExitCode = 3010;
+    private const int WarningsExitCode = 4;
 
     /// <summary>A coleção pode ser <c>.ubundle</c>/<c>.json</c> (online) ou <c>.zip</c> (offline).</summary>
     public async Task<OperationResult> ApplyAsync(
-        string? collectionPath, string? officeXmlPath, CancellationToken cancellationToken = default)
+        string? collectionPath, string? officeXmlPath, string? profilePath, CancellationToken cancellationToken = default)
     {
-        if (collectionPath is null && officeXmlPath is null)
-            return OperationResult.Fail(OperationErrorCode.InvalidArgument, "nenhuma coleção nem office.xml foi escolhido.");
+        if (collectionPath is null && officeXmlPath is null && profilePath is null)
+            return OperationResult.Fail(OperationErrorCode.InvalidArgument, "nenhum perfil, coleção ou office.xml foi escolhido.");
 
         var folder = Path.Combine(workDirectory, Guid.NewGuid().ToString("N"));
         try
@@ -35,6 +37,14 @@ public sealed class AppCollectionLauncher(
             if (officeXmlPath is not null)
                 File.Copy(officeXmlPath, Path.Combine(folder, ProvisioningMediaLayout.OfficeXmlFileName));
 
+            if (profilePath is not null)
+            {
+                var profile = await ProfileFolder.ReadAsync(profilePath, cancellationToken).ConfigureAwait(false);
+                if (!profile.IsSuccess || profile.Value is null)
+                    return OperationResult.Fail(profile.ErrorCode, profile.Message ?? "perfil inválido.");
+                ProfileFolder.Copy(profile.Value, folder);
+            }
+
             var prepared = await elevation.PrepareAsync(cliExecutable, ["collection", "apply", folder], cancellationToken)
                 .ConfigureAwait(false);
             if (!prepared.IsSuccess || prepared.Value is null)
@@ -46,6 +56,7 @@ public sealed class AppCollectionLauncher(
             {
                 0 => OperationResult.Ok(),
                 RebootRequiredExitCode => OperationResult.RebootRequired(),
+                WarningsExitCode => new(OperationStatus.PartialSuccess, Message: "aplicado com avisos."),
                 _ => OperationResult.Fail(OperationErrorCode.Unknown, $"collection apply terminou com o código {run.ExitCode}.", run.ExitCode),
             };
         }

@@ -19,6 +19,8 @@ public sealed partial class CollectionProgressRow : ObservableObject
     private string? _detail;
 
     internal string Code { get; set; } = "";
+
+    internal bool Warning { get; set; }
 }
 
 /// <summary>Janela de andamento de <c>winprovision collection apply</c>: só mostra, não comanda.</summary>
@@ -37,26 +39,34 @@ public sealed partial class CollectionProgressViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(message);
         switch (message.Kind)
         {
+            case CollectionProgressChannel.Working when message.WaitingForNetwork == true:
+                Current = Localizer.T("Waiting for the internet connection...");
+                break;
             case CollectionProgressChannel.Working:
-                Current = string.Format(Localizer.T("Installing {0}..."), message.Name);
+                Current = string.Format(Localizer.T(message.Group == AppCollectionGroup.Settings ? "Applying {0}..." : "Installing {0}..."),
+                    message.Name);
                 break;
             case CollectionProgressChannel.Item when message.Key is { } key:
                 var row = Items.FirstOrDefault(item => item.Key == key);
                 if (row is null)
                     Items.Add(row = new CollectionProgressRow { Key = key, Name = message.Name ?? key });
                 row.Code = message.Status ?? "";
+                row.Warning = message.Warning == true;
                 row.Status = Localizer.T(row.Code switch
                 {
-                    AppCollectionItemStatus.Installed => "Installed",
+                    _ when row.Warning => "Warning",
+                    AppCollectionItemStatus.Installed => message.Group == AppCollectionGroup.Settings ? "Applied" : "Installed",
                     AppCollectionItemStatus.Skipped => "Skipped",
                     _ => "Failed",
                 });
-                row.Detail = row.Code == AppCollectionItemStatus.Failed ? message.Message : null;
+                row.Detail = row.Code == AppCollectionItemStatus.Failed || row.Warning ? message.Message : null;
                 break;
             case CollectionProgressChannel.Done:
                 IsRunning = false;
                 Current = string.Format(Localizer.T("Finished: {0} installed, {1} skipped, {2} failed."),
                     Count(AppCollectionItemStatus.Installed), Count(AppCollectionItemStatus.Skipped), Count(AppCollectionItemStatus.Failed));
+                if (Items.Count(item => item.Warning) is > 0 and var warnings)
+                    Current += " " + string.Format(Localizer.T("{0} with warnings."), warnings);
                 if (message.Resume)
                     Current += " " + Localizer.T("It will be tried again at the next sign-in or when the network connects.");
                 break;

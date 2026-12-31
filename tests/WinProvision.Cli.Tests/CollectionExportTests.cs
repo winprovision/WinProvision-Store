@@ -121,6 +121,44 @@ public sealed class CollectionExportTests : IDisposable
         Assert.True(File.Exists(userFile));
     }
 
+    [Theory]
+    [InlineData(@"..\fora.png")]
+    [InlineData(@"img/../../fora.png")]
+    [InlineData(@"C:\fora.png")]
+    public void ExportRejectsProfileImagesThatLeaveTheAppFolder(string image)
+    {
+        var msi = Path.Combine(_tempDir, "WinProvision.Store-1.0.msi");
+        var profile = Path.Combine(_tempDir, ProvisioningMediaLayout.ProfileFileName);
+        File.WriteAllText(msi, "msi");
+        File.WriteAllText(profile, "{}");
+
+        var result = AppFolderExporter.Export(new AppFolderExportRequest(
+            Path.Combine(_tempDir, "fora"), msi, ProfilePath: profile, ProfileImages: [image]));
+
+        Assert.Equal(OperationErrorCode.InvalidArgument, result.ErrorCode);
+    }
+
+    [Fact]
+    public void ExportOverwritesReadOnlyFiles()
+    {
+        var source = Path.Combine(_tempDir, "origem");
+        Directory.CreateDirectory(source);
+        var msi = Path.Combine(_tempDir, "WinProvision.Store-1.0.msi");
+        var profile = Path.Combine(source, ProvisioningMediaLayout.ProfileFileName);
+        File.WriteAllText(msi, "msi");
+        File.WriteAllText(profile, "{}");
+        File.SetAttributes(profile, FileAttributes.ReadOnly);
+        var request = new AppFolderExportRequest(Path.Combine(_tempDir, "somente-leitura"), msi, ProfilePath: profile);
+
+        Assert.True(AppFolderExporter.Export(request).IsSuccess);
+        var exported = Path.Combine(_tempDir, "somente-leitura", "WinProvision", "App", ProvisioningMediaLayout.ProfileFileName);
+        File.SetAttributes(exported, FileAttributes.ReadOnly);
+        Assert.True(AppFolderExporter.Export(request).IsSuccess);
+
+        File.SetAttributes(profile, FileAttributes.Normal);
+        Assert.False(File.GetAttributes(exported).HasFlag(FileAttributes.ReadOnly));
+    }
+
     private Harness Build()
     {
         var registry = new ProviderRegistry();
