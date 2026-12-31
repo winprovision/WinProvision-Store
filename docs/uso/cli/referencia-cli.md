@@ -140,7 +140,7 @@ winprovision source reset [--provider winget|choco|winps|pwsh|installer] [--forc
 winprovision pkg-index <pasta> [--json]
 winprovision export <caminho.json|.ubundle> [--source <src>] [--include-versions]
 winprovision import <caminho.json|.ubundle> [--ignore-unavailable] [--ignore-versions]
-winprovision collection apply <pasta> [--new-users] [--allow-unsigned] [--yes] [--silent] [--relaunched] [--wait-for-admin] [--json]
+winprovision collection apply <pasta> [--new-users] [--allow-unsigned] [--yes] [--silent] [--setup-screen] [--relaunched] [--wait-for-admin] [--json]
 winprovision collection export <saida> --msi <arq.msi> [--collection <arq>] [--profile <perfil.json|pasta>] [--office <office.xml>] [--offline] [--json]
 winprovision offline export <colecao.ubundle> <saida.zip> [--json]
 winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--phase first-logon] [--json]
@@ -166,6 +166,7 @@ winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--p
 - `collection export` exige `--collection` ou `--profile`; `--offline` exige `--collection`. O perfil vai com as imagens que ele cita, que precisam estar no disco, ao lado dele (`relativePath`).
 - Numa máquina virtual, `collection apply` elevado instala antes dos pacotes as ferramentas de convidado (VirtualBox Guest Additions, VMware Tools, VirtIO Guest Tools ou Parallels Tools), se a imagem delas estiver conectada como CD/DVD. A escolha é conectar a imagem.
 - `collection apply` mostra uma janela com o andamento de cada item e o resumo (`WinProvision.Gui.exe --collection-progress`), aberta também na retomada. Fechá-la não cancela nada. Não há janela com `--silent`, `--json` ou em sessão não interativa, e a retomada de uma execução silenciosa continua silenciosa.
+- `--setup-screen` troca a janela pela tela cheia do primeiro logon (`WinProvision.Gui.exe --setup-screen`): etapas, itens, falhas e reinício. É o que a mídia WinPE usa, e a retomada de uma execução com a opção a mantém. O que a tela mostra também fica em `collection-setup.log`, ao lado de `collection-apply.log`. `--progress-pipe <nome>` é a opção interna do botão **Tentar de novo**: publica no canal da tela que já está aberta.
 - `collection apply` elevado instala sem elevação os itens por usuário (Microsoft Store e `InstallationScope: "user"`). As dependências de máquina desses itens do WinGet são instaladas antes, com elevação.
 - `collection apply` offline instala sem assinatura digital só os pacotes do WinGet, cujo SHA-256 foi conferido com o manifesto na exportação. Os demais continuam exigindo `--allow-unsigned`.
 - `offline install` aceita `.zip` ou pasta já extraída; `--yes`, `--allow-unsigned` e `--phase` aplicam-se apenas à instalação offline.

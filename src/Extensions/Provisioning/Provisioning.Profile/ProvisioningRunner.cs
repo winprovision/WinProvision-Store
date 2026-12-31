@@ -28,6 +28,9 @@ public sealed class ProvisioningRunner(
 {
     private readonly ProvisioningLog _log = log ?? ProvisioningLog.Default;
 
+    // Só para listar as etapas: nada vai para o histórico.
+    private bool _quiet;
+
     private const string AlreadyDone = "já processado anteriormente.";
 
     /// <summary>Repetir só adianta quando a causa pode passar sozinha; uma recusa do UAC nunca é pedida de novo.</summary>
@@ -57,6 +60,7 @@ public sealed class ProvisioningRunner(
     {
         ArgumentNullException.ThrowIfNull(loaded);
         ArgumentNullException.ThrowIfNull(hooks);
+        _quiet = dryRun && hooks.Planned is not null;
         gate?.Reset();
         // Um só pedido de administrador para os itens de máquina deste lote; os de usuário rodam neste processo.
         await using var batch = dryRun ? null : gate?.BeginBatch();
@@ -100,14 +104,14 @@ public sealed class ProvisioningRunner(
         var profile = loaded.Profile;
         var steps = new List<ProvisioningStep>();
         var shellChanged = false;
-        _log.Write($"{ProvisioningHistory.Start}{(dryRun ? " (dry-run)" : string.Empty)}: {profile.Metadata?.Name ?? "perfil sem nome"}.");
+        Log($"{ProvisioningHistory.Start}{(dryRun ? " (dry-run)" : string.Empty)}: {profile.Metadata?.Name ?? "perfil sem nome"}.");
 
         var errors = ProvisioningProfileValidator.Validate(profile);
         if (errors.Count > 0)
         {
             Add(steps, "validation", ProvisioningStepStatus.Failed, string.Join(" ", errors), 0);
             hooks.Finished(steps[^1], "validar o perfil");
-            _log.Write(ProvisioningHistory.End);
+            Log(ProvisioningHistory.End);
             return new ProvisioningReport(dryRun, steps);
         }
 
@@ -229,7 +233,7 @@ public sealed class ProvisioningRunner(
         if (shellChanged && !dryRun)
             RefreshShell();
 
-        _log.Write(ProvisioningHistory.End);
+        Log(ProvisioningHistory.End);
 
         return new ProvisioningReport(dryRun, steps);
 
@@ -250,8 +254,12 @@ public sealed class ProvisioningRunner(
             if (dryRun)
             {
                 foreach (var item in items)
+                {
+                    hooks.Planned?.Invoke($"newUsers:{item.Name}", $"para novos usuários, {item.Description}");
                     Add(steps, $"newUsers:{item.Name}", ProvisioningStepStatus.Skipped,
                         $"dry-run: para novos usuários, {item.Description}{(item.Warning is { } w ? $": {w}" : ".")}", 0);
+                }
+
                 return;
             }
 
@@ -268,7 +276,7 @@ public sealed class ProvisioningRunner(
             }
 
             if (items.Count > 0)
-                hooks.Starting("aplicar os ajustes para novos usuários");
+                hooks.Starting("newUsers", "aplicar os ajustes para novos usuários");
             var watch = Stopwatch.StartNew();
             IReadOnlyList<(NewUserItem Item, OperationResult Result)> results;
             for (var attempt = 0; ; attempt++)
@@ -313,6 +321,7 @@ public sealed class ProvisioningRunner(
             cancellationToken.ThrowIfCancellationRequested();
             if (dryRun)
             {
+                hooks.Planned?.Invoke(name, description);
                 Add(steps, name, ProvisioningStepStatus.Skipped, $"dry-run: {description}.", 0);
                 return true;
             }
@@ -324,7 +333,7 @@ public sealed class ProvisioningRunner(
                 return true;
             }
 
-            hooks.Starting(description);
+            hooks.Starting(name, description);
             var watch = Stopwatch.StartNew();
             OperationResult result;
             for (var attempt = 0; ; attempt++)
@@ -370,6 +379,12 @@ public sealed class ProvisioningRunner(
     private void Add(List<ProvisioningStep> steps, string name, ProvisioningStepStatus status, string message, long duration, bool warning = false)
     {
         steps.Add(new(name, status, message, duration) { Warning = warning });
-        _log.Write($"{name}: {status}{(warning ? " (aviso)" : string.Empty)} - {message}");
+        Log($"{name}: {status}{(warning ? " (aviso)" : string.Empty)} - {message}");
+    }
+
+    private void Log(string line)
+    {
+        if (!_quiet)
+            _log.Write(line);
     }
 }

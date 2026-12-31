@@ -6,6 +6,10 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Tela do primeiro logon:** a mídia WinPE passa a aplicar a pasta do App numa tela cheia, **Preparando seu computador**, com etapas, andamento por item, espera da internet, resumo com falhas e **Tentar de novo**, reinício só pelo botão e aviso para conta não administradora. A retomada usa a mesma tela. Na CLI, é `collection apply --setup-screen`.
+
 ### Alterado
 
 - **Uma página de Provisionamento:** **WinPE**, **Unattend** e **App** viram o item **Provisionamento** (`Ctrl+5`), com as abas **Configurações**, **Programas**, **Windows** e **Gerar mídia**. A privacidade expressa e o **Armazenamento** passam para a aba **Windows**; as exportações (`autounattend.xml`, perfil, comando FirstLogon e pasta `WinProvision\App\`) ficam em **Exportações**, na aba **Gerar mídia**. O assistente de configurações fica com 4 etapas, e quem tinha reordenado o menu mantém a posição, e quem vem da 2.0.0 encontra o item na barra lateral (antes era uma extensão em **Mais**).

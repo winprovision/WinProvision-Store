@@ -125,6 +125,10 @@ public partial class App : Application
         {
             progressOnly.MainWindow = CollectionProgressWindow.Open(pipeName);
         }
+        else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { Args: [CollectionProgressChannel.SetupArgument, var setupPipe] } setupOnly)
+        {
+            setupOnly.MainWindow = Features.Setup.SetupScreenWindow.Open(setupPipe);
+        }
         else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             // Raiz de composição da GUI (GuiComposition): provedores reais, orquestrador, gestão de motores,

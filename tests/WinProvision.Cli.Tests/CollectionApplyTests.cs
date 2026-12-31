@@ -1257,6 +1257,144 @@ public sealed class CollectionApplyTests : IDisposable
     }
 
     [Fact]
+    public async Task SetupScreenGetsThePlanTheRetriesAndTheResultAndTheResumeKeepsIt()
+    {
+        var folder = SettingsFolder("App-Screen", packageId: "App.Fail");
+        var resumeDir = Path.Combine(_tempDir, "resume-screen");
+        var messages = new List<CollectionProgressMessage>();
+        Task? screen = null;
+        var harness = BuildWithSettings(new FakeProvider("winget", [], ["App.Fail"]), () => 0, [], resumeDir);
+        var runner = new CliRunner(
+            harness.Services with
+            {
+                Environment = new FakeEnvironment(interactive: true),
+                LogDirectory = _tempDir,
+                ProgressWindow = _ => throw new InvalidOperationException("a janela pequena não abre no primeiro logon"),
+                SetupScreen = pipe =>
+                {
+                    screen = CollectionProgressChannel.ReadAsync(pipe, messages.Add, CancellationToken.None);
+                    return true;
+                },
+            },
+            new StringWriter(), new StringWriter());
+
+        await runner.RunAsync(["collection", "apply", folder, "--yes", "--setup-screen"]);
+        await screen!;
+
+        var plan = messages[0];
+        Assert.Equal(CollectionProgressChannel.Plan, plan.Kind);
+        Assert.Equal(["settings|explorer", "settings|longPaths", "winget|App.Fail"], plan.Items!.Select(i => i.Key));
+        Assert.Equal(["collection", "apply", folder, "--yes", "--setup-screen"], plan.Retry!);
+        Assert.Equal([2, 3], messages.Where(m => m.Kind == CollectionProgressChannel.Retrying && m.Key == "winget|App.Fail")
+            .Select(m => m.Attempt!.Value));
+        Assert.True(messages[^1] is { Kind: CollectionProgressChannel.Done, Resume: true });
+        Assert.Contains("winget/App.Fail: failed", await File.ReadAllTextAsync(plan.LogPath!), StringComparison.Ordinal);
+        Assert.Contains("--yes --setup-screen;", await File.ReadAllTextAsync(Path.Combine(resumeDir, "resume.ps1")), StringComparison.Ordinal);
+    }
+
+    /// <summary>"Tentar de novo": a tela já está aberta e a CLI só publica no canal que ela escolheu.</summary>
+    [Fact]
+    public async Task RetryFromTheScreenPublishesOnItsChannelWithoutOpeningAnother()
+    {
+        var folder = SettingsFolder("App-Screen-Retry", "{\"schemaVersion\":3}", packageId: "App.Ok");
+        var pipe = CollectionProgressChannel.NewPipeName();
+        var messages = new List<CollectionProgressMessage>();
+        var screen = CollectionProgressChannel.ReadAsync(pipe, messages.Add, CancellationToken.None);
+        var harness = Build(new FakeProvider("winget", [], []), new FakeEngines(healthy: true),
+            resumeDir: Path.Combine(_tempDir, "resume-screen-retry"));
+        var runner = new CliRunner(
+            harness.Services with
+            {
+                Environment = new FakeEnvironment(interactive: true),
+                SetupScreen = _ => throw new InvalidOperationException("a tela já está aberta"),
+            },
+            new StringWriter(), new StringWriter());
+
+        await runner.RunAsync(["collection", "apply", folder, "--yes", "--setup-screen", "--progress-pipe", pipe]);
+        await screen;
+
+        Assert.Equal(CollectionProgressChannel.Done, messages[^1].Kind);
+    }
+
+    [Fact]
+    public async Task SetupScreenShowsTheOfflineCheckBeforeItsItems()
+    {
+        var folder = Path.Combine(_tempDir, "App-Screen-Zip");
+        Directory.CreateDirectory(folder);
+        var builder = new OfflinePackageBuilder(async (request, directory, token) =>
+        {
+            await File.WriteAllTextAsync(Path.Combine(directory, request.PackageId + ".exe"), "instalador", token);
+            await File.WriteAllTextAsync(Path.Combine(directory, request.PackageId + ".json"), """{ "version": "1.0" }""", token);
+            return OperationResult.Ok();
+        });
+        await builder.BuildAsync([new OfflineRequest("winget", "Do.WinGet", "Do WinGet")],
+            Path.Combine(folder, ProvisioningMediaLayout.OfflineCollectionFileName));
+        var messages = new List<CollectionProgressMessage>();
+        Task? screen = null;
+        var harness = Build(new FakeFileInstaller(), new FakeEngines(healthy: true), resumeDir: Path.Combine(_tempDir, "resume-screen-zip"));
+        var runner = new CliRunner(
+            harness.Services with
+            {
+                Environment = new FakeEnvironment(interactive: true),
+                LogDirectory = _tempDir,
+                SetupScreen = pipe =>
+                {
+                    screen = CollectionProgressChannel.ReadAsync(pipe, messages.Add, CancellationToken.None);
+                    return true;
+                },
+            },
+            new StringWriter(), new StringWriter());
+
+        await runner.RunAsync(["collection", "apply", folder, "--yes", "--setup-screen"]);
+        await screen!;
+
+        var check = messages.FindIndex(m => m.Key == CollectionProgressChannel.OfflineCheckKey);
+        var items = messages.FindIndex(m => m.Kind == CollectionProgressChannel.Plan && m.Items is { Count: > 0 });
+        Assert.InRange(check, 0, items - 1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SetupScreenSaysTheAccountIsNotAnAdministrator(bool armingChild)
+    {
+        var folder = SettingsFolder("App-Screen-Standard-" + armingChild, packageId: "App.User");
+        var messages = new List<CollectionProgressMessage>();
+        Task? screen = null;
+        var harness = Build(new FakeProvider("winget", [], []), new FakeEngines(healthy: true),
+            resumeDir: Path.Combine(_tempDir, "resume-screen-standard-" + armingChild), processes: new RecordingProcesses());
+        var errors = new StringWriter();
+        var runner = new CliRunner(
+            harness.Services with
+            {
+                Environment = new FakeEnvironment(interactive: true),
+                IsAdministratorAccount = () => false,
+                LogDirectory = _tempDir,
+                SetupScreen = pipe =>
+                {
+                    screen = CollectionProgressChannel.ReadAsync(pipe, messages.Add, CancellationToken.None);
+                    return true;
+                },
+            },
+            new StringWriter(), errors);
+        string[] wait = armingChild ? ["--wait-for-admin"] : [];
+
+        Assert.Equal(ExitCodes.AccessDenied,
+            await runner.RunAsync(["collection", "apply", folder, "--yes", "--setup-screen", .. wait]));
+
+        // O processo elevado que só registra a retomada não abre uma segunda tela.
+        Assert.Equal(!armingChild, screen is not null);
+        // Só com a entrega confirmada o script do primeiro logon dispensa a caixa de mensagem.
+        Assert.Equal(!armingChild, errors.ToString().Contains(ProvisioningMediaLayout.SetupScreenShownMarker, StringComparison.Ordinal));
+        if (screen is not null)
+        {
+            await screen;
+            var message = Assert.Single(messages);
+            Assert.Equal((CollectionProgressChannel.Administrator, false), (message.Kind, message.Resume));
+        }
+    }
+
+    [Fact]
     public async Task ResumeCopyTakesTheImagesOfTheProfile()
     {
         var folder = SettingsFolder("App-Images", """
@@ -1856,7 +1994,8 @@ public sealed class CollectionApplyTests : IDisposable
         Assert.Equal(installs ? ["App.Ok"] : [], provider.InstalledAttempts);
         Assert.Equal(installs ? ExitCodes.Success : ExitCodes.Failure, exit);
         Assert.Equal(installs ? 4 : 31, polls);
-        Assert.Single(messages, m => m.WaitingForNetwork == true);
+        // A espera leva a etapa que vai esperar, antes de qualquer item dela.
+        Assert.Equal(AppCollectionGroup.Programs, Assert.Single(messages, m => m.WaitingForNetwork == true).Group);
         Assert.Equal(!installs, File.Exists(Path.Combine(resumeDir, "resume.ps1")));
     }
 

@@ -36,6 +36,12 @@ internal sealed class CollectionCommands(CliContext context)
 {
     private CollectionProgressPublisher? _window;
 
+    // Só na tela do primeiro logon: item em andamento, tentativas dele e o log que o botão "Ver log" abre.
+    private bool _setup;
+    private bool _reboot;
+    private string? _currentKey;
+    private int _attempt;
+
     private const string ApplyCommand = "collection apply";
     private const string ExportCommand = "collection export";
     private const string OfficeProvider = "office";
@@ -227,7 +233,7 @@ internal sealed class CollectionCommands(CliContext context)
                 LoadResumeState(resumeStatePath, collectionHash)?.Items ?? []);
             await TryScheduleAnswerCleanupAsync(ct);
             var armed = await TryScheduleResumeAsync(folder, portable, allowUnsigned: cli.Has("allow-unsigned"), requiresInternet,
-                IsSilent(cli), newUsers, anyAdministrator: true, ct);
+                IsSilent(cli), newUsers, anyAdministrator: true, cli.Has("setup-screen"), ct);
             if (armed)
                 MarkArmed(armedPath);
             return await RefuseStandardAccountAsync(cli, folder, resumeFolder, armed);
@@ -249,6 +255,7 @@ internal sealed class CollectionCommands(CliContext context)
 
         await using var window = relaunched ? null : OpenProgressWindow(cli);
         _window = window;
+        _setup = window is not null && cli.Has("setup-screen");
 
         var previousWarnings = (previousState?.Items ?? []).Where(i => i.Warning)
             .ToDictionary(i => ItemKey(i.Provider, i.Id), i => i.Message, StringComparer.OrdinalIgnoreCase);
@@ -269,7 +276,8 @@ internal sealed class CollectionCommands(CliContext context)
 
         void Record(string provider, string id, string name, string status, string? message, int itemExitCode)
         {
-            Show(provider, id, name, status, message, itemExitCode == ExitCodes.Partial);
+            Show(provider, id, name, status, message, itemExitCode == ExitCodes.Partial, itemExitCode == ExitCodes.RebootRequired);
+            AppendScreenLog($"{provider}/{id}: {status}{(message is null ? "" : $" - {message}")}");
             reportItems.Add(new AppCollectionResultItem
             {
                 Provider = provider,
@@ -309,8 +317,12 @@ internal sealed class CollectionCommands(CliContext context)
                 if (services.Processes is not null)
                     SaveResumeState(resumeStatePath, collectionHash, startedAt, []);
             }
-            await TryScheduleResumeAsync(folder, portable, allowUnsigned, requiresInternet, IsSilent(cli), newUsers, anyAdministrator: false, ct);
+            await TryScheduleResumeAsync(folder, portable, allowUnsigned, requiresInternet, IsSilent(cli), newUsers, anyAdministrator: false,
+                cli.Has("setup-screen"), ct);
         }
+
+        if (_setup)
+            await PublishPlanAsync(cli, folder, hasBundle ? bundlePath : null, hasOffice, hasProfile ? profilePath : null, newUsers, ct);
 
         Func<Task>? pendingSettings = null;
         try
@@ -328,7 +340,7 @@ internal sealed class CollectionCommands(CliContext context)
                 await ApplyOfflineAsync(folder, zipPath, allowUnsigned, relaunched, alreadyDone, Record, cli, ct);
             }
             else if (hasBundle && !relaunched && await PendingOnlineEntriesAsync(bundlePath, alreadyDone, ct) is { } pending
-                && !await WaitForInternetAsync(ct))
+                && !await WaitForInternetAsync(AppCollectionGroup.Programs, ct))
             {
                 foreach (var entry in pending)
                 {
@@ -348,7 +360,8 @@ internal sealed class CollectionCommands(CliContext context)
 
             if (hasOffice && !relaunched)
             {
-                if (!alreadyDone.Contains(ItemKey(OfficeProvider, ProvisioningMediaLayout.OfficeXmlFileName)) && !await WaitForInternetAsync(ct))
+                if (!alreadyDone.Contains(ItemKey(OfficeProvider, ProvisioningMediaLayout.OfficeXmlFileName))
+                    && !await WaitForInternetAsync(AppCollectionGroup.Programs, ct))
                 {
                     Record(OfficeProvider, ProvisioningMediaLayout.OfficeXmlFileName, "Microsoft Office",
                         AppCollectionItemStatus.Failed, LeftForResume, ExitCodes.Failure);
@@ -372,7 +385,8 @@ internal sealed class CollectionCommands(CliContext context)
             await TryClearResumeAsync(ct);
 
         // A retomada continua registrada quando há falha.
-        window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Done, Resume: failures.Count > 0 && !gaveUp && !IsLastResumeAttempt(resumeFolder)));
+        window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Done, Resume: failures.Count > 0 && !gaveUp && !IsLastResumeAttempt(resumeFolder),
+            Reboot: _reboot ? true : null, LogPath: _setup ? ScreenLogPath() : null));
 
         var installedCount = reportItems.Count(i => i.Status == AppCollectionItemStatus.Installed);
         var skippedCount = reportItems.Count(i => i.Status == AppCollectionItemStatus.Skipped);
@@ -474,6 +488,7 @@ internal sealed class CollectionCommands(CliContext context)
                 {
                     await InstallDependenciesAsync(pendingUserEntries, installedByProvider, cli, ct);
                     var expected = pendingUserEntries.Select(e => (e.ProviderId, e.PackageId, e.Name ?? e.PackageId)).ToList();
+                    ShowDelegation(expected);
                     var delegation = await RunUserItemsWithoutElevationAsync(folder, allowUnsigned, expected, ct: ct);
                     // A janela fica com o nome de cada item; o resultado abaixo só traz o id.
                     ShowChildItems(expected, delegation.Items);
@@ -514,14 +529,15 @@ internal sealed class CollectionCommands(CliContext context)
                 continue;
             }
 
-            Working(name);
+            Working(name, key: ItemKey(entry.ProviderId, entry.PackageId));
             using var progress = context.ProgressFor(cli, name);
             var request = BundleInstallOptionsMapper.ToInstallRequest(entry, policy, out var findings);
             var securityWarning = BundleImportFilter.FormatRemovedWarning(findings);
             if (securityWarning is not null)
                 context.Stderr.WriteLine($"aviso: {entry.ProviderId}/{entry.PackageId}: {securityWarning}.");
 
-            var result = await WithRetriesAsync(() => services.Packages.InstallAsync(request, progress, ct), ct);
+            var shown = Tap(progress);
+            var result = await WithRetriesAsync(() => services.Packages.InstallAsync(request, shown, ct), ct);
             var message = CombineMessages(result.Message ?? (result.IsSuccess || result.Status == OperationStatus.NeedsReboot ? null : "falha ao instalar."), securityWarning);
             if (result.IsSuccess || result.Status == OperationStatus.NeedsReboot)
                 record(entry.ProviderId, entry.PackageId, name, AppCollectionItemStatus.Installed, message, ExitCodes.From(result));
@@ -607,6 +623,10 @@ internal sealed class CollectionCommands(CliContext context)
             return;
         }
 
+        // Conferir um ZIP grande demora, e os itens dele ainda não entram na contagem.
+        if (_setup)
+            Working("Conferindo pacote offline", key: CollectionProgressChannel.OfflineCheckKey);
+
         var opened = await context.RunActivityAsync(cli, "Conferindo pacote offline",
             () => OfflinePackageReader.OpenAsync(zipPath, ct));
         if (opened.Value is null)
@@ -626,6 +646,13 @@ internal sealed class CollectionCommands(CliContext context)
             return;
         }
 
+        // Os itens do ZIP só são conhecidos aqui: a tela os acrescenta ao total.
+        if (_setup)
+        {
+            _window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Plan, Items:
+                [.. steps.Select(s => Planned(ProviderIds.InstallerPackages, s.File.Id, s.File.Name))]));
+        }
+
         // Regra de elevação preservada de FirstLogonTask: itens por usuário não herdam privilégio de administrador.
         if (relaunched)
         {
@@ -637,6 +664,7 @@ internal sealed class CollectionCommands(CliContext context)
             if (userSteps.Count > 0)
             {
                 var expected = userSteps.Select(s => (ProviderIds.InstallerPackages, s.File.Id, s.File.Name)).ToList();
+                ShowDelegation(expected);
                 var delegation = await RunUserItemsWithoutElevationAsync(folder, allowUnsigned, expected, ct: ct);
                 // A janela fica com o nome de cada item; o resultado abaixo só traz o id.
                 ShowChildItems(expected, delegation.Items);
@@ -663,7 +691,7 @@ internal sealed class CollectionCommands(CliContext context)
                 continue;
             }
 
-            Working(name);
+            Working(name, key: ItemKey(ProviderIds.InstallerPackages, id));
             var result = await WithRetriesAsync(() => services.Packages.InstallFileAsync(
                 new PackageIdentity(ProviderIds.InstallerPackages, id, "offline"),
                 step.Path,
@@ -697,7 +725,7 @@ internal sealed class CollectionCommands(CliContext context)
             return;
         }
 
-        Working(name, AppCollectionGroup.Preparation);
+        Working(name, AppCollectionGroup.Preparation, ItemKey(VmToolsProvider, name));
         var result = await WithRetriesAsync(() => tools.InstallAsync(installer, ct), ct);
         record(VmToolsProvider, name, name,
             result.IsSuccess ? AppCollectionItemStatus.Installed : AppCollectionItemStatus.Failed,
@@ -724,9 +752,10 @@ internal sealed class CollectionCommands(CliContext context)
             return;
         }
 
-        Working("Microsoft Office");
+        Working("Microsoft Office", key: ItemKey(OfficeProvider, id));
         using var progress = context.ProgressFor(cli, "Microsoft Office");
-        var result = await WithRetriesAsync(() => provisioning.InstallOfficeFromConfigAsync(null, officePath, progress, ct), ct);
+        var shown = Tap(progress);
+        var result = await WithRetriesAsync(() => provisioning.InstallOfficeFromConfigAsync(null, officePath, shown, ct), ct);
         if (result.IsSuccess || result.Status == OperationStatus.NeedsReboot)
             record(OfficeProvider, id, "Microsoft Office", AppCollectionItemStatus.Installed, result.Message, ExitCodes.From(result));
         else
@@ -779,8 +808,12 @@ internal sealed class CollectionCommands(CliContext context)
         {
             IsDone = name => alreadyDone.Contains(ItemKey(SettingsProvider, name)),
             Retries = Retries,
-            Delay = PauseAsync,
-            Starting = description => Working(description, AppCollectionGroup.Settings),
+            Delay = token =>
+            {
+                Retrying();
+                return PauseAsync(token);
+            },
+            Starting = (name, description) => Working(description, AppCollectionGroup.Settings, ItemKey(SettingsProvider, name)),
             Finished = (step, description) =>
             {
                 if (step.NeedsNetwork)
@@ -823,7 +856,7 @@ internal sealed class CollectionCommands(CliContext context)
             }
         }
 
-        if (await WaitForInternetAsync(ct))
+        if (await WaitForInternetAsync(AppCollectionGroup.Settings, ct))
         {
             await RetryAsync();
             LeaveForResume();
@@ -832,7 +865,7 @@ internal sealed class CollectionCommands(CliContext context)
 
         return async () =>
         {
-            if (await WaitForInternetAsync(ct))
+            if (await WaitForInternetAsync(AppCollectionGroup.Settings, ct))
                 await RetryAsync();
             LeaveForResume();
         };
@@ -849,25 +882,33 @@ internal sealed class CollectionCommands(CliContext context)
     }
 
     /// <summary>Espera uma vez por execução, sem gastar tentativas dos itens. Falso: sem internet agora.</summary>
-    private async Task<bool> WaitForInternetAsync(CancellationToken ct)
+    private async Task<bool> WaitForInternetAsync(string group, CancellationToken ct)
     {
         if (_online == true)
             return true;
         // Já esperou: a rede pode ter voltado (a retomada sai porque esta execução segue), então pergunta uma vez.
         if (_online == false)
-            return (_online = await IsOnlineAsync(ct)).Value;
+        {
+            if ((_online = await IsOnlineAsync(ct)) == true)
+                _window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Online));
+            return _online.Value;
+        }
 
         for (var poll = 0; ; poll++)
         {
             if (await IsOnlineAsync(ct))
+            {
+                if (poll > 0)
+                    _window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Online));
                 return (_online = true).Value;
+            }
             if (poll >= NetworkPolls)
                 return (_online = false).Value;
             if (poll == 0)
             {
                 context.Stderr.WriteLine("aviso: sem internet; aguardando a conexão antes de continuar.");
                 _window?.Publish(new CollectionProgressMessage(
-                    CollectionProgressChannel.Working, Group: AppCollectionGroup.Preparation, WaitingForNetwork: true));
+                    CollectionProgressChannel.Working, Group: group, WaitingForNetwork: true));
             }
 
             await PauseAsync(ct);
@@ -908,6 +949,7 @@ internal sealed class CollectionCommands(CliContext context)
             // O hash divergente do WinGet é do manifesto: repetir baixaria o mesmo arquivo.
             if (attempt >= Retries || !ProvisioningRunner.IsWorthRetrying(result) || OperationDiagnostics.IsHashMismatch(result))
                 return result;
+            Retrying();
             await PauseAsync(ct);
         }
     }
@@ -1217,14 +1259,29 @@ internal sealed class CollectionCommands(CliContext context)
         }
     }
 
-    private Task<int> RefuseStandardAccountAsync(CliArguments cli, string folder, string resumeFolder, bool armed)
+    private async Task<int> RefuseStandardAccountAsync(CliArguments cli, string folder, string resumeFolder, bool armed)
     {
         var message = "esta conta não é administradora; nada foi instalado. " + (armed
             ? "A instalação continua sozinha no próximo logon de um administrador."
             : "Entre com uma conta de administrador e rode o collection apply de novo.");
         context.Stderr.WriteLine($"aviso: {message}");
         AppendLog($"{message} Pasta: {folder}");
-        return Task.FromResult(Refuse(ApplyCommand, cli, ExitCodes.AccessDenied, folder, OperationErrorCode.ElevationRequired, message));
+        // O processo elevado que só registra a retomada (--wait-for-admin) não abre uma segunda tela.
+        if (cli.Has("setup-screen") && !cli.Has("wait-for-admin"))
+        {
+            // Num computador lento a tela demora a abrir: aqui só há esta mensagem, então vale esperar mais.
+            var screen = OpenProgressWindow(cli, TimeSpan.FromMinutes(2));
+            if (screen is not null)
+            {
+                screen.Publish(new CollectionProgressMessage(CollectionProgressChannel.Administrator, Name: folder, Resume: armed,
+                    LogPath: ApplyLogPath()));
+                await screen.DisposeAsync();
+                if (screen.Delivered)
+                    context.Stderr.WriteLine(ProvisioningMediaLayout.SetupScreenShownMarker);
+            }
+        }
+
+        return Refuse(ApplyCommand, cli, ExitCodes.AccessDenied, folder, OperationErrorCode.ElevationRequired, message);
     }
 
     /// <summary>
@@ -1237,7 +1294,7 @@ internal sealed class CollectionCommands(CliContext context)
             return false;
 
         List<string> arguments = ["collection", "apply", folder, "--yes", "--wait-for-admin"];
-        foreach (var flag in new[] { "allow-unsigned", "new-users" })
+        foreach (var flag in new[] { "allow-unsigned", "new-users", "setup-screen" })
         {
             if (cli.Has(flag))
                 arguments.Add($"--{flag}");
@@ -1287,7 +1344,7 @@ internal sealed class CollectionCommands(CliContext context)
 
     private async Task<bool> TryScheduleResumeAsync(
         string appFolder, PortableProfile? profile, bool allowUnsigned, bool requiresInternet, bool silent, bool newUsers,
-        bool anyAdministrator, CancellationToken ct)
+        bool anyAdministrator, bool setupScreen, CancellationToken ct)
     {
         if (services.Processes is not { } processes)
             return false;
@@ -1301,7 +1358,7 @@ internal sealed class CollectionCommands(CliContext context)
             var localFolder = CopyCollection(appFolder, Path.Combine(folder, "App"), profile);
             var script = CollectionResumePlanner.BuildResumeScript(
                 services.ExecutablePath, localFolder, allowUnsigned, logPath, requiresInternet, silent, newUsers,
-                CollectionResumePlanner.LockPath(folder));
+                CollectionResumePlanner.LockPath(folder), setupScreen);
             // Com BOM: sem ele o PowerShell 5.1 lê o arquivo na página ANSI e corrompe os caminhos com acento.
             await File.WriteAllTextAsync(scriptPath, script, new UTF8Encoding(true), ct);
 
@@ -1553,13 +1610,21 @@ internal sealed class CollectionCommands(CliContext context)
     private static bool IsSilent(CliArguments cli) => cli.Has("silent") || cli.Has("json");
 
     /// <summary>A janela é só exibição: sem ela (modo silencioso, sessão sem tela ou falha ao abrir) nada muda.</summary>
-    private CollectionProgressPublisher? OpenProgressWindow(CliArguments cli)
+    private CollectionProgressPublisher? OpenProgressWindow(CliArguments cli, TimeSpan? flushTimeout = null)
     {
-        if (IsSilent(cli) || services.ProgressWindow is not { } open || !services.Environment.GetCurrent().IsInteractiveSession)
+        if (IsSilent(cli) || !services.Environment.GetCurrent().IsInteractiveSession)
+            return null;
+
+        var setup = cli.Has("setup-screen");
+        // "Tentar de novo": a tela já está aberta, esperando neste canal.
+        if (setup && cli.Value("progress-pipe") is { Length: > 0 } waiting)
+            return new CollectionProgressPublisher(waiting, flushTimeout);
+
+        if ((setup ? services.SetupScreen : services.ProgressWindow) is not { } open)
             return null;
 
         var pipeName = CollectionProgressChannel.NewPipeName();
-        var publisher = new CollectionProgressPublisher(pipeName);
+        var publisher = new CollectionProgressPublisher(pipeName, flushTimeout);
         if (open(pipeName))
             return publisher;
 
@@ -1568,12 +1633,124 @@ internal sealed class CollectionCommands(CliContext context)
         return null;
     }
 
-    private void Working(string name, string group = AppCollectionGroup.Programs) =>
-        _window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Working, Name: name, Group: group));
+    private void Working(string name, string group = AppCollectionGroup.Programs, string? key = null)
+    {
+        _currentKey = key;
+        _attempt = 0;
+        _window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Working, key, name, Group: group));
+    }
 
-    private void Show(string provider, string id, string name, string status, string? message, bool warning = false) =>
+    private void Show(string provider, string id, string name, string status, string? message, bool warning = false, bool reboot = false)
+    {
+        _currentKey = null;
+        _reboot |= reboot;
         _window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Item, ItemKey(provider, id), name, status, message,
-            Group: GroupOf(provider), Warning: warning ? true : null));
+            Group: GroupOf(provider), Warning: warning ? true : null, Reboot: reboot ? true : null));
+    }
+
+    /// <summary>O processo sem elevação só devolve o que terminou: a janela mostra o primeiro como em andamento.</summary>
+    private void ShowDelegation(IReadOnlyList<(string Provider, string Id, string Name)> items)
+    {
+        if (items is [var (provider, id, name), ..])
+            Working(name, key: ItemKey(provider, id));
+    }
+
+    private void Retrying()
+    {
+        if (_currentKey is { } key)
+            _window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Retrying, key, Attempt: ++_attempt + 1));
+    }
+
+    private IProgress<OperationProgress>? Tap(IProgress<OperationProgress>? console) =>
+        _setup && _window is { } window && _currentKey is { } key ? new ScreenProgress(console, window, key) : console;
+
+    /// <summary>Repassa o andamento ao console e, quando o número inteiro muda, à tela.</summary>
+    private sealed class ScreenProgress(IProgress<OperationProgress>? console, CollectionProgressPublisher window, string key)
+        : IProgress<OperationProgress>
+    {
+        private int _last = -1;
+
+        public void Report(OperationProgress value)
+        {
+            console?.Report(value);
+            if (value.Percentage is not { } percentage || (int)percentage == _last)
+                return;
+
+            _last = (int)percentage;
+            window.Publish(new CollectionProgressMessage(CollectionProgressChannel.Progress, key, Percentage: Math.Clamp(_last, 0, 100)));
+        }
+    }
+
+    private static CollectionPlanItem Planned(string provider, string id, string name, string? version = null) =>
+        new(ItemKey(provider, id), name, GroupOf(provider), provider, id, version);
+
+    /// <summary>O que se sabe antes de começar, para a tela contar "N de M" e mostrar as etapas.</summary>
+    private async Task PublishPlanAsync(
+        CliArguments cli, string folder, string? bundlePath, bool hasOffice, string? profilePath, bool newUsers, CancellationToken ct)
+    {
+        var items = new List<CollectionPlanItem>();
+        string? profileName = null;
+        try
+        {
+            if (services.GuestTools is { } tools && services.Environment.GetCurrent().Privilege != PrivilegeLevel.StandardUser
+                && tools.Find() is { } installer)
+            {
+                items.Add(Planned(VmToolsProvider, installer.Name, installer.Name));
+            }
+
+            if (profilePath is not null && services.Profiles is { } profiles
+                && (await new LocalProfileSource(profilePath).LoadAsync(ct)).Value is { } loaded)
+            {
+                profileName = loaded.Profile.Metadata?.Name;
+                await profiles.Runner.RunAsync(loaded, new ProvisioningRunHooks
+                {
+                    Planned = (name, description) => items.Add(Planned(SettingsProvider, name, description)),
+                }, dryRun: true, newUsers, ct);
+            }
+
+            if (bundlePath is not null && PackageBundleCodec.Parse(await File.ReadAllBytesAsync(bundlePath, ct)).Value is { } bundle)
+                items.AddRange(bundle.Entries.Select(e => Planned(e.ProviderId, e.PackageId, e.Name ?? e.PackageId, e.Version)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A etapa que não puder ser lida aqui falha depois, no lugar dela.
+            context.Stderr.WriteLine($"aviso: a lista de itens está incompleta: {ex.Message}");
+        }
+
+        if (hasOffice)
+            items.Add(Planned(OfficeProvider, ProvisioningMediaLayout.OfficeXmlFileName, "Microsoft Office"));
+
+        // O que "Tentar de novo" repete; a tela acrescenta o canal dela.
+        List<string> retry = ["collection", "apply", folder, "--yes", "--setup-screen"];
+        foreach (var flag in new[] { "allow-unsigned", "new-users" })
+        {
+            if (cli.Has(flag))
+                retry.Add($"--{flag}");
+        }
+
+        _window?.Publish(new CollectionProgressMessage(CollectionProgressChannel.Plan, Name: profileName, Items: items,
+            LogPath: ScreenLogPath(), Retry: retry));
+    }
+
+    private string ScreenLogPath() => Path.Combine(Path.GetDirectoryName(ApplyLogPath())!, "collection-setup.log");
+
+    /// <summary>A saída da CLI só sai no fim; este arquivo é o que "Ver log" mostra enquanto a tela está aberta.</summary>
+    private void AppendScreenLog(string line)
+    {
+        if (!_setup)
+            return;
+
+        try
+        {
+            var path = ScreenLogPath();
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.AppendAllText(path, $"{DateTime.Now:s} {LogSanitizer.Sanitize(line)}{System.Environment.NewLine}", new UTF8Encoding(false));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Só o log da tela; a instalação segue.
+        }
+    }
 
     /// <summary>Repassa à janela o que o processo sem elevação já concluiu; a janela atualiza a linha pela chave.</summary>
     private void ShowChildItems(

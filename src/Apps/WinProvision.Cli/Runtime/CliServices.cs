@@ -85,6 +85,9 @@ public sealed record CliServices(
     /// <summary>Abre a janela de andamento ligada ao pipe dado; falso quando ela não abre. Nulo: sem janela.</summary>
     public Func<string, bool>? ProgressWindow { get; init; }
 
+    /// <summary>Como <see cref="ProgressWindow"/>, para a tela cheia do primeiro logon (<c>--setup-screen</c>).</summary>
+    public Func<string, bool>? SetupScreen { get; init; }
+
     /// <summary>Espera entre as tentativas de um item de <c>collection apply</c>; nulo espera alguns segundos.</summary>
     public Func<CancellationToken, Task>? RetryDelay { get; init; }
 

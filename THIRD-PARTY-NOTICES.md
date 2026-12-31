@@ -146,6 +146,7 @@ Gerenciadas centralmente em `Directory.Packages.props` (exceto pacotes exclusivo
   - **Copyright:** Copyright (c) 2020 Microsoft Corporation — **MIT License**
   - **Origem:** <https://github.com/microsoft/fluentui-system-icons> (licença em `src/Platform/Platform.Icons/Assets/Icons/ui/LICENSE`; aviso em `ui/NOTICE.md`).
   - **Uso:** SVGs em `src/Platform/Platform.Icons/Assets/Icons/fluent/` (`mcp/` com `source-manifest.json` e SHA-256 por arquivo; `owner/` com ícones monocromáticos de `currentColor`), manifestos `icons.json`, `icons.schema.json`, `icon-sources.json` e `icon-manifest.json`, além dos ícones em `src/Apps/WinProvision.Gui/Assets/Symbols/` (com `LICENSE`). Embutidos em `WinProvision.Gui.csproj` como `AvaloniaResource` (`avares://WinProvision.Gui/Assets/Icons/fluent/...`).
+  - `ui/actions/subtract.svg` e `ui/status/wifi-off.svg` são contornos dos glifos da fonte distribuída no pacote NuGet `FluentIcons.WinUI` `2.2.344` (<https://github.com/davidxuang/FluentIcons>, MIT), com os mesmos desenhos do Fluent UI System Icons.
   - Os SVGs `Assets/Symbols/open_folder.svg` e `clipboard_list.svg` provêm do UniGetUI (`src/UniGetUI.Avalonia/`, MIT, Copyright (c) 2025 Martí Climent).
 - **GitHub Octicons** (`primer/octicons`)
   - **Copyright:** Copyright (c) GitHub Inc. — **MIT License**

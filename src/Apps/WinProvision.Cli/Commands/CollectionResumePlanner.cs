@@ -34,7 +34,8 @@ internal static class CollectionResumePlanner
         bool requiresInternet = true,
         bool silent = false,
         bool newUsers = false,
-        string? lockPath = null)
+        string? lockPath = null,
+        bool setupScreen = false)
     {
         var escapedLock = EscapeSingleQuoted(lockPath ?? LockPath(DefaultFolder));
         var escapedExe = EscapeSingleQuoted(executablePath);
@@ -44,6 +45,7 @@ internal static class CollectionResumePlanner
         // A retomada mostra a janela como a execução original, a menos que ela tenha sido silenciosa.
         var silentFlag = silent ? " --silent" : "";
         var newUsersFlag = newUsers ? " --new-users" : "";
+        var screenFlag = setupScreen ? " --setup-screen" : "";
         var networkGate = requiresInternet
             ? $$"""
                 {{TestOnlineFunction}}
@@ -91,7 +93,7 @@ internal static class CollectionResumePlanner
             Set-Content -LiteralPath $attempts -Value $count;
             & {
                 "Resuming collection apply (attempt $count).";
-                & '{{escapedExe}}' collection apply '{{escapedFolder}}' --yes{{unsignedFlag}}{{newUsersFlag}}{{silentFlag}};
+                & '{{escapedExe}}' collection apply '{{escapedFolder}}' --yes{{unsignedFlag}}{{newUsersFlag}}{{silentFlag}}{{screenFlag}};
                 "winprovision exit code: $LASTEXITCODE";
             } 2>&1 | ForEach-Object { "$_" } | Out-File -FilePath '{{escapedLog}}' -Append -Encoding utf8;
             if ($LASTEXITCODE -notin 0, 4, 3010 -and (Test-WinProvisionApplying)) {

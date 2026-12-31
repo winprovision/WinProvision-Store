@@ -1,0 +1,267 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:WinProvision.Gui.Features.Setup"
+             xmlns:c="using:WinProvision.Gui.Shared.Controls"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             x:Class="WinProvision.Gui.Features.Setup.SetupScreenView"
+             x:DataType="vm:SetupScreenViewModel"
+             Background="#1F1F1F">
+
+  <UserControl.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="#C2C2C2"/>
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="#2B2B2B"/>
+      <Setter Property="BorderBrush" Value="#3D3D3D"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+    <Style Selector="Button.action">
+      <Setter Property="Background" Value="#333333"/>
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#474747"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Padding" Value="16,8"/>
+      <Setter Property="MinHeight" Value="38"/>
+    </Style>
+    <Style Selector="Button.action.primary">
+      <Setter Property="Background" Value="#0078D4"/>
+      <Setter Property="BorderBrush" Value="#0078D4"/>
+    </Style>
+    <Style Selector="ProgressBar">
+      <Setter Property="Foreground" Value="#0078D4"/>
+      <Setter Property="Background" Value="#3D3D3D"/>
+      <Setter Property="MinWidth" Value="0"/>
+    </Style>
+
+    <!-- Cor por estado, em textos e ícones. -->
+    <Style Selector=".waiting TextBlock.state">
+      <Setter Property="Foreground" Value="#9D9D9D"/>
+    </Style>
+    <Style Selector=".waiting c|SvgIcon.state">
+      <Setter Property="Foreground" Value="#9D9D9D"/>
+    </Style>
+    <Style Selector=".running TextBlock.state">
+      <Setter Property="Foreground" Value="#4CB2FF"/>
+    </Style>
+    <Style Selector=".running c|SvgIcon.state">
+      <Setter Property="Foreground" Value="#4CB2FF"/>
+    </Style>
+    <Style Selector=".retrying TextBlock.state">
+      <Setter Property="Foreground" Value="#FFC83D"/>
+    </Style>
+    <Style Selector=".retrying c|SvgIcon.state">
+      <Setter Property="Foreground" Value="#FFC83D"/>
+    </Style>
+    <Style Selector=".done TextBlock.state">
+      <Setter Property="Foreground" Value="#2FD07A"/>
+    </Style>
+    <Style Selector=".done c|SvgIcon.state">
+      <Setter Property="Foreground" Value="#2FD07A"/>
+    </Style>
+    <Style Selector=".failed TextBlock.state">
+      <Setter Property="Foreground" Value="#FF7B7B"/>
+    </Style>
+    <Style Selector=".failed c|SvgIcon.state">
+      <Setter Property="Foreground" Value="#FF7B7B"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*,Auto">
+
+    <Border BorderBrush="#3D3D3D" BorderThickness="0,0,0,1" Padding="24,14">
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <Image Source="avares://WinProvision.Gui/Assets/winprovision.ico" Width="26" Height="26"/>
+        <StackPanel>
+          <TextBlock Text="WinProvision" FontWeight="SemiBold" FontSize="15"/>
+          <TextBlock Text="{t:Translate System Provisioning}" Classes="muted" FontSize="12"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Grid Grid.Row="1" RowDefinitions="Auto,Auto,*" Margin="34,34,34,30" IsVisible="{Binding IsMain}">
+      <StackPanel>
+        <TextBlock Text="{t:Translate Preparing your computer}" FontSize="30" FontWeight="SemiBold"/>
+        <TextBlock Text="{Binding ProfileText}" Classes="muted" FontSize="16" Margin="0,4,0,0"
+                   IsVisible="{Binding ProfileText, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+      </StackPanel>
+
+      <StackPanel Grid.Row="1" Margin="0,18,0,26" Spacing="8">
+        <TextBlock Text="{Binding ItemsText}" FontSize="17" HorizontalAlignment="Right"/>
+        <ProgressBar Maximum="{Binding BarMaximum}" Value="{Binding Completed}" IsIndeterminate="{Binding IsBusy}" Height="10"
+                     CornerRadius="5"/>
+      </StackPanel>
+
+      <Grid Grid.Row="2" ColumnDefinitions="404,34,*">
+        <Border Classes="card" Padding="8,16">
+          <StackPanel>
+            <TextBlock Text="{t:Translate STAGES}" Classes="muted" FontSize="12" FontWeight="SemiBold" Margin="14,0,0,10"/>
+            <ItemsControl ItemsSource="{Binding Steps}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SetupStep">
+                  <Border Classes.waiting="{Binding IsWaiting}" Classes.running="{Binding IsRunning}"
+                          Classes.done="{Binding IsDone}" Classes.failed="{Binding IsFailed}"
+                          Classes.current="{Binding IsCurrent}" IsVisible="{Binding IsVisible}"
+                          BorderThickness="3,0,0,0" CornerRadius="4" Padding="12,0" Height="58">
+                    <Border.Styles>
+                      <Style Selector="Border">
+                        <Setter Property="BorderBrush" Value="Transparent"/>
+                      </Style>
+                      <Style Selector="Border.current">
+                        <Setter Property="BorderBrush" Value="#0078D4"/>
+                        <Setter Property="Background" Value="#353535"/>
+                      </Style>
+                    </Border.Styles>
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <c:SvgIcon Classes="state" Path="{Binding Glyph}" Width="22" Height="22" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="16" Margin="14,0" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="2" Classes="state" Text="{Binding StatusText}" VerticalAlignment="Center"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <!-- Andamento -->
+        <Grid Grid.Column="2" RowDefinitions="Auto,*" IsVisible="{Binding IsRunning}">
+          <Border IsVisible="{Binding IsOffline}" Background="#3D2F0F" BorderBrush="#B98900" BorderThickness="1"
+                  CornerRadius="8" Padding="16,12" Margin="0,0,0,12">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <c:SvgIcon Path="icon:status.offline" Foreground="#FFC83D" Width="20" Height="20"/>
+              <TextBlock Text="{t:Translate Waiting for the internet. It resumes by itself.}" Foreground="#FFC83D"
+                         VerticalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+
+          <Border Grid.Row="1" Classes="card" Padding="20" VerticalAlignment="Top" IsVisible="{Binding IsPreparing}">
+            <StackPanel Spacing="10">
+              <TextBlock Text="{t:Translate Preparing the package collection...}"/>
+              <ProgressBar IsIndeterminate="True"/>
+            </StackPanel>
+          </Border>
+
+          <ScrollViewer x:Name="Cards" Grid.Row="1" IsVisible="{Binding HasCards}">
+            <ItemsControl ItemsSource="{Binding Cards}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SetupItem">
+                  <Border Classes="card" Classes.waiting="{Binding IsWaiting}" Classes.running="{Binding IsRunning}"
+                          Classes.retrying="{Binding IsRetrying}" Classes.done="{Binding IsDone}"
+                          Classes.failed="{Binding IsFailed}" Padding="20,16" Margin="0,0,0,12">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <Panel Width="30" Height="30" VerticalAlignment="Center">
+                        <c:SvgIcon Foreground="#D6D6D6" Path="{Binding Glyph}" IsVisible="{Binding HasGlyph}"/>
+                        <Image Source="{Binding Icon}" IsVisible="{Binding HasIcon}"/>
+                      </Panel>
+                      <StackPanel Grid.Column="1" Margin="20,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Subtitle}" Classes="muted" TextTrimming="CharacterEllipsis"/>
+                        <ProgressBar Maximum="100" Value="{Binding BarValue}" Height="4" Margin="0,6,0,0"
+                                     IsVisible="{Binding HasPercentage}"/>
+                      </StackPanel>
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <c:SvgIcon Classes="state" Path="{Binding StatusIcon}" Width="18" Height="18"/>
+                        <TextBlock Classes="state" Text="{Binding StatusText}" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+
+        <!-- Resumo -->
+        <Border Grid.Column="2" Classes="card" Padding="24" IsVisible="{Binding IsSummary}">
+          <Grid RowDefinitions="*,Auto">
+            <ScrollViewer>
+              <StackPanel Spacing="14" VerticalAlignment="Center">
+                <Panel HorizontalAlignment="Center">
+                  <c:SvgIcon Path="icon:status.success" Foreground="#2FD07A" Width="68" Height="68" IsVisible="{Binding IsSuccess}"/>
+                  <c:SvgIcon Foreground="#D6D6D6" Path="icon:action.refresh" Width="60" Height="60" IsVisible="{Binding IsRestartPending}"/>
+                  <c:SvgIcon Path="icon:status.error" Foreground="#FF7B7B" Width="48" Height="48" IsVisible="{Binding HasFailures}"/>
+                </Panel>
+                <TextBlock Text="{Binding SummaryTitle}" FontSize="28" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding SummaryText}" Classes="muted" FontSize="16" TextAlignment="Center" TextWrapping="Wrap"
+                           IsVisible="{Binding SummaryText, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                <ItemsControl ItemsSource="{Binding Failures}" IsVisible="{Binding HasFailureList}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SetupItem">
+                      <Border Classes="failed" BorderBrush="#3D3D3D" BorderThickness="0,1,0,0" Padding="6,12">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                          <Panel Width="28" Height="28" VerticalAlignment="Center">
+                            <c:SvgIcon Foreground="#D6D6D6" Path="{Binding Glyph}" IsVisible="{Binding HasGlyph}"/>
+                            <Image Source="{Binding Icon}" IsVisible="{Binding HasIcon}"/>
+                          </Panel>
+                          <StackPanel Grid.Column="1" Margin="18,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Subtitle}" Classes="muted" TextWrapping="Wrap" MaxLines="2"
+                                       TextTrimming="CharacterEllipsis"/>
+                          </StackPanel>
+                          <TextBlock Grid.Column="2" Classes="state" Text="{Binding StatusText}" VerticalAlignment="Center"/>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </ScrollViewer>
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center" Margin="0,16,0,0">
+              <Button Classes="action primary" Content="{t:Translate Try once more}" Command="{Binding RetryCommand}"
+                      IsVisible="{Binding CanRetry}"/>
+              <Button Classes="action" Classes.primary="{Binding IsRestartPending}" Content="{t:Translate Restart now}"
+                      Command="{Binding RestartCommand}" IsVisible="{Binding CanRestart}"/>
+              <Button Classes="action" Content="{t:Translate Later}" Command="{Binding ConcludeCommand}"
+                      IsVisible="{Binding IsRestartPending}"/>
+              <Button Classes="action" Classes.primary="{Binding IsSuccess}" Content="{t:Translate Finish setup}"
+                      Command="{Binding ConcludeCommand}" IsVisible="{Binding CanConclude}"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+      </Grid>
+    </Grid>
+
+    <Border Grid.Row="1" Classes="card" Width="568" Padding="40,36" HorizontalAlignment="Center" VerticalAlignment="Center"
+            IsVisible="{Binding IsAdministratorRequired}">
+      <StackPanel Spacing="18">
+        <c:SvgIcon Path="icon:status.shield" Foreground="#FFC83D" Width="72" Height="72" HorizontalAlignment="Center"/>
+        <TextBlock Text="{t:Translate Sign in with an administrator account to continue.}" FontSize="24" FontWeight="SemiBold"
+                   TextAlignment="Center" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding AdministratorText}" Classes="muted" FontSize="16" TextAlignment="Center" TextWrapping="Wrap"/>
+        <Button Classes="action primary" Content="{t:Translate Sign out of this account}" Command="{Binding SignOutCommand}"
+                HorizontalAlignment="Center"/>
+      </StackPanel>
+    </Border>
+
+    <Border Grid.Row="2" BorderBrush="#3D3D3D" BorderThickness="0,1,0,0" Padding="34,14">
+      <Panel>
+        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Left" IsVisible="{Binding IsRunning}">
+          <c:SvgIcon Foreground="#D6D6D6" Path="icon:status.info" Width="16" Height="16"/>
+          <TextBlock Text="{t:Translate Keep the computer on.}" Classes="muted" VerticalAlignment="Center"/>
+        </StackPanel>
+        <TextBlock Text="{Binding SystemText}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
+          <Button Classes="action" Command="{Binding ViewLogCommand}"
+                  IsEnabled="{Binding CanViewLog}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:SvgIcon Foreground="#D6D6D6" Path="icon:object.log" Width="16" Height="16"/>
+              <TextBlock Text="{t:Translate View log}"/>
+            </StackPanel>
+          </Button>
+          <Button Classes="action" Command="{Binding MinimizeCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:SvgIcon Foreground="#D6D6D6" Path="icon:action.subtract" Width="16" Height="16"/>
+              <TextBlock Text="{t:Translate Minimize}"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Panel>
+    </Border>
+  </Grid>
+</UserControl>

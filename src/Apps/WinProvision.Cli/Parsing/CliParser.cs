@@ -48,7 +48,7 @@ public static class CliParser
         "interval", "file", "to", "from", "out", "dir", "port", "pin",
         "product", "arch", "channel", "lang", "exclude", "odt-url", "odt-sha256", "slot",
         "config", "add-product", "display", "logging", "log-path", "update-path", "target-version", "preset",
-        "profile", "leftovers", "msi", "drivers", "plan", "edition", "computer-name", "language", "collection", "office", "child-result",
+        "profile", "leftovers", "msi", "drivers", "plan", "edition", "computer-name", "language", "collection", "office", "child-result", "progress-pipe",
     };
 
     private static readonly HashSet<string> FlagOptions = new(StringComparer.Ordinal)
@@ -57,7 +57,7 @@ public static class CliParser
         "include-versions", "ignore-unavailable", "ignore-versions", "continue-on-error", "background",
         "check", "apply", "remove-msi", "no-updates", "allow-unsigned", "yes", "relaunched", "wait-for-admin",
         "dry-run", "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend", "bypass-win11", "offline",
-        "new-users",
+        "new-users", "setup-screen",
     };
 
     private static readonly Dictionary<string, string[]> AllowedOptions = new(StringComparer.Ordinal)
@@ -72,7 +72,7 @@ public static class CliParser
         ["source"] = ["provider", "name", "url", "allow-unsigned", "force", "json"],
         ["pkg-index"] = ["json"],
         ["offline"] = ["yes", "allow-unsigned", "phase", "relaunched", "json"],
-        ["collection"] = ["silent", "allow-unsigned", "yes", "relaunched", "child-result", "wait-for-admin", "collection", "msi", "office", "offline", "json", "profile", "new-users"],
+        ["collection"] = ["silent", "allow-unsigned", "yes", "relaunched", "child-result", "wait-for-admin", "collection", "msi", "office", "offline", "json", "profile", "new-users", "setup-screen", "progress-pipe"],
         ["export"] = ["source", "include-versions"],
         ["import"] = ["ignore-unavailable", "ignore-versions"],
         ["doctor"] = ["json"],
@@ -302,9 +302,9 @@ public static class CliParser
                     throw new CliUsageException("'collection export' exige --msi.");
                 if (options.ContainsKey("allow-unsigned") || options.ContainsKey("yes") || options.ContainsKey("relaunched") || options.ContainsKey("child-result")
                     || options.ContainsKey("wait-for-admin")
-                    || options.ContainsKey("new-users"))
+                    || options.ContainsKey("new-users") || options.ContainsKey("setup-screen") || options.ContainsKey("progress-pipe"))
                 {
-                    throw new CliUsageException("--allow-unsigned, --yes, --relaunched, --child-result e --new-users só valem em 'collection apply'.");
+                    throw new CliUsageException("--allow-unsigned, --yes, --relaunched, --child-result, --new-users, --setup-screen e --progress-pipe só valem em 'collection apply'.");
                 }
             }
         }

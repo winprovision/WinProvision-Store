@@ -486,7 +486,8 @@ public static class CliComposition
                     CacheEntryCount: 0))
         {
             Processes = processRunner,
-            ProgressWindow = OpenProgressWindow,
+            ProgressWindow = pipe => OpenProgressWindow(CollectionProgressChannel.Argument, pipe),
+            SetupScreen = pipe => OpenProgressWindow(CollectionProgressChannel.SetupArgument, pipe),
             GuestTools = new VmGuestTools(registryService, processRunner),
             ElevatedAsAnotherUser = SessionUser.IsAnotherUser,
             IsAdministratorAccount = SessionUser.IsAdministratorAccount,
@@ -499,7 +500,7 @@ public static class CliComposition
     /// Abre o aplicativo instalado ao lado da CLI no modo de andamento. Pelo shell, para a janela não herdar a saída da CLI:
     /// quem lê essa saída (o primeiro logon e a retomada) ficaria esperando a janela fechar.
     /// </summary>
-    private static bool OpenProgressWindow(string pipeName)
+    private static bool OpenProgressWindow(string mode, string pipeName)
     {
         var app = Path.Combine(AppContext.BaseDirectory, "WinProvision.Gui.exe");
         if (!File.Exists(app))
@@ -508,7 +509,7 @@ public static class CliComposition
         try
         {
             var start = new System.Diagnostics.ProcessStartInfo(app) { UseShellExecute = true };
-            start.ArgumentList.Add(CollectionProgressChannel.Argument);
+            start.ArgumentList.Add(mode);
             start.ArgumentList.Add(pipeName);
             using var process = System.Diagnostics.Process.Start(start);
             return process is not null;

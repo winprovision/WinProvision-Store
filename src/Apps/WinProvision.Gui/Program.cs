@@ -17,8 +17,8 @@ internal static partial class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        // Janela de andamento do collection apply: processo à parte, antes da instância única e dos links.
-        if (args is [CollectionProgressChannel.Argument, _])
+        // Janela ou tela de andamento do collection apply: processo à parte, antes da instância única e dos links.
+        if (args is [CollectionProgressChannel.Argument or CollectionProgressChannel.SetupArgument, _])
         {
             RegisterGlobalExceptionHandlers();
             return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);

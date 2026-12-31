@@ -28,6 +28,19 @@ public sealed class RunnerTests
     }
 
     [Fact]
+    public async Task PlanningListsTheStepsWithoutApplyingOrWritingToTheLog()
+    {
+        using var harness = new Harness();
+        var planned = new List<string>();
+
+        await harness.RunAsync("""{"schemaVersion":3,"system":{"explorer":{"showFileExtensions":true},"longPaths":true}}""",
+            dryRun: true, hooks: new ProvisioningRunHooks { Planned = (name, _) => planned.Add(name) });
+
+        Assert.Equal(["explorer", "longPaths"], planned);
+        Assert.False(File.Exists(harness.LogFile));
+    }
+
+    [Fact]
     public async Task OneFailureDoesNotStopTheOthers()
     {
         using var harness = new Harness();
@@ -118,7 +131,8 @@ public sealed class RunnerTests
         public string LogFile => Path.Combine(_folder.Path, "provisioning.log");
 
         public async Task<ProvisioningReport> RunAsync(
-            string json, bool dryRun = false, CancellationToken cancellationToken = default, bool applyToNewUsers = false)
+            string json, bool dryRun = false, CancellationToken cancellationToken = default, bool applyToNewUsers = false,
+            ProvisioningRunHooks? hooks = null)
         {
             _folder.Write("a.jpg", "a");
             var loaded = (await new LocalProfileSource(_folder.Write("profile.json", json)).LoadAsync()).Value!;
@@ -137,7 +151,7 @@ public sealed class RunnerTests
                 lockImage: new LockScreenImageApplier(Registry, gate, gate, LockScreenDirectory),
                 gate: gate,
                 newUsers: new NewUsersApplier(gate, gate, NewUsersDirectory));
-            return await runner.RunAsync(loaded, dryRun, applyToNewUsers, cancellationToken);
+            return await runner.RunAsync(loaded, hooks ?? new ProvisioningRunHooks(), dryRun, applyToNewUsers, cancellationToken);
         }
     }
 

@@ -64,7 +64,13 @@ A aba **Gerar mídia** da página **Provisionamento** cria uma mídia que instal
 
 Para o computador instalado já sair com o WinProvision, exporte a pasta `WinProvision\App\` em **Exportações**, no topo da aba **Gerar mídia** (ela leva o instalador MSI, o perfil, a coleção e o `office.xml`), e informe-a em **Pasta App do WinProvision para o Windows novo**, na mesma aba. Sem o MSI na pasta, ou se a pasta for um link ou junção (a cópia não os segue), a mídia não é gerada.
 
-No primeiro logon do computador instalado, com ou sem arquivo de resposta e também em máquinas com chave OEM, o WinProvision é instalado, aplica a pasta (com a janela de andamento, valendo também para novos usuários) e é aberto. Se a instalação do aplicativo falhar, uma mensagem aparece na tela e o registro fica em `C:\ProgramData\WinProvision\Logs\first-run.log`. A primeira conta precisa ser de administrador: se não for, uma mensagem avisa, nada da pasta é instalado e a instalação continua no logon de um administrador (pede o UAC uma vez para registrar isso).
+No primeiro logon do computador instalado, com ou sem arquivo de resposta e também em máquinas com chave OEM, o WinProvision é instalado, aplica a pasta (valendo também para novos usuários) e é aberto. Se a instalação do aplicativo falhar, uma mensagem aparece na tela e o registro fica em `C:\ProgramData\WinProvision\Logs\first-run.log`. A primeira conta precisa ser de administrador: se não for, a tela avisa e oferece **Sair da conta**, nada da pasta é instalado e a instalação continua no logon de um administrador (pede o UAC uma vez para registrar isso).
+
+#### Tela do primeiro logon
+
+A aplicação começa sozinha numa tela cheia, **Preparando seu computador**, no idioma do Windows. Ela mostra quantos itens já foram concluídos, as etapas **Preparação**, **Configurações**, **Programas** e **Resumo** (etapa sem itens não aparece) e o andamento de cada item, com até 3 tentativas. Sem internet, os itens ficam em **Aguardando** e a instalação retoma sozinha.
+
+No fim, o resumo diz se o computador está pronto, pede para reiniciar (**Reiniciar agora** ou **Depois**) ou lista as falhas, com **Tentar de novo**. O computador só reinicia pelo botão. **Minimizar** e **Concluir** não cancelam nem desfazem nada, e **Ver log** abre o registro. O WinProvision Store é aberto por trás da tela. A retomada depois de um reinício ou da volta da rede usa a mesma tela.
 
 Senhas de proxy e de compartilhamento de rede, se preenchidas, ficam em texto claro na mídia. Se a instalação falhar, a tela do WinPE diz o que aconteceu com o disco, permite tentar de novo e salvar os registros em `WinProvision\Logs` no volume escolhido. Numa instalação concluída, os registros ficam em `C:\Windows\Panther`.
 

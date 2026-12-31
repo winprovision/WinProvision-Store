@@ -53,6 +53,17 @@ public static class ProvisioningMediaLayout
     /// <summary>Script do primeiro logon que a mídia WinPE grava em <c>Windows\Setup\Scripts</c>.</summary>
     public const string FirstRunScriptName = "WinProvisionFirstRun.ps1";
 
+    /// <summary>
+    /// Linha que o <c>collection apply</c> escreve quando a tela recebeu o aviso de conta comum: sem ela, o script do
+    /// primeiro logon mostra a caixa de mensagem.
+    /// </summary>
+    public const string SetupScreenShownMarker = "setup-screen-shown";
+
+    /// <summary>
+    /// Mutex que o script do primeiro logon mantém enquanto roda: a tela espera por ele antes de reiniciar ou sair da conta.
+    /// </summary>
+    public const string FirstRunRunningName = @"Local\WinProvision.FirstRun";
+
     /// <summary>Tarefa que apaga as cópias do arquivo de resposta quando o primeiro logon não chega ao fim.</summary>
     public const string AnswerCleanupTaskName = "WinProvision Answer File Cleanup";
 

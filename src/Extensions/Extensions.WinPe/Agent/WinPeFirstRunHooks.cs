@@ -192,6 +192,8 @@ internal static partial class WinPeFirstRunHooks
         $folder = "$env:SystemDrive\{{ProvisioningMediaLayout.InstalledAppRelativeFolder}}";
         $logs = "$env:ProgramData\WinProvision\Logs";
         New-Item -ItemType Directory -Force -Path $logs | Out-Null;
+        # Exists while this script runs: the setup screen waits for it before restarting or signing out.
+        $running = New-Object System.Threading.Mutex($false, '{{ProvisioningMediaLayout.FirstRunRunningName}}');
         $log = Join-Path $logs 'first-run.log';
         $exe = Join-Path "$env:ProgramFiles\WinProvision Store" 'winprovision.exe';
         $app = Join-Path "$env:ProgramFiles\WinProvision Store" 'WinProvision.Gui.exe';
@@ -316,7 +318,11 @@ internal static partial class WinPeFirstRunHooks
             Where-Object { Test-Path -LiteralPath (Join-Path $folder $_) };
         if ($content) {
             $since = (Get-Date).ToUniversalTime().AddSeconds(-5);
-            & $exe collection apply $folder --yes --new-users 2>&1 | ForEach-Object { Add-FirstRunLog "$_" };
+            $screenShown = $false;
+            & $exe collection apply $folder --yes --new-users --setup-screen 2>&1 | ForEach-Object {
+                if ("$_" -eq '{{ProvisioningMediaLayout.SetupScreenShownMarker}}') { $screenShown = $true }
+                Add-FirstRunLog "$_"
+            };
             $code = $LASTEXITCODE;
             Write-FirstRunLog "collection apply exit code: $code";
             # Deny-only groups are claims too: an administrator without elevation is still one.
@@ -331,7 +337,10 @@ internal static partial class WinPeFirstRunHooks
                     $message = "This account is not an administrator and nothing was installed.`nSign in as an administrator and apply $folder in WinProvision Store > Provisioning > Programs.";
                     if ($pt) { $message = "Esta conta não é administradora e nada foi instalado.`nEntre com um administrador e aplique $folder em WinProvision Store > Provisionamento > Programas." }
                 }
-                $null = (New-Object -ComObject WScript.Shell).Popup($message, 0, 'WinProvision Store', 0x30 -bor 0x40000);
+                # The setup screen already says it; the popup is only for when the screen did not open.
+                if (-not $screenShown) {
+                    $null = (New-Object -ComObject WScript.Shell).Popup($message, 0, 'WinProvision Store', 0x30 -bor 0x40000);
+                }
             }
         }
 

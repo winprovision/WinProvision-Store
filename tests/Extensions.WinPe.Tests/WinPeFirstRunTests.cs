@@ -122,7 +122,11 @@ public sealed class WinPeFirstRunTests
     {
         var script = WinPeFirstRunHooks.BuildScript();
 
-        Assert.Contains("collection apply $folder --yes --new-users", script, StringComparison.Ordinal);
+        Assert.Contains("collection apply $folder --yes --new-users --setup-screen", script, StringComparison.Ordinal);
+        // A caixa de mensagem depende da entrega à tela, e a tela espera o script antes de reiniciar ou sair.
+        Assert.Contains($"-eq '{ProvisioningMediaLayout.SetupScreenShownMarker}'", script, StringComparison.Ordinal);
+        Assert.Contains("if (-not $screenShown)", script, StringComparison.Ordinal);
+        Assert.Contains($"Mutex($false, '{ProvisioningMediaLayout.FirstRunRunningName}')", script, StringComparison.Ordinal);
         AssertParses(script);
     }
 

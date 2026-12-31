@@ -45,7 +45,7 @@ A pasta App levada na mídia (campo **Pasta App do WinProvision para o Windows n
 | Gatilho | Contexto | O que faz |
 | :--- | :--- | :--- |
 | `Windows\Setup\Scripts\SetupComplete.cmd` | `SYSTEM` | Só instala o MSI. |
-| `FirstLogonCommands` em `Panther\unattend.xml` | Primeiro logon, elevado para administradores | Instala o MSI se faltar, roda `collection apply C:\WinProvision\App --yes --new-users` e abre o aplicativo sem elevação (tarefa temporária `WinProvision Open App`). |
+| `FirstLogonCommands` em `Panther\unattend.xml` | Primeiro logon, elevado para administradores | Instala o MSI se faltar, roda `collection apply C:\WinProvision\App --yes --new-users --setup-screen` e abre o aplicativo sem elevação (tarefa temporária `WinProvision Open App`). |
 
 O segundo gatilho existe porque o Windows [ignora o `SetupComplete.cmd`](https://learn.microsoft.com/windows-hardware/manufacture/desktop/add-a-custom-script-to-windows-setup) com chave OEM, exceto no Enterprise e no Server. Um `SetupComplete.cmd` do `$OEM$` é chamado depois do nosso, e os comandos do arquivo de resposta são mantidos, e o do WinProvision entra como `Order` 1 (e o de limpeza por último) nos [`FirstLogonCommands`](https://learn.microsoft.com/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-firstlogoncommands). Sem arquivo de resposta, é criado um só com esse comando, para o OOBE continuar perguntando tudo. O trecho `# WinProvision zero-touch` de um arquivo de resposta gerado por versões anteriores é retirado, para haver um disparo só.
 
@@ -54,6 +54,8 @@ No primeiro logon, antes do `collection apply`, o script tira senhas, chave e pe
 Numa conta que não é administradora, o `collection apply` não instala nada: pede o UAC uma vez para registrar a retomada no logon de qualquer administrador, e o script mostra na tela se ela foi mesmo registrada. Sem o app instalado (chave OEM, em que o `SetupComplete` não roda), só há a mensagem de falha na instalação. O log é `ProgramData\WinProvision\Logs\first-run.log`; a conta que não pode gravar nele usa `%LOCALAPPDATA%\WinProvision\Logs\first-run.log`.
 
 A pasta `C:\WinProvision` recebe, no WinPE, permissão de escrita só para Administradores e SYSTEM. Com pasta `App`, um arquivo de resposta importado é recusado quando a primeira conta local ou a do logon automático não é administradora.
+
+O script chama `collection apply --setup-screen`: a CLI abre `WinProvision.Gui.exe --setup-screen <pipe>` e publica o andamento no mesmo canal da janela pequena (`CollectionProgressChannel`), com os tipos `plan`, `progress`, `retry`, `online` e `administrator` a mais. A tela (`Features/Setup` na GUI) só mostra: não monta os serviços do aplicativo, não fica residente depois de fechada e uma tela nova (retomada) fecha a anterior. Numa conta comum, se o aviso não chegar à tela (a CLI espera até 2 minutos), o script o mostra em uma caixa de mensagem. "Reiniciar agora" e "Sair da conta" esperam o script do primeiro logon terminar, por até 1 minuto.
 
 Um arquivo de trava impede duas instalações do MSI ao mesmo tempo. Se a instalação falhar no primeiro logon, uma mensagem aparece na tela; os registros ficam em `C:\ProgramData\WinProvision\Logs\first-run.log` e `first-run-msi-*.log`.
 

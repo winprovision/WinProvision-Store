@@ -29,8 +29,13 @@ public sealed record ProvisioningRunHooks
 
     public Func<CancellationToken, Task> Delay { get; init; } = static _ => Task.CompletedTask;
 
-    /// <summary>Recebe a descrição da etapa que vai começar.</summary>
-    public Action<string> Starting { get; init; } = static _ => { };
+    /// <summary>Recebe o nome e a descrição da etapa que vai começar.</summary>
+    public Action<string, string> Starting { get; init; } = static (_, _) => { };
+
+    /// <summary>
+    /// Só com <c>dryRun</c>: recebe o nome e a descrição de cada etapa que o perfil pede, sem aplicar nem escrever no log.
+    /// </summary>
+    public Action<string, string>? Planned { get; init; }
 
     /// <summary>Recebe a etapa terminada e a descrição dela.</summary>
     public Action<ProvisioningStep, string> Finished { get; init; } = static (_, _) => { };
