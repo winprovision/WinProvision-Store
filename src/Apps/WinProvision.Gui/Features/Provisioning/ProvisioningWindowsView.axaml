@@ -13,6 +13,8 @@
       <vm:ProvisioningInstallView Margin="0,0,10,0" IsEnabled="{Binding !IsBusy}"/>
     </ScrollViewer>
 
-    <Button Grid.Row="2" Content="{t:Translate XML preview}" Command="{Binding Unattend.PreviewCommand}" MinHeight="34" Margin="0,10,0,0"/>
+    <Border Grid.Row="2" Classes="pv-footer">
+      <Button Classes="accent" Content="{t:Translate XML preview}" Command="{Binding Unattend.PreviewCommand}" HorizontalAlignment="Right"/>
+    </Border>
   </Grid>
 </UserControl>

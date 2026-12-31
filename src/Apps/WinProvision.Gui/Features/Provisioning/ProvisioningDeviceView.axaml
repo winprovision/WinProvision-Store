@@ -4,15 +4,20 @@
              xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningDeviceView"
              x:DataType="vm:ProvisioningViewModel">
+  <!-- O nome do computador fica só na aba Windows: é o mesmo valor, gravado no perfil e no autounattend.xml. -->
   <StackPanel Spacing="4">
-    <Grid ColumnDefinitions="*,Auto" Margin="0,12,0,4">
-      <TextBlock Classes="pv-section" Text="{t:Translate Computer}"/>
-      <Border Grid.Column="1" Classes="pv-badge"><TextBlock Text="CLI"/></Border>
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="24">
+      <Grid Grid.Column="0" Classes="pv-line" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{t:Translate Automatic date and time}"/>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutomaticTime}" OnContent="" OffContent=""
+                          AutomationProperties.Name="{t:Translate Automatic date and time}"/>
+      </Grid>
+      <Grid Grid.Column="1" Classes="pv-line" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{t:Translate Automatic time zone}"/>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutomaticTimeZone}" OnContent="" OffContent=""
+                          AutomationProperties.Name="{t:Translate Automatic time zone}"/>
+      </Grid>
     </Grid>
-
-    <vm:SettingsRow Icon="icon:action.settings" Header="{t:Translate Computer name}" Description="{t:Translate Letters digits and hyphens up to 15. Requires a restart}">
-      <TextBox Text="{Binding ComputerName}" MaxLength="15" Width="180" AutomationProperties.Name="{t:Translate Computer name}"/>
-    </vm:SettingsRow>
 
     <Expander Classes="pv-row">
       <Expander.Header>
@@ -41,13 +46,6 @@
         </StackPanel>
       </UniformGrid>
     </Expander>
-
-    <vm:SettingsRow Icon="icon:action.settings" Header="{t:Translate Automatic date and time}" Description="{t:Translate Keep the clock synchronized}">
-      <ToggleSwitch IsChecked="{Binding AutomaticTime}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Automatic date and time}"/>
-    </vm:SettingsRow>
-    <vm:SettingsRow Icon="icon:action.settings" Header="{t:Translate Automatic time zone}" Description="{t:Translate Depends on the location permission}">
-      <ToggleSwitch IsChecked="{Binding AutomaticTimeZone}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Automatic time zone}"/>
-    </vm:SettingsRow>
 
     <Expander Classes="pv-row">
       <Expander.Header>

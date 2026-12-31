@@ -270,6 +270,65 @@ public sealed partial class WinPeViewModel : ObservableObject
         OnPropertyChanged(nameof(HasValidationWarnings));
         OnPropertyChanged(nameof(CanGenerate));
         GenerateMediaCommand.NotifyCanExecuteChanged();
+        RefreshEstimate();
+    }
+
+    // ---- Tamanho estimado ----
+
+    private string? _estimateKey;
+    private CancellationTokenSource? _estimating;
+
+    [ObservableProperty]
+    private string _estimateText = string.Empty;
+
+
+    private void RefreshEstimate()
+    {
+        var inputs = new WinPeMediaSizeInputs(
+            KitsRoot,
+            [.. Config.OptionalComponents.Where(c => c.IsSelected).Select(c => c.Id)],
+            Config.IncludePortugueseLangPack,
+            Config.InjectDriversIntoBootWim,
+            Config.IsLocalImage ? Config.LocalImageSourcePath : null,
+            Config.DriversSourceDirectory,
+            Config.PackagesSourceDirectory,
+            Config.OemEnabled ? Config.OemSourceDirectory : null,
+            Config.BootstrapSourceDirectory);
+
+        // Só reconta quando muda o que entra na mídia: somar pastas grandes a cada tecla pesaria.
+        var key = string.Join('|', inputs with { OptionalComponents = [] }, string.Join(',', inputs.OptionalComponents),
+            Config.IsDownloadImage);
+        if (key == _estimateKey)
+            return;
+        _estimateKey = key;
+
+        _estimating?.Cancel();
+        _estimating = new CancellationTokenSource();
+        _ = EstimateAsync(inputs, Config.IsDownloadImage, _estimating.Token);
+    }
+
+    private async Task EstimateAsync(WinPeMediaSizeInputs inputs, bool downloads, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var size = await Task.Run(() => WinPeMediaSizeEstimator.Estimate(inputs, cancellationToken), cancellationToken);
+            _dispatch(() =>
+            {
+                if (cancellationToken.IsCancellationRequested)
+                    return;
+                EstimateText = size is not { } bytes
+                    ? Localizer.T("Estimated size: available once the Windows ADK is installed.")
+                    : string.Format(CultureInfo.CurrentCulture,
+                        Localizer.T(downloads
+                            ? "Estimated media size: about {0} (the Windows image is downloaded in WinPE and is not included)."
+                            : "Estimated media size: about {0}."),
+                        WinPeSizeFormatter.FormatBytes(bytes));
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // Outra escolha chegou antes do fim da conta.
+        }
     }
 
     public async Task CheckAsync()
@@ -315,6 +374,8 @@ public sealed partial class WinPeViewModel : ObservableObject
             _operationCts = null;
             ProgressMessage = string.Empty;
             IsBusy = false;
+            // O ADK pode ter mudado no mesmo caminho: a estimativa é refeita.
+            _estimateKey = null;
             Revalidate();
         }
     }
@@ -386,6 +447,7 @@ public sealed partial class WinPeViewModel : ObservableObject
             _operationCts = null;
             ProgressMessage = string.Empty;
             IsBusy = false;
+            _estimateKey = null;
             Revalidate();
         }
     }

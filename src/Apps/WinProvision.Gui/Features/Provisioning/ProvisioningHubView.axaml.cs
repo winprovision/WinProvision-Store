@@ -26,6 +26,8 @@ public sealed partial class ProvisioningHubView : UserControl
         Attach(model.App);
 
         var media = new WinPeView { DataContext = model.WinPe };
+        media.FindControl<ContentControl>("CardsHost")!.Content = new ProvisioningMediaCardsView { DataContext = model };
+        media.FindControl<ContentControl>("WarningHost")!.Content = new ProvisioningMediaWarningView { DataContext = model };
         media.FindControl<ContentControl>("ExportsHost")!.Content = new ProvisioningExportsView { DataContext = model };
 
         this.FindControl<TabItem>("SettingsTabItem")!.Content = new ProvisioningPageView { DataContext = model.Settings };

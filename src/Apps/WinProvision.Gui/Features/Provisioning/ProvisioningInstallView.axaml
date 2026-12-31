@@ -5,63 +5,86 @@
              xmlns:un="using:WinProvision.Gui.Features.Unattend"
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningInstallView"
              x:DataType="vm:ProvisioningViewModel">
-  <StackPanel Spacing="6">
+  <StackPanel Spacing="8">
     <un:UnattendProblemsView DataContext="{Binding Unattend}"/>
 
-    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,0,0,4">
-      <TextBlock Classes="pv-section" Text="{t:Translate Image essentials}"/>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-        <TextBlock Text="{t:Translate Preset}" VerticalAlignment="Center" FontSize="12" Opacity="0.75"/>
-        <ComboBox ItemsSource="{Binding Unattend.Presets}" SelectedItem="{Binding Unattend.SelectedPreset}" MinWidth="170"
-                  PlaceholderText="{t:Translate Custom}"
-                  AutomationProperties.Name="{t:Translate Preset}"/>
-      </StackPanel>
-      <Border Grid.Column="2" Classes="pv-badge"><TextBlock Text="autounattend.xml"/></Border>
-    </Grid>
+    <Border Classes="pv-card">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="10">
+          <TextBlock Classes="pv-section" Text="{t:Translate Image essentials}"/>
+          <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding WindowsChanges.EssentialsText}"/></Border>
+          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{t:Translate Preset}" VerticalAlignment="Center" FontSize="12" Opacity="0.75"/>
+            <ComboBox ItemsSource="{Binding Unattend.Presets}" SelectedItem="{Binding Unattend.SelectedPreset}" MinWidth="170"
+                      PlaceholderText="{t:Translate Custom}"
+                      AutomationProperties.Name="{t:Translate Preset}"/>
+          </StackPanel>
+        </Grid>
 
-    <vm:SettingsRow Icon="icon:object.globe" Header="{t:Translate Language and region}" Description="{t:Translate Display language · keyboard · time zone}">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <ComboBox ItemsSource="{Binding Unattend.Languages}" SelectedItem="{Binding Unattend.Language}" Width="180" AutomationProperties.Name="{t:Translate Language}"/>
-        <ComboBox ItemsSource="{Binding Unattend.Keyboards}" SelectedItem="{Binding Unattend.Keyboard}" Width="170" AutomationProperties.Name="{t:Translate Keyboard}"/>
-        <ComboBox ItemsSource="{Binding Unattend.TimeZones}" SelectedItem="{Binding Unattend.TimeZone}" Width="200" AutomationProperties.Name="{t:Translate Time zone}"/>
-      </StackPanel>
-    </vm:SettingsRow>
-    <vm:SettingsRow Icon="icon:hardware.chip" Header="{t:Translate Windows and computer}" Description="{t:Translate Edition · architecture · device name}">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <ComboBox ItemsSource="{Binding Unattend.Editions}" SelectedItem="{Binding Unattend.Edition}" Width="180" AutomationProperties.Name="{t:Translate Edition}"/>
-        <ComboBox ItemsSource="{Binding Unattend.Architectures}" SelectedItem="{Binding Unattend.Architecture}" Width="130" AutomationProperties.Name="{t:Translate Architecture}"/>
-        <TextBox Text="{Binding ComputerName}" MaxLength="15" Width="180" PlaceholderText="{t:Translate PC name (optional)}"
-                 AutomationProperties.Name="{t:Translate PC name (optional)}"/>
-      </StackPanel>
-    </vm:SettingsRow>
-    <vm:SettingsRow Icon="icon:action.interactive" Header="{t:Translate Initial local account}" Description="{Binding Unattend.AccountSummary}">
-      <Button Content="{t:Translate Manage accounts}" Command="{Binding Unattend.ManageAccountsCommand}" MinHeight="32"/>
-    </vm:SettingsRow>
-    <vm:SettingsRow Icon="icon:hardware.network" Header="{t:Translate Network and OOBE}" Description="{t:Translate Initial Wi-Fi setup and welcome screens}">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Content="{t:Translate Configure Wi-Fi}" Command="{Binding Unattend.ManageAccountsCommand}" IsVisible="{Binding Unattend.HasWifiDetails}" MinHeight="32"/>
-        <TextBlock Text="Wi-Fi" VerticalAlignment="Center"/>
-        <ComboBox ItemsSource="{Binding Unattend.WifiModes}" SelectedItem="{Binding Unattend.WifiMode}" Width="170" AutomationProperties.Name="{t:Translate Network}"/>
-        <ToggleSwitch IsChecked="{Binding Unattend.SkipOobeScreens}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Skip OOBE screens}"/>
-        <TextBlock Text="{t:Translate Skip OOBE screens}" VerticalAlignment="Center"/>
-      </StackPanel>
-    </vm:SettingsRow>
+        <Border Height="1" Background="{DynamicResource SettingsCardBorderBrush}"/>
+        <StackPanel Spacing="6">
+          <TextBlock Text="{t:Translate Language and region}" FontWeight="SemiBold"/>
+          <WrapPanel>
+            <ComboBox ItemsSource="{Binding Unattend.Languages}" SelectedItem="{Binding Unattend.Language}" Width="200" Margin="0,0,8,4" AutomationProperties.Name="{t:Translate Language}"/>
+            <ComboBox ItemsSource="{Binding Unattend.Keyboards}" SelectedItem="{Binding Unattend.Keyboard}" Width="200" Margin="0,0,8,4" AutomationProperties.Name="{t:Translate Keyboard}"/>
+            <ComboBox ItemsSource="{Binding Unattend.TimeZones}" SelectedItem="{Binding Unattend.TimeZone}" Width="260" Margin="0,0,0,4" AutomationProperties.Name="{t:Translate Time zone}"/>
+          </WrapPanel>
+        </StackPanel>
 
-    <Grid ColumnDefinitions="*,Auto" Margin="0,12,0,4">
-      <TextBlock Classes="pv-section" Text="{t:Translate Privacy}"/>
-      <Border Grid.Column="1" Classes="pv-badge"><TextBlock Text="autounattend.xml"/></Border>
-    </Grid>
+        <Border Height="1" Background="{DynamicResource SettingsCardBorderBrush}"/>
+        <StackPanel Spacing="6">
+          <TextBlock Text="{t:Translate Windows and computer}" FontWeight="SemiBold"/>
+          <WrapPanel>
+            <ComboBox ItemsSource="{Binding Unattend.Editions}" SelectedItem="{Binding Unattend.Edition}" Width="200" Margin="0,0,8,4" AutomationProperties.Name="{t:Translate Edition}"/>
+            <ComboBox ItemsSource="{Binding Unattend.Architectures}" SelectedItem="{Binding Unattend.Architecture}" Width="140" Margin="0,0,8,4" AutomationProperties.Name="{t:Translate Architecture}"/>
+            <TextBox Text="{Binding ComputerName}" MaxLength="15" Width="200" Margin="0,0,0,4" PlaceholderText="{t:Translate PC name (optional)}"
+                     AutomationProperties.Name="{t:Translate PC name (optional)}"/>
+          </WrapPanel>
+          <TextBlock Classes="pv-hint" Text="{t:Translate Letters digits and hyphens up to 15. Requires a restart}"/>
+        </StackPanel>
 
-    <vm:SettingsRow Icon="icon:status.shield" Header="{t:Translate Express privacy settings}" Description="{t:Translate Telemetry and suggestion options of the OOBE}">
-      <ListBox Classes="un-segment" ItemsSource="{Binding Unattend.ExpressModes}" SelectedItem="{Binding Unattend.Express}"/>
-    </vm:SettingsRow>
+        <Border Height="1" Background="{DynamicResource SettingsCardBorderBrush}"/>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="{t:Translate Initial local account}" FontWeight="SemiBold"/>
+            <TextBlock Classes="pv-hint" Text="{Binding Unattend.AccountSummary}"/>
+          </StackPanel>
+          <Button Grid.Column="1" Content="{t:Translate Manage accounts}" Command="{Binding Unattend.ManageAccountsCommand}" MinHeight="32"/>
+        </Grid>
 
-    <TextBlock Classes="pv-section" Text="{t:Translate Additional options}" Margin="0,12,0,4"/>
+        <Border Height="1" Background="{DynamicResource SettingsCardBorderBrush}"/>
+        <StackPanel Spacing="6">
+          <TextBlock Text="{t:Translate Network and OOBE}" FontWeight="SemiBold"/>
+          <WrapPanel>
+            <TextBlock Text="Wi-Fi" VerticalAlignment="Center" Margin="0,0,8,4"/>
+            <ComboBox ItemsSource="{Binding Unattend.WifiModes}" SelectedItem="{Binding Unattend.WifiMode}" Width="190" Margin="0,0,8,4" AutomationProperties.Name="{t:Translate Network}"/>
+            <Button Content="{t:Translate Configure Wi-Fi}" Command="{Binding Unattend.ManageAccountsCommand}" IsVisible="{Binding Unattend.HasWifiDetails}" MinHeight="32" Margin="0,0,16,4"/>
+            <ToggleSwitch IsChecked="{Binding Unattend.SkipOobeScreens}" OnContent="" OffContent="" MinWidth="0" Margin="0,0,8,4" AutomationProperties.Name="{t:Translate Skip OOBE screens}"/>
+            <TextBlock Text="{t:Translate Skip OOBE screens}" VerticalAlignment="Center" Margin="0,0,0,4"/>
+          </WrapPanel>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="pv-card">
+      <StackPanel Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock Classes="pv-section" Text="{t:Translate Privacy}"/>
+          <Border Classes="pv-count"><TextBlock Text="{Binding WindowsChanges.PrivacyText}"/></Border>
+        </StackPanel>
+        <TextBlock Text="{t:Translate Express privacy settings}"/>
+        <ListBox Classes="un-segment" ItemsSource="{Binding Unattend.ExpressModes}" SelectedItem="{Binding Unattend.Express}"
+                 AutomationProperties.Name="{t:Translate Express privacy settings}"/>
+      </StackPanel>
+    </Border>
 
     <Expander Classes="pv-row">
       <Expander.Header>
-        <vm:RowHeader Icon="icon:status.shield" Title="{t:Translate Requirements and offline mode}"
-                      Subtitle="{t:Translate Windows 11 requirements · offline install · $OEM$ folder · product key · PowerShell windows}"/>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <vm:RowHeader Icon="icon:status.shield" Title="{t:Translate Requirements and offline mode}"
+                        Subtitle="{t:Translate Windows 11 requirements · offline install · $OEM$ folder · product key · PowerShell windows}"/>
+          <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding WindowsChanges.RequirementsText}"/></Border>
+        </Grid>
       </Expander.Header>
       <StackPanel Spacing="8">
         <UniformGrid Columns="2">
@@ -80,12 +103,16 @@
       </StackPanel>
     </Expander>
 
-    <TextBlock Classes="pv-section" Text="{t:Translate Advanced}" Margin="0,12,0,4"/>
-
     <Expander Classes="pv-row" IsExpanded="{Binding Unattend.IsStorageExpanded, Mode=TwoWay}">
       <Expander.Header>
-        <vm:RowHeader Icon="icon:hardware.storage" Title="{t:Translate Storage}" Subtitle="{t:Translate Applied during specialize.}"/>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <vm:RowHeader Icon="icon:action.options" Title="{t:Translate Advanced}" Subtitle="{t:Translate Storage · deployment scripts}"/>
+          <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding WindowsChanges.AdvancedText}"/></Border>
+        </Grid>
       </Expander.Header>
+      <StackPanel Spacing="10">
+        <TextBlock Classes="pv-section" Text="{t:Translate Storage}"/>
+        <TextBlock Classes="pv-hint" Text="{t:Translate Applied during specialize.}"/>
       <StackPanel Spacing="10">
         <vm:SettingsRow Icon="icon:object.document" Header="{t:Translate Disable 8.3 file names}" Description="{t:Translate Applied during specialize on C:.}">
           <ToggleSwitch IsChecked="{Binding Unattend.Disable8Dot3}" OnContent="" OffContent="" MinWidth="0"
@@ -106,16 +133,8 @@
           </UniformGrid>
         </StackPanel>
       </StackPanel>
-    </Expander>
-
-    <Expander Classes="pv-row">
-      <Expander.Header>
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-          <vm:RowHeader Icon="icon:object.terminal" Title="{t:Translate Deployment scripts}"
-                        Subtitle="{t:Translate System · default user · first logon · once per user}"/>
-          <Border Grid.Column="1" Classes="pv-badge"><TextBlock Text="autounattend.xml"/></Border>
-        </Grid>
-      </Expander.Header>
+        <TextBlock Classes="pv-section" Text="{t:Translate Deployment scripts}" Margin="0,8,0,0"/>
+        <TextBlock Classes="pv-hint" Text="{t:Translate System · default user · first logon · once per user}"/>
       <StackPanel Spacing="10">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
           <ListBox Classes="un-segment" ItemsSource="{Binding Unattend.ScriptStages}" SelectedItem="{Binding Unattend.ScriptStage}"/>
@@ -126,6 +145,7 @@
           <CheckBox Content="{t:Translate Restart Explorer after the scripts}" IsChecked="{Binding Unattend.RestartExplorer}"/>
           <Button Grid.Column="1" Content="{t:Translate Copy script}" Command="{Binding Unattend.CopyScriptCommand}" MinHeight="32"/>
         </Grid>
+      </StackPanel>
       </StackPanel>
     </Expander>
   </StackPanel>

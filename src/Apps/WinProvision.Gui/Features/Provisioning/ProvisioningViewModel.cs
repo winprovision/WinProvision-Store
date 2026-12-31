@@ -49,14 +49,18 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         Unattend.ProblemOpened = _ => OpenWindows?.Invoke();
         Unattend.PropertyChanged += (_, e) =>
         {
+            // Cada edição do plano termina avisando o resumo da conta: é a hora de recontar.
+            if (e.PropertyName == nameof(UnattendViewModel.AccountSummary))
+            {
+                OnPropertyChanged(nameof(WindowsChanges));
+                OnPropertyChanged(nameof(InstallationSummary));
+            }
             // As predefinições avisam pelo modelo do arquivo de resposta.
             if (e.PropertyName == nameof(UnattendViewModel.StatusMessage))
                 StatusMessage = Unattend.StatusMessage;
             if (e.PropertyName is nameof(UnattendViewModel.IsXmlValid) or "" or null)
             {
                 OnPropertyChanged(nameof(Readiness));
-                OnPropertyChanged(nameof(IsReady));
-                OnPropertyChanged(nameof(ReadyTitle));
                 // O resumo da aba Configurações mostra o que se edita na aba Windows.
                 OnPropertyChanged(nameof(ReviewCards));
                 OnPropertyChanged(nameof(ReviewAlerts));
@@ -198,8 +202,8 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         OnPropertyChanged(nameof(SummarySystem));
         RaiseSystemSummary();
         OnPropertyChanged(nameof(Readiness));
-        OnPropertyChanged(nameof(IsReady));
-        OnPropertyChanged(nameof(ReadyTitle));
+        OnPropertyChanged(nameof(Changes));
+        OnPropertyChanged(nameof(ReviewCards));
         OnPropertyChanged(nameof(FirstLogonCommand));
         BuildCards();
     }
@@ -235,6 +239,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         }));
         if (profile.Appearance.Wallpaper is { Mode: not WallpaperMode.None })
             parts.Add(Localizer.T("Wallpaper"));
+        parts.Add(ChangeText.Of(ProfileChanges.Count(profile).Total));
         return string.Join(" · ", parts);
     }
 
@@ -301,8 +306,6 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         OnPropertyChanged(nameof(SyncTone));
         OnPropertyChanged(nameof(CloudSyncReady));
         OnPropertyChanged(nameof(Readiness));
-        OnPropertyChanged(nameof(IsReady));
-        OnPropertyChanged(nameof(ReadyTitle));
     }
 
     /// <summary>Verdadeiro quando a nuvem está em dia; sem sincronização ligada não há o que esperar.</summary>

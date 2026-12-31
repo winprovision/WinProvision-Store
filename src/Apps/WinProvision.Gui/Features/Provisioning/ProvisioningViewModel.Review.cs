@@ -1,67 +1,57 @@
 using CommunityToolkit.Mvvm.Input;
 using WinProvision.Platform.Localization;
+using WinProvision.Providers.Provisioning.Profile;
 
 namespace WinProvision.Gui.Features.Provisioning;
 
-/// <summary>Um dos três cards do resumo; o clique leva à etapa que o edita.</summary>
-public sealed record ReviewCard(string Icon, string Title, string Summary, bool IsOk, IRelayCommand Go)
-{
-    public string Glyph => IsOk ? "✓" : "○";
+/// <summary>Um dos cards do resumo; o clique leva à etapa que o edita.</summary>
+public sealed record ReviewCard(string Icon, string Title, string Summary, string Badge, IRelayCommand Go);
 
-    public string Color => IsOk ? "#3E9B54" : "#C9871F";
-}
-
-/// <summary>BLOCO-355/671: o resumo da etapa Revisar e aplicar.</summary>
+/// <summary>BLOCO-355/671: o resumo da etapa Revisar e aplicar. A instalação é resumida em Gerar mídia.</summary>
 public sealed partial class ProvisioningViewModel
 {
     public IReadOnlyList<ReviewCard> ReviewCards
     {
         get
         {
-            var ready = Readiness;
-            ReviewCard Card(int item, Action open, string icon, string title, params string?[] parts) => new(
-                icon, title, string.Join(" · ", parts.Where(part => !string.IsNullOrEmpty(part))), ready[item].IsOk,
-                new RelayCommand(open));
-
-            return
-            [
-                InstallationCard(),
-                SystemCard(),
-                PersonalizationCard(),
-            ];
-
-            ReviewCard InstallationCard()
+            var changes = Changes;
+            ReviewCard Card(int step, string icon, string title, int count, IEnumerable<string?> parts)
             {
-                var plan = Unattend.Plan;
-                var accounts = plan.AccountsAndNetwork.Accounts;
-                return Card(0, () => OpenWindows?.Invoke(), "icon:action.settings", Localizer.T("Installation (autounattend.xml)"),
-                    Unattend.Edition?.Label, Unattend.Architecture?.Label, plan.General.DisplayLanguage.ToUpperInvariant(),
-                    accounts.Count > 0 ? accounts[0].Name : Unattend.AccountMode?.Label,
-                    Unattend.PreventDeviceEncryption ? Localizer.T("BitLocker blocked") : null,
-                    Unattend.Disable8Dot3 ? Localizer.T("Disable 8.3 file names") : null,
-                    Unattend.PagingMode?.Label);
+                var names = string.Join(", ", parts.Where(part => !string.IsNullOrEmpty(part)));
+                return new(icon, title, names.Length > 0 ? names : Localizer.T("No changes"), ChangeText.Of(count),
+                    new RelayCommand(() => GoToStep(step)));
             }
 
-            ReviewCard SystemCard() => Card(1, () => GoToStep(SystemStep), "icon:status.shield", Localizer.T("System and Privacy"),
-                string.Format(Localizer.T("{0} bloatwares"), SystemSettings.RemovedApps?.Count ?? 0),
-                SelectedProfile.Profile.System.LongPaths == true ? "Long Paths" : null);
-
-            ReviewCard PersonalizationCard()
-            {
-                var appearance = SelectedProfile.Profile.Appearance;
-                var parts = new[]
-                {
-                    appearance.Theme is null ? null : Localizer.T("Theme"),
-                    appearance.Wallpaper is null ? null : Localizer.T("Wallpaper"),
+            var system = SelectedProfile.Profile.System;
+            var appearance = SelectedProfile.Profile.Appearance;
+            var apps = system.RemovedApps?.Count ?? 0;
+            return
+            [
+                Card(SystemStep, "icon:status.shield", Localizer.T("System and Privacy"), changes.System,
+                [
+                    system.LongPaths == true ? Localizer.T("Long paths") : null,
+                    system.PowerShellExecutionPolicy is null ? null : "PowerShell",
+                    system.PowerPlan is null ? null : Localizer.T("Power plan"),
+                    system.Dns is null ? null : "DNS",
+                    changes.Computer > 0 ? Localizer.T("Computer") : null,
+                    system.ComputerName is { } name ? $"{Localizer.T("Computer name")}: {name}" : null,
+                    system.Tweaks?.Count > 0 ? Localizer.T("Windows tweaks") : null,
+                    apps > 0 ? string.Format(Localizer.T("{0} bloatwares"), apps) : null,
+                    changes.SystemAdvanced > 0 ? Localizer.T("Advanced options") : null,
+                ]),
+                Card(PersonalizationStep, "icon:object.appearance", Localizer.T("Personalization"), changes.Personalization,
+                [
+                    changes.Theme > 0 ? Localizer.T("Theme") : null,
+                    changes.Wallpaper > 0 ? Localizer.T("Wallpaper") : null,
                     appearance.Taskbar is null ? null : Localizer.T("Taskbar"),
                     ChangesLockScreen(appearance) ? Localizer.T("Lock screen") : null,
+                    changes.Explorer > 0 ? Localizer.T("File Explorer") : null,
                     ChangesStartMenu(appearance) ? Localizer.T("Start menu") : null,
                     appearance.DesktopIcons is null ? null : Localizer.T("Desktop icons"),
                     appearance.VisualEffects is null ? null : Localizer.T("Visual effects"),
-                };
-                return Card(2, () => GoToStep(PersonalizationStep), "icon:object.appearance", Localizer.T("Personalization"),
-                    parts.All(part => part is null) ? [Localizer.T("No changes")] : parts);
-            }
+                    system.DisableBingResults == true ? "Bing" : null,
+                ]),
+            ];
         }
     }
 

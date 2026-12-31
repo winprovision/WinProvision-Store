@@ -13,6 +13,7 @@
     </Style>
   </UserControl.Styles>
 
+  <Grid RowDefinitions="*,Auto">
   <ScrollViewer>
     <StackPanel Spacing="6" Margin="0,0,16,12">
       <TextBlock Text="{t:Translate Applies settings and programs}" Opacity="0.7" Margin="0,0,0,12"/>
@@ -35,10 +36,13 @@
           <Button Content="{t:Translate Choose office.xml...}" Command="{Binding PickOfficeCommand}" MinHeight="32"/>
         </StackPanel>
       </pv:SettingsRow>
-      <Button Classes="accent" Content="{t:Translate Apply to this PC}" Command="{Binding ApplyCommand}" MinHeight="34" Margin="0,8,0,0"/>
-
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Margin="0,16,0,0"/>
       <SelectableTextBlock Text="{Binding StatusMessage}" IsVisible="{Binding HasStatus}" TextWrapping="Wrap" Margin="0,8,0,0"/>
     </StackPanel>
   </ScrollViewer>
+
+    <Border Grid.Row="1" Classes="pv-footer">
+      <Button Classes="accent" Content="{t:Translate Apply to this PC}" Command="{Binding ApplyCommand}" HorizontalAlignment="Right"/>
+    </Border>
+  </Grid>
 </UserControl>

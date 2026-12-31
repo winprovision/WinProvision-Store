@@ -104,7 +104,7 @@ public sealed class ProvisioningPageTests : IDisposable
     }
 
     [Fact]
-    public void ThemeSegmentAndTaskbarTogglesEditTheProfile()
+    public void ThemeSegmentAndTaskbarChoicesEditTheProfile()
     {
         var vm = Create();
 
@@ -118,10 +118,10 @@ public sealed class ProvisioningPageTests : IDisposable
         Assert.True(vm.IsThemeSystem);
         Assert.Equal(ThemeMode.SystemDefault, vm.SelectedProfile.Profile.Appearance.Theme.AppsMode);
 
-        // Sem valor no perfil as chaves mostram o padrão do Windows 11; mexer grava a escolha.
-        Assert.True(vm.WidgetsVisible);
-        vm.WidgetsVisible = false;
-        vm.ClockSecondsVisible = true;
+        // Sem valor no perfil a lista mostra "Não alterar"; escolher grava.
+        Assert.Equal(0, vm.WidgetsIndex);
+        vm.WidgetsIndex = 2;
+        vm.SecondsIndex = 1;
         var bar = vm.SelectedProfile.Profile.Appearance.Taskbar!;
         Assert.False(bar.ShowWidgets);
         Assert.True(bar.ShowClockSeconds);
@@ -193,8 +193,8 @@ public sealed class ProvisioningPageTests : IDisposable
         Assert.Equal("vazio", vm.SelectedProfile.Name);
         Assert.Equal(empty, vm.SummarySystem);
         Assert.False(vm.Readiness[2].IsOk);
-        Assert.DoesNotContain("bloqueio", vm.ReviewCards[2].Summary, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Lock screen", vm.ReviewCards[2].Summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("bloqueio", vm.ReviewCards[1].Summary, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Lock screen", vm.ReviewCards[1].Summary, StringComparison.Ordinal);
     }
 
     [Fact]

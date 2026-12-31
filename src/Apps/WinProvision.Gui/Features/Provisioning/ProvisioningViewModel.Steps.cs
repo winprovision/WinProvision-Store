@@ -102,10 +102,6 @@ public sealed partial class ProvisioningViewModel
 
     private bool HasUnattendProblem() => Unattend.Problems.Count > 0;
 
-    public bool IsReady => Readiness.All(item => item.IsOk);
-
-    public string ReadyTitle => IsReady ? Localizer.T("Ready to provision") : Localizer.T("Almost ready to provision");
-
     partial void OnStepIndexChanged(int value)
     {
         // Outra execução (CLI, FirstLogon) pode ter acontecido desde a última leitura.
@@ -118,7 +114,7 @@ public sealed partial class ProvisioningViewModel
 
         foreach (var name in new[]
                  {
-                     nameof(Readiness), nameof(IsReady), nameof(ReadyTitle), nameof(ReviewCards), nameof(ReviewAlerts), nameof(HasReviewAlerts),
+                     nameof(Readiness), nameof(ReviewCards), nameof(ReviewAlerts), nameof(HasReviewAlerts),
                      nameof(IsStartStep), nameof(IsPersonalizationStep), nameof(IsSystemStep),
                      nameof(IsApplyStep), nameof(CanGoPrevious), nameof(CanGoNext), nameof(NextLabel),
                  })

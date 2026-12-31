@@ -261,5 +261,12 @@
   "Exports": "Exportações",
   "autounattend.xml · profile · App folder": "autounattend.xml · perfil · pasta App",
   "Files of the selected profile": "Arquivos do perfil selecionado",
-  "Takes the profile, collection and Office chosen on the Programs tab.": "Leva o perfil, a coleção e o Office escolhidos na aba Programas."
+  "Takes the profile, collection and Office chosen on the Programs tab.": "Leva o perfil, a coleção e o Office escolhidos na aba Programas.",
+  "{0} change": "{0} alteração",
+  "{0} changes": "{0} alterações",
+  "With errors": "Com erros",
+  "Lock keys · Core Isolation · Windows Terminal · variables · file associations · network drives": "Teclas de bloqueio · Isolamento de Núcleo · Windows Terminal · variáveis · associações de arquivos · unidades de rede",
+  "Storage · deployment scripts": "Armazenamento · scripts de implantação",
+  "No programs chosen": "Nenhum programa escolhido",
+  "Offline ZIP": "ZIP offline"
 }

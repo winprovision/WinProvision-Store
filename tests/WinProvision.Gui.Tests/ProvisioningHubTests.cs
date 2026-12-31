@@ -80,12 +80,12 @@ public sealed class ProvisioningHubTests : IDisposable
     }
 
     [Fact]
-    public void TheInstallationCardOpensTheWindowsTabAndKeepsTheStep()
+    public void EditingFromTheMediaCardOpensTheTabAndKeepsTheStep()
     {
         var hub = Create(new WinPeViewModelTests.FakeDetector(() => Missing));
         hub.Settings.GoToStep(ProvisioningViewModel.ApplyStep);
 
-        hub.Settings.ReviewCards[0].Go.Execute(null);
+        hub.EditCommand.Execute("2");
 
         Assert.Equal(ProvisioningHubViewModel.WindowsTab, hub.SelectedTab);
         Assert.Equal(ProvisioningViewModel.ApplyStep, hub.Settings.StepIndex);

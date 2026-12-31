@@ -13,10 +13,10 @@ O **WinProvision Store** gera o arquivo `autounattend.xml` usado pelo instalador
 ## Gerar pela interface
 
 1. Abra **Provisionamento** na barra lateral e a aba **Windows**.
-2. Escolha uma **Predefinição**, **Idioma**, **Teclado**, **Fuso horário**, **Edição**, **Arquitetura**, **Nome do PC (opcional)**, contas locais em **Gerenciar contas** (incluindo **Login automático** e **Configurar Wi-Fi** se desejar), **Privacidade expressa**, **Pular requisitos do Windows 11** e **Prevenir criptografia BitLocker automática** (em **Requisitos e modo offline**). Em **Avançado** ficam o **Armazenamento** e os **Scripts de implantação**. Use **Prévia XML** para conferir o arquivo.
+2. Escolha uma **Predefinição**, **Idioma**, **Teclado**, **Fuso horário**, **Edição**, **Arquitetura**, **Nome do PC (opcional)**, contas locais em **Gerenciar contas** (incluindo **Login automático** e **Configurar Wi-Fi** se desejar), **Privacidade expressa**, **Pular requisitos do Windows 11** e **Prevenir criptografia BitLocker automática** (em **Requisitos e modo offline**). O grupo **Avançado** reúne o **Armazenamento** e os **Scripts de implantação**. Use **Prévia XML** para conferir o arquivo.
 
    Com contas locais, a primeira é sempre administradora, e o Windows entra uma vez sozinho como ela (ou como o `Administrator` interno, se você escolher).
-3. No expansor **Armazenamento**, defina se deseja desativar nomes curtos 8.3 e configurar o arquivo de paginação (aplicados no `specialize`). O disco, as partições e a imagem do Windows são escolhidos pelo Instalador do Windows ou pela **mídia WinPE**.
+3. Em **Avançado**, na parte **Armazenamento**, defina se deseja desativar nomes curtos 8.3 e configurar o arquivo de paginação (aplicados no `specialize`). O disco, as partições e a imagem do Windows são escolhidos pelo Instalador do Windows ou pela **mídia WinPE**.
 4. Na aba **Gerar mídia**, expanda **Exportações** e use:
    - **Exportar `autounattend.xml`:** salva o arquivo de resposta.
 
@@ -48,6 +48,8 @@ Use `--not-autounattend` se quiser gerar o arquivo sem o nome automático `autou
 
 A aba **Gerar mídia** da página **Provisionamento** cria uma mídia que instala o Windows 11 (`x64`) pelo próprio WinProvision, sem passar pelo instalador da Microsoft. Ela pode usar o arquivo de resposta do plano salvo na aba **Windows**.
 
+No topo, três cartões (**Configurações**, **Programas** e **Windows**) mostram o que está escolhido em cada aba, com o botão **Editar**. **Gerar mídia** não inclui sozinho o perfil, a coleção nem o `office.xml`: eles só entram pela pasta `WinProvision\App\`, exportada com o que foi escolhido na aba **Programas** e apontada na seção 4. Um aviso acima do rodapé aparece quando há o que levar e a pasta não foi escolhida ou está vazia. As seções ficam fechadas, com o resumo do que está escolhido à direita. Acima do rodapé aparecem os erros e avisos e o tamanho estimado da mídia, calculado pelos arquivos do ADK e pelos que você apontou (a imagem baixada no WinPE não entra).
+
 **Requisitos:** Windows ADK e complemento WinPE (a aba mostra o estado e oferece **Instalar ou reparar**), permissão de administrador e, no computador de destino, firmware UEFI. Instalações em BIOS/MBR não são suportadas.
 
 1. Escolha o **Modo de execução**:
@@ -55,7 +57,7 @@ A aba **Gerar mídia** da página **Provisionamento** cria uma mídia que instal
    - **Interativo:** no WinPE você escolhe o sistema, o disco, o que apagar e os extras, revisa e digita `APAGAR`. O que foi definido no aplicativo serve de valor inicial.
 2. Defina a imagem: baixar a oficial durante a instalação (exige internet no destino) ou levar na mídia um arquivo `.esd`, `.wim` ou `.swm` (instala sem internet).
 3. Ajuste o que precisar: disco e partições, rede e proxy, arquivo de resposta, `$OEM$`, drivers, backup FFU, proteções e ação ao terminar.
-4. Em **Saída da mídia**, escolha pendrive (FAT32 + NTFS), imagem ISO ou pasta e use **Gerar mídia WinPE**. Uma ISO que já existe não é substituída: escolha outro nome ou apague o arquivo antes. Se algum driver não puder ser incluído na inicialização, a mídia é gerada e o resultado mostra um aviso.
+4. Em **Saída da mídia**, escolha pendrive (FAT32 + NTFS), imagem ISO ou pasta e use **Gerar mídia**, no rodapé. Uma ISO que já existe não é substituída: escolha outro nome ou apague o arquivo antes. Se algum driver não puder ser incluído na inicialização, a mídia é gerada e o resultado mostra um aviso.
 
 > [!WARNING]
 > Gerar o pendrive apaga **todo** o conteúdo dele. No computador de destino, a instalação apaga o disco do Windows e, se o escopo de limpeza incluir, outros discos internos. Faça cópia do que precisar antes.

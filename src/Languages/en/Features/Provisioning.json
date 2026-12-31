@@ -261,5 +261,12 @@
   "Exports": "Exports",
   "autounattend.xml · profile · App folder": "autounattend.xml · profile · App folder",
   "Files of the selected profile": "Files of the selected profile",
-  "Takes the profile, collection and Office chosen on the Programs tab.": "Takes the profile, collection and Office chosen on the Programs tab."
+  "Takes the profile, collection and Office chosen on the Programs tab.": "Takes the profile, collection and Office chosen on the Programs tab.",
+  "{0} change": "{0} change",
+  "{0} changes": "{0} changes",
+  "With errors": "With errors",
+  "Lock keys · Core Isolation · Windows Terminal · variables · file associations · network drives": "Lock keys · Core Isolation · Windows Terminal · variables · file associations · network drives",
+  "Storage · deployment scripts": "Storage · deployment scripts",
+  "No programs chosen": "No programs chosen",
+  "Offline ZIP": "Offline ZIP"
 }

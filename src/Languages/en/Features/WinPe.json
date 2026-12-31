@@ -248,5 +248,20 @@
   "Generation warnings:": "Generation warnings:",
   "Bus:": "Bus:",
   "Serial number:": "Serial number:",
-  "Volumes:": "Volumes:"
+  "Volumes:": "Volumes:",
+  "App folder": "App folder",
+  "Blocks on battery": "Blocks on battery",
+  "Countdown {0} s": "Countdown {0} s",
+  "Estimated size: available once the Windows ADK is installed.": "Estimated size: available once the Windows ADK is installed.",
+  "Estimated media size: about {0}.": "Estimated media size: about {0}.",
+  "Estimated media size: about {0} (the Windows image is downloaded in WinPE and is not included).": "Estimated media size: about {0} (the Windows image is downloaded in WinPE and is not included).",
+  "No NTP": "No NTP",
+  "No backup": "No backup",
+  "No file chosen": "No file chosen",
+  "No proxy": "No proxy",
+  "Warns on battery": "Warns on battery",
+  "With pauses": "With pauses",
+  "With proxy": "With proxy",
+  "Generate media does not include the profile, collection or Office by itself. Choose them on the Programs tab, export the App folder under Exports (the MSI installer is required) and choose that folder in section 4.": "Generate media does not include the profile, collection or Office by itself. Choose them on the Programs tab, export the App folder under Exports (the MSI installer is required) and choose that folder in section 4.",
+  "No answer file": "No answer file"
 }

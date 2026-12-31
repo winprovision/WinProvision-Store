@@ -44,6 +44,7 @@ public sealed partial class ProvisioningViewModel
 
     private void RaiseWindowsSettings()
     {
+        OnPropertyChanged(nameof(FilteredProfileApps));
         OnPropertyChanged(nameof(ProfileTweaksSummary));
         OnPropertyChanged(nameof(ProfileAppsSummary));
     }
@@ -57,7 +58,9 @@ public sealed partial class ProvisioningViewModel
             target.Add(new(id, Localizer.T(name), selected?.Contains(id) == true, (key, on) =>
             {
                 change(key, on);
-                RaiseWindowsSettings();
+                // Sem refiltrar: a lista visível não pode ser recriada no meio do clique.
+                OnPropertyChanged(nameof(ProfileTweaksSummary));
+                OnPropertyChanged(nameof(ProfileAppsSummary));
             }));
         }
     }

@@ -7,16 +7,18 @@
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningProfilesView"
              x:DataType="vm:ProvisioningViewModel">
   <StackPanel Spacing="10">
-    <!-- Ciclo: Mídia WinPE → Instalação do Windows → FirstLogon → Coleção aplicada. -->
-    <StackPanel Orientation="Horizontal" Spacing="14" Opacity="0.75" Margin="0,0,0,6">
-      <TextBlock Text="{t:Translate WinPE media}"/>
-      <TextBlock Text="→"/>
-      <TextBlock Text="{t:Translate Windows installation}"/>
-      <TextBlock Text="→"/>
-      <TextBlock Text="FirstLogon"/>
-      <TextBlock Text="→"/>
-      <TextBlock Text="{t:Translate Collection applied}"/>
-    </StackPanel>
+    <!-- Ciclo: Mídia WinPE › Instalação do Windows › FirstLogon › Coleção aplicada. -->
+    <Border Classes="pv-card" Padding="16,10">
+      <WrapPanel>
+        <TextBlock Text="{t:Translate WinPE media}" Margin="0,0,12,0"/>
+        <TextBlock Text="›" Opacity="0.5" Margin="0,0,12,0"/>
+        <TextBlock Text="{t:Translate Windows installation}" Margin="0,0,12,0"/>
+        <TextBlock Text="›" Opacity="0.5" Margin="0,0,12,0"/>
+        <TextBlock Text="FirstLogon" Margin="0,0,12,0"/>
+        <TextBlock Text="›" Opacity="0.5" Margin="0,0,12,0"/>
+        <TextBlock Text="{t:Translate Collection applied}"/>
+      </WrapPanel>
+    </Border>
 
     <Border Classes="pv-warning" IsVisible="{Binding HasUnreadableProfiles}">
       <StackPanel Orientation="Horizontal" Spacing="10">

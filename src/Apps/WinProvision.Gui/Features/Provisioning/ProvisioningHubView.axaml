@@ -25,9 +25,10 @@
       <Setter Property="Padding" Value="16,10"/>
       <Setter Property="Background" Value="Transparent"/>
     </Style>
+    <!-- O perfil em uso tem a barra azul à esquerda. -->
     <Style Selector="Border.pv-inner.selected">
       <Setter Property="BorderBrush" Value="#4CC2FF"/>
-      <Setter Property="BorderThickness" Value="2"/>
+      <Setter Property="BorderThickness" Value="3,1,1,1"/>
     </Style>
     <Style Selector="TextBlock.pv-title">
       <Setter Property="FontSize" Value="17"/>
@@ -113,6 +114,46 @@
       <Setter Property="CornerRadius" Value="4"/>
       <Setter Property="Padding" Value="8,2"/>
       <Setter Property="Margin" Value="0,0,6,0"/>
+    </Style>
+    <!-- Cartão de seção, com o selo de quantas alterações ela tem. -->
+    <Style Selector="Border.pv-count">
+      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="10,1"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+    </Style>
+    <Style Selector="Border.pv-count > TextBlock">
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="Opacity" Value="0.8"/>
+    </Style>
+    <!-- Rodapé fixo das quatro abas. -->
+    <Style Selector="Border.pv-footer">
+      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="0,1,0,0"/>
+      <Setter Property="Padding" Value="0,10,0,0"/>
+      <Setter Property="Margin" Value="0,8,0,0"/>
+    </Style>
+    <Style Selector="Border.pv-footer Button">
+      <Setter Property="MinHeight" Value="34"/>
+      <Setter Property="MinWidth" Value="90"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+    <!-- Linha "rótulo à esquerda, controle à direita" dentro de um cartão. -->
+    <Style Selector="Grid.pv-line">
+      <Setter Property="MinHeight" Value="34"/>
+    </Style>
+    <Style Selector="Grid.pv-line > TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="Grid.pv-line > ToggleSwitch">
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+      <Setter Property="MinWidth" Value="0"/>
+    </Style>
+    <Style Selector="Grid.pv-line > ComboBox">
+      <Setter Property="MinWidth" Value="170"/>
     </Style>
     <StyleInclude Source="avares://WinProvision.Gui/Features/Unattend/UnattendStyles.axaml"/>
     <Style Selector="TabItem">

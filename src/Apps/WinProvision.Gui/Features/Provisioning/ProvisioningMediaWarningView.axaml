@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
+             x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningMediaWarningView"
+             x:DataType="vm:ProvisioningHubViewModel">
+  <!-- Fica junto do botão Gerar mídia: o que foi preparado nas abas não entra sozinho na mídia. -->
+  <Border Classes="pv-warning" IsVisible="{Binding HasAppFolderWarning}">
+    <TextBlock TextWrapping="Wrap"
+               Text="{t:Translate 'Generate media does not include the profile, collection or Office by itself. Choose them on the Programs tab, export the App folder under Exports (the MSI installer is required) and choose that folder in section 4.'}"/>
+  </Border>
+</UserControl>

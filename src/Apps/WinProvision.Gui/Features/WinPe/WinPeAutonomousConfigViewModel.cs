@@ -372,6 +372,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
+        RaiseSummaries();
         if (!_suppressChangedEvent)
             ConfigChanged?.Invoke();
     }
@@ -784,6 +785,8 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
 
     private void NotifyConfigChanged()
     {
+        // Os componentes opcionais não passam por PropertyChanged.
+        RaiseSummaries();
         if (!_suppressChangedEvent)
             ConfigChanged?.Invoke();
     }

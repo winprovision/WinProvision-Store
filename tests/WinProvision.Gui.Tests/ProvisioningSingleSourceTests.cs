@@ -24,7 +24,7 @@ public sealed class ProvisioningSingleSourceTests : IDisposable
         var before = vm.Unattend.PreviewText();
 
         vm.IsThemeLight = true;
-        vm.WidgetsVisible = false;
+        vm.WidgetsIndex = 2;
         vm.ShowFileExtensions = true;
         vm.EnableLongPaths = true;
         vm.EndTask = true;

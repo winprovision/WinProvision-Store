@@ -76,6 +76,19 @@ public sealed partial class AppViewModel(
 
     public string OfficeText => OfficePath is { } path ? Path.GetFileName(path) : Localizer.T("None (optional)");
 
+    /// <summary>Os programas em uma linha, para o cartão da aba Gerar mídia; o perfil é contado em Configurações.</summary>
+    public string ProgramsSummary
+    {
+        get
+        {
+            var collection = CollectionPath is not { } path ? null
+                : IsOfflinePackage(path) ? Localizer.T("Offline ZIP")
+                : string.Format(Localizer.T("{0} packages"), _packageCount);
+            var parts = string.Join(" + ", new[] { collection, HasOffice ? "Office" : null }.Where(part => part is not null));
+            return parts.Length > 0 ? parts : Localizer.T("No programs chosen");
+        }
+    }
+
     public string MsiText => MsiPath is { } path ? Path.GetFileName(path) : Localizer.T("None");
 
     private bool IsIdle => !IsBusy;

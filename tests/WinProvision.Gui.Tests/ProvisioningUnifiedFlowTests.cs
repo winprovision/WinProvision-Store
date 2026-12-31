@@ -56,22 +56,20 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
     }
 
     [Fact]
-    public void ReviewShowsThreeCardsThatLeadBackToWhereEachIsEdited()
+    public void ReviewShowsTheProfileCardsThatLeadBackToWhereEachIsEdited()
     {
         var vm = Create();
         vm.GoToStep(ProvisioningViewModel.ApplyStep);
 
-        Assert.Equal(3, vm.ReviewCards.Count);
+        Assert.Equal(2, vm.ReviewCards.Count);
         Assert.All(vm.ReviewCards, card => Assert.NotEqual("", card.Summary));
         Assert.True(vm.HasReviewAlerts);
 
-        var windows = 0;
-        vm.OpenWindows = () => windows++;
         vm.ReviewCards[0].Go.Execute(null);
-        Assert.Equal(1, windows);
+        Assert.Equal(ProvisioningViewModel.SystemStep, vm.StepIndex);
 
         vm.ReviewCards[1].Go.Execute(null);
-        Assert.Equal(ProvisioningViewModel.SystemStep, vm.StepIndex);
+        Assert.Equal(ProvisioningViewModel.PersonalizationStep, vm.StepIndex);
     }
 
     [Fact]
@@ -99,7 +97,6 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
         vm.Unattend.ScriptText = "a\u0001b";
 
         Assert.False(vm.Readiness[0].IsOk);
-        Assert.False(vm.IsReady);
     }
 
     [Theory]
@@ -132,7 +129,6 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
         // A paginação vai no autounattend.xml: pesa na Instalação, não nos ajustes do perfil.
         Assert.False(vm.Readiness[0].IsOk);
         Assert.True(vm.Readiness[1].IsOk);
-        Assert.False(vm.IsReady);
 
         var pagingProblem = Assert.Single(vm.Unattend.Problems, p => p.Tab == (int)UnattendSection.System);
         Assert.False(vm.Unattend.IsStorageExpanded);
@@ -144,13 +140,13 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
     }
 
     [Fact]
-    public void ReviewInstallationCardIncludes8Dot3AndPagingFile()
+    public void InstallationSummaryIncludes8Dot3AndPagingFile()
     {
         var vm = Create();
         vm.Unattend.Disable8Dot3 = true;
         vm.Unattend.PagingMode = vm.Unattend.PagingModes.Single(m => m.Value is UnattendPagingFileMode.None);
 
-        var summary = vm.ReviewCards[0].Summary;
+        var summary = vm.InstallationSummary;
         Assert.Contains("8.3", summary, StringComparison.Ordinal);
         Assert.Contains(vm.Unattend.PagingMode.Label, summary, StringComparison.Ordinal);
     }
