@@ -169,22 +169,41 @@
         <UniformGrid Columns="2">
           <StackPanel Classes="un-field">
             <TextBlock Text="Num Lock"/>
-            <ComboBox ItemsSource="{Binding Unattend.LockKeyModes}" SelectedItem="{Binding Unattend.NumLock}"/>
+            <ComboBox SelectedIndex="{Binding NumLockIndex}" AutomationProperties.Name="Num Lock">
+              <ComboBoxItem Content="{t:Translate Keep current}"/>
+              <ComboBoxItem Content="{t:Translate On at logon}"/>
+              <ComboBoxItem Content="{t:Translate Off at logon}"/>
+              <ComboBoxItem Content="{t:Translate Key disabled}"/>
+            </ComboBox>
           </StackPanel>
           <StackPanel Classes="un-field">
             <TextBlock Text="Caps Lock"/>
-            <ComboBox ItemsSource="{Binding Unattend.LockKeyModes}" SelectedItem="{Binding Unattend.CapsLock}"/>
+            <ComboBox SelectedIndex="{Binding CapsLockIndex}" AutomationProperties.Name="Caps Lock">
+              <ComboBoxItem Content="{t:Translate Keep current}"/>
+              <ComboBoxItem Content="{t:Translate On at logon}"/>
+              <ComboBoxItem Content="{t:Translate Off at logon}"/>
+              <ComboBoxItem Content="{t:Translate Key disabled}"/>
+            </ComboBox>
           </StackPanel>
           <StackPanel Classes="un-field">
             <TextBlock Text="Scroll Lock"/>
-            <ComboBox ItemsSource="{Binding Unattend.LockKeyModes}" SelectedItem="{Binding Unattend.ScrollLock}"/>
+            <ComboBox SelectedIndex="{Binding ScrollLockIndex}" AutomationProperties.Name="Scroll Lock">
+              <ComboBoxItem Content="{t:Translate Keep current}"/>
+              <ComboBoxItem Content="{t:Translate On at logon}"/>
+              <ComboBoxItem Content="{t:Translate Off at logon}"/>
+              <ComboBoxItem Content="{t:Translate Key disabled}"/>
+            </ComboBox>
           </StackPanel>
           <StackPanel Classes="un-field">
             <TextBlock Text="{t:Translate Sticky keys}"/>
-            <ComboBox ItemsSource="{Binding Unattend.StickyModes}" SelectedItem="{Binding Unattend.StickyKeys}"/>
+            <ComboBox SelectedIndex="{Binding StickyIndex}" AutomationProperties.Name="{t:Translate Sticky keys}">
+              <ComboBoxItem Content="{t:Translate Keep current}"/>
+              <ComboBoxItem Content="{t:Translate Disabled}"/>
+              <ComboBoxItem Content="{t:Translate Custom}"/>
+            </ComboBox>
           </StackPanel>
         </UniformGrid>
-        <ItemsControl ItemsSource="{Binding Unattend.StickyFlags}" IsVisible="{Binding Unattend.IsCustomSticky}">
+        <ItemsControl ItemsSource="{Binding StickyFlagChoices}" IsVisible="{Binding IsCustomSticky}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
@@ -196,6 +215,10 @@
         </ItemsControl>
       </StackPanel>
     </Expander>
+
+    <vm:SettingsRow Icon="icon:status.shield" Header="{t:Translate Disable Core Isolation}" Description="{t:Translate Turns off VBS and memory integrity; needs a restart.}">
+      <ToggleSwitch IsChecked="{Binding DisableCoreIsolation}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Disable Core Isolation}"/>
+    </vm:SettingsRow>
 
     <Expander Classes="pv-row">
       <Expander.Header>

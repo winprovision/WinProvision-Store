@@ -17,6 +17,9 @@ public sealed partial class ProvisioningViewModel
         var profile = SelectedProfile.Profile;
         var bar = profile.Appearance.Taskbar;
         var explorer = profile.System.Explorer;
+        var start = profile.Appearance.StartMenu;
+        var effects = profile.Appearance.VisualEffects;
+        var keyboard = profile.System.Keyboard;
 
         Unattend.Mirror(plan => plan with
         {
@@ -41,17 +44,63 @@ public sealed partial class ProvisioningViewModel
                 ShowFileExtensions = explorer?.ShowFileExtensions == true,
                 LaunchToThisPc = explorer?.OpenExplorerToThisPc == true,
                 HiddenFiles = explorer?.ShowHiddenFiles != true ? UnattendHiddenFiles.HideHiddenAndSystem
-                    : plan.Appearance.HiddenFiles == UnattendHiddenFiles.ShowAll ? UnattendHiddenFiles.ShowAll
+                    : explorer.ShowProtectedFiles == true ? UnattendHiddenFiles.ShowAll
                     : UnattendHiddenFiles.ShowHidden,
+                ShowEndTask = bar?.ShowEndTask == true,
+                StartPins = start?.RemovePins == true ? UnattendPinMode.RemoveAll : UnattendPinMode.Default,
+                DisableBingResults = profile.System.DisableBingResults == true,
+                VisualEffects = effects?.Mode switch
+                {
+                    VisualEffectsMode.BestAppearance => UnattendVisualEffects.BestAppearance,
+                    VisualEffectsMode.BestPerformance => UnattendVisualEffects.BestPerformance,
+                    VisualEffectsMode.Custom => UnattendVisualEffects.Custom,
+                    _ => UnattendVisualEffects.Default,
+                },
+                CustomEffects = Same(plan.Appearance.CustomEffects, effects?.Effects ?? []),
+                CustomizeDesktopIcons = profile.Appearance.DesktopIcons is not null,
+                DesktopIcons = Same(plan.Appearance.DesktopIcons, profile.Appearance.DesktopIcons ?? []),
+                CustomizeStartFolders = start?.Folders is not null,
+                StartFolders = Same(plan.Appearance.StartFolders, start?.Folders ?? []),
             },
             System = plan.System with
             {
                 Tweaks = Toggled(
                     Toggled(plan.System.Tweaks, LongPathsTweak, profile.System.LongPaths == true),
                     PowerShellTweak, profile.System.PowerShellExecutionPolicy is not null),
+                NumLock = ToPlan(keyboard?.NumLock),
+                CapsLock = ToPlan(keyboard?.CapsLock),
+                ScrollLock = ToPlan(keyboard?.ScrollLock),
+                StickyKeys = keyboard?.StickyKeys?.Mode switch
+                {
+                    StickyKeysMode.Disabled => UnattendStickyKeys.Disabled,
+                    StickyKeysMode.Custom => UnattendStickyKeys.Custom,
+                    _ => UnattendStickyKeys.Default,
+                },
+                StickyKeyFlags = Same(plan.System.StickyKeyFlags, keyboard?.StickyKeys?.Flags ?? []),
             },
+            AccountsAndNetwork = plan.AccountsAndNetwork with { DisableCoreIsolation = profile.System.DisableCoreIsolation == true },
         });
     }
+
+    private static UnattendLockKey ToPlan(LockKeyState? state) => state switch
+    {
+        LockKeyState.On => UnattendLockKey.On,
+        LockKeyState.Off => UnattendLockKey.Off,
+        LockKeyState.Disabled => UnattendLockKey.Disabled,
+        _ => UnattendLockKey.Default,
+    };
+
+    private static LockKeyState? FromPlan(UnattendLockKey key) => key switch
+    {
+        UnattendLockKey.On => LockKeyState.On,
+        UnattendLockKey.Off => LockKeyState.Off,
+        UnattendLockKey.Disabled => LockKeyState.Disabled,
+        _ => null,
+    };
+
+    // A igualdade do plano compara a referência da lista: conteúdo igual mantém a mesma.
+    private static IReadOnlyList<string> Same(IReadOnlyList<string> current, IReadOnlyList<string> next) =>
+        current.SequenceEqual(next) ? current : [.. next];
 
     // Devolve a mesma lista quando nada muda: a igualdade do plano compara a referência.
     private static IReadOnlyList<string> Toggled(IReadOnlyList<string> list, string id, bool on) =>
@@ -91,6 +140,54 @@ public sealed partial class ProvisioningViewModel
             };
         }
 
+        if (look.ShowEndTask)
+            (profile.Appearance.Taskbar ??= new TaskbarSection()).ShowEndTask = true;
+
+        if (look.StartPins == UnattendPinMode.RemoveAll || look.CustomizeStartFolders)
+        {
+            var start = profile.Appearance.StartMenu ??= new StartMenuSection();
+            if (look.StartPins == UnattendPinMode.RemoveAll)
+                start.RemovePins = true;
+            if (look.CustomizeStartFolders)
+                start.Folders = [.. look.StartFolders];
+        }
+
+        if (look.CustomizeDesktopIcons)
+            profile.Appearance.DesktopIcons = [.. look.DesktopIcons];
+        if (look.VisualEffects != UnattendVisualEffects.Default)
+        {
+            profile.Appearance.VisualEffects = new()
+            {
+                Mode = look.VisualEffects switch
+                {
+                    UnattendVisualEffects.BestAppearance => VisualEffectsMode.BestAppearance,
+                    UnattendVisualEffects.BestPerformance => VisualEffectsMode.BestPerformance,
+                    _ => VisualEffectsMode.Custom,
+                },
+                Effects = look.VisualEffects == UnattendVisualEffects.Custom ? [.. look.CustomEffects] : null,
+            };
+        }
+
+        if (look.DisableBingResults)
+            profile.System.DisableBingResults = true;
+        if (plan.AccountsAndNetwork.DisableCoreIsolation)
+            profile.System.DisableCoreIsolation = true;
+        var keys = plan.System;
+        if (keys.NumLock != UnattendLockKey.Default || keys.CapsLock != UnattendLockKey.Default
+            || keys.ScrollLock != UnattendLockKey.Default || keys.StickyKeys != UnattendStickyKeys.Default)
+        {
+            var keyboard = profile.System.Keyboard ??= new KeyboardSection();
+            keyboard.NumLock = FromPlan(keys.NumLock) ?? keyboard.NumLock;
+            keyboard.CapsLock = FromPlan(keys.CapsLock) ?? keyboard.CapsLock;
+            keyboard.ScrollLock = FromPlan(keys.ScrollLock) ?? keyboard.ScrollLock;
+            if (keys.StickyKeys != UnattendStickyKeys.Default)
+            {
+                keyboard.StickyKeys = keys.StickyKeys == UnattendStickyKeys.Disabled
+                    ? new() { Mode = StickyKeysMode.Disabled }
+                    : new() { Mode = StickyKeysMode.Custom, Flags = [.. keys.StickyKeyFlags] };
+            }
+        }
+
         if (look.ShowFileExtensions || look.LaunchToThisPc || look.HiddenFiles != UnattendHiddenFiles.HideHiddenAndSystem)
         {
             var explorer = profile.System.Explorer ??= new ExplorerSection();
@@ -100,6 +197,8 @@ public sealed partial class ProvisioningViewModel
                 explorer.OpenExplorerToThisPc = true;
             if (look.HiddenFiles != UnattendHiddenFiles.HideHiddenAndSystem)
                 explorer.ShowHiddenFiles = true;
+            if (look.HiddenFiles == UnattendHiddenFiles.ShowAll)
+                explorer.ShowProtectedFiles = true;
         }
 
         if (MachineSettingsApplier.IsComputerName(plan.General.ComputerName))

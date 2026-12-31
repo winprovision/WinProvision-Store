@@ -5,10 +5,6 @@ public sealed record UnattendOption(string Id, string Name);
 /// <summary>Edição do Windows e a chave genérica (só escolhe a edição, não ativa).</summary>
 public sealed record UnattendEdition(string Id, string Name, string GenericKey);
 
-public sealed record UnattendDesktopIcon(string Id, string Name, string Clsid);
-
-public sealed record UnattendStartFolder(string Id, string Name, string Bytes);
-
 public static class UnattendCatalogs
 {
     public const string InteractiveEdition = "interactive";
@@ -70,17 +66,6 @@ public static class UnattendCatalogs
         new("enterprise", "Enterprise", "XGVPP-NMH47-7TTHJ-W3FW7-8HV2C"),
         new("enterprise_n", "Enterprise N", "WGGHN-J84D6-QYCPR-T7PJ7-X766F"),
     ];
-
-    public static IReadOnlyList<string> VisualEffects { get; } =
-    [
-        "ControlAnimations", "AnimateMinMax", "TaskbarAnimations", "DWMAeroPeekEnabled", "MenuAnimation",
-        "TooltipAnimation", "SelectionFade", "DWMSaveThumbnailEnabled", "CursorShadow", "ListviewShadow",
-        "ThumbnailsOrIcon", "ListviewAlphaSelect", "DragFullWindows", "ComboBoxAnimation", "FontSmoothing",
-        "ListBoxSmoothScrolling", "DropShadow",
-    ];
-
-    public static IReadOnlyList<string> StickyKeyFlags { get; } =
-        ["HotKeyActive", "HotKeySound", "Indicator", "AudibleFeedback", "TriState", "TwoKeysOff"];
 
     public static IReadOnlyList<string> ComponentPasses { get; } = ["windowsPE", "specialize", "oobeSystem"];
 }

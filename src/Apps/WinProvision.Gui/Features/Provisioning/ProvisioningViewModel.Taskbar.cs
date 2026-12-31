@@ -115,7 +115,11 @@ public sealed partial class ProvisioningViewModel
 
         var bar = SelectedProfile.Profile.Appearance.Taskbar ??= new TaskbarSection();
         change(bar);
-        if (bar is { Alignment: null, Search: null, ShowTaskView: null, ShowWidgets: null, ShowClockSeconds: null, AutoHide: null })
+        if (bar is
+            {
+                Alignment: null, Search: null, ShowTaskView: null, ShowWidgets: null, ShowClockSeconds: null, AutoHide: null,
+                ShowEndTask: null,
+            })
             SelectedProfile.Profile.Appearance.Taskbar = null;
         Edited();
         RaiseAppearance();

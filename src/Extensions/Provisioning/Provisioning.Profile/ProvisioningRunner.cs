@@ -6,7 +6,7 @@ namespace WinProvision.Providers.Provisioning.Profile;
 
 /// <summary>
 /// Aplica um perfil na ordem: validação → tema → barra de tarefas → papel de parede → política de bloqueio → sistema → recursos avançados
-/// → tela de bloqueio → ajustes do catálogo → remoção de aplicativos. Cada ajuste e cada aplicativo é uma etapa.
+/// → tela de bloqueio → aparência e sistema restantes (<see cref="ProfileChanges"/>) → ajustes do catálogo → remoção de aplicativos. Cada ajuste e cada aplicativo é uma etapa.
 /// Uma etapa que falha não impede as demais, exceto a validação. Com <c>dryRun</c> só descreve o que faria.
 /// Com <c>applyToNewUsers</c>, os ajustes de usuário também vão para o perfil Default (etapas <c>newUsers:*</c>).
 /// </summary>
@@ -122,7 +122,7 @@ public sealed class ProvisioningRunner(
             Add(steps, "theme", ProvisioningStepStatus.Skipped, "o perfil não define tema.", 0);
         }
 
-        if (profile.Appearance?.Taskbar is { } taskbarSection)
+        if (profile.Appearance?.Taskbar is { } taskbarSection && TaskbarApplier.HasSettings(taskbarSection))
         {
             if (await UserStepAsync("taskbar", "ajustar a barra de tarefas", () => taskbar.ApplyAsync(taskbarSection, cancellationToken)))
                 shellChanged = true;
@@ -152,7 +152,8 @@ public sealed class ProvisioningRunner(
 
         var system = profile.System;
         if (system?.Explorer is { } explorer
-            && (explorer.ShowFileExtensions is not null || explorer.ShowHiddenFiles is not null || explorer.OpenExplorerToThisPc is not null))
+            && (explorer.ShowFileExtensions is not null || explorer.ShowHiddenFiles is not null || explorer.ShowProtectedFiles is not null
+                || explorer.OpenExplorerToThisPc is not null))
         {
             if (await UserStepAsync("explorer", "ajustar o Explorador (vale nas próximas janelas)", () => Task.FromResult(settings.ApplyExplorer(explorer))))
                 shellChanged = true;
@@ -206,6 +207,12 @@ public sealed class ProvisioningRunner(
                 : lockImage.ApplyAsync(image, loaded.Assets, cancellationToken));
         if (lockScreen?.DisableTips == true)
             await ChangeStepAsync("lockScreenTips", "desligar as dicas e os anúncios da tela de bloqueio", WindowsChanges.LockScreenTips);
+        foreach (var setting in ProfileChanges.Build(profile))
+        {
+            if (await ChangeStepAsync(setting.Name, setting.Description, setting.Change) && setting.Visual)
+                shellChanged = true;
+        }
+
         foreach (var id in system?.Tweaks ?? [])
             await ChangeStepAsync($"tweak:{id}", $"aplicar o ajuste {WindowsCatalogs.Tweaks.First(t => t.Id == id).Name}",
                 WindowsChanges.Tweak(id));
@@ -232,6 +239,13 @@ public sealed class ProvisioningRunner(
         {
             cancellationToken.ThrowIfCancellationRequested();
             var items = NewUsersPlan.Build(profile);
+            if (windows?.IsBeforeWindows11 == true)
+            {
+                items = [.. items.Select(item => item.Windows11Only
+                    ? item with { Hive = [], Logon = [], Warning = WindowsChangesApplier.OnlyWindows11 }
+                    : item)];
+            }
+
             if (dryRun)
             {
                 foreach (var item in items)

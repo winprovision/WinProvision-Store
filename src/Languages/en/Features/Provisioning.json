@@ -158,8 +158,6 @@
   "Deployment scripts": "Deployment scripts",
   "System · default user · first logon · once per user": "System · default user · first logon · once per user",
   "Copy script": "Copy script",
-  "Advanced (AppLocker and extra XML component)": "Advanced (AppLocker and extra XML component)",
-  "Additional execution rules and custom XML snippets": "Additional execution rules and custom XML snippets",
   "Partitioning and boot": "Partitioning and boot",
   "Whether the script partitions alone or asks during setup": "Whether the script partitions alone or asks during setup",
   "Layout and target disk": "Layout and target disk",
@@ -237,8 +235,6 @@
   "Initial size in MB": "Initial size in MB",
   "Maximum size in MB": "Maximum size in MB",
   "Show End task on the taskbar": "Show End task on the taskbar",
-  "Taskbar icons": "Taskbar icons",
-  "Start menu pins": "Start menu pins",
   "Disable Bing results in search": "Disable Bing results in search",
   "Visual effects": "Visual effects",
   "Choose the desktop icons": "Choose the desktop icons",
@@ -261,5 +257,12 @@
   "Windows settings in the profile": "Windows settings in the profile",
   "Windows tweaks": "Windows tweaks",
   "Lock screen": "Lock screen",
-  "Turn off tips and ads on the lock screen": "Turn off tips and ads on the lock screen"
+  "Turn off tips and ads on the lock screen": "Turn off tips and ads on the lock screen",
+  "Start menu": "Start menu",
+  "Desktop icons": "Desktop icons",
+  "Remove all Start menu pins": "Remove all Start menu pins",
+  "Windows 11 policy for all accounts: pins added later may be removed again.": "Windows 11 policy for all accounts: pins added later may be removed again.",
+  "Turns off VBS and memory integrity; needs a restart.": "Turns off VBS and memory integrity; needs a restart.",
+  "Advanced (AppLocker and extra XML component)": "Advanced (AppLocker and extra XML component)",
+  "Additional execution rules and custom XML snippets": "Additional execution rules and custom XML snippets"
 }

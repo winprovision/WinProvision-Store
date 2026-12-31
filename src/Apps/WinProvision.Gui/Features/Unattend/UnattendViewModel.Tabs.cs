@@ -52,13 +52,13 @@ public sealed partial class UnattendViewModel
     {
         var look = _plan.Appearance;
         var system = _plan.System;
-        Rebuild(Effects, UnattendCatalogs.VisualEffects.Select(e => (e, e)), look.CustomEffects,
+        Rebuild(Effects, WindowsCatalogs.VisualEffects.Select(e => (e, e)), look.CustomEffects,
             (id, on) => Look(a => a with { CustomEffects = With(a.CustomEffects, id, on) }, nameof(Effects)));
-        Rebuild(DesktopIconItems, UnattendAppCatalog.DesktopIcons.Select(i => (i.Id, i.Name)), look.DesktopIcons,
+        Rebuild(DesktopIconItems, WindowsCatalogs.DesktopIcons.Select(i => (i.Id, i.Name)), look.DesktopIcons,
             (id, on) => Look(a => a with { DesktopIcons = With(a.DesktopIcons, id, on) }, nameof(DesktopIconItems)));
-        Rebuild(StartFolderItems, UnattendAppCatalog.StartFolders.Select(f => (f.Id, f.Name)), look.StartFolders,
+        Rebuild(StartFolderItems, WindowsCatalogs.StartFolders.Select(f => (f.Id, f.Name)), look.StartFolders,
             (id, on) => Look(a => a with { StartFolders = With(a.StartFolders, id, on) }, nameof(StartFolderItems)));
-        Rebuild(StickyFlags, UnattendCatalogs.StickyKeyFlags.Select(f => (f, f)), system.StickyKeyFlags,
+        Rebuild(StickyFlags, WindowsCatalogs.StickyKeyFlags.Select(f => (f, f)), system.StickyKeyFlags,
             (id, on) => Windows(s => s with { StickyKeyFlags = With(s.StickyKeyFlags, id, on) }, nameof(StickyFlags)));
         RebuildTweaks();
         RebuildApps();

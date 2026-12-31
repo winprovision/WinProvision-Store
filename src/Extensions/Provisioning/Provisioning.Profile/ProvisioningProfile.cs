@@ -23,6 +23,13 @@ public enum PowerShellPolicy { RemoteSigned }
 
 public enum EnvironmentScope { User, Machine }
 
+public enum VisualEffectsMode { BestAppearance, BestPerformance, Custom }
+
+public enum LockKeyState { On, Off, Disabled }
+
+/// <summary><c>Disabled</c> desliga o atalho das teclas de aderência; <c>Custom</c> liga só o que for escolhido.</summary>
+public enum StickyKeysMode { Disabled, Custom }
+
 public sealed class ProvisioningProfile
 {
     /// <summary>Versão 3: só ajustes, em <c>appearance</c> e <c>system</c>. Não há leitura das versões anteriores.</summary>
@@ -41,6 +48,44 @@ public sealed class AppearanceSection
     public WallpaperSection? Wallpaper { get; set; }
     public TaskbarSection? Taskbar { get; set; }
     public LockScreenSection? LockScreen { get; set; }
+    public StartMenuSection? StartMenu { get; set; }
+
+    /// <summary>Ícones visíveis na Área de Trabalho (ids de <c>WindowsCatalogs.DesktopIcons</c>); lista vazia oculta todos.</summary>
+    public List<string>? DesktopIcons { get; set; }
+    public VisualEffectsSection? VisualEffects { get; set; }
+}
+
+public sealed class StartMenuSection
+{
+    /// <summary>Deixa o menu Iniciar sem aplicativos fixados (política do Windows 11, para todas as contas).</summary>
+    public bool? RemovePins { get; set; }
+
+    /// <summary>Pastas ao lado do botão de energia (ids de <c>WindowsCatalogs.StartFolders</c>); lista vazia não mostra nenhuma.</summary>
+    public List<string>? Folders { get; set; }
+}
+
+public sealed class VisualEffectsSection
+{
+    public VisualEffectsMode Mode { get; set; }
+
+    /// <summary>Efeitos ligados quando <see cref="Mode"/> é <c>Custom</c> (ids de <c>WindowsCatalogs.VisualEffects</c>).</summary>
+    public List<string>? Effects { get; set; }
+}
+
+public sealed class KeyboardSection
+{
+    public LockKeyState? NumLock { get; set; }
+    public LockKeyState? CapsLock { get; set; }
+    public LockKeyState? ScrollLock { get; set; }
+    public StickyKeysSection? StickyKeys { get; set; }
+}
+
+public sealed class StickyKeysSection
+{
+    public StickyKeysMode Mode { get; set; }
+
+    /// <summary>Ids de <c>WindowsCatalogs.StickyKeyFlags</c>, só com <c>Custom</c>.</summary>
+    public List<string>? Flags { get; set; }
 }
 
 /// <summary>Configuração da máquina e do usuário. Campo ausente não altera o Windows.</summary>
@@ -67,6 +112,14 @@ public sealed class SystemSection
 
     /// <summary>Ids de <c>WindowsCatalogs.Apps</c>.</summary>
     public List<string>? RemovedApps { get; set; }
+
+    public KeyboardSection? Keyboard { get; set; }
+
+    /// <summary>Tira os resultados da web (Bing) da pesquisa do Windows.</summary>
+    public bool? DisableBingResults { get; set; }
+
+    /// <summary>Desliga o isolamento de núcleo (VBS e integridade de memória).</summary>
+    public bool? DisableCoreIsolation { get; set; }
 }
 
 /// <summary>Arquivo citado pelo perfil: caminho relativo ao perfil ou <c>owner/repo/caminho[@ref]</c> no GitHub.</summary>
@@ -130,6 +183,9 @@ public sealed class TaskbarSection
     public bool? ShowWidgets { get; set; }
     public bool? ShowClockSeconds { get; set; }
     public bool? AutoHide { get; set; }
+
+    /// <summary>"Finalizar tarefa" no menu do ícone na barra (Windows 11).</summary>
+    public bool? ShowEndTask { get; set; }
 }
 
 /// <summary>Ambiente e Explorador. Campo ausente não altera o Windows.</summary>
@@ -137,6 +193,9 @@ public sealed class ExplorerSection
 {
     public bool? ShowFileExtensions { get; set; }
     public bool? ShowHiddenFiles { get; set; }
+
+    /// <summary>Mostra também os arquivos protegidos do sistema.</summary>
+    public bool? ShowProtectedFiles { get; set; }
     public bool? OpenExplorerToThisPc { get; set; }
 }
 

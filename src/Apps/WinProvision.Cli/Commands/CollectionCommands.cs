@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -190,14 +192,12 @@ internal sealed class CollectionCommands(CliContext context)
         var resumeFolder = System.Environment.ExpandEnvironmentVariables(
             services.CollectionResumeDirectory ?? CollectionResumePlanner.DefaultFolder);
         var resumeStatePath = Path.Combine(resumeFolder, "resume-state.json");
-        var mutexName = CollectionResumePlanner.MutexName(resumeFolder);
         // A retomada pode disparar enquanto a primeira execução ainda espera a internet: instalaria tudo duas vezes.
-        using var running = relaunched ? null : TryHoldApplyMutex(mutexName);
-        if (!relaunched && running is null)
-        {
-            return Refuse(ApplyCommand, cli, ExitCodes.Failure, folder, OperationErrorCode.InstallerLocked,
-                "outro collection apply já está em andamento.");
-        }
+        string? lockError = null;
+        using var running = relaunched ? null
+            : TryHoldApplyLock(CollectionResumePlanner.LockPath(resumeFolder), System.Environment.IsPrivilegedProcess, out lockError);
+        if (lockError is not null)
+            return Refuse(ApplyCommand, cli, ExitCodes.Failure, folder, OperationErrorCode.InstallerLocked, lockError);
 
         var collectionHash = ComputeCollectionHash(
             hasZip ? zipPath : null,
@@ -269,6 +269,7 @@ internal sealed class CollectionCommands(CliContext context)
         if (!relaunched)
             await TryScheduleResumeAsync(folder, portable, allowUnsigned, requiresInternet: hasBundle || hasOffice || portable?.Profile.System.Dns?.Preset is not null, IsSilent(cli), newUsers, ct);
 
+        Func<Task>? pendingSettings = null;
         try
         {
             // Antes dos pacotes: os drivers da VM podem ser o que falta para a rede.
@@ -277,7 +278,7 @@ internal sealed class CollectionCommands(CliContext context)
 
             // Configurações primeiro: não dependem de internet e não esperam os programas.
             if (hasProfile && !relaunched)
-                await ApplySettingsAsync(profilePath, newUsers, alreadyDone, previousWarnings, Record, ct);
+                pendingSettings = await ApplySettingsAsync(profilePath, newUsers, alreadyDone, previousWarnings, Record, ct);
 
             if (hasZip)
             {
@@ -298,6 +299,9 @@ internal sealed class CollectionCommands(CliContext context)
             {
                 await ApplyOnlineAsync(folder, bundlePath, allowUnsigned, relaunched, System.Environment.IsPrivilegedProcess, alreadyDone, Record, cli, ct);
             }
+
+            if (pendingSettings is not null)
+                await pendingSettings();
 
             if (hasOffice && !relaunched)
             {
@@ -686,7 +690,8 @@ internal sealed class CollectionCommands(CliContext context)
             record(OfficeProvider, id, "Microsoft Office", AppCollectionItemStatus.Failed, result.Message ?? "falha ao instalar o Office.", ExitCodes.From(result));
     }
 
-    private async Task ApplySettingsAsync(
+    /// <returns>O que ficou esperando rede, para tentar de novo depois dos programas; nulo se não sobrou nada.</returns>
+    private async Task<Func<Task>?> ApplySettingsAsync(
         string profilePath,
         bool newUsers,
         HashSet<string> alreadyDone,
@@ -698,14 +703,14 @@ internal sealed class CollectionCommands(CliContext context)
         if (services.Profiles is not { } profiles)
         {
             record(SettingsProvider, file, file, AppCollectionItemStatus.Failed, "motor de provisionamento indisponível.", ExitCodes.Failure);
-            return;
+            return null;
         }
 
         var loaded = await new LocalProfileSource(profilePath).LoadAsync(ct);
         if (!loaded.IsSuccess || loaded.Value is null)
         {
             record(SettingsProvider, file, file, AppCollectionItemStatus.Failed, loaded.Message ?? "perfil inválido.", ExitCodes.From(loaded));
-            return;
+            return null;
         }
 
         void Report(ProvisioningStep step, string description)
@@ -744,10 +749,10 @@ internal sealed class CollectionCommands(CliContext context)
         };
         await profiles.Runner.RunAsync(loaded.Value, hooks, dryRun: false, newUsers, ct);
         if (waiting.Count == 0)
-            return;
+            return null;
 
         // As etapas que dependem de rede esperam a internet e são refeitas sozinhas.
-        if (await WaitForInternetAsync(ct))
+        async Task RetryAsync()
         {
             var pending = waiting.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
             waiting.Clear();
@@ -767,11 +772,28 @@ internal sealed class CollectionCommands(CliContext context)
             }, dryRun: false, newUsers, ct);
         }
 
-        foreach (var (step, description) in waiting.Values)
+        void LeaveForResume()
         {
-            record(SettingsProvider, step.Name, description, AppCollectionItemStatus.Failed,
-                $"{step.Message} Fica para a retomada.", ExitCodes.Failure);
+            foreach (var (step, description) in waiting.Values)
+            {
+                record(SettingsProvider, step.Name, description, AppCollectionItemStatus.Failed,
+                    $"{step.Message} Fica para a retomada.", ExitCodes.Failure);
+            }
         }
+
+        if (await WaitForInternetAsync(ct))
+        {
+            await RetryAsync();
+            LeaveForResume();
+            return null;
+        }
+
+        return async () =>
+        {
+            if (await WaitForInternetAsync(ct))
+                await RetryAsync();
+            LeaveForResume();
+        };
     }
 
     /// <summary>Os itens da coleção online, se algum ainda precisa de rede.</summary>
@@ -784,11 +806,14 @@ internal sealed class CollectionCommands(CliContext context)
             : null;
     }
 
-    /// <summary>Espera uma vez por execução, sem gastar tentativas dos itens. Falso: passou do limite.</summary>
+    /// <summary>Espera uma vez por execução, sem gastar tentativas dos itens. Falso: sem internet agora.</summary>
     private async Task<bool> WaitForInternetAsync(CancellationToken ct)
     {
-        if (_online is { } known)
-            return known;
+        if (_online == true)
+            return true;
+        // Já esperou: a rede pode ter voltado (a retomada sai porque esta execução segue), então pergunta uma vez.
+        if (_online == false)
+            return (_online = await IsOnlineAsync(ct)).Value;
 
         for (var poll = 0; ; poll++)
         {
@@ -1116,7 +1141,7 @@ internal sealed class CollectionCommands(CliContext context)
             var localFolder = CopyCollection(appFolder, Path.Combine(folder, "App"), profile);
             var script = CollectionResumePlanner.BuildResumeScript(
                 services.ExecutablePath, localFolder, allowUnsigned, logPath, requiresInternet, silent, newUsers,
-                CollectionResumePlanner.MutexName(folder));
+                CollectionResumePlanner.LockPath(folder));
             await File.WriteAllTextAsync(scriptPath, script, new UTF8Encoding(false), ct);
 
             var powershell = Path.Combine(System.Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
@@ -1199,23 +1224,44 @@ internal sealed class CollectionCommands(CliContext context)
     }
 
     /// <summary>
-    /// O mutex existe enquanto o processo dono não o fecha; não é adquirido, então não depende da thread que o criou.
-    /// Nulo: outro processo já o tem.
+    /// Trava por arquivo aberto sem compartilhamento, apagado ao fechar. Com administrador, só administradores e o sistema
+    /// têm acesso: um usuário comum não consegue ocupá-la. Nulo sem <paramref name="error"/>: sem permissão para criar a
+    /// trava (sem administrador também não há retomada a disputar).
     /// </summary>
-    private static Mutex? TryHoldApplyMutex(string name)
+    internal static FileStream? TryHoldApplyLock(string path, bool privileged, out string? error)
     {
+        const string busy = "outro collection apply já está em andamento.";
+        error = null;
         try
         {
-            var mutex = new Mutex(initiallyOwned: false, name, out var created);
-            if (created)
-                return mutex;
-            mutex.Dispose();
-            return null;
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            if (!privileged)
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+
+            var security = new FileSecurity();
+            security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            foreach (var sid in new[] { WellKnownSidType.BuiltinAdministratorsSid, WellKnownSidType.LocalSystemSid })
+                security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid, null), FileSystemRights.FullControl, AccessControlType.Allow));
+            return new FileInfo(path).Create(FileMode.OpenOrCreate, FileSystemRights.FullControl, FileShare.None, 1,
+                FileOptions.DeleteOnClose, security);
         }
-        catch (UnauthorizedAccessException)
+        catch (IOException ex) when ((ex.HResult & 0xFFFF) is 32 or 33)
         {
-            return null;
+            error = busy;
         }
+        catch (UnauthorizedAccessException ex)
+        {
+            if (File.Exists(path))
+                error = busy;
+            else if (privileged)
+                error = $"não foi possível criar a trava da instalação: {ex.Message}";
+        }
+        catch (IOException ex)
+        {
+            error = $"não foi possível criar a trava da instalação: {ex.Message}";
+        }
+
+        return null;
     }
 
     internal static string ComputeCollectionHash(

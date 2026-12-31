@@ -156,12 +156,17 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     internal static int CountSystemSettings(SystemSection system)
     {
         var explorer = system.Explorer;
-        var count = explorer is null ? 0 : new[] { explorer.ShowFileExtensions, explorer.ShowHiddenFiles, explorer.OpenExplorerToThisPc }.Count(v => v == true);
+        var count = explorer is null ? 0 : new[] { explorer.ShowFileExtensions, explorer.ShowHiddenFiles, explorer.ShowProtectedFiles, explorer.OpenExplorerToThisPc }.Count(v => v == true);
         count += new object?[] { system.PowerPlan, system.Dns, system.LongPaths, system.PowerShellExecutionPolicy, system.Terminal,
             system.ComputerName, system.PowerTimeouts, system.Clock, system.Oem }.Count(v => v is not null);
         return count + (system.EnvironmentVariables?.Count > 0 ? 1 : 0) + (system.FileAssociations?.Count > 0 ? 1 : 0)
-            + (system.NetworkDrives?.Count > 0 ? 1 : 0) + (system.Tweaks?.Count > 0 ? 1 : 0) + (system.RemovedApps?.Count > 0 ? 1 : 0);
+            + (system.NetworkDrives?.Count > 0 ? 1 : 0) + (system.Tweaks?.Count > 0 ? 1 : 0) + (system.RemovedApps?.Count > 0 ? 1 : 0)
+            + (system.Keyboard is { NumLock: not null } or { CapsLock: not null } or { ScrollLock: not null } or { StickyKeys: not null } ? 1 : 0)
+            + new[] { system.DisableBingResults, system.DisableCoreIsolation }.Count(v => v == true);
     }
+
+    private static bool ChangesStartMenu(AppearanceSection appearance) =>
+        appearance.StartMenu is { RemovePins: true } or { Folders: not null };
 
     /// <summary>O arquivo do perfil, para aplicar à mão com <c>winprovision apply</c>.</summary>
     public string ProfileSourceArgument => SelectedProfile.Path;
@@ -242,6 +247,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         ShowAppearance();
         ShowGeneral();
         ShowWindowsSettings();
+        ShowExtras();
         RaiseLockScreen();
         ProjectToPlan();
         RefreshSummary();

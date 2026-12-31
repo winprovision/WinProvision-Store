@@ -158,8 +158,6 @@
   "Deployment scripts": "Scripts de implantação",
   "System · default user · first logon · once per user": "Sistema · usuário padrão · primeiro logon · uma vez por usuário",
   "Copy script": "Copiar script",
-  "Advanced (AppLocker and extra XML component)": "Avançado (AppLocker e componente XML extra)",
-  "Additional execution rules and custom XML snippets": "Regras adicionais de execução e trechos XML personalizados",
   "Partitioning and boot": "Particionamento e boot",
   "Whether the script partitions alone or asks during setup": "Define se o script particiona sozinho ou pergunta durante a instalação",
   "Layout and target disk": "Layout e disco de destino",
@@ -237,8 +235,6 @@
   "Initial size in MB": "Tamanho inicial, MB",
   "Maximum size in MB": "Tamanho máximo, MB",
   "Show End task on the taskbar": "Mostrar \"Finalizar tarefa\" na barra de tarefas",
-  "Taskbar icons": "Ícones da barra de tarefas",
-  "Start menu pins": "Itens fixados no Iniciar",
   "Disable Bing results in search": "Desativar resultados do Bing na pesquisa",
   "Visual effects": "Efeitos visuais",
   "Choose the desktop icons": "Escolher os ícones da área de trabalho",
@@ -261,5 +257,12 @@
   "Windows settings in the profile": "Ajustes do Windows no perfil",
   "Windows tweaks": "Ajustes do Windows",
   "Lock screen": "Tela de bloqueio",
-  "Turn off tips and ads on the lock screen": "Desligar dicas e anúncios na tela de bloqueio"
+  "Turn off tips and ads on the lock screen": "Desligar dicas e anúncios na tela de bloqueio",
+  "Start menu": "Menu Iniciar",
+  "Desktop icons": "Ícones da Área de Trabalho",
+  "Remove all Start menu pins": "Remover os aplicativos fixados no Iniciar",
+  "Windows 11 policy for all accounts: pins added later may be removed again.": "Política do Windows 11 para todas as contas: o que for fixado depois pode ser removido de novo.",
+  "Turns off VBS and memory integrity; needs a restart.": "Desliga a VBS e a integridade de memória; exige reinicialização.",
+  "Advanced (AppLocker and extra XML component)": "Avançado (AppLocker e componente XML extra)",
+  "Additional execution rules and custom XML snippets": "Regras adicionais de execução e trechos XML personalizados"
 }

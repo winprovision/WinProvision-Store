@@ -161,6 +161,15 @@ public static class ProvisioningProfileValidator
             errors.Add("appearance.taskbar: alignment (Left ou Center) ou search (Hidden, Icon, Box ou IconAndLabel) inválido.");
         }
 
+        ValidateIds("appearance.desktopIcons", appearance.DesktopIcons, WindowsCatalogs.DesktopIcons.Select(i => i.Id), errors);
+        ValidateIds("appearance.startMenu.folders", appearance.StartMenu?.Folders, WindowsCatalogs.StartFolders.Select(f => f.Id), errors);
+        if (appearance.VisualEffects is { } effects)
+        {
+            if (!Enum.IsDefined(effects.Mode))
+                errors.Add("appearance.visualEffects.mode inválido (BestAppearance, BestPerformance ou Custom).");
+            ValidateIds("appearance.visualEffects.effects", effects.Effects, WindowsCatalogs.VisualEffects, errors);
+        }
+
         if (appearance.LockScreen?.Image is { } image)
             ValidateImage(image, "appearance.lockScreen.image", errors);
     }
@@ -181,6 +190,19 @@ public static class ProvisioningProfileValidator
         ValidateDevice(system, errors);
         ValidateIds("system.tweaks", system.Tweaks, ProfileTweaks.Select(t => t.Id), errors);
         ValidateIds("system.removedApps", system.RemovedApps, WindowsCatalogs.Apps.Select(a => a.Id), errors);
+        if (system.Keyboard is { } keyboard)
+            ValidateKeyboard(keyboard, errors);
+    }
+
+    private static void ValidateKeyboard(KeyboardSection keyboard, List<string> errors)
+    {
+        if (new[] { keyboard.NumLock, keyboard.CapsLock, keyboard.ScrollLock }.Any(key => key is { } state && !Enum.IsDefined(state)))
+            errors.Add("system.keyboard: numLock, capsLock e scrollLock aceitam On, Off ou Disabled.");
+        if (keyboard.StickyKeys is not { } sticky)
+            return;
+        if (!Enum.IsDefined(sticky.Mode))
+            errors.Add("system.keyboard.stickyKeys.mode inválido (Disabled ou Custom).");
+        ValidateIds("system.keyboard.stickyKeys.flags", sticky.Flags, WindowsCatalogs.StickyKeyFlags, errors);
     }
 
     private static void ValidateIds(string field, List<string>? ids, IEnumerable<string> catalog, List<string> errors)

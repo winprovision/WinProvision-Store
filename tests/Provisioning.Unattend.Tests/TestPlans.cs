@@ -40,8 +40,8 @@ internal static class TestPlans
             TaskbarIcons = UnattendPinMode.RemoveAll, StartPins = UnattendPinMode.RemoveAll, DisableWidgets = true,
             HideTaskViewButton = true, LeftTaskbar = true, DisableBingResults = true, Theme = UnattendTheme.Dark,
             VisualEffects = UnattendVisualEffects.Custom, CustomEffects = ["FontSmoothing"],
-            CustomizeDesktopIcons = true, DesktopIcons = [UnattendAppCatalog.DesktopIcons[0].Id],
-            CustomizeStartFolders = true, StartFolders = [UnattendAppCatalog.StartFolders[0].Id],
+            CustomizeDesktopIcons = true, DesktopIcons = [WindowsCatalogs.DesktopIcons[0].Id],
+            CustomizeStartFolders = true, StartFolders = [WindowsCatalogs.StartFolders[0].Id],
         },
         System = new()
         {

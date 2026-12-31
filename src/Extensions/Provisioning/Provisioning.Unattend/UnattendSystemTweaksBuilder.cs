@@ -165,35 +165,14 @@ internal static class UnattendSystemTweaksBuilder
         var ignored = keys.Where(k => k.Key == UnattendLockKey.Disabled).ToList();
         if (ignored.Count > 0)
         {
-            using var map = new MemoryStream();
-            map.Write(new byte[8]);
-            map.Write(BitConverter.GetBytes(ignored.Count + 1));
-            foreach (var key in ignored)
-                map.Write([0, 0, key.ScanCode, 0]);
-            map.Write(new byte[4]);
-            c.System.Add($@"Set-ItemProperty -LiteralPath 'Registry::HKLM\SYSTEM\CurrentControlSet\Control\Keyboard Layout' -Name 'Scancode Map' -Type 'Binary' -Value ([convert]::FromBase64String('{Convert.ToBase64String(map.ToArray())}'));");
+            var map = WindowsCatalogs.DisabledKeysScancodeMap([.. ignored.Select(k => k.ScanCode)]);
+
+            c.System.Add($@"Set-ItemProperty -LiteralPath 'Registry::HKLM\SYSTEM\CurrentControlSet\Control\Keyboard Layout' -Name 'Scancode Map' -Type 'Binary' -Value ([convert]::FromBase64String('{Convert.ToBase64String(map)}'));");
         }
 
         if (s.StickyKeys != UnattendStickyKeys.Default)
         {
-            // SKF_AVAILABLE | SKF_CONFIRMHOTKEY
-            var flags = 0x2 | 0x8;
-            if (s.StickyKeys == UnattendStickyKeys.Custom)
-            {
-                foreach (var flag in s.StickyKeyFlags)
-                {
-                    flags |= flag switch
-                    {
-                        "HotKeyActive" => 0x4,
-                        "HotKeySound" => 0x10,
-                        "Indicator" => 0x20,
-                        "AudibleFeedback" => 0x40,
-                        "TriState" => 0x80,
-                        "TwoKeysOff" => 0x100,
-                        _ => 0,
-                    };
-                }
-            }
+            var flags = WindowsCatalogs.StickyKeysValue(s.StickyKeys == UnattendStickyKeys.Custom ? s.StickyKeyFlags : []);
 
             c.DefaultUser.Add(Invariant($"reg.exe add \"HKU\\DefaultUser\\Control Panel\\Accessibility\\StickyKeys\" /v Flags /t REG_SZ /d {flags} /f;"));
             c.System.Add(Invariant($"reg.exe add \"HKU\\.DEFAULT\\Control Panel\\Accessibility\\StickyKeys\" /v Flags /t REG_SZ /d {flags} /f;"));

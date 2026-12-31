@@ -1,6 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
-
 namespace WinProvision.Cli.Commands;
 
 /// <summary>
@@ -18,10 +15,11 @@ internal static class CollectionResumePlanner
     internal const string TestOnlineFunction =
         "function Test-WinProvisionOnline { [bool](Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object { $_.IPv4Connectivity -eq 'Internet' -or $_.IPv6Connectivity -eq 'Internet' }) }";
 
-    /// <summary>Um nome por pasta de retomada: a execução original e a retomada usam a mesma.</summary>
-    public static string MutexName(string resumeFolder) =>
-        @"Global\WinProvision.CollectionApply." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            Path.TrimEndingDirectorySeparator(Path.GetFullPath(System.Environment.ExpandEnvironmentVariables(resumeFolder))).ToUpperInvariant())))[..16];
+    /// <summary>
+    /// Arquivo de trava que a execução original e a retomada usam. Fica ao lado da pasta, que é apagada ao concluir.
+    /// </summary>
+    public static string LockPath(string resumeFolder) =>
+        Path.TrimEndingDirectorySeparator(Path.GetFullPath(System.Environment.ExpandEnvironmentVariables(resumeFolder))) + ".lock";
 
     public static string BuildResumeScript(
         string executablePath,
@@ -31,9 +29,9 @@ internal static class CollectionResumePlanner
         bool requiresInternet = true,
         bool silent = false,
         bool newUsers = false,
-        string? mutexName = null)
+        string? lockPath = null)
     {
-        var escapedMutex = EscapeSingleQuoted(mutexName ?? MutexName(DefaultFolder));
+        var escapedLock = EscapeSingleQuoted(lockPath ?? LockPath(DefaultFolder));
         var escapedExe = EscapeSingleQuoted(executablePath);
         var escapedFolder = EscapeSingleQuoted(appFolder);
         var escapedLog = EscapeSingleQuoted(logPath);
@@ -55,12 +53,17 @@ internal static class CollectionResumePlanner
             {{networkGate}}
             # Outra execução em andamento: sai sem gastar tentativa nem apagar a retomada.
             function Test-WinProvisionApplying {
-                $running = $null;
-                try { $found = [System.Threading.Mutex]::TryOpenExisting('{{escapedMutex}}', [ref]$running) } catch { return $true }
-                if ($found) { $running.Dispose() }
-                return $found
+                try { [System.IO.File]::Open('{{escapedLock}}', 'Open', 'Read', 'None').Dispose(); return $false }
+                catch [System.IO.FileNotFoundException] { return $false }
+                catch [System.IO.DirectoryNotFoundException] { return $false }
+                catch { return $true }
             }
-            if (Test-WinProvisionApplying) { exit }
+            function Exit-WinProvisionBusy {
+                $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent '{{escapedLog}}') -ErrorAction SilentlyContinue;
+                'Outro collection apply em andamento; a retomada saiu sem gastar tentativa.' | Out-File -FilePath '{{escapedLog}}' -Append -Encoding utf8;
+                exit
+            }
+            if (Test-WinProvisionApplying) { Exit-WinProvisionBusy }
             $folder = Split-Path -Parent $PSCommandPath;
             $attempts = Join-Path $folder '{{AttemptsFileName}}';
             $count = 1 + [int](Get-Content -LiteralPath $attempts -ErrorAction SilentlyContinue);
@@ -72,7 +75,7 @@ internal static class CollectionResumePlanner
             } 2>&1 | ForEach-Object { "$_" } | Out-File -FilePath '{{escapedLog}}' -Append -Encoding utf8;
             if ($LASTEXITCODE -notin 0, 4, 3010 -and (Test-WinProvisionApplying)) {
                 Set-Content -LiteralPath $attempts -Value ($count - 1);
-                exit
+                Exit-WinProvisionBusy
             }
             if ($LASTEXITCODE -in 0, 4, 3010 -or $count -ge {{MaxAttempts}}) {
                 Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue;

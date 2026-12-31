@@ -60,8 +60,14 @@ public sealed class TaskbarApplier(
             values.Add((AdvancedKey, "ShowTaskViewButton", taskView ? 1 : 0));
         if (taskbar.ShowClockSeconds is { } seconds)
             values.Add((AdvancedKey, "ShowSecondsInSystemClock", seconds ? 1 : 0));
+        if (taskbar.ShowEndTask is { } endTask)
+            values.Add((AdvancedKey + @"\TaskbarDeveloperSettings", "TaskbarEndTask", endTask ? 1 : 0));
         return values;
     }
+
+    /// <summary>Falso quando a seção só tem o que é tratado fora daqui (ícones fixados).</summary>
+    internal static bool HasSettings(TaskbarSection taskbar) =>
+        Values(taskbar).Count > 0 || taskbar.ShowWidgets is not null || taskbar.AutoHide is not null;
 
     private async Task<OperationResult> ApplyWidgetsAsync(bool show, CancellationToken cancellationToken)
     {

@@ -42,6 +42,9 @@ public sealed record WindowsChange(IReadOnlyList<WindowsAction> Actions)
 
     /// <summary>A edição Home não tem o recurso: nada é alterado.</summary>
     public bool NotOnHome { get; init; }
+
+    /// <summary>O Windows 10 ignora o ajuste: nada é alterado.</summary>
+    public bool Windows11Only { get; init; }
 }
 
 /// <summary>O que cada id de <see cref="WindowsCatalogs"/> faz no Windows instalado.</summary>

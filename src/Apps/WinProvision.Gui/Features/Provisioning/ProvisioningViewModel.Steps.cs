@@ -97,7 +97,9 @@ public sealed partial class ProvisioningViewModel
             [
                 new(Localizer.T("Installation (autounattend.xml)"), !HasUnattendProblem(UnattendSection.General, UnattendSection.Accounts, UnattendSection.File)),
                 new(Localizer.T("System and Privacy"), !HasUnattendProblem(UnattendSection.System)),
-                new(Localizer.T("Personalization"), appearance.Theme is not null || appearance.Wallpaper is not null || appearance.Taskbar is not null || ChangesLockScreen(appearance)),
+                new(Localizer.T("Personalization"), appearance.Theme is not null || appearance.Wallpaper is not null || appearance.Taskbar is not null
+                    || ChangesStartMenu(appearance) || appearance.DesktopIcons is not null || appearance.VisualEffects is not null
+                    || ChangesLockScreen(appearance)),
             ];
         }
     }

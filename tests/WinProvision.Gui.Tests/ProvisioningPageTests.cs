@@ -325,7 +325,7 @@ public sealed class ProvisioningPageTests : IDisposable
         Assert.All(files, file => Assert.DoesNotContain("gsudo", File.ReadAllText(file), StringComparison.OrdinalIgnoreCase));
     }
 
-    private sealed class FakeGist : IProfileGitHubClient
+    internal sealed class FakeGist : IProfileGitHubClient
     {
         public string Content { get; set; } = "";
 

@@ -55,6 +55,9 @@ public sealed partial class ProvisioningViewModel
                     appearance.Wallpaper is null ? null : Localizer.T("Wallpaper"),
                     appearance.Taskbar is null ? null : Localizer.T("Taskbar"),
                     ChangesLockScreen(appearance) ? Localizer.T("Lock screen") : null,
+                    ChangesStartMenu(appearance) ? Localizer.T("Start menu") : null,
+                    appearance.DesktopIcons is null ? null : Localizer.T("Desktop icons"),
+                    appearance.VisualEffects is null ? null : Localizer.T("Visual effects"),
                 };
                 return Card(2, PersonalizationStep, "icon:object.appearance", Localizer.T("Personalization"),
                     parts.All(part => part is null) ? [Localizer.T("No changes")] : parts);

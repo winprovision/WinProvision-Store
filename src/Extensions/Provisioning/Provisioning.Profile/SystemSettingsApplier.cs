@@ -42,10 +42,13 @@ public sealed class SystemSettingsApplier(IRegistryService registry, IProcessRun
         if (explorer.ShowHiddenFiles is { } hidden)
         {
             values.Add(("Hidden", hidden ? 1 : 2));
-            // Arquivos protegidos do sistema (como desktop.ini) continuam ocultos.
-            if (hidden)
-                values.Add(("ShowSuperHidden", 0));
         }
+
+        // Sem pedido explícito, arquivos protegidos do sistema (como desktop.ini) continuam ocultos.
+        if (explorer.ShowProtectedFiles is { } superHidden)
+            values.Add(("ShowSuperHidden", superHidden ? 1 : 0));
+        else if (explorer.ShowHiddenFiles == true)
+            values.Add(("ShowSuperHidden", 0));
 
         if (explorer.OpenExplorerToThisPc is { } thisPc)
             values.Add(("LaunchTo", thisPc ? 1 : 2));

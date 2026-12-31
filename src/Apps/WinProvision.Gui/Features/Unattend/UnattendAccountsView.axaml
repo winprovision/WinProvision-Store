@@ -100,14 +100,5 @@
         </StackPanel>
       </StackPanel>
     </Border>
-
-    <Border Classes="un-card">
-      <StackPanel Spacing="12">
-        <TextBlock Classes="un-section" Text="{t:Translate Virtual machine}"/>
-        <UniformGrid Columns="2">
-          <CheckBox Classes="un-toggle" Content="{t:Translate Disable Core Isolation}" IsChecked="{Binding DisableCoreIsolation}"/>
-        </UniformGrid>
-      </StackPanel>
-    </Border>
   </StackPanel>
 </UserControl>

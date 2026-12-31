@@ -24,6 +24,8 @@ public sealed record NewUserItem(string Name, string Description)
     /// <summary>O Explorador só mostra o ajuste depois de reiniciar.</summary>
     public bool Visual { get; init; }
 
+    public bool Windows11Only { get; init; }
+
     /// <summary>O que o item não consegue fazer para contas novas, e por quê.</summary>
     public string? Warning { get; init; }
 
@@ -50,7 +52,7 @@ public static class NewUsersPlan
 
         if (appearance?.Theme is { } theme)
             items.Add(new("theme", "aplicar o tema") { Logon = [.. ThemeApplier.Values(theme).Select(Logon)], Visual = true });
-        if (appearance?.Taskbar is { } taskbar)
+        if (appearance?.Taskbar is { } taskbar && TaskbarApplier.HasSettings(taskbar))
             items.Add(Taskbar(taskbar));
 
         var wallpaper = appearance?.Wallpaper;
@@ -96,6 +98,8 @@ public static class NewUsersPlan
 
         if (appearance?.LockScreen?.DisableTips == true)
             AddChange(items, "lockScreenTips", "desligar as dicas e os anúncios da tela de bloqueio", WindowsChanges.LockScreenTips);
+        foreach (var setting in ProfileChanges.Build(profile))
+            AddChange(items, setting.Name, setting.Description, setting.Change, setting.Visual);
         foreach (var id in system?.Tweaks ?? [])
             AddChange(items, $"tweak:{id}", $"aplicar o ajuste {WindowsCatalogs.Tweaks.First(t => t.Id == id).Name}",
                 WindowsChanges.Tweak(id));
@@ -164,7 +168,7 @@ public static class NewUsersPlan
         return new($"drive:{drive.Letter}", $"mapear {drive.Letter} para {drive.Path} no primeiro logon") { Logon = logon };
     }
 
-    private static void AddChange(List<NewUserItem> items, string name, string description, WindowsChange change)
+    private static void AddChange(List<NewUserItem> items, string name, string description, WindowsChange change, bool visual = false)
     {
         var hive = new List<string>();
         var logon = new List<string>();
@@ -193,7 +197,7 @@ public static class NewUsersPlan
         }
 
         if (hive.Count > 0 || logon.Count > 0)
-            items.Add(new(name, description) { Hive = hive, Logon = logon });
+            items.Add(new(name, description) { Hive = hive, Logon = logon, Visual = visual, Windows11Only = change.Windows11Only });
     }
 
     internal static string HiveRoot(string key) => $@"HKEY_USERS\{Mount}\{key}";

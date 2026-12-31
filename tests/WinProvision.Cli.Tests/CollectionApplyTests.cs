@@ -1,4 +1,6 @@
 using Microsoft.Win32;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json;
 using WinProvision.Cli.Commands;
 using WinProvision.Cli.Output;
@@ -1388,7 +1390,7 @@ public sealed class CollectionApplyTests : IDisposable
         var processes = new RecordingProcesses();
         var harness = Build(provider, new FakeEngines(healthy: true), resumeDir: resumeDir, processes: processes);
 
-        using (new Mutex(initiallyOwned: false, CollectionResumePlanner.MutexName(resumeDir)))
+        using (CollectionCommands.TryHoldApplyLock(CollectionResumePlanner.LockPath(resumeDir), privileged: false, out _))
         {
             Assert.Equal(ExitCodes.Failure, await harness.Runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]));
         }
@@ -1405,15 +1407,17 @@ public sealed class CollectionApplyTests : IDisposable
         var marker = Path.Combine(_tempDir, "held-marker.txt");
         var fakeExe = Path.Combine(_tempDir, "held-winprovision.cmd");
         await File.WriteAllTextAsync(fakeExe, $"@echo %* > \"{marker}\"\r\n@exit /b 0\r\n");
-        var name = CollectionResumePlanner.MutexName(resumeDir);
+        var lockPath = CollectionResumePlanner.LockPath(resumeDir);
+        var log = Path.Combine(_tempDir, "held.log");
         var script = CollectionResumePlanner.BuildResumeScript(
-                fakeExe, @"C:\Temp\App", allowUnsigned: false, Path.Combine(_tempDir, "held.log"), requiresInternet: false, mutexName: name)
+                fakeExe, @"C:\Temp\App", allowUnsigned: false, log, requiresInternet: false, lockPath: lockPath)
             .Replace("Unregister-ScheduledTask", "# Unregister-ScheduledTask", StringComparison.Ordinal);
         var scriptPath = Path.Combine(resumeDir, "resume.ps1");
         await File.WriteAllTextAsync(scriptPath, script);
 
-        using (new Mutex(initiallyOwned: false, name))
+        using (var held = CollectionCommands.TryHoldApplyLock(lockPath, privileged: false, out _))
         {
+            Assert.NotNull(held);
             var start = new System.Diagnostics.ProcessStartInfo(
                 Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
                 ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath])
@@ -1426,6 +1430,54 @@ public sealed class CollectionApplyTests : IDisposable
         Assert.False(File.Exists(marker));
         Assert.False(File.Exists(Path.Combine(resumeDir, CollectionResumePlanner.AttemptsFileName)));
         Assert.True(File.Exists(scriptPath));
+        Assert.Contains("em andamento", await File.ReadAllTextAsync(log), StringComparison.Ordinal);
+        // Fechada a trava, o arquivo some.
+        Assert.False(File.Exists(lockPath));
+    }
+
+    [Fact]
+    public void ElevatedApplyLockIsOnlyForAdministratorsAndTheSystem()
+    {
+        var path = Path.Combine(_tempDir, "admin.lock");
+
+        using var held = CollectionCommands.TryHoldApplyLock(path, privileged: true, out var error);
+
+        Assert.Null(error);
+        var security = new FileInfo(path).GetAccessControl(AccessControlSections.Access);
+        Assert.True(security.AreAccessRulesProtected);
+        Assert.Equal(["S-1-5-18", "S-1-5-32-544"], security.GetAccessRules(true, true, typeof(SecurityIdentifier))
+            .Cast<FileSystemAccessRule>().Select(r => r.IdentityReference.Value).Order());
+        using var second = CollectionCommands.TryHoldApplyLock(path, privileged: false, out var busy);
+        Assert.Null(second);
+        Assert.Contains("andamento", busy, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WhenTheNetworkComesBackDuringTheRunPendingSettingsAreRetried()
+    {
+        var folder = SettingsFolder("App-Back", """{"schemaVersion":3,"system":{"dns":{"preset":"Cloudflare"}}}""", packageId: "App.Ok");
+        var resumeDir = Path.Combine(_tempDir, "resume-back");
+        var online = false;
+        var polls = 0;
+        var processes = new RecordingProcesses(onRun: options =>
+        {
+            if (!options.Arguments.Any(a => a.Contains("Test-WinProvisionOnline", StringComparison.Ordinal)))
+                return new ProcessRunResult(0, "", "", TimedOut: false);
+            online = ++polls > 31;
+            return new ProcessRunResult(online ? 0 : 10, "", "", TimedOut: false);
+        });
+        var events = new List<string>();
+        // A etapa de rede só falha enquanto não há internet; a rede volta logo depois das 31 consultas da primeira espera.
+        var harness = BuildWithSettings(new FakeProvider("winget", [], []), () => online ? 0 : 3, events, resumeDir);
+        var runner = new CliRunner(
+            harness.Services with { Processes = processes },
+            harness.Output, harness.Error);
+
+        await runner.RunAsync(["collection", "apply", folder, "--yes", "--json"]);
+
+        var items = SettingsResult().Items;
+        Assert.Equal((AppCollectionItemStatus.Installed, false), (items.Single(i => i.Id == "dns").Status, items.Single(i => i.Id == "dns").Warning));
+        Assert.Equal(AppCollectionItemStatus.Installed, items.Single(i => i.Id == "App.Ok").Status);
     }
 
     [Fact]

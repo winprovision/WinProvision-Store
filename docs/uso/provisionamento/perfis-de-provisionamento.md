@@ -12,8 +12,8 @@ O editor guia todas as escolhas em sequência:
 
 1. **Perfis:** use **+ Novo perfil**, **Importar JSON**, **Editar perfil** (no menu de contexto) ou **Excluir perfil** (enviado para a Lixeira do Windows). Quando conectado à sua conta GitHub, você também pode sincronizar perfis pelo cartão **Sincronização na nuvem** (**Nuvem privada**, botão **Sincronizar agora**).
 2. **Instalação:** configura o arquivo de resposta da instalação do Windows (veja [Instalação automatizada do Windows](instalacao-automatizada-windows.md)).
-3. **Sistema e Privacidade:** reúne opções de privacidade, **Remover bloatware** (*Recomendado* ou **Gerenciar lista**), plano de energia, DNS, **Caminhos longos (Long Paths)**, **Scripts do PowerShell**, tempos de tela e suspensão, data/hora, informações do fabricante, **Ajustes do Windows no perfil** (**Ajustes do Windows** e **Remover bloatware**, gravados no perfil), **Armazenamento** (desativar nomes curtos 8.3 e arquivo de paginação, aplicados no `specialize`), Windows Terminal, variáveis de ambiente, associações de arquivos e unidades de rede (sem salvar senhas).
-4. **Personalização:** ajusta tema (**Claro**, **Escuro** ou **Sistema**), cor de destaque, transparência, papel de parede (galeria, **Arquivo local** ou **Slideshow (múltiplos)**, com opção **Bloquear alteração**), **Barra de tarefas**, **Explorador de Arquivos** e **Tela de bloqueio** (imagem e desligar dicas e anúncios), com **Prévia da área de trabalho** ao vivo.
+3. **Sistema e Privacidade:** reúne opções de privacidade, **Remover bloatware** (*Recomendado* ou **Gerenciar lista**), plano de energia, DNS, **Caminhos longos (Long Paths)**, **Scripts do PowerShell**, **Desativar Isolamento de Núcleo**, **Num Lock, Caps Lock, Scroll Lock e teclas de aderência**, tempos de tela e suspensão, data/hora, informações do fabricante, **Ajustes do Windows no perfil** (**Ajustes do Windows** e **Remover bloatware**, gravados no perfil), **Armazenamento** (desativar nomes curtos 8.3 e arquivo de paginação, aplicados no `specialize`), Windows Terminal, variáveis de ambiente, associações de arquivos e unidades de rede (sem salvar senhas).
+4. **Personalização:** ajusta tema (**Claro**, **Escuro** ou **Sistema**), cor de destaque, transparência, papel de parede (galeria, **Arquivo local** ou **Slideshow (múltiplos)**, com opção **Bloquear alteração**), **Barra de tarefas**, **Explorador de Arquivos**, **Opções avançadas de aparência** (arquivos do sistema, **Finalizar tarefa**, aplicativos fixados no Iniciar, resultados do Bing, efeitos visuais, ícones da Área de Trabalho e pastas do Iniciar) e **Tela de bloqueio** (imagem e desligar dicas e anúncios), com **Prévia da área de trabalho** ao vivo.
 5. **Revisar e Aplicar:** mostra a lista de prontidão com cartões clicáveis para voltar a qualquer etapa e os botões finais:
    - **Aplicar neste PC agora** (pode ser cancelado em andamento), com a caixa **Aplicar também a novos usuários**, desmarcada por padrão.
    - **Exportar `autounattend.xml`**.
@@ -33,6 +33,10 @@ Aparecem como aviso, sem alteração ou alterados em parte:
 - **Imagem da tela de bloqueio:** só no Windows Enterprise, Education e Server.
 - **Apagar Windows.old:** só a pasta vazia; com conteúdo, use a Limpeza de Disco.
 - **Impedir criptografia do dispositivo:** não descriptografa um disco já criptografado; avisa também quando não consegue conferir.
+- **Remover os aplicativos fixados no Iniciar** e **pastas do Iniciar:** só no Windows 11. A remoção é uma política de todas as contas, e o Windows pode reaplicá-la, desfazendo o que for fixado depois.
+- **Desligar teclas (Num Lock, Caps Lock, Scroll Lock):** se o PC já tem um remapeamento de teclado (`Scancode Map`), ele é mantido.
+
+**Desativar Isolamento de Núcleo** exige reiniciar e não desliga o que estiver travado no firmware (UEFI lock).
 
 **Desativar a Restauração do Sistema** pode apagar os pontos de restauração que já existem na unidade do sistema.
 
@@ -44,8 +48,8 @@ Remover um aplicativo não tem volta pelo perfil. Reinstale pelos recursos opcio
 
 Com **Aplicar também a novos usuários** marcada (na CLI, `--new-users`), os ajustes de usuário também são gravados no perfil Default do Windows (`C:\Users\Default\NTUSER.DAT`), com um pedido de administrador. Vale para contas criadas **depois**; contas que já existem não mudam. Cada item aparece no resultado como `newUsers:<item>`.
 
-- Ficam gravados no perfil Default: ajustes e remoções do catálogo, dicas da tela de bloqueio, bloqueio do papel de parede, política do PowerShell e variáveis de ambiente do usuário.
-- São aplicados no **primeiro logon** de cada conta nova, porque o Windows os sobrescreve ao criar a conta: tema, barra de tarefas, Explorador, papel de parede (imagem única), sons do sistema, atalho do Edge, Copilot e unidades de rede. Quando há ajuste visual (tema, barra de tarefas ou Explorador), o Explorador reinicia uma vez nesse logon; se outros programas ainda estiverem na fila de primeiro logon, ele não é reiniciado e o ajuste vale a partir da próxima entrada. Falhas ficam em `%TEMP%\WinProvision-NewUser.log` da conta.
+- Ficam gravados no perfil Default: ajustes e remoções do catálogo, dicas da tela de bloqueio, resultados do Bing, teclas de aderência e de bloqueio, bloqueio do papel de parede, política do PowerShell e variáveis de ambiente do usuário.
+- São aplicados no **primeiro logon** de cada conta nova, porque o Windows os sobrescreve ao criar a conta: tema, barra de tarefas, Explorador, ícones da Área de Trabalho, pastas do Iniciar, efeitos visuais, estado das teclas, papel de parede (imagem única), sons do sistema, atalho do Edge, Copilot e unidades de rede. Quando há ajuste visual (tema, barra de tarefas ou Explorador), o Explorador reinicia uma vez nesse logon; se outros programas ainda estiverem na fila de primeiro logon, ele não é reiniciado e o ajuste vale a partir da próxima entrada. Falhas ficam em `%TEMP%\WinProvision-NewUser.log` da conta.
 - Unidades de rede não levam credenciais: sem uma credencial salva na conta nova, o mapeamento falha.
 
 Não vão para contas novas, e saem como aviso:

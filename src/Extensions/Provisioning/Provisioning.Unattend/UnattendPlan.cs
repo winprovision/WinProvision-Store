@@ -143,7 +143,7 @@ public sealed record UnattendSystemSection
     public UnattendLockKey ScrollLock { get; set; }
     public UnattendStickyKeys StickyKeys { get; set; }
 
-    /// <summary>Subconjunto de <see cref="UnattendCatalogs.StickyKeyFlags"/>.</summary>
+    /// <summary>Subconjunto de <see cref="WindowsCatalogs.StickyKeyFlags"/>.</summary>
     public IReadOnlyList<string> StickyKeyFlags { get; set; } = [];
 
     public bool Disable8Dot3Names { get; set; }

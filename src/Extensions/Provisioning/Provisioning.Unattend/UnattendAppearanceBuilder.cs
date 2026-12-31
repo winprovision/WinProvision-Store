@@ -1,5 +1,6 @@
 // Estrutura e comandos adaptados de unattend-generator (modifier/*.cs).
 // Copyright (c) 2024-2026 Christoph Schneegans. MIT License.
+using WinProvision.Contracts.Provisioning;
 using static WinProvision.Providers.Provisioning.Unattend.UnattendXmlBuilder;
 
 namespace WinProvision.Providers.Provisioning.Unattend;
@@ -69,7 +70,7 @@ internal static class UnattendAppearanceBuilder
             foreach (var panel in new[] { "ClassicStartMenu", "NewStartPanel" })
             {
                 var key = $@"Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\{panel}";
-                c.UserOnce.Add(string.Join('\n', UnattendAppCatalog.DesktopIcons
+                c.UserOnce.Add(string.Join('\n', WindowsCatalogs.DesktopIcons
                     .Select(icon => Invariant($"Set-ItemProperty -Path '{key}' -Name '{icon.Clsid}' -Value {(a.DesktopIcons.Contains(icon.Id) ? 0 : 1)} -Type 'DWord';"))
                     .Prepend($"New-Item -Path '{key}' -Force;")));
             }
@@ -79,7 +80,7 @@ internal static class UnattendAppearanceBuilder
 
         if (a.CustomizeStartFolders)
         {
-            var bytes = UnattendAppCatalog.StartFolders
+            var bytes = WindowsCatalogs.StartFolders
                 .Where(f => a.StartFolders.Contains(f.Id))
                 .SelectMany(f => Convert.FromBase64String(f.Bytes))
                 .ToArray();
@@ -120,7 +121,7 @@ internal static class UnattendAppearanceBuilder
             UnattendVisualEffects.BestPerformance => 2,
             _ => 3,
         };
-        c.System.Add(string.Join('\n', UnattendCatalogs.VisualEffects.Select(effect =>
+        c.System.Add(string.Join('\n', WindowsCatalogs.VisualEffects.Select(effect =>
         {
             var on = setting == 1 || (setting == 3 && a.CustomEffects.Contains(effect));
             return Invariant($"Set-ItemProperty -LiteralPath \"Registry::HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects\\{effect}\" -Name 'DefaultValue' -Value {(on ? 1 : 0)} -Type 'DWord' -Force;");

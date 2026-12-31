@@ -272,30 +272,32 @@
             </Grid>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto" IsVisible="{Binding ShowHiddenFiles}">
               <TextBlock Text="{t:Translate Show hidden and system files}"/>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.ShowProtectedFiles}" OnContent="" OffContent=""
-                            AutomationProperties.Name="{t:Translate Show hidden and system files}"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowProtectedFiles}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Show hidden and system files}"/>
             </Grid>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Show End task on the taskbar}"/>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.EndTask}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Show End task on the taskbar}"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding EndTask}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Show End task on the taskbar}"/>
             </Grid>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
-              <TextBlock Text="{t:Translate Taskbar icons}"/>
-              <ComboBox Grid.Column="1" ItemsSource="{Binding Unattend.PinModes}" SelectedItem="{Binding Unattend.TaskbarIcons}" MinWidth="170" AutomationProperties.Name="{t:Translate Taskbar icons}"/>
+              <TextBlock Text="{t:Translate Remove all Start menu pins}"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding RemoveStartPins}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Remove all Start menu pins}"/>
             </Grid>
-            <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
-              <TextBlock Text="{t:Translate Start menu pins}"/>
-              <ComboBox Grid.Column="1" ItemsSource="{Binding Unattend.PinModes}" SelectedItem="{Binding Unattend.StartPins}" MinWidth="170" AutomationProperties.Name="{t:Translate Start menu pins}"/>
-            </Grid>
+            <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding RemoveStartPins}"
+                       Text="{t:Translate Windows 11 policy for all accounts: pins added later may be removed again.}"/>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Disable Bing results in search}"/>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.DisableBing}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Disable Bing results in search}"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding DisableBing}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Disable Bing results in search}"/>
             </Grid>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Visual effects}"/>
-              <ComboBox Grid.Column="1" ItemsSource="{Binding Unattend.EffectModes}" SelectedItem="{Binding Unattend.EffectMode}" MinWidth="170" AutomationProperties.Name="{t:Translate Visual effects}"/>
+              <ComboBox Grid.Column="1" SelectedIndex="{Binding EffectModeIndex}" MinWidth="170" AutomationProperties.Name="{t:Translate Visual effects}">
+                <ComboBoxItem Content="{t:Translate Keep current}"/>
+                <ComboBoxItem Content="{t:Translate Best appearance}"/>
+                <ComboBoxItem Content="{t:Translate Best performance}"/>
+                <ComboBoxItem Content="{t:Translate Custom}"/>
+              </ComboBox>
             </Grid>
-            <ItemsControl ItemsSource="{Binding Unattend.Effects}" IsVisible="{Binding Unattend.IsCustomEffects}">
+            <ItemsControl ItemsSource="{Binding EffectItems}" IsVisible="{Binding IsCustomEffects}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
@@ -307,9 +309,9 @@
             </ItemsControl>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Choose the desktop icons}"/>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.CustomizeDesktopIcons}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Choose the desktop icons}"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding CustomizeDesktopIcons}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Choose the desktop icons}"/>
             </Grid>
-            <ItemsControl ItemsSource="{Binding Unattend.DesktopIconItems}" IsVisible="{Binding Unattend.CustomizeDesktopIcons}">
+            <ItemsControl ItemsSource="{Binding DesktopIconChoices}" IsVisible="{Binding CustomizeDesktopIcons}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
@@ -321,9 +323,9 @@
             </ItemsControl>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Choose the folders next to the Start power button}"/>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.CustomizeStartFolders}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Choose the folders next to the Start power button}"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding CustomizeStartFolders}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Choose the folders next to the Start power button}"/>
             </Grid>
-            <ItemsControl ItemsSource="{Binding Unattend.StartFolderItems}" IsVisible="{Binding Unattend.CustomizeStartFolders}">
+            <ItemsControl ItemsSource="{Binding StartFolderChoices}" IsVisible="{Binding CustomizeStartFolders}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>

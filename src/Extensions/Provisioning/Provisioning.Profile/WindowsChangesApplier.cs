@@ -27,6 +27,12 @@ public sealed class WindowsChangesApplier(
     private readonly Func<string> _userSid = userSid ?? CurrentSid;
     private readonly Func<string, bool> _exists = exists ?? (path => Path.Exists(path));
 
+    internal const string OnlyWindows11 = "não aplicado: só existe no Windows 11.";
+
+    internal bool IsBeforeWindows11 =>
+        int.TryParse(registry.GetString(RegistryHive.LocalMachine, EditionKey, "CurrentBuildNumber"), CultureInfo.InvariantCulture, out var build)
+        && build < 22000;
+
     public async Task<OperationResult> ApplyAsync(WindowsChange change, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(change);
@@ -35,6 +41,8 @@ public sealed class WindowsChangesApplier(
         if (change.NotOnHome && registry.GetString(RegistryHive.LocalMachine, EditionKey, "EditionID")
                 ?.StartsWith("Core", StringComparison.OrdinalIgnoreCase) == true)
             return Warning("não aplicado: o Windows Home não tem este recurso.");
+        if (change.Windows11Only && IsBeforeWindows11)
+            return Warning(OnlyWindows11);
 
         var results = new List<OperationResult>();
 
