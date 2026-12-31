@@ -1,3 +1,4 @@
+using WinProvision.Contracts.Provisioning;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -24,7 +25,7 @@ public sealed partial class BloatwarePicker : ObservableObject
     public IReadOnlyList<string> Selected => [.. _selected];
 
     public string CountText => string.Format(System.Globalization.CultureInfo.CurrentCulture,
-        Localizer.T("{0} of {1} apps selected for removal in autounattend.xml"), _selected.Count, UnattendAppCatalog.Bloatware.Count);
+        Localizer.T("{0} of {1} apps selected for removal in autounattend.xml"), _selected.Count, WindowsCatalogs.Apps.Count);
 
     public string Filter
     {
@@ -37,7 +38,7 @@ public sealed partial class BloatwarePicker : ObservableObject
     }
 
     [RelayCommand]
-    private void Recommended() => Replace(UnattendAppCatalog.Bloatware.Where(a => a.Recommended).Select(a => a.Id));
+    private void Recommended() => Replace(WindowsCatalogs.Apps.Where(a => a.Recommended).Select(a => a.Id));
 
     [RelayCommand]
     private void Clear() => Replace([]);
@@ -53,7 +54,7 @@ public sealed partial class BloatwarePicker : ObservableObject
     private void Rebuild()
     {
         Items.Clear();
-        foreach (var app in UnattendAppCatalog.Bloatware.Where(a => a.Name.Contains(_filter, StringComparison.CurrentCultureIgnoreCase)))
+        foreach (var app in WindowsCatalogs.Apps.Where(a => a.Name.Contains(_filter, StringComparison.CurrentCultureIgnoreCase)))
         {
             Items.Add(new UnattendToggle(app.Id, Localizer.T(app.Name), _selected.Contains(app.Id), (id, on) =>
             {

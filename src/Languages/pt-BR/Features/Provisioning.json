@@ -210,10 +210,6 @@
   "Shown in the Windows About page": "Mostradas em \"Sobre\" no Windows",
   "Support website": "Site de suporte",
   "Support phone": "Telefone de suporte",
-  "Clean user temporary files": "Limpar temporários do usuário",
-  "Deletes files older than 7 days": "Apaga arquivos com mais de 7 dias",
-  "Clean Windows temporary files": "Limpar temporários do Windows",
-  "Deletes files older than 7 days that you have access to": "Apaga arquivos com mais de 7 dias aos quais você tem acesso",
   "Profile applied with {0} warning(s): {1}": "Perfil aplicado com {0} aviso(s): {1}",
   "Cancelling the profile...": "Cancelando o perfil...",
   "Profile cancelled. What had already been applied stays on this PC.": "Perfil cancelado. O que já tinha sido aplicado permanece neste PC.",
@@ -259,5 +255,9 @@
   "Search profiles and settings": "Pesquisar perfis e ajustes",
   "At first logon the file applies the WinProvision\\App folder. Export it on the App page and put it on the installation USB drive.": "No primeiro logon o arquivo aplica a pasta WinProvision\\App. Exporte-a na página App e coloque-a no pendrive de instalação.",
   "The profile {0} will be applied now and may change settings and Windows. Continue?": "O perfil {0} será aplicado agora e pode alterar configurações e o Windows. Continuar?",
-  "Profiles and wallpapers saved in your private cloud": "Perfis e papéis de parede salvos na sua nuvem privada"
+  "Profiles and wallpapers saved in your private cloud": "Perfis e papéis de parede salvos na sua nuvem privada",
+  "Windows settings in the profile": "Ajustes do Windows no perfil",
+  "Windows tweaks": "Ajustes do Windows",
+  "Lock screen": "Tela de bloqueio",
+  "Turn off tips and ads on the lock screen": "Desligar dicas e anúncios na tela de bloqueio"
 }

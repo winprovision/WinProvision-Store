@@ -158,9 +158,9 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         var explorer = system.Explorer;
         var count = explorer is null ? 0 : new[] { explorer.ShowFileExtensions, explorer.ShowHiddenFiles, explorer.OpenExplorerToThisPc }.Count(v => v == true);
         count += new object?[] { system.PowerPlan, system.Dns, system.LongPaths, system.PowerShellExecutionPolicy, system.Terminal,
-            system.ComputerName, system.PowerTimeouts, system.Clock, system.Oem, system.TempCleanup }.Count(v => v is not null);
+            system.ComputerName, system.PowerTimeouts, system.Clock, system.Oem }.Count(v => v is not null);
         return count + (system.EnvironmentVariables?.Count > 0 ? 1 : 0) + (system.FileAssociations?.Count > 0 ? 1 : 0)
-            + (system.NetworkDrives?.Count > 0 ? 1 : 0);
+            + (system.NetworkDrives?.Count > 0 ? 1 : 0) + (system.Tweaks?.Count > 0 ? 1 : 0) + (system.RemovedApps?.Count > 0 ? 1 : 0);
     }
 
     /// <summary>O arquivo do perfil, para aplicar à mão com <c>winprovision apply</c>.</summary>
@@ -241,6 +241,8 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     {
         ShowAppearance();
         ShowGeneral();
+        ShowWindowsSettings();
+        RaiseLockScreen();
         ProjectToPlan();
         RefreshSummary();
     }
@@ -443,6 +445,13 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
 
         // As imagens vêm junto, para o perfil continuar funcionando sem a origem.
         var problem = "";
+        if (profile.Appearance.LockScreen is { Image: { RelativePath: not null } image } lockScreen)
+        {
+            var file = await loaded.Value.Assets.GetFileAsync(image);
+            if (!file.IsSuccess || !Try(() => lockScreen.Image = Keep(image, _library.ImportImage(entry, file.Value!))))
+                problem = file.Message ?? StatusMessage;
+        }
+
         var items = profile.Appearance.Wallpaper?.Items ?? [];
         for (var i = 0; i < items.Count; i++)
         {
@@ -520,6 +529,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     /// <summary>Arquivos ao lado do perfil: as imagens.</summary>
     private static IEnumerable<string> RelativeFiles(ProvisioningProfile profile) =>
         (profile.Appearance.Wallpaper?.Items ?? []).Select(item => item.RelativePath)
+            .Append(profile.Appearance.LockScreen?.Image?.RelativePath)
             .OfType<string>()
             .Where(ProvisioningProfileValidator.IsSafeRelativePath);
 

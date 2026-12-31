@@ -28,7 +28,7 @@ public sealed class ProvisioningExportTests : IDisposable
     {
         Directory.CreateDirectory(At("source"));
         await File.WriteAllBytesAsync(At("source", "fundo.png"), [1]);
-        var json = """{"schemaVersion":2,"metadata":{"name":"NAME"},"appearance":{"wallpaper":{"mode":"Single","items":[{"relativePath":"fundo.png"}]}}}""";
+        var json = """{"schemaVersion":3,"metadata":{"name":"NAME"},"appearance":{"wallpaper":{"mode":"Single","items":[{"relativePath":"fundo.png"}]}}}""";
         await File.WriteAllTextAsync(At("source", name + ".json"), json.Replace("NAME", name, StringComparison.Ordinal));
         await vm.ImportFileAsync(At("source", name + ".json"));
     }

@@ -8,7 +8,7 @@ public sealed class GeneralSchemaTests
     [Fact]
     public void JsonRoundTripsAndEmptyGroupsStayValid()
     {
-        var profile = ProvisioningProfileSerializer.Parse("""{"schemaVersion":2}""").Value!;
+        var profile = ProvisioningProfileSerializer.Parse("""{"schemaVersion":3}""").Value!;
         Assert.Null(profile.System.Explorer);
         Assert.Null(profile.System.Dns);
 
@@ -26,11 +26,10 @@ public sealed class GeneralSchemaTests
     [Fact]
     public void NullGroupsFromJsonBecomeEmptyGroups()
     {
-        var profile = ProvisioningProfileSerializer.Parse("""{"schemaVersion":2,"appearance":null,"system":null,"software":null}""").Value!;
+        var profile = ProvisioningProfileSerializer.Parse("""{"schemaVersion":3,"appearance":null,"system":null}""").Value!;
 
         Assert.NotNull(profile.Appearance);
         Assert.NotNull(profile.System);
-        Assert.Null(profile.Software);
     }
 
     [Theory]
@@ -45,7 +44,7 @@ public sealed class GeneralSchemaTests
     {
         var profile = new ProvisioningProfile
         {
-            SchemaVersion = 2,
+            SchemaVersion = 3,
             System = new() { Dns = new() { Preset = DnsPreset.Custom, Primary = address } },
         };
 

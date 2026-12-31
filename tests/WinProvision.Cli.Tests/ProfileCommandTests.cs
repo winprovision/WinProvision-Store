@@ -7,8 +7,8 @@ namespace WinProvision.Cli.Tests;
 public sealed class ProfileCommandTests
 {
     [Theory]
-    [InlineData("""{"schemaVersion":2,"system":{"longPaths":true}}""", ExitCodes.Success)]
-    [InlineData("""{"schemaVersion":2,"software":{"packages":[{"provider":"winget","id":"Git.Git"}]}}""", ExitCodes.Usage)]
+    [InlineData("""{"schemaVersion":3,"system":{"longPaths":true}}""", ExitCodes.Success)]
+    [InlineData("""{"schemaVersion":3,"software":{"packages":[{"provider":"winget","id":"Git.Git"}]}}""", ExitCodes.Usage)]
     public async Task ProfileValidateReportsTheResult(string json, int expected)
     {
         var file = Path.Combine(Path.GetTempPath(), $"wp-profile-{Guid.NewGuid():N}.json");

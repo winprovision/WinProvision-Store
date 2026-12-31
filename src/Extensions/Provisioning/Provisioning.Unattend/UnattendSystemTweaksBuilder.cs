@@ -1,5 +1,6 @@
 // Estrutura e comandos adaptados de unattend-generator (modifier/*.cs).
 // Copyright (c) 2024-2026 Christoph Schneegans. MIT License.
+using WinProvision.Contracts.Provisioning;
 using static WinProvision.Providers.Provisioning.Unattend.UnattendXmlBuilder;
 
 namespace WinProvision.Providers.Provisioning.Unattend;
@@ -10,7 +11,7 @@ internal static class UnattendSystemTweaksBuilder
     internal static void AddSystemSteps(UnattendBuildContext c)
     {
         const string policies = @"SOFTWARE\Policies\Microsoft";
-        foreach (var tweak in UnattendCatalogs.Tweaks.Where(t => c.Plan.System.Tweaks.Contains(t.Id)))
+        foreach (var tweak in WindowsCatalogs.Tweaks.Where(t => c.Plan.System.Tweaks.Contains(t.Id)))
         {
             switch (tweak.Id)
             {

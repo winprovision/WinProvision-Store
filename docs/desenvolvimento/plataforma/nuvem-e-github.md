@@ -20,7 +20,7 @@ Este guia documenta os módulos `Platform.GitHubAuth`, `Platform.CloudBackup` e 
 - Estrutura validada estritamente (`SyncPaths`), bloqueando qualquer caminho fora do padrão ou com `..`:
   - `manifest.json`
   - `profiles/<id>.json`
-  - `wallpapers/<sha256>.<ext>` (deduplicados por hash SHA-256)
+  - `wallpapers/<sha256>.<ext>` (deduplicados por hash SHA-256): imagens de `appearance.wallpaper.items[]` e `appearance.lockScreen.image` dos perfis. Se algum perfil local for ilegível ou de outra `schemaVersion`, ou faltar uma imagem, nenhuma imagem remota é apagada.
   - `collections/<id>.json`
   - `office/configuration.xml`
 

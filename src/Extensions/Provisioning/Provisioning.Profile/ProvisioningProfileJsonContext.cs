@@ -36,6 +36,9 @@ public static class ProvisioningProfileSerializer
         ProvisioningProfile? profile;
         try
         {
+            // Antes do resto: um perfil antigo tem campos que não existem mais e viraria "campo desconhecido".
+            if (HasOtherSchemaVersion(json.TrimStart('\uFEFF')))
+                return Invalid(ProvisioningProfileValidator.UnsupportedVersionMessage);
             profile = JsonSerializer.Deserialize(json.TrimStart('\uFEFF'), ProvisioningProfileJsonContext.Default.ProvisioningProfile);
         }
         catch (JsonException ex)
@@ -50,12 +53,19 @@ public static class ProvisioningProfileSerializer
         // "appearance": null no JSON viraria uma seção nula; o restante do código espera os dois grupos.
         profile.Appearance ??= new();
         profile.System ??= new();
-        // Programas e Office são do App (coleção e office.xml).
-        if (profile.Software is { } software && (software.Packages is { Count: > 0 } || software.Office is not null))
-            return Invalid("o perfil não instala mais programas nem o Office: use uma coleção de pacotes e o office.xml (collection apply).");
-        profile.Software = null;
         var errors = ProvisioningProfileValidator.Validate(profile);
         return errors.Count == 0 ? OperationResults.Ok(profile) : Invalid(string.Join(" ", errors));
+    }
+
+    private static bool HasOtherSchemaVersion(string json)
+    {
+        using var document = JsonDocument.Parse(json,
+            new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+        return document.RootElement.ValueKind == JsonValueKind.Object
+            && document.RootElement.EnumerateObject().Any(property =>
+                property.Name.Equals("schemaVersion", StringComparison.OrdinalIgnoreCase)
+                && property.Value.ValueKind == JsonValueKind.Number
+                && !(property.Value.TryGetInt32(out var version) && version == ProvisioningProfile.CurrentSchemaVersion));
     }
 
     private static OperationResult<ProvisioningProfile> Invalid(string message) =>

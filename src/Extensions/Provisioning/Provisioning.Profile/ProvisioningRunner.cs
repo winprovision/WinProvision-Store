@@ -5,6 +5,7 @@ namespace WinProvision.Providers.Provisioning.Profile;
 
 /// <summary>
 /// Aplica um perfil na ordem: validação → tema → barra de tarefas → papel de parede → política de bloqueio → sistema → recursos avançados.
+/// Tela de bloqueio, ajustes do catálogo e remoção de aplicativos ainda não são aplicados: saem como etapas puladas, com aviso (a simulação não avisa).
 /// Uma etapa que falha não impede as demais, exceto a validação. Com <c>dryRun</c> só descreve o que faria.
 /// </summary>
 public sealed class ProvisioningRunner(
@@ -17,8 +18,7 @@ public sealed class ProvisioningRunner(
     AdvancedFeaturesApplier advanced,
     ProvisioningLog? log = null,
     IDesktopShell? desktop = null,
-    MachineSettingsApplier? machine = null,
-    TempCleanupApplier? cleanup = null)
+    MachineSettingsApplier? machine = null)
 {
     private readonly ProvisioningLog _log = log ?? ProvisioningLog.Default;
 
@@ -162,11 +162,15 @@ public sealed class ProvisioningRunner(
             await StepAsync($"drive:{drive.Letter}", $"mapear {drive.Letter} para {drive.Path}",
                 () => advanced.ApplyDriveAsync(drive, cancellationToken));
 
-        // Por último: os ajustes anteriores podem ter usado as pastas temporárias.
-        if (system?.TempCleanup is { } temp && (temp.UserTemp == true || temp.WindowsTemp == true))
-            await StepAsync("tempCleanup", "apagar arquivos temporários antigos", () => cleanup is null
-                ? Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "a limpeza não está disponível neste host."))
-                : cleanup.ApplyAsync(temp, cancellationToken));
+        var lockScreen = profile.Appearance?.LockScreen;
+        if (lockScreen?.Image is not null)
+            NotApplied("lockScreenImage", "a imagem da tela de bloqueio");
+        if (lockScreen?.DisableTips == true)
+            NotApplied("lockScreenTips", "desligar as dicas e os anúncios da tela de bloqueio");
+        if (system?.Tweaks is { Count: > 0 } tweaks)
+            NotApplied("tweaks", $"ajustes do Windows ({string.Join(", ", tweaks)})");
+        if (system?.RemovedApps is { Count: > 0 } apps)
+            NotApplied("removedApps", $"remoção de aplicativos ({string.Join(", ", apps)})");
 
         if (shellChanged && !dryRun)
             RefreshShell();
@@ -174,6 +178,9 @@ public sealed class ProvisioningRunner(
         _log.Write(ProvisioningHistory.End);
 
         return new ProvisioningReport(dryRun, steps);
+
+        void NotApplied(string name, string description) => Add(steps, name, ProvisioningStepStatus.Skipped,
+            $"não aplicado: {description}. Esta versão ainda não aplica este item; nada foi alterado.", 0, warning: !dryRun);
 
         Task<bool> MachineStepAsync(string name, string description, Func<MachineSettingsApplier, Task<OperationResult>> action) =>
             StepAsync(name, description, () => machine is null

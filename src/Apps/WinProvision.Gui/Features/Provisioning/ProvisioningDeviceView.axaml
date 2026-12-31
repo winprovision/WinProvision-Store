@@ -60,12 +60,5 @@
         <TextBox Text="{Binding OemSupportPhone}" MaxLength="128" PlaceholderText="{t:Translate Support phone}" AutomationProperties.Name="{t:Translate Support phone}"/>
       </StackPanel>
     </Expander>
-
-    <vm:SettingsRow Icon="icon:action.clean" Header="{t:Translate Clean user temporary files}" Description="{t:Translate Deletes files older than 7 days}">
-      <ToggleSwitch IsChecked="{Binding CleanUserTemp}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Clean user temporary files}"/>
-    </vm:SettingsRow>
-    <vm:SettingsRow Icon="icon:action.clean" Header="{t:Translate Clean Windows temporary files}" Description="{t:Translate Deletes files older than 7 days that you have access to}">
-      <ToggleSwitch IsChecked="{Binding CleanWindowsTemp}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Clean Windows temporary files}"/>
-    </vm:SettingsRow>
   </StackPanel>
 </UserControl>

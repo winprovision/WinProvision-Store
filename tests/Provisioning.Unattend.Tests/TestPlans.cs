@@ -1,3 +1,4 @@
+using WinProvision.Contracts.Provisioning;
 using System.Xml.Linq;
 using WinProvision.Providers.Provisioning.Unattend;
 
@@ -44,7 +45,7 @@ internal static class TestPlans
         },
         System = new()
         {
-            Tweaks = [.. UnattendCatalogs.Tweaks.Select(t => t.Id)],
+            Tweaks = [.. WindowsCatalogs.Tweaks.Select(t => t.Id)],
             NumLock = UnattendLockKey.On, CapsLock = UnattendLockKey.Disabled,
             StickyKeys = UnattendStickyKeys.Disabled,
             Disable8Dot3Names = true,
@@ -52,7 +53,7 @@ internal static class TestPlans
         },
         AppsAndScripts = new()
         {
-            RemovedApps = [.. UnattendAppCatalog.Bloatware.Select(a => a.Id)],
+            RemovedApps = [.. WindowsCatalogs.Apps.Select(a => a.Id)],
             Scripts =
             [
                 new(UnattendScriptStage.System, UnattendScriptType.Cmd, "echo \"a & b\" > %TEMP%\\x.txt"),

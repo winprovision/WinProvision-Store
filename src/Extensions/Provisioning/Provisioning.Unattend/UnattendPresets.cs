@@ -1,3 +1,5 @@
+using WinProvision.Contracts.Provisioning;
+
 namespace WinProvision.Providers.Provisioning.Unattend;
 
 public sealed record UnattendPreset(string Id, string Name, string Description, Func<UnattendPlan> Create);
@@ -21,7 +23,7 @@ public static class UnattendPresets
         All.FirstOrDefault(preset => string.Equals(preset.Id, id, StringComparison.OrdinalIgnoreCase));
 
     private static List<string> Recommended() =>
-        [.. UnattendAppCatalog.Bloatware.Where(app => app.Recommended).Select(app => app.Id)];
+        [.. WindowsCatalogs.Apps.Where(app => app.Recommended).Select(app => app.Id)];
 
     private static UnattendScript WinProvisionScript() =>
         new(UnattendScriptStage.FirstLogon, UnattendScriptType.Ps1, UnattendFirstLogonBuilder.BuildWinProvisionSnippet());

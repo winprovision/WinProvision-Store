@@ -426,8 +426,7 @@ public static class CliComposition
                 new TerminalSettingsApplier(),
                 new AdvancedFeaturesApplier(registryService, processRunner, elevationModule.Elevation),
                 desktop: desktop,
-                machine: new MachineSettingsApplier(registryService, processRunner, elevationModule.Elevation),
-                cleanup: new TempCleanupApplier()),
+                machine: new MachineSettingsApplier(registryService, processRunner, elevationModule.Elevation)),
             new GitHubProfileClient(backupHttp, gitHubAuth));
 
         var scheduler = new SchedulerService(

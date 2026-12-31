@@ -25,27 +25,22 @@ public enum EnvironmentScope { User, Machine }
 
 public sealed class ProvisioningProfile
 {
-    /// <summary>Versão 2: seções agrupadas em <c>appearance</c>, <c>system</c> e <c>software</c>. Não há leitura da versão 1.</summary>
-    public const int CurrentSchemaVersion = 2;
+    /// <summary>Versão 3: só ajustes, em <c>appearance</c> e <c>system</c>. Não há leitura das versões anteriores.</summary>
+    public const int CurrentSchemaVersion = WinProvision.Contracts.Provisioning.ProfileSchema.CurrentVersion;
 
     public int SchemaVersion { get; set; }
     public ProfileMetadata? Metadata { get; set; }
     public AppearanceSection Appearance { get; set; } = new();
     public SystemSection System { get; set; } = new();
-
-    /// <summary>
-    /// Só para ler perfis gravados quando o perfil também instalava: a seção vazia é descartada na leitura; com programas
-    /// ou Office, o perfil é recusado. Nunca é gravada.
-    /// </summary>
-    public LegacySoftwareSection? Software { get; set; }
 }
 
-/// <summary>Aparência do Windows: tema, papel de parede e barra de tarefas.</summary>
+/// <summary>Aparência do Windows: tema, papel de parede, barra de tarefas e tela de bloqueio.</summary>
 public sealed class AppearanceSection
 {
     public ThemeSection? Theme { get; set; }
     public WallpaperSection? Wallpaper { get; set; }
     public TaskbarSection? Taskbar { get; set; }
+    public LockScreenSection? LockScreen { get; set; }
 }
 
 /// <summary>Configuração da máquina e do usuário. Campo ausente não altera o Windows.</summary>
@@ -66,14 +61,12 @@ public sealed class SystemSection
     public PowerTimeoutsSection? PowerTimeouts { get; set; }
     public ClockSection? Clock { get; set; }
     public OemSection? Oem { get; set; }
-    public TempCleanupSection? TempCleanup { get; set; }
-}
 
-/// <summary>Restos de <c>software</c>: ver <see cref="ProvisioningProfile.Software"/>.</summary>
-public sealed class LegacySoftwareSection
-{
-    public List<System.Text.Json.JsonElement>? Packages { get; set; }
-    public System.Text.Json.JsonElement? Office { get; set; }
+    /// <summary>Ids de <c>WindowsCatalogs.Tweaks</c>, limitados a <see cref="ProvisioningProfileValidator.ProfileTweaks"/>.</summary>
+    public List<string>? Tweaks { get; set; }
+
+    /// <summary>Ids de <c>WindowsCatalogs.Apps</c>.</summary>
+    public List<string>? RemovedApps { get; set; }
 }
 
 /// <summary>Arquivo citado pelo perfil: caminho relativo ao perfil ou <c>owner/repo/caminho[@ref]</c> no GitHub.</summary>
@@ -117,6 +110,15 @@ public sealed class ThemeSection
     public ThemeMode SystemMode { get; set; }
     public string? AccentColorHex { get; set; }
     public bool? EnableTransparency { get; set; }
+}
+
+/// <summary>Tela de bloqueio. Campo ausente não altera o Windows.</summary>
+public sealed class LockScreenSection
+{
+    public WallpaperItem? Image { get; set; }
+
+    /// <summary>Desliga as dicas e os anúncios da tela de bloqueio.</summary>
+    public bool? DisableTips { get; set; }
 }
 
 /// <summary>Cada campo ausente mantém o que o Windows já tem.</summary>

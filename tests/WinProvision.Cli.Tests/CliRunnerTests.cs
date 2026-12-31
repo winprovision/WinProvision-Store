@@ -285,17 +285,17 @@ public sealed class CliRunnerTests
     [Fact]
     public async Task ApplyNoLongerAcceptsPhase()
     {
-        var (code, harness) = await ApplyJsonAsync("""{"schemaVersion":2}""", "--phase", "first-logon");
+        var (code, harness) = await ApplyJsonAsync("""{"schemaVersion":3}""", "--phase", "first-logon");
 
         Assert.Equal(ExitCodes.Usage, code);
         Assert.Contains("--phase", harness.Error.ToString());
     }
 
-    /// <summary>schemaVersion 2 segue para o perfil declarativo (aqui sem o serviço, por isso o erro é de indisponibilidade).</summary>
+    /// <summary>schemaVersion 3 segue para o perfil declarativo (aqui sem o serviço, por isso o erro é de indisponibilidade).</summary>
     [Fact]
     public async Task ApplyDeclarativeProfileGoesToTheProfileEngine()
     {
-        var (code, harness) = await ApplyJsonAsync("""{"schemaVersion":2}""");
+        var (code, harness) = await ApplyJsonAsync("""{"schemaVersion":3}""");
 
         Assert.Equal(ExitCodes.Failure, code);
         Assert.Contains("indisponível", harness.Error.ToString());

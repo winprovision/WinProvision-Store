@@ -33,7 +33,7 @@ Para regras de contribuição e validação antes de abrir pull request, consult
 
 | Documento | Conteúdo |
 | --- | --- |
-| [provisionamento/perfis-e-fases.md](provisionamento/perfis-e-fases.md) | `Provisioning.Profile` (schema v2 e validação estrita). |
+| [provisionamento/perfis-e-fases.md](provisionamento/perfis-e-fases.md) | `Provisioning.Profile` (schema v3 e validação estrita). |
 | [provisionamento/unattend-e-midia.md](provisionamento/unattend-e-midia.md) | `Provisioning.Unattend` (passes, `LabConfig`, anti-XXE, primeiro logon) e mídia WinPE própria. |
 
 ## Office

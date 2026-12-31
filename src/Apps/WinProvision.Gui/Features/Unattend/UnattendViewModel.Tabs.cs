@@ -1,4 +1,5 @@
 // Abas 4 a 6 (BLOCO-259): aparência, sistema, aplicativos e scripts.
+using WinProvision.Contracts.Provisioning;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -167,9 +168,9 @@ public sealed partial class UnattendViewModel
     public IReadOnlyList<UnattendChoice> TweakFilters => _tweakFilters ??=
     [
         new("", $"{Localizer.T("All")} ({ListedTweaks.Count})"),
-        new(UnattendTweakCategory.Security, Localizer.T("Security")),
-        new(UnattendTweakCategory.UpdateAndEdge, Localizer.T("Update and Edge")),
-        new(UnattendTweakCategory.Performance, Localizer.T("Performance")),
+        new(WindowsTweakCategory.Security, Localizer.T("Security")),
+        new(WindowsTweakCategory.UpdateAndEdge, Localizer.T("Update and Edge")),
+        new(WindowsTweakCategory.Performance, Localizer.T("Performance")),
     ];
 
     private IReadOnlyList<UnattendChoice>? _tweakFilters;
@@ -179,8 +180,8 @@ public sealed partial class UnattendViewModel
         ListedTweaks.Count(t => _plan.System.Tweaks.Contains(t.Id)));
 
     /// <summary>BitLocker, caminhos longos e scripts do PowerShell têm chave própria na etapa: não se repetem na lista.</summary>
-    private static IReadOnlyList<UnattendTweak> ListedTweaks { get; } =
-        [.. UnattendCatalogs.Tweaks.Where(t => t.Id is not ("PreventDeviceEncryption" or "EnableLongPaths" or "AllowPowerShellScripts"))];
+    private static IReadOnlyList<WindowsTweak> ListedTweaks { get; } =
+        [.. WindowsCatalogs.Tweaks.Where(t => t.Id is not ("PreventDeviceEncryption" or "EnableLongPaths" or "AllowPowerShellScripts"))];
 
     public UnattendChoice? TweakFilter
     {
@@ -196,7 +197,7 @@ public sealed partial class UnattendViewModel
     }
 
     private void RebuildTweaks() => Rebuild(Tweaks,
-        ListedTweaks.Where(t => _tweakFilter?.Value is not UnattendTweakCategory category || t.Category == category).Select(t => (t.Id, t.Name)),
+        ListedTweaks.Where(t => _tweakFilter?.Value is not WindowsTweakCategory category || t.Category == category).Select(t => (t.Id, t.Name)),
         _plan.System.Tweaks,
         (id, on) => Windows(s => s with { Tweaks = With(s.Tweaks, id, on) }, nameof(Tweaks)));
 
@@ -255,7 +256,7 @@ public sealed partial class UnattendViewModel
     }
 
     public string AppsTitle => string.Format(System.Globalization.CultureInfo.CurrentCulture,
-        Localizer.T("Remove bloatware ({0} available)"), UnattendAppCatalog.Bloatware.Count);
+        Localizer.T("Remove bloatware ({0} available)"), WindowsCatalogs.Apps.Count);
 
     public string SelectedAppsText => string.Format(System.Globalization.CultureInfo.CurrentCulture,
         Localizer.T("{0} selected"), _plan.AppsAndScripts.RemovedApps.Count);
@@ -263,7 +264,7 @@ public sealed partial class UnattendViewModel
     private void RebuildApps()
     {
         Rebuild(Apps,
-            UnattendAppCatalog.Bloatware.Where(a => a.Name.Contains(_appFilter, StringComparison.CurrentCultureIgnoreCase)).Select(a => (a.Id, a.Name)),
+            WindowsCatalogs.Apps.Where(a => a.Name.Contains(_appFilter, StringComparison.CurrentCultureIgnoreCase)).Select(a => (a.Id, a.Name)),
             _plan.AppsAndScripts.RemovedApps,
             (id, on) =>
             {
@@ -275,7 +276,7 @@ public sealed partial class UnattendViewModel
 
     /// <summary>Ex.: <c>14 aplicativos selecionados de 60 disponíveis</c>.</summary>
     public string BloatwareSummary => string.Format(System.Globalization.CultureInfo.CurrentCulture,
-        Localizer.T("{0} apps selected out of {1} available"), _plan.AppsAndScripts.RemovedApps.Count, UnattendAppCatalog.Bloatware.Count);
+        Localizer.T("{0} apps selected out of {1} available"), _plan.AppsAndScripts.RemovedApps.Count, WindowsCatalogs.Apps.Count);
 
     public Func<BloatwarePicker, Task<bool>>? ShowBloatware { get; set; }
 
@@ -288,7 +289,7 @@ public sealed partial class UnattendViewModel
     }
 
     [RelayCommand]
-    private void RecommendedApps() => SelectApps([.. UnattendAppCatalog.Bloatware.Where(a => a.Recommended).Select(a => a.Id)]);
+    private void RecommendedApps() => SelectApps([.. WindowsCatalogs.Apps.Where(a => a.Recommended).Select(a => a.Id)]);
 
     [RelayCommand]
     private void ClearApps() => SelectApps([]);

@@ -1,3 +1,5 @@
+using WinProvision.Contracts.Provisioning;
+
 namespace WinProvision.Providers.Provisioning.Unattend;
 
 // Modelo declarativo do arquivo de resposta. A paridade conceitual segue unattend-generator
@@ -133,7 +135,7 @@ public sealed record UnattendSystemSection
 {
     public UnattendExpressSettings ExpressSettings { get; set; } = UnattendExpressSettings.DisableAll;
 
-    /// <summary>Ids de <see cref="UnattendCatalogs.Tweaks"/>.</summary>
+    /// <summary>Ids de <see cref="WindowsCatalogs.Tweaks"/>.</summary>
     public IReadOnlyList<string> Tweaks { get; set; } = [];
 
     public UnattendLockKey NumLock { get; set; }
@@ -156,7 +158,7 @@ public sealed record UnattendComponent(string Name, string Pass, string Xml);
 
 public sealed record UnattendAppsSection
 {
-    /// <summary>Ids de <see cref="UnattendAppCatalog.Bloatware"/>.</summary>
+    /// <summary>Ids de <see cref="WindowsCatalogs.Apps"/>.</summary>
     public IReadOnlyList<string> RemovedApps { get; set; } = [];
 
     public IReadOnlyList<UnattendScript> Scripts { get; set; } = [];

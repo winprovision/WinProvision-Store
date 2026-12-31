@@ -81,7 +81,7 @@ Principais áreas e arquivos adaptados:
 
 - **Copyright:** Copyright (c) 2024-2026 Christoph Schneegans — **MIT License**
 - **Origem:** <https://github.com/cschneegans/unattend-generator>
-- **Escopo de reuso:** tabelas, scripts de apoio e lógica de geração do arquivo de resposta em `src/Extensions/Provisioning/Provisioning.Unattend/` (catálogos, `Resources/`, script do Windows PE, DiskPart e comandos por estágio).
+- **Escopo de reuso:** tabelas, scripts de apoio e lógica de geração do arquivo de resposta em `src/Extensions/Provisioning/Provisioning.Unattend/` (catálogos, `Resources/`, script do Windows PE, DiskPart e comandos por estágio) e catálogo de aplicativos removíveis em `src/Foundation/WinProvision.Contracts/Provisioning/WindowsCatalogs.cs`.
 
 ```text
 MIT License

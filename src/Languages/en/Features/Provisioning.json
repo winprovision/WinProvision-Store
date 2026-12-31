@@ -210,10 +210,6 @@
   "Shown in the Windows About page": "Shown in the Windows About page",
   "Support website": "Support website",
   "Support phone": "Support phone",
-  "Clean user temporary files": "Clean user temporary files",
-  "Deletes files older than 7 days": "Deletes files older than 7 days",
-  "Clean Windows temporary files": "Clean Windows temporary files",
-  "Deletes files older than 7 days that you have access to": "Deletes files older than 7 days that you have access to",
   "Profile applied with {0} warning(s): {1}": "Profile applied with {0} warning(s): {1}",
   "Cancelling the profile...": "Cancelling the profile...",
   "Profile cancelled. What had already been applied stays on this PC.": "Profile cancelled. What had already been applied stays on this PC.",
@@ -259,5 +255,9 @@
   "Search profiles and settings": "Search profiles and settings",
   "At first logon the file applies the WinProvision\\App folder. Export it on the App page and put it on the installation USB drive.": "At first logon the file applies the WinProvision\\App folder. Export it on the App page and put it on the installation USB drive.",
   "The profile {0} will be applied now and may change settings and Windows. Continue?": "The profile {0} will be applied now and may change settings and Windows. Continue?",
-  "Profiles and wallpapers saved in your private cloud": "Profiles and wallpapers saved in your private cloud"
+  "Profiles and wallpapers saved in your private cloud": "Profiles and wallpapers saved in your private cloud",
+  "Windows settings in the profile": "Windows settings in the profile",
+  "Windows tweaks": "Windows tweaks",
+  "Lock screen": "Lock screen",
+  "Turn off tips and ads on the lock screen": "Turn off tips and ads on the lock screen"
 }

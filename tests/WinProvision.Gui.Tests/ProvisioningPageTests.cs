@@ -131,13 +131,64 @@ public sealed class ProvisioningPageTests : IDisposable
     }
 
     [Fact]
+    public void WindowsSettingsAndLockScreenSurviveSaveAndReload()
+    {
+        var vm = Create();
+        vm.ProfileTweaks.Single(t => t.Id == "DisableUac").IsChecked = true;
+        vm.RecommendedProfileAppsCommand.Execute(null);
+        vm.DisableLockScreenTips = true;
+        vm.Prompt = (_, _, _) => Task.FromResult<string?>("o/r/bloqueio.png");
+        vm.AddRemoteLockScreenImageCommand.Execute(null);
+
+        var reloaded = Create();
+        var saved = reloaded.SelectedProfile.Profile;
+
+        Assert.Equal(["DisableUac"], saved.System.Tweaks!);
+        Assert.Contains("Copilot", saved.System.RemovedApps!);
+        Assert.True(reloaded.ProfileApps.Single(a => a.Id == "Copilot").IsChecked);
+        Assert.True(reloaded.DisableLockScreenTips);
+        Assert.Equal("bloqueio.png", reloaded.LockScreenImageName);
+        Assert.DoesNotContain(reloaded.ProfileTweaks, t => t.Id is "EnableLongPaths" or "AllowPowerShellScripts");
+
+        reloaded.ClearProfileAppsCommand.Execute(null);
+        reloaded.ProfileTweaks.Single(t => t.Id == "DisableUac").IsChecked = false;
+        reloaded.RemoveLockScreenImageCommand.Execute(null);
+        reloaded.DisableLockScreenTips = false;
+
+        var cleared = Create().SelectedProfile.Profile;
+        Assert.Null(cleared.System.Tweaks);
+        Assert.Null(cleared.System.RemovedApps);
+        Assert.Null(cleared.Appearance.LockScreen);
+    }
+
+    [Fact]
+    public async Task EmptyListsAndEmptyLockScreenAreNotCountedAsChanges()
+    {
+        var source = Path.Combine(_directory, "origem");
+        Directory.CreateDirectory(source);
+        await File.WriteAllTextAsync(Path.Combine(source, "vazio.json"), """
+            { "schemaVersion": 3, "appearance": { "lockScreen": {} }, "system": { "tweaks": [], "removedApps": [] } }
+            """);
+        var vm = Create();
+        var empty = vm.SummarySystem;
+
+        await vm.ImportFileAsync(Path.Combine(source, "vazio.json"));
+
+        Assert.Equal("vazio", vm.SelectedProfile.Name);
+        Assert.Equal(empty, vm.SummarySystem);
+        Assert.False(vm.Readiness[2].IsOk);
+        Assert.DoesNotContain("bloqueio", vm.ReviewCards[2].Summary, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Lock screen", vm.ReviewCards[2].Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ImportKeepsImagesAlongsideTheProfile()
     {
         var source = Path.Combine(_directory, "origem");
         Directory.CreateDirectory(source);
         await File.WriteAllBytesAsync(Path.Combine(source, "fundo.png"), [1]);
         await File.WriteAllTextAsync(Path.Combine(source, "profile.json"), """
-            { "schemaVersion": 2, "metadata": { "name": "Com imagem" },
+            { "schemaVersion": 3, "metadata": { "name": "Com imagem" },
               "appearance": { "wallpaper": { "mode": "Single", "items": [ { "relativePath": "fundo.png" } ] } } }
             """);
         var vm = Create();

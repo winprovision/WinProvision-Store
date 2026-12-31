@@ -7,7 +7,7 @@ namespace Provisioning.Profile.Tests;
 public sealed class RunnerTests
 {
     private const string Profile = """
-        {"schemaVersion":2,
+        {"schemaVersion":3,
          "appearance":{"theme":{"appsMode":"Dark"},
            "wallpaper":{"mode":"Single","lockChanges":true,"items":[{"relativePath":"a.jpg"}]}},
          "system":{"explorer":{"showFileExtensions":true}}}
@@ -46,7 +46,7 @@ public sealed class RunnerTests
         using var harness = new Harness();
 
         // Não há settings.json do Terminal na pasta de teste.
-        var report = await harness.RunAsync("""{"schemaVersion":2,"system":{"terminal":{"defaultProfile":"Cmd"}}}""");
+        var report = await harness.RunAsync("""{"schemaVersion":3,"system":{"terminal":{"defaultProfile":"Cmd"}}}""");
 
         Assert.True(report.Succeeded);
         Assert.True(report.HasWarnings);
@@ -81,19 +81,19 @@ public sealed class RunnerTests
     public async Task RefreshesExplorerOnceWhenShellSettingsChange()
     {
         using var harness = new Harness();
-        await harness.RunAsync("""{"schemaVersion":2,"appearance":{"theme":{"appsMode":"Dark"},"taskbar":{"alignment":"Left"}},"system":{"explorer":{"showFileExtensions":true}}}""");
+        await harness.RunAsync("""{"schemaVersion":3,"appearance":{"theme":{"appsMode":"Dark"},"taskbar":{"alignment":"Left"}},"system":{"explorer":{"showFileExtensions":true}}}""");
         Assert.Equal(1, harness.Desktop.Calls.Count(c => c == "refresh-explorer"));
 
         using var dryRunHarness = new Harness();
-        await dryRunHarness.RunAsync("""{"schemaVersion":2,"system":{"explorer":{"showFileExtensions":true}}}""", dryRun: true);
+        await dryRunHarness.RunAsync("""{"schemaVersion":3,"system":{"explorer":{"showFileExtensions":true}}}""", dryRun: true);
         Assert.DoesNotContain("refresh-explorer", dryRunHarness.Desktop.Calls);
 
         using var noShellHarness = new Harness();
-        await noShellHarness.RunAsync("""{"schemaVersion":2,"system":{"powerPlan":"Balanced"}}""");
+        await noShellHarness.RunAsync("""{"schemaVersion":3,"system":{"powerPlan":"Balanced"}}""");
         Assert.DoesNotContain("refresh-explorer", noShellHarness.Desktop.Calls);
     }
 
-    private sealed class Harness : IDisposable
+    internal sealed class Harness : IDisposable
     {
         private readonly TempFolder _folder = new();
 
@@ -122,7 +122,7 @@ public sealed class RunnerTests
         }
     }
 
-    private const string PowerPlanThenExplorer = """{"schemaVersion":2,"system":{"powerPlan":"Balanced","longPaths":true,"powerShellExecutionPolicy":"RemoteSigned"}}""";
+    private const string PowerPlanThenExplorer = """{"schemaVersion":3,"system":{"powerPlan":"Balanced","longPaths":true,"powerShellExecutionPolicy":"RemoteSigned"}}""";
 
     /// <summary>A execução para na etapa cancelada e o log diz que foi cancelada, sem contar como falha.</summary>
     [Fact]

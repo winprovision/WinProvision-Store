@@ -1,3 +1,4 @@
+using WinProvision.Contracts.Provisioning;
 using WinProvision.Platform.Localization;
 using WinProvision.Providers.Provisioning.Unattend;
 
@@ -104,5 +105,5 @@ public sealed partial class UnattendViewModel
     }
 
     private static HashSet<string> RecommendedAppIds { get; } =
-        [.. UnattendAppCatalog.Bloatware.Where(a => a.Recommended).Select(a => a.Id)];
+        [.. WindowsCatalogs.Apps.Where(a => a.Recommended).Select(a => a.Id)];
 }

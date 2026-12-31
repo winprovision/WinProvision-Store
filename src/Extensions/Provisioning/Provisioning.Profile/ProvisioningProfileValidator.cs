@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Net;
 using System.Net.Sockets;
+using WinProvision.Contracts.Provisioning;
 
 namespace WinProvision.Providers.Provisioning.Profile;
 
@@ -9,6 +10,13 @@ public static class ProvisioningProfileValidator
     private static readonly string[] ImageExtensions = [".jpg", ".jpeg", ".png", ".bmp"];
     private static readonly SearchValues<char> InvalidNameChars = SearchValues.Create("<>:\"|?*\\/");
 
+    /// <summary>Ajustes do catálogo aceitos em <c>system.tweaks</c>: os que têm campo próprio no perfil ficam de fora.</summary>
+    public static IReadOnlyList<WindowsTweak> ProfileTweaks { get; } =
+        [.. WindowsCatalogs.Tweaks.Where(t => t.Id is not ("EnableLongPaths" or "AllowPowerShellScripts"))];
+
+    public static string UnsupportedVersionMessage =>
+        $"schemaVersion deve ser {ProvisioningProfile.CurrentSchemaVersion}: perfis de outra versão não são lidos, recrie o perfil.";
+
     /// <summary>Todos os problemas encontrados; lista vazia significa perfil válido.</summary>
     public static IReadOnlyList<string> Validate(ProvisioningProfile profile)
     {
@@ -16,7 +24,7 @@ public static class ProvisioningProfileValidator
         var errors = new List<string>();
 
         if (profile.SchemaVersion != ProvisioningProfile.CurrentSchemaVersion)
-            errors.Add($"schemaVersion deve ser {ProvisioningProfile.CurrentSchemaVersion}.");
+            errors.Add(UnsupportedVersionMessage);
 
         if (profile.Appearance is { } appearance)
             ValidateAppearance(appearance, errors);
@@ -38,8 +46,6 @@ public static class ProvisioningProfileValidator
             && new[] { oem.Manufacturer, oem.Model, oem.SupportUrl, oem.SupportPhone }
                 .Any(value => value is not null && (value.Length > OemSection.MaxLength || value.Any(char.IsControl))))
             errors.Add($"system.oem aceita textos de até {OemSection.MaxLength} caracteres, em uma linha.");
-        if (system.TempCleanup?.MinimumAgeDays is < 1 or > TempCleanupSection.MaxAgeDays)
-            errors.Add($"system.tempCleanup.minimumAgeDays deve ficar entre 1 e {TempCleanupSection.MaxAgeDays}.");
     }
 
     public const int MinFontSize = 8;
@@ -154,6 +160,9 @@ public static class ProvisioningProfileValidator
         {
             errors.Add("appearance.taskbar: alignment (Left ou Center) ou search (Hidden, Icon, Box ou IconAndLabel) inválido.");
         }
+
+        if (appearance.LockScreen?.Image is { } image)
+            ValidateImage(image, "appearance.lockScreen.image", errors);
     }
 
     private static void ValidateSystem(SystemSection system, List<string> errors)
@@ -170,6 +179,23 @@ public static class ProvisioningProfileValidator
         ValidateAssociations(system.FileAssociations ?? [], errors);
         ValidateDrives(system.NetworkDrives ?? [], errors);
         ValidateDevice(system, errors);
+        ValidateIds("system.tweaks", system.Tweaks, ProfileTweaks.Select(t => t.Id), errors);
+        ValidateIds("system.removedApps", system.RemovedApps, WindowsCatalogs.Apps.Select(a => a.Id), errors);
+    }
+
+    private static void ValidateIds(string field, List<string>? ids, IEnumerable<string> catalog, List<string> errors)
+    {
+        if (ids is null)
+            return;
+        var known = catalog.ToHashSet(StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < ids.Count; i++)
+        {
+            if (ids[i] is not { } id || !known.Contains(id))
+                errors.Add($"{field}[{i}]: id desconhecido '{ids[i]}'.");
+            else if (!seen.Add(id))
+                errors.Add($"{field}[{i}]: id repetido '{id}'.");
+        }
     }
 
     private static void ValidateDns(DnsSection dns, List<string> errors)
@@ -209,26 +235,27 @@ public static class ProvisioningProfileValidator
             errors.Add("appearance.wallpaper.mode Slideshow exige ao menos uma imagem.");
 
         for (var i = 0; i < items.Count; i++)
-        {
-            var item = items[i];
-            var at = $"appearance.wallpaper.items[{i}]";
-            if (item is null || (item.RelativePath is null && item.RemoteRef is null))
-            {
-                errors.Add($"{at} exige relativePath ou remoteRef.");
-                continue;
-            }
+            ValidateImage(items[i], $"appearance.wallpaper.items[{i}]", errors);
+    }
 
-            if (item.RelativePath is { } path && !IsSafeRelativePath(path))
-                errors.Add($"{at}.relativePath deve ser um caminho relativo sem '..'.");
-            if (item.RemoteRef is { } remote && !GitHubFileRef.TryParse(remote, out _))
-                errors.Add($"{at}.remoteRef deve ter o formato owner/repo/caminho[@ref].");
-            if (item.FileName is { } name && !IsSafeFileName(name))
-                errors.Add($"{at}.fileName deve ser apenas um nome de arquivo.");
-            if (item.Sha256 is { } hash && !(hash.Length == 64 && hash.All(char.IsAsciiHexDigit)))
-                errors.Add($"{at}.sha256 deve ter 64 dígitos hexadecimais.");
-            if (!ImageExtensions.Contains(Path.GetExtension(TargetName(item)), StringComparer.OrdinalIgnoreCase))
-                errors.Add($"{at} deve apontar para uma imagem {string.Join(", ", ImageExtensions)}.");
+    private static void ValidateImage(WallpaperItem? item, string at, List<string> errors)
+    {
+        if (item is null || (item.RelativePath is null && item.RemoteRef is null))
+        {
+            errors.Add($"{at} exige relativePath ou remoteRef.");
+            return;
         }
+
+        if (item.RelativePath is { } path && !IsSafeRelativePath(path))
+            errors.Add($"{at}.relativePath deve ser um caminho relativo sem '..'.");
+        if (item.RemoteRef is { } remote && !GitHubFileRef.TryParse(remote, out _))
+            errors.Add($"{at}.remoteRef deve ter o formato owner/repo/caminho[@ref].");
+        if (item.FileName is { } name && !IsSafeFileName(name))
+            errors.Add($"{at}.fileName deve ser apenas um nome de arquivo.");
+        if (item.Sha256 is { } hash && !(hash.Length == 64 && hash.All(char.IsAsciiHexDigit)))
+            errors.Add($"{at}.sha256 deve ter 64 dígitos hexadecimais.");
+        if (!ImageExtensions.Contains(Path.GetExtension(TargetName(item)), StringComparer.OrdinalIgnoreCase))
+            errors.Add($"{at} deve apontar para uma imagem {string.Join(", ", ImageExtensions)}.");
     }
 
     /// <summary>Nome do arquivo de destino: <c>fileName</c> ou o último segmento da referência.</summary>

@@ -39,7 +39,7 @@ public sealed class CloudSyncServiceTests : IDisposable
         File.WriteAllText(path, content);
     }
 
-    private const string WithImage = """{"wallpaper":{"items":[{"relativePath":"dev.assets/a.png"}]}}""";
+    private const string WithImage = """{"schemaVersion":3,"appearance":{"wallpaper":{"items":[{"relativePath":"dev.assets/a.png"}]}}}""";
 
     [Fact]
     public async Task UploadsOnlyChangedFilesAndStoresImagesByHash()
@@ -56,7 +56,7 @@ public sealed class CloudSyncServiceTests : IDisposable
         Assert.Contains(image, _github.Files.Keys);
         Assert.Contains("office/configuration.xml", _github.Files.Keys);
         var profile = JsonNode.Parse(_github.Files["profiles/dev.json"])!;
-        Assert.Equal(image, profile["wallpaper"]!["items"]![0]!["relativePath"]!.GetValue<string>());
+        Assert.Equal(image, profile["appearance"]!["wallpaper"]!["items"]![0]!["relativePath"]!.GetValue<string>());
 
         _github.Puts.Clear();
         await service.SyncNowAsync();
@@ -65,6 +65,38 @@ public sealed class CloudSyncServiceTests : IDisposable
         Write(folders.Office, "configuration.xml", "<Configuration changed=\"1\"/>");
         await service.SyncNowAsync();
         Assert.Equal(["office/configuration.xml", "manifest.json"], _github.Puts);
+    }
+
+    [Fact]
+    public async Task LockScreenImageIsUploadedAndRewritten()
+    {
+        var (service, folders) = Machine("a");
+        Write(folders.Profiles, "dev.json", """{"schemaVersion":3,"appearance":{"lockScreen":{"image":{"relativePath":"dev.assets/b.png"}}}}""");
+        Write(folders.Profiles, "dev.assets/b.png", "lock");
+
+        Assert.True((await service.SyncNowAsync()).IsSuccess);
+
+        var image = $"wallpapers/{SyncHashing.Sha256(Encoding.UTF8.GetBytes("lock"))}.png";
+        Assert.Contains(image, _github.Files.Keys);
+        var profile = JsonNode.Parse(_github.Files["profiles/dev.json"])!;
+        Assert.Equal(image, profile["appearance"]!["lockScreen"]!["image"]!["relativePath"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("""{"schemaVersion":2,"wallpaper":{"items":[{"relativePath":"dev.assets/a.png"}]}}""")]
+    [InlineData("""{"schemaVersion":4,"outroLugar":"dev.assets/a.png"}""")]
+    [InlineData("[]")]
+    public async Task UnrecognizedProfileNeverDeletesRemoteImages(string unrecognized)
+    {
+        var (service, folders) = Machine("a");
+        Write(folders.Profiles, "dev.json", WithImage);
+        Write(folders.Profiles, "dev.assets/a.png", "image");
+        await service.SyncNowAsync();
+
+        Write(folders.Profiles, "dev.json", unrecognized);
+        Assert.True((await service.SyncNowAsync()).IsSuccess);
+
+        Assert.Empty(_github.Deletes);
     }
 
     [Fact]

@@ -1,18 +1,20 @@
 # Perfis declarativos (`Provisioning.Profile`)
 
-Este guia documenta os detalhes técnicos do perfil declarativo v2 (`schemaVersion: 2`) e das garantias de segurança e idempotência na execução.
+Este guia documenta os detalhes técnicos do perfil declarativo v3 (`schemaVersion: 3`) e das garantias de segurança e idempotência na execução.
 
 Para o guia de uso pela interface e CLI, consulte [Perfis de provisionamento](../../uso/provisionamento/perfis-de-provisionamento.md).
 
-## Perfil declarativo v2 (`schemaVersion: 2`)
+## Perfil declarativo v3 (`schemaVersion: 3`)
 
 O perfil declarativo é um arquivo JSON puro (`profile.json`) com três seções de topo, só de ajustes do Windows:
 
 - **`metadata`**: identificação e metadados descritivos do perfil.
-- **`appearance`**: tema (`SystemDefault`, `Light`, `Dark`), papel de parede (`None`, `Single`, `Slideshow`, modo de ajuste e bloqueio reversível via `NoChangingWallPaper` em `HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\ActiveDesktop`) e barra de tarefas (alinhamento `Left`/`Center`, caixa de pesquisa `Hidden`/`Icon`/`Box`/`IconAndLabel` e demais ajustes visuais).
-- **`system`**: opções do Explorador de Arquivos (`HideFileExt`, `Hidden`, `ShowSuperHidden=0`, `LaunchTo`), `powerPlan` (`Balanced`, `HighPerformance`, `PowerSaver`), `dns` (`Automatic`, `Cloudflare`, `Google`, `Quad9`, `Custom`), `longPaths`, `powerShellExecutionPolicy` (`RemoteSigned`, escopo do usuário atual), `terminal`, `environmentVariables` (`User`/`Machine`), `fileAssociations`, `networkDrives`, `computerName`, `powerTimeouts`, `clock`, `oem` e `tempCleanup`.
+- **`appearance`**: tema (`SystemDefault`, `Light`, `Dark`), papel de parede (`None`, `Single`, `Slideshow`, modo de ajuste e bloqueio reversível via `NoChangingWallPaper` em `HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\ActiveDesktop`) e barra de tarefas (alinhamento `Left`/`Center`, caixa de pesquisa `Hidden`/`Icon`/`Box`/`IconAndLabel` e demais ajustes visuais) e `lockScreen` (`image`, com a mesma referência e validação das imagens do papel de parede, e `disableTips`).
+- **`system`**: opções do Explorador de Arquivos (`HideFileExt`, `Hidden`, `ShowSuperHidden=0`, `LaunchTo`), `powerPlan` (`Balanced`, `HighPerformance`, `PowerSaver`), `dns` (`Automatic`, `Cloudflare`, `Google`, `Quad9`, `Custom`), `longPaths`, `powerShellExecutionPolicy` (`RemoteSigned`, escopo do usuário atual), `terminal`, `environmentVariables` (`User`/`Machine`), `fileAssociations`, `networkDrives`, `computerName`, `powerTimeouts`, `clock`, `oem`, `tweaks` e `removedApps`. Os dois últimos são listas de ids do catálogo `WindowsCatalogs` (`WinProvision.Contracts`); id desconhecido ou repetido é erro, e `EnableLongPaths` e `AllowPowerShellScripts` não são aceitos em `tweaks` (use `longPaths` e `powerShellExecutionPolicy`).
 
-Programas e Office não fazem parte do perfil: são da coleção de pacotes e do `office.xml` (`winprovision collection apply`). Um perfil com `software.packages` ou `software.office` é recusado; uma seção `software` vazia, deixada por versões anteriores, é ignorada na leitura.
+`lockScreen`, `tweaks` e `removedApps` ainda não são aplicados: o executor os registra como etapas `Skipped` com aviso.
+
+Programas e Office não fazem parte do perfil: são da coleção de pacotes e do `office.xml` (`winprovision collection apply`). Perfis de outra `schemaVersion` são recusados, sem conversão.
 
 ### Fonte única de verdade e persistência
 
@@ -28,7 +30,7 @@ Na interface gráfica, as escolhas compartilhadas entre o perfil declarativo e o
 
 ### Restrições de segurança do JSON
 
-Para que perfis possam ser compartilhados e versionados sem vazamento de dados, o perfil declarativo v2 **não armazena**:
+Para que perfis possam ser compartilhados e versionados sem vazamento de dados, o perfil declarativo v3 **não armazena**:
 
 - Senhas de usuário ou de rede.
 - Chaves de produto.

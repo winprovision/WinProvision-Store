@@ -5,20 +5,9 @@ public sealed record UnattendOption(string Id, string Name);
 /// <summary>Edição do Windows e a chave genérica (só escolhe a edição, não ativa).</summary>
 public sealed record UnattendEdition(string Id, string Name, string GenericKey);
 
-public enum UnattendRemovalKind { Package, Capability, OptionalFeature, Custom }
-
-public sealed record UnattendRemovalStep(UnattendRemovalKind Kind, string Selector);
-
-public sealed record UnattendBloatware(string Id, string Name, bool Recommended, IReadOnlyList<UnattendRemovalStep> Steps);
-
 public sealed record UnattendDesktopIcon(string Id, string Name, string Clsid);
 
 public sealed record UnattendStartFolder(string Id, string Name, string Bytes);
-
-public enum UnattendTweakCategory { Security, UpdateAndEdge, Performance }
-
-/// <summary><see cref="Name"/> é o texto em inglês, usado também como chave de tradução.</summary>
-public sealed record UnattendTweak(string Id, UnattendTweakCategory Category, string Name);
 
 public static class UnattendCatalogs
 {
@@ -80,36 +69,6 @@ public static class UnattendCatalogs
         new("education_n", "Education N", "84NGF-MHBT6-FXBX8-QWJK7-DRR8H"),
         new("enterprise", "Enterprise", "XGVPP-NMH47-7TTHJ-W3FW7-8HV2C"),
         new("enterprise_n", "Enterprise N", "WGGHN-J84D6-QYCPR-T7PJ7-X766F"),
-    ];
-
-    public static IReadOnlyList<UnattendTweak> Tweaks { get; } =
-    [
-        new("DisableAppSuggestions", UnattendTweakCategory.Performance, "Disable app suggestions (CDM)"),
-        new("PreventDeviceEncryption", UnattendTweakCategory.Security, "Prevent device encryption"),
-        new("AllowPowerShellScripts", UnattendTweakCategory.Security, "Allow PowerShell scripts"),
-        new("EnableLongPaths", UnattendTweakCategory.Performance, "Enable long paths"),
-        new("HideEdgeFirstRun", UnattendTweakCategory.UpdateAndEdge, "Hide Edge first run experience"),
-        new("MakeEdgeUninstallable", UnattendTweakCategory.UpdateAndEdge, "Make Microsoft Edge uninstallable"),
-        new("PreventAutomaticReboot", UnattendTweakCategory.UpdateAndEdge, "Prevent automatic Windows Update restarts"),
-        new("DisableFastStartup", UnattendTweakCategory.Performance, "Disable Fast Startup"),
-        new("EnableRemoteDesktop", UnattendTweakCategory.Security, "Enable Remote Desktop"),
-        new("HardenSystemDriveAcl", UnattendTweakCategory.Security, "Harden system drive permissions"),
-        new("DeleteJunctions", UnattendTweakCategory.Performance, "Delete legacy junction points"),
-        new("DisableUac", UnattendTweakCategory.Security, "Disable User Account Control"),
-        new("DisableSmartScreen", UnattendTweakCategory.Security, "Disable SmartScreen"),
-        new("DisableSmartAppControl", UnattendTweakCategory.Security, "Disable Smart App Control"),
-        new("DisableSystemRestore", UnattendTweakCategory.Performance, "Disable System Restore"),
-        new("TurnOffSystemSounds", UnattendTweakCategory.Performance, "Turn off system sounds"),
-        new("DisableLastAccess", UnattendTweakCategory.Performance, "Disable NTFS last access timestamps"),
-        new("DisableEdgeStartupBoost", UnattendTweakCategory.UpdateAndEdge, "Disable Edge startup boost"),
-        new("DeleteEdgeDesktopIcon", UnattendTweakCategory.UpdateAndEdge, "Delete Edge desktop icon"),
-        new("PauseWindowsUpdate", UnattendTweakCategory.UpdateAndEdge, "Pause Windows Update"),
-        new("DisablePointerPrecision", UnattendTweakCategory.Performance, "Disable enhanced pointer precision"),
-        new("DeleteWindowsOld", UnattendTweakCategory.Performance, "Delete the Windows.old folder"),
-        new("DisableRestartSignOn", UnattendTweakCategory.Security, "Disable automatic restart sign-on"),
-        new("DisableWpbt", UnattendTweakCategory.Security, "Disable WPBT execution"),
-        new("PreventDeviceApps", UnattendTweakCategory.Security, "Prevent automatic device app installation"),
-        new("HideInfoTips", UnattendTweakCategory.Performance, "Hide File Explorer info tips"),
     ];
 
     public static IReadOnlyList<string> VisualEffects { get; } =

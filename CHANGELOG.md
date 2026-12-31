@@ -8,6 +8,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Corrigido
 
+- **Nuvem privada — imagens do perfil:** a sincronização volta a enviar o papel de parede (e envia a imagem da tela de bloqueio), e não apaga imagens remotas quando há um perfil de formato desconhecido.
 - **Provisionamento — faixa do ciclo:** a etapa **Perfis** termina em **Coleção aplicada**, que é o que o primeiro logon faz (antes dizia **Perfil aplicado**).
 - **Microsoft Store — instalação nova:** o app espera até cerca de 10 minutos pelo `store.exe` depois do `wsreset` (sem rede, continua desistindo em 30 s) e repete a instalação quando a Store se atualiza no meio dela.
 - **App — itens por usuário:** o processo sem elevação processa só o que recebeu, sem repetir o que já falhou no processo principal (a janela mostrava o erro errado).
@@ -21,7 +22,9 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Removido
 
-- **Receitas por fase removidas:** saíram as receitas `schemaVersion: 1`, `winprovision apply --phase` (e `--continue-on-error`), `offline install --phase setup-complete` com o agendamento por `RunOnce`, e os módulos `SystemTweaks` e `AppxCleanup`. `apply` aceita só o perfil declarativo (`schemaVersion: 2`), e `samples/workstation-profile.json` passou para esse formato.
+- **Perfil — limpeza de temporários:** saíram `system.tempCleanup` e as duas chaves da interface.
+- **Perfil — versões anteriores:** `schemaVersion` 1 e 2 são recusados, sem conversão (inclusive a seção `software` vazia).
+- **Receitas por fase removidas:** saíram as receitas `schemaVersion: 1`, `winprovision apply --phase` (e `--continue-on-error`), `offline install --phase setup-complete` com o agendamento por `RunOnce`, e os módulos `SystemTweaks` e `AppxCleanup`. `apply` aceita só o perfil declarativo (`schemaVersion: 3`), e `samples/workstation-profile.json` passou para esse formato.
 - **Unattend — mídia própria removida:** saíram **Preparar pendrive / pasta zero-touch**, **Gerar ISO (`unattend.iso`)** e o comando `winprovision unattend bundle`. O Unattend gera só o `autounattend.xml`; a mídia é do WinPE e a pasta `WinProvision\App\` é do App.
 - **Unattend — sobras de disco removidas:** removidos `UnattendDiskSection` (`DiskAndPe`), `UnattendPeMode`, `UnattendPartitionLayout`, `UnattendRecoveryMode`, `HasPeScript`, `ShowPeScript`, botão `pe.cmd preview` e propriedades órfãs de disco/partições/drivers em `UnattendViewModel`. A importação de XML externo com `DiskConfiguration` ou `ImageInstall` avisa que essas configurações foram ignoradas.
 - **Unattend — scripts `pe.cmd` e particionamento:** removidos `UnattendPeDiskStage`, `UnattendPeDrivers`, `UnattendPeFinishStage`, `UnattendPeInstallStage`, `UnattendPeMediaStage`, `UnattendPeScript`, `UnattendWinPeMedia`, `UnattendWinPeScriptBuilder` e os testes correspondentes (o particionamento e a aplicação da imagem pertencem ao módulo WinPE).
@@ -40,6 +43,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Adicionado
 
+- **Perfil v3:** `system.tweaks`, `system.removedApps` e `appearance.lockScreen` (imagem e dicas), com seleção na interface. Ainda não são aplicados: a execução os lista como etapas puladas, com aviso (na CLI, saída parcial).
 - **App — janela de andamento:** `collection apply` (no primeiro logon e na retomada) mostra uma janela com o resultado de cada item e o resumo. Fechá-la não cancela nada; com `--silent`, `--json` ou sem sessão interativa ela não abre.
 - **App — exportar pasta `WinProvision\App\`:** adicionado `AppFolderExporter` (`Extensions.OfflinePackage`), comando `winprovision collection export <saida> --collection <arq> --msi <arq.msi> [--office <office.xml>] [--offline] [--json]` e exportação pela página **App** da GUI (montando `WinProvision\App\` com MSI, `collection.ubundle` ou `collection.zip` e `office.xml` opcional; itens que ficam fora do ZIP offline são avisados).
 - **App — `winprovision collection apply <pasta>`:** aplica `collection.zip` (offline) ou `collection.ubundle` (online) e `office.xml` opcional, prepara gerenciadores faltantes, pula pacotes já instalados, segue após falha, grava `result.json` (`schemaVersion: 1`, `installed`/`skipped`/`failed`), preserva a delegação sem elevação de itens por usuário (`FirstLogonTask`), instalando antes, com elevação, as dependências de máquina deles e agenda retomada automática quando há falhas.

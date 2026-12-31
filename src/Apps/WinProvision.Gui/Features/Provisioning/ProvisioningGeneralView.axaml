@@ -63,6 +63,55 @@
 
     <vm:ProvisioningDeviceView/>
 
+    <Grid ColumnDefinitions="*,Auto" Margin="0,12,0,4">
+      <TextBlock Classes="pv-section" Text="{t:Translate Windows settings in the profile}"/>
+      <Border Grid.Column="1" Classes="pv-badge"><TextBlock Text="CLI"/></Border>
+    </Grid>
+
+    <Expander Classes="pv-row">
+      <Expander.Header>
+        <vm:RowHeader Icon="icon:action.settings" Title="{t:Translate Windows tweaks}" Subtitle="{Binding ProfileTweaksSummary}"/>
+      </Expander.Header>
+      <StackPanel Spacing="10">
+        <ItemsControl ItemsSource="{Binding ProfileTweaks}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="un:UnattendToggle">
+              <CheckBox IsChecked="{Binding IsChecked}">
+                <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
+              </CheckBox>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Expander>
+
+    <Expander Classes="pv-row">
+      <Expander.Header>
+        <vm:RowHeader Icon="icon:action.clean" Title="{t:Translate Remove bloatware}" Subtitle="{Binding ProfileAppsSummary}"/>
+      </Expander.Header>
+      <StackPanel Spacing="10">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="{t:Translate Recommended}" Command="{Binding RecommendedProfileAppsCommand}" MinHeight="32"/>
+          <Button Content="{t:Translate Clear}" Command="{Binding ClearProfileAppsCommand}" MinHeight="32"/>
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding ProfileApps}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="un:UnattendToggle">
+              <CheckBox IsChecked="{Binding IsChecked}">
+                <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
+              </CheckBox>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Expander>
+
     <TextBlock Classes="pv-section" Text="{t:Translate Advanced options}" Margin="0,12,0,4"/>
 
     <Expander Classes="pv-row" IsExpanded="{Binding Unattend.IsStorageExpanded, Mode=TwoWay}">

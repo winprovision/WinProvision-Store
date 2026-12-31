@@ -173,6 +173,36 @@
         <Border Classes="pv-card" Padding="16,12">
           <StackPanel Spacing="4">
             <StackPanel Orientation="Horizontal" Spacing="12">
+              <vm:RowIcon Path="icon:status.shield"/>
+              <TextBlock Text="{t:Translate Lock screen}" VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <!-- Imagem: bloco isolado. -->
+            <Grid Classes="pa-row" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+              <TextBlock Text="{Binding LockScreenImageName}" TextTrimming="CharacterEllipsis"/>
+              <Button Grid.Column="1" Content="{t:Translate Remove}" Command="{Binding RemoveLockScreenImageCommand}"
+                      IsVisible="{Binding HasLockScreenImage}" MinHeight="32"/>
+              <Button Grid.Column="2" Content="{t:Translate Choose image}" MinHeight="32">
+                <Button.Flyout>
+                  <MenuFlyout>
+                    <MenuItem Header="{t:Translate Local file}" Command="{Binding AddLockScreenFileCommand}"/>
+                    <MenuItem Header="{t:Translate Remote reference (GitHub)}" Command="{Binding AddRemoteLockScreenImageCommand}"/>
+                  </MenuFlyout>
+                </Button.Flyout>
+              </Button>
+            </Grid>
+
+            <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+              <TextBlock Text="{t:Translate Turn off tips and ads on the lock screen}"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding DisableLockScreenTips}" OnContent="" OffContent=""
+                            AutomationProperties.Name="{t:Translate Turn off tips and ads on the lock screen}"/>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="pv-card" Padding="16,12">
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="12">
               <vm:RowIcon Path="icon:view.details-panel"/>
               <TextBlock Text="{t:Translate Taskbar}" VerticalAlignment="Center"/>
             </StackPanel>

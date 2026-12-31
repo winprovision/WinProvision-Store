@@ -1,5 +1,6 @@
 // Estrutura e comandos adaptados de unattend-generator (modifier/*.cs).
 // Copyright (c) 2024-2026 Christoph Schneegans. MIT License.
+using WinProvision.Contracts.Provisioning;
 using static WinProvision.Providers.Provisioning.Unattend.UnattendXmlBuilder;
 
 namespace WinProvision.Providers.Provisioning.Unattend;
@@ -9,28 +10,28 @@ internal static class UnattendBloatwareBuilder
 {
     internal static void AddSteps(UnattendBuildContext c)
     {
-        var selected = UnattendAppCatalog.Bloatware
+        var selected = WindowsCatalogs.Apps
             .Where(app => c.Plan.AppsAndScripts.RemovedApps.Contains(app.Id))
             .ToList();
 
-        foreach (var app in selected.Where(a => a.Steps.Any(s => s.Kind == UnattendRemovalKind.Custom)))
+        foreach (var app in selected.Where(a => a.Steps.Any(s => s.Kind == WindowsAppRemovalKind.Custom)))
             AddCustomRemoval(c, app.Id);
 
-        AddRemover(c, selected, UnattendRemovalKind.Package, "Package",
+        AddRemover(c, selected, WindowsAppRemovalKind.Package, "Package",
             "Get-AppxProvisionedPackage -Online;",
             "$_.DisplayName -eq $selector;",
             "Remove-AppxProvisionedPackage -AllUsers -Online -ErrorAction 'Continue'");
-        AddRemover(c, selected, UnattendRemovalKind.Capability, "Capability",
+        AddRemover(c, selected, WindowsAppRemovalKind.Capability, "Capability",
             "Get-WindowsCapability -Online | Where-Object -Property 'State' -NotIn -Value @('NotPresent'; 'Removed');",
             "($_.Name -split '~')[0] -eq $selector;",
             "Remove-WindowsCapability -Online -ErrorAction 'Continue'");
-        AddRemover(c, selected, UnattendRemovalKind.OptionalFeature, "Feature",
+        AddRemover(c, selected, WindowsAppRemovalKind.OptionalFeature, "Feature",
             "Get-WindowsOptionalFeature -Online | Where-Object -Property 'State' -NotIn -Value @('Disabled'; 'DisabledWithPayloadRemoved');",
             "$_.FeatureName -eq $selector;",
             "Disable-WindowsOptionalFeature -Online -Remove -NoRestart -ErrorAction 'Continue'");
     }
 
-    private static void AddRemover(UnattendBuildContext c, List<UnattendBloatware> apps, UnattendRemovalKind kind, string type, string get, string filter, string remove)
+    private static void AddRemover(UnattendBuildContext c, List<WindowsApp> apps, WindowsAppRemovalKind kind, string type, string get, string filter, string remove)
     {
         var selectors = apps.SelectMany(a => a.Steps).Where(s => s.Kind == kind).Select(s => $"\t{PsQuote(s.Selector)};").ToList();
         if (selectors.Count == 0)

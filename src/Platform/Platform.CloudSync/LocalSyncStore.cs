@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using WinProvision.Contracts.Provisioning;
 
 namespace WinProvision.Platform.CloudSync;
 
@@ -9,7 +10,9 @@ public sealed record CloudSyncFolders(string Profiles, string Collections, strin
 /// <summary>Um arquivo local: <paramref name="Source"/> tem os bytes a enviar; <paramref name="Original"/> é o arquivo do usuário.</summary>
 internal sealed record LocalFile(string Source, string Original, string OriginalSha256, SyncFileEntry Entry);
 
-/// <summary><paramref name="WallpapersComplete"/> falso: há perfil ilegível ou imagem ausente, então nenhuma é removida.</summary>
+/// <summary>
+/// <paramref name="WallpapersComplete"/> falso: há perfil ilegível ou de outra versão, ou imagem ausente, então nenhuma é removida.
+/// </summary>
 internal sealed record LocalSnapshot(Dictionary<string, LocalFile> Files, bool WallpapersComplete);
 
 internal sealed class LocalSyncStore(CloudSyncFolders folders)
@@ -84,15 +87,21 @@ internal sealed class LocalSyncStore(CloudSyncFolders folders)
             {
                 // Delete liberado: a interface pode substituir o perfil enquanto ele é lido.
                 await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 4096, useAsync: true);
-                root = await JsonNode.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
+                // As mesmas tolerâncias do leitor do perfil: o que o app abre, a sincronização também enxerga.
+                root = await JsonNode.ParseAsync(stream, new JsonNodeOptions { PropertyNameCaseInsensitive = true },
+                    new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true },
+                    cancellationToken).ConfigureAwait(false);
             }
         }
         catch (JsonException)
         {
         }
 
-        var items = (root as JsonObject)?["wallpaper"] is JsonObject wallpaper ? wallpaper["items"] as JsonArray : null;
-        foreach (var item in items?.OfType<JsonObject>() ?? [])
+        // Num formato desconhecido as imagens podem estar em outro lugar: não ver nenhuma não autoriza apagar.
+        var recognized = (root as JsonObject)?["schemaVersion"] is JsonValue version
+            && version.TryGetValue<int>(out var number) && number == ProfileSchema.CurrentVersion;
+
+        foreach (var item in ImagesOf(root))
         {
             if (item["relativePath"] is not JsonValue value || !value.TryGetValue<string>(out var reference))
                 continue;
@@ -131,7 +140,23 @@ internal sealed class LocalSyncStore(CloudSyncFolders folders)
         }
 
         files[relative] = await ReadAsync(source, path, cancellationToken).ConfigureAwait(false);
-        return complete && root is not null;
+        return complete && recognized;
+    }
+
+    /// <summary><c>appearance.wallpaper.items[]</c> e <c>appearance.lockScreen.image</c>.</summary>
+    private static IEnumerable<JsonObject> ImagesOf(JsonNode? root)
+    {
+        if ((root as JsonObject)?["appearance"] is not JsonObject appearance)
+            yield break;
+
+        if (appearance["wallpaper"] is JsonObject wallpaper && wallpaper["items"] is JsonArray items)
+        {
+            foreach (var item in items.OfType<JsonObject>())
+                yield return item;
+        }
+
+        if (appearance["lockScreen"] is JsonObject lockScreen && lockScreen["image"] is JsonObject image)
+            yield return image;
     }
 
     public SyncManifest LoadBase(string login)
