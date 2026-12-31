@@ -1,0 +1,162 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:c="using:WinProvision.Gui.Shared.Controls"
+             xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
+             x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningHubView"
+             x:DataType="vm:ProvisioningHubViewModel">
+
+  <UserControl.Styles>
+    <!-- As linhas usam a largura toda, como os expansores (o SettingsCard recua 40 px por padrão). -->
+    <Style Selector="vm|SettingsRow Border.settings-card">
+      <Setter Property="Margin" Value="0"/>
+    </Style>
+    <Style Selector="Border.pv-card">
+      <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="18,16"/>
+    </Style>
+    <Style Selector="Border.pv-inner">
+      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="16,10"/>
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Border.pv-inner.selected">
+      <Setter Property="BorderBrush" Value="#4CC2FF"/>
+      <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+    <Style Selector="TextBlock.pv-title">
+      <Setter Property="FontSize" Value="17"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.pv-hint">
+      <Setter Property="Opacity" Value="0.65"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="Button.pv-wide">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="MinHeight" Value="34"/>
+    </Style>
+    <!-- Botões segmentados: o marcado fica preenchido, como na referência. -->
+    <Style Selector="ToggleButton.pv-seg">
+      <Setter Property="MinHeight" Value="32"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ToggleButton.pv-seg /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector="ToggleButton.pv-seg:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#4CC2FF"/>
+      <Setter Property="BorderBrush" Value="#4CC2FF"/>
+      <Setter Property="Foreground" Value="#000000"/>
+    </Style>
+    <!-- Selo discreto de origem (autounattend.xml, CLI · WinGet, CLI · ODT). -->
+    <Style Selector="Border.pv-badge">
+      <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="10,2"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.pv-badge > TextBlock">
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="Opacity" Value="0.75"/>
+    </Style>
+    <Style Selector="Border.pv-warning">
+      <Setter Property="Background" Value="#26E0A030"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="14,12"/>
+    </Style>
+    <Style Selector="TextBlock.pv-section">
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Expander.pv-row">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <!-- Stepper: sublinhado azul na etapa ativa, check nas concluídas. -->
+    <Style Selector="Button.pv-step">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0,0,0,2"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Padding" Value="8,8"/>
+      <Setter Property="Opacity" Value="0.6"/>
+    </Style>
+    <Style Selector="Button.pv-step.done">
+      <Setter Property="Opacity" Value="0.85"/>
+    </Style>
+    <Style Selector="Button.pv-step.active">
+      <Setter Property="BorderBrush" Value="#4CC2FF"/>
+      <Setter Property="Opacity" Value="1"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.pv-step:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.pv-step.active /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="#4CC2FF"/>
+    </Style>
+    <Style Selector="Border.pv-chip">
+      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="Padding" Value="8,2"/>
+      <Setter Property="Margin" Value="0,0,6,0"/>
+    </Style>
+    <StyleInclude Source="avares://WinProvision.Gui/Features/Unattend/UnattendStyles.axaml"/>
+    <Style Selector="TabItem">
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="MinHeight" Value="36"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*" Margin="24,16,24,12">
+    <TextBlock Text="{t:Translate Provisioning}" FontSize="28" FontWeight="SemiBold" Margin="0,0,0,8"/>
+
+    <TabControl x:Name="Tabs" Grid.Row="1" SelectedIndex="{Binding SelectedTab}" Padding="0,10,0,0">
+      <TabItem x:Name="SettingsTabItem" AutomationProperties.Name="{t:Translate Settings}">
+        <TabItem.Header>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:SvgIcon Path="icon:action.settings" Width="16" Height="16"/>
+            <TextBlock Text="{t:Translate Settings}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </TabItem.Header>
+      </TabItem>
+      <TabItem x:Name="ProgramsTabItem" AutomationProperties.Name="{t:Translate Programs}">
+        <TabItem.Header>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:SvgIcon Path="icon:nav.collection" Width="16" Height="16"/>
+            <TextBlock Text="{t:Translate Programs}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </TabItem.Header>
+      </TabItem>
+      <TabItem x:Name="WindowsTabItem" AutomationProperties.Name="Windows">
+        <TabItem.Header>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:SvgIcon Path="icon:hardware.chip" Width="16" Height="16"/>
+            <TextBlock Text="Windows" VerticalAlignment="Center"/>
+          </StackPanel>
+        </TabItem.Header>
+      </TabItem>
+      <TabItem x:Name="MediaTabItem" AutomationProperties.Name="{t:Translate Generate media}">
+        <TabItem.Header>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:SvgIcon Path="icon:hardware.storage" Width="16" Height="16"/>
+            <TextBlock Text="{t:Translate Generate media}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </TabItem.Header>
+      </TabItem>
+    </TabControl>
+  </Grid>
+</UserControl>

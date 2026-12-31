@@ -37,11 +37,9 @@ using WinProvision.Gui.Features.Office;
 using WinProvision.Gui.Features.Unattend;
 using WinProvision.Gui.Shared.Controls;
 using WinProvision.Gui.Features.Managers;
-using WinProvision.Gui.Features.AppModule;
 using WinProvision.Gui.Features.Provisioning;
 using WinProvision.Gui.Features.Settings;
 using WinProvision.Gui.Features.Updates;
-using WinProvision.Gui.Features.WinPe;
 
 namespace WinProvision.Gui.Shell;
 
@@ -52,7 +50,7 @@ public partial class MainWindow : Window
         UpdatesSoftwarePage updatesPage,
         InstalledSoftwarePage installedPage,
         BundlesSoftwarePage bundlesPage,
-        ProvisioningPageView provisioningPage,
+        ProvisioningHubView provisioningPage,
         ManagersView managersPage,
         LanView lanPage,
         LogsView logsPage,
@@ -64,9 +62,7 @@ public partial class MainWindow : Window
         AgentSkillsView agentSkillsPage,
         MoreView morePage,
         OfficeView officePage,
-        AccountView accountPage,
-        WinPeView winPePage,
-        AppPageView appPage)
+        AccountView accountPage)
     {
         InitializeComponent();
         Taskbar.TaskbarProgressPresenter.Attach(this);
@@ -82,9 +78,7 @@ public partial class MainWindow : Window
             [NavKeys.Updates] = (UpdatesPageHost, updatesPage),
             [NavKeys.Installed] = (InstalledPageHost, installedPage),
             [NavKeys.Bundles] = (BundlesPageHost, bundlesPage),
-            [NavKeys.WinPe] = (WinPePageHost, winPePage),
-            [NavKeys.Unattend] = (UnattendPageHost, provisioningPage),
-            [NavKeys.App] = (AppPageHost, appPage),
+            [NavKeys.Provisioning] = (ProvisioningPageHost, provisioningPage),
             [NavKeys.Managers] = (ManagersPageHost, managersPage),
             [NavKeys.Lan] = (LanPageHost, lanPage),
             [NavKeys.Logs] = (LogsPageHost, logsPage),
@@ -116,7 +110,7 @@ public partial class MainWindow : Window
             (NavKeys.GitRepositories, SearchOf(gitRepositoriesPage)),
             (NavKeys.AgentSkills, SearchOf(agentSkillsPage)),
             (NavKeys.Lan, SearchOf(lanPage)),
-            (NavKeys.Unattend, SearchOf(provisioningPage)),
+            (NavKeys.Provisioning, provisioningPage.Model.Settings.Search),
             (NavKeys.More, morePage.Search),
         ];
         foreach (var page in new AbstractPackagesPage[] { discoverPage, updatesPage, installedPage, bundlesPage })
@@ -317,7 +311,7 @@ public partial class MainWindow : Window
         if (_activePageKey is { } previous && _pageHosts.TryGetValue(previous, out var oldEntry))
         {
             oldEntry.Host.Content = null;
-            if (previous == NavKeys.Unattend)
+            if (previous == NavKeys.Provisioning)
                 CanvasAssetCache.Shared.ClearBitmaps();
         }
 
@@ -433,8 +427,8 @@ public partial class MainWindow : Window
                 e.Handled = TryNavigate(NavKeys.Bundles);
                 break;
 
-            case GlobalShortcutAction.NavigateUnattend:
-                e.Handled = TryNavigate(NavKeys.Unattend);
+            case GlobalShortcutAction.NavigateProvisioning:
+                e.Handled = TryNavigate(NavKeys.Provisioning);
                 break;
 
             case GlobalShortcutAction.CloseOverlay:

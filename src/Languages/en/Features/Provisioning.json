@@ -255,5 +255,11 @@
   "Remove all Start menu pins": "Remove all Start menu pins",
   "Windows 11 policy for all accounts: pins added later may be removed again.": "Windows 11 policy for all accounts: pins added later may be removed again.",
   "Turns off VBS and memory integrity; needs a restart.": "Turns off VBS and memory integrity; needs a restart.",
-  "The file only installs Windows. Use the WinProvision WinPE media to install the app and apply the profile.": "The file only installs Windows. Use the WinProvision WinPE media to install the app and apply the profile."
+  "The file only installs Windows. Use the WinProvision WinPE media to install the app and apply the profile.": "The file only installs Windows. Use the WinProvision WinPE media to install the app and apply the profile.",
+  "Provisioning": "Provisioning",
+  "Programs": "Programs",
+  "Exports": "Exports",
+  "autounattend.xml · profile · App folder": "autounattend.xml · profile · App folder",
+  "Files of the selected profile": "Files of the selected profile",
+  "Takes the profile, collection and Office chosen on the Programs tab.": "Takes the profile, collection and Office chosen on the Programs tab."
 }

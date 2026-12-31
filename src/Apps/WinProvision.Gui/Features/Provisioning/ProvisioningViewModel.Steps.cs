@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WinProvision.Platform.Localization;
-using WinProvision.Providers.Provisioning.Unattend;
+using WinProvision.Providers.Provisioning.Profile;
 
 namespace WinProvision.Gui.Features.Provisioning;
 
@@ -21,26 +21,23 @@ public sealed record ReadinessItem(string Text, bool IsOk)
 }
 
 /// <summary>
-/// BLOCO-310/349/671: a jornada única de cinco etapas. A página só escolhe qual etapa mostrar; cada etapa edita o seu pedaço do
-/// perfil (v2) ou do <c>UnattendPlan</c>, sem que um conheça o outro.
+/// BLOCO-310/349/671/714: as etapas da aba Configurações. A página só escolhe qual etapa mostrar; cada etapa edita o seu pedaço do
+/// perfil (v2). O <c>UnattendPlan</c> é editado na aba Windows.
 /// </summary>
 public sealed partial class ProvisioningViewModel
 {
-    public const int StepCount = 5;
+    public const int StepCount = 4;
 
     public const int ProfilesStep = 0;
-    public const int InstallStep = 1;
-    public const int SystemStep = 2;
-    public const int PersonalizationStep = 3;
-    public const int ApplyStep = 4;
+    public const int SystemStep = 1;
+    public const int PersonalizationStep = 2;
+    public const int ApplyStep = 3;
 
     public ObservableCollection<ProvisioningStep> Steps { get; } = [];
 
     [ObservableProperty] private int _stepIndex;
 
     public bool IsStartStep => StepIndex == ProfilesStep;
-
-    public bool IsInstallStep => StepIndex == InstallStep;
 
     public bool IsPersonalizationStep => StepIndex == PersonalizationStep;
 
@@ -61,7 +58,6 @@ public sealed partial class ProvisioningViewModel
     public static string StepName(int index) => index switch
     {
         ProfilesStep => Localizer.T("Profiles"),
-        InstallStep => Localizer.T("Installation"),
         SystemStep => Localizer.T("System and Privacy"),
         PersonalizationStep => Localizer.T("Personalization"),
         _ => Localizer.T("Review and apply"),
@@ -95,8 +91,8 @@ public sealed partial class ProvisioningViewModel
             var appearance = profile.Appearance;
             return
             [
-                new(Localizer.T("Installation (autounattend.xml)"), !HasUnattendProblem(UnattendSection.General, UnattendSection.Accounts, UnattendSection.Scripts, UnattendSection.File)),
-                new(Localizer.T("System and Privacy"), !HasUnattendProblem(UnattendSection.System)),
+                new(Localizer.T("Installation (autounattend.xml)"), !HasUnattendProblem()),
+                new(Localizer.T("System and Privacy"), ProvisioningProfileValidator.Validate(profile).Count == 0),
                 new(Localizer.T("Personalization"), appearance.Theme is not null || appearance.Wallpaper is not null || appearance.Taskbar is not null
                     || ChangesStartMenu(appearance) || appearance.DesktopIcons is not null || appearance.VisualEffects is not null
                     || ChangesLockScreen(appearance)),
@@ -104,10 +100,7 @@ public sealed partial class ProvisioningViewModel
         }
     }
 
-    private bool HasUnattendProblem(params UnattendSection[] sections) =>
-        Unattend.Problems.Any(problem => problem.Tab is { } tab
-            ? sections.Contains((UnattendSection)tab)
-            : sections.Contains(UnattendSection.File));
+    private bool HasUnattendProblem() => Unattend.Problems.Count > 0;
 
     public bool IsReady => Readiness.All(item => item.IsOk);
 
@@ -126,7 +119,7 @@ public sealed partial class ProvisioningViewModel
         foreach (var name in new[]
                  {
                      nameof(Readiness), nameof(IsReady), nameof(ReadyTitle), nameof(ReviewCards), nameof(ReviewAlerts), nameof(HasReviewAlerts),
-                     nameof(IsStartStep), nameof(IsInstallStep), nameof(IsPersonalizationStep), nameof(IsSystemStep),
+                     nameof(IsStartStep), nameof(IsPersonalizationStep), nameof(IsSystemStep),
                      nameof(IsApplyStep), nameof(CanGoPrevious), nameof(CanGoNext), nameof(NextLabel),
                  })
             OnPropertyChanged(name);

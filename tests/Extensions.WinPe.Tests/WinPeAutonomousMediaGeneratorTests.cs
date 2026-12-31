@@ -382,15 +382,25 @@ public sealed class WinPeAutonomousMediaGeneratorTests
         var bootBuilder = new FakeBootImageBuilder(fs);
         var generator = CreateGenerator(fs, bootBuilder, new FakeMediaStager(fs), new FakeIsoBuilder(), new FakeUsbCreator());
 
-        var result = await generator.GenerateAsync(CreateRequest(WinPeOutputTarget.Iso));
+        // A exigência é do WinProvision: só vale quando há pasta App para preparar o computador.
+        fs.CreateDirectory(AppFolder);
+        fs.AddTextFile(AppFolder + @"\WinProvision.Store-9.9.9-x64.msi", "msi");
 
-        Assert.Equal(accepted, result.IsSuccess);
+        var withoutApp = await generator.GenerateAsync(CreateRequest(WinPeOutputTarget.Iso));
+        Assert.True(withoutApp.IsSuccess, withoutApp.Message);
+        var calls = bootBuilder.Calls;
+
+        var result = await generator.GenerateAsync(CreateRequest(WinPeOutputTarget.Iso) with { BootstrapSourceDirectory = AppFolder });
+
+        Assert.True(result.IsSuccess == accepted, result.Message);
         if (!accepted)
         {
             Assert.Contains("não é administradora", result.Message, StringComparison.Ordinal);
-            Assert.Equal(0, bootBuilder.Calls);
+            Assert.Equal(calls, bootBuilder.Calls);
         }
     }
+
+    private const string AppFolder = @"C:\Source\App";
 
     private static WinPeAutonomousMediaGenerator CreateGenerator(
         FakeBuildFileSystem fs,

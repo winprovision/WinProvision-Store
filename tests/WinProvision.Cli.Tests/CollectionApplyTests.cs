@@ -1520,6 +1520,26 @@ public sealed class CollectionApplyTests : IDisposable
     }
 
     [Fact]
+    public async Task TheFirstResumeAfterWaitingForAnAdministratorKeepsItsAttemptCounted()
+    {
+        var folder = SettingsFolder("App-WaitAttempts", packageId: "App.Fail");
+        var resumeDir = Path.Combine(_tempDir, "attempts-after-wait");
+        CliRunner Run() => new(Build(new FakeProvider("winget", [], ["App.Fail"]), new FakeEngines(healthy: true),
+            resumeDir: resumeDir, processes: new RecordingProcesses()).Services with
+        {
+            Environment = new FakeEnvironment(elevated: true),
+        }, new StringWriter(), new StringWriter());
+        await Run().RunAsync(["collection", "apply", folder, "--yes", "--json", "--wait-for-admin"]);
+
+        // O script de retomada conta a tentativa e só então chama a CLI com a cópia.
+        var attempts = Path.Combine(resumeDir, CollectionResumePlanner.AttemptsFileName);
+        await File.WriteAllTextAsync(attempts, "1");
+        await Run().RunAsync(["collection", "apply", Path.Combine(resumeDir, "App"), "--yes", "--json"]);
+
+        Assert.Equal("1", (await File.ReadAllTextAsync(attempts)).Trim());
+    }
+
+    [Fact]
     public async Task AResumeAlreadyPastTheLimitGivesUpWithoutCallingTheCommand()
     {
         var resumeDir = Directory.CreateDirectory(Path.Combine(_tempDir, "resume-past")).FullName;

@@ -19,9 +19,9 @@ public sealed partial class ProvisioningViewModel
         get
         {
             var ready = Readiness;
-            ReviewCard Card(int item, int step, string icon, string title, params string?[] parts) => new(
+            ReviewCard Card(int item, Action open, string icon, string title, params string?[] parts) => new(
                 icon, title, string.Join(" · ", parts.Where(part => !string.IsNullOrEmpty(part))), ready[item].IsOk,
-                new RelayCommand(() => GoToStep(step)));
+                new RelayCommand(open));
 
             return
             [
@@ -34,17 +34,17 @@ public sealed partial class ProvisioningViewModel
             {
                 var plan = Unattend.Plan;
                 var accounts = plan.AccountsAndNetwork.Accounts;
-                return Card(0, InstallStep, "icon:action.settings", Localizer.T("Installation (autounattend.xml)"),
+                return Card(0, () => OpenWindows?.Invoke(), "icon:action.settings", Localizer.T("Installation (autounattend.xml)"),
                     Unattend.Edition?.Label, Unattend.Architecture?.Label, plan.General.DisplayLanguage.ToUpperInvariant(),
-                    accounts.Count > 0 ? accounts[0].Name : Unattend.AccountMode?.Label);
+                    accounts.Count > 0 ? accounts[0].Name : Unattend.AccountMode?.Label,
+                    Unattend.PreventDeviceEncryption ? Localizer.T("BitLocker blocked") : null,
+                    Unattend.Disable8Dot3 ? Localizer.T("Disable 8.3 file names") : null,
+                    Unattend.PagingMode?.Label);
             }
 
-            ReviewCard SystemCard() => Card(1, SystemStep, "icon:status.shield", Localizer.T("System and Privacy"),
+            ReviewCard SystemCard() => Card(1, () => GoToStep(SystemStep), "icon:status.shield", Localizer.T("System and Privacy"),
                 string.Format(Localizer.T("{0} bloatwares"), SystemSettings.RemovedApps?.Count ?? 0),
-                Unattend.PreventDeviceEncryption ? Localizer.T("BitLocker blocked") : null,
-                SelectedProfile.Profile.System.LongPaths == true ? "Long Paths" : null,
-                Unattend.Disable8Dot3 ? Localizer.T("Disable 8.3 file names") : null,
-                Unattend.PagingMode?.Label);
+                SelectedProfile.Profile.System.LongPaths == true ? "Long Paths" : null);
 
             ReviewCard PersonalizationCard()
             {
@@ -59,7 +59,7 @@ public sealed partial class ProvisioningViewModel
                     appearance.DesktopIcons is null ? null : Localizer.T("Desktop icons"),
                     appearance.VisualEffects is null ? null : Localizer.T("Visual effects"),
                 };
-                return Card(2, PersonalizationStep, "icon:object.appearance", Localizer.T("Personalization"),
+                return Card(2, () => GoToStep(PersonalizationStep), "icon:object.appearance", Localizer.T("Personalization"),
                     parts.All(part => part is null) ? [Localizer.T("No changes")] : parts);
             }
         }

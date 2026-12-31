@@ -45,8 +45,8 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         Unattend = unattend ?? new UnattendViewModel();
         // A predefinição troca o plano inteiro; o nome do computador continua sendo o do perfil.
         Unattend.PlanLoaded = _ => ShowDevice();
-        // A ordem segue UnattendSection: geral, contas, sistema e scripts.
-        Unattend.ProblemOpened = tab => GoToStep((UnattendSection)tab == UnattendSection.System ? SystemStep : InstallStep);
+        // Todo problema é do arquivo de resposta: o campo está na aba Windows.
+        Unattend.ProblemOpened = _ => OpenWindows?.Invoke();
         Unattend.PropertyChanged += (_, e) =>
         {
             // As predefinições avisam pelo modelo do arquivo de resposta.
@@ -57,6 +57,10 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
                 OnPropertyChanged(nameof(Readiness));
                 OnPropertyChanged(nameof(IsReady));
                 OnPropertyChanged(nameof(ReadyTitle));
+                // O resumo da aba Configurações mostra o que se edita na aba Windows.
+                OnPropertyChanged(nameof(ReviewCards));
+                OnPropertyChanged(nameof(ReviewAlerts));
+                OnPropertyChanged(nameof(HasReviewAlerts));
             }
         };
         _sync = sync;
@@ -65,7 +69,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         _apply = apply ?? throw new ArgumentNullException(nameof(apply));
         _gitHub = gitHub ?? throw new ArgumentNullException(nameof(gitHub));
         _library = new ProvisioningLibrary(profilesDirectory);
-        Title = "Unattend";
+        Title = Localizer.T("Provisioning");
         SearchPlaceholder = Localizer.T("Search profiles and settings");
 
         Profiles = new(_library.Entries);
@@ -97,6 +101,9 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
 
 
     public Func<string, Task>? CopyText { get; set; }
+
+    /// <summary>Abre a aba Windows, onde o arquivo de resposta é editado.</summary>
+    public Action? OpenWindows { get; set; }
 
     public ObservableCollection<ProfileEntry> Profiles { get; }
 

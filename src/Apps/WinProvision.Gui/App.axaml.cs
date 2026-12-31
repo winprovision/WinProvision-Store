@@ -513,13 +513,14 @@ public partial class App : Application
             };
 
             var appModel = new AppViewModel(orchestrator, services.AppLauncher!.ApplyAsync);
+            var provisioningHub = new ProvisioningHubViewModel(provisioningModel, appModel, winPeModel);
 
             var window = new MainWindow(
                 discover,
                 updates,
                 installed,
                 bundles,
-                new ProvisioningPageView { DataContext = provisioningModel },
+                new ProvisioningHubView(provisioningHub),
                 managersView,
                 new LanView { DataContext = lanModel },
                 new LogsView { DataContext = logsModel },
@@ -531,9 +532,7 @@ public partial class App : Application
                     skillsView,
                     new MoreView { DataContext = viewModel },
                     officeView,
-                    new AccountView { DataContext = accountModel },
-                    new WinPeView { DataContext = winPeModel },
-                    new AppPageView { DataContext = appModel })
+                    new AccountView { DataContext = accountModel })
             { DataContext = viewModel };
 
             // BLOCO-53: consumo só durante o processamento (memória liberada ao terminar, EcoQoS se minimizado).
@@ -607,8 +606,8 @@ public partial class App : Application
                     case NavKeys.Account:
                         _ = accountModel.RefreshAsync();
                         break;
-                    case NavKeys.WinPe:
-                        _ = winPeModel.OnEnterAsync();
+                    case NavKeys.Provisioning:
+                        provisioningHub.OnEnter();
                         break;
                     case NavKeys.Settings:
                         settingsView.Reset();

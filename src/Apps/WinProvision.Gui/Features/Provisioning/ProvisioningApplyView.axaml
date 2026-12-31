@@ -40,29 +40,17 @@
       <TextBlock Text="{Binding ReviewAlerts}" TextWrapping="Wrap"/>
     </Border>
 
-    <TextBlock Classes="pv-section" Text="{t:Translate Generate or apply}"/>
+    <TextBlock Classes="pv-section" Text="{t:Translate Apply to this PC}"/>
     <StackPanel>
       <CheckBox Content="{t:Translate Also apply to new users}" IsChecked="{Binding ApplyToNewUsers}"/>
       <TextBlock Classes="pv-hint" Margin="0,0,0,8" TextWrapping="Wrap"
                  Text="{t:Translate Saves the user settings in the Default profile for accounts created from now on.}"/>
-      <WrapPanel>
-        <Button Command="{Binding ApplyCommand}" MinHeight="44" Margin="0,0,10,8" Classes="accent">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:action.interactive" Width="18" Height="18"/>
-            <TextBlock Text="{t:Translate Apply to this PC now}" VerticalAlignment="Center"/>
-          </StackPanel>
-        </Button>
-        <Button Command="{Binding ExportAutounattendCommand}" MinHeight="44" Margin="0,0,10,8">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:action.download" Width="18" Height="18"/>
-            <TextBlock Text="{t:Translate Export autounattend.xml}" VerticalAlignment="Center"/>
-          </StackPanel>
-        </Button>
-      </WrapPanel>
-      <WrapPanel>
-        <Button Content="{t:Translate Export profile (JSON)}" Command="{Binding ExportJsonCommand}" Background="Transparent" Margin="0,0,8,0"/>
-        <Button Content="{t:Translate Copy FirstLogon command}" Command="{Binding CopyFirstLogonCommand}" Background="Transparent"/>
-      </WrapPanel>
+      <Button Command="{Binding ApplyCommand}" MinHeight="44" Classes="accent">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <c:SvgIcon Path="icon:action.interactive" Width="18" Height="18"/>
+          <TextBlock Text="{t:Translate Apply to this PC now}" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
     </StackPanel>
 
     <!-- BLOCO-362: histórico e logs completos vivem nas páginas dedicadas Histórico e Logs. -->

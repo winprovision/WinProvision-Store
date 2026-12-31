@@ -12,12 +12,12 @@ O **WinProvision Store** gera o arquivo `autounattend.xml` usado pelo instalador
 
 ## Gerar pela interface
 
-1. Abra **Unattend** na barra lateral.
-2. Na etapa **Instalação**, escolha uma **Predefinição**, **Idioma**, **Teclado**, **Fuso horário**, **Edição**, **Arquitetura**, **Nome do PC (opcional)**, contas locais em **Gerenciar contas** (incluindo **Login automático** e **Configurar Wi-Fi** se desejar), **Pular requisitos do Windows 11** e **Prevenir criptografia BitLocker automática** (em **Requisitos e modo offline**). Os **Scripts de implantação** ficam em **Avançado**. Use **Prévia XML** para conferir o arquivo.
+1. Abra **Provisionamento** na barra lateral e a aba **Windows**.
+2. Escolha uma **Predefinição**, **Idioma**, **Teclado**, **Fuso horário**, **Edição**, **Arquitetura**, **Nome do PC (opcional)**, contas locais em **Gerenciar contas** (incluindo **Login automático** e **Configurar Wi-Fi** se desejar), **Configurações expressas de privacidade**, **Pular requisitos do Windows 11** e **Prevenir criptografia BitLocker automática** (em **Requisitos e modo offline**). Em **Avançado** ficam o **Armazenamento** e os **Scripts de implantação**. Use **Prévia XML** para conferir o arquivo.
 
    Com contas locais, a primeira é sempre administradora, e o Windows entra uma vez sozinho como ela (ou como o `Administrator` interno, se você escolher).
-3. Na etapa **Sistema e Privacidade**, escolha as **Configurações expressas de privacidade** e abra o expansor **Armazenamento** para definir se deseja desativar nomes curtos 8.3 e configurar o arquivo de paginação (aplicados no `specialize`). O disco, as partições e a imagem do Windows são escolhidos pelo Instalador do Windows ou pelo módulo **WinPE**.
-4. Na etapa **Revisar e Aplicar**, escolha:
+3. No expansor **Armazenamento**, defina se deseja desativar nomes curtos 8.3 e configurar o arquivo de paginação (aplicados no `specialize`). O disco, as partições e a imagem do Windows são escolhidos pelo Instalador do Windows ou pela **mídia WinPE**.
+4. Na aba **Gerar mídia**, expanda **Exportações** e use:
    - **Exportar `autounattend.xml`:** salva o arquivo de resposta.
 
 ## App e perfil no computador instalado
@@ -46,9 +46,9 @@ Use `--not-autounattend` se quiser gerar o arquivo sem o nome automático `autou
 
 ## Mídia WinPE própria
 
-A página **WinPE** do aplicativo cria uma mídia que instala o Windows 11 (`x64`) pelo próprio WinProvision, sem passar pelo instalador da Microsoft. Ela é independente da extensão **Provisionamento**, mas pode usar o arquivo de resposta do plano salvo lá.
+A aba **Gerar mídia** da página **Provisionamento** cria uma mídia que instala o Windows 11 (`x64`) pelo próprio WinProvision, sem passar pelo instalador da Microsoft. Ela pode usar o arquivo de resposta do plano salvo na aba **Windows**.
 
-**Requisitos:** Windows ADK e complemento WinPE (a página mostra o estado e oferece **Instalar ou reparar**), permissão de administrador e, no computador de destino, firmware UEFI. Instalações em BIOS/MBR não são suportadas.
+**Requisitos:** Windows ADK e complemento WinPE (a aba mostra o estado e oferece **Instalar ou reparar**), permissão de administrador e, no computador de destino, firmware UEFI. Instalações em BIOS/MBR não são suportadas.
 
 1. Escolha o **Modo de execução**:
    - **Autônomo:** instala sem perguntar. Antes de alterar o disco há uma contagem que pode ser cancelada, e a mesma mídia não reinstala um computador que ela já instalou (proteção que vem ligada).
@@ -62,7 +62,7 @@ A página **WinPE** do aplicativo cria uma mídia que instala o Windows 11 (`x64
 
 ### WinProvision no Windows novo
 
-Para o computador instalado já sair com o WinProvision, exporte a pasta `WinProvision\App\` na página **App** (ela leva o instalador MSI, o perfil, a coleção e o `office.xml`) e informe-a em **Pasta App do WinProvision para o Windows novo**, na página **WinPE**. Sem o MSI na pasta, ou se a pasta for um link ou junção (a cópia não os segue), a mídia não é gerada.
+Para o computador instalado já sair com o WinProvision, exporte a pasta `WinProvision\App\` em **Exportações**, no topo da aba **Gerar mídia** (ela leva o instalador MSI, o perfil, a coleção e o `office.xml`), e informe-a em **Pasta App do WinProvision para o Windows novo**, na mesma aba. Sem o MSI na pasta, ou se a pasta for um link ou junção (a cópia não os segue), a mídia não é gerada.
 
 No primeiro logon do computador instalado, com ou sem arquivo de resposta e também em máquinas com chave OEM, o WinProvision é instalado, aplica a pasta (com a janela de andamento, valendo também para novos usuários) e é aberto. Se a instalação do aplicativo falhar, uma mensagem aparece na tela e o registro fica em `C:\ProgramData\WinProvision\Logs\first-run.log`. A primeira conta precisa ser de administrador: se não for, uma mensagem avisa, nada da pasta é instalado e a instalação continua no logon de um administrador (pede o UAC uma vez para registrar isso).
 

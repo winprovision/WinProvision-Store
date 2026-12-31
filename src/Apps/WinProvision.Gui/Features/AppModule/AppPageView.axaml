@@ -15,7 +15,6 @@
 
   <ScrollViewer>
     <StackPanel Spacing="6" Margin="0,0,16,12">
-      <TextBlock Text="App" FontSize="26" FontWeight="Bold"/>
       <TextBlock Text="{t:Translate Applies settings and programs}" Opacity="0.7" Margin="0,0,0,12"/>
 
       <pv:SettingsRow Icon="icon:action.settings" Header="{t:Translate Settings profile}" Description="{Binding ProfileText}">
@@ -37,15 +36,6 @@
         </StackPanel>
       </pv:SettingsRow>
       <Button Classes="accent" Content="{t:Translate Apply to this PC}" Command="{Binding ApplyCommand}" MinHeight="34" Margin="0,8,0,0"/>
-
-      <TextBlock Text="{t:Translate Take it to another computer}" FontSize="17" FontWeight="SemiBold" Margin="0,20,0,4"/>
-      <pv:SettingsRow Icon="icon:object.package" Header="{t:Translate Installer}" Description="{Binding MsiText}">
-        <Button Content="{t:Translate Choose MSI...}" Command="{Binding PickMsiCommand}" MinHeight="32"/>
-      </pv:SettingsRow>
-      <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
-        <Button Content="{t:Translate Export online}" Command="{Binding ExportOnlineCommand}" MinHeight="34"/>
-        <Button Content="{t:Translate Export offline (ZIP)}" Command="{Binding ExportOfflineCommand}" MinHeight="34"/>
-      </StackPanel>
 
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Margin="0,16,0,0"/>
       <SelectableTextBlock Text="{Binding StatusMessage}" IsVisible="{Binding HasStatus}" TextWrapping="Wrap" Margin="0,8,0,0"/>

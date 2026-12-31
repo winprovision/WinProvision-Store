@@ -122,20 +122,12 @@
                                 Grid.Row="0"
                                 IsVisible="{Binding IsBundlesSelected}"/>
 
-                <!-- Página WinPE. -->
-                <ContentControl x:Name="WinPePageHost"
+                <!-- Provisionamento: uma página com abas. -->
+                <ContentControl x:Name="ProvisioningPageHost"
                                 Grid.Row="0"
-                                IsVisible="{Binding IsWinPeSelected}"/>
+                                IsVisible="{Binding IsProvisioningSelected}"/>
 
-                <!-- Páginas exclusivas do WinProvision (BLOCO-35): Unattend, App, Gerenciadores, LAN e Logs. -->
-                <ContentControl x:Name="UnattendPageHost"
-                                Grid.Row="0"
-                                IsVisible="{Binding IsUnattendSelected}"/>
-
-                <ContentControl x:Name="AppPageHost"
-                                Grid.Row="0"
-                                IsVisible="{Binding IsAppSelected}"/>
-
+                <!-- Páginas exclusivas do WinProvision (BLOCO-35): Gerenciadores, LAN e Logs. -->
                 <ContentControl x:Name="ManagersPageHost"
                                 Grid.Row="0"
                                 IsVisible="{Binding IsManagersSelected}"/>

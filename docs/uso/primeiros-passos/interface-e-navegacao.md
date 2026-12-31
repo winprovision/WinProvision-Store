@@ -4,11 +4,22 @@ A interface gráfica do **WinProvision Store** segue o visual do Windows (com ef
 
 ## Janela principal e barra lateral
 
-- **Barra lateral personalizável:** recolhível ou fixa, com **Descobrir pacotes**, **Atualizações de software** (com contador), **Pacotes instalados**, **Coleção de pacotes** (com indicador de alterações não salvas) e os três módulos do provisionamento: **WinPE** (instala o Windows; estado e reparo do ADK, complemento WinPE e `oscdimg`), **Unattend** (configura o Windows) e **App** (aplica uma coleção de pacotes e o Office).
+- **Barra lateral personalizável:** recolhível ou fixa, com **Descobrir pacotes**, **Atualizações de software** (com contador), **Pacotes instalados**, **Coleção de pacotes** (com indicador de alterações não salvas) e **Provisionamento**.
 - **Rodapé fixo:** botão **Conta**, **Configurações**, **Gerenciadores de pacotes** e **Mais**.
 - **Reordenar e fixar páginas:** arraste e solte itens entre a barra lateral e o menu **Mais**, use `Alt+Up`/`Alt+Down`, ou clique com o botão direito para fixar/desafixar e **Restaurar o menu de navegação**.
 - **Instância única e bandeja do sistema:** abrir o app de novo traz a janela existente para a frente. Com o modo de segundo plano ligado, fechar a janela mantém o ícone na bandeja com menu rápido (*Descobrir pacotes*, *Atualizações disponíveis*, *Pacotes instalados*, *Mostrar WinProvision Store* e *Sair*).
 - **Links `winprovision://` e arquivos `.ubundle`:** o formato do link é `winprovision://package?manager=<gerenciador>&source=<origem>&id=<id>&name=<nome>` (`source` e `name` opcionais; limite de 2.048 caracteres no link e 256 por parâmetro). O link nunca carrega endereço de instalador, argumentos nem opções: abri-lo apenas exibe **Detalhes do pacote** (instalar sempre depende do seu clique). Abrir um `.ubundle` carrega a lista em **Coleção de pacotes**.
+
+## Provisionamento
+
+A página tem quatro abas; cada uma guarda o que você fez ao trocar para outra.
+
+| Aba | O que faz |
+| --- | --- |
+| **Configurações** | Perfil com os ajustes do Windows (sistema, privacidade, remoção de aplicativos, aparência, tela de bloqueio) e **Aplicar neste PC**. Veja [perfis de provisionamento](../provisionamento/perfis-de-provisionamento.md). |
+| **Programas** | Perfil, coleção de pacotes e `office.xml` para aplicar neste PC. Veja [coleções](../pacotes/colecoes.md#aba-programas). |
+| **Windows** | Instalação do Windows (`autounattend.xml`). Veja [instalação automatizada](../provisionamento/instalacao-automatizada-windows.md). |
+| **Gerar mídia** | [Mídia WinPE](../provisionamento/instalacao-automatizada-windows.md#mídia-winpe-própria) (ISO, pendrive ou pasta) e, em **Exportações**, o `autounattend.xml`, o perfil, o comando FirstLogon e a pasta `WinProvision\App\`. |
 
 ## Atalhos de teclado
 
@@ -18,7 +29,7 @@ A interface gráfica do **WinProvision Store** segue o visual do Windows (com ef
 | `F5` ou `Ctrl+R` | Recarregar a lista de pacotes |
 | `Alt+Left` | Voltar |
 | `Ctrl+,` | Abrir **Configurações** |
-| `Ctrl+1` a `Ctrl+5` | Ir para **Descobrir pacotes**, **Atualizações de software**, **Pacotes instalados**, **Coleção de pacotes** ou **Unattend** |
+| `Ctrl+1` a `Ctrl+5` | Ir para **Descobrir pacotes**, **Atualizações de software**, **Pacotes instalados**, **Coleção de pacotes** ou **Provisionamento** |
 | `Esc` | Fechar o painel lateral de detalhes ou o menu sobreposto |
 
 ## Painel inferior de operações

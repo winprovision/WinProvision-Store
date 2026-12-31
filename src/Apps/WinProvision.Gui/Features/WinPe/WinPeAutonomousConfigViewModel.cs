@@ -684,7 +684,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         }
         else if (IsAppFolderWithoutInstaller(BootstrapSourceDirectory))
         {
-            errors.Add(new("ui.appFolder.msi", Localizer.T("The WinProvision App folder has no MSI installer. Export it on the App page.")));
+            errors.Add(new("ui.appFolder.msi", Localizer.T("The WinProvision App folder has no MSI installer. Export it under Exports.")));
         }
 
         switch (config.WinPe.OutputTarget)

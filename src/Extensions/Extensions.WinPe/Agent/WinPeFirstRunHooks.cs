@@ -195,9 +195,24 @@ internal static partial class WinPeFirstRunHooks
         $log = Join-Path $logs 'first-run.log';
         $exe = Join-Path "$env:ProgramFiles\WinProvision Store" 'winprovision.exe';
         $app = Join-Path "$env:ProgramFiles\WinProvision Store" 'WinProvision.Gui.exe';
+        $firstLogonDone = Join-Path $logs 'first-logon.done';
 
-        function Write-FirstRunLog([string]$Text) {
-            "$(Get-Date -Format s) [$Phase] $Text" | Out-File -FilePath $log -Append -Encoding utf8;
+        # SetupComplete (SYSTEM) creates the log and a standard account can only read it: that account gets its own.
+        try { [IO.File]::Open($log, 'Append', 'Write', 'ReadWrite').Dispose() }
+        catch {
+            $log = Join-Path "$env:LOCALAPPDATA\WinProvision\Logs" 'first-run.log';
+            $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $log) -ErrorAction SilentlyContinue;
+        }
+
+        # A log that cannot be written never stops the work: a failing Out-File in a pipeline keeps the program from running.
+        function Add-FirstRunLog([string]$Line) {
+            try { $Line | Out-File -FilePath $log -Append -Encoding utf8 -ErrorAction Stop } catch {}
+        }
+        function Write-FirstRunLog([string]$Text) { Add-FirstRunLog "$(Get-Date -Format s) [$Phase] $Text" }
+
+        # Tells the startup cleanup that the first logon no longer needs the answer file.
+        function Set-FirstLogonDone {
+            if ($Phase -eq 'FirstLogon') { Set-Content -LiteralPath $firstLogonDone -Value (Get-Date -Format s) -ErrorAction SilentlyContinue }
         }
 
         # Cached copies of the answer file. They carry passwords and the Wi-Fi key.
@@ -227,10 +242,15 @@ internal static partial class WinPeFirstRunHooks
 
         if ($Phase -eq 'Startup') {
             Clear-AnswerFileSecrets $answers
-            # Before anyone signs in the commands are still needed: keep the files and try at a later startup.
-            $signedIn = Get-CimInstance Win32_UserProfile -Filter 'Special = False' -ErrorAction SilentlyContinue |
-                Where-Object { $_.LocalPath -notlike '*\defaultuser*' };
-            if (-not $signedIn) { return }
+            # This task can fire while the first logon is still running its commands. The files go only after the FirstLogon
+            # phase ended, or when someone had already signed in before this boot (an interrupted logon).
+            if (-not (Test-Path -LiteralPath $firstLogonDone)) {
+                $boot = (Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue).LastBootUpTime;
+                $earlier = Get-CimInstance Win32_UserProfile -Filter 'Special = False' -ErrorAction SilentlyContinue |
+                    Where-Object { $_.LocalPath -notlike '*\defaultuser*' } |
+                    Where-Object { $item = Get-Item -LiteralPath $_.LocalPath -Force -ErrorAction SilentlyContinue; $item -and $item.CreationTime -lt $boot };
+                if (-not $earlier) { return }
+            }
         }
         if ($Phase -in 'Cleanup', 'Startup') {
             foreach ($path in $answers) { Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue }
@@ -285,6 +305,7 @@ internal static partial class WinPeFirstRunHooks
 
         if (-not $installed) {
             Write-FirstRunLog 'WinProvision was not installed.';
+            Set-FirstLogonDone;
             $message = "WinProvision Store could not be installed.`nSee $log";
             if ((Get-UICulture).Name -like 'pt*') { $message = "Não foi possível instalar o WinProvision Store.`nVeja $log" }
             $null = (New-Object -ComObject WScript.Shell).Popup($message, 0, 'WinProvision Store', 0x10 -bor 0x40000);
@@ -295,7 +316,7 @@ internal static partial class WinPeFirstRunHooks
             Where-Object { Test-Path -LiteralPath (Join-Path $folder $_) };
         if ($content) {
             $since = (Get-Date).ToUniversalTime().AddSeconds(-5);
-            & $exe collection apply $folder --yes --new-users 2>&1 | ForEach-Object { "$_" } | Out-File -FilePath $log -Append -Encoding utf8;
+            & $exe collection apply $folder --yes --new-users 2>&1 | ForEach-Object { Add-FirstRunLog "$_" };
             $code = $LASTEXITCODE;
             Write-FirstRunLog "collection apply exit code: $code";
             # Deny-only groups are claims too: an administrator without elevation is still one.
@@ -307,8 +328,8 @@ internal static partial class WinPeFirstRunHooks
                     if ($pt) { $message = "Esta conta não é administradora.`nEntre com um administrador: a preparação continua sozinha." }
                 }
                 else {
-                    $message = "This account is not an administrator and nothing was installed.`nSign in as an administrator and apply $folder in WinProvision Store > App.";
-                    if ($pt) { $message = "Esta conta não é administradora e nada foi instalado.`nEntre com um administrador e aplique $folder em WinProvision Store > App." }
+                    $message = "This account is not an administrator and nothing was installed.`nSign in as an administrator and apply $folder in WinProvision Store > Provisioning > Programs.";
+                    if ($pt) { $message = "Esta conta não é administradora e nada foi instalado.`nEntre com um administrador e aplique $folder em WinProvision Store > Provisionamento > Programas." }
                 }
                 $null = (New-Object -ComObject WScript.Shell).Popup($message, 0, 'WinProvision Store', 0x30 -bor 0x40000);
             }
@@ -326,5 +347,6 @@ internal static partial class WinPeFirstRunHooks
             Unregister-ScheduledTask -TaskName '{{OpenTaskName}}' -Confirm:$false;
         }
         catch { Write-FirstRunLog "Could not open the app: $_" }
+        Set-FirstLogonDone;
         """.ReplaceLineEndings("\r\n");
 }

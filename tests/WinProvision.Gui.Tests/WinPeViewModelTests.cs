@@ -271,7 +271,7 @@ public sealed class WinPeViewModelTests
             WinPeRequiredVersions.AdkAndWinPeVersion,
             "Windows ADK não encontrado.");
 
-    private sealed class FakeDetector : IWinPeEnvironmentDetector
+    internal sealed class FakeDetector : IWinPeEnvironmentDetector
     {
         private readonly Func<CancellationToken, Task<WinPeEnvironmentStatus>> _detect;
 
@@ -299,7 +299,7 @@ public sealed class WinPeViewModelTests
         }
     }
 
-    private sealed class FakeInstaller : IWinPePrerequisiteInstaller
+    internal sealed class FakeInstaller : IWinPePrerequisiteInstaller
     {
         private readonly Func<WinPeEnvironmentStatus, IProgress<OperationProgress>?, CancellationToken, Task<OperationResult>> _install;
 

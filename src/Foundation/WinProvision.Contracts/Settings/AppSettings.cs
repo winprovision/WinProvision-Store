@@ -219,6 +219,9 @@ public sealed record NavigationSettings
 
     /// <summary>Páginas enviadas a "Mais"; nulo usa o padrão, vazio significa nenhuma.</summary>
     public string? More { get; set; }
+
+    /// <summary>Falso nas disposições da 2.0.0, em que Provisionamento era extensão e ficava em "Mais".</summary>
+    public bool ProvisioningPlaced { get; set; }
 }
 
 /// <summary>O que das opções de instalação pode chegar à linha de comando. Desligado por padrão, como no UniGetUI.</summary>

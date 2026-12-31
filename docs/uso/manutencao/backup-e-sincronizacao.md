@@ -27,7 +27,7 @@ Requer entrar com sua conta GitHub (botão **Conta** no rodapé da barra lateral
 
 Ao entrar com sua conta GitHub na interface gráfica, o **WinProvision Store** pode sincronizar automaticamente seus **perfis de provisionamento**, **papéis de parede**, **coleções** e o **arquivo do Office** em um repositório privado chamado `winprovision-data` na sua própria conta do GitHub.
 
-Você pode acompanhar o estado ou acionar **Sincronizar agora** dentro da etapa **Perfis** do Provisionamento.
+Você pode acompanhar o estado ou acionar **Sincronizar agora** na etapa **Perfis** da aba **Configurações** de **Provisionamento**.
 
 ## Pela linha de comando
 

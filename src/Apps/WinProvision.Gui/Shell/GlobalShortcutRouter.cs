@@ -14,7 +14,7 @@ public enum GlobalShortcutAction
     NavigateUpdates,
     NavigateInstalled,
     NavigateBundles,
-    NavigateUnattend,
+    NavigateProvisioning,
     CloseOverlay,
 }
 
@@ -48,7 +48,7 @@ public static class GlobalShortcutRouter
                 Key.D2 => GlobalShortcutAction.NavigateUpdates,
                 Key.D3 => GlobalShortcutAction.NavigateInstalled,
                 Key.D4 => GlobalShortcutAction.NavigateBundles,
-                Key.D5 => GlobalShortcutAction.NavigateUnattend,
+                Key.D5 => GlobalShortcutAction.NavigateProvisioning,
                 Key.R => textInputFocused ? GlobalShortcutAction.None : GlobalShortcutAction.ReloadPage,
                 _ => GlobalShortcutAction.None,
             };

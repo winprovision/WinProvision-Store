@@ -1,24 +1,23 @@
 # Perfis de provisionamento
 
-A página **Unattend** permite montar um perfil com ajustes do Windows e aparência para aplicar no computador atual, além de gerar o `autounattend.xml`. Programas e Microsoft Office não entram no perfil: eles são da [coleção de pacotes](../pacotes/colecoes.md) e do `office.xml` gerado na [página Office](microsoft-office.md).
+A aba **Configurações** da página **Provisionamento** permite montar um perfil com ajustes do Windows e aparência para aplicar no computador atual. Programas e Microsoft Office não entram no perfil: eles são da [coleção de pacotes](../pacotes/colecoes.md) e do `office.xml` gerado na [página Office](microsoft-office.md).
 
 ## Abrir na interface
 
-**Unattend** fica na barra lateral, entre **WinPE** e **App**, e abre também pelo atalho `Ctrl+5`.
+**Provisionamento** fica na barra lateral e abre também pelo atalho `Ctrl+5`, na última aba usada (na primeira vez, **Configurações**).
 
-## O assistente em 5 etapas
+## O assistente em 4 etapas
 
 O editor guia todas as escolhas em sequência:
 
 1. **Perfis:** use **+ Novo perfil**, **Importar JSON**, **Editar perfil** (no menu de contexto) ou **Excluir perfil** (enviado para a Lixeira do Windows). Quando conectado à sua conta GitHub, você também pode sincronizar perfis pelo cartão **Sincronização na nuvem** (**Nuvem privada**, botão **Sincronizar agora**).
-2. **Instalação:** configura o arquivo de resposta da instalação do Windows (veja [Instalação automatizada do Windows](instalacao-automatizada-windows.md)).
-3. **Sistema e Privacidade:** reúne as **Configurações expressas de privacidade** (vão no `autounattend.xml`), **Caminhos longos (Long Paths)**, **Scripts do PowerShell**, plano de energia, DNS, tempos de tela e suspensão, data/hora, informações do fabricante, **Ajustes do Windows no perfil** (**Ajustes do Windows** e **Remover bloatware**), **Armazenamento** (desativar nomes curtos 8.3 e arquivo de paginação, aplicados no `specialize` pelo `autounattend.xml`), **Num Lock, Caps Lock, Scroll Lock e teclas de aderência**, **Desativar Isolamento de Núcleo**, Windows Terminal, variáveis de ambiente, associações de arquivos e unidades de rede (sem salvar senhas).
-4. **Personalização:** ajusta tema (**Claro**, **Escuro** ou **Sistema**), cor de destaque, transparência, papel de parede (galeria, **Arquivo local** ou **Slideshow (múltiplos)**, com opção **Bloquear alteração**), **Barra de tarefas**, **Explorador de Arquivos**, **Opções avançadas de aparência** (arquivos do sistema, **Finalizar tarefa**, aplicativos fixados no Iniciar, resultados do Bing, efeitos visuais, ícones da Área de Trabalho e pastas do Iniciar) e **Tela de bloqueio** (imagem e desligar dicas e anúncios), com **Prévia da área de trabalho** ao vivo.
-5. **Revisar e Aplicar:** mostra a lista de prontidão com cartões clicáveis para voltar a qualquer etapa e os botões finais:
+2. **Sistema e Privacidade:** reúne **Caminhos longos (Long Paths)**, **Scripts do PowerShell**, plano de energia, DNS, tempos de tela e suspensão, data/hora, informações do fabricante, **Ajustes do Windows no perfil** (**Ajustes do Windows** e **Remover bloatware**), **Num Lock, Caps Lock, Scroll Lock e teclas de aderência**, **Desativar Isolamento de Núcleo**, Windows Terminal, variáveis de ambiente, associações de arquivos e unidades de rede (sem salvar senhas).
+3. **Personalização:** ajusta tema (**Claro**, **Escuro** ou **Sistema**), cor de destaque, transparência, papel de parede (galeria, **Arquivo local** ou **Slideshow (múltiplos)**, com opção **Bloquear alteração**), **Barra de tarefas**, **Explorador de Arquivos**, **Opções avançadas de aparência** (arquivos do sistema, **Finalizar tarefa**, aplicativos fixados no Iniciar, resultados do Bing, efeitos visuais, ícones da Área de Trabalho e pastas do Iniciar) e **Tela de bloqueio** (imagem e desligar dicas e anúncios), com **Prévia da área de trabalho** ao vivo.
+4. **Revisar e Aplicar:** mostra a lista de prontidão com cartões clicáveis (o de instalação abre a aba **Windows**) e os botões finais:
    - **Aplicar neste PC agora** (pode ser cancelado em andamento), com a caixa **Aplicar também a novos usuários**, desmarcada por padrão.
-   - **Exportar `autounattend.xml`**.
-   - **Exportar perfil (JSON)** e **Copiar comando FirstLogon**.
    - Atalhos para **Ver histórico** e **Ver logs** da execução.
+
+As exportações (**Exportar `autounattend.xml`**, **Exportar perfil (JSON)** e **Copiar comando FirstLogon**) ficam na aba **Gerar mídia**, em **Exportações**.
 
 ## Ajustes do Windows, bloatware e tela de bloqueio
 
@@ -81,7 +80,7 @@ winprovision apply gist:0123456789abcdef0123456789abcdef
 
 Perfis de versões anteriores (`schemaVersion` 1 ou 2) não são lidos e precisam ser recriados (o arquivo não é apagado). Para instalar programas, use `winprovision collection apply`, que também aplica o perfil (`profile.json`) que estiver na mesma pasta.
 
-O perfil **não vai dentro** do `autounattend.xml`, que cuida só da instalação e do OOBE. Ele segue na pasta `WinProvision\App\` (página **App** ou `collection export --profile`), aplicada no primeiro logon pela [mídia WinPE própria](instalacao-automatizada-windows.md#mídia-winpe-própria).
+O perfil **não vai dentro** do `autounattend.xml`, que cuida só da instalação e do OOBE. Ele segue na pasta `WinProvision\App\` (**Exportações**, na aba **Gerar mídia**, ou `collection export --profile`), aplicada no primeiro logon pela [mídia WinPE própria](instalacao-automatizada-windows.md#mídia-winpe-própria).
 
 > Para detalhes técnicos sobre formatos de arquivo e segurança, consulte [docs/desenvolvimento/provisionamento/perfis-e-fases.md](../../desenvolvimento/provisionamento/perfis-e-fases.md).
 

@@ -7,7 +7,7 @@ using Xunit;
 
 namespace WinProvision.Gui.Tests;
 
-/// <summary>BLOCO-315/671: a jornada única de cinco etapas (stepper, exportação unificada e selo da nuvem).</summary>
+/// <summary>BLOCO-315/671: as etapas da aba Configurações (stepper, exportação unificada e selo da nuvem).</summary>
 public sealed class ProvisioningUnifiedFlowTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("wp-unified-").FullName;
@@ -44,11 +44,11 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
     {
         var vm = Create();
 
-        vm.Steps[2].Go.Execute(null);
+        vm.Steps[1].Go.Execute(null);
         Assert.True(vm.IsSystemStep);
         Assert.Equal("Próximo: Personalização", vm.NextLabel);
-        Assert.Equal([true, true, false, false, false], vm.Steps.Select(s => s.IsDone));
-        Assert.True(vm.Steps[2].IsActive);
+        Assert.Equal([true, false, false, false], vm.Steps.Select(s => s.IsDone));
+        Assert.True(vm.Steps[1].IsActive);
 
         vm.GoToStep(99);
         Assert.True(vm.IsApplyStep);
@@ -56,7 +56,7 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
     }
 
     [Fact]
-    public void ReviewShowsThreeCardsThatLeadBackToTheirSteps()
+    public void ReviewShowsThreeCardsThatLeadBackToWhereEachIsEdited()
     {
         var vm = Create();
         vm.GoToStep(ProvisioningViewModel.ApplyStep);
@@ -64,6 +64,11 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
         Assert.Equal(3, vm.ReviewCards.Count);
         Assert.All(vm.ReviewCards, card => Assert.NotEqual("", card.Summary));
         Assert.True(vm.HasReviewAlerts);
+
+        var windows = 0;
+        vm.OpenWindows = () => windows++;
+        vm.ReviewCards[0].Go.Execute(null);
+        Assert.Equal(1, windows);
 
         vm.ReviewCards[1].Go.Execute(null);
         Assert.Equal(ProvisioningViewModel.SystemStep, vm.StepIndex);
@@ -118,30 +123,34 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
         var vm = Create();
 
         Assert.Equal(3, vm.Readiness.Count);
+        Assert.True(vm.Readiness[0].IsOk);
         Assert.True(vm.Readiness[1].IsOk);
 
         vm.Unattend.PagingMode = vm.Unattend.PagingModes.Single(m => m.Value is UnattendPagingFileMode.Custom);
         vm.Unattend.PagingInitialMb = 4096;
         vm.Unattend.PagingMaximumMb = 1024;
-        Assert.False(vm.Readiness[1].IsOk);
+        // A paginação vai no autounattend.xml: pesa na Instalação, não nos ajustes do perfil.
+        Assert.False(vm.Readiness[0].IsOk);
+        Assert.True(vm.Readiness[1].IsOk);
         Assert.False(vm.IsReady);
 
         var pagingProblem = Assert.Single(vm.Unattend.Problems, p => p.Tab == (int)UnattendSection.System);
         Assert.False(vm.Unattend.IsStorageExpanded);
-        vm.GoToStep(ProvisioningViewModel.ApplyStep);
+        var windows = 0;
+        vm.OpenWindows = () => windows++;
         vm.Unattend.OpenProblemCommand.Execute(pagingProblem);
-        Assert.Equal(ProvisioningViewModel.SystemStep, vm.StepIndex);
+        Assert.Equal(1, windows);
         Assert.True(vm.Unattend.IsStorageExpanded);
     }
 
     [Fact]
-    public void ReviewSystemCardIncludes8Dot3AndPagingFile()
+    public void ReviewInstallationCardIncludes8Dot3AndPagingFile()
     {
         var vm = Create();
         vm.Unattend.Disable8Dot3 = true;
         vm.Unattend.PagingMode = vm.Unattend.PagingModes.Single(m => m.Value is UnattendPagingFileMode.None);
 
-        var summary = vm.ReviewCards[1].Summary;
+        var summary = vm.ReviewCards[0].Summary;
         Assert.Contains("8.3", summary, StringComparison.Ordinal);
         Assert.Contains(vm.Unattend.PagingMode.Label, summary, StringComparison.Ordinal);
     }

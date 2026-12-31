@@ -244,9 +244,12 @@ public sealed class WinPeFirstRunTests
 
     /// <summary>O trecho roda de verdade, com o Windows trocado por uma pasta temporária e o Agendador por dublês.</summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void StartupClearsSecretsAndDeletesTheCopiesOnlyAfterSomeoneSignedIn(bool signedIn)
+    [InlineData("Fulano", false, false, false)] // primeiro logon em andamento
+    [InlineData("Fulano", false, true, true)] // alguém já tinha entrado antes deste boot
+    [InlineData("Fulano", true, false, true)] // a fase FirstLogon já terminou
+    [InlineData("defaultuser0", false, true, false)]
+    public void StartupClearsSecretsAndKeepsTheCopiesWhileTheFirstLogonMayBeRunning(
+        string user, bool firstLogonDone, bool profileFromEarlierBoot, bool deletes)
     {
         var windows = Directory.CreateTempSubdirectory("winprovision-startup-");
         try
@@ -260,6 +263,13 @@ public sealed class WinPeFirstRunTests
                 File.WriteAllText(copy, answer);
             }
 
+            var profile = Directory.CreateDirectory(Path.Combine(windows.FullName, "Users", user)).FullName;
+            if (firstLogonDone)
+            {
+                var logs = Directory.CreateDirectory(Path.Combine(windows.FullName, "WinProvision", "Logs"));
+                File.WriteAllText(Path.Combine(logs.FullName, "first-logon.done"), "");
+            }
+
             var file = Path.Combine(windows.FullName, "script.ps1");
             // No texto, e não no ambiente: sem o SystemRoot verdadeiro o PowerShell não carrega os módulos.
             var script = WinPeFirstRunHooks.BuildScript()
@@ -269,20 +279,23 @@ public sealed class WinPeFirstRunTests
             Assert.DoesNotContain("$env:System", script, StringComparison.Ordinal);
             File.WriteAllText(file, script, new UTF8Encoding(true));
             var test = Path.Combine(windows.FullName, "test.ps1");
-            var profiles = signedIn ? @"[pscustomobject]@{ LocalPath = 'C:\Users\Fulano' }" : @"[pscustomobject]@{ LocalPath = 'C:\Users\defaultuser0' }";
+            var boot = profileFromEarlierBoot ? 1 : -1;
             File.WriteAllText(test, $$"""
-                function Get-CimInstance { {{profiles}} }
+                function Get-CimInstance($ClassName) {
+                    if ($ClassName -eq 'Win32_OperatingSystem') { return [pscustomobject]@{ LastBootUpTime = (Get-Date).AddHours({{boot}}) } }
+                    [pscustomobject]@{ LocalPath = '{{profile}}' }
+                }
                 function Unregister-ScheduledTask { 'unregistered' }
                 & '{{file}}' -Phase Startup;
                 """, new UTF8Encoding(true));
 
             var output = RunPowerShell("-ExecutionPolicy", "Bypass", "-File", test);
 
-            Assert.Equal(signedIn, output.Contains("unregistered", StringComparison.Ordinal));
+            Assert.Equal(deletes, output.Contains("unregistered", StringComparison.Ordinal));
             foreach (var copy in copies)
             {
-                Assert.Equal(!signedIn, File.Exists(copy));
-                if (!signedIn)
+                Assert.Equal(!deletes, File.Exists(copy));
+                if (!deletes)
                 {
                     var left = File.ReadAllText(copy);
                     Assert.DoesNotContain("segredo", left, StringComparison.Ordinal);
@@ -296,6 +309,60 @@ public sealed class WinPeFirstRunTests
         }
     }
 
+    /// <summary>O SetupComplete (SYSTEM) cria o log; uma conta comum só o lê e mesmo assim a CLI precisa rodar.</summary>
+    [Fact]
+    public void AReadOnlyFirstRunLogDoesNotKeepTheApplyFromRunning()
+    {
+        var root = Directory.CreateTempSubdirectory("winprovision-readonly-log-");
+        var log = Path.Combine(root.FullName, "WinProvision", "Logs", "first-run.log");
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(log)!);
+            File.WriteAllText(log, "antes");
+            File.SetAttributes(log, FileAttributes.ReadOnly);
+            var app = Directory.CreateDirectory(Path.Combine(root.FullName, "WinProvision", "App"));
+            File.WriteAllText(Path.Combine(app.FullName, "profile.json"), "{}");
+            var cli = Path.Combine(root.FullName, "winprovision.cmd");
+            File.WriteAllText(cli, "@echo aplicado %*\r\n@exit /b 3\r\n");
+
+            var script = WinPeFirstRunHooks.BuildScript()
+                .Replace("$env:SystemRoot", root.FullName, StringComparison.Ordinal)
+                .Replace("$env:SystemDrive", root.FullName, StringComparison.Ordinal)
+                .Replace("$env:ProgramData", root.FullName, StringComparison.Ordinal)
+                .Replace("$env:LOCALAPPDATA", Path.Combine(root.FullName, "Local"), StringComparison.Ordinal)
+                .Replace("Join-Path \"$env:ProgramFiles\\WinProvision Store\" 'winprovision.exe'", $"'{cli}'", StringComparison.Ordinal);
+            Assert.Contains(cli, script, StringComparison.Ordinal);
+            var file = Path.Combine(root.FullName, "script.ps1");
+            File.WriteAllText(file, script, new UTF8Encoding(true));
+            var test = Path.Combine(root.FullName, "test.ps1");
+            File.WriteAllText(test, $$"""
+                function Register-ScheduledTask { }
+                function New-ScheduledTaskAction { }
+                function New-ScheduledTaskTrigger { }
+                function New-ScheduledTaskPrincipal { }
+                function New-ScheduledTaskSettingsSet { }
+                function Start-ScheduledTask { }
+                function Unregister-ScheduledTask { }
+                function Start-Sleep { }
+                & '{{file}}' -Phase FirstLogon;
+                """, new UTF8Encoding(true));
+
+            RunPowerShell("-ExecutionPolicy", "Bypass", "-File", test);
+
+            var userLog = Path.Combine(root.FullName, "Local", "WinProvision", "Logs", "first-run.log");
+            Assert.True(File.Exists(userLog), "sem log por usuário");
+            var written = File.ReadAllText(userLog);
+            Assert.Contains("aplicado collection apply", written, StringComparison.Ordinal);
+            Assert.Contains("collection apply exit code: 3", written, StringComparison.Ordinal);
+            Assert.True(File.Exists(Path.Combine(root.FullName, "WinProvision", "Logs", "first-logon.done")));
+        }
+        finally
+        {
+            File.SetAttributes(log, FileAttributes.Normal);
+            root.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public void AStandardAccountIsToldTheRealOutcomeAfterTheApply()
     {
@@ -305,6 +372,8 @@ public sealed class WinPeFirstRunTests
         Assert.InRange(apply, 0, script.IndexOf("Esta conta não é administradora", StringComparison.Ordinal));
         Assert.Contains(@"Setup\Scripts\WinProvisionCollectionResume\armed", script, StringComparison.Ordinal);
         Assert.Contains("$code -eq 5", script, StringComparison.Ordinal);
+        Assert.Contains("WinProvision Store > Provisioning > Programs.", script, StringComparison.Ordinal);
+        Assert.Contains("WinProvision Store > Provisionamento > Programas.", script, StringComparison.Ordinal);
     }
 
     [Theory]

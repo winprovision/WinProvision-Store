@@ -211,12 +211,20 @@ internal sealed class CollectionCommands(CliContext context)
             return Refuse(ApplyCommand, cli, ExitCodes.Failure, folder, OperationErrorCode.InstallerLocked, lockError);
 
         var requiresInternet = hasBundle || hasOffice || portable?.Profile.System.Dns?.Preset is not null;
+        var collectionHash = ComputeCollectionHash(
+            hasZip ? zipPath : null,
+            hasBundle ? bundlePath : null,
+            hasOffice ? officePath : null,
+            profileFiles);
         if (waitsForAdministrator)
         {
             var armedPath = Path.Combine(resumeFolder, ProvisioningMediaLayout.ResumeArmedFileName);
             Forget(Path.Combine(resumeFolder, CollectionResumePlanner.GaveUpFileName));
             Forget(Path.Combine(resumeFolder, CollectionResumePlanner.AttemptsFileName));
             Forget(armedPath);
+            // Sem o estado, a primeira retomada se veria como outra coleção e zeraria a própria contagem.
+            SaveResumeState(resumeStatePath, collectionHash, DateTimeOffset.UtcNow,
+                LoadResumeState(resumeStatePath, collectionHash)?.Items ?? []);
             await TryScheduleAnswerCleanupAsync(ct);
             var armed = await TryScheduleResumeAsync(folder, portable, allowUnsigned: cli.Has("allow-unsigned"), requiresInternet,
                 IsSilent(cli), newUsers, anyAdministrator: true, ct);
@@ -225,11 +233,6 @@ internal sealed class CollectionCommands(CliContext context)
             return await RefuseStandardAccountAsync(cli, folder, resumeFolder, armed);
         }
 
-        var collectionHash = ComputeCollectionHash(
-            hasZip ? zipPath : null,
-            hasBundle ? bundlePath : null,
-            hasOffice ? officePath : null,
-            profileFiles);
         // O filho também lê o estado (só o pai o grava): sem isso ele repetiria o que o pai já registrou.
         var previousState = LoadResumeState(resumeStatePath, collectionHash);
         var alreadyDone = previousState?.Items

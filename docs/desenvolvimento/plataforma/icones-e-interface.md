@@ -10,7 +10,7 @@ Este guia cobre `Platform.Icons`, `CanvasAssetCache`, `Platform.ManagerHealth` e
 
 ## Pré-visualização da barra de tarefas (`CanvasAssetCache`)
 
-Na página **Unattend**, o controle `DesktopPreviewCanvas` baixa os PNGs da barra de tarefas sob demanda do R2 (`https://cdn.winprovisionstore.com.br/v3/windows/barra-de-tarefas/`) via `CanvasAssetCache`:
+Na aba **Configurações** de **Provisionamento**, o controle `DesktopPreviewCanvas` baixa os PNGs da barra de tarefas sob demanda do R2 (`https://cdn.winprovisionstore.com.br/v3/windows/barra-de-tarefas/`) via `CanvasAssetCache`:
 
 - Nada é distribuído com o aplicativo.
 - Os arquivos validam assinatura PNG, ficam em cache em disco e em memória e falhas devolvem `null` para nova tentativa futura.

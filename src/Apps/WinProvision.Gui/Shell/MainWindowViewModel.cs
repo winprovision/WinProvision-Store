@@ -53,10 +53,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
             new(NavKeys.Updates, Localizer.T("Software updates"), "icon:action.refresh", "BLOCO-33"),
             new(NavKeys.Installed, Localizer.T("Installed packages"), "icon:nav.installed", "BLOCO-33"),
             new(NavKeys.Bundles, Localizer.T("Package collection"), "icon:nav.collection", "BLOCO-34"),
-            // Os três módulos do provisionamento, juntos: instalação, configuração e programas.
-            new(NavKeys.WinPe, "WinPE", "icon:hardware.storage", "BLOCO-595"),
-            new(NavKeys.Unattend, "Unattend", "icon:object.document", "BLOCO-674"),
-            new(NavKeys.App, "App", "icon:object.package", "BLOCO-674"),
+            // Configurações, programas, instalação do Windows e mídia ficam em abas da mesma página.
+            new(NavKeys.Provisioning, Localizer.T("Provisioning"), "icon:profile.laptop", "BLOCO-714"),
         ];
         // Extensões: fora do menu até serem ativadas em Configurações > Extensões (BLOCO-65).
         _extensionItems =
@@ -128,15 +126,40 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(stored);
         var known = _movable.Select(item => item.Key).ToList();
-        var order = Parse(stored.Order).Where(known.Contains).ToList();
+        var (storedOrder, storedMore) = Migrate(stored);
+        var order = storedOrder.Select(Current).Distinct().Where(known.Contains).ToList();
         _order = [.. order, .. known.Where(key => !order.Contains(key))];
         _more = stored.More is null
             ? [.. DefaultMore().Except(Parse(legacyPinned))]
-            : [.. Parse(stored.More).Where(known.Contains)];
+            : storedMore.Select(Current).Distinct().Where(known.Contains).ToList();
         // Extensão criada depois da disposição gravada entra em "Mais", como as outras, e não na barra lateral.
         if (stored.More is not null)
-            _more.AddRange(DefaultMore().Where(key => !Parse(stored.Order).Contains(key) && !_more.Contains(key)));
+            _more.AddRange(DefaultMore().Where(key => !storedOrder.Select(Current).Contains(key) && !_more.Contains(key)));
         ArrangePages();
+    }
+
+    // Disposições gravadas quando WinPE, Unattend e App eram páginas separadas.
+    private static readonly string[] MergedKeys = ["WinPe", "Unattend", "App"];
+
+    private static string Current(string key) => MergedKeys.Contains(key) ? NavKeys.Provisioning : key;
+
+    private static (List<string> Order, List<string> More) Migrate(NavigationSettings stored)
+    {
+        var order = Parse(stored.Order).ToList();
+        var more = Parse(stored.More ?? "").ToList();
+        // Na 2.0.0 a página era extensão e nascia em "Mais": volta à barra lateral uma vez.
+        if (!stored.ProvisioningPlaced)
+            more.Remove(NavKeys.Provisioning);
+        // A página única só vai para "Mais", e só assume o lugar de uma antiga oculta, se nenhuma estava na barra lateral.
+        if (order.Any(key => MergedKeys.Contains(key) && !more.Contains(key)))
+        {
+            bool Hidden(string key) => MergedKeys.Contains(key) && more.Contains(key);
+            var hidden = more.Where(Hidden).ToHashSet();
+            order.RemoveAll(hidden.Contains);
+            more.RemoveAll(hidden.Contains);
+        }
+
+        return (order, more);
     }
 
     public static bool IsExtensionKey(string key) =>
@@ -239,7 +262,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private void CommitLayout()
     {
         ArrangePages();
-        NavigationLayoutChanged?.Invoke(new NavigationSettings { Order = string.Join(',', _order), More = string.Join(',', _more) });
+        NavigationLayoutChanged?.Invoke(new NavigationSettings { Order = string.Join(',', _order), More = string.Join(',', _more), ProvisioningPlaced = true });
     }
 
     private bool IsEnabled(NavItem item) => item.Key switch
@@ -359,9 +382,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsUpdatesSelected))]
     [NotifyPropertyChangedFor(nameof(IsInstalledSelected))]
     [NotifyPropertyChangedFor(nameof(IsBundlesSelected))]
-    [NotifyPropertyChangedFor(nameof(IsWinPeSelected))]
-    [NotifyPropertyChangedFor(nameof(IsUnattendSelected))]
-    [NotifyPropertyChangedFor(nameof(IsAppSelected))]
+    [NotifyPropertyChangedFor(nameof(IsProvisioningSelected))]
     [NotifyPropertyChangedFor(nameof(IsManagersSelected))]
     [NotifyPropertyChangedFor(nameof(IsLanSelected))]
     [NotifyPropertyChangedFor(nameof(IsLogsSelected))]
@@ -483,11 +504,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public bool IsBundlesSelected => SelectedNav.Key == NavKeys.Bundles;
 
-    public bool IsWinPeSelected => SelectedNav.Key == NavKeys.WinPe;
-
-    public bool IsUnattendSelected => SelectedNav.Key == NavKeys.Unattend;
-
-    public bool IsAppSelected => SelectedNav.Key == NavKeys.App;
+    public bool IsProvisioningSelected => SelectedNav.Key == NavKeys.Provisioning;
 
     public bool IsManagersSelected => SelectedNav.Key == NavKeys.Managers;
 
@@ -514,8 +531,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public bool IsOfficeSelected => SelectedNav.Key == NavKeys.Office;
 
     /// <summary>Páginas ainda não portadas mostram o texto de planejamento no lugar do conteúdo.</summary>
-    public bool IsPlaceholderSelected => !(IsDiscoverSelected || IsUpdatesSelected || IsInstalledSelected || IsBundlesSelected || IsWinPeSelected
-        || IsUnattendSelected || IsAppSelected || IsManagersSelected || IsLanSelected || IsLogsSelected || IsSettingsSelected
+    public bool IsPlaceholderSelected => !(IsDiscoverSelected || IsUpdatesSelected || IsInstalledSelected || IsBundlesSelected || IsProvisioningSelected
+        || IsManagersSelected || IsLanSelected || IsLogsSelected || IsSettingsSelected
         || IsHistorySelected || IsAccountSelected || IsMoreSelected || IsWindowsUpdateSelected || IsDriversSelected || IsAgentSkillsSelected || IsGitRepositoriesSelected || IsOfficeSelected);
 
     /// <summary>Atualiza o badge da seção Atualizações com a quantidade de atualizações pendentes.</summary>

@@ -646,7 +646,7 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
             }
 
             var answerBytes = await _fileSystem.ReadAllBytesAsync(request.AnswerFileSourcePath, cancellationToken).ConfigureAwait(false);
-            var xmlValidation = ValidateAnswerXml(answerBytes);
+            var xmlValidation = ValidateAnswerXml(answerBytes, preparedByApp: !string.IsNullOrWhiteSpace(request.BootstrapSourceDirectory));
             if (!xmlValidation.IsSuccess)
                 return xmlValidation;
         }
@@ -725,7 +725,7 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
         return OperationResult.Ok();
     }
 
-    private static OperationResult ValidateAnswerXml(byte[] bytes)
+    private static OperationResult ValidateAnswerXml(byte[] bytes, bool preparedByApp)
     {
         try
         {
@@ -750,7 +750,8 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
                     "O arquivo de resposta contém RunSynchronousCommand no pass 'windowsPE', o que causaria execução dupla no WinPE autônomo.");
             }
 
-            return NonAdministratorAccount(doc) is { } account
+            // Sem a pasta App o WinProvision não prepara o computador, e as contas são escolha de quem montou o arquivo.
+            return preparedByApp && NonAdministratorAccount(doc) is { } account
                 ? OperationResult.Fail(
                     OperationErrorCode.InvalidArgument,
                     $"A conta '{account}' do arquivo de resposta não é administradora. A primeira conta local e a do logon automático precisam ser: é nelas que o WinProvision prepara o computador.")

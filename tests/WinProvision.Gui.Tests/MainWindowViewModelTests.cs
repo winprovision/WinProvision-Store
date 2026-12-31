@@ -23,11 +23,11 @@ public sealed class MainWindowViewModelTests
         var vm = new MainWindowViewModel(orchestrator);
 
         Assert.Equal(
-            ["Discover", "Updates", "Installed", "Bundles", "WinPe", "Unattend", "App", "Settings", "Managers", "More", "History", "Logs", "Account"],
+            ["Discover", "Updates", "Installed", "Bundles", "Provisioning", "Settings", "Managers", "More", "History", "Logs", "Account"],
             AllSections(vm).Select(item => item.Key).ToArray());
 
         Assert.Equal(
-            ["BLOCO-32", "BLOCO-33", "BLOCO-33", "BLOCO-34", "BLOCO-595", "BLOCO-674", "BLOCO-674", "BLOCO-36", "BLOCO-35", "BLOCO-67", "BLOCO-38", "BLOCO-35", "BLOCO-235"],
+            ["BLOCO-32", "BLOCO-33", "BLOCO-33", "BLOCO-34", "BLOCO-714", "BLOCO-36", "BLOCO-35", "BLOCO-67", "BLOCO-38", "BLOCO-35", "BLOCO-235"],
             AllSections(vm).Select(item => item.PlannedBlock).ToArray());
     }
 
@@ -94,7 +94,7 @@ public sealed class MainWindowViewModelTests
         vm.ReorderNavigationPages([.. vm.NavItems.Reverse()]);
         vm.SetUpdatesCount(3);
 
-        Assert.Equal(["App", "Unattend", "WinPe", "Bundles", "Installed", "Discover"], vm.NavItems.Select(item => item.Key).ToArray());
+        Assert.Equal(["Provisioning", "Bundles", "Installed", "Discover"], vm.NavItems.Select(item => item.Key).ToArray());
         Assert.Equal(["Updates", "Lan"], vm.MoreNavItems.Select(item => item.Key).ToArray());
         Assert.True(vm.MoreItem.HasBadge);
 
@@ -105,11 +105,50 @@ public sealed class MainWindowViewModelTests
         Assert.Equal(["Updates", "Lan"], other.MoreNavItems.Select(item => item.Key).ToArray());
 
         vm.PinPageToSidebar(vm.Item("Updates"), 1);
-        Assert.Equal(["App", "Updates", "Unattend", "WinPe", "Bundles", "Installed", "Discover"], vm.NavItems.Select(item => item.Key).ToArray());
+        Assert.Equal(["Provisioning", "Updates", "Bundles", "Installed", "Discover"], vm.NavItems.Select(item => item.Key).ToArray());
 
         vm.ResetNavigationPages();
-        Assert.Equal(["Discover", "Updates", "Installed", "Bundles", "WinPe", "Unattend", "App"], vm.NavItems.Select(item => item.Key).ToArray());
+        Assert.Equal(["Discover", "Updates", "Installed", "Bundles", "Provisioning"], vm.NavItems.Select(item => item.Key).ToArray());
         Assert.DoesNotContain(vm.MoreNavItems, item => item.Key == "Updates");
+    }
+
+    // BLOCO-714: WinPE, Unattend e App viraram uma página só; a disposição gravada antes continua valendo.
+    [Theory]
+    [InlineData("Unattend,Discover,WinPe,App", "", "Provisioning,Discover", "")]
+    [InlineData("Discover,WinPe,Unattend,App", "WinPe,Unattend,App", "Discover", "Provisioning")]
+    [InlineData("Discover,WinPe,Unattend,App", "WinPe", "Discover,Provisioning", "")]
+    // A antiga página oculta não define a posição: vale a das que estavam na barra lateral.
+    [InlineData("WinPe,Discover,Unattend,App", "WinPe", "Discover,Provisioning", "")]
+    // Na 2.0.0, Provisionamento era extensão e ficava em "Mais".
+    [InlineData("Discover,Updates,Provisioning,Installed", "Provisioning", "Discover,Updates,Provisioning,Installed", "")]
+    public void LayoutsSavedWithTheThreeOldPagesKeepTheMergedOne(string order, string more, string sidebar, string moreMenu)
+    {
+        using var orchestrator = NewOrchestrator();
+        var vm = new MainWindowViewModel(orchestrator);
+
+        vm.RestoreNavigation(new() { Order = order, More = more });
+
+        // As páginas que a gravação não cita vêm depois, na ordem padrão.
+        var saved = sidebar.Split(',');
+        Assert.Equal(saved, vm.NavItems.Select(item => item.Key).Take(saved.Length));
+        Assert.Equal(moreMenu, string.Join(',', vm.MoreNavItems.Select(item => item.Key)));
+        Assert.Single(vm.NavItems.Concat(vm.MoreNavItems), item => item.Key == "Provisioning");
+    }
+
+    [Fact]
+    public void AfterTheMigrationTheUsersChoiceForProvisioningIsKept()
+    {
+        using var orchestrator = NewOrchestrator();
+        var vm = new MainWindowViewModel(orchestrator);
+        WinProvision.Contracts.Settings.NavigationSettings? saved = null;
+        vm.NavigationLayoutChanged += layout => saved = layout;
+        vm.RestoreNavigation(new() { Order = "Discover,Provisioning", More = "Provisioning" });
+        vm.ResetNavigationPages();
+        Assert.True(saved!.ProvisioningPlaced);
+
+        vm.RestoreNavigation(saved with { More = "Provisioning" });
+
+        Assert.Equal(["Provisioning"], vm.MoreNavItems.Select(item => item.Key));
     }
 
     [Fact]
