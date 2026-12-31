@@ -25,7 +25,7 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
     }
 
     private ProvisioningViewModel Create(ICloudSyncService? sync = null) => new(
-        (_, _) => throw new NotSupportedException(), new GitHubProfileClient(new HttpClient(), null!), _directory,
+        (_, _, _) => throw new NotSupportedException(), new GitHubProfileClient(new HttpClient(), null!), _directory,
         new ProvisioningLog(Path.Combine(_directory, "provisioning.log")), sync);
 
     /// <summary>O primeiro logon aplica só a coleção: a faixa do ciclo não pode prometer o perfil.</summary>

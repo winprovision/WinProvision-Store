@@ -18,7 +18,7 @@ public sealed class ProvisioningExportTests : IDisposable
 
     private ProvisioningViewModel Create(ProfileApply? apply = null)
     {
-        var vm = new ProvisioningViewModel(apply ?? ((_, _) => throw new NotSupportedException()),
+        var vm = new ProvisioningViewModel(apply ?? ((_, _, _) => throw new NotSupportedException()),
             new GitHubProfileClient(new HttpClient(), null!), At("profiles"), new ProvisioningLog(At("provisioning.log")));
         vm.Unattend.PickSave = (name, _) => Task.FromResult<string?>(At(name));
         return vm;
@@ -102,7 +102,7 @@ public sealed class ProvisioningExportTests : IDisposable
     {
         var log = new ProvisioningLog(At("provisioning.log"));
         var started = new TaskCompletionSource();
-        var vm = Create(async (profile, token) =>
+        var vm = Create(async (profile, _, token) =>
         {
             log.Write($"Início: {profile.Profile.Metadata!.Name}.");
             started.SetResult();
@@ -136,7 +136,7 @@ public sealed class ProvisioningExportTests : IDisposable
     public async Task WarningsAreNotReportedAsSuccess()
     {
         var log = new ProvisioningLog(At("provisioning.log"));
-        var vm = Create((profile, _) =>
+        var vm = Create((profile, _, _) =>
         {
             log.Write($"Início: {profile.Profile.Metadata!.Name}.");
             log.Write("terminal: Skipped (aviso) - Terminal não encontrado");
@@ -226,7 +226,7 @@ public sealed class ProvisioningExportTests : IDisposable
         Assert.True(Directory.Exists(At("profiles", entry.Key + ".assets")));
     }
 
-    private ProvisioningViewModel Open(UnattendPlanFile file) => new((_, _) => throw new NotSupportedException(),
+    private ProvisioningViewModel Open(UnattendPlanFile file) => new((_, _, _) => throw new NotSupportedException(),
         new GitHubProfileClient(new HttpClient(), null!), At("profiles"), new ProvisioningLog(At("provisioning.log")),
         unattend: new UnattendViewModel(file));
 

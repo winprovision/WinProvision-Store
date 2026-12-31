@@ -109,6 +109,7 @@ public sealed class CliParserTests
     public void ApplyTakesOnlyTheProfile()
     {
         Assert.True(CliParser.Parse(["apply", "perfil.json", "--dry-run"]).Has("dry-run"));
+        Assert.True(CliParser.Parse(["apply", "perfil.json", "--new-users"]).Has("new-users"));
         Assert.Throws<CliUsageException>(() => CliParser.Parse(["apply", "perfil.json", "--phase", "first-logon"]));
         Assert.Throws<CliUsageException>(() => CliParser.Parse(["apply", "perfil.json", "--continue-on-error"]));
     }

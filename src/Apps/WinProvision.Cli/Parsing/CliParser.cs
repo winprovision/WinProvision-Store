@@ -57,6 +57,7 @@ public static class CliParser
         "include-versions", "ignore-unavailable", "ignore-versions", "continue-on-error", "background",
         "check", "apply", "remove-msi", "no-updates", "allow-unsigned", "yes", "relaunched",
         "dry-run", "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend", "bypass-win11", "offline",
+        "new-users",
     };
 
     private static readonly Dictionary<string, string[]> AllowedOptions = new(StringComparer.Ordinal)
@@ -79,7 +80,7 @@ public static class CliParser
         ["app"] = ["json"],
         ["bootstrap"] = ["force", "json"],
         ["error"] = [],
-        ["apply"] = ["dry-run", "json"],
+        ["apply"] = ["dry-run", "new-users", "json"],
         ["profile"] = ["json"],
         ["config"] = ["json"],
         ["logs"] = ["source", "level", "lines", "json"],

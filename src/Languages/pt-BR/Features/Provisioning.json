@@ -19,6 +19,8 @@
   "Profile name": "Nome do perfil",
   "Edit profile": "Editar perfil",
   "Command copied.": "Comando copiado.",
+  "Also apply to new users": "Aplicar também a novos usuários",
+  "Saves the user settings in the Default profile for accounts created from now on.": "Grava os ajustes de usuário no perfil Default, para as contas criadas a partir de agora.",
   "Apply to this PC": "Aplicar neste PC",
   "Profile applied with {0} failure(s): {1}": "Perfil aplicado com {0} falha(s): {1}",
   "Profile:": "Perfil:",

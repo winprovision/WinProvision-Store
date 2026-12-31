@@ -11,7 +11,7 @@ public sealed class ProvisioningAdvancedTests : IDisposable
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     private ProvisioningViewModel Create() => new(
-        (_, _) => throw new NotSupportedException(), new GitHubProfileClient(new HttpClient(), null!), _directory);
+        (_, _, _) => throw new NotSupportedException(), new GitHubProfileClient(new HttpClient(), null!), _directory);
 
     [Fact]
     public void TerminalChoicesArePersistedAndClearingThemRemovesTheSection()

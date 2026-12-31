@@ -16,7 +16,7 @@ public sealed class ProvisioningOptionsTests : IDisposable
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     private ProvisioningViewModel Create() => new(
-        (_, _) => throw new NotSupportedException(), new GitHubProfileClient(new HttpClient(), null!), _directory, sync: _sync,
+        (_, _, _) => throw new NotSupportedException(), new GitHubProfileClient(new HttpClient(), null!), _directory, sync: _sync,
         wallpapers: new OemWallpaperCache(new HttpClient(_server), Path.Combine(_directory, "cache")));
 
     [Fact]

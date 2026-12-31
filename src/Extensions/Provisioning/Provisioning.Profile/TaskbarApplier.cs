@@ -30,14 +30,8 @@ public sealed class TaskbarApplier(
         OperationResult autoHide = OperationResult.Ok();
         var outer = RegistryWrites.Guard("Barra de tarefas", () =>
         {
-            if (taskbar.Alignment is { } alignment)
-                Set(AdvancedKey, "TaskbarAl", alignment == TaskbarAlignment.Center ? 1 : 0);
-            if (taskbar.Search is { } search)
-                Set(SearchKey, "SearchboxTaskbarMode", (int)search);
-            if (taskbar.ShowTaskView is { } taskView)
-                Set(AdvancedKey, "ShowTaskViewButton", taskView ? 1 : 0);
-            if (taskbar.ShowClockSeconds is { } seconds)
-                Set(AdvancedKey, "ShowSecondsInSystemClock", seconds ? 1 : 0);
+            foreach (var (key, name, value) in Values(taskbar))
+                Set(key, name, value);
             autoHide = taskbar.AutoHide is { } hide ? desktop.SetTaskbarAutoHide(hide) : OperationResult.Ok();
             return OperationResult.Ok();
         });
@@ -52,6 +46,21 @@ public sealed class TaskbarApplier(
 
         desktop.NotifyTaskbarChanged();
         return autoHide.IsSuccess ? widgets : autoHide;
+    }
+
+    /// <summary>Valores do registro do usuário, sem Widgets (chave protegida) e sem o ocultar automático (API).</summary>
+    internal static IReadOnlyList<(string Key, string Name, int Value)> Values(TaskbarSection taskbar)
+    {
+        var values = new List<(string, string, int)>();
+        if (taskbar.Alignment is { } alignment)
+            values.Add((AdvancedKey, "TaskbarAl", alignment == TaskbarAlignment.Center ? 1 : 0));
+        if (taskbar.Search is { } search)
+            values.Add((SearchKey, "SearchboxTaskbarMode", (int)search));
+        if (taskbar.ShowTaskView is { } taskView)
+            values.Add((AdvancedKey, "ShowTaskViewButton", taskView ? 1 : 0));
+        if (taskbar.ShowClockSeconds is { } seconds)
+            values.Add((AdvancedKey, "ShowSecondsInSystemClock", seconds ? 1 : 0));
+        return values;
     }
 
     private async Task<OperationResult> ApplyWidgetsAsync(bool show, CancellationToken cancellationToken)

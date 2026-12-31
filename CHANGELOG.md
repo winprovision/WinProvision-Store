@@ -43,6 +43,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Adicionado
 
+- **Perfil — novos usuários:** a caixa **Aplicar também a novos usuários** (CLI: `apply --new-users`), desmarcada por padrão, leva os ajustes de usuário ao perfil Default, para as contas criadas depois.
 - **Perfil v3:** `system.tweaks`, `system.removedApps` e `appearance.lockScreen` (imagem e dicas), com seleção na interface. A execução aplica cada item no computador (um por linha no resultado); o que o Windows instalado ou a edição não permitem sai com aviso, e a imagem da tela de bloqueio só vale em Enterprise, Education e Server.
 - **App — janela de andamento:** `collection apply` (no primeiro logon e na retomada) mostra uma janela com o resultado de cada item e o resumo. Fechá-la não cancela nada; com `--silent`, `--json` ou sem sessão interativa ela não abre.
 - **App — exportar pasta `WinProvision\App\`:** adicionado `AppFolderExporter` (`Extensions.OfflinePackage`), comando `winprovision collection export <saida> --collection <arq> --msi <arq.msi> [--office <office.xml>] [--offline] [--json]` e exportação pela página **App** da GUI (montando `WinProvision\App\` com MSI, `collection.ubundle` ou `collection.zip` e `office.xml` opcional; itens que ficam fora do ZIP offline são avisados).

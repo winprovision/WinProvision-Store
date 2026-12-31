@@ -11,10 +11,13 @@ public sealed class ProvisioningPageTests : IDisposable
     private readonly FakeGist _gist = new();
     private readonly List<LoadedProfile> _applied = [];
 
+    private readonly List<bool> _newUsers = [];
+
     private ProvisioningViewModel Create() => new(
-        (profile, _) =>
+        (profile, newUsers, _) =>
         {
             _applied.Add(profile);
+            _newUsers.Add(newUsers);
             return Task.FromResult(new ProvisioningReport(false, [new("validation", ProvisioningStepStatus.Applied, "ok", 0)]));
         },
         _gist, _directory, new ProvisioningLog(Path.Combine(_directory, "provisioning.log")))
@@ -38,6 +41,19 @@ public sealed class ProvisioningPageTests : IDisposable
         Assert.Null(entry.Profile.Appearance.Theme);
         Assert.True(Assert.Single(vm.Cards).IsSelected);
         Assert.False(Directory.Exists(_directory));
+    }
+
+    [Fact]
+    public async Task NewUsersAreIncludedOnlyWhenTheBoxIsChecked()
+    {
+        var vm = Create();
+        Assert.False(vm.ApplyToNewUsers);
+
+        await vm.ApplyCommand.ExecuteAsync(null);
+        vm.ApplyToNewUsers = true;
+        await vm.ApplyCommand.ExecuteAsync(null);
+
+        Assert.Equal([false, true], _newUsers);
     }
 
     [Fact]
@@ -279,7 +295,7 @@ public sealed class ProvisioningPageTests : IDisposable
     {
         var log = new ProvisioningLog(Path.Combine(_directory, "provisioning.log"));
         var vm = new ProvisioningViewModel(
-            (profile, _) =>
+            (profile, _, _) =>
             {
                 log.Write($"Início: {profile.Profile.Metadata!.Name}.");
                 log.Write("package:winget:X: Failed - instalar X: erro");

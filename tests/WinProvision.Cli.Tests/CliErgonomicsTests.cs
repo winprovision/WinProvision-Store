@@ -97,6 +97,10 @@ public sealed class CliErgonomicsTests
     public void EveryVerbHasItsOwnHelp(string verb) => Assert.NotEqual(CliHelp.Text, CliHelp.For(verb));
 
     [Fact]
+    public void ApplyHelpExplainsNewUsers() =>
+        Assert.Contains("--new-users aplica os ajustes de usuário", CliHelp.For("apply"), StringComparison.Ordinal);
+
+    [Fact]
     public async Task HelpWithoutKnownVerbShowsEverything()
     {
         var (_, output, _) = await Run("--help");

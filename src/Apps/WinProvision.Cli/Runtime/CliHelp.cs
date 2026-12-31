@@ -206,7 +206,8 @@ public static class CliHelp
           winprovision error <código-hex-ou-decimal>
 
         Perfil declarativo (tema, papel de parede e ajustes do sistema):
-          winprovision apply <arquivo.json|pasta|gist:ID|URL do Gist> [--dry-run] [--json]
+          winprovision apply <arquivo.json|pasta|gist:ID|URL do Gist> [--dry-run] [--new-users] [--json]
+                       --new-users aplica os ajustes de usuário também às contas criadas depois (perfil Default).
           winprovision profile validate <arquivo.json> [--json]
 
         Geral:

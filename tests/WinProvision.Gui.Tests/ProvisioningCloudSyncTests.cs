@@ -28,7 +28,7 @@ public sealed class ProvisioningCloudSyncTests : IDisposable
     {
         var sync = new FakeSync();
         var vm = new ProvisioningViewModel(
-            (_, _) => throw new NotSupportedException(), new GitHubProfileClient(new HttpClient(), null!), _directory, sync: sync)
+            (_, _, _) => throw new NotSupportedException(), new GitHubProfileClient(new HttpClient(), null!), _directory, sync: sync)
         {
             Prompt = (_, _, _) => Task.FromResult<string?>("Meu"),
         };

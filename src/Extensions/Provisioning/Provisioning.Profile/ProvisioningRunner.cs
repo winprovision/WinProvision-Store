@@ -8,6 +8,7 @@ namespace WinProvision.Providers.Provisioning.Profile;
 /// Aplica um perfil na ordem: validação → tema → barra de tarefas → papel de parede → política de bloqueio → sistema → recursos avançados
 /// → tela de bloqueio → ajustes do catálogo → remoção de aplicativos. Cada ajuste e cada aplicativo é uma etapa.
 /// Uma etapa que falha não impede as demais, exceto a validação. Com <c>dryRun</c> só descreve o que faria.
+/// Com <c>applyToNewUsers</c>, os ajustes de usuário também vão para o perfil Default (etapas <c>newUsers:*</c>).
 /// </summary>
 public sealed class ProvisioningRunner(
     ThemeApplier theme,
@@ -22,7 +23,8 @@ public sealed class ProvisioningRunner(
     MachineSettingsApplier? machine = null,
     WindowsChangesApplier? windows = null,
     LockScreenImageApplier? lockImage = null,
-    ElevationGate? gate = null)
+    ElevationGate? gate = null,
+    NewUsersApplier? newUsers = null)
 {
     private readonly ProvisioningLog _log = log ?? ProvisioningLog.Default;
 
@@ -30,13 +32,14 @@ public sealed class ProvisioningRunner(
     public async Task<ProvisioningReport> RunAsync(
         LoadedProfile loaded,
         bool dryRun = false,
+        bool applyToNewUsers = false,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(loaded);
         gate?.Reset();
         try
         {
-            return await RunCoreAsync(loaded, dryRun, cancellationToken).ConfigureAwait(false);
+            return await RunCoreAsync(loaded, dryRun, applyToNewUsers, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -67,6 +70,7 @@ public sealed class ProvisioningRunner(
     private async Task<ProvisioningReport> RunCoreAsync(
         LoadedProfile loaded,
         bool dryRun,
+        bool applyToNewUsers,
         CancellationToken cancellationToken)
     {
         var profile = loaded.Profile;
@@ -183,6 +187,9 @@ public sealed class ProvisioningRunner(
             await ChangeStepAsync($"app:{id}", $"remover {app.Name}", WindowsChanges.Removal(app));
         }
 
+        if (applyToNewUsers)
+            await NewUsersStepsAsync();
+
         if (shellChanged && !dryRun)
             RefreshShell();
 
@@ -192,6 +199,41 @@ public sealed class ProvisioningRunner(
 
         static Task<OperationResult> Unavailable() =>
             Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "este ajuste não está disponível neste host."));
+
+        async Task NewUsersStepsAsync()
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var items = NewUsersPlan.Build(profile);
+            if (dryRun)
+            {
+                foreach (var item in items)
+                    Add(steps, $"newUsers:{item.Name}", ProvisioningStepStatus.Skipped,
+                        $"dry-run: para novos usuários, {item.Description}{(item.Warning is { } w ? $": {w}" : ".")}", 0);
+                return;
+            }
+
+            var watch = Stopwatch.StartNew();
+            IReadOnlyList<(NewUserItem Item, OperationResult Result)> results;
+            try
+            {
+                results = newUsers is null
+                    ? [.. items.Select(item => (item, Unavailable().Result))]
+                    : await newUsers.ApplyAsync(items, loaded.Assets, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                results = [.. items.Select(item => (item, OperationResult.Fail(OperationErrorCode.Unknown, ex.Message)))];
+            }
+
+            foreach (var (item, result) in results)
+            {
+                var message = result.IsSuccess && result.Status != OperationStatus.PartialSuccess
+                    ? $"para novos usuários, {item.Description}."
+                    : $"para novos usuários, {item.Description}: {result.Message}";
+                Add(steps, $"newUsers:{item.Name}", result.IsSuccess ? ProvisioningStepStatus.Applied : ProvisioningStepStatus.Failed,
+                    message, watch.ElapsedMilliseconds, result.Status == OperationStatus.PartialSuccess);
+            }
+        }
 
         Task<bool> ChangeStepAsync(string name, string description, WindowsChange change) =>
             StepAsync(name, description, () => windows is null ? Unavailable() : windows.ApplyAsync(change, cancellationToken));

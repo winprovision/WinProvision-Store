@@ -13,7 +13,7 @@ namespace WinProvision.Gui.Features.Provisioning;
 
 /// <summary>Aplica um perfil carregado; na composição é o <see cref="ProvisioningRunner.RunAsync"/>.</summary>
 public delegate Task<ProvisioningReport> ProfileApply(
-    LoadedProfile profile, CancellationToken cancellationToken);
+    LoadedProfile profile, bool applyToNewUsers, CancellationToken cancellationToken);
 
 /// <summary>Cartão da lista de perfis.</summary>
 public sealed record ProfileCard(
@@ -541,6 +541,10 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     [ObservableProperty]
     private bool _canCancelApply;
 
+    /// <summary>Vale para esta aplicação neste PC; não faz parte do perfil e começa desmarcada.</summary>
+    [ObservableProperty]
+    private bool _applyToNewUsers;
+
     [RelayCommand]
     private void CancelApply()
     {
@@ -577,7 +581,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
             ProvisioningReport report;
             try
             {
-                report = await _apply(loaded.Value, applying.Token);
+                report = await _apply(loaded.Value, ApplyToNewUsers, applying.Token);
             }
             catch (OperationCanceledException) when (applying.IsCancellationRequested)
             {

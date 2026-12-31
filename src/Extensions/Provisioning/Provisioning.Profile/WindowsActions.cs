@@ -4,9 +4,12 @@ using WinProvision.Contracts.Provisioning;
 
 namespace WinProvision.Providers.Provisioning.Profile;
 
-/// <summary>Onde a ação vale. <c>DefaultUser</c> é o modelo das contas novas e ainda não é aplicado.</summary>
+/// <summary>
+/// Onde a ação vale. Para contas novas, <c>DefaultUser</c> é gravada no perfil Default e <c>NewUserLogon</c> roda no
+/// primeiro logon de cada uma (o que o Windows sobrescreve ou só cria ao montar a conta).
+/// </summary>
 [Flags]
-public enum WindowsScopes { Machine = 1, CurrentUser = 2, DefaultUser = 4 }
+public enum WindowsScopes { Machine = 1, CurrentUser = 2, DefaultUser = 4, NewUserLogon = 8 }
 
 public abstract record WindowsAction(WindowsScopes Scopes);
 
@@ -103,12 +106,12 @@ public static class WindowsChanges
         "DisableFastStartup" => new([Dword(Machine, @"SYSTEM\CurrentControlSet\Control\Session Manager\Power", "HiberbootEnabled", 0)]),
         "EnableRemoteDesktop" => new(
         [
-            Script(Machine, "netsh.exe advfirewall firewall set rule 'group=@FirewallAPI.dll,-28752' new enable=Yes | Out-Null; Assert-Exit"),
+            Script(Machine, "& \"$env:SystemRoot\\System32\\netsh.exe\" advfirewall firewall set rule 'group=@FirewallAPI.dll,-28752' new enable=Yes | Out-Null; Assert-Exit"),
             Dword(Machine, @"SYSTEM\CurrentControlSet\Control\Terminal Server", "fDenyTSConnections", 0),
         ])
         { NotOnHome = true },
         "HardenSystemDriveAcl" => new(
-            [Script(Machine, "icacls.exe \"$env:SystemDrive\\\" /remove:g '*S-1-5-11' | Out-Null; Assert-Exit")]),
+            [Script(Machine, "& \"$env:SystemRoot\\System32\\icacls.exe\" \"$env:SystemDrive\\\" /remove:g '*S-1-5-11' | Out-Null; Assert-Exit")]),
         // Num Windows em uso, o Remove-Item -Recurse pode seguir a junção e apagar o conteúdo do destino.
         "DeleteJunctions" => new([])
         {
@@ -135,10 +138,10 @@ public static class WindowsChanges
                     Where-Object -Property PSChildName -NotIn $excluded |
                     Get-ChildItem | Where-Object -Property PSChildName -EQ '.Current' | Set-ItemProperty -Name '(Default)' -Value ''
                 """),
-            Text(User, @"AppEvents\Schemes", "", ".None"),
+            Text(User | WindowsScopes.NewUserLogon, @"AppEvents\Schemes", "", ".None"),
             Dword(Machine, CurrentVersion + @"\Authentication\LogonUI\BootAnimation", "DisableStartupSound", 1),
         ]),
-        "DisableLastAccess" => new([Script(Machine, "fsutil.exe behavior set disableLastAccess 1 | Out-Null; Assert-Exit")]),
+        "DisableLastAccess" => new([Script(Machine, "& \"$env:SystemRoot\\System32\\fsutil.exe\" behavior set disableLastAccess 1 | Out-Null; Assert-Exit")]),
         "DisableEdgeStartupBoost" => new(
         [
             Dword(Machine, Policies + @"\Edge\Recommended", "BackgroundModeEnabled", 0),
@@ -149,7 +152,7 @@ public static class WindowsChanges
             Script(Machine, "Remove-Item -LiteralPath \"$env:PUBLIC\\Desktop\\Microsoft Edge.lnk\"",
                 Environment.ExpandEnvironmentVariables(@"%PUBLIC%\Desktop\Microsoft Edge.lnk")),
             // A Área de Trabalho do usuário pode estar redirecionada (OneDrive).
-            Script(CurrentUser, """
+            Script(CurrentUser | WindowsScopes.NewUserLogon, """
                 $link = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Microsoft Edge.lnk'
                 if (Test-Path -LiteralPath $link) { Remove-Item -LiteralPath $link }
                 """),
@@ -251,7 +254,7 @@ public static class WindowsChanges
             "DevHome" => [Script(Machine, $"if (Test-Path '{oobeUpdates}\\DevHomeUpdate') {{ Remove-Item -LiteralPath '{oobeUpdates}\\DevHomeUpdate' -Recurse -Force }}")],
             "Copilot" =>
             [
-                Script(CurrentUser, "Get-AppxPackage -Name 'Microsoft.Windows.Ai.Copilot.Provider' | Remove-AppxPackage"),
+                Script(CurrentUser | WindowsScopes.NewUserLogon, "Get-AppxPackage -Name 'Microsoft.Windows.Ai.Copilot.Provider' | Remove-AppxPackage"),
                 Dword(User, @"Software\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", 1),
             ],
             "XboxApps" => [Dword(User, UserVersion + @"\GameDVR", "AppCaptureEnabled", 0)],

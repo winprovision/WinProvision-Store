@@ -430,7 +430,8 @@ public static class CliComposition
                 machine: new MachineSettingsApplier(registryService, gate, gate),
                 windows: new WindowsChangesApplier(registryService, gate, gate),
                 lockImage: new LockScreenImageApplier(registryService, gate, gate),
-                gate: gate),
+                gate: gate,
+                newUsers: new NewUsersApplier(gate, gate)),
             new GitHubProfileClient(backupHttp, gitHubAuth));
 
         var scheduler = new SchedulerService(

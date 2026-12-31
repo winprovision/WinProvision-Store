@@ -106,6 +106,7 @@ public sealed class RunnerTests
         public List<ProcessRunOptions> Runs { get; } = [];
         public Func<string, ProcessRunResult>? OnScript { get; set; }
         public string LockScreenDirectory => Path.Combine(_folder.Path, "lock");
+        public string NewUsersDirectory => Path.Combine(_folder.Path, "newusers");
 
         /// <summary>Scripts de PowerShell pedidos, já decodificados.</summary>
         public IEnumerable<string> Scripts => Runs.Select(Decode).OfType<string>();
@@ -116,7 +117,8 @@ public sealed class RunnerTests
                 : null;
         public string LogFile => Path.Combine(_folder.Path, "provisioning.log");
 
-        public async Task<ProvisioningReport> RunAsync(string json, bool dryRun = false, CancellationToken cancellationToken = default)
+        public async Task<ProvisioningReport> RunAsync(
+            string json, bool dryRun = false, CancellationToken cancellationToken = default, bool applyToNewUsers = false)
         {
             _folder.Write("a.jpg", "a");
             var loaded = (await new LocalProfileSource(_folder.Write("profile.json", json)).LoadAsync()).Value!;
@@ -133,8 +135,9 @@ public sealed class RunnerTests
                 Desktop,
                 windows: new WindowsChangesApplier(Registry, gate, gate, () => "S-1-5-21-1", _ => false),
                 lockImage: new LockScreenImageApplier(Registry, gate, gate, LockScreenDirectory),
-                gate: gate);
-            return await runner.RunAsync(loaded, dryRun, cancellationToken);
+                gate: gate,
+                newUsers: new NewUsersApplier(gate, gate, NewUsersDirectory));
+            return await runner.RunAsync(loaded, dryRun, applyToNewUsers, cancellationToken);
         }
     }
 

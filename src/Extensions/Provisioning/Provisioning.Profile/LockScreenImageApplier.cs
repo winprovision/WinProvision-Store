@@ -49,7 +49,11 @@ public sealed class LockScreenImageApplier(
             return await PowerShellScripts.RunAsync(processes, elevation,
             [
                 $"New-Item -ItemType Directory -Path {PowerShellText.Quote(_root)} -Force | Out-Null\n"
-                + $"Copy-Item -LiteralPath {PowerShellText.Quote(staged)} -Destination {quoted} -Force\n"
+                // O temporário é gravável pelo usuário: o processo elevado lê uma vez, confere o hash e grava o que conferiu.
+                + $"$bytes = [System.IO.File]::ReadAllBytes({PowerShellText.Quote(staged)})\n"
+                + "$actual = [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($bytes)).Replace('-', '')\n"
+                + $"if ($actual -ne {PowerShellText.Quote(hash)}) {{ throw 'A imagem mudou antes da cópia.' }}\n"
+                + $"[System.IO.File]::WriteAllBytes({quoted}, $bytes)\n"
                 + $@"[Microsoft.Win32.Registry]::SetValue('HKEY_LOCAL_MACHINE\{PolicyKey}', '{PolicyValue}', {quoted}, 'String')",
             ], cancellationToken).ConfigureAwait(false);
         }
@@ -59,7 +63,22 @@ public sealed class LockScreenImageApplier(
         }
         finally
         {
+            DeleteStaged(staged);
+        }
+    }
+
+    // A cópia herda o atributo somente leitura; uma sobra em %TEMP% não muda o resultado da etapa.
+    private static void DeleteStaged(string staged)
+    {
+        try
+        {
+            if (!File.Exists(staged))
+                return;
+            File.SetAttributes(staged, FileAttributes.Normal);
             File.Delete(staged);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
         }
     }
 }

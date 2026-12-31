@@ -300,7 +300,8 @@ public partial class App : Application
             desktop.Exit += (_, _) => unattendFile.Flush();
             var provisioningModel = new ProvisioningViewModel(
                 // Fora da thread da interface: o registro e o aviso de tema não travam a janela.
-                (profile, ct) => Task.Run(() => services.ProfileRunner.RunAsync(profile, dryRun: false, ct), ct),
+                (profile, newUsers, ct) => Task.Run(
+                    () => services.ProfileRunner.RunAsync(profile, dryRun: false, applyToNewUsers: newUsers, ct), ct),
                 services.ProfileGitHub,
                 services.ProfilesDirectory,
                 sync: services.CloudSync,

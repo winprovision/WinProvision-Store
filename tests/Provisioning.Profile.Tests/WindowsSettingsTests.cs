@@ -298,6 +298,6 @@ public sealed class WindowsSettingsTests
         Assert.Equal(["MakeEdgeUninstallable", "DeleteJunctions"], ProvisioningProfileValidator.ProfileTweaks
             .Where(t => WindowsChanges.Tweak(t.Id).Unsupported is not null).Select(t => t.Id));
         Assert.All(changes.SelectMany(c => c.Actions).OfType<RegistryValueAction>().Where(a => !a.Scopes.HasFlag(WindowsScopes.Machine)),
-            a => Assert.Equal(WindowsScopes.CurrentUser | WindowsScopes.DefaultUser, a.Scopes));
+            a => Assert.Equal(WindowsScopes.CurrentUser | WindowsScopes.DefaultUser, a.Scopes & ~WindowsScopes.NewUserLogon));
     }
 }

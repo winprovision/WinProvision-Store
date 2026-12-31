@@ -15,14 +15,14 @@ O editor guia todas as escolhas em sequência:
 3. **Sistema e Privacidade:** reúne opções de privacidade, **Remover bloatware** (*Recomendado* ou **Gerenciar lista**), plano de energia, DNS, **Caminhos longos (Long Paths)**, **Scripts do PowerShell**, tempos de tela e suspensão, data/hora, informações do fabricante, **Ajustes do Windows no perfil** (**Ajustes do Windows** e **Remover bloatware**, gravados no perfil), **Armazenamento** (desativar nomes curtos 8.3 e arquivo de paginação, aplicados no `specialize`), Windows Terminal, variáveis de ambiente, associações de arquivos e unidades de rede (sem salvar senhas).
 4. **Personalização:** ajusta tema (**Claro**, **Escuro** ou **Sistema**), cor de destaque, transparência, papel de parede (galeria, **Arquivo local** ou **Slideshow (múltiplos)**, com opção **Bloquear alteração**), **Barra de tarefas**, **Explorador de Arquivos** e **Tela de bloqueio** (imagem e desligar dicas e anúncios), com **Prévia da área de trabalho** ao vivo.
 5. **Revisar e Aplicar:** mostra a lista de prontidão com cartões clicáveis para voltar a qualquer etapa e os botões finais:
-   - **Aplicar neste PC agora** (pode ser cancelado em andamento).
+   - **Aplicar neste PC agora** (pode ser cancelado em andamento), com a caixa **Aplicar também a novos usuários**, desmarcada por padrão.
    - **Exportar `autounattend.xml`**.
    - **Exportar perfil (JSON)** e **Copiar comando FirstLogon**.
    - Atalhos para **Ver histórico** e **Ver logs** da execução.
 
 ## Ajustes do Windows, bloatware e tela de bloqueio
 
-Cada ajuste e cada aplicativo removido aparece como um item próprio no resultado; a falha de um não impede os demais. O que vale para a máquina pede administrador; o que é do usuário vale só para a **conta que aplicou o perfil** (contas criadas depois ainda não recebem). Alguns itens só valem depois de reiniciar ou de entrar de novo.
+Cada ajuste e cada aplicativo removido aparece como um item próprio no resultado; a falha de um não impede os demais. O que vale para a máquina pede administrador; o que é do usuário vale para a **conta que aplicou o perfil** e, se você pedir, também para as [contas criadas depois](#novos-usuários). Alguns itens só valem depois de reiniciar ou de entrar de novo.
 
 Aparecem como aviso, sem alteração ou alterados em parte:
 
@@ -40,6 +40,23 @@ Se você recusar o pedido de administrador, ele não é repetido: os itens segui
 
 Remover um aplicativo não tem volta pelo perfil. Reinstale pelos recursos opcionais do Windows ou pela origem do aplicativo; a própria Microsoft Store está na lista, e sem ela a reinstalação por lá não é possível. As escolhas do `autounattend.xml` na mesma página são independentes.
 
+## Novos usuários
+
+Com **Aplicar também a novos usuários** marcada (na CLI, `--new-users`), os ajustes de usuário também são gravados no perfil Default do Windows (`C:\Users\Default\NTUSER.DAT`), com um pedido de administrador. Vale para contas criadas **depois**; contas que já existem não mudam. Cada item aparece no resultado como `newUsers:<item>`.
+
+- Ficam gravados no perfil Default: ajustes e remoções do catálogo, dicas da tela de bloqueio, bloqueio do papel de parede, política do PowerShell e variáveis de ambiente do usuário.
+- São aplicados no **primeiro logon** de cada conta nova, porque o Windows os sobrescreve ao criar a conta: tema, barra de tarefas, Explorador, papel de parede (imagem única), sons do sistema, atalho do Edge, Copilot e unidades de rede. Quando há ajuste visual (tema, barra de tarefas ou Explorador), o Explorador reinicia uma vez nesse logon; se outros programas ainda estiverem na fila de primeiro logon, ele não é reiniciado e o ajuste vale a partir da próxima entrada. Falhas ficam em `%TEMP%\WinProvision-NewUser.log` da conta.
+- Unidades de rede não levam credenciais: sem uma credencial salva na conta nova, o mapeamento falha.
+
+Não vão para contas novas, e saem como aviso:
+
+- **Apresentação de slides** (e, com ela, o bloqueio do papel de parede).
+- **Ocultar a barra de tarefas automaticamente**.
+- **Windows Terminal:** o `settings.json` só existe depois que a conta o abre.
+- **Widgets:** o ajuste é tentado no primeiro logon, mas o Windows pode recusar.
+
+Desmarcar a caixa não desfaz o que já foi gravado para novos usuários. Reaplicar com ela marcada substitui o script de primeiro logon pelo do último perfil; se ele não tiver nada para o primeiro logon, o script anterior é removido.
+
 ## Segurança ao compartilhar perfis
 
 Para que você possa salvar e compartilhar perfis com segurança, o arquivo JSON **não guarda** senhas de usuário ou de rede, chaves de produto, tokens nem imagens embutidas.
@@ -52,6 +69,9 @@ winprovision profile validate .\perfil.json
 
 # Simular o que seria alterado neste computador (não muda nada)
 winprovision apply .\perfil.json --dry-run
+
+# Aplicar também os ajustes de usuário às contas criadas depois
+winprovision apply .\perfil.json --new-users
 
 # Aplicar um perfil local ou salvo em Gist do GitHub
 winprovision apply .\perfil.json

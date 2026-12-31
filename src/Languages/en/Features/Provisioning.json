@@ -19,6 +19,8 @@
   "Profile name": "Profile name",
   "Edit profile": "Edit profile",
   "Command copied.": "Command copied.",
+  "Also apply to new users": "Also apply to new users",
+  "Saves the user settings in the Default profile for accounts created from now on.": "Saves the user settings in the Default profile for accounts created from now on.",
   "Apply to this PC": "Apply to this PC",
   "Profile applied with {0} failure(s): {1}": "Profile applied with {0} failure(s): {1}",
   "Profile:": "Profile:",

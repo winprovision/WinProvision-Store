@@ -75,17 +75,20 @@ public sealed class WallpaperApplier(IRegistryService registry, IDesktopShell de
         return target;
     }
 
+    /// <summary>Valores de <c>WallpaperStyle</c> e <c>TileWallpaper</c>.</summary>
+    internal static (string Style, string Tile) FitValues(WallpaperFit fit) => fit switch
+    {
+        WallpaperFit.Fit => ("6", "0"),
+        WallpaperFit.Stretch => ("2", "0"),
+        WallpaperFit.Tile => ("0", "1"),
+        WallpaperFit.Center => ("0", "0"),
+        WallpaperFit.Span => ("22", "0"),
+        _ => ("10", "0"),
+    };
+
     private void SetFit(WallpaperFit fit)
     {
-        var (style, tile) = fit switch
-        {
-            WallpaperFit.Fit => ("6", "0"),
-            WallpaperFit.Stretch => ("2", "0"),
-            WallpaperFit.Tile => ("0", "1"),
-            WallpaperFit.Center => ("0", "0"),
-            WallpaperFit.Span => ("22", "0"),
-            _ => ("10", "0"),
-        };
+        var (style, tile) = FitValues(fit);
         registry.SetString(RegistryWrites.Hive, DesktopKey, "WallpaperStyle", style);
         registry.SetString(RegistryWrites.Hive, DesktopKey, "TileWallpaper", tile);
     }
