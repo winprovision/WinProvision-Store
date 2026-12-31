@@ -1449,7 +1449,8 @@ public sealed class CollectionApplyTests : IDisposable
             .Cast<FileSystemAccessRule>().Select(r => r.IdentityReference.Value).Order());
         using var second = CollectionCommands.TryHoldApplyLock(path, privileged: false, out var busy);
         Assert.Null(second);
-        Assert.Contains("andamento", busy, StringComparison.Ordinal);
+        // Sem elevação o acesso é negado e não dá para saber se está em uso; elevado, o erro é de compartilhamento.
+        Assert.Contains(Environment.IsPrivilegedProcess ? "andamento" : "administrador", busy, StringComparison.Ordinal);
     }
 
     [Fact]

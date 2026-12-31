@@ -36,7 +36,7 @@ public sealed class WinPeFirstRunTests
         // Só o comando: nada que pule as perguntas do OOBE.
         var component = Assert.Single(settings.Elements(Ns + "component"));
         Assert.Equal("FirstLogonCommands", Assert.Single(component.Elements()).Name.LocalName);
-        Assert.Contains("-Phase FirstLogon", answer.Descendants(Ns + "CommandLine").Single().Value, StringComparison.Ordinal);
+        Assert.Equal(["FirstLogon", "Cleanup"], answer.Descendants(Ns + "CommandLine").Select(c => c.Value.Split(' ')[^1]));
         Assert.True(fs.FileExists(@"W:\Windows\Panther\Unattend\unattend.xml"));
     }
 
@@ -84,21 +84,29 @@ public sealed class WinPeFirstRunTests
         Assert.Equal("echo oem", fs.ReadAllText(Scripts + @"\SetupComplete.original.cmd"));
         Assert.Contains("call \"%~dp0SetupComplete.original.cmd\"", fs.ReadAllText(Scripts + @"\SetupComplete.cmd"), StringComparison.Ordinal);
         var commands = XDocument.Parse(fs.ReadAllText(Panther)!).Descendants(Ns + "SynchronousCommand").ToList();
-        Assert.Equal(["1", "2"], commands.Select(c => c.Element(Ns + "Order")!.Value));
+        Assert.Equal(["1", "2", "3"], commands.Select(c => c.Element(Ns + "Order")!.Value));
         Assert.Equal("user.cmd", commands[1].Element(Ns + "CommandLine")!.Value);
 
         // Aplicar de novo não duplica o gatilho.
         var again = WinPeFirstRunHooks.AddFirstLogonCommand(fs.ReadAllBytes(Panther));
-        Assert.Equal(2, XDocument.Parse(again).Descendants(Ns + "SynchronousCommand").Count());
+        Assert.Equal(3, XDocument.Parse(again).Descendants(Ns + "SynchronousCommand").Count());
     }
 
     [Fact]
     public void SnippetOfTheGeneratedAnswerFileIsRemovedSoOnlyOneTriggerApplies()
     {
-        var generated = UnattendXmlBuilder.Build(UnattendFirstLogonBuilder.InsertWinProvision(new UnattendPlan
+        // O trecho que as versões anteriores geravam: arquivos já exportados continuam existindo.
+        const string oldTrigger = """
+            # WinProvision zero-touch
+            $log = 'C:\ProgramData\WinProvision\Logs\unattend-first-logon.log';
+            & {
+                & $exe collection apply $folder --yes;
+            } 2>&1 | ForEach-Object { "$_" } | Out-File -FilePath $log -Append -Encoding utf8;
+            """;
+        var generated = UnattendXmlBuilder.Build(new UnattendPlan
         {
-            AppsAndScripts = new() { Scripts = [new(UnattendScriptStage.FirstLogon, UnattendScriptType.Ps1, "'antes';")] },
-        }));
+            AppsAndScripts = new() { Scripts = [new(UnattendScriptStage.FirstLogon, UnattendScriptType.Ps1, "'antes';\n" + oldTrigger)] },
+        });
         Assert.Contains("collection apply", FirstLogonScripts(generated), StringComparison.Ordinal);
 
         var merged = WinPeFirstRunHooks.AddFirstLogonCommand(Encoding.UTF8.GetBytes(generated));
@@ -142,9 +150,10 @@ public sealed class WinPeFirstRunTests
             .Select(e => (Order: (int)e.Elements().Single(c => c.Name.LocalName == "Order"), Line: e.Elements().Single(c => c.Name.LocalName == "CommandLine").Value))
             .OrderBy(c => c.Order)
             .ToList();
-        Assert.Equal([1, 2, 3], commands.Select(c => c.Order));
+        Assert.Equal([1, 2, 3, 4], commands.Select(c => c.Order));
         Assert.Contains("WinProvisionFirstRun.ps1", commands[0].Line, StringComparison.Ordinal);
-        Assert.Equal(["primeiro.cmd", "segundo.cmd"], commands.Skip(1).Select(c => c.Line));
+        Assert.Equal(["primeiro.cmd", "segundo.cmd"], commands.Skip(1).SkipLast(1).Select(c => c.Line));
+        Assert.EndsWith("-Phase Cleanup", commands[^1].Line, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -157,6 +166,66 @@ public sealed class WinPeFirstRunTests
         var merged = WinPeFirstRunHooks.AddFirstLogonCommand(bytes);
 
         Assert.Contains("João Conceição", merged, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FirstLogonClearsTheSecretsOfEveryCopyBeforeApplyingAndCleanupDeletesThem()
+    {
+        var script = WinPeFirstRunHooks.BuildScript();
+
+        foreach (var copy in new[] { @"Panther\unattend.xml", @"Panther\unattend-original.xml", @"Panther\Unattend\unattend.xml" })
+            Assert.Contains(copy, script, StringComparison.Ordinal);
+
+        Assert.True(script.IndexOf("Clear-AnswerFileSecrets $answers", StringComparison.Ordinal)
+            < script.IndexOf("collection apply $folder", StringComparison.Ordinal));
+
+        // Executa o trecho de verdade numa pasta temporária no lugar do Windows.
+        var windows = Directory.CreateTempSubdirectory("winprovision-answers-");
+        try
+        {
+            var unattend = Directory.CreateDirectory(Path.Combine(windows.FullName, "Panther", "Unattend"));
+            var plan = UnattendPresets.Find(UnattendPresets.Default)!.Create();
+            plan = plan with
+            {
+                AccountsAndNetwork = plan.AccountsAndNetwork with
+                {
+                    ObscurePasswords = false,
+                    Accounts = [new() { Name = "Fulano", Password = "segredo-da-conta" }],
+                    Wifi = new() { Mode = UnattendWifiMode.Configure, Ssid = "rede", Password = "segredo-do-wifi" },
+                },
+            };
+            var answer = WinPeFirstRunHooks.AddFirstLogonCommand(UnattendXmlBuilder.BuildBytes(plan));
+            string[] copies = [Path.Combine(windows.FullName, "Panther", "unattend.xml"), Path.Combine(unattend.FullName, "unattend.xml")];
+            foreach (var copy in copies)
+                File.WriteAllText(copy, answer, new UTF8Encoding(false));
+
+            var file = Path.Combine(windows.FullName, "script.ps1");
+            File.WriteAllText(file, script, new UTF8Encoding(true));
+            var test = Path.Combine(windows.FullName, "test.ps1");
+            File.WriteAllText(test, $$"""
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile('{{file}}', [ref]$null, [ref]$null);
+                $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $args[0].Name -eq 'Clear-AnswerFileSecrets' }, $true) |
+                    ForEach-Object { Invoke-Expression $_.Extent.Text };
+                function Write-FirstRunLog($Text) { $Text }
+                Clear-AnswerFileSecrets @('{{copies[0]}}', '{{copies[1]}}');
+                """, new UTF8Encoding(true));
+
+            var output = RunPowerShell("-ExecutionPolicy", "Bypass", "-File", test);
+
+            Assert.DoesNotContain("Could not clear", output, StringComparison.Ordinal);
+            foreach (var copy in copies)
+            {
+                var cleared = File.ReadAllText(copy);
+                Assert.DoesNotContain("segredo-da-conta", cleared, StringComparison.Ordinal);
+                Assert.DoesNotContain("segredo-do-wifi", cleared, StringComparison.Ordinal);
+                Assert.Equal(XDocument.Parse(answer).Descendants(Ns + "CommandLine").Select(c => c.Value),
+                    XDocument.Parse(cleared).Descendants(Ns + "CommandLine").Select(c => c.Value));
+            }
+        }
+        finally
+        {
+            windows.Delete(recursive: true);
+        }
     }
 
     [Fact]

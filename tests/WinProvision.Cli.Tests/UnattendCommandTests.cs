@@ -38,7 +38,7 @@ public sealed class UnattendCommandTests : IDisposable
 
         Assert.Equal(ExitCodes.Success, code);
         using var json = JsonDocument.Parse(output);
-        Assert.Equal(["default", "clean", "corporate", "vm"],
+        Assert.Equal(["default", "corporate", "vm"],
             json.RootElement.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetString()));
     }
 
@@ -75,7 +75,7 @@ public sealed class UnattendCommandTests : IDisposable
     }
 
     [Fact]
-    public async Task GeneratesFromPlanAndXmlWithOverrides()
+    public async Task GeneratesFromPlanWithOverrides()
     {
         var plan = Path.Combine(folder, "plan.json");
         await File.WriteAllTextAsync(plan, """{ "General": { "ComputerName": "DO-PLANO" } }""");
@@ -84,12 +84,51 @@ public sealed class UnattendCommandTests : IDisposable
         Assert.Contains("<ComputerName>DO-PLANO</ComputerName>", await File.ReadAllTextAsync(first));
 
         var second = Path.Combine(folder, "second.xml");
-        Assert.Equal(ExitCodes.Success, (await Run("unattend", "generate", "--from-xml", first, "--out", second,
+        Assert.Equal(ExitCodes.Success, (await Run("unattend", "generate", "--plan", plan, "--out", second,
             "--computer-name", "NOVO-PC", "--edition", "HOME", "--language", "en-US", "--bypass-win11")).Code);
         var xml = await File.ReadAllTextAsync(second);
         Assert.Contains("<ComputerName>NOVO-PC</ComputerName>", xml);
         Assert.Contains("<UILanguage>en-US</UILanguage>", xml);
         Assert.Contains("BypassStorageCheck", xml);
+    }
+
+    [Theory]
+    [InlineData("generate", "out.xml")]
+    [InlineData("plan", "out.json")]
+    public async Task WarnsAboutChoicesThatLeftTheProduct(string action, string target)
+    {
+        var plan = Path.Combine(folder, "old.json");
+        await File.WriteAllTextAsync(plan, """
+            { "Appearance": { "Theme": "Dark" }, "System": { "Tweaks": [ "x" ], "NumLock": "Default" },
+              "AppsAndScripts": { "RemovedApps": [ "y" ], "AppLockerPolicyXml": "<AppLockerPolicy/>", "ExtraComponents": [] } }
+            """);
+
+        var (code, output) = await Run("unattend", action, "--plan", plan, "--out", Path.Combine(folder, target), "--json");
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.Contains("plan.removed", output, StringComparison.Ordinal);
+        Assert.Contains("Appearance, System.Tweaks, AppsAndScripts.RemovedApps, AppsAndScripts.AppLockerPolicyXml.", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DoesNotWarnAboutACurrentPlan()
+    {
+        var plan = Path.Combine(folder, "plano.json");
+        await Run("unattend", "plan", "--preset", "default", "--out", plan);
+
+        var (_, output) = await Run("unattend", "generate", "--plan", plan, "--out", folder, "--json");
+
+        Assert.DoesNotContain("plan.removed", output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("unattend generate --from-xml a.xml --out b.xml")]
+    [InlineData("unattend plan --preset default --from-xml=a.xml --out b.json")]
+    public void RefusesTheRemovedXmlImport(string line)
+    {
+        var error = Assert.Throws<CliUsageException>(() => CliParser.Parse(line.Split(' ')));
+
+        Assert.Contains("--from-xml foi removida", error.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -102,6 +141,17 @@ public sealed class UnattendCommandTests : IDisposable
         await File.WriteAllTextAsync(plan, json);
 
         Assert.Equal(ExitCodes.Usage, (await Run("unattend", "generate", "--plan", plan, "--out", folder)).Code);
+        Assert.False(File.Exists(Path.Combine(folder, "autounattend.xml")));
+    }
+
+    [Fact]
+    public async Task RefusesTheRemovedCleanPreset()
+    {
+        var (code, output) = await Run("unattend", "generate", "--preset", "clean", "--out", folder, "--json");
+
+        Assert.Equal(ExitCodes.Usage, code);
+        using var json = JsonDocument.Parse(output);
+        Assert.Contains("'clean'. Use: default, corporate, vm.", json.RootElement.ToString().Replace("\\u0027", "'"), StringComparison.Ordinal);
         Assert.False(File.Exists(Path.Combine(folder, "autounattend.xml")));
     }
 

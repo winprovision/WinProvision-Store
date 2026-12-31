@@ -47,27 +47,6 @@ public sealed class WinPeProvisioningAnswerFileServiceTests
     }
 
     [Fact]
-    public void BuildFromPlan_WhenExtraComponentInWindowsPePass_ReturnsClearError()
-    {
-        var plan = new UnattendPlan
-        {
-            AppsAndScripts = new UnattendAppsSection
-            {
-                ExtraComponents =
-                [
-                    new UnattendComponent("Microsoft-Windows-Setup", "windowsPE", "<Display><ColorDepth>32</ColorDepth></Display>"),
-                ],
-            },
-        };
-
-        var result = WinPeProvisioningAnswerFileService.BuildFromPlan(plan);
-
-        Assert.False(result.IsSuccess);
-        Assert.Equal(OperationErrorCode.InvalidArgument, result.ErrorCode);
-        Assert.Contains("windowsPE", result.Message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
     public async Task BuildFromSavedPlanAsync_ReadsProtectedPlanAndBuildsXmlWithoutWindowsPe()
     {
         var plan = new UnattendPlan
@@ -127,6 +106,45 @@ public sealed class WinPeProvisioningAnswerFileServiceTests
         Assert.Equal(string.Empty, account.DisplayName);
         Assert.NotNull(account.Password);
         Assert.Equal(string.Empty, account.Password);
+    }
+
+    [Fact]
+    public void UnattendPlanStore_FromJson_IgnoresWhatLeftTheProduct()
+    {
+        const string oldJson =
+            """
+            {
+              "AccountsAndNetwork": { "Mode": "LocalAccounts", "AutoLogon": "None", "DisableCoreIsolation": true,
+                "Accounts": [ { "Name": "Fulano" } ] },
+              "Appearance": { "Theme": "Dark" },
+              "System": { "Tweaks": [ "PreventDeviceEncryption" ], "NumLock": "On" },
+              "AppsAndScripts": { "RemovedApps": [ "x" ], "AppLockerPolicyXml": "<AppLockerPolicy/>",
+                "ExtraComponents": [ { "Name": "a", "Pass": "specialize", "Xml": "<b/>" } ],
+                "Scripts": [ { "Stage": "FirstLogon", "Type": "Ps1",
+                  "Content": "# WinProvision zero-touch\nwinprovision.exe collection apply *>&1 | Out-File -FilePath $log -Append;" } ] }
+            }
+            """;
+
+        var plan = UnattendPlanStore.FromJson(oldJson);
+
+        Assert.NotNull(plan);
+        Assert.Equal(UnattendAutoLogonMode.FirstAdministrator, plan.AccountsAndNetwork.AutoLogon);
+        Assert.Empty(plan.AppsAndScripts.Scripts);
+        Assert.True(UnattendValidator.Validate(plan).IsValid);
+    }
+
+    [Fact]
+    public void UnattendPlanStore_FromJson_KeepsTheRestOfAScriptThatHadTheOldTrigger()
+    {
+        const string oldJson =
+            """
+            { "AppsAndScripts": { "Scripts": [ { "Stage": "FirstLogon", "Type": "Ps1",
+              "Content": "Write-Output 'antes';\r\n# WinProvision zero-touch\r\nx | Out-File -FilePath $log -Append;" } ] } }
+            """;
+
+        var script = Assert.Single(UnattendPlanStore.FromJson(oldJson)!.AppsAndScripts.Scripts);
+
+        Assert.Equal("Write-Output 'antes';", script.Content);
     }
 
     [Fact]

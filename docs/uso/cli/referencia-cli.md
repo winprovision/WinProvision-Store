@@ -346,7 +346,7 @@ winprovision unattend generate <origem> --out <pasta|arquivo.xml> [sobrescritas]
 winprovision unattend validate <arquivo.xml> [--json]
 ```
 
-- **Origem** (informe exatamente uma): `--preset <default|clean|corporate|vm>`, `--plan <plano.json>` ou `--from-xml <autounattend.xml>`.
+- **Origem** (informe exatamente uma): `--preset <default|corporate|vm>` ou `--plan <plano.json>`. A opção `--from-xml` foi removida e é recusada (código de uso).
 - **Sobrescritas**: `--edition <id>`, `--computer-name <nome>`, `--language <pt-BR>`, `--bypass-win11`.
 - `--not-autounattend`: gera o arquivo sem o nome automático `autounattend.xml` quando desejado.
 
@@ -354,7 +354,7 @@ winprovision unattend validate <arquivo.xml> [--json]
 
 ```powershell
 winprovision unattend presets --json
-winprovision unattend generate --preset clean --language pt-BR --computer-name ESTACAO-01 --out .\unattend
+winprovision unattend generate --preset default --language pt-BR --computer-name ESTACAO-01 --out .\unattend
 winprovision unattend validate .\unattend\autounattend.xml --json
 ```
 

@@ -1251,8 +1251,9 @@ internal sealed class CollectionCommands(CliContext context)
         }
         catch (UnauthorizedAccessException ex)
         {
+            // Sem acesso não dá para saber se há alguém usando: a trava de um apply elevado é só de administrador.
             if (File.Exists(path))
-                error = busy;
+                error = "a trava do collection apply é de administrador; execute o comando em um terminal elevado (como administrador).";
             else if (privileged)
                 error = $"não foi possível criar a trava da instalação: {ex.Message}";
         }

@@ -1,6 +1,5 @@
 // Estrutura e comandos adaptados de unattend-generator (modifier/*.cs).
 // Copyright (c) 2024-2026 Christoph Schneegans. MIT License.
-using System.Text;
 using System.Xml.Linq;
 using static WinProvision.Providers.Provisioning.Unattend.UnattendXmlBuilder;
 
@@ -31,25 +30,8 @@ internal sealed class UnattendBuildContext(UnattendPlan plan)
         return path;
     }
 
-    internal string EmbedResource(string name)
-    {
-        using var stream = typeof(UnattendBuildContext).Assembly.GetManifestResourceStream(name)
-            ?? throw new InvalidOperationException($"Resource '{name}' not found.");
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        return Embed(name, reader.ReadToEnd());
-    }
-
     internal void MachineRegistry(string key, string name, int value) =>
         System.Add(Invariant($"reg.exe add \"HKLM\\{key}\" /v \"{name}\" /t REG_DWORD /d {value} /f;"));
-
-    internal void DefaultRegistry(string key, string name, int value) =>
-        DefaultUser.Add(Invariant($"reg.exe add \"HKU\\DefaultUser\\{key}\" /v \"{name}\" /t REG_DWORD /d {value} /f;"));
-
-    internal void ScheduledTask(string name)
-    {
-        var path = EmbedResource($"{name}.xml");
-        System.Add($"Register-ScheduledTask -TaskName '{name}' -Xml $( Get-Content -LiteralPath '{path}' -Raw );");
-    }
 
     internal XElement Component(string name, params object?[] content) => new(Ns + "component",
         new XAttribute("name", name),

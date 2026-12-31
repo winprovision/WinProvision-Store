@@ -26,9 +26,6 @@ public static partial class UnattendValidator
     [GeneratedRegex("^[A-Za-z0-9 ._()+-]+$")]
     private static partial Regex TimeZonePattern();
 
-    [GeneratedRegex("^[A-Za-z][A-Za-z0-9-]*$")]
-    private static partial Regex ComponentPattern();
-
     private delegate void Report(string code, string message, params string[] args);
 
     public static UnattendValidationResult Validate(UnattendPlan plan)
@@ -46,9 +43,7 @@ public static partial class UnattendValidator
         CheckGeneral(plan, Error, Warn);
         CheckAccounts(plan, Error, Warn);
         CheckSystem(plan, Error);
-        if (plan.Appearance.ClassicContextMenu)
-            Warn("appearance.classicContextMenu", "Classic context menu is no longer supported on recent Windows 11 updates and is ignored.");
-        CheckApps(plan, Error);
+        CheckScripts(plan, Error);
 
         // Limites que só aparecem ao montar o arquivo (ex.: linha longa demais no script do PE).
         if (errors.Count == 0)
@@ -157,8 +152,11 @@ public static partial class UnattendValidator
                 error("accounts.duplicate", "Local account names must be unique.");
 
             var builtin = a.AutoLogon == UnattendAutoLogonMode.BuiltinAdministrator;
-            if (!builtin && !a.Accounts.Any(x => x.Administrator))
+            // A primeira conta é a do logon automático, que aplica a pasta do App.
+            if (!builtin && a.Accounts.Count == 0)
                 error("accounts.administrator", "Add at least one local administrator account.");
+            else if (a.Accounts.Count > 0 && !a.Accounts[0].Administrator)
+                error("accounts.administrator", "The first local account must be an administrator.");
 
             if (a.Accounts.Any(x => x.Password.Length == 0) || (builtin && a.BuiltinAdministratorPassword.Length == 0))
                 warn("accounts.emptyPassword", "An account has an empty password.");
@@ -189,35 +187,10 @@ public static partial class UnattendValidator
         }
     }
 
-    private static void CheckApps(UnattendPlan plan, Report error)
+    private static void CheckScripts(UnattendPlan plan, Report error)
     {
-        var apps = plan.AppsAndScripts;
-
-        if (apps.Scripts.Any(s => string.IsNullOrWhiteSpace(s.Content)))
+        if (plan.AppsAndScripts.Scripts.Any(s => string.IsNullOrWhiteSpace(s.Content)))
             error("scripts.empty", "A custom script is empty.");
-
-        if (apps.AppLockerPolicyXml.Trim().Length > 0)
-            CheckXml(apps.AppLockerPolicyXml, "AppLockerPolicy", "apps.appLocker", "AppLocker policy", error);
-
-        foreach (var component in apps.ExtraComponents)
-        {
-            if (!ComponentPattern().IsMatch(component.Name) || !UnattendCatalogs.ComponentPasses.Contains(component.Pass))
-            {
-                error("apps.component", "Invalid extra component '{0}' in pass '{1}'.", component.Name, component.Pass);
-                continue;
-            }
-
-            try
-            {
-                var root = UnattendXmlBuilder.ParseFragment(component.Xml);
-                if (!root.HasElements || root.Descendants().Any(e => e.Name.LocalName is "settings" or "component"))
-                    error("apps.component", "The XML of '{0}' must contain only the component's own elements.", component.Name);
-            }
-            catch (XmlException)
-            {
-                error("apps.component", "The XML of '{0}' is not well-formed.", component.Name);
-            }
-        }
     }
 
     private static void CheckXml(string xml, string root, string code, string label, Report error)

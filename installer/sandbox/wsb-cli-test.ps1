@@ -131,7 +131,7 @@ Invoke-Section 'config' {
 
 Invoke-Section 'unattend' {
     $null = Invoke-Cli 'unattend' 'unattend presets --json' -Match 'corporate'
-    foreach ($preset in 'default', 'clean', 'corporate', 'vm') {
+    foreach ($preset in 'default', 'corporate', 'vm') {
         $null = Invoke-Cli 'unattend' "unattend generate --preset $preset --out $work\unattend\$preset.xml"
         Test-Effect 'unattend' "$preset.xml é XML válido" { [xml](Get-Content "$work\unattend\$preset.xml" -Raw -Encoding UTF8) }
         $null = Invoke-Cli 'unattend' "unattend validate $work\unattend\$preset.xml"

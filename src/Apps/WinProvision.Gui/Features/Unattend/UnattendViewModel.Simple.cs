@@ -1,5 +1,3 @@
-using WinProvision.Contracts.Provisioning;
-using WinProvision.Platform.Localization;
 using WinProvision.Providers.Provisioning.Unattend;
 
 namespace WinProvision.Gui.Features.Unattend;
@@ -10,19 +8,10 @@ namespace WinProvision.Gui.Features.Unattend;
 /// </summary>
 public sealed partial class UnattendViewModel
 {
-    /// <summary>Impede a criptografia automática de dispositivo (BitLocker) no Windows 11 24H2+.</summary>
     public bool PreventDeviceEncryption
     {
-        get => _plan.System.Tweaks.Contains("PreventDeviceEncryption");
-        set
-        {
-            if (value == PreventDeviceEncryption)
-                return;
-
-            Windows(s => s with { Tweaks = With(s.Tweaks, "PreventDeviceEncryption", value) }, nameof(Tweaks));
-            RebuildTweaks();
-            OnPropertyChanged();
-        }
+        get => _plan.System.PreventDeviceEncryption;
+        set => Windows(s => s with { PreventDeviceEncryption = value });
     }
 
     /// <summary>Pular as telas de configuração expressa do OOBE (o Setup não pergunta nada).</summary>
@@ -66,44 +55,4 @@ public sealed partial class UnattendViewModel
             RebuildAccounts();
         }
     }
-
-    /// <summary>Entra sozinho na primeira conta administradora no primeiro boot.</summary>
-    public bool AutoLogonFirstAccount
-    {
-        get => _plan.AccountsAndNetwork.AutoLogon != UnattendAutoLogonMode.None;
-        set
-        {
-            if (value == AutoLogonFirstAccount)
-                return;
-
-            Account(a => a with { AutoLogon = value ? UnattendAutoLogonMode.FirstAdministrator : UnattendAutoLogonMode.None });
-            OnPropertyChanged(nameof(AutoLogon));
-            OnPropertyChanged(nameof(IsBuiltinAdministrator));
-            RebuildAccounts();
-        }
-    }
-
-    /// <summary>Remove os aplicativos que o catálogo marca como recomendados.</summary>
-    public bool RemoveRecommendedApps
-    {
-        get
-        {
-            var recommended = RecommendedAppIds;
-            return recommended.Count > 0 && recommended.All(_plan.AppsAndScripts.RemovedApps.Contains);
-        }
-        set
-        {
-            if (value == RemoveRecommendedApps)
-                return;
-
-            var recommended = RecommendedAppIds;
-            SelectApps(value
-                ? [.. _plan.AppsAndScripts.RemovedApps.Union(recommended)]
-                : [.. _plan.AppsAndScripts.RemovedApps.Where(id => !recommended.Contains(id))]);
-            OnPropertyChanged();
-        }
-    }
-
-    private static HashSet<string> RecommendedAppIds { get; } =
-        [.. WindowsCatalogs.Apps.Where(a => a.Recommended).Select(a => a.Id)];
 }

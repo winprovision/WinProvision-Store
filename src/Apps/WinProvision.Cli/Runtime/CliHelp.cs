@@ -190,7 +190,7 @@ public static class CliHelp
           winprovision unattend presets [--json]
           winprovision unattend plan <origem> --out <plano.json> [sobrescritas] [--json]
           winprovision unattend generate <origem> --out <pasta|arquivo.xml> [sobrescritas] [--not-autounattend] [--json]
-            origem: --preset <default|clean|corporate|vm> | --plan <plano.json> | --from-xml <autounattend.xml>
+            origem: --preset <default|corporate|vm> | --plan <plano.json>
             sobrescritas: --edition <id> --computer-name <nome> --language <pt-BR> --bypass-win11
           winprovision unattend validate <arquivo.xml> [--json]
 

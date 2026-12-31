@@ -7,7 +7,7 @@ using WinProvision.Providers.Provisioning.Profile;
 
 namespace WinProvision.Gui.Features.Provisioning;
 
-/// <summary>Ajustes do Windows e aplicativos a remover do perfil (independentes das escolhas do autounattend.xml).</summary>
+/// <summary>Ajustes do Windows e aplicativos a remover do perfil.</summary>
 public sealed partial class ProvisioningViewModel
 {
     public ObservableCollection<UnattendToggle> ProfileTweaks { get; } = [];

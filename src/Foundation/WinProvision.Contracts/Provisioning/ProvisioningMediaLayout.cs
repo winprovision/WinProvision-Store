@@ -26,7 +26,7 @@ public static class ProvisioningMediaLayout
         && name.StartsWith(InstallerPrefix, StringComparison.OrdinalIgnoreCase)
         && name.EndsWith(InstallerExtension, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Primeira linha do trecho que um arquivo de resposta gerado pelo app usa para aplicar a pasta App no primeiro logon.</summary>
+    /// <summary>Primeira linha do trecho que arquivos de resposta antigos usavam para aplicar a pasta App; o WinPE o remove.</summary>
     public const string AnswerFileScriptMarker = "# WinProvision zero-touch";
 
     public const string WinPeConfigFileName = "winpe-config.json";

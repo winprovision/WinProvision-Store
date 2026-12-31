@@ -32,18 +32,6 @@
           <Order>2</Order>
           <Path>powershell.exe -WindowStyle "Hidden" -ExecutionPolicy "Unrestricted" -NoProfile -File "C:\Windows\Setup\Scripts\Specialize.ps1"</Path>
         </RunSynchronousCommand>
-        <RunSynchronousCommand wcm:action="add">
-          <Order>3</Order>
-          <Path>reg.exe load "HKU\DefaultUser" "C:\Users\Default\NTUSER.DAT"</Path>
-        </RunSynchronousCommand>
-        <RunSynchronousCommand wcm:action="add">
-          <Order>4</Order>
-          <Path>powershell.exe -WindowStyle "Hidden" -ExecutionPolicy "Unrestricted" -NoProfile -File "C:\Windows\Setup\Scripts\DefaultUser.ps1"</Path>
-        </RunSynchronousCommand>
-        <RunSynchronousCommand wcm:action="add">
-          <Order>5</Order>
-          <Path>reg.exe unload "HKU\DefaultUser"</Path>
-        </RunSynchronousCommand>
       </RunSynchronous>
     </component>
     <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
@@ -110,126 +98,9 @@ foreach( $file in $Document.unattend.Extensions.File ) {
     $bytes = $encoding.GetPreamble() + $encoding.GetBytes( $text );
     [System.IO.File]::WriteAllBytes( $path, $bytes );
 }</ExtractScript>
-    <File path="C:\Windows\Setup\Scripts\RemovePackage.ps1">$selectors = @(
-	'Microsoft.Xbox.TCUI';
-	'Microsoft.XboxApp';
-	'Microsoft.XboxGameOverlay';
-	'Microsoft.XboxGamingOverlay';
-	'Microsoft.XboxIdentityProvider';
-	'Microsoft.XboxSpeechToTextOverlay';
-	'Microsoft.GamingApp';
-	'Microsoft.BingNews';
-	'Microsoft.BingWeather';
-	'Microsoft.MicrosoftSolitaireCollection';
-	'Clipchamp.Clipchamp';
-	'Microsoft.GetHelp';
-	'Microsoft.WindowsFeedbackHub';
-	'Microsoft.MicrosoftOfficeHub';
-	'Microsoft.549981C3F5F10';
-	'MicrosoftTeams';
-	'MSTeams';
-	'Microsoft.Copilot';
-	'Microsoft.BingSearch';
-	'Microsoft.MixedReality.Portal';
-);
-$installed = &amp; { Get-AppxProvisionedPackage -Online; };
-foreach( $selector in $selectors ) {
-    $found = $installed | Where-Object -FilterScript { $_.DisplayName -eq $selector; };
-    if( $found ) {
-        $found | ForEach-Object -Process { $_ | Remove-AppxProvisionedPackage -AllUsers -Online -ErrorAction 'Continue'; };
-        "Package '$selector' processed.";
-    } else {
-        "Package '$selector' not installed.";
-    }
-}</File>
-    <File path="C:\Windows\Setup\Scripts\RemoveFeature.ps1">$selectors = @(
-	'Recall';
-);
-$installed = &amp; { Get-WindowsOptionalFeature -Online | Where-Object -Property 'State' -NotIn -Value @('Disabled'; 'DisabledWithPayloadRemoved'); };
-foreach( $selector in $selectors ) {
-    $found = $installed | Where-Object -FilterScript { $_.FeatureName -eq $selector; };
-    if( $found ) {
-        $found | ForEach-Object -Process { $_ | Disable-WindowsOptionalFeature -Online -Remove -NoRestart -ErrorAction 'Continue'; };
-        "Feature '$selector' processed.";
-    } else {
-        "Feature '$selector' not installed.";
-    }
-}</File>
-    <File path="C:\Windows\Setup\Scripts\unattend-01.ps1"># WinProvision zero-touch
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force;
-$log = 'C:\ProgramData\WinProvision\Logs\unattend-first-logon.log';
-New-Item -ItemType Directory -Force -Path (Split-Path -Parent $log) | Out-Null;
-$ProgressPreference = 'SilentlyContinue';
-try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}
-&amp; {
-    $folder = @("$env:SystemDrive\") + @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Root }) |
-        ForEach-Object { Join-Path $_ 'WinProvision\App' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1;
-    if (-not $folder) { 'No WinProvision\App folder: nothing to apply.'; return }
-    $installed = Join-Path "$env:ProgramFiles\WinProvision Store" 'winprovision.exe';
-    if (-not (Test-Path -LiteralPath $installed)) {
-        $msi = Get-ChildItem -LiteralPath $folder -Filter 'WinProvision.Store-*.msi' -File -ErrorAction SilentlyContinue | Select-Object -First 1;
-        if ($msi) {
-            $p = Start-Process msiexec.exe -Wait -PassThru -ArgumentList @('/i', "`"$($msi.FullName)`"", '/qn');
-            "msi exit code: $($p.ExitCode)";
-        }
-    }
-    $exe = @($installed, (Join-Path $folder 'winprovision.exe')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1;
-    if (-not $exe) { 'WinProvision was not found on this computer or in the folder.'; return }
-    &amp; $exe collection apply $folder --yes;
-    "winprovision exit code: $LASTEXITCODE";
-} 2&gt;&amp;1 | ForEach-Object { "$_" } | Out-File -FilePath $log -Append -Encoding utf8;</File>
-    <File path="C:\Windows\Setup\Scripts\UserOnce.ps1">$scripts = @(
-	{
-Get-AppxPackage -Name 'Microsoft.Windows.Ai.Copilot.Provider' | Remove-AppxPackage;
-	};
-);
-
-&amp; {
-  [float] $complete = 0;
-  [float] $increment = 100 / $scripts.Count;
-  foreach( $script in $scripts ) {
-    Write-Progress -Id 0 -Activity "Running scripts to configure this user account. Do not close this window." -PercentComplete $complete;
-    $start = [datetime]::Now;
-    &amp; $script;
-    '*** Finished command after {0:0} ms.' -f [datetime]::Now.Subtract( $start ).TotalMilliseconds;
-    $complete += $increment;
-  }
-} *&gt;&amp;1 | Out-String -Width 1KB -Stream &gt;&gt; "$env:TEMP\UserOnce.log";</File>
-    <File path="C:\Windows\Setup\Scripts\DefaultUser.ps1">$scripts = @(
-	{
-reg.exe add "HKU\DefaultUser\Software\Microsoft\Windows\CurrentVersion\GameDVR" /v "AppCaptureEnabled" /t REG_DWORD /d 0 /f;
-	};
-	{
-reg.exe add "HKU\DefaultUser\Software\Policies\Microsoft\Windows\WindowsCopilot" /v "TurnOffWindowsCopilot" /t REG_DWORD /d 1 /f;
-	};
-	{
-reg.exe add "HKU\DefaultUser\Software\Microsoft\Windows\CurrentVersion\RunOnce" /v "UnattendedSetup" /t REG_SZ /d "powershell.exe -WindowStyle \""Hidden\"" -ExecutionPolicy \""Unrestricted\"" -NoProfile -File \""C:\Windows\Setup\Scripts\UserOnce.ps1\""" /f;
-	};
-);
-
-&amp; {
-  [float] $complete = 0;
-  [float] $increment = 100 / $scripts.Count;
-  foreach( $script in $scripts ) {
-    Write-Progress -Id 0 -Activity "Running scripts to modify the default user registry hive. Do not close this window." -PercentComplete $complete;
-    $start = [datetime]::Now;
-    &amp; $script;
-    '*** Finished command after {0:0} ms.' -f [datetime]::Now.Subtract( $start ).TotalMilliseconds;
-    $complete += $increment;
-  }
-} *&gt;&amp;1 | Out-String -Width 1KB -Stream &gt;&gt; "C:\Windows\Setup\Scripts\DefaultUser.log";</File>
     <File path="C:\Windows\Setup\Scripts\Specialize.ps1">$scripts = @(
 	{
 net.exe accounts /maxpwage:UNLIMITED;
-	};
-	{
-reg.exe add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Communications" /v "ConfigureChatAutoInstall" /t REG_DWORD /d 0 /f;
-	};
-	{
-&amp; 'C:\Windows\Setup\Scripts\RemovePackage.ps1';
-	};
-	{
-&amp; 'C:\Windows\Setup\Scripts\RemoveFeature.ps1';
 	};
 	{
 reg.exe add "HKLM\SYSTEM\CurrentControlSet\Control\BitLocker" /v "PreventDeviceEncryption" /t REG_DWORD /d 1 /f;
@@ -252,10 +123,7 @@ reg.exe add "HKLM\SYSTEM\CurrentControlSet\Control\BitLocker" /v "PreventDeviceE
 Set-ItemProperty -LiteralPath 'Registry::HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' -Name 'AutoLogonCount' -Type 'DWord' -Force -Value 0;
 	};
 	{
-Remove-Item -LiteralPath 'C:\Windows\Panther\unattend.xml', 'C:\Windows\Panther\unattend-original.xml' -Force -ErrorAction 'SilentlyContinue' -Verbose;
-	};
-	{
-&amp; 'C:\Windows\Setup\Scripts\unattend-01.ps1';
+Remove-Item -LiteralPath 'C:\Windows\Panther\unattend.xml', 'C:\Windows\Panther\unattend-original.xml', 'C:\Windows\Panther\Unattend\unattend.xml' -Force -ErrorAction 'SilentlyContinue' -Verbose;
 	};
 );
 

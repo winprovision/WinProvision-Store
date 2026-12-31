@@ -16,7 +16,7 @@ O perfil declarativo é um arquivo JSON puro (`profile.json`) com três seções
 
 `WindowsChanges` descreve cada id como um `WindowsChange`: ações de registro e trechos de PowerShell com escopo `Machine`, `CurrentUser` e `DefaultUser`. O `WindowsChangesApplier` aplica as de máquina num PowerShell elevado (`IElevationService`) e as do usuário atual sem elevação; chave de política do usuário que recusa a escrita é gravada com elevação em `HKEY_USERS\<SID>`. As ações `DefaultUser` e `NewUserLogon` só valem com novos usuários (abaixo). Os scripts de usuário usam `$userRoot` como raiz do registro. Valores de registro já iguais não são regravados. Depois de uma recusa de elevação, o `ElevationGate` faz os itens seguintes da mesma execução falharem sem novo pedido. Cada item é uma etapa (`tweak:<id>`, `app:<id>`, `lockScreenTips`, `lockScreenImage`).
 
-Os ajustes de aparência, teclado, pesquisa, isolamento de núcleo são descritos por `ProfileChanges`, no mesmo formato, e viram as etapas `startPins`, `startFolders`, `desktopIcons`, `visualEffects`, `bingResults`, `lockKeys`, `stickyKeys` e `coreIsolation`. Os catálogos de ícones, pastas, efeitos e teclas de aderência ficam em `WindowsCatalogs`, usados também pelo arquivo de resposta. Um `Scancode Map` gerado pelo WinProvision é trocado; outro é mantido, com aviso.
+Os ajustes de aparência, teclado, pesquisa e isolamento de núcleo são descritos por `ProfileChanges`, no mesmo formato, e viram as etapas `startPins`, `startFolders`, `desktopIcons`, `visualEffects`, `bingResults`, `lockKeys`, `stickyKeys` e `coreIsolation`. Os catálogos de ícones, pastas, efeitos e teclas de aderência ficam em `WindowsCatalogs`. Um `Scancode Map` gerado pelo WinProvision é trocado; outro é mantido, com aviso.
 
 A imagem usa a política `LockScreenImage` (`HKLM\SOFTWARE\Policies\Microsoft\Windows\Personalization`, do `ControlPanelDisplay.admx`), que a Microsoft [limita a Enterprise, Education e Server](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-admx-controlpaneldisplay); o [Personalization CSP](https://learn.microsoft.com/windows/client-management/mdm/personalization-csp) tem limite equivalente e é uma interface de MDM, por isso não é usado. Nas demais edições, a etapa sai com aviso. A imagem é copiada para `%ProgramData%\WinProvision\LockScreen`.
 
@@ -30,7 +30,7 @@ Programas e Office não fazem parte do perfil: são da coleção de pacotes e do
 
 ### Fonte única de verdade e persistência
 
-Na interface gráfica, as escolhas compartilhadas entre o perfil declarativo e o plano Unattend (idioma, nome do computador, aparência, opções do Explorador, teclado e isolamento de núcleo) são mantidas sincronizadas em uma única fonte de verdade durante toda a edição. O estado local de cada perfil é persistido por usuário no computador.
+Na interface gráfica, o nome do computador do perfil também vai para o plano Unattend; aparência e ajustes são só do perfil. O estado local de cada perfil é persistido por usuário no computador.
 
 ### Validação estrita e execução segura
 

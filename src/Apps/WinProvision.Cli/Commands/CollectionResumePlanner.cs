@@ -56,6 +56,11 @@ internal static class CollectionResumePlanner
                 try { [System.IO.File]::Open('{{escapedLock}}', 'Open', 'Read', 'None').Dispose(); return $false }
                 catch [System.IO.FileNotFoundException] { return $false }
                 catch [System.IO.DirectoryNotFoundException] { return $false }
+                catch [System.UnauthorizedAccessException] {
+                    $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent '{{escapedLog}}') -ErrorAction SilentlyContinue;
+                    'A trava do collection apply é de administrador; execute elevado. A retomada saiu sem gastar tentativa.' | Out-File -FilePath '{{escapedLog}}' -Append -Encoding utf8;
+                    exit
+                }
                 catch { return $true }
             }
             function Exit-WinProvisionBusy {

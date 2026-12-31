@@ -17,7 +17,7 @@
       <TextBlock Text="{t:Translate Password}"/>
       <TextBox Text="{Binding Password}" PasswordChar="•"/>
     </StackPanel>
-    <CheckBox Content="{t:Translate Administrator}" IsChecked="{Binding IsAdministrator}"/>
+    <CheckBox Content="{t:Translate Administrator}" IsChecked="{Binding IsAdministrator}" IsEnabled="{Binding CanChooseAdministrator}"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
       <Button Content="{t:Translate Cancel}" Click="OnCancel"/>
       <Button Classes="accent" Content="{t:Translate Save}" Click="OnSave"/>

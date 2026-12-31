@@ -48,7 +48,7 @@ public static class CliParser
         "interval", "file", "to", "from", "out", "dir", "port", "pin",
         "product", "arch", "channel", "lang", "exclude", "odt-url", "odt-sha256", "slot",
         "config", "add-product", "display", "logging", "log-path", "update-path", "target-version", "preset",
-        "profile", "leftovers", "msi", "drivers", "plan", "from-xml", "edition", "computer-name", "language", "collection", "office", "child-result",
+        "profile", "leftovers", "msi", "drivers", "plan", "edition", "computer-name", "language", "collection", "office", "child-result",
     };
 
     private static readonly HashSet<string> FlagOptions = new(StringComparer.Ordinal)
@@ -91,7 +91,7 @@ public static class CliParser
         ["office"] = ["product", "arch", "channel", "lang", "exclude", "remove-msi", "no-updates", "out", "odt-url", "odt-sha256", "json",
             "config", "add-product", "version", "migrate-arch", "display", "force-shutdown", "pin-taskbar", "logging", "log-path",
             "shared-licensing", "auto-activate", "update-path", "target-version", "aggressive"],
-        ["unattend"] = ["preset", "plan", "from-xml", "edition", "computer-name", "language", "bypass-win11",
+        ["unattend"] = ["preset", "plan", "edition", "computer-name", "language", "bypass-win11",
             "out", "profile", "msi", "drivers", "not-autounattend", "json"],
         ["completion"] = [],
     };
@@ -196,6 +196,9 @@ public static class CliParser
 
             if (body == "help")
                 return HelpFor(positionals, args, i);
+
+            if (body == "from-xml")
+                throw new CliUsageException("a opção --from-xml foi removida: a importação de XML saiu do produto. Use --preset <nome> ou --plan <json>.");
 
             if (ValueOptions.Contains(body))
             {
@@ -564,7 +567,7 @@ public static class CliParser
 
     private static void ValidateUnattend(string subcommand, List<string> rest, Dictionary<string, string?> options)
     {
-        string[] planOptions = ["preset", "plan", "from-xml", "edition", "computer-name", "language", "bypass-win11"];
+        string[] planOptions = ["preset", "plan", "edition", "computer-name", "language", "bypass-win11"];
         string[] allowed = subcommand switch
         {
             "presets" => ["json"],
@@ -577,9 +580,9 @@ public static class CliParser
 
         Exactly($"unattend {subcommand}", rest, subcommand == "validate" ? 1 : 0, "o arquivo XML");
         if (subcommand is "plan" or "generate"
-            && !(planOptions.Take(3).Count(options.ContainsKey) == 1 && options.ContainsKey("out")))
+            && !(planOptions.Take(2).Count(options.ContainsKey) == 1 && options.ContainsKey("out")))
         {
-            throw new CliUsageException($"'unattend {subcommand}' exige --preset <nome>, --plan <json> ou --from-xml <xml> (apenas um) e --out <caminho>.");
+            throw new CliUsageException($"'unattend {subcommand}' exige --preset <nome> ou --plan <json> (apenas um) e --out <caminho>.");
         }
     }
 

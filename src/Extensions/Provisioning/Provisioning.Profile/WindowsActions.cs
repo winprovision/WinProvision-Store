@@ -81,25 +81,7 @@ public static class WindowsChanges
             .. SuggestionValues.Select(name => Dword(User, ContentDelivery, name, 0)),
             Dword(Machine, Policies + @"\Windows\CloudContent", "DisableWindowsConsumerFeatures", 1),
         ]),
-        // Só impede a criptografia automática: um disco já criptografado continua assim.
-        "PreventDeviceEncryption" => new(
-        [
-            Dword(Machine, @"SYSTEM\CurrentControlSet\Control\BitLocker", "PreventDeviceEncryption", 1),
-            // ConversionStatus 0 = totalmente descriptografado (Win32_EncryptableVolume.GetConversionStatus).
-            Script(Machine, """
-                try {
-                    $volume = Get-CimInstance -Namespace 'root\cimv2\Security\MicrosoftVolumeEncryption' -ClassName Win32_EncryptableVolume -Filter "DriveLetter='$env:SystemDrive'"
-                    $status = Invoke-CimMethod -InputObject $volume -MethodName GetConversionStatus
-                    if ($status.ReturnValue -ne 0 -or $status.ConversionStatus -ne 0) { $wpCode = 3 }
-                } catch { $wpCode = 3 }
-                """),
-        ])
-        { Warning = "o disco do sistema já está criptografado ou não foi possível conferir; o ajuste não o descriptografa." },
         "HideEdgeFirstRun" => new([Dword(Machine, Policies + @"\Edge", "HideFirstRunExperience", 1)]),
-        "MakeEdgeUninstallable" => new([])
-        {
-            Unsupported = "só é possível durante a instalação: a política regional fica num arquivo do sistema que pertence ao TrustedInstaller.",
-        },
         "PreventAutomaticReboot" => new(
         [
             Dword(Machine, Policies + @"\Windows\WindowsUpdate\AU", "AUOptions", 4),
@@ -116,10 +98,6 @@ public static class WindowsChanges
         "HardenSystemDriveAcl" => new(
             [Script(Machine, "& \"$env:SystemRoot\\System32\\icacls.exe\" \"$env:SystemDrive\\\" /remove:g '*S-1-5-11' | Out-Null; Assert-Exit")]),
         // Num Windows em uso, o Remove-Item -Recurse pode seguir a junção e apagar o conteúdo do destino.
-        "DeleteJunctions" => new([])
-        {
-            Unsupported = "só é seguro durante a instalação: num Windows em uso, apagar junções pode quebrar programas e apagar arquivos.",
-        },
         "DisableUac" => new([Dword(Machine, CurrentVersion + @"\Policies\System", "EnableLUA", 0)]) { NeedsReboot = true },
         "DisableSmartScreen" => new(
         [

@@ -70,7 +70,7 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task ExportingTheAutounattendEmbedsTheFirstLogonForTheSelectedProfile()
+    public async Task ExportingTheAutounattendCarriesNoAppOrProfileCommands()
     {
         var vm = Create();
         var target = Path.Combine(_directory, "autounattend.xml");
@@ -79,11 +79,22 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
         await vm.ExportAutounattendCommand.ExecuteAsync(null);
 
         var xml = await File.ReadAllTextAsync(target);
-        Assert.Contains(UnattendFirstLogonBuilder.Marker, xml, StringComparison.Ordinal);
-        Assert.Contains("collection apply $folder", xml, StringComparison.Ordinal);
+        Assert.DoesNotContain("collection apply", xml, StringComparison.Ordinal);
         Assert.DoesNotContain("FromBase64String", xml, StringComparison.Ordinal);
         Assert.DoesNotContain(_directory, xml, StringComparison.OrdinalIgnoreCase);
         Assert.True(File.Exists(vm.SelectedProfile.Path));
+    }
+
+    [Fact]
+    public void AScriptProblemTakesAwayTheReadyState()
+    {
+        var vm = Create();
+        Assert.True(vm.Readiness[0].IsOk);
+
+        vm.Unattend.ScriptText = "a\u0001b";
+
+        Assert.False(vm.Readiness[0].IsOk);
+        Assert.False(vm.IsReady);
     }
 
     [Theory]

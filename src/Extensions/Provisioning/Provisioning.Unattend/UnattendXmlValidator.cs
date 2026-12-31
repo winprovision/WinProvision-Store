@@ -8,6 +8,13 @@ public static partial class UnattendValidator
     private const int MaximumRunPath = 259;
     private const int MaximumCommandLine = 1024;
 
+    /// <summary>Limite de leitura de um arquivo de resposta ou de um plano.</summary>
+    public const long MaximumBytes = 5_000_000;
+
+    public static string ReadFile(string path) => new FileInfo(path).Length <= MaximumBytes
+        ? File.ReadAllText(path)
+        : throw new UnattendException("The XML file is too large.");
+
     /// <summary>Confere a estrutura de um arquivo de resposta pronto, gerado aqui ou não.</summary>
     public static UnattendValidationResult ValidateXml(string xml)
     {

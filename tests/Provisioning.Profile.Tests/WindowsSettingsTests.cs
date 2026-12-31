@@ -50,12 +50,12 @@ public sealed class WindowsSettingsTests
         using var harness = new RunnerTests.Harness();
 
         var report = await harness.RunAsync(Profile(
-            "\"tweaks\":[\"DisableUac\",\"DeleteJunctions\"],\"removedApps\":[\"Copilot\"]",
+            "\"tweaks\":[\"DisableUac\",\"DisableSmartScreen\"],\"removedApps\":[\"Copilot\"]",
             "\"lockScreen\":{\"image\":{\"relativePath\":\"a.jpg\"},\"disableTips\":true}"), dryRun: true);
 
         Assert.False(report.HasWarnings);
         Assert.Equal(["validation", "theme", "wallpaper", "wallpaperLock", "lockScreenImage", "lockScreenTips",
-            "tweak:DisableUac", "tweak:DeleteJunctions", "app:Copilot"], report.Steps.Select(s => s.Name));
+            "tweak:DisableUac", "tweak:DisableSmartScreen", "app:Copilot"], report.Steps.Select(s => s.Name));
         Assert.Equal(0, harness.Registry.Writes);
         Assert.Empty(harness.Runs);
         Assert.Equal(0, harness.Elevation.Requests);
@@ -213,8 +213,6 @@ public sealed class WindowsSettingsTests
     }
 
     [Theory]
-    [InlineData("DeleteJunctions", "Professional", "durante a instalação")]
-    [InlineData("MakeEdgeUninstallable", "Professional", "TrustedInstaller")]
     [InlineData("EnableRemoteDesktop", "Core", "Windows Home")]
     public async Task WhatCannotBeAppliedIsAWarningWithTheReason(string tweak, string edition, string reason)
     {
@@ -235,11 +233,11 @@ public sealed class WindowsSettingsTests
         using var harness = new RunnerTests.Harness();
         harness.OnScript = _ => new(3, "", "", false);
 
-        var report = await harness.RunAsync(Profile("\"tweaks\":[\"PreventDeviceEncryption\"]"));
+        var report = await harness.RunAsync(Profile("\"keyboard\":{\"capsLock\":\"Disabled\"}"));
 
-        var step = Step(report, "tweak:PreventDeviceEncryption");
+        var step = Step(report, "lockKeys");
         Assert.True(step.Warning);
-        Assert.Contains("já está criptografado", step.Message, StringComparison.Ordinal);
+        Assert.Contains("Scancode Map", step.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -295,8 +293,7 @@ public sealed class WindowsSettingsTests
             .ToList();
 
         Assert.All(changes, change => Assert.True(change.Actions.Count > 0 || change.Unsupported is not null));
-        Assert.Equal(["MakeEdgeUninstallable", "DeleteJunctions"], ProvisioningProfileValidator.ProfileTweaks
-            .Where(t => WindowsChanges.Tweak(t.Id).Unsupported is not null).Select(t => t.Id));
+        Assert.DoesNotContain(changes, change => change.Unsupported is not null);
         Assert.All(changes.SelectMany(c => c.Actions).OfType<RegistryValueAction>().Where(a => !a.Scopes.HasFlag(WindowsScopes.Machine)),
             a => Assert.Equal(WindowsScopes.CurrentUser | WindowsScopes.DefaultUser, a.Scopes & ~WindowsScopes.NewUserLogon));
     }

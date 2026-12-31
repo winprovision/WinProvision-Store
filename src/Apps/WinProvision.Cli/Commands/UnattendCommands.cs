@@ -94,11 +94,11 @@ internal sealed class UnattendCommands(CliContext context)
         return context.Emit(cli, command, ExitCodes.Success, "Success", $"Arquivo de resposta gravado em '{path}'.", warnings);
     }
 
-    /// <summary>Plano de origem (<c>--preset</c>, <c>--plan</c> ou <c>--from-xml</c>) já com as sobrescritas da linha de comando.</summary>
+    /// <summary>Plano de origem (<c>--preset</c> ou <c>--plan</c>) já com as sobrescritas da linha de comando.</summary>
     private static PlanSource LoadPlan(CliArguments cli)
     {
         var plan = default(UnattendPlan);
-        IReadOnlyList<UnattendIssue> warnings = [];
+        IReadOnlyList<string> removed = [];
         try
         {
             if (cli.Value("preset") is { } name)
@@ -110,22 +110,15 @@ internal sealed class UnattendCommands(CliContext context)
             }
             else
             {
-                var option = cli.Has("plan") ? "plan" : "from-xml";
-                var path = Path.GetFullPath(cli.Value(option)!);
+                var path = Path.GetFullPath(cli.Value("plan")!);
                 if (!File.Exists(path))
-                    return Invalid(option, $"Arquivo não encontrado: '{path}'.");
+                    return Invalid("plan", $"Arquivo não encontrado: '{path}'.");
 
-                if (option == "plan")
-                {
-                    var json = UnattendXmlImporter.ReadFile(path);
-                    plan = IsPlan(json) ? UnattendPlanStore.FromJson(json) : null;
-                    if (plan is null)
-                        return Invalid(option, $"'{path}' não é um plano de arquivo de resposta.");
-                }
-                else
-                {
-                    (plan, warnings) = UnattendXmlImporter.ImportFile(path);
-                }
+                var json = UnattendValidator.ReadFile(path);
+                plan = IsPlan(json) ? UnattendPlanStore.FromJson(json) : null;
+                if (plan is null)
+                    return Invalid("plan", $"'{path}' não é um plano de arquivo de resposta.");
+                removed = UnattendPlanStore.RemovedChoices(json);
             }
         }
         catch (JsonException ex)
@@ -154,9 +147,17 @@ internal sealed class UnattendCommands(CliContext context)
             general = general with { BypassWindows11Requirements = true };
 
         var output = cli.Has("not-autounattend") ? plan.OutputOptions with { UseNotAutounattendName = true } : plan.OutputOptions;
-        return new(plan with { General = general, OutputOptions = output }, warnings, "", "");
+        UnattendIssue[] ignored = removed.Count == 0 ? [] :
+        [
+            new("plan.removed", $"The plan has choices that are no longer part of the answer file and were ignored: {string.Join(", ", removed)}.")
+            {
+                Template = "The plan has choices that are no longer part of the answer file and were ignored: {0}.",
+                Arguments = [string.Join(", ", removed)],
+            },
+        ];
+        return new(plan with { General = general, OutputOptions = output }, "", "") { Warnings = ignored };
 
-        static PlanSource Invalid(string code, string message) => new(null, [], code, message);
+        static PlanSource Invalid(string code, string message) => new(null, code, message);
     }
 
     /// <summary>Sem nenhuma seção conhecida o JSON viraria um plano vazio.</summary>
@@ -166,10 +167,13 @@ internal sealed class UnattendCommands(CliContext context)
         return document.RootElement.ValueKind == JsonValueKind.Object
             && document.RootElement.EnumerateObject().Any(p => p.Name is
                 nameof(UnattendPlan.General) or nameof(UnattendPlan.AccountsAndNetwork)
-                or nameof(UnattendPlan.Appearance) or nameof(UnattendPlan.System) or nameof(UnattendPlan.AppsAndScripts));
+                or nameof(UnattendPlan.System) or nameof(UnattendPlan.AppsAndScripts));
     }
 
-    private sealed record PlanSource(UnattendPlan? Plan, IReadOnlyList<UnattendIssue> Warnings, string Code, string Message);
+    private sealed record PlanSource(UnattendPlan? Plan, string Code, string Message)
+    {
+        public IReadOnlyList<UnattendIssue> Warnings { get; init; } = [];
+    }
 
     private int Validate(CliArguments cli, string command)
     {
@@ -180,18 +184,7 @@ internal sealed class UnattendCommands(CliContext context)
         UnattendValidationResult result;
         try
         {
-            var xml = UnattendXmlImporter.ReadFile(path);
-            result = UnattendValidator.ValidateXml(xml);
-            if (result.IsValid)
-            {
-                // Arquivos gerados aqui também passam pelas regras do plano (contas, disco, nome do computador).
-                var imported = UnattendXmlImporter.Import(xml);
-                if (!imported.Warnings.Any(w => w.Code == "import.foreign"))
-                {
-                    var plan = UnattendValidator.Validate(imported.Plan);
-                    result = new(plan.Errors, [.. result.Warnings.Concat(plan.Warnings).Concat(imported.Warnings).DistinctBy(w => w.Code)]);
-                }
-            }
+            result = UnattendValidator.ValidateXml(UnattendValidator.ReadFile(path));
         }
         catch (UnattendException ex)
         {

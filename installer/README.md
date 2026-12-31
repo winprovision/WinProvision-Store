@@ -15,7 +15,7 @@ where.exe winprovision
 winprovision --version
 ```
 
-No `FirstLogon` do `autounattend.xml`, o processo pode herdar o `PATH` anterior à instalação; se o MSI for instalado na mesma sessão, utilize o caminho completo `%ProgramFiles%\WinProvision Store\winprovision.exe`.
+Em um script de primeiro logon, o processo pode herdar o `PATH` anterior à instalação; se o MSI for instalado na mesma sessão, utilize o caminho completo `%ProgramFiles%\WinProvision Store\winprovision.exe`.
 
 ## Gerar o MSI
 

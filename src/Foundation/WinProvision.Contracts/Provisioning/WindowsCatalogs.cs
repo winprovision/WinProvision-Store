@@ -1,4 +1,4 @@
-// Catálogos de ajustes do Windows e de aplicativos pré-instalados, usados pelo perfil e pelo arquivo de resposta.
+// Catálogos de ajustes do Windows e de aplicativos pré-instalados, usados pelo perfil.
 // Tabelas adaptadas de unattend-generator (resource/Bloatware.json, DesktopIcon.json, StartFolder.json). Copyright (c) 2024-2026 Christoph Schneegans. MIT License.
 namespace WinProvision.Contracts.Provisioning;
 
@@ -24,16 +24,13 @@ public static class WindowsCatalogs
     public static IReadOnlyList<WindowsTweak> Tweaks { get; } =
     [
         new("DisableAppSuggestions", WindowsTweakCategory.Performance, "Disable app suggestions (CDM)"),
-        new("PreventDeviceEncryption", WindowsTweakCategory.Security, "Prevent device encryption"),
         new("AllowPowerShellScripts", WindowsTweakCategory.Security, "Allow PowerShell scripts"),
         new("EnableLongPaths", WindowsTweakCategory.Performance, "Enable long paths"),
         new("HideEdgeFirstRun", WindowsTweakCategory.UpdateAndEdge, "Hide Edge first run experience"),
-        new("MakeEdgeUninstallable", WindowsTweakCategory.UpdateAndEdge, "Make Microsoft Edge uninstallable"),
         new("PreventAutomaticReboot", WindowsTweakCategory.UpdateAndEdge, "Prevent automatic Windows Update restarts"),
         new("DisableFastStartup", WindowsTweakCategory.Performance, "Disable Fast Startup"),
         new("EnableRemoteDesktop", WindowsTweakCategory.Security, "Enable Remote Desktop"),
         new("HardenSystemDriveAcl", WindowsTweakCategory.Security, "Harden system drive permissions"),
-        new("DeleteJunctions", WindowsTweakCategory.Performance, "Delete legacy junction points"),
         new("DisableUac", WindowsTweakCategory.Security, "Disable User Account Control"),
         new("DisableSmartScreen", WindowsTweakCategory.Security, "Disable SmartScreen"),
         new("DisableSmartAppControl", WindowsTweakCategory.Security, "Disable Smart App Control"),

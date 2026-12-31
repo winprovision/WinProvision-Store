@@ -3,7 +3,7 @@ using System.Globalization;
 namespace WinProvision.Providers.Provisioning.Unattend;
 
 /// <summary>Parte do plano em que o problema está; <see cref="File"/> vale para o XML ou o pacote como um todo.</summary>
-public enum UnattendSection { General, Accounts, Appearance, System, Apps, File }
+public enum UnattendSection { General, Accounts, System, Scripts, File }
 
 /// <summary>
 /// Um problema encontrado no plano. <see cref="Code"/> é estável; <see cref="Template"/> e <see cref="Arguments"/>
@@ -19,9 +19,8 @@ public sealed record UnattendIssue(string Code, string Message)
     {
         "general" => UnattendSection.General,
         "accounts" or "wifi" => UnattendSection.Accounts,
-        "appearance" => UnattendSection.Appearance,
         "system" => UnattendSection.System,
-        "apps" or "scripts" => UnattendSection.Apps,
+        "scripts" => UnattendSection.Scripts,
         _ => UnattendSection.File,
     };
 
@@ -45,8 +44,6 @@ public sealed record UnattendIssue(string Code, string Message)
         "wifi.password" => "AccountsAndNetwork.Wifi.Password",
         "wifi.profile" => "AccountsAndNetwork.Wifi.ProfileXml",
         "scripts.empty" => "AppsAndScripts.Scripts",
-        "apps.appLocker" => "AppsAndScripts.AppLockerPolicyXml",
-        "apps.component" => "AppsAndScripts.ExtraComponents",
         _ => null,
     };
 

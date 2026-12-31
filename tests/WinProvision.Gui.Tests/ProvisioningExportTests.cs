@@ -40,7 +40,7 @@ public sealed class ProvisioningExportTests : IDisposable
     }
 
     [Fact]
-    public async Task XmlOnlyAppliesTheAppFolder()
+    public async Task XmlOnlyInstallsWindows()
     {
         var vm = Create();
         var plan = vm.Unattend.Plan;
@@ -49,12 +49,12 @@ public sealed class ProvisioningExportTests : IDisposable
 
         var profile = Convert.ToBase64String(Encoding.UTF8.GetBytes(ProvisioningProfileSerializer.Serialize(vm.SelectedProfile.Profile)));
         var text = await File.ReadAllTextAsync(At("autounattend.xml"));
-        Assert.Contains("collection apply $folder", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("collection apply", text, StringComparison.Ordinal);
         Assert.DoesNotContain(profile, text, StringComparison.Ordinal);
         Assert.DoesNotContain(_root, text, StringComparison.OrdinalIgnoreCase);
 
         Assert.Same(plan, vm.Unattend.Plan);
-        Assert.Contains(@"WinProvision\App", vm.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("WinPE", vm.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -92,9 +92,6 @@ public sealed class ProvisioningExportTests : IDisposable
         vm.SelectedProfile = first;
         Assert.Equal("PC-A", vm.ComputerName);
         Assert.Equal("PC-A", vm.Unattend.Plan.General.ComputerName);
-
-        vm.Unattend.LoadPlan(new UnattendPlan { General = new() { ComputerName = "PC-XML" } });
-        Assert.Equal("PC-XML", vm.SelectedProfile.Profile.System.ComputerName);
     }
 
     [Fact]

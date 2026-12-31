@@ -12,7 +12,7 @@ namespace WinProvision.Extensions.WinPe.Agent;
 /// Faz o Windows recém-aplicado instalar o WinProvision e aplicar <c>C:\WinProvision\App</c>, por dois gatilhos da
 /// Microsoft. <c>SetupComplete.cmd</c> (SYSTEM) só instala o MSI; o Windows o ignora com chave OEM, exceto no Enterprise e
 /// no Server. Por isso o <c>FirstLogonCommands</c> instala o que faltar, aplica a pasta e abre o aplicativo. Sem arquivo de
-/// resposta é criado um que só tem esse comando, então o OOBE continua fazendo todas as perguntas.
+/// resposta é criado um que só tem esses comandos, então o OOBE continua fazendo todas as perguntas.
 /// </summary>
 /// <remarks>
 /// https://learn.microsoft.com/windows-hardware/manufacture/desktop/add-a-custom-script-to-windows-setup
@@ -164,24 +164,28 @@ internal static partial class WinPeFirstRunHooks
                 command.SetElementValue(Ns + "Order", next++);
             }
 
-            commands.AddFirst(new XElement(Ns + "SynchronousCommand",
-                new XAttribute(XNamespace.Xmlns + "wcm", Wcm.NamespaceName),
-                new XAttribute(Wcm + "action", "add"),
-                new XElement(Ns + "Order", "1"),
-                new XElement(Ns + "CommandLine",
-                    $"powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File {InstalledScript} -Phase FirstLogon")));
+            commands.AddFirst(FirstRunCommand(1, "FirstLogon"));
+            // Depois de todos os outros: apagar antes poderia impedir o Windows de ler os comandos seguintes.
+            commands.Add(FirstRunCommand(next, "Cleanup"));
         }
 
         // O arquivo é regravado em UTF-8, seja qual for a codificação declarada na origem.
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" + root.ToString(SaveOptions.DisableFormatting);
     }
 
+    private static XElement FirstRunCommand(int order, string phase) => new(Ns + "SynchronousCommand",
+        new XAttribute(XNamespace.Xmlns + "wcm", Wcm.NamespaceName),
+        new XAttribute(Wcm + "action", "add"),
+        new XElement(Ns + "Order", order.ToString(CultureInfo.InvariantCulture)),
+        new XElement(Ns + "CommandLine",
+            $"powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File {InstalledScript} -Phase {phase}"));
+
     [GeneratedRegex(ProvisioningMediaLayout.AnswerFileScriptMarker + @"\n.*?Out-File -FilePath \$log[^\n]*;", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
     private static partial Regex GeneratedSnippet();
 
     /// <summary>O script que os dois gatilhos rodam. O arquivo de trava impede duas instalações ao mesmo tempo.</summary>
     internal static string BuildScript() => $$"""
-        param([ValidateSet('SetupComplete', 'FirstLogon')][string]$Phase = 'FirstLogon')
+        param([ValidateSet('SetupComplete', 'FirstLogon', 'Cleanup')][string]$Phase = 'FirstLogon')
         $ProgressPreference = 'SilentlyContinue';
         try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}
         $folder = "$env:SystemDrive\{{ProvisioningMediaLayout.InstalledAppRelativeFolder}}";
@@ -194,6 +198,36 @@ internal static partial class WinPeFirstRunHooks
         function Write-FirstRunLog([string]$Text) {
             "$(Get-Date -Format s) [$Phase] $Text" | Out-File -FilePath $log -Append -Encoding utf8;
         }
+
+        # Cached copies of the answer file. They carry passwords and the Wi-Fi key.
+        $answers = @("$env:SystemRoot\Panther\unattend.xml", "$env:SystemRoot\Panther\unattend-original.xml", "$env:SystemRoot\Panther\Unattend\unattend.xml");
+
+        # Later FirstLogonCommands are in the same files, so only the secrets go now; the last command deletes the files.
+        function Clear-AnswerFileSecrets([string[]]$Paths) {
+            foreach ($path in $Paths) {
+                if (-not (Test-Path -LiteralPath $path)) { continue }
+                try {
+                    $xml = New-Object System.Xml.XmlDocument;
+                    $xml.XmlResolver = $null;
+                    $xml.PreserveWhitespace = $true;
+                    $xml.Load($path);
+                    $secrets = $xml.SelectNodes("//*[local-name()='Password' or local-name()='AdministratorPassword' or local-name()='ProductKey' or local-name()='Credentials' or (local-name()='File' and contains(@path,'Wifi.xml'))]");
+                    foreach ($node in @($secrets)) { $null = $node.ParentNode.RemoveChild($node) }
+                    $xml.Save($path);
+                }
+                catch {
+                    # Nothing to keep in a file that cannot be read back.
+                    Write-FirstRunLog "Could not clear the secrets of ${path}, deleting it: $_";
+                    Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue;
+                }
+            }
+        }
+
+        if ($Phase -eq 'Cleanup') {
+            foreach ($path in $answers) { Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue }
+            return
+        }
+        if ($Phase -eq 'FirstLogon') { Clear-AnswerFileSecrets $answers }
 
         function Install-WinProvision {
             if (Test-Path -LiteralPath $exe) { return $true }

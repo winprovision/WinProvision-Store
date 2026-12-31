@@ -7,27 +7,16 @@
              x:DataType="vm:ProvisioningViewModel">
   <StackPanel Spacing="4">
     <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
-      <TextBlock Classes="pv-section" Text="{t:Translate Privacy and cleanup}"/>
+      <TextBlock Classes="pv-section" Text="{t:Translate Privacy}"/>
       <Border Grid.Column="1" Classes="pv-badge"><TextBlock Text="autounattend.xml"/></Border>
     </Grid>
 
     <vm:SettingsRow Icon="icon:status.shield" Header="{t:Translate Express privacy settings}" Description="{t:Translate Telemetry and suggestion options of the OOBE}">
       <ListBox Classes="un-segment" ItemsSource="{Binding Unattend.ExpressModes}" SelectedItem="{Binding Unattend.Express}"/>
     </vm:SettingsRow>
-    <vm:SettingsRow Icon="icon:action.clean" Header="{t:Translate Remove bloatware}" Description="{Binding Unattend.BloatwareSummary}">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Content="{t:Translate Recommended}" Command="{Binding Unattend.RecommendedAppsCommand}" MinHeight="32"/>
-        <Button Content="{t:Translate Manage list}" Command="{Binding Unattend.ManageBloatwareCommand}" MinHeight="32"/>
-      </StackPanel>
-    </vm:SettingsRow>
-    <vm:SettingsRow Icon="icon:status.hidden" Header="{t:Translate Automatic encryption (BitLocker)}" Description="{t:Translate Prevent automatic drive encryption during installation}">
-      <ToggleSwitch IsChecked="{Binding Unattend.PreventDeviceEncryption}" OnContent="" OffContent="" MinWidth="0"
-                    AutomationProperties.Name="{t:Translate Prevent automatic BitLocker encryption}"/>
-    </vm:SettingsRow>
-
     <Grid ColumnDefinitions="*,Auto" Margin="0,12,0,4">
       <TextBlock Classes="pv-section" Text="{t:Translate System and development}"/>
-      <Border Grid.Column="1" Classes="pv-badge"><TextBlock Text="XML + CLI"/></Border>
+      <Border Grid.Column="1" Classes="pv-badge"><TextBlock Text="CLI"/></Border>
     </Grid>
 
     <vm:SettingsRow Icon="icon:action.open-folder" Header="{t:Translate Long paths}" Description="{t:Translate Allow file paths longer than 260 characters}">
@@ -137,27 +126,6 @@
             </StackPanel>
           </UniformGrid>
         </StackPanel>
-      </StackPanel>
-    </Expander>
-
-    <Expander Classes="pv-row">
-      <Expander.Header>
-        <vm:RowHeader Icon="icon:action.settings" Title="{t:Translate Security and Update and Edge tweaks}" Subtitle="{Binding Unattend.TweaksSummary}"/>
-      </Expander.Header>
-      <StackPanel Spacing="10">
-        <ListBox Classes="un-segment" ItemsSource="{Binding Unattend.TweakFilters}" SelectedItem="{Binding Unattend.TweakFilter}"/>
-        <ItemsControl ItemsSource="{Binding Unattend.Tweaks}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="un:UnattendToggle">
-              <CheckBox IsChecked="{Binding IsChecked}">
-                <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
-              </CheckBox>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
       </StackPanel>
     </Expander>
 

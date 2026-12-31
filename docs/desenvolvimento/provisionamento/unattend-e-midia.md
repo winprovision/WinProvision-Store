@@ -8,23 +8,25 @@ Para o guia de uso pela interface e pela CLI, consulte [Instalação automatizad
 
 | ID | Descrição |
 | :--- | :--- |
-| `default` | Conta local `Admin`, remoção recomendada de aplicativos pré-instalados e execução do **WinProvision Store** no primeiro logon. |
-| `clean` | Foco em privacidade: remove aplicativos recomendados, desativa sugestões, widgets e pesquisa na web, exibe extensões de arquivo e inicia o Explorador em *Este Computador*. |
-| `corporate` | Perfil corporativo: expiração de senha (90 dias), bloqueio de conta configurado, caminhos longos habilitados, atualizações com reinício restrito e **WinProvision Store** no primeiro logon. |
-| `vm` | Ambiente de testes/VM: ignora requisitos do Windows 11 e de rede e exibe extensões de arquivo. |
+| `default` | Conta local `Admin`, configurações expressas desativadas e criptografia automática do dispositivo impedida. |
+| `corporate` | Expiração de senha (90 dias) e bloqueio de conta. |
+| `vm` | Ignora requisitos do Windows 11 e de rede e a tela de Wi-Fi. |
 
 ## Recursos técnicos e segurança
 
 - **Codificação de senhas (`UnattendPasswordEncoder`)**: aplica o formato oficial aceito pelo Windows Setup quando `PlainText=false`, codificando em Base64 a string UTF-16LE da senha concatenada ao sufixo do elemento (`Password` ou `AdministratorPassword`). Trata-se de ofuscação de compatibilidade do Setup, não de criptografia.
 - **`LabConfig` completo**: quando a opção de ignorar requisitos do Windows 11 está ativa, o arquivo grava as cinco chaves oficiais (`BypassTPMCheck`, `BypassSecureBootCheck`, `BypassRAMCheck`, `BypassCPUCheck` e `BypassStorageCheck`) em dois comandos compactos dentro de `windowsPE` para respeitar o limite de tamanho por comando do Setup.
 - **Limpeza de `Wifi.xml`**: perfis Wi-Fi embutidos temporariamente para configuração de rede são removidos após a importação para não permanecerem gravados em disco.
-- **Validação e importação anti-XXE**: todo XML gerado ou importado passa pelo `UnattendValidator` e por parser com `DtdProcessing = DtdProcessing.Prohibit` e limite de 5 MB (`UnattendXmlImporter`), bloqueando ataques de entidades externas (XXE). Arquivos gerados pelo **WinProvision Store** são reimportados integralmente; arquivos externos ou editados manualmente são interpretados pelos elementos padrão, emitindo avisos quando necessário.
+- **Validação anti-XXE**: o plano passa pelo `UnattendValidator` antes de gerar o XML; `unattend validate` confere a estrutura de um arquivo pronto, com `DtdProcessing = DtdProcessing.Prohibit` e limite de 5 MB. Não há importação de XML.
+- **Contas locais**: a primeira conta é obrigatoriamente administradora, e há um logon automático (dela ou do `Administrator` interno).
+- **Só instalação e OOBE**: o arquivo não leva ajustes do Windows, aparência nem remoção de aplicativos; isso é do [perfil](perfis-e-fases.md).
+- **Criptografia do dispositivo:** `PreventDeviceEncryption` grava a chave do BitLocker no `specialize`, antes da criptografia automática.
 - **Nomes 8.3 e arquivo de paginação no `specialize`:** `Disable8Dot3Names`, `PagingFile`, `PagingInitialMb` e `PagingMaximumMb` ficam em `UnattendSystemSection` e são aplicados pelo próprio XML no pass `specialize`, independentemente do modo WinPE.
 - **Exportação de planos editáveis**: `winprovision unattend plan` grava um JSON editável omitindo segredos (chave de produto, senhas e XML de Wi-Fi), para que sejam adicionados apenas no momento da geração.
 
 ## Primeiro logon
 
-O módulo grava só o arquivo de resposta; a mídia é do **WinPE** (ou o pendrive oficial do Windows) e a pasta `WinProvision\App\` é do **App** (`winprovision collection export`), que pode levar também o `profile.json` e as imagens dele. Durante o `FirstLogon`, o script procura essa pasta no disco do sistema e nas demais unidades, instala o MSI dela se preciso e roda só `winprovision collection apply <pasta> --yes` (`UnattendFirstLogonBuilder`); sem a pasta, não faz nada. A retomada após reinício ou falta de rede é do App (`CollectionResumePlanner`).
+O módulo grava só o arquivo de resposta e não procura nem instala o aplicativo. A pasta `WinProvision\App\` é do **App** (`winprovision collection export`), e quem cria o gatilho de primeiro logon é a mídia **WinPE** (abaixo).
 
 ## Referências
 
@@ -45,7 +47,9 @@ A pasta App levada na mídia (campo **Pasta App do WinProvision para o Windows n
 | `Windows\Setup\Scripts\SetupComplete.cmd` | `SYSTEM` | Só instala o MSI. |
 | `FirstLogonCommands` em `Panther\unattend.xml` | Primeiro logon, elevado para administradores | Instala o MSI se faltar, roda `collection apply C:\WinProvision\App --yes --new-users` e abre o aplicativo sem elevação (tarefa temporária `WinProvision Open App`). |
 
-O segundo gatilho existe porque o Windows [ignora o `SetupComplete.cmd`](https://learn.microsoft.com/windows-hardware/manufacture/desktop/add-a-custom-script-to-windows-setup) com chave OEM, exceto no Enterprise e no Server. Um `SetupComplete.cmd` do `$OEM$` é chamado depois do nosso, e os comandos do arquivo de resposta são mantidos, e o do WinProvision entra como `Order` 1 nos [`FirstLogonCommands`](https://learn.microsoft.com/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-firstlogoncommands). Sem arquivo de resposta, é criado um só com esse comando, para o OOBE continuar perguntando tudo. O trecho `# WinProvision zero-touch` que o Unattend embute é retirado, para haver um disparo só.
+O segundo gatilho existe porque o Windows [ignora o `SetupComplete.cmd`](https://learn.microsoft.com/windows-hardware/manufacture/desktop/add-a-custom-script-to-windows-setup) com chave OEM, exceto no Enterprise e no Server. Um `SetupComplete.cmd` do `$OEM$` é chamado depois do nosso, e os comandos do arquivo de resposta são mantidos, e o do WinProvision entra como `Order` 1 (e o de limpeza por último) nos [`FirstLogonCommands`](https://learn.microsoft.com/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-firstlogoncommands). Sem arquivo de resposta, é criado um só com esse comando, para o OOBE continuar perguntando tudo. O trecho `# WinProvision zero-touch` de um arquivo de resposta gerado por versões anteriores é retirado, para haver um disparo só.
+
+No primeiro logon, antes do `collection apply`, o script tira senhas, chave e perfil Wi-Fi das cópias do arquivo de resposta em `Panther` (`unattend.xml`, `unattend-original.xml` e `Unattend\unattend.xml`), sem mexer nos comandos; um último `FirstLogonCommands` apaga os arquivos. O Windows não garante que os comandos seguintes sejam lidos se o arquivo sumir antes.
 
 Um arquivo de trava impede duas instalações do MSI ao mesmo tempo. Se a instalação falhar no primeiro logon, uma mensagem aparece na tela; os registros ficam em `C:\ProgramData\WinProvision\Logs\first-run.log` e `first-run-msi-*.log`.
 

@@ -8,13 +8,13 @@ public sealed record UnattendSummaryLine(string Template, params string[] Argume
     public override string ToString() => string.Format(CultureInfo.InvariantCulture, Template, Arguments);
 }
 
-/// <summary>O que o arquivo de resposta vai fazer, em quatro frases: Windows, disco, conta e aplicativos.</summary>
+/// <summary>O que o arquivo de resposta vai fazer, em quatro frases: Windows, disco, conta e scripts.</summary>
 public static class UnattendPlanSummary
 {
     public static IReadOnlyList<UnattendSummaryLine> Describe(UnattendPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        return [Windows(plan.General), Disk(), Accounts(plan.AccountsAndNetwork), Apps(plan.AppsAndScripts)];
+        return [Windows(plan.General), Disk(), Accounts(plan.AccountsAndNetwork), Scripts(plan.AppsAndScripts)];
     }
 
     private static UnattendSummaryLine Windows(UnattendGeneralSection general)
@@ -40,8 +40,6 @@ public static class UnattendPlanSummary
         return new(wifi ? "{0} local account(s) • Wi-Fi configured" : "{0} local account(s)", count);
     }
 
-    private static UnattendSummaryLine Apps(UnattendAppsSection apps) => new(
-        "{0} app(s) removed • {1} script(s)",
-        apps.RemovedApps.Count.ToString(CultureInfo.InvariantCulture),
-        apps.Scripts.Count.ToString(CultureInfo.InvariantCulture));
+    private static UnattendSummaryLine Scripts(UnattendScriptsSection section) =>
+        new("{0} custom script(s)", section.Scripts.Count.ToString(CultureInfo.InvariantCulture));
 }

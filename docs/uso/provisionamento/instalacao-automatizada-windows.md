@@ -1,29 +1,28 @@
 # Instalação automatizada do Windows (`autounattend.xml`)
 
-O **WinProvision Store** ajuda você a gerar o arquivo `autounattend.xml` usado pelo instalador do Windows para automatizar idioma, contas, disco, privacidade e instalação dos seus programas logo na primeira vez que o sistema liga.
+O **WinProvision Store** gera o arquivo `autounattend.xml` usado pelo instalador do Windows. Ele cuida **só da instalação e do OOBE**: idioma, teclado, fuso, edição, chave, nome do computador, arquitetura, requisitos do Windows 11 e de rede, bloqueio da criptografia automática do dispositivo (BitLocker), contas e logon automático, Wi-Fi, configurações expressas, arquivo de paginação, nomes 8.3, políticas de senha e de bloqueio e scripts de implantação. Ajustes do Windows, aparência, remoção de aplicativos e programas são aplicados pelo aplicativo, com o [perfil](perfis-de-provisionamento.md) e a coleção.
 
 ## Predefinições
 
 | Interface (**Predefinição**) | CLI (`--preset`) | Indicado para |
 | :--- | :--- | :--- |
-| **Padrão** | `default` | Uso geral: cria a conta local `Admin`, remove aplicativos pré-instalados recomendados e configura o WinProvision Store no primeiro logon. |
-| **Limpo / Privacidade** | `clean` | Foco em privacidade: remove aplicativos recomendados, desativa sugestões, widgets e pesquisa na web, mostra extensões de arquivos e abre o Explorador em *Este Computador*. |
-| **Corporativo / TI** | `corporate` | Ambiente de trabalho: regras de expiração e bloqueio de senha, caminhos longos ativados, controle de reinício do Windows Update e WinProvision Store no primeiro logon. |
-| **VM / Testes** | `vm` | Máquinas virtuais e testes: ignora requisitos do Windows 11 e de rede e mostra extensões de arquivos. |
+| **Padrão** | `default` | Uso geral: conta local `Admin`, configurações expressas desativadas e criptografia automática do dispositivo (BitLocker) impedida. |
+| **Corporativo / TI** | `corporate` | Ambiente de trabalho: expiração de senha (90 dias) e bloqueio de conta. |
+| **VM / Testes** | `vm` | Máquinas virtuais e testes: ignora requisitos do Windows 11 e de rede e a tela de Wi-Fi. |
 
 ## Gerar pela interface
 
 1. Abra **Unattend** na barra lateral.
-2. Na etapa **Instalação**, escolha uma **Predefinição**, **Idioma**, **Teclado**, **Fuso horário**, **Edição**, **Arquitetura**, **Nome do PC (opcional)**, contas locais em **Gerenciar contas** (incluindo **Login automático** e **Configurar Wi-Fi** se desejar), **Pular requisitos do Windows 11** e **Scripts de implantação**. Você também pode usar **Prévia XML** e **Importar XML**.
-3. Na etapa **Sistema e Privacidade**, abra o expansor **Armazenamento** para definir se deseja desativar nomes curtos 8.3 e configurar o arquivo de paginação (aplicados no `specialize`). O disco, as partições e a imagem do Windows são escolhidos pelo Instalador do Windows ou pelo módulo **WinPE**.
+2. Na etapa **Instalação**, escolha uma **Predefinição**, **Idioma**, **Teclado**, **Fuso horário**, **Edição**, **Arquitetura**, **Nome do PC (opcional)**, contas locais em **Gerenciar contas** (incluindo **Login automático** e **Configurar Wi-Fi** se desejar), **Pular requisitos do Windows 11** e **Prevenir criptografia BitLocker automática** (em **Requisitos e modo offline**). Os **Scripts de implantação** ficam em **Avançado**. Use **Prévia XML** para conferir o arquivo.
+
+   Com contas locais, a primeira é sempre administradora, e o Windows entra uma vez sozinho como ela (ou como o `Administrator` interno, se você escolher).
+3. Na etapa **Sistema e Privacidade**, escolha as **Configurações expressas de privacidade** e abra o expansor **Armazenamento** para definir se deseja desativar nomes curtos 8.3 e configurar o arquivo de paginação (aplicados no `specialize`). O disco, as partições e a imagem do Windows são escolhidos pelo Instalador do Windows ou pelo módulo **WinPE**.
 4. Na etapa **Revisar e Aplicar**, escolha:
-   - **Exportar `autounattend.xml`:** salva o arquivo de resposta, que no primeiro logon aplica a pasta `WinProvision\App\`.
+   - **Exportar `autounattend.xml`:** salva o arquivo de resposta.
 
-## Primeiro logon
+## App e perfil no computador instalado
 
-O `autounattend.xml` com o WinProvision faz uma coisa só no primeiro logon: procura a pasta `WinProvision\App\` no disco do sistema e nas demais unidades (o pendrive de instalação, por exemplo), instala o `WinProvision.Store-*.msi` dela se o aplicativo ainda não estiver instalado e roda `winprovision collection apply` nessa pasta, que aplica o perfil de configurações (`profile.json`), os programas e o Office que ela tiver. Sem a pasta, nada acontece. Uma janela mostra o andamento e o resumo; fechá-la não cancela a instalação. Se a rede faltar ou o computador reiniciar, a retomada é da própria aplicação da coleção, com a mesma janela. Ela usa uma cópia local da coleção, então o pendrive pode ser retirado depois do primeiro logon.
-
-Para montar a pasta, use a [página **App**](../pacotes/colecoes.md#página-app) (**Exportar online** ou **Exportar offline (ZIP)**) ou `winprovision collection export` e copie-a para o pendrive. O XML não muda quando o conteúdo da pasta muda. O registro fica em `C:\ProgramData\WinProvision\Logs\unattend-first-logon.log`.
+O `autounattend.xml` não instala o WinProvision nem aplica o perfil. Quem faz isso é a [mídia WinPE própria](#mídia-winpe-própria), que leva a pasta `WinProvision\App\`. Uma mídia da Microsoft só com o `autounattend.xml` instala apenas o Windows.
 
 ## Pela linha de comando
 
@@ -35,7 +34,7 @@ winprovision unattend presets
 winprovision unattend plan --preset corporate --out plano.json
 
 # Gerar o arquivo autounattend.xml
-winprovision unattend generate --preset clean --language pt-BR --computer-name ESTACAO-01 --out .\unattend
+winprovision unattend generate --preset default --language pt-BR --computer-name ESTACAO-01 --out .\unattend
 
 # Validar um arquivo XML já pronto
 winprovision unattend validate .\unattend\autounattend.xml

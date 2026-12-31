@@ -49,7 +49,7 @@ public sealed class WinPeProvisioningAnswerFileService : IWinPeProvisioningAnswe
 
         try
         {
-            if (_fileLength(_savedPlanPath) > UnattendXmlImporter.MaximumBytes)
+            if (_fileLength(_savedPlanPath) > UnattendValidator.MaximumBytes)
             {
                 return Task.FromResult(OperationResults.Fail<byte[]>(
                     OperationErrorCode.InvalidArgument,
@@ -105,15 +105,6 @@ public sealed class WinPeProvisioningAnswerFileService : IWinPeProvisioningAnswe
     public static OperationResult<byte[]> BuildFromPlan(UnattendPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
-
-        // 1. Verificar incompatibilidades explícitas com o WinPE autônomo.
-        if (plan.AppsAndScripts.ExtraComponents.Any(c =>
-            string.Equals(c.Pass, "windowsPE", StringComparison.OrdinalIgnoreCase)))
-        {
-            return OperationResults.Fail<byte[]>(
-                OperationErrorCode.InvalidArgument,
-                "Plano incompatível com o WinPE autônomo: o plano contém componentes extras na passagem 'windowsPE'. Remova os componentes extras de 'windowsPE' ou use um arquivo de resposta importado.");
-        }
 
         var validation = UnattendValidator.Validate(plan);
         if (!validation.IsValid)

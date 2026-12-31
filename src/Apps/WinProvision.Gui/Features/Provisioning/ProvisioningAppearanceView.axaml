@@ -41,7 +41,7 @@
   <StackPanel Spacing="8">
     <StackPanel Orientation="Horizontal" Spacing="10">
       <TextBlock Classes="pv-section" Text="{t:Translate Appearance and desktop}"/>
-      <Border Classes="pv-badge"><TextBlock Text="XML + CLI"/></Border>
+      <Border Classes="pv-badge"><TextBlock Text="CLI"/></Border>
     </StackPanel>
 
     <Grid ColumnDefinitions="3*,2*" ColumnSpacing="16">

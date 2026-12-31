@@ -40,7 +40,7 @@ public sealed partial class ProvisioningViewModel
             }
 
             ReviewCard SystemCard() => Card(1, SystemStep, "icon:status.shield", Localizer.T("System and Privacy"),
-                string.Format(Localizer.T("{0} bloatwares"), Unattend.Plan.AppsAndScripts.RemovedApps.Count),
+                string.Format(Localizer.T("{0} bloatwares"), SystemSettings.RemovedApps?.Count ?? 0),
                 Unattend.PreventDeviceEncryption ? Localizer.T("BitLocker blocked") : null,
                 SelectedProfile.Profile.System.LongPaths == true ? "Long Paths" : null,
                 Unattend.Disable8Dot3 ? Localizer.T("Disable 8.3 file names") : null,

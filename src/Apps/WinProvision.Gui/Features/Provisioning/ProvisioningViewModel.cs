@@ -43,17 +43,13 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         UnattendViewModel? unattend = null)
     {
         Unattend = unattend ?? new UnattendViewModel();
-        Unattend.PlanLoaded = AdoptFromPlan;
-        // A ordem segue UnattendSection: geral, contas, aparência, sistema e scripts.
-        Unattend.ProblemOpened = tab => GoToStep((UnattendSection)tab switch
-        {
-            UnattendSection.Appearance => PersonalizationStep,
-            UnattendSection.System => SystemStep,
-            _ => InstallStep,
-        });
+        // A predefinição troca o plano inteiro; o nome do computador continua sendo o do perfil.
+        Unattend.PlanLoaded = _ => ShowDevice();
+        // A ordem segue UnattendSection: geral, contas, sistema e scripts.
+        Unattend.ProblemOpened = tab => GoToStep((UnattendSection)tab == UnattendSection.System ? SystemStep : InstallStep);
         Unattend.PropertyChanged += (_, e) =>
         {
-            // A importação de XML e as predefinições avisam pelo modelo do arquivo de resposta.
+            // As predefinições avisam pelo modelo do arquivo de resposta.
             if (e.PropertyName == nameof(UnattendViewModel.StatusMessage))
                 StatusMessage = Unattend.StatusMessage;
             if (e.PropertyName is nameof(UnattendViewModel.IsXmlValid) or "" or null)
@@ -249,7 +245,6 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         ShowWindowsSettings();
         ShowExtras();
         RaiseLockScreen();
-        ProjectToPlan();
         RefreshSummary();
     }
 
@@ -341,7 +336,6 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     private void Edited()
     {
         Persist();
-        ProjectToPlan();
         RefreshSummary();
     }
 
@@ -493,19 +487,16 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         StatusMessage = Localizer.T("Command copied.");
     }
 
-    /// <summary>
-    /// Exporta o autounattend.xml que, no primeiro logon, aplica a pasta <c>WinProvision\App\</c>. O plano da tela não muda:
-    /// o que vai para o arquivo é uma cópia.
-    /// </summary>
+    /// <summary>Exporta o autounattend.xml, só com a instalação e o OOBE; o app e o perfil vão pela mídia WinPE.</summary>
     [RelayCommand]
     private async Task ExportAutounattendAsync()
     {
         if (IsBusy || !Persist())
             return;
 
-        var saved = await Unattend.SaveAnswerFileAsync(UnattendFirstLogonBuilder.InsertWinProvision(Unattend.Plan));
+        var saved = await Unattend.SaveAnswerFileAsync(Unattend.Plan);
         StatusMessage = saved
-            ? Unattend.StatusMessage + " " + Localizer.T("At first logon the file applies the WinProvision\\App folder. Export it on the App page and put it on the installation USB drive.")
+            ? Unattend.StatusMessage + " " + Localizer.T("The file only installs Windows. Use the WinProvision WinPE media to install the app and apply the profile.")
             : Unattend.StatusMessage;
     }
 

@@ -1,4 +1,3 @@
-using WinProvision.Contracts.Provisioning;
 using System.Xml.Linq;
 using WinProvision.Providers.Provisioning.Unattend;
 
@@ -30,30 +29,14 @@ internal static class TestPlans
             PasswordExpiration = UnattendPasswordExpiration.Days,
             Lockout = UnattendLockoutMode.Custom,
             Wifi = new() { Mode = UnattendWifiMode.Configure, Ssid = "Casa d'Ana", Password = "12345678", Hidden = true, Authentication = UnattendWifiAuthentication.Wpa3 },
-            
-            DisableCoreIsolation = true,
-        },
-        Appearance = new()
-        {
-            HiddenFiles = UnattendHiddenFiles.ShowAll, ShowFileExtensions = true, ClassicContextMenu = true,
-            LaunchToThisPc = true, ShowEndTask = true, TaskbarSearch = UnattendSearchMode.Hide,
-            TaskbarIcons = UnattendPinMode.RemoveAll, StartPins = UnattendPinMode.RemoveAll, DisableWidgets = true,
-            HideTaskViewButton = true, LeftTaskbar = true, DisableBingResults = true, Theme = UnattendTheme.Dark,
-            VisualEffects = UnattendVisualEffects.Custom, CustomEffects = ["FontSmoothing"],
-            CustomizeDesktopIcons = true, DesktopIcons = [WindowsCatalogs.DesktopIcons[0].Id],
-            CustomizeStartFolders = true, StartFolders = [WindowsCatalogs.StartFolders[0].Id],
         },
         System = new()
         {
-            Tweaks = [.. WindowsCatalogs.Tweaks.Select(t => t.Id)],
-            NumLock = UnattendLockKey.On, CapsLock = UnattendLockKey.Disabled,
-            StickyKeys = UnattendStickyKeys.Disabled,
             Disable8Dot3Names = true,
             PagingFile = UnattendPagingFileMode.Custom,
         },
         AppsAndScripts = new()
         {
-            RemovedApps = [.. WindowsCatalogs.Apps.Select(a => a.Id)],
             Scripts =
             [
                 new(UnattendScriptStage.System, UnattendScriptType.Cmd, "echo \"a & b\" > %TEMP%\\x.txt"),
@@ -62,8 +45,6 @@ internal static class TestPlans
                 new(UnattendScriptStage.UserOnce, UnattendScriptType.Ps1, "Write-Output \"aspas\""),
             ],
             RestartExplorer = true,
-            AppLockerPolicyXml = "<AppLockerPolicy Version=\"1\" />",
-            ExtraComponents = [new("Microsoft-Windows-Shell-Setup", "specialize", "<RegisteredOwner>Lab</RegisteredOwner>")],
         },
     };
 

@@ -58,6 +58,7 @@
         <UniformGrid Columns="2">
           <CheckBox Content="{t:Translate Skip Windows 11 requirements}" IsChecked="{Binding Unattend.BypassRequirements}"/>
           <CheckBox Content="{t:Translate Allow setup without internet}" IsChecked="{Binding Unattend.BypassNetwork}"/>
+          <CheckBox Content="{t:Translate Prevent automatic BitLocker encryption}" IsChecked="{Binding Unattend.PreventDeviceEncryption}"/>
           <CheckBox Content="{t:Translate Use the $OEM$ folder}" IsChecked="{Binding Unattend.UseOemFolder}"/>
           <CheckBox Content="{t:Translate Hide PowerShell windows}" IsChecked="{Binding Unattend.HidePowerShell}"/>
           <CheckBox Content="{t:Translate Name the file notautounattend.xml}" IsChecked="{Binding Unattend.UseNotAutounattendName}"/>
@@ -70,6 +71,8 @@
       </StackPanel>
     </Expander>
 
+    <TextBlock Classes="pv-section" Text="{t:Translate Advanced}" Margin="0,12,0,4"/>
+
     <Expander Classes="pv-row">
       <Expander.Header>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
@@ -79,33 +82,15 @@
         </Grid>
       </Expander.Header>
       <StackPanel Spacing="10">
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
           <ListBox Classes="un-segment" ItemsSource="{Binding Unattend.ScriptStages}" SelectedItem="{Binding Unattend.ScriptStage}"/>
           <ListBox Grid.Column="1" Classes="un-segment" ItemsSource="{Binding Unattend.ScriptTypes}" SelectedItem="{Binding Unattend.ScriptType}"/>
-          <Button Grid.Column="2" Content="{t:Translate Insert WinProvision}" Command="{Binding Unattend.InsertWinProvisionCommand}" MinHeight="34" VerticalAlignment="Top"/>
         </Grid>
         <TextBox Text="{Binding Unattend.ScriptText}" AcceptsReturn="True" MinHeight="180" MaxHeight="360" FontFamily="Consolas" FontSize="12"/>
         <Grid ColumnDefinitions="*,Auto">
           <CheckBox Content="{t:Translate Restart Explorer after the scripts}" IsChecked="{Binding Unattend.RestartExplorer}"/>
           <Button Grid.Column="1" Content="{t:Translate Copy script}" Command="{Binding Unattend.CopyScriptCommand}" MinHeight="32"/>
         </Grid>
-        <Expander Classes="pv-row">
-          <Expander.Header>
-            <vm:RowHeader Icon="icon:object.document" Title="{t:Translate Advanced (AppLocker and extra XML component)}"
-                          Subtitle="{t:Translate Additional execution rules and custom XML snippets}"/>
-          </Expander.Header>
-          <StackPanel Spacing="10">
-            <TextBlock Text="{t:Translate AppLocker policy (XML)}"/>
-            <TextBox Text="{Binding Unattend.AppLockerXml}" AcceptsReturn="True" MinHeight="90" MaxHeight="240" FontFamily="Consolas"/>
-            <TextBlock Classes="pv-section" Text="{t:Translate Extra XML component}"/>
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-              <TextBox Text="{Binding Unattend.ComponentName}" PlaceholderText="Microsoft-Windows-Shell-Setup"/>
-              <ComboBox Grid.Column="1" ItemsSource="{Binding Unattend.Passes}" SelectedItem="{Binding Unattend.ComponentPass}" MinWidth="160"/>
-            </Grid>
-            <TextBox Text="{Binding Unattend.ComponentXml}" AcceptsReturn="True" MinHeight="90" MaxHeight="240" FontFamily="Consolas"
-                     PlaceholderText="&lt;TimeZone&gt;UTC&lt;/TimeZone&gt;"/>
-          </StackPanel>
-        </Expander>
       </StackPanel>
     </Expander>
   </StackPanel>

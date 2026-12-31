@@ -1,5 +1,3 @@
-using WinProvision.Contracts.Provisioning;
-
 namespace WinProvision.Providers.Provisioning.Unattend;
 
 public sealed record UnattendPreset(string Id, string Name, string Description, Func<UnattendPlan> Create);
@@ -7,26 +5,18 @@ public sealed record UnattendPreset(string Id, string Name, string Description, 
 public static class UnattendPresets
 {
     public const string Default = "default";
-    public const string Clean = "clean";
     public const string Corporate = "corporate";
     public const string VirtualMachine = "vm";
 
     public static IReadOnlyList<UnattendPreset> All { get; } =
     [
-        new(Default, "Default", "Local Admin account, recommended app removal and WinProvision at first logon.", CreateDefault),
-        new(Clean, "Clean / Privacy", "Removes recommended apps, disables suggestions, widgets and web search.", CreateClean),
-        new(Corporate, "Corporate / IT", "Password expiration, account lockout, restrained updates and WinProvision at first logon.", CreateCorporate),
-        new(VirtualMachine, "VM / Testing", "Skips Windows 11 and network requirements.", CreateVirtualMachine),
+        new(Default, "Default", "Local administrator account with Express settings turned off.", CreateDefault),
+        new(Corporate, "Corporate / IT", "Password expiration and account lockout.", CreateCorporate),
+        new(VirtualMachine, "VM / Testing", "Skips Windows 11 and network requirements and the Wi-Fi screen.", CreateVirtualMachine),
     ];
 
     public static UnattendPreset? Find(string id) =>
         All.FirstOrDefault(preset => string.Equals(preset.Id, id, StringComparison.OrdinalIgnoreCase));
-
-    private static List<string> Recommended() =>
-        [.. WindowsCatalogs.Apps.Where(app => app.Recommended).Select(app => app.Id)];
-
-    private static UnattendScript WinProvisionScript() =>
-        new(UnattendScriptStage.FirstLogon, UnattendScriptType.Ps1, UnattendFirstLogonBuilder.BuildWinProvisionSnippet());
 
     private static UnattendPlan CreateDefault() => new()
     {
@@ -35,28 +25,8 @@ public static class UnattendPresets
             Mode = UnattendAccountMode.LocalAccounts,
             Accounts = [new() { Name = "Admin", DisplayName = "Admin" }],
         },
-        System = new() { Tweaks = ["PreventDeviceEncryption"] },
-        AppsAndScripts = new() { RemovedApps = Recommended(), Scripts = [WinProvisionScript()] },
+        System = new() { PreventDeviceEncryption = true },
     };
-
-    private static UnattendPlan CreateClean()
-    {
-        var plan = CreateDefault();
-        return plan with
-        {
-            Appearance = new()
-            {
-                ShowFileExtensions = true,
-                LaunchToThisPc = true,
-                DisableWidgets = true,
-                DisableBingResults = true,
-                TaskbarSearch = UnattendSearchMode.Icon,
-                StartPins = UnattendPinMode.RemoveAll,
-            },
-            System = new() { Tweaks = ["PreventDeviceEncryption", "DisableAppSuggestions", "HideEdgeFirstRun", "DisableEdgeStartupBoost", "DeleteEdgeDesktopIcon"] },
-            AppsAndScripts = plan.AppsAndScripts with { Scripts = [], RestartExplorer = true },
-        };
-    }
 
     private static UnattendPlan CreateCorporate()
     {
@@ -69,8 +39,6 @@ public static class UnattendPresets
                 PasswordMaxAgeDays = 90,
                 Lockout = UnattendLockoutMode.Custom,
             },
-            Appearance = new() { ShowFileExtensions = true, DisableWidgets = true },
-            System = new() { Tweaks = ["PreventDeviceEncryption", "DisableAppSuggestions", "EnableLongPaths", "HideEdgeFirstRun", "PreventAutomaticReboot", "PreventDeviceApps"] },
         };
     }
 
@@ -84,8 +52,6 @@ public static class UnattendPresets
             {
                 Wifi = new() { Mode = UnattendWifiMode.Skip },
             },
-            Appearance = new() { ShowFileExtensions = true },
-            AppsAndScripts = new(),
         };
     }
 }

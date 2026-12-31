@@ -71,42 +71,21 @@ public sealed class ProvisioningExtrasTests : IDisposable
     }
 
     [Fact]
-    public void TheNewSettingsAreSavedInTheProfileAndMirroredInTheAnswerFile()
+    public void TheNewSettingsAreSavedInTheProfile()
     {
         var vm = Create();
 
         vm.EndTask = true;
         vm.RemoveStartPins = true;
-        vm.DisableBing = true;
-        vm.DisableCoreIsolation = true;
         vm.EffectModeIndex = 2;
         vm.CustomizeDesktopIcons = true;
-        vm.NumLockIndex = 1;
         vm.StickyIndex = 1;
 
         var saved = ProvisioningProfileSerializer.Parse(File.ReadAllText(vm.SelectedProfile.Path)).Value!;
         Assert.True(saved.Appearance.Taskbar!.ShowEndTask);
+        Assert.True(saved.Appearance.StartMenu!.RemovePins);
         Assert.Empty(saved.Appearance.DesktopIcons!);
         Assert.Equal(VisualEffectsMode.BestPerformance, saved.Appearance.VisualEffects!.Mode);
-        Assert.Equal(LockKeyState.On, saved.System.Keyboard!.NumLock);
-        var plan = vm.Unattend.Plan;
-        Assert.True(plan.Appearance.ShowEndTask);
-        Assert.Equal(UnattendPinMode.RemoveAll, plan.Appearance.StartPins);
-        Assert.True(plan.Appearance.DisableBingResults);
-        Assert.True(plan.Appearance.CustomizeDesktopIcons);
-        Assert.Equal(UnattendLockKey.On, plan.System.NumLock);
-        Assert.Equal(UnattendStickyKeys.Disabled, plan.System.StickyKeys);
-        Assert.True(plan.AccountsAndNetwork.DisableCoreIsolation);
-    }
-
-    [Fact]
-    public void APresetBringsItsSettingsToTheProfile()
-    {
-        var vm = Create();
-
-        vm.Unattend.SelectedPreset = vm.Unattend.Presets.First(p => (string)p.Value == UnattendPresets.Clean);
-
-        Assert.True(vm.RemoveStartPins);
-        Assert.True(vm.DisableBing);
+        Assert.Equal(StickyKeysMode.Disabled, saved.System.Keyboard!.StickyKeys!.Mode);
     }
 }

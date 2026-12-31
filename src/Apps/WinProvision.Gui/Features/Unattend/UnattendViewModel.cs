@@ -37,8 +37,7 @@ public sealed partial class UnattendViewModel : ObservableObject
     {
         _file = file;
         var stored = file?.Load();
-        Tabs = Choices((0, "1. General"), (1, "2. Accounts and network"),
-            (2, "3. Appearance"), (3, "4. System"), (4, "5. Apps and scripts"));
+        Tabs = Choices((0, "1. General"), (1, "2. Accounts and network"), (2, "3. System"), (3, "4. Advanced"));
         _selectedTab = Tabs[0];
         Presets = [.. UnattendPresets.All.Select(p => new UnattendChoice(p.Id, Localizer.T(p.Name)))];
         _selectedPreset = stored is null ? Presets[0] : null;
@@ -54,13 +53,11 @@ public sealed partial class UnattendViewModel : ObservableObject
 
     public bool IsGeneralTab => (int)SelectedTab.Value == (int)UnattendSection.General;
     public bool IsAccountsTab => (int)SelectedTab.Value == (int)UnattendSection.Accounts;
-    public bool IsAppearanceTab => (int)SelectedTab.Value == (int)UnattendSection.Appearance;
     public bool IsSystemTab => (int)SelectedTab.Value == (int)UnattendSection.System;
-    public bool IsAppsTab => (int)SelectedTab.Value == (int)UnattendSection.Apps;
+    public bool IsScriptsTab => (int)SelectedTab.Value == (int)UnattendSection.Scripts;
 
     // A view liga os diálogos.
     public Action? GoBack { get; set; }
-    public Func<Task<string?>>? PickImport { get; set; }
     public Func<string, string, Task<string?>>? PickSave { get; set; }
     public Func<Task>? ShowPreview { get; set; }
     public Func<UnattendAccountEditor, Task<bool>>? EditAccountDialog { get; set; }
@@ -98,8 +95,7 @@ public sealed partial class UnattendViewModel : ObservableObject
                 first.Name.Length > 0 ? first.Name : Localizer.T("(no name)"),
                 Localizer.T(first.Administrator ? "Administrators" : "Users"),
             };
-            if (section.AutoLogon != UnattendAutoLogonMode.None)
-                parts.Add(Localizer.T("Automatic sign-in at first boot"));
+            parts.Add(Localizer.T("Automatic sign-in at first boot"));
             if (section.Accounts.Count > 1)
                 parts.Add(string.Format(System.Globalization.CultureInfo.CurrentCulture, Localizer.T("+{0} account(s)"), section.Accounts.Count - 1));
             return string.Join(" · ", parts);
@@ -112,7 +108,7 @@ public sealed partial class UnattendViewModel : ObservableObject
 
     partial void OnSelectedTabChanged(UnattendChoice value)
     {
-        foreach (var name in new[] { nameof(IsGeneralTab), nameof(IsAccountsTab), nameof(IsAppearanceTab), nameof(IsSystemTab), nameof(IsAppsTab) })
+        foreach (var name in new[] { nameof(IsGeneralTab), nameof(IsAccountsTab), nameof(IsSystemTab), nameof(IsScriptsTab) })
             OnPropertyChanged(name);
     }
 
@@ -125,7 +121,7 @@ public sealed partial class UnattendViewModel : ObservableObject
         StatusMessage = Localizer.T("Preset applied.");
     }
 
-    /// <summary>Troca o plano inteiro (predefinição ou importação) e atualiza a tela.</summary>
+    /// <summary>Troca o plano inteiro (predefinição) e atualiza a tela.</summary>
     public void LoadPlan(UnattendPlan plan)
     {
         _plan = plan;
@@ -135,21 +131,8 @@ public sealed partial class UnattendViewModel : ObservableObject
         PlanLoaded?.Invoke(_plan);
     }
 
-    /// <summary>Uma predefinição ou um XML trocou o plano inteiro.</summary>
+    /// <summary>Uma predefinição trocou o plano inteiro.</summary>
     public Action<UnattendPlan>? PlanLoaded { get; set; }
-
-    /// <summary>A tela hospedeira projeta no plano os valores que são dela (fonte única), sem disparar <see cref="PlanLoaded"/>.</summary>
-    public void Mirror(Func<UnattendPlan, UnattendPlan> change)
-    {
-        var next = change(_plan);
-        if (next.Equals(_plan))
-            return;
-
-        _plan = next;
-        RebuildTweaks();
-        OnPropertyChanged(string.Empty);
-        Refresh();
-    }
 
     // ---- Infraestrutura ----
 
@@ -268,8 +251,7 @@ public sealed partial class UnattendViewModel : ObservableObject
         (UnattendAccountMode.LocalAccounts, "Local accounts"), (UnattendAccountMode.InteractiveLocal, "Local account during Setup"),
         (UnattendAccountMode.InteractiveMicrosoft, "Microsoft account during Setup"));
     public IReadOnlyList<UnattendChoice> AutoLogons { get; } = Choices(
-        (UnattendAutoLogonMode.FirstAdministrator, "First administrator account"), (UnattendAutoLogonMode.BuiltinAdministrator, "Built-in Administrator"),
-        (UnattendAutoLogonMode.None, "Do not log on automatically"));
+        (UnattendAutoLogonMode.FirstAdministrator, "First administrator account"), (UnattendAutoLogonMode.BuiltinAdministrator, "Built-in Administrator"));
     public IReadOnlyList<UnattendChoice> Expirations { get; } = Choices(
         (UnattendPasswordExpiration.Never, "Passwords never expire"), (UnattendPasswordExpiration.Default, "Windows default"),
         (UnattendPasswordExpiration.Days, "Expire after a number of days"));
@@ -372,7 +354,6 @@ public sealed partial class UnattendViewModel : ObservableObject
     public bool WifiHidden { get => _plan.AccountsAndNetwork.Wifi.Hidden; set => Wifi(w => w with { Hidden = value }); }
     public bool WifiAutoConnect { get => _plan.AccountsAndNetwork.Wifi.ConnectAutomatically; set => Wifi(w => w with { ConnectAutomatically = value }); }
     public string WifiProfileXml { get => _plan.AccountsAndNetwork.Wifi.ProfileXml; set => Wifi(w => w with { ProfileXml = value ?? "" }); }
-    public bool DisableCoreIsolation { get => _plan.AccountsAndNetwork.DisableCoreIsolation; set => Account(a => a with { DisableCoreIsolation = value }); }
 
     [RelayCommand]
     private Task AddAccountAsync() => EditAsync(null);
@@ -383,13 +364,15 @@ public sealed partial class UnattendViewModel : ObservableObject
     [RelayCommand]
     private void RemoveAccount(UnattendAccountRow row)
     {
-        Account(a => a with { Accounts = [.. a.Accounts.Where(x => !ReferenceEquals(x, row.Account))] }, nameof(Accounts));
+        Account(a => a with { Accounts = FirstIsAdministrator([.. a.Accounts.Where(x => !ReferenceEquals(x, row.Account))]) }, nameof(Accounts));
         RebuildAccounts();
     }
 
     private async Task EditAsync(UnattendAccount? current)
     {
-        var editor = new UnattendAccountEditor(current);
+        var accounts = _plan.AccountsAndNetwork.Accounts;
+        var first = accounts.Count == 0 || ReferenceEquals(accounts[0], current);
+        var editor = new UnattendAccountEditor(current, first);
         if (EditAccountDialog is null || !await EditAccountDialog(editor))
             return;
 
@@ -400,16 +383,24 @@ public sealed partial class UnattendViewModel : ObservableObject
     {
         Account(a => a with
         {
-            Accounts = current is null ? [.. a.Accounts, account] : [.. a.Accounts.Select(x => ReferenceEquals(x, current) ? account : x)],
+            Accounts = FirstIsAdministrator(current is null ? [.. a.Accounts, account] : [.. a.Accounts.Select(x => ReferenceEquals(x, current) ? account : x)]),
         }, nameof(Accounts));
         RebuildAccounts();
+    }
+
+    /// <summary>A primeira conta local é sempre administradora: é nela que o logon automático entra.</summary>
+    private static List<UnattendAccount> FirstIsAdministrator(List<UnattendAccount> accounts)
+    {
+        if (accounts.Count > 0 && !accounts[0].Administrator)
+            accounts[0] = accounts[0] with { Administrator = true };
+        return accounts;
     }
 
     private void RebuildAccounts()
     {
         var section = _plan.AccountsAndNetwork;
         var logon = section.AutoLogon == UnattendAutoLogonMode.FirstAdministrator
-            ? section.Accounts.FirstOrDefault(a => a.Administrator)
+            ? section.Accounts.FirstOrDefault()
             : null;
         Accounts.Clear();
         foreach (var account in section.Accounts)
@@ -481,8 +472,6 @@ public sealed partial class UnattendViewModel : ObservableObject
         OnPropertyChanged(nameof(HasProblems));
         OnPropertyChanged(nameof(ValidationText));
         OnPropertyChanged(nameof(AccountSummary));
-        OnPropertyChanged(nameof(BloatwareSummary));
-        OnPropertyChanged(nameof(TweaksSummary));
     }
 
     private static void Fill<T>(ObservableCollection<T> target, IEnumerable<T> lines)
@@ -515,32 +504,6 @@ public sealed partial class UnattendViewModel : ObservableObject
     public string PreviewText() => IsXmlValid ? UnattendXmlBuilder.Build(_plan) : string.Join(Environment.NewLine, Problems);
 
     [RelayCommand]
-    private async Task ImportAsync()
-    {
-        if (PickImport is null || await PickImport() is not { } path)
-            return;
-
-        Import(path);
-    }
-
-    public void Import(string path)
-    {
-        try
-        {
-            var result = UnattendXmlImporter.ImportFile(path);
-            SelectedPreset = null;
-            LoadPlan(result.Plan);
-            StatusMessage = result.Warnings.Count == 0
-                ? Localizer.T("XML imported.")
-                : string.Join(Environment.NewLine, result.Warnings.Select(Translate));
-        }
-        catch (Exception ex) when (ex is UnattendException or IOException or UnauthorizedAccessException)
-        {
-            StatusMessage = $"{Localizer.T("Could not import the file.")} {ex.Message}";
-        }
-    }
-
-    [RelayCommand]
     private Task DownloadAsync() => SaveAnswerFileAsync(_plan);
 
     /// <summary>Grava o XML de um plano derivado do da tela; falso quando nada foi gravado.</summary>
@@ -571,12 +534,10 @@ public sealed partial class UnattendViewModel : ObservableObject
         }
     }
 
-    partial void RebuildOtherLists();
-
     private void RebuildLists()
     {
         RebuildAccounts();
-        RebuildOtherLists();
+        _scriptText = CurrentScript()?.Content ?? "";
     }
 }
 
@@ -595,15 +556,19 @@ public sealed partial class UnattendAccountEditor : ObservableObject
     [ObservableProperty]
     private bool _isAdministrator = true;
 
-    public UnattendAccountEditor(UnattendAccount? account)
+    /// <summary>Falso na primeira conta, que é sempre administradora.</summary>
+    public bool CanChooseAdministrator { get; }
+
+    public UnattendAccountEditor(UnattendAccount? account, bool isFirst = false)
     {
+        CanChooseAdministrator = !isFirst;
         if (account is null)
             return;
 
         _name = account.Name;
         _displayName = account.DisplayName;
         _password = account.Password;
-        _isAdministrator = account.Administrator;
+        _isAdministrator = isFirst || account.Administrator;
     }
 
     public UnattendAccount ToAccount() => new()
