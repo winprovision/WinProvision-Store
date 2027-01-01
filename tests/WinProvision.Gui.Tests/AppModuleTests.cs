@@ -69,6 +69,41 @@ public sealed class AppModuleTests : IDisposable
     }
 
     [Fact]
+    public async Task TheCollectionOpenInTheAppIsUsedUntilAFileIsChosenOrItIsRemoved()
+    {
+        var sent = new List<string>();
+        var model = new AppViewModel(new MultiProviderOrchestrator(new ProviderRegistry()), (collection, _, _, _) =>
+        {
+            sent.Add(File.ReadAllText(collection!));
+            return Task.FromResult(OperationResult.Ok());
+        })
+        {
+            GetAppCollectionCount = () => 2,
+            SerializeAppCollection = () => System.Text.Encoding.UTF8.GetBytes(Bundle),
+        };
+        Assert.True(model.HasCollection);
+        Assert.Contains("2", model.CollectionText);
+        Assert.False(model.CanUseAppCollection);
+
+        await model.ApplyCommand.ExecuteAsync(null);
+        Assert.Equal(Bundle, Assert.Single(sent));
+
+        var file = NewFile("outra.ubundle", Bundle);
+        await model.OpenCollectionAsync(file);
+        Assert.Equal(file, model.TakeCollection(_root));
+        model.RemoveCollectionCommand.Execute(null);
+        Assert.True(model.UsesAppCollection);
+
+        model.RemoveCollectionCommand.Execute(null);
+        Assert.False(model.HasCollection);
+        Assert.Null(model.TakeCollection(_root));
+        Assert.False(model.ApplyCommand.CanExecute(null));
+
+        model.UseAppCollectionCommand.Execute(null);
+        Assert.True(model.UsesAppCollection);
+    }
+
+    [Fact]
     public async Task ExportNeedsCollectionAndInstallerAndAnOfflineZipHasNoOnlineExport()
     {
         var model = NewModel([]);

@@ -30,7 +30,7 @@ Na mesma página, você também pode gerar um arquivo `.zip` com os instaladores
 
 A aba **Programas** da página **Provisionamento** define o que será instalado junto com o Windows ou aplicado neste computador:
 
-- **Coleção (opcional):** um `.ubundle`, um `.json` do WinGet ou um `.zip` offline.
+- **Coleção (opcional):** a que está aberta na página **Coleção de pacotes** entra sozinha. **Escolher arquivo...** troca por um `.ubundle`, um `.json` do WinGet ou um `.zip` offline; **Remover** tira a coleção daqui sem apagá-la do app, e **Usar a do app** a traz de volta.
 - **Office (opcional):** um `office.xml` gerado na [página Office](../provisionamento/microsoft-office.md) (com atalho **Configurar Office...**).
 - **Perfil de configurações:** por padrão usa o perfil aberto na aba **Configurações**. Também é possível escolher **Não aplicar perfil** ou **Escolher outro arquivo JSON...**.
 - **Modo na mídia:** **Online** (padrão: o Windows novo baixa os programas durante a instalação) ou **Offline** (os pacotes são baixados ao gerar e levados em `collection.zip`; o Office continua sendo baixado na instalação).

@@ -26,7 +26,7 @@ public sealed record AppProfileSourceOption(AppProfileSource Value, string Label
 }
 
 /// <summary>
-/// A aba Programas: escolhe uma coleção, um <c>office.xml</c> e o perfil a aplicar junto (por padrão, o da aba
+/// A aba Programas: leva a coleção aberta no app (ou a de um arquivo), um <c>office.xml</c> e o perfil a aplicar junto (por padrão, o da aba
 /// Configurações); aplica neste PC ou monta a pasta <c>WinProvision\App\</c> para levar a outra máquina.
 /// </summary>
 public sealed partial class AppViewModel(
@@ -69,6 +69,45 @@ public sealed partial class AppViewModel(
     public Func<string>? GetSettingsProfileName { get; set; }
     public Func<bool>? HasSettingsProfileChanges { get; set; }
 
+    /// <summary>A coleção aberta na página Coleções: quantos pacotes ela leva e o <c>.ubundle</c> dela.</summary>
+    public Func<int>? GetAppCollectionCount { get; set; }
+    public Func<byte[]>? SerializeAppCollection { get; set; }
+
+    /// <summary>A coleção do app foi tirada daqui; ela continua aberta na página Coleções.</summary>
+    private bool _excludeAppCollection;
+
+    private int AppPackageCount => GetAppCollectionCount?.Invoke() ?? 0;
+
+    /// <summary>Sem arquivo escolhido, vale a coleção do app.</summary>
+    public bool UsesAppCollection => CollectionPath is null && !_excludeAppCollection && AppPackageCount > 0;
+
+    public bool CanUseAppCollection => (CollectionPath is not null || _excludeAppCollection) && AppPackageCount > 0;
+
+    /// <summary>O que está configurado no app mudou.</summary>
+    public void RefreshAppSources()
+    {
+        OnPropertyChanged(nameof(HasCollection));
+        OnPropertyChanged(nameof(CanUseAppCollection));
+        OnPropertyChanged(nameof(CollectionText));
+        ApplyCommand.NotifyCanExecuteChanged();
+        ExportOnlineCommand.NotifyCanExecuteChanged();
+        ExportOfflineCommand.NotifyCanExecuteChanged();
+        RemoveCollectionCommand.NotifyCanExecuteChanged();
+        UseAppCollectionCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>O arquivo da coleção que vai junto; a do app é gravada em <paramref name="directory"/>.</summary>
+    public string? TakeCollection(string directory)
+    {
+        if (!UsesAppCollection || SerializeAppCollection is not { } serialize)
+            return CollectionPath;
+
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, ProvisioningMediaLayout.OnlineCollectionFileName);
+        File.WriteAllBytes(path, serialize());
+        return path;
+    }
+
     public Action? OpenOffice { get; set; }
 
     public bool IsCustomProfileSource => SelectedProfileSource?.Value == AppProfileSource.CustomFile;
@@ -86,9 +125,9 @@ public sealed partial class AppViewModel(
     private string? _profilePath;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CollectionText), nameof(HasCollection))]
+    [NotifyPropertyChangedFor(nameof(CollectionText), nameof(HasCollection), nameof(CanUseAppCollection))]
     [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(ExportOfflineCommand),
-        nameof(RemoveCollectionCommand))]
+        nameof(RemoveCollectionCommand), nameof(UseAppCollectionCommand))]
     private string? _collectionPath;
 
     [ObservableProperty]
@@ -104,7 +143,7 @@ public sealed partial class AppViewModel(
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(PickCollectionCommand), nameof(PickOfficeCommand), nameof(RemoveOfficeCommand),
-        nameof(PickProfileCommand), nameof(RemoveProfileCommand), nameof(RemoveCollectionCommand), nameof(PickMsiCommand), nameof(RemoveMsiCommand), nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(ExportOfflineCommand))]
+        nameof(PickProfileCommand), nameof(RemoveProfileCommand), nameof(RemoveCollectionCommand), nameof(UseAppCollectionCommand), nameof(PickMsiCommand), nameof(RemoveMsiCommand), nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(ExportOfflineCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -124,7 +163,7 @@ public sealed partial class AppViewModel(
 
     public bool HasProfile => ProfilePath is not null;
 
-    public bool HasCollection => CollectionPath is not null;
+    public bool HasCollection => CollectionPath is not null || UsesAppCollection;
 
     public string ProfileText => (SelectedProfileSource?.Value ?? AppProfileSource.FromSettingsTab) switch
     {
@@ -150,7 +189,10 @@ public sealed partial class AppViewModel(
         _ => null,
     };
 
-    public string CollectionText => CollectionPath is not { } path ? Localizer.T("None (optional)")
+    public string CollectionText => CollectionPath is not { } path
+        ? UsesAppCollection
+            ? string.Format(Localizer.T("Collection open in the app · {0} packages"), AppPackageCount)
+            : Localizer.T("None (optional)")
         : IsOfflinePackage(path) ? string.Format(Localizer.T("{0} · offline ZIP"), Path.GetFileName(path))
         : string.Format(Localizer.T("{0} · {1} packages"), Path.GetFileName(path), _packageCount);
 
@@ -161,7 +203,8 @@ public sealed partial class AppViewModel(
     {
         get
         {
-            var collection = CollectionPath is not { } path ? null
+            var collection = CollectionPath is not { } path
+                ? UsesAppCollection ? string.Format(Localizer.T("{0} packages"), AppPackageCount) : null
                 : IsOfflinePackage(path) ? Localizer.T("Offline ZIP")
                 : string.Format(Localizer.T("{0} packages"), _packageCount);
             var parts = string.Join(" + ", new[] { collection, HasOffice ? "Office" : null }.Where(part => part is not null));
@@ -183,13 +226,17 @@ public sealed partial class AppViewModel(
 
     private bool CanRemoveCollection => !IsBusy && HasCollection;
 
-    private bool CanApply => !IsBusy && (CollectionPath is not null || OfficePath is not null || HasEffectiveProfile);
+    private bool CanUseApp => !IsBusy && CanUseAppCollection;
 
-    private bool CanExportOffline => !IsBusy && CollectionPath is not null && MsiPath is not null;
+    private bool CanApply => !IsBusy && (HasCollection || OfficePath is not null || HasEffectiveProfile);
+
+    private bool CanExportOffline => !IsBusy && HasCollection && MsiPath is not null;
 
     // Um ZIP offline não volta a ser coleção online.
     private bool CanExportOnline => !IsBusy && MsiPath is not null
-        && (CollectionPath is null ? HasEffectiveProfile || OfficePath is not null : !IsOfflinePackage(CollectionPath));
+        && (HasCollection
+            ? CollectionPath is null || !IsOfflinePackage(CollectionPath)
+            : HasEffectiveProfile || OfficePath is not null);
 
     internal static bool IsOfflinePackage(string path) => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
@@ -217,7 +264,25 @@ public sealed partial class AppViewModel(
     }
 
     [RelayCommand(CanExecute = nameof(CanRemoveCollection))]
-    private void RemoveCollection() => CollectionPath = null;
+    private void RemoveCollection()
+    {
+        if (CollectionPath is not null)
+        {
+            CollectionPath = null;
+            return;
+        }
+
+        _excludeAppCollection = true;
+        RefreshAppSources();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanUseApp))]
+    private void UseAppCollection()
+    {
+        _excludeAppCollection = false;
+        CollectionPath = null;
+        RefreshAppSources();
+    }
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private async Task PickProfileAsync()
@@ -273,7 +338,17 @@ public sealed partial class AppViewModel(
         {
             StatusMessage = Localizer.T("Applying. Follow the progress window.");
             var profilePath = ResolveProfilePathForAction();
-            var result = await apply(CollectionPath, OfficePath, profilePath, CancellationToken.None);
+            var workDirectory = NewWorkDirectory();
+            OperationResult result;
+            try
+            {
+                result = await apply(TakeCollection(workDirectory), OfficePath, profilePath, CancellationToken.None);
+            }
+            finally
+            {
+                DeleteWorkDirectory(workDirectory);
+            }
+
             StatusMessage = result.Status == OperationStatus.NeedsReboot
                 ? Localizer.T("Applied. Restart the computer to finish.")
                 : result.Status == OperationStatus.PartialSuccess
@@ -299,7 +374,6 @@ public sealed partial class AppViewModel(
 
         await RunAsync(async () =>
         {
-            var collection = CollectionPath;
             PortableProfile? profile = null;
             if (ResolveProfilePathForAction() is { } resolvedProfilePath)
             {
@@ -313,9 +387,10 @@ public sealed partial class AppViewModel(
                 profile = read.Value;
             }
 
-            var workDirectory = Path.Combine(Path.GetTempPath(), $"winprovision-app-{Guid.NewGuid():N}");
+            var workDirectory = NewWorkDirectory();
             try
             {
+                var collection = TakeCollection(workDirectory);
                 string? online = null, zip = null;
                 IReadOnlyList<OfflineSkipped> skipped = [];
                 if (collection is null)
@@ -358,10 +433,17 @@ public sealed partial class AppViewModel(
             }
             finally
             {
-                if (Directory.Exists(workDirectory))
-                    Directory.Delete(workDirectory, recursive: true);
+                DeleteWorkDirectory(workDirectory);
             }
         });
+    }
+
+    private static string NewWorkDirectory() => Path.Combine(Path.GetTempPath(), $"winprovision-app-{Guid.NewGuid():N}");
+
+    private static void DeleteWorkDirectory(string directory)
+    {
+        if (Directory.Exists(directory))
+            Directory.Delete(directory, recursive: true);
     }
 
     private Task<OfflineBuildReport> BuildOfflineAsync(PackageBundle bundle, string zipPath)

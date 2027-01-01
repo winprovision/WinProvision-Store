@@ -530,7 +530,12 @@ public partial class App : Application
                 viewModel.Navigate(NavKeys.History);
             };
 
-            var appModel = new AppViewModel(orchestrator, services.AppLauncher!.ApplyAsync);
+            var appModel = new AppViewModel(orchestrator, services.AppLauncher!.ApplyAsync)
+            {
+                GetAppCollectionCount = () => bundlesService.PackageCount,
+                SerializeAppCollection = bundlesService.Serialize,
+            };
+            bundlesService.UnsavedChangesStateChanged += (_, _) => Dispatcher.UIThread.Post(appModel.RefreshAppSources);
             var releaseCatalogClient = new WinProvision.Extensions.WinPe.WindowsReleaseCatalogClient();
             var provisioningHub = new ProvisioningHubViewModel(provisioningModel, appModel, winPeModel,
                 services.OfficialInstaller is { } installer ? installer.GetAsync : null,

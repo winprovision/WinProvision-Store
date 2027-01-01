@@ -21,6 +21,7 @@
           <pv:SettingsRow Icon="icon:nav.collection" Header="{t:Translate Collection}" Description="{Binding App.CollectionText}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Button Content="{t:Translate Remove}" Command="{Binding App.RemoveCollectionCommand}" IsVisible="{Binding App.HasCollection}" MinHeight="32"/>
+              <Button Content="{t:Translate Use the one from the app}" Command="{Binding App.UseAppCollectionCommand}" IsVisible="{Binding App.CanUseAppCollection}" MinHeight="32"/>
               <Button Content="{t:Translate Choose file...}" Command="{Binding App.PickCollectionCommand}" MinHeight="32"/>
             </StackPanel>
           </pv:SettingsRow>

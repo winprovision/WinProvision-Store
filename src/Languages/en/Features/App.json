@@ -10,6 +10,8 @@
   "Choose collection": "Choose collection",
   "{0} · {1} packages": "{0} · {1} packages",
   "{0} · offline ZIP": "{0} · offline ZIP",
+  "Collection open in the app · {0} packages": "Collection open in the app · {0} packages",
+  "Use the one from the app": "Use the one from the app",
   "None (optional)": "None (optional)",
   "Choose office.xml...": "Choose office.xml...",
   "Take it to another computer": "Take it to another computer",

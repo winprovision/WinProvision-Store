@@ -316,10 +316,10 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
 
         // O que vem das abas é copiado antes do primeiro download: editar uma aba ou um arquivo enquanto ele dura não
         // altera esta mídia.
-        var collection = App.CollectionPath;
         var offline = OfflinePrograms;
         var office = App.OfficePath;
         var snapshot = Path.Combine(directory, "abas");
+        var collection = App.TakeCollection(snapshot);
         PortableProfile? profile = null;
         if (Settings.Changes.Total > 0)
         {
@@ -409,6 +409,10 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
 
     private static async Task<string> CopyAsync(string source, string destination, CancellationToken cancellationToken)
     {
+        // A coleção do app já é gravada no lugar: copiar sobre si mesma apagaria o arquivo.
+        if (string.Equals(Path.GetFullPath(source), Path.GetFullPath(destination), StringComparison.OrdinalIgnoreCase))
+            return destination;
+
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         await using var input = File.OpenRead(source);
         await using var output = File.Create(destination);

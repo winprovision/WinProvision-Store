@@ -71,7 +71,7 @@ Na aba **Gerar Mídia**, quatro cartões (**WinPE**, **Arquivo de Resposta**, **
 Para o computador instalado já sair com o WinProvision, **Gerar mídia** monta a pasta `WinProvision\App\` sozinho quando há o que levar:
 
 - o perfil aberto na aba **Configurações**, se tiver alguma alteração (o perfil escolhido na aba **Programas** não vale aqui);
-- a coleção e o `office.xml` da aba **Programas**. Em **Programas**, na aba **Gerar mídia**, escolha **Online** (padrão) ou **Offline** (veja abaixo);
+- a coleção (a aberta no app ou a de um arquivo) e o `office.xml` da aba **Programas**. Em **Programas**, na aba **Gerar mídia**, escolha **Online** (padrão) ou **Offline** (veja abaixo);
 - o MSI escolhido em **Exportações**. Sem escolha, o da [release oficial no GitHub](https://github.com/winprovision/WinProvision-Store/releases) com a mesma versão do aplicativo em execução, conferido pelo SHA-256 publicado nela. Se não der para obtê-lo, a mídia não é gerada. Até a versão 2.0.0 não há download, porque essa release não aplica a pasta App: escolha o MSI em **Exportações**.
 
 Sem perfil alterado, coleção nem Office, a mídia sai sem a pasta App. Um perfil escolhido só na aba **Programas** não vai, e a tela avisa.
