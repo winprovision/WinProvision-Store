@@ -76,7 +76,7 @@
           <Border Classes="pv-count"><TextBlock Text="{Binding WindowsChanges.PrivacyText}"/></Border>
         </StackPanel>
         <TextBlock Text="{t:Translate Express privacy settings}"/>
-        <ListBox Classes="un-segment" SelectionMode="AlwaysSelected" ItemsSource="{Binding Unattend.ExpressModes}" SelectedItem="{Binding Unattend.Express}"
+        <ListBox Classes="un-segment" SelectionMode="AlwaysSelected" AutoScrollToSelectedItem="False" ItemsSource="{Binding Unattend.ExpressModes}" SelectedItem="{Binding Unattend.Express}"
                  AutomationProperties.Name="{t:Translate Express privacy settings}"/>
         <TextBlock Classes="pv-hint" Text="{t:Translate 'Disable all or Enable all skips the express OOBE privacy screens automatically.'}"/>
       </StackPanel>

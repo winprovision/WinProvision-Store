@@ -9,8 +9,8 @@
     <TextBlock Text="{Binding Settings.StatusMessage}" TextWrapping="Wrap" FontSize="12" Opacity="0.75" Margin="0,0,0,6"
                IsVisible="{Binding Settings.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
-    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Spacing="10" Margin="0,0,10,0">
+    <ScrollViewer x:Name="AnswerScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="10" Margin="0,2,10,8">
         <!-- Origem do arquivo de resposta (vinda da antiga seção 4 do WinPE) -->
         <Border Classes="pv-card" IsEnabled="{Binding !WinPe.IsBusy}">
           <StackPanel Spacing="10">
@@ -42,7 +42,7 @@
 
             <StackPanel Spacing="4" IsVisible="{Binding WinPe.Config.HasAnswerFile}">
               <TextBlock FontSize="12" Opacity="0.8" Text="{t:Translate Expected answer file SHA-256 (optional)}"/>
-              <TextBox Text="{Binding WinPe.Config.AnswerFileSha256}" FontFamily="Cascadia Mono,Consolas" PlaceholderText="64 hex chars"/>
+              <TextBox Text="{Binding WinPe.Config.AnswerFileSha256}" FontFamily="Cascadia Mono,Consolas" PlaceholderText="{t:Translate 64 hex chars}"/>
             </StackPanel>
           </StackPanel>
         </Border>

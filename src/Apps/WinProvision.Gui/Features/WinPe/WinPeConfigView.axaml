@@ -55,15 +55,12 @@
 
     <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="8" Margin="0,0,10,0" HorizontalAlignment="Stretch">
-        <Border Classes="winpe-warning" IsVisible="{Binding Config.IsUnsupportedMediaArchitecture}">
-          <TextBlock TextWrapping="Wrap" FontSize="12"
-                     Text="{t:Translate '32-bit (x86) is supported only for autounattend.xml export. WinPE media (UEFI x64) and the App folder (x64 MSI) require 64-bit (x64).'}"/>
-        </Border>
         <!-- Modo de execução -->
         <Border Classes="winpe-card" Padding="16,10" IsEnabled="{Binding !IsBusy}">
           <WrapPanel>
             <TextBlock Text="{t:Translate Execution mode}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
             <ListBox Classes="un-segment" SelectionMode="AlwaysSelected" ItemsSource="{Binding Config.ExecutionModes}" SelectedItem="{Binding Config.ExecutionMode}"
+                     AutoScrollToSelectedItem="False"
                      AutomationProperties.Name="{t:Translate Execution mode}"
                      ToolTip.Tip="{t:Translate 'Autonomous installs without asking in WinPE. Interactive asks you to confirm key choices on screen.'}"/>
           </WrapPanel>
@@ -138,7 +135,7 @@
             </Grid>
           </Expander.Header>
           <StackPanel Spacing="12" Margin="0,8,0,0">
-            <TextBlock Classes="winpe-hint" Text="{t:Translate 'Official ESD download in WinPE or local ESD/WIM/SWM file. Windows version, edition and architecture follow the selector at the top.'}"/>
+            <TextBlock Classes="winpe-hint" Text="{t:Translate 'Official ESD download in WinPE or local ESD/WIM/SWM file. Windows system, version and edition follow the selector at the top (x64).'}"/>
             <StackPanel Spacing="4">
               <TextBlock Classes="winpe-label" Text="{t:Translate Image source}"/>
               <ComboBox ItemsSource="{Binding Config.ImageSources}" SelectedItem="{Binding Config.ImageSource}" HorizontalAlignment="Stretch"/>
@@ -196,7 +193,7 @@
                 </StackPanel>
                 <StackPanel Spacing="4">
                   <TextBlock Classes="winpe-label" Text="{t:Translate Expected SHA-256 (optional)}"/>
-                  <TextBox Text="{Binding Config.LocalExpectedSha256}" FontFamily="Cascadia Mono,Consolas" PlaceholderText="64 hex chars"/>
+                  <TextBox Text="{Binding Config.LocalExpectedSha256}" FontFamily="Cascadia Mono,Consolas" PlaceholderText="{t:Translate 64 hex chars}"/>
                 </StackPanel>
               </UniformGrid>
             </StackPanel>

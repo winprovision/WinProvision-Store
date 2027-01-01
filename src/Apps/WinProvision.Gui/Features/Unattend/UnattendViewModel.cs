@@ -508,7 +508,7 @@ public sealed partial class UnattendViewModel : ObservableObject
         if (_file is not null && !_plan.Equals(_saved))
             _file.Save(_saved = _plan);
 
-        var validation = UnattendValidator.Validate(_plan);
+        var validation = UnattendValidator.Validate(_plan, IsWindows10);
         Fill(Problems, validation.Errors.Select(i => ToProblem(i, isError: true)));
         Fill(Warnings, validation.Warnings.Select(i => ToProblem(i, isError: false)));
         Fill(Summary, SummaryLines());

@@ -142,8 +142,7 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
 
             WinPe.Config.DownloadEditionId = Target.Edition.WinPeId;
             WinPe.Config.LocalEditionId = Target.Edition.WinPeId;
-            WinPe.Config.DownloadArchitecture = Target.Architecture.Id;
-            WinPe.Config.IsUnsupportedMediaArchitecture = Target.IsUnsupportedMediaArchitecture;
+            WinPe.Config.DownloadArchitecture = ProvisioningTargetViewModel.X64Architecture;
 
             Settings.IsWindows10Target = isWin10;
             Settings.Unattend.IsWindows10 = isWin10;
@@ -180,7 +179,7 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
         {
             Target.ApplyFromWinPeConfig(config);
             var isWin10 = Target.IsWindows10;
-            WinPe.Config.IsUnsupportedMediaArchitecture = Target.IsUnsupportedMediaArchitecture;
+            WinPe.Config.DownloadArchitecture = ProvisioningTargetViewModel.X64Architecture;
             Settings.IsWindows10Target = isWin10;
             Settings.Unattend.IsWindows10 = isWin10;
             SyncTargetToUnattendEditionIfConcrete();

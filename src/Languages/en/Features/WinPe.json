@@ -268,7 +268,7 @@
   "Follow Answer File": "Follow Answer File",
   "Review and generate media": "Review and generate media",
   "Windows image and locale": "Windows image and locale",
-  "Official ESD download in WinPE or local ESD/WIM/SWM file. Windows version, edition and architecture follow the selector at the top.": "Official ESD download in WinPE or local ESD/WIM/SWM file. Windows version, edition and architecture follow the selector at the top.",
+  "Official ESD download in WinPE or local ESD/WIM/SWM file. Windows system, version and edition follow the selector at the top (x64).": "Official ESD download in WinPE or local ESD/WIM/SWM file. Windows system, version and edition follow the selector at the top (x64).",
   "Disk and partitioning": "Disk and partitioning",
   "Network, proxy and NTP": "Network, proxy and NTP",
   "$OEM$, drivers and MSU packages": "$OEM$, drivers and MSU packages",
@@ -278,5 +278,5 @@
   "WinPE image options": "WinPE image options",
   "Output target": "Output target",
   "The custom App folder chosen in Generate Media goes into the media instead of what is chosen in the tabs. Clear the field to use the tabs.": "The custom App folder chosen in Generate Media goes into the media instead of what is chosen in the tabs. Clear the field to use the tabs.",
-  "32-bit (x86) is supported only for autounattend.xml export. WinPE media (UEFI x64) and the App folder (x64 MSI) require 64-bit (x64).": "32-bit (x86) is supported only for autounattend.xml export. WinPE media (UEFI x64) and the App folder (x64 MSI) require 64-bit (x64)."
+  "64 hex chars": "64 hex chars"
 }

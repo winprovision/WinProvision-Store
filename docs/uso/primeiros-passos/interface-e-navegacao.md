@@ -12,7 +12,7 @@ A interface gráfica do **WinProvision Store** segue o visual do Windows (com ef
 
 ## Provisionamento
 
-No topo da página fica o seletor único (**Sistema**, **Versão**, **Edição** e **Arquitetura**), que vale para todas as abas. A página tem cinco abas em pílula; cada uma guarda o que você fez ao trocar para outra e tem o botão principal fixo no rodapé.
+No topo da página fica o seletor único (**Sistema**, **Versão** e **Edição**, sempre `x64`), que vale para todas as abas. A página tem cinco abas em pílula; cada uma guarda o que você fez ao trocar para outra e tem o botão principal fixo no rodapé.
 
 | Aba | O que faz |
 | --- | --- |

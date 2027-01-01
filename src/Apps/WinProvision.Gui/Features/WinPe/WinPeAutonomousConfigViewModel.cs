@@ -339,9 +339,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     /// <summary>Programas "Offline" em Gerar mídia; a aba avisa aqui. Não vai no JSON salvo.</summary>
     [ObservableProperty] private bool _offlinePrograms;
 
-    /// <summary>Arquitetura selecionada no topo não é suportada pela mídia WinPE UEFI x64 (ex.: x86).</summary>
-    [ObservableProperty] private bool _isUnsupportedMediaArchitecture;
-
     /// <summary>Download da imagem e backup FFU em rede não funcionam sem o teste.</summary>
     private bool RequiresNetworkTest => IsDownloadImage || (FfuEnabled && IsFfuNetworkShare);
 
@@ -756,11 +753,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         if (!isEnvironmentReady)
         {
             errors.Add(new("winpe.adk.notReady", Localizer.T("Windows ADK and WinPE add-on must be installed and ready before generating media.")));
-        }
-
-        if (IsUnsupportedMediaArchitecture)
-        {
-            errors.Add(new("winpe.arch.unsupported", Localizer.T("32-bit (x86) is supported only for autounattend.xml export. WinPE media (UEFI x64) and the App folder (x64 MSI) require 64-bit (x64).")));
         }
 
         if (config.Image.Source == WinPeImageSource.LocalMedia && string.IsNullOrWhiteSpace(LocalImageSourcePath))

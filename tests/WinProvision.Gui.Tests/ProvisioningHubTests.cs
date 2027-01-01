@@ -221,7 +221,7 @@ public sealed class ProvisioningHubTests : IDisposable
     }
 
     [Fact]
-    public void SelectingWindows10Exposes22H2AndX86AndBlocksWinPeMediaForX86()
+    public void SelectingWindows10Exposes22H2AndUsesX64Only()
     {
         var hub = Create(new WinPeViewModelTests.FakeDetector(() => Missing));
 
@@ -229,17 +229,13 @@ public sealed class ProvisioningHubTests : IDisposable
 
         Assert.True(hub.Target.IsWindows10);
         Assert.Equal(["22H2"], hub.Target.Versions.Select(v => v.Id));
-        Assert.Equal(["x64", "x86"], hub.Target.Architectures.Select(a => a.Id));
         Assert.Equal(WindowsRelease.Windows10Version22H2, hub.WinPe.Config.DownloadRelease.Value);
+        Assert.Equal(ProvisioningTargetViewModel.X64Architecture, hub.WinPe.Config.DownloadArchitecture);
+        Assert.Equal(UnattendArchitecture.Amd64, hub.Settings.Unattend.Plan.General.Architecture);
         Assert.True(hub.Settings.IsWindows10Target);
         Assert.True(hub.Settings.Unattend.IsWindows10);
-        Assert.False(hub.Target.IsUnsupportedMediaArchitecture);
-
-        hub.Target.Architecture = hub.Target.Architectures.Single(a => a.Id == ProvisioningTargetViewModel.X86Architecture);
-        Assert.True(hub.Target.IsUnsupportedMediaArchitecture);
-        Assert.Equal(UnattendArchitecture.X86, hub.Settings.Unattend.Plan.General.Architecture);
-        Assert.Contains(hub.WinPe.ValidationErrors, e => e.Code == "winpe.arch.unsupported");
-        Assert.False(hub.WinPe.CanGenerate);
+        Assert.DoesNotContain(hub.Settings.Unattend.Warnings, w => w.Code == "general.x86");
+        Assert.DoesNotContain(hub.WinPe.ValidationErrors, e => e.Code == "winpe.arch.unsupported");
     }
 
     [Fact]

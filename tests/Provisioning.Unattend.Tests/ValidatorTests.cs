@@ -87,6 +87,15 @@ public sealed class ValidatorTests
         Assert.Contains(result.Warnings, w => w.Code == "accounts.emptyPassword");
     }
 
+    [Fact]
+    public void WarnsAboutX86OnlyForWindows11Target()
+    {
+        var plan = new UnattendPlan { General = new() { Architecture = UnattendArchitecture.X86 } };
+
+        Assert.Contains(UnattendValidator.Validate(plan, isWindows10: false).Warnings, w => w.Code == "general.x86");
+        Assert.DoesNotContain(UnattendValidator.Validate(plan, isWindows10: true).Warnings, w => w.Code == "general.x86");
+    }
+
     [Theory]
     [InlineData("<!DOCTYPE unattend [<!ENTITY e SYSTEM \"file:///C:/Windows/win.ini\">]><unattend xmlns=\"urn:schemas-microsoft-com:unattend\">&e;</unattend>")]
     [InlineData("<unattend")]
