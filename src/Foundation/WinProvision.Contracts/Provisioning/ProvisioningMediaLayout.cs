@@ -37,6 +37,12 @@ public static class ProvisioningMediaLayout
     public const string OnlineCollectionFileName = "collection.ubundle";
     public const string OfflineCollectionFileName = "collection.zip";
     public const string OfficeXmlFileName = "office.xml";
+
+    /// <summary>Segundo <c>configuration.xml</c>: Visio e Project têm canal próprio, e cada XML tem um só.</summary>
+    public const string SecondOfficeXmlFileName = "office-2.xml";
+
+    /// <summary>Os XMLs do Office na pasta App, na ordem em que são instalados.</summary>
+    public static IReadOnlyList<string> OfficeXmlFileNames { get; } = [OfficeXmlFileName, SecondOfficeXmlFileName];
     public const string ProfileFileName = "profile.json";
     public const string AppResultFileName = "result.json";
 

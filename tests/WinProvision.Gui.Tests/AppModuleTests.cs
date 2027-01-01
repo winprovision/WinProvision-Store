@@ -29,7 +29,7 @@ public sealed class AppModuleTests : IDisposable
     private static AppViewModel NewModel(List<(string?, string?)> applied, OperationResult? result = null) =>
         new(new MultiProviderOrchestrator(new ProviderRegistry()), (collection, office, _, _) =>
         {
-            applied.Add((collection, office));
+            applied.Add((collection, office.FirstOrDefault()));
             return Task.FromResult(result ?? OperationResult.Ok());
         });
 
@@ -101,6 +101,36 @@ public sealed class AppModuleTests : IDisposable
 
         model.UseAppCollectionCommand.Execute(null);
         Assert.True(model.UsesAppCollection);
+    }
+
+    [Fact]
+    public void TheOfficePageSelectionIsUsedOnlyWhenTheUserChoseItAndGoesAsUpToTwoFiles()
+    {
+        var chosen = false;
+        var model = NewModel([]);
+        model.GetAppOfficeCount = () => 3;
+        model.IsAppOfficeChosen = () => chosen;
+        model.BuildAppOfficeXmls = () => OperationResults.Ok<IReadOnlyList<string>>(["<a/>", "<b/>"]);
+
+        // Marcado sozinho pelo Office já instalado: não vai sem o usuário pedir.
+        Assert.False(model.HasOffice);
+        Assert.True(model.CanUseAppOffice);
+        Assert.Empty(model.TakeOffice(_root).Value!);
+
+        chosen = true;
+        Assert.True(model.UsesAppOffice);
+        var files = model.TakeOffice(_root).Value!;
+        Assert.Equal(ProvisioningMediaLayout.OfficeXmlFileNames, files.Select(Path.GetFileName));
+        Assert.Equal("<b/>", File.ReadAllText(files[1]));
+
+        model.RemoveOfficeCommand.Execute(null);
+        Assert.False(model.HasOffice);
+        model.UseAppOfficeCommand.Execute(null);
+        Assert.True(model.UsesAppOffice);
+
+        var file = NewFile("meu.xml", "<c/>");
+        model.OfficePath = file;
+        Assert.Equal([file], model.TakeOffice(_root).Value!);
     }
 
     [Fact]
@@ -197,7 +227,7 @@ public sealed class AppModuleTests : IDisposable
         });
         var launcher = new AppCollectionLauncher(new Elevation(), runner, "winprovision.exe", Path.Combine(_root, "work"));
 
-        var result = await launcher.ApplyAsync(null, null, NewFile("p.json", Profile));
+        var result = await launcher.ApplyAsync(null, [], NewFile("p.json", Profile));
 
         Assert.True(result.IsSuccess);
         Assert.Equal([ProvisioningMediaLayout.ProfileFileName, "tela.png"], files);
@@ -221,7 +251,7 @@ public sealed class AppModuleTests : IDisposable
         });
         var launcher = new AppCollectionLauncher(new Elevation(), runner, "winprovision.exe", work);
 
-        var result = await launcher.ApplyAsync(NewFile(source), NewFile("escolhido.xml"), null);
+        var result = await launcher.ApplyAsync(NewFile(source), [NewFile("escolhido.xml")], null);
 
         Assert.Equal(expected, result.Status);
         Assert.Equal([staged, ProvisioningMediaLayout.OfficeXmlFileName], files);
@@ -235,7 +265,7 @@ public sealed class AppModuleTests : IDisposable
             new Runner(_ => throw new InvalidOperationException("não deveria executar")), "winprovision.exe",
             Path.Combine(_root, "work"));
 
-        var result = await launcher.ApplyAsync(NewFile("c.ubundle", Bundle), null, null);
+        var result = await launcher.ApplyAsync(NewFile("c.ubundle", Bundle), [], null);
 
         Assert.Equal(OperationErrorCode.ElevationRequired, result.ErrorCode);
         Assert.Empty(Directory.GetDirectories(Path.Combine(_root, "work")));
@@ -248,7 +278,7 @@ public sealed class AppModuleTests : IDisposable
             new Elevation(), new Runner(_ => throw new InvalidOperationException("não deveria executar")), "winprovision.exe",
             Path.Combine(_root, "work"), isAdministratorAccount: () => false);
 
-        var result = await launcher.ApplyAsync(NewFile("c.ubundle", Bundle), null, null);
+        var result = await launcher.ApplyAsync(NewFile("c.ubundle", Bundle), [], null);
 
         Assert.Equal(OperationErrorCode.ElevationRequired, result.ErrorCode);
         Assert.Contains("não é administradora", result.Message, StringComparison.Ordinal);

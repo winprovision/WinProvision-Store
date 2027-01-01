@@ -317,7 +317,9 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
         // O que vem das abas é copiado antes do primeiro download: editar uma aba ou um arquivo enquanto ele dura não
         // altera esta mídia.
         var offline = OfflinePrograms;
-        var office = App.OfficePath;
+        var office = App.TakeOffice(Path.Combine(directory, "abas"));
+        if (!office.IsSuccess)
+            return Fail(office.ErrorCode, office.Message ?? "");
         var snapshot = Path.Combine(directory, "abas");
         var collection = App.TakeCollection(snapshot);
         PortableProfile? profile = null;
@@ -332,8 +334,9 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
             profile = read.Value! with { ProfilePath = Path.Combine(snapshot, LocalProfileSource.FileName) };
         }
 
-        if (office is not null)
-            office = await CopyAsync(office, Path.Combine(snapshot, ProvisioningMediaLayout.OfficeXmlFileName), cancellationToken);
+        var officeFiles = new List<string>();
+        foreach (var (source, name) in office.Value!.Zip(ProvisioningMediaLayout.OfficeXmlFileNames))
+            officeFiles.Add(await CopyAsync(source, Path.Combine(snapshot, name), cancellationToken));
 
         string? onlinePath = null, zipPath = null, bundlePath = null;
         if (collection is not null)
@@ -399,7 +402,8 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
             directory, msi,
             OnlineBundlePath: onlinePath,
             OfflineZipPath: zipPath,
-            OfficeXmlPath: office,
+            OfficeXmlPath: officeFiles.FirstOrDefault(),
+            SecondOfficeXmlPath: officeFiles.ElementAtOrDefault(1),
             ProfilePath: profile?.ProfilePath,
             ProfileImages: profile?.Images), cancellationToken), cancellationToken);
         return exported.Value is { } value

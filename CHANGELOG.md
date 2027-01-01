@@ -23,6 +23,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Alterado
 
+- **Programas usa o Office marcado no app:** os aplicativos marcados na página **Office** vão para a mídia, a exportação ou este PC sem exportar o XML. O que é marcado sozinho por já estar instalado só vai a pedido. Escolher um `office.xml` continua como alternativa; Visio e Project em outro canal vão em `office-2.xml`.
 - **Programas usa a coleção aberta no app:** não é mais preciso salvar a coleção em arquivo para levá-la à mídia, exportá-la ou aplicá-la neste PC. Escolher um arquivo continua como alternativa.
 - **Botões expansíveis (`Expander`) menos transparentes no tema Mica:** no claro, fundo em `#B3FFFFFF` (70%), hover `#CCFFFFFF` (80%), pressionado `#D9FFFFFF` (85%) e desabilitado `#59FFFFFF` (35%); no escuro, `#992D2D2D` (60%), `#B32D2D2D` (70%), `#BF2D2D2D` (75%) e `#592D2D2D` (35%), valendo para todo o aplicativo.
 - **Lista remota de versões e padrão dinâmico:** `WindowsReleaseCatalogClient` busca `data/windows-releases.json` na branch `main` do GitHub com ETag e cache de 24 h em `%LocalAppData%\WinProvision\Cache\windows-releases.json` (tratando HTTP 404, falha de rede e JSON inválido silenciosamente com fallback para a cópia embutida). `UiLayoutStore` só fixa a versão (`versionPinned`) quando o usuário a escolhe no seletor; escolhas antigas sem `versionPinned` passam a seguir automaticamente a versão padrão mais recente (`26H2` hoje).

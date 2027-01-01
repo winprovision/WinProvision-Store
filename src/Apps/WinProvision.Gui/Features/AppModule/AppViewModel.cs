@@ -31,7 +31,7 @@ public sealed record AppProfileSourceOption(AppProfileSource Value, string Label
 /// </summary>
 public sealed partial class AppViewModel(
     MultiProviderOrchestrator orchestrator,
-    Func<string?, string?, string?, CancellationToken, Task<OperationResult>> apply) : ObservableObject
+    Func<string?, IReadOnlyList<string>, string?, CancellationToken, Task<OperationResult>> apply) : ObservableObject
 {
     private const int MaxBundleBytes = 16 * 1024 * 1024;
 
@@ -83,12 +83,55 @@ public sealed partial class AppViewModel(
 
     public bool CanUseAppCollection => (CollectionPath is not null || _excludeAppCollection) && AppPackageCount > 0;
 
+    /// <summary>A seleção da página Office: aplicativos marcados, se foi o usuário que marcou e os XMLs deles.</summary>
+    public Func<int>? GetAppOfficeCount { get; set; }
+    public Func<bool>? IsAppOfficeChosen { get; set; }
+    public Func<OperationResult<IReadOnlyList<string>>>? BuildAppOfficeXmls { get; set; }
+
+    /// <summary>Nulo segue a página Office; verdadeiro e falso são "usar" e "remover" pedidos aqui.</summary>
+    private bool? _useAppOffice;
+
+    private int AppOfficeCount => GetAppOfficeCount?.Invoke() ?? 0;
+
+    public bool UsesAppOffice => OfficePath is null && AppOfficeCount > 0
+        && (_useAppOffice ?? IsAppOfficeChosen?.Invoke() == true);
+
+    public bool CanUseAppOffice => AppOfficeCount > 0 && !UsesAppOffice;
+
+    /// <summary>Os XMLs do Office que vão junto; os da página Office são gravados em <paramref name="directory"/>.</summary>
+    public OperationResult<IReadOnlyList<string>> TakeOffice(string directory)
+    {
+        if (!UsesAppOffice || BuildAppOfficeXmls is not { } build)
+            return OperationResults.Ok<IReadOnlyList<string>>(OfficePath is { } path ? [path] : []);
+
+        var built = build();
+        if (!built.IsSuccess || built.Value is not { } files)
+            return built;
+
+        if (files.Count > ProvisioningMediaLayout.OfficeXmlFileNames.Count)
+            return OperationResults.Fail<IReadOnlyList<string>>(OperationErrorCode.NotSupported, Localizer.T("Invalid Office configuration."));
+
+        Directory.CreateDirectory(directory);
+        var paths = files.Zip(ProvisioningMediaLayout.OfficeXmlFileNames, (xml, name) =>
+        {
+            var file = Path.Combine(directory, name);
+            File.WriteAllText(file, xml);
+            return file;
+        }).ToList();
+        return OperationResults.Ok<IReadOnlyList<string>>(paths);
+    }
+
     /// <summary>O que está configurado no app mudou.</summary>
     public void RefreshAppSources()
     {
         OnPropertyChanged(nameof(HasCollection));
         OnPropertyChanged(nameof(CanUseAppCollection));
         OnPropertyChanged(nameof(CollectionText));
+        OnPropertyChanged(nameof(HasOffice));
+        OnPropertyChanged(nameof(CanUseAppOffice));
+        OnPropertyChanged(nameof(OfficeText));
+        RemoveOfficeCommand.NotifyCanExecuteChanged();
+        UseAppOfficeCommand.NotifyCanExecuteChanged();
         ApplyCommand.NotifyCanExecuteChanged();
         ExportOnlineCommand.NotifyCanExecuteChanged();
         ExportOfflineCommand.NotifyCanExecuteChanged();
@@ -131,9 +174,9 @@ public sealed partial class AppViewModel(
     private string? _collectionPath;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OfficeText), nameof(HasOffice))]
+    [NotifyPropertyChangedFor(nameof(OfficeText), nameof(HasOffice), nameof(CanUseAppOffice))]
     [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(ExportOfflineCommand),
-        nameof(RemoveOfficeCommand))]
+        nameof(RemoveOfficeCommand), nameof(UseAppOfficeCommand))]
     private string? _officePath;
 
     [ObservableProperty]
@@ -142,7 +185,7 @@ public sealed partial class AppViewModel(
     private string? _msiPath;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(PickCollectionCommand), nameof(PickOfficeCommand), nameof(RemoveOfficeCommand),
+    [NotifyCanExecuteChangedFor(nameof(PickCollectionCommand), nameof(PickOfficeCommand), nameof(RemoveOfficeCommand), nameof(UseAppOfficeCommand),
         nameof(PickProfileCommand), nameof(RemoveProfileCommand), nameof(RemoveCollectionCommand), nameof(UseAppCollectionCommand), nameof(PickMsiCommand), nameof(RemoveMsiCommand), nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(ExportOfflineCommand))]
     private bool _isBusy;
 
@@ -159,7 +202,7 @@ public sealed partial class AppViewModel(
 
     public bool HasStatus => StatusMessage.Length > 0;
 
-    public bool HasOffice => OfficePath is not null;
+    public bool HasOffice => OfficePath is not null || UsesAppOffice;
 
     public bool HasProfile => ProfilePath is not null;
 
@@ -196,7 +239,9 @@ public sealed partial class AppViewModel(
         : IsOfflinePackage(path) ? string.Format(Localizer.T("{0} · offline ZIP"), Path.GetFileName(path))
         : string.Format(Localizer.T("{0} · {1} packages"), Path.GetFileName(path), _packageCount);
 
-    public string OfficeText => OfficePath is { } path ? Path.GetFileName(path) : Localizer.T("None (optional)");
+    public string OfficeText => OfficePath is { } path ? Path.GetFileName(path)
+        : UsesAppOffice ? string.Format(Localizer.T("Chosen on the Office page · {0} apps"), AppOfficeCount)
+        : Localizer.T("None (optional)");
 
     /// <summary>Os programas em uma linha, para o cartão da aba Gerar mídia; o perfil é contado em Configurações.</summary>
     public string ProgramsSummary
@@ -228,7 +273,9 @@ public sealed partial class AppViewModel(
 
     private bool CanUseApp => !IsBusy && CanUseAppCollection;
 
-    private bool CanApply => !IsBusy && (HasCollection || OfficePath is not null || HasEffectiveProfile);
+    private bool CanUseOffice => !IsBusy && CanUseAppOffice;
+
+    private bool CanApply => !IsBusy && (HasCollection || HasOffice || HasEffectiveProfile);
 
     private bool CanExportOffline => !IsBusy && HasCollection && MsiPath is not null;
 
@@ -236,7 +283,7 @@ public sealed partial class AppViewModel(
     private bool CanExportOnline => !IsBusy && MsiPath is not null
         && (HasCollection
             ? CollectionPath is null || !IsOfflinePackage(CollectionPath)
-            : HasEffectiveProfile || OfficePath is not null);
+            : HasEffectiveProfile || HasOffice);
 
     internal static bool IsOfflinePackage(string path) => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
@@ -316,7 +363,25 @@ public sealed partial class AppViewModel(
     }
 
     [RelayCommand(CanExecute = nameof(CanRemoveOffice))]
-    private void RemoveOffice() => OfficePath = null;
+    private void RemoveOffice()
+    {
+        if (OfficePath is not null)
+        {
+            OfficePath = null;
+            return;
+        }
+
+        _useAppOffice = false;
+        RefreshAppSources();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanUseOffice))]
+    private void UseAppOffice()
+    {
+        _useAppOffice = true;
+        OfficePath = null;
+        RefreshAppSources();
+    }
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private async Task PickMsiAsync()
@@ -342,7 +407,14 @@ public sealed partial class AppViewModel(
             OperationResult result;
             try
             {
-                result = await apply(TakeCollection(workDirectory), OfficePath, profilePath, CancellationToken.None);
+                var office = TakeOffice(workDirectory);
+                if (!office.IsSuccess)
+                {
+                    StatusMessage = office.Message ?? "";
+                    return;
+                }
+
+                result = await apply(TakeCollection(workDirectory), office.Value!, profilePath, CancellationToken.None);
             }
             finally
             {
@@ -391,6 +463,13 @@ public sealed partial class AppViewModel(
             try
             {
                 var collection = TakeCollection(workDirectory);
+                var office = TakeOffice(workDirectory);
+                if (!office.IsSuccess)
+                {
+                    StatusMessage = office.Message ?? "";
+                    return;
+                }
+
                 string? online = null, zip = null;
                 IReadOnlyList<OfflineSkipped> skipped = [];
                 if (collection is null)
@@ -425,7 +504,7 @@ public sealed partial class AppViewModel(
                 }
 
                 var exported = AppFolderExporter.Export(new AppFolderExportRequest(
-                    output, MsiPath!, OnlineBundlePath: online, OfflineZipPath: zip, OfficeXmlPath: OfficePath, Skipped: skipped,
+                    output, MsiPath!, OnlineBundlePath: online, OfflineZipPath: zip, OfficeXmlPath: office.Value!.FirstOrDefault(), SecondOfficeXmlPath: office.Value!.ElementAtOrDefault(1), Skipped: skipped,
                     ProfilePath: profile?.ProfilePath, ProfileImages: profile?.Images));
                 StatusMessage = exported.Value is { } value
                     ? Join(string.Format(Localizer.T("App folder exported to {0}"), value.AppDirectory), skipped)

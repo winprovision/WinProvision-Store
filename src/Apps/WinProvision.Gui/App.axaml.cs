@@ -534,6 +534,14 @@ public partial class App : Application
             {
                 GetAppCollectionCount = () => bundlesService.PackageCount,
                 SerializeAppCollection = bundlesService.Serialize,
+                GetAppOfficeCount = () => officeView.Model.SelectedIds().Count,
+                IsAppOfficeChosen = () => officeView.Model.HasUserSelection,
+                BuildAppOfficeXmls = officeView.Model.BuildConfigurationXmls,
+            };
+            officeView.Model.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(officeView.Model.SelectedCountText))
+                    appModel.RefreshAppSources();
             };
             bundlesService.UnsavedChangesStateChanged += (_, _) => Dispatcher.UIThread.Post(appModel.RefreshAppSources);
             var releaseCatalogClient = new WinProvision.Extensions.WinPe.WindowsReleaseCatalogClient();

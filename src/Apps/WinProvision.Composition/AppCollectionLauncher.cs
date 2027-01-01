@@ -19,9 +19,9 @@ public sealed class AppCollectionLauncher(
 
     /// <summary>A coleção pode ser <c>.ubundle</c>/<c>.json</c> (online) ou <c>.zip</c> (offline).</summary>
     public async Task<OperationResult> ApplyAsync(
-        string? collectionPath, string? officeXmlPath, string? profilePath, CancellationToken cancellationToken = default)
+        string? collectionPath, IReadOnlyList<string> officeXmlPaths, string? profilePath, CancellationToken cancellationToken = default)
     {
-        if (collectionPath is null && officeXmlPath is null && profilePath is null)
+        if (collectionPath is null && officeXmlPaths.Count == 0 && profilePath is null)
             return OperationResult.Fail(OperationErrorCode.InvalidArgument, "nenhum perfil, coleção ou office.xml foi escolhido.");
 
         // Com a senha de outro administrador no UAC, os programas por usuário iriam para a conta errada.
@@ -40,8 +40,8 @@ public sealed class AppCollectionLauncher(
                     offline ? ProvisioningMediaLayout.OfflineCollectionFileName : ProvisioningMediaLayout.OnlineCollectionFileName));
             }
 
-            if (officeXmlPath is not null)
-                File.Copy(officeXmlPath, Path.Combine(folder, ProvisioningMediaLayout.OfficeXmlFileName));
+            foreach (var (source, name) in officeXmlPaths.Zip(ProvisioningMediaLayout.OfficeXmlFileNames))
+                File.Copy(source, Path.Combine(folder, name));
 
             if (profilePath is not null)
             {

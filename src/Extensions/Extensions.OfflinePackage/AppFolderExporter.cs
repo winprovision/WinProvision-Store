@@ -11,7 +11,8 @@ public sealed record AppFolderExportRequest(
     string? OfficeXmlPath = null,
     IReadOnlyList<OfflineSkipped>? Skipped = null,
     string? ProfilePath = null,
-    IReadOnlyList<string>? ProfileImages = null);
+    IReadOnlyList<string>? ProfileImages = null,
+    string? SecondOfficeXmlPath = null);
 
 public sealed record AppFolderExportResult(
     string AppDirectory,
@@ -70,6 +71,9 @@ public static class AppFolderExporter
         if (!string.IsNullOrWhiteSpace(request.OfficeXmlPath) && !File.Exists(request.OfficeXmlPath))
             return OperationResults.Fail<AppFolderExportResult>(OperationErrorCode.InvalidArgument, $"Arquivo do Office não encontrado: '{request.OfficeXmlPath}'.");
 
+        if (!string.IsNullOrWhiteSpace(request.SecondOfficeXmlPath) && (!hasOffice || !File.Exists(request.SecondOfficeXmlPath)))
+            return OperationResults.Fail<AppFolderExportResult>(OperationErrorCode.InvalidArgument, $"Segundo arquivo do Office inválido: '{request.SecondOfficeXmlPath}'.");
+
         var appDirectory = ResolveAppDirectory(request.OutputDirectory);
         try
         {
@@ -117,6 +121,12 @@ public static class AppFolderExporter
             {
                 DeleteIfExists(officeDestination);
             }
+
+            var secondOffice = Path.Combine(appDirectory, ProvisioningMediaLayout.SecondOfficeXmlFileName);
+            if (!string.IsNullOrWhiteSpace(request.SecondOfficeXmlPath))
+                CopyIfDifferent(request.SecondOfficeXmlPath, secondOffice, cancellationToken);
+            else
+                DeleteIfExists(secondOffice);
 
             DeleteIfExists(otherCollection);
             if (sourceCollection is null)
