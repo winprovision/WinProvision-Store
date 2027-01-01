@@ -136,9 +136,11 @@
           </Expander.Header>
           <StackPanel Spacing="12" Margin="0,8,0,0">
             <TextBlock Classes="winpe-hint" Text="{t:Translate 'Official ESD download in WinPE or local ESD/WIM/SWM file. Windows system, version and edition follow the selector at the top (x64).'}"/>
-            <StackPanel Spacing="4">
+            <StackPanel Spacing="6">
               <TextBlock Classes="winpe-label" Text="{t:Translate Image source}"/>
-              <ComboBox ItemsSource="{Binding Config.ImageSources}" SelectedItem="{Binding Config.ImageSource}" HorizontalAlignment="Stretch"/>
+              <ListBox Classes="un-segment" SelectionMode="AlwaysSelected" ItemsSource="{Binding Config.ImageSources}" SelectedItem="{Binding Config.ImageSource}"
+                       AutoScrollToSelectedItem="False"
+                       AutomationProperties.Name="{t:Translate Image source}"/>
             </StackPanel>
 
             <UniformGrid Columns="2">
@@ -166,6 +168,24 @@
                 <CheckBox Content="{t:Translate Allow fallback to wipe before download}" IsChecked="{Binding Config.AllowFallbackToWipe}" Margin="0,0,16,6"/>
               </WrapPanel>
             </StackPanel>
+
+            <!-- Baixar e incluir na mídia -->
+            <Border Classes="winpe-card" Padding="14,12" IsVisible="{Binding Config.IsIncludeOfficialImage}">
+              <StackPanel Spacing="8">
+                <TextBlock Text="{Binding OfficialImageStatusText}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Classes="winpe-hint" TextWrapping="Wrap"
+                           Text="{t:Translate 'Stored outside boot.wim (sources\install.esd). Requires a 16 GB+ USB drive or an NTFS/exFAT destination for files of 4 GB or larger.'}"/>
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                  <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Classes="winpe-label" Text="{t:Translate 'Image cache:'}"/>
+                    <SelectableTextBlock Text="{Binding ImageCachePath}" FontFamily="Cascadia Mono,Consolas" FontSize="11.5" Opacity="0.8" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding ImageCacheUsageText}" FontSize="12" Opacity="0.85"/>
+                  </StackPanel>
+                  <Button Grid.Column="1" Content="{t:Translate Open folder}" Command="{Binding OpenImageCacheFolderCommand}" VerticalAlignment="Center"/>
+                  <Button Grid.Column="2" Content="{t:Translate Clear cache}" Command="{Binding ClearImageCacheCommand}" VerticalAlignment="Center"/>
+                </Grid>
+              </StackPanel>
+            </Border>
 
             <!-- Arquivo local -->
             <StackPanel Spacing="10" IsVisible="{Binding Config.IsLocalImage}">

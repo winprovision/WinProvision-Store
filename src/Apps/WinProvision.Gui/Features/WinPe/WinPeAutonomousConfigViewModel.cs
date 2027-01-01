@@ -28,8 +28,9 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         ];
         ImageSources =
         [
-            new(WinPeImageSource.DownloadEsd, Localizer.T("Download official ESD in WinPE")),
-            new(WinPeImageSource.LocalMedia, Localizer.T("Local image file (ESD / WIM / SWM)")),
+            new(WinPeImageSource.DownloadEsd, Localizer.T("Download in WinPE")),
+            new(WinPeImageSource.IncludeOfficialEsd, Localizer.T("Download and include on media")),
+            new(WinPeImageSource.LocalMedia, Localizer.T("Use local file")),
         ];
         WindowsReleases =
         [
@@ -303,7 +304,9 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     // ---- 1. Imagem ----
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDownloadImage))]
+    [NotifyPropertyChangedFor(nameof(IsIncludeOfficialImage))]
     [NotifyPropertyChangedFor(nameof(IsLocalImage))]
+    [NotifyPropertyChangedFor(nameof(HasDestructiveDiskWarning))]
     private WinPeChoice<WinPeImageSource> _imageSource;
 
     [ObservableProperty] private WinPeChoice<WindowsReleaseInfo> _downloadRelease;
@@ -325,6 +328,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [ObservableProperty] private string _localExpectedSha256 = string.Empty;
 
     public bool IsDownloadImage => ImageSource.Value == WinPeImageSource.DownloadEsd;
+    public bool IsIncludeOfficialImage => ImageSource.Value == WinPeImageSource.IncludeOfficialEsd;
     public bool IsLocalImage => ImageSource.Value == WinPeImageSource.LocalMedia;
 
     // ---- 2. Disco ----

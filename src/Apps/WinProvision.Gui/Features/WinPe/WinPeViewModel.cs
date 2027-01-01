@@ -66,6 +66,8 @@ public sealed partial class WinPeViewModel : ObservableObject
     private readonly IWinPePrerequisiteInstaller _installer;
     private readonly IWinPeAutonomousMediaClient? _mediaClient;
     private readonly IWinPeProvisioningAnswerFileService? _answerFileService;
+    private readonly WindowsImageCacheService? _imageCacheService;
+    private readonly string _imageCacheDirectory;
     private readonly Action<Action> _dispatch;
     private readonly string _temporaryDirectory;
     private CancellationTokenSource? _operationCts;
@@ -79,13 +81,19 @@ public sealed partial class WinPeViewModel : ObservableObject
         IWinPeProvisioningAnswerFileService? answerFileService = null,
         IWinPeUsbMediaCreator? usbMediaCreator = null,
         IWinPeVolumeInspector? volumeInspector = null,
-        string? temporaryDirectory = null)
+        string? temporaryDirectory = null,
+        WindowsImageCacheService? imageCacheService = null,
+        string? imageCacheDirectory = null)
     {
         _detector = detector ?? throw new ArgumentNullException(nameof(detector));
         _installer = installer ?? throw new ArgumentNullException(nameof(installer));
         _dispatch = dispatch ?? (action => action());
         _mediaClient = mediaClient;
         _answerFileService = answerFileService;
+        _imageCacheService = imageCacheService;
+        _imageCacheDirectory = string.IsNullOrWhiteSpace(imageCacheDirectory)
+            ? imageCacheService?.CacheDirectory ?? WindowsImageCacheService.GetDefaultCacheDirectory()
+            : Path.GetFullPath(imageCacheDirectory);
         _temporaryDirectory = string.IsNullOrWhiteSpace(temporaryDirectory)
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinProvision", "winpe-ipc")
             : temporaryDirectory;
@@ -113,7 +121,10 @@ public sealed partial class WinPeViewModel : ObservableObject
         BrowseBootstrapFolderCommand = new AsyncRelayCommand(() => PickFolderIntoAsync(path => Config.BootstrapSourceDirectory = path), () => !IsBusy);
         BrowseIsoOutputCommand = new AsyncRelayCommand(() => PickSaveIntoAsync("WinProvision-WinPE.iso", path => Config.IsoOutputPath = path), () => !IsBusy);
         BrowseFolderOutputCommand = new AsyncRelayCommand(() => PickFolderIntoAsync(path => Config.FolderOutputPath = path), () => !IsBusy);
+        OpenImageCacheFolderCommand = new RelayCommand(OpenImageCacheFolder);
+        ClearImageCacheCommand = new RelayCommand(ClearImageCache, () => !IsBusy && HasCachedImages);
 
+        RefreshImageCacheInfo();
         ResetComponents();
         Revalidate();
     }
@@ -127,6 +138,7 @@ public sealed partial class WinPeViewModel : ObservableObject
     public Func<string[], Task<string?>>? PickOpenFile { get; set; }
     public Func<string, Task<string?>>? PickSaveFile { get; set; }
     public Func<Task<string?>>? PickFolder { get; set; }
+    public Action<string>? OpenFolder { get; set; }
     public Func<WinPeUsbCandidateItem, Task<bool>>? ConfirmUsbErase { get; set; }
 
     /// <summary>Disparado depois que um arquivo <c>winpe-config.json</c> é carregado com sucesso.</summary>
@@ -158,6 +170,16 @@ public sealed partial class WinPeViewModel : ObservableObject
     public IAsyncRelayCommand BrowseBootstrapFolderCommand { get; }
     public IAsyncRelayCommand BrowseIsoOutputCommand { get; }
     public IAsyncRelayCommand BrowseFolderOutputCommand { get; }
+    public IRelayCommand OpenImageCacheFolderCommand { get; }
+    public IRelayCommand ClearImageCacheCommand { get; }
+
+    public string ImageCachePath => _imageCacheDirectory;
+
+    [ObservableProperty] private string _imageCacheUsageText = string.Empty;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ClearImageCacheCommand))]
+    private bool _hasCachedImages;
+    [ObservableProperty] private string _officialImageStatusText = string.Empty;
 
     public ObservableCollection<WinPeComponentRow> Components { get; } = [];
     public ObservableCollection<WinPeValidationMessage> ValidationErrors { get; } = [];
@@ -253,6 +275,7 @@ public sealed partial class WinPeViewModel : ObservableObject
         BrowseBootstrapFolderCommand.NotifyCanExecuteChanged();
         BrowseIsoOutputCommand.NotifyCanExecuteChanged();
         BrowseFolderOutputCommand.NotifyCanExecuteChanged();
+        ClearImageCacheCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnHasStatusChanged(bool value) => InstallOrRepairCommand.NotifyCanExecuteChanged();
@@ -282,6 +305,55 @@ public sealed partial class WinPeViewModel : ObservableObject
         OnPropertyChanged(nameof(HasValidationWarnings));
         OnPropertyChanged(nameof(CanGenerate));
         GenerateMediaCommand.NotifyCanExecuteChanged();
+        RefreshImageCacheInfo();
+        RefreshEstimate();
+    }
+
+    public void RefreshImageCacheInfo()
+    {
+        var stats = WindowsImageCacheService.GetStats(_imageCacheDirectory);
+        HasCachedImages = stats.FileCount > 0;
+        ImageCacheUsageText = stats.FileCount > 0
+            ? string.Format(
+                CultureInfo.CurrentCulture,
+                Localizer.T("{0} in cache ({1} file(s))"),
+                WinPeSizeFormatter.FormatBytes(stats.TotalBytes),
+                stats.FileCount)
+            : Localizer.T("Cache empty");
+
+        var cachedPath = WindowsImageCacheService.FindCachedImage(
+            _imageCacheDirectory,
+            Config.DownloadRelease.Value.Id,
+            Config.DownloadLanguageCode);
+        OfficialImageStatusText = cachedPath is not null
+            ? string.Format(
+                CultureInfo.CurrentCulture,
+                Localizer.T("Official image: {0} · {1} · {2} (ready in cache)"),
+                Config.DownloadRelease.Label,
+                Config.DownloadEditionId,
+                Config.DownloadLanguageCode)
+            : string.Format(
+                CultureInfo.CurrentCulture,
+                Localizer.T("Official image: {0} · {1} · {2} (downloaded before generating)"),
+                Config.DownloadRelease.Label,
+                Config.DownloadEditionId,
+                Config.DownloadLanguageCode);
+    }
+
+    private void OpenImageCacheFolder()
+    {
+        Directory.CreateDirectory(_imageCacheDirectory);
+        OpenFolder?.Invoke(_imageCacheDirectory);
+    }
+
+    private void ClearImageCache()
+    {
+        var result = WindowsImageCacheService.Clear(_imageCacheDirectory);
+        if (!result.IsSuccess)
+            ErrorMessage = result.Message ?? Localizer.T("Could not clear image cache.");
+        else
+            StatusMessage = Localizer.T("Image cache cleared.");
+        RefreshImageCacheInfo();
         RefreshEstimate();
     }
 
@@ -296,6 +368,20 @@ public sealed partial class WinPeViewModel : ObservableObject
 
     private void RefreshEstimate()
     {
+        long? officialImageBytes = null;
+        if (Config.IsIncludeOfficialImage)
+        {
+            var cached = WindowsImageCacheService.FindCachedImage(
+                _imageCacheDirectory,
+                Config.DownloadRelease.Value.Id,
+                Config.DownloadLanguageCode);
+            officialImageBytes = cached is not null && File.Exists(cached)
+                ? new FileInfo(cached).Length
+                : Config.DownloadRelease.Value.OsFamily == WindowsReleaseCatalogDocument.Windows10Family
+                    ? 4_500_000_000L
+                    : 6_100_000_000L;
+        }
+
         var inputs = new WinPeMediaSizeInputs(
             KitsRoot,
             [.. Config.OptionalComponents.Where(c => c.IsSelected).Select(c => c.Id)],
@@ -305,11 +391,12 @@ public sealed partial class WinPeViewModel : ObservableObject
             Config.DriversSourceDirectory,
             Config.PackagesSourceDirectory,
             Config.OemEnabled ? Config.OemSourceDirectory : null,
-            Config.BootstrapSourceDirectory);
+            Config.BootstrapSourceDirectory,
+            officialImageBytes);
 
         // Só reconta quando muda o que entra na mídia: somar pastas grandes a cada tecla pesaria.
         var key = string.Join('|', inputs with { OptionalComponents = [] }, string.Join(',', inputs.OptionalComponents),
-            Config.IsDownloadImage);
+            Config.IsDownloadImage, Config.IsIncludeOfficialImage);
         if (key == _estimateKey)
             return;
         _estimateKey = key;
@@ -689,6 +776,42 @@ public sealed partial class WinPeViewModel : ObservableObject
                 usbTarget = usbConfirm.Value;
             }
 
+            // 2b. Se "Baixar e incluir na mídia", baixa/confere no cache ANTES de pedir UAC.
+            string? effectiveLocalImagePath = Config.IsLocalImage ? NullIfWhiteSpace(Config.LocalImageSourcePath) : null;
+            string? officialExpectedHash = null;
+            if (config.Image.Source == WinPeImageSource.IncludeOfficialEsd)
+            {
+                if (_imageCacheService is null)
+                {
+                    ErrorMessage = Localizer.T("Official image download service is not available.");
+                    return;
+                }
+
+                ProgressMessage = Localizer.T("Checking and downloading official Windows image...");
+                var dlProgress = new DirectProgress(step => _dispatch(() => ApplyProgress(step)));
+                var dlResult = await _imageCacheService.EnsureDownloadedAsync(
+                    config.Image.Download,
+                    _imageCacheDirectory,
+                    dlProgress,
+                    cts.Token);
+                if (dlResult.Status == OperationStatus.Cancelled)
+                {
+                    StatusMessage = dlResult.Message ?? Localizer.T("WinPE media generation cancelled.");
+                    return;
+                }
+
+                if (!dlResult.IsSuccess)
+                {
+                    ErrorMessage = dlResult.Message ?? Localizer.T("Failed to download official Windows image.");
+                    return;
+                }
+
+                effectiveLocalImagePath = dlResult.Value.FilePath;
+                officialExpectedHash = dlResult.Value.Image.Hash;
+                RefreshImageCacheInfo();
+                IsProgressIndeterminate = true;
+            }
+
             // 3. Montar o pedido completo para o destino escolhido (ISO, USB ou Pasta).
             var request = new WinPeAutonomousMediaGenerationRequest
             {
@@ -699,7 +822,9 @@ public sealed partial class WinPeViewModel : ObservableObject
                 PackagesSourceDirectory = NullIfWhiteSpace(Config.PackagesSourceDirectory),
                 BootstrapSourceDirectory = appFolder,
                 // O campo some da tela ao escolher download: um caminho antigo levaria GBs à mídia sem aviso.
-                LocalImageSourcePath = Config.IsLocalImage ? NullIfWhiteSpace(Config.LocalImageSourcePath) : null,
+                LocalImageSourcePath = effectiveLocalImagePath,
+                OfficialImageExpectedHash = officialExpectedHash,
+                ImageCacheDirectory = config.Image.Source == WinPeImageSource.IncludeOfficialEsd ? _imageCacheDirectory : null,
                 WindowsReleasesCatalogJson = GetWindowsReleasesCatalogJson?.Invoke(),
                 Iso = config.WinPe.OutputTarget == WinPeOutputTarget.Iso
                     ? new WinPeIsoTarget

@@ -162,6 +162,24 @@ public sealed class ProvisioningHubTests : IDisposable
     }
 
     [Fact]
+    public void IncludeOfficialEsdExposesThreeImageSourcesAndSkipsNetworkTestInOfflineMode()
+    {
+        var hub = Create(new WinPeViewModelTests.FakeDetector(() => Missing));
+
+        Assert.Equal(
+            [WinPeImageSource.DownloadEsd, WinPeImageSource.IncludeOfficialEsd, WinPeImageSource.LocalMedia],
+            hub.WinPe.Config.ImageSources.Select(s => s.Value));
+
+        hub.WinPe.Config.ImageSource = hub.WinPe.Config.ImageSources.Single(s => s.Value == WinPeImageSource.IncludeOfficialEsd);
+        hub.OfflinePrograms = true;
+
+        Assert.True(hub.WinPe.Config.IsIncludeOfficialImage);
+        Assert.True(hub.SkipsNetworkTest);
+        Assert.False(hub.OfflineStillDownloadsImage);
+        Assert.Contains(WinProvision.Platform.Localization.Localizer.T("on media"), hub.WinPe.Config.ImageSummary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void TargetSelectorPreservesSpecialUnattendEditionModes()
     {
         var hub = Create(new WinPeViewModelTests.FakeDetector(() => Missing));

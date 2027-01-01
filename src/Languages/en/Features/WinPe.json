@@ -278,5 +278,20 @@
   "WinPE image options": "WinPE image options",
   "Output target": "Output target",
   "The custom App folder chosen in Generate Media goes into the media instead of what is chosen in the tabs. Clear the field to use the tabs.": "The custom App folder chosen in Generate Media goes into the media instead of what is chosen in the tabs. Clear the field to use the tabs.",
-  "64 hex chars": "64 hex chars"
+  "64 hex chars": "64 hex chars",
+  "Download in WinPE": "Download in WinPE",
+  "Download and include on media": "Download and include on media",
+  "Use local file": "Use local file",
+  "on media": "on media",
+  "{0} in cache ({1} file(s))": "{0} in cache ({1} file(s))",
+  "Cache empty": "Cache empty",
+  "Official image: {0} · {1} · {2} (ready in cache)": "Official image: {0} · {1} · {2} (ready in cache)",
+  "Official image: {0} · {1} · {2} (downloaded before generating)": "Official image: {0} · {1} · {2} (downloaded before generating)",
+  "Could not clear image cache.": "Could not clear image cache.",
+  "Image cache cleared.": "Image cache cleared.",
+  "Official image download service is not available.": "Official image download service is not available.",
+  "Checking and downloading official Windows image...": "Checking and downloading official Windows image...",
+  "Failed to download official Windows image.": "Failed to download official Windows image.",
+  "Stored outside boot.wim (sources\\install.esd). Requires a 16 GB+ USB drive or an NTFS/exFAT destination for files of 4 GB or larger.": "Stored outside boot.wim (sources\\install.esd). Requires a 16 GB+ USB drive or an NTFS/exFAT destination for files of 4 GB or larger.",
+  "Image cache:": "Image cache:"
 }

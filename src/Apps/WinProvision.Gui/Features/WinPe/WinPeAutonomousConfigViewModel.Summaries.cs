@@ -14,8 +14,9 @@ public sealed partial class WinPeAutonomousConfigViewModel
     ];
 
     public string ImageSummary => Join(
-        IsDownloadImage ? DownloadRelease.Label : FileName(LocalImageSourcePath) ?? Localizer.T("No file chosen"),
-        IsDownloadImage ? DownloadEditionId : LocalEditionId,
+        IsLocalImage ? FileName(LocalImageSourcePath) ?? Localizer.T("No file chosen") : DownloadRelease.Label,
+        IsLocalImage ? LocalEditionId : DownloadEditionId,
+        IsIncludeOfficialImage ? Localizer.T("on media") : null,
         LocaleLanguage);
 
     public string DiskSummary => Join(

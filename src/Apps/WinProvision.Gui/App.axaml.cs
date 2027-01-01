@@ -478,15 +478,29 @@ public partial class App : Application
             {
                 GoBack = () => viewModel.NavigateBackCommand.Execute(null),
             };
+            var imageCacheHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+            var imageProcessRunner = new WinProvision.Core.Process.ProcessRunner();
+            var imageTools = new WinProvision.Core.Tools.ToolRegistry(
+                Path.Combine(AppContext.BaseDirectory, "Tools"),
+                pins: WinProvision.Core.Tools.ToolPins.Official);
+            var imageCacheService = new WinProvision.Extensions.WinPe.WindowsImageCacheService(
+                new WinProvision.Extensions.WinPe.WindowsImageCatalog(imageProcessRunner, imageCacheHttp),
+                new WinProvision.Extensions.WinPe.WindowsImageDownloader(imageTools, imageProcessRunner, imageCacheHttp));
             var winPeModel = new WinPeViewModel(
                 services.WinPeDetector,
                 services.WinPeInstaller,
                 action => Dispatcher.UIThread.Post(action),
                 mediaClient: services.WinPeMediaClient,
                 answerFileService: services.WinPeAnswerFileService,
-                usbMediaCreator: services.WinPeUsbMediaCreator)
+                usbMediaCreator: services.WinPeUsbMediaCreator,
+                imageCacheService: imageCacheService)
             {
                 GoBack = () => viewModel.NavigateBackCommand.Execute(null),
+                OpenFolder = folder =>
+                {
+                    if (Directory.Exists(folder))
+                        Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true })?.Dispose();
+                },
             };
 
             accountModel.SessionChanged += () => _ = settingsModel.RefreshCloudStatusAsync();

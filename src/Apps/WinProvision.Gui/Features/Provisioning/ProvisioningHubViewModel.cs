@@ -238,7 +238,7 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
 
     // ---- O que a mídia offline dispensa ou ainda precisa de rede ----
 
-    public bool SkipsNetworkTest => OfflinePrograms && WinPe.Config.IsLocalImage && !HasNetworkBackup
+    public bool SkipsNetworkTest => OfflinePrograms && (WinPe.Config.IsLocalImage || WinPe.Config.IsIncludeOfficialImage) && !HasNetworkBackup
         && string.IsNullOrWhiteSpace(WinPe.Config.BootstrapSourceDirectory);
 
     public bool OfflineStillDownloadsImage => OfflinePrograms && WinPe.Config.IsDownloadImage;
