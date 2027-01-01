@@ -5,6 +5,7 @@ using WinProvision.Contracts.Provisioning;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Extensions.WinPe;
 using WinProvision.Platform.Localization;
+using WinProvision.Providers.Provisioning.Unattend;
 
 namespace WinProvision.Gui.Features.WinPe;
 
@@ -120,8 +121,24 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             new(WinPeOutputTarget.Iso, Localizer.T("ISO image (.iso)")),
             new(WinPeOutputTarget.Folder, Localizer.T("Local folder")),
         ];
+        LanguageOptions =
+        [
+            new(FollowAnswerFileOption, Localizer.T("Follow Answer File")),
+            .. UnattendCatalogs.Languages
+                .Where(l => !string.IsNullOrWhiteSpace(l.Id))
+                .Select(l => new WinPeChoice<string>(l.Id, Localizer.T(l.Name))),
+        ];
+        KeyboardOptions =
+        [
+            new(FollowAnswerFileOption, Localizer.T("Follow Answer File")),
+            .. UnattendCatalogs.Keyboards
+                .Where(k => !string.IsNullOrWhiteSpace(k.Id))
+                .Select(k => new WinPeChoice<string>(k.Id, Localizer.T(k.Name))),
+        ];
 
         _executionMode = ExecutionModes[0];
+        _selectedLanguageOption = LanguageOptions[0];
+        _selectedKeyboardOption = KeyboardOptions[0];
         _imageSource = ImageSources[0];
         _downloadRelease = WindowsReleases[1];
         _downloadStrategy = DownloadStrategies[0];
@@ -148,6 +165,16 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         }
 
         ApplyConfig(new WinPeAutonomousConfig());
+        _suppressChangedEvent = true;
+        try
+        {
+            SelectedLanguageOption = LanguageOptions[0];
+            SelectedKeyboardOption = KeyboardOptions[0];
+        }
+        finally
+        {
+            _suppressChangedEvent = false;
+        }
     }
 
     public event Action? ConfigChanged;
@@ -169,7 +196,11 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     public IReadOnlyList<WinPeChoice<WinPeFatalErrorShell>> FatalErrorShells { get; }
     public IReadOnlyList<WinPeChoice<WinPeProfilePreset>> ProfilePresets { get; }
     public IReadOnlyList<WinPeChoice<int>> ScratchSpaceOptions { get; }
+    public const string FollowAnswerFileOption = "__follow__";
+
     public IReadOnlyList<WinPeChoice<WinPeOutputTarget>> OutputTargets { get; }
+    public IReadOnlyList<WinPeChoice<string>> LanguageOptions { get; }
+    public IReadOnlyList<WinPeChoice<string>> KeyboardOptions { get; }
 
     public ObservableCollection<WinPeOptionalComponentItem> OptionalComponents { get; } = [];
 
@@ -186,6 +217,47 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     private WinPeChoice<WinPeExecutionMode> _executionMode;
     [ObservableProperty] private string _localeLanguage = "pt-BR";
     [ObservableProperty] private string _localeKeyboard = "0416:00010416";
+    [ObservableProperty] private WinPeChoice<string> _selectedLanguageOption;
+    [ObservableProperty] private WinPeChoice<string> _selectedKeyboardOption;
+
+    public bool IsFollowingAnswerFileLanguage => SelectedLanguageOption.Value == FollowAnswerFileOption;
+    public bool IsFollowingAnswerFileKeyboard => SelectedKeyboardOption.Value == FollowAnswerFileOption;
+
+    partial void OnSelectedLanguageOptionChanged(WinPeChoice<string> value)
+    {
+        if (_suppressChangedEvent || value is null || value.Value == FollowAnswerFileOption)
+            return;
+
+        LocaleLanguage = value.Value;
+        DownloadLanguageCode = value.Value.ToLowerInvariant();
+    }
+
+    partial void OnSelectedKeyboardOptionChanged(WinPeChoice<string> value)
+    {
+        if (_suppressChangedEvent || value is null || value.Value == FollowAnswerFileOption)
+            return;
+
+        LocaleKeyboard = value.Value;
+    }
+
+    /// <summary>Aplica idioma e teclado vindos da aba Arquivo de Resposta quando o WinPE está configurado para segui-los.</summary>
+    public void SyncLocaleFromAnswerFile(string? language, string? keyboard)
+    {
+        if (IsFollowingAnswerFileLanguage && !string.IsNullOrWhiteSpace(language))
+        {
+            LocaleLanguage = language.Trim();
+            DownloadLanguageCode = language.Trim().ToLowerInvariant();
+        }
+
+        if (IsFollowingAnswerFileKeyboard && !string.IsNullOrWhiteSpace(keyboard))
+            LocaleKeyboard = keyboard.Trim();
+    }
+
+    partial void OnLocaleLanguageChanged(string value)
+    {
+        if (!_suppressChangedEvent && !string.IsNullOrWhiteSpace(value))
+            DownloadLanguageCode = value.Trim().ToLowerInvariant();
+    }
 
     public bool IsInteractiveMode => ExecutionMode.Value == WinPeExecutionMode.Interactive;
     public string DownloadEditionIdLabel => IsInteractiveMode
@@ -568,6 +640,8 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             ExecutionMode = Find(ExecutionModes, config.Mode);
             LocaleLanguage = config.Locale.Language;
             LocaleKeyboard = config.Locale.Keyboard;
+            SelectedLanguageOption = LanguageOptions.FirstOrDefault(o => string.Equals(o.Value, config.Locale.Language, StringComparison.OrdinalIgnoreCase)) ?? LanguageOptions[0];
+            SelectedKeyboardOption = KeyboardOptions.FirstOrDefault(o => string.Equals(o.Value, config.Locale.Keyboard, StringComparison.OrdinalIgnoreCase)) ?? KeyboardOptions[0];
 
             ImageSource = Find(ImageSources, config.Image.Source);
             DownloadRelease = Find(WindowsReleases, config.Image.Download.Release);

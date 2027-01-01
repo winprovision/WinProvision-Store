@@ -264,5 +264,18 @@
   "With pauses": "With pauses",
   "With proxy": "With proxy",
   "The App folder chosen in section 4 goes into the media instead of what is chosen in the tabs. Clear the field to use the tabs.": "The App folder chosen in section 4 goes into the media instead of what is chosen in the tabs. Clear the field to use the tabs.",
-  "No answer file": "No answer file"
+  "No answer file": "No answer file",
+  "Follow Answer File": "Follow Answer File",
+  "Review and generate media": "Review and generate media",
+  "Windows image and locale": "Windows image and locale",
+  "Official ESD download in WinPE or local ESD/WIM/SWM file. Windows version, edition and architecture follow the selector at the top.": "Official ESD download in WinPE or local ESD/WIM/SWM file. Windows version, edition and architecture follow the selector at the top.",
+  "Disk and partitioning": "Disk and partitioning",
+  "Network, proxy and NTP": "Network, proxy and NTP",
+  "$OEM$, drivers and MSU packages": "$OEM$, drivers and MSU packages",
+  "Optional $OEM$ folder copied to the new Windows (also marks UseConfigurationSet in the generated XML), WinPE drivers and MSU update packages.": "Optional $OEM$ folder copied to the new Windows (also marks UseConfigurationSet in the generated XML), WinPE drivers and MSU update packages.",
+  "Optional FFU disk backup": "Optional FFU disk backup",
+  "Safety guards and behavior": "Safety guards and behavior",
+  "WinPE image options": "WinPE image options",
+  "Output target": "Output target",
+  "The custom App folder chosen in Generate Media goes into the media instead of what is chosen in the tabs. Clear the field to use the tabs.": "The custom App folder chosen in Generate Media goes into the media instead of what is chosen in the tabs. Clear the field to use the tabs."
 }

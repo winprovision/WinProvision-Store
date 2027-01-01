@@ -3,13 +3,15 @@ using WinProvision.Contracts.WinPe;
 using WinProvision.Gui.Features.AppModule;
 using WinProvision.Gui.Features.Provisioning;
 using WinProvision.Gui.Features.WinPe;
+using WinProvision.Gui.Shell;
 using WinProvision.Orchestration;
 using WinProvision.Providers.Provisioning.Profile;
+using WinProvision.Providers.Provisioning.Unattend;
 using Xunit;
 
 namespace WinProvision.Gui.Tests;
 
-/// <summary>BLOCO-714: a página única de Provisionamento e as suas quatro abas.</summary>
+/// <summary>A página única de Provisionamento com seletor único e cinco abas.</summary>
 public sealed class ProvisioningHubTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("wp-hub-").FullName;
@@ -29,32 +31,37 @@ public sealed class ProvisioningHubTests : IDisposable
         Directory.Delete(_directory, recursive: true);
     }
 
-    private ProvisioningHubViewModel Create(WinPeViewModelTests.FakeDetector detector) => new(
+    private ProvisioningHubViewModel Create(WinPeViewModelTests.FakeDetector detector, UiLayoutStore? layoutStore = null) => new(
         new ProvisioningViewModel(
             (_, _, _) => throw new NotSupportedException(), new GitHubProfileClient(new HttpClient(), null!), _directory,
             new ProvisioningLog(Path.Combine(_directory, "provisioning.log"))),
         new AppViewModel(_orchestrator, (_, _, _, _) => throw new NotSupportedException()),
-        new WinPeViewModel(detector, new WinPeViewModelTests.FakeInstaller((_, _, _) => Task.FromResult(OperationResult.Ok())), action => action()));
+        new WinPeViewModel(detector, new WinPeViewModelTests.FakeInstaller((_, _, _) => Task.FromResult(OperationResult.Ok())), action => action()),
+        layoutStore: layoutStore);
 
     [Fact]
-    public async Task ItOpensOnSettingsAndOnlyChecksTheAdkOnTheMediaTab()
+    public async Task ItOpensOnWinPeAndChecksTheAdkOnWinPeAndMediaTabs()
     {
         var detector = new WinPeViewModelTests.FakeDetector(() => Missing);
         var hub = Create(detector);
 
+        Assert.Equal(ProvisioningHubViewModel.WinPeTab, hub.SelectedTab);
         hub.OnEnter();
-        Assert.Equal(ProvisioningHubViewModel.SettingsTab, hub.SelectedTab);
-        hub.SelectedTab = ProvisioningHubViewModel.ProgramsTab;
-        Assert.Equal(0, detector.Calls);
-
-        hub.SelectedTab = ProvisioningHubViewModel.MediaTab;
         await Idle(hub);
         Assert.Equal(1, detector.Calls);
 
-        // Voltar à página com a aba aberta verifica de novo, como a antiga página WinPE.
-        hub.OnEnter();
+        hub.SelectedTab = ProvisioningHubViewModel.AnswerFileTab;
+        hub.SelectedTab = ProvisioningHubViewModel.SettingsTab;
+        hub.SelectedTab = ProvisioningHubViewModel.ProgramsTab;
+        Assert.Equal(1, detector.Calls);
+
+        hub.SelectedTab = ProvisioningHubViewModel.MediaTab;
         await Idle(hub);
         Assert.Equal(2, detector.Calls);
+
+        hub.OnEnter();
+        await Idle(hub);
+        Assert.Equal(3, detector.Calls);
     }
 
     // A verificação roda fora da thread de quem chamou.
@@ -85,9 +92,103 @@ public sealed class ProvisioningHubTests : IDisposable
         var hub = Create(new WinPeViewModelTests.FakeDetector(() => Missing));
         hub.Settings.GoToStep(ProvisioningViewModel.ApplyStep);
 
-        hub.EditCommand.Execute("2");
-
-        Assert.Equal(ProvisioningHubViewModel.WindowsTab, hub.SelectedTab);
+        hub.EditCommand.Execute("1");
+        Assert.Equal(ProvisioningHubViewModel.AnswerFileTab, hub.SelectedTab);
         Assert.Equal(ProvisioningViewModel.ApplyStep, hub.Settings.StepIndex);
+
+        hub.EditCommand.Execute("0");
+        Assert.Equal(ProvisioningHubViewModel.WinPeTab, hub.SelectedTab);
+
+        hub.EditCommand.Execute("2");
+        Assert.Equal(ProvisioningHubViewModel.SettingsTab, hub.SelectedTab);
+
+        hub.EditCommand.Execute("3");
+        Assert.Equal(ProvisioningHubViewModel.ProgramsTab, hub.SelectedTab);
+    }
+
+    [Fact]
+    public void TheTargetSelectorSynchronizesWinPeAndUnattendAndPersistsInUiLayout()
+    {
+        var layoutPath = Path.Combine(_directory, "ui-layout.json");
+        var store = new UiLayoutStore(layoutPath);
+        var hub = Create(new WinPeViewModelTests.FakeDetector(() => Missing), store);
+
+        hub.Target.Version = hub.Target.Versions.Single(v => v.Id == "26H2");
+        hub.Target.Edition = hub.Target.Editions.Single(e => e.UnattendId == "enterprise");
+
+        Assert.Equal(WindowsRelease.Windows11Version26H2, hub.WinPe.Config.DownloadRelease.Value);
+        Assert.Equal("Enterprise", hub.WinPe.Config.DownloadEditionId);
+        Assert.Equal("Enterprise", hub.WinPe.Config.LocalEditionId);
+        Assert.Equal("enterprise", hub.Settings.Unattend.Plan.General.Edition);
+
+        // Recarrega o estado salvo do seletor.
+        var reloaded = Create(new WinPeViewModelTests.FakeDetector(() => Missing), new UiLayoutStore(layoutPath));
+        Assert.Equal("26H2", reloaded.Target.Version.Id);
+        Assert.Equal("enterprise", reloaded.Target.Edition.UnattendId);
+    }
+
+    [Fact]
+    public void TargetSelectorPreservesSpecialUnattendEditionModes()
+    {
+        var hub = Create(new WinPeViewModelTests.FakeDetector(() => Missing));
+        hub.Settings.Unattend.Edition = hub.Settings.Unattend.Editions.Single(e => Equals(e.Value, UnattendCatalogs.FirmwareEdition));
+
+        hub.Target.Edition = hub.Target.Editions.Single(e => e.UnattendId == "education");
+
+        Assert.Equal("Education", hub.WinPe.Config.DownloadEditionId);
+        Assert.Equal(UnattendCatalogs.FirmwareEdition, hub.Settings.Unattend.Plan.General.Edition);
+    }
+
+    [Fact]
+    public void OemIsControlledOnlyByWinPeAndReflectedInTheAnswerFile()
+    {
+        var hub = Create(new WinPeViewModelTests.FakeDetector(() => Missing));
+        Assert.False(hub.Settings.Unattend.UseOemFolder);
+
+        hub.WinPe.Config.OemEnabled = true;
+        hub.WinPe.Config.OemSourceDirectory = _directory;
+        Assert.True(hub.Settings.Unattend.UseOemFolder);
+
+        hub.WinPe.Config.OemEnabled = false;
+        Assert.False(hub.Settings.Unattend.UseOemFolder);
+    }
+
+    [Fact]
+    public async Task LoadingWinPeConfigUpdatesTheTargetSelector()
+    {
+        var hub = Create(new WinPeViewModelTests.FakeDetector(() => Missing));
+        var configPath = Path.Combine(_directory, "winpe-config.json");
+        var loadedConfig = new WinPeAutonomousConfig
+        {
+            Image = new WinPeImageConfig
+            {
+                Source = WinPeImageSource.DownloadEsd,
+                Download = new WinPeDownloadImageConfig
+                {
+                    Release = WindowsRelease.Windows11Version24H2,
+                    EditionId = "Education",
+                    Architecture = "x64",
+                },
+            },
+        };
+        await File.WriteAllTextAsync(configPath, WinProvision.Extensions.WinPe.WinPeConfigSerializer.SerializeConfig(loadedConfig));
+
+        var ok = await hub.WinPe.LoadConfigFromPathAsync(configPath);
+
+        Assert.True(ok);
+        Assert.Equal("24H2", hub.Target.Version.Id);
+        Assert.Equal("education", hub.Target.Edition.UnattendId);
+    }
+
+    [Fact]
+    public void WinPeFollowsAnswerFileLocaleByDefault()
+    {
+        var hub = Create(new WinPeViewModelTests.FakeDetector(() => Missing));
+        Assert.True(hub.WinPe.Config.IsFollowingAnswerFileLanguage);
+
+        hub.Settings.Unattend.Language = hub.Settings.Unattend.Languages.Single(l => Equals(l.Value, "en-US"));
+
+        Assert.Equal("en-US", hub.WinPe.Config.LocaleLanguage);
+        Assert.Equal("en-us", hub.WinPe.Config.DownloadLanguageCode);
     }
 }

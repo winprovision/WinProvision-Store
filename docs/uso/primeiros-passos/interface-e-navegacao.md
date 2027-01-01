@@ -12,14 +12,15 @@ A interface gráfica do **WinProvision Store** segue o visual do Windows (com ef
 
 ## Provisionamento
 
-A página tem quatro abas; cada uma guarda o que você fez ao trocar para outra e tem o botão principal fixo no rodapé.
+No topo da página fica o seletor único (**Sistema**, **Versão**, **Edição** e **Arquitetura**), que vale para todas as abas. A página tem cinco abas em pílula; cada uma guarda o que você fez ao trocar para outra e tem o botão principal fixo no rodapé.
 
 | Aba | O que faz |
 | --- | --- |
-| **Configurações** | Perfil com os ajustes do Windows (sistema, privacidade, remoção de aplicativos, aparência, tela de bloqueio) e **Aplicar neste PC**. Cada seção mostra quantas alterações tem. Veja [perfis de provisionamento](../provisionamento/perfis-de-provisionamento.md). |
+| **WinPE** | Ambiente ADK, modo (autônomo ou interativo), origem da imagem (download ESD ou arquivo local), idioma e teclado do WinPE, disco, rede, `$OEM$`, drivers, pacotes MSU, backup FFU, proteções e opções da imagem WinPE. Veja [mídia WinPE própria](../provisionamento/instalacao-automatizada-windows.md#mídia-winpe-própria). |
+| **Arquivo de Resposta** | Instalação do Windows (`autounattend.xml`). Veja [instalação automatizada](../provisionamento/instalacao-automatizada-windows.md). |
+| **Configurações** | Perfil com os ajustes do Windows (sistema, privacidade, remoção de aplicativos, aparência, tela de bloqueio) e **Aplicar neste PC**. Veja [perfis de provisionamento](../provisionamento/perfis-de-provisionamento.md). |
 | **Programas** | Perfil, coleção de pacotes e `office.xml` para aplicar neste PC. Veja [coleções](../pacotes/colecoes.md#aba-programas). |
-| **Windows** | Instalação do Windows (`autounattend.xml`). Veja [instalação automatizada](../provisionamento/instalacao-automatizada-windows.md). |
-| **Gerar mídia** | [Mídia WinPE](../provisionamento/instalacao-automatizada-windows.md#mídia-winpe-própria) (ISO, pendrive ou pasta), com um cartão para cada uma das outras abas, o tamanho estimado, a inclusão automática do que está nas abas e, em **Exportações**, o `autounattend.xml`, o perfil, o comando FirstLogon e a pasta `WinProvision\App\`. |
+| **Gerar Mídia** | Resumo das quatro abas com **Editar**, escolha da saída (pendrive USB, ISO ou pasta), instalador MSI e pasta `App\` manual, **Exportações**, tamanho estimado, erros e o botão **Gerar mídia**. |
 
 ## Atalhos de teclado
 

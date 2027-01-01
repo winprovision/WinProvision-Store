@@ -288,5 +288,13 @@
   "Lock keys · Core Isolation · Windows Terminal · variables · file associations · network drives": "Lock keys · Core Isolation · Windows Terminal · variables · file associations · network drives",
   "Storage · deployment scripts": "Storage · deployment scripts",
   "No programs chosen": "No programs chosen",
-  "Offline ZIP": "Offline ZIP"
+  "Offline ZIP": "Offline ZIP",
+  "System": "System",
+  "Version": "Version",
+  "Architecture": "Architecture",
+  "Answer file": "Answer File",
+  "MSI installer and App folder": "MSI installer and App folder",
+  "Custom App folder (optional)": "Custom App folder (optional)",
+  "Overrides the Settings and Programs tabs when filled.": "Overrides the Settings and Programs tabs when filled.",
+  "Without the option Allow setup without internet (Answer File tab), the first Windows setup (OOBE) may require a network.": "Without the option Allow setup without internet (Answer File tab), the first Windows setup (OOBE) may require a network."
 }

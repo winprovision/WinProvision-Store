@@ -5,49 +5,65 @@
              xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningMediaCardsView"
              x:DataType="vm:ProvisioningHubViewModel">
-  <!-- O que está escolhido em cada aba, um cartão por aba. -->
+  <!-- Resumo das quatro abas, um cartão por aba com atalho Editar. -->
   <StackPanel Spacing="8">
-  <UniformGrid Rows="1" ColumnSpacing="8">
-    <Border Classes="pv-card">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-        <StackPanel Spacing="4">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:pv.settings-gear" Width="18" Height="18"/>
-            <TextBlock Text="{t:Translate Settings}" FontWeight="SemiBold"/>
+    <UniformGrid Columns="2" RowSpacing="8" ColumnSpacing="8">
+      <Border Classes="pv-card">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:SvgIcon Path="icon:pv.winpe-drive" Width="18" Height="18"/>
+              <TextBlock Text="WinPE" FontWeight="SemiBold"/>
+            </StackPanel>
+            <StackPanel Spacing="2">
+              <TextBlock Classes="pv-hint" Text="{Binding WinPeStatus}" TextWrapping="Wrap"/>
+              <TextBlock Classes="pv-hint" Text="{Binding WinPeDetail}" TextWrapping="Wrap"/>
+            </StackPanel>
           </StackPanel>
-        <TextBlock Classes="pv-hint" Text="{Binding SettingsStatus}" TextWrapping="Wrap"/>
-        </StackPanel>
-        <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="0"/>
-      </Grid>
-    </Border>
-    <Border Classes="pv-card">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-        <StackPanel Spacing="4">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:nav.collection" Width="18" Height="18"/>
-            <TextBlock Text="{t:Translate Programs}" FontWeight="SemiBold"/>
+          <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="0"/>
+        </Grid>
+      </Border>
+      <Border Classes="pv-card">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:SvgIcon Path="icon:pv.document-file" Width="18" Height="18"/>
+              <TextBlock Text="{t:Translate Answer file}" FontWeight="SemiBold"/>
+            </StackPanel>
+            <StackPanel Spacing="2">
+              <TextBlock Classes="pv-hint" Text="{Binding WindowsStatus}" TextWrapping="Wrap"/>
+              <TextBlock Classes="pv-hint" Text="{Binding WindowsDetail}" TextWrapping="Wrap"/>
+            </StackPanel>
           </StackPanel>
-        <TextBlock Classes="pv-hint" Text="{Binding ProgramsStatus}" TextWrapping="Wrap"/>
-        </StackPanel>
-        <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="1"/>
-      </Grid>
-    </Border>
-    <Border Classes="pv-card">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-        <StackPanel Spacing="4">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:pv.cpu-chip" Width="18" Height="18"/>
-            <TextBlock Text="Windows" FontWeight="SemiBold"/>
+          <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="1"/>
+        </Grid>
+      </Border>
+      <Border Classes="pv-card">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:SvgIcon Path="icon:pv.settings-gear" Width="18" Height="18"/>
+              <TextBlock Text="{t:Translate Settings}" FontWeight="SemiBold"/>
+            </StackPanel>
+            <TextBlock Classes="pv-hint" Text="{Binding SettingsStatus}" TextWrapping="Wrap"/>
           </StackPanel>
-        <StackPanel Spacing="2">
-          <TextBlock Classes="pv-hint" Text="{Binding WindowsStatus}" TextWrapping="Wrap"/>
-          <TextBlock Classes="pv-hint" Text="{Binding WindowsDetail}" TextWrapping="Wrap"/>
-        </StackPanel>
-        </StackPanel>
-        <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="2"/>
-      </Grid>
-    </Border>
-  </UniformGrid>
+          <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="2"/>
+        </Grid>
+      </Border>
+      <Border Classes="pv-card">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:SvgIcon Path="icon:nav.collection" Width="18" Height="18"/>
+              <TextBlock Text="{t:Translate Programs}" FontWeight="SemiBold"/>
+            </StackPanel>
+            <TextBlock Classes="pv-hint" Text="{Binding ProgramsStatus}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="3"/>
+        </Grid>
+      </Border>
+    </UniformGrid>
+
     <StackPanel Orientation="Horizontal" Spacing="12" IsEnabled="{Binding !WinPe.IsBusy}">
       <TextBlock Text="{t:Translate Programs}" FontWeight="SemiBold" VerticalAlignment="Center"/>
       <RadioButton GroupName="MediaPrograms" Content="Online" IsChecked="{Binding OnlinePrograms}"/>
@@ -66,6 +82,6 @@
     <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflineStillDownloadsOffice}"
                Text="{t:Translate 'Internet is still required: Microsoft Office is downloaded on the new Windows at the first sign-in.'}"/>
     <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflinePrograms}"
-               Text="{t:Translate 'Without the option Allow setup without internet (Windows tab), the first Windows setup (OOBE) may require a network.'}"/>
+               Text="{t:Translate 'Without the option Allow setup without internet (Answer File tab), the first Windows setup (OOBE) may require a network.'}"/>
   </StackPanel>
 </UserControl>

@@ -1,6 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:automation="clr-namespace:Avalonia.Automation;assembly=Avalonia.Controls"
              xmlns:c="using:WinProvision.Gui.Shared.Controls"
              xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
              xmlns:vm="using:WinProvision.Gui.Features.WinPe"
@@ -8,709 +7,38 @@
              x:DataType="vm:WinPeViewModel">
 
   <UserControl.Styles>
-    <Style Selector="Border.winpe-card">
-      <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Padding" Value="20,16"/>
-    </Style>
-    <Style Selector="Border.winpe-error">
-      <Setter Property="Background" Value="{DynamicResource StatusErrorBackground}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource StatusErrorBorderBrush}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Padding" Value="16,12"/>
-    </Style>
-    <Style Selector="Border.winpe-warning">
-      <Setter Property="Background" Value="{DynamicResource WarningBannerBackground}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource WarningBannerBorderBrush}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Padding" Value="16,12"/>
-    </Style>
-    <Style Selector="Border.winpe-success">
-      <Setter Property="Background" Value="{DynamicResource StatusSuccessBackground}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource StatusSuccessBorderBrush}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Padding" Value="16,12"/>
-    </Style>
-    <Style Selector="Border.winpe-info">
-      <Setter Property="Background" Value="{DynamicResource StatusInfoBackground}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource StatusInfoBorderBrush}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Padding" Value="14,10"/>
-    </Style>
-    <Style Selector="Border.winpe-usb-row">
-      <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="6"/>
-      <Setter Property="Padding" Value="14,10"/>
-    </Style>
-    <Style Selector="Border.winpe-usb-row.selected">
-      <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
-      <Setter Property="BorderThickness" Value="2"/>
-    </Style>
-    <Style Selector="Border.winpe-usb-row.refused">
-      <Setter Property="Opacity" Value="0.72"/>
-    </Style>
-    <Style Selector="Button.winpe-action">
-      <Setter Property="MinHeight" Value="34"/>
-    </Style>
-    <Style Selector="Expander.winpe-section">
-      <Setter Property="HorizontalAlignment" Value="Stretch"/>
-      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-    </Style>
-    <Style Selector="TextBlock.winpe-summary">
-      <Setter Property="FontSize" Value="12"/>
-      <Setter Property="Opacity" Value="0.7"/>
-      <Setter Property="VerticalAlignment" Value="Center"/>
-      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-      <Setter Property="MaxWidth" Value="420"/>
-      <Setter Property="Margin" Value="0,0,8,0"/>
-    </Style>
-    <Style Selector="TextBlock.winpe-label">
-      <Setter Property="FontSize" Value="12"/>
-      <Setter Property="Opacity" Value="0.8"/>
-    </Style>
-    <Style Selector="TextBlock.winpe-hint">
-      <Setter Property="FontSize" Value="12"/>
-      <Setter Property="Opacity" Value="0.65"/>
-      <Setter Property="TextWrapping" Value="Wrap"/>
-    </Style>
+    <StyleInclude Source="avares://WinProvision.Gui/Features/WinPe/WinPeStyles.axaml"/>
   </UserControl.Styles>
 
+  <!-- Aba Gerar Mídia: conferir resumo das quatro abas, escolher saída/MSI/pasta App, exportações e gerar. -->
   <Grid RowDefinitions="Auto,*,Auto,Auto">
-    <!-- Cabeçalho -->
-    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,0,0,12">
+    <!-- Cabeçalho compacto -->
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,0,0,10">
       <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-        <TextBlock Text="{t:Translate WinPE environment}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <TextBlock Text="{t:Translate Review and generate media}" FontWeight="SemiBold" VerticalAlignment="Center"/>
         <c:StatusBadge Text="{Binding HealthText}" Severity="{Binding HealthTone}" VerticalAlignment="Center"/>
       </StackPanel>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <Button Classes="winpe-action" Command="{Binding LoadConfigCommand}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <c:SvgIcon Path="icon:action.import" Width="16" Height="16"/>
-            <TextBlock Text="{t:Translate Load config}" VerticalAlignment="Center"/>
-          </StackPanel>
-        </Button>
-        <Button Classes="winpe-action" Command="{Binding SaveConfigCommand}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <c:SvgIcon Path="icon:pv.document-file" Width="16" Height="16"/>
-            <TextBlock Text="{t:Translate Save config}" VerticalAlignment="Center"/>
-          </StackPanel>
-        </Button>
-        <Button Classes="winpe-action" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:action.dismiss" Width="16" Height="16"/>
-            <TextBlock Text="{t:Translate Cancel}" VerticalAlignment="Center"/>
-          </StackPanel>
-        </Button>
-        <Button Classes="winpe-action" Command="{Binding CheckCommand}">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:action.refresh" Width="16" Height="16"/>
-            <TextBlock Text="{t:Translate Check again}" VerticalAlignment="Center"/>
-          </StackPanel>
-        </Button>
-        <Button Classes="winpe-action accent" Command="{Binding InstallOrRepairCommand}"
-                IsVisible="{Binding CanShowInstallAction}">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:action.repair" Width="16" Height="16"
-                       Foreground="{Binding $parent[Button].Foreground}"/>
-            <TextBlock Text="{t:Translate Install or repair WinPE}" VerticalAlignment="Center"/>
-          </StackPanel>
-        </Button>
-      </StackPanel>
+      <Button Grid.Column="1" Classes="winpe-action" Command="{Binding CheckCommand}" IsVisible="{Binding CanShowInstallAction}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <c:SvgIcon Path="icon:action.refresh" Width="16" Height="16"/>
+          <TextBlock Text="{t:Translate Check again}" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
     </Grid>
 
     <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Spacing="8" HorizontalAlignment="Stretch">
-        <!-- A página de Provisionamento põe aqui os três cartões e as exportações. -->
+      <StackPanel Spacing="10" Margin="0,0,10,0" HorizontalAlignment="Stretch">
+        <!-- Os 4 cartões de resumo com Editar (injetados pelo ProvisioningHubView). -->
         <ContentControl x:Name="CardsHost"/>
-        <!-- Exportações e modo de execução, um abaixo do outro: ao expandir, as exportações precisam da largura toda. -->
-        <ContentControl x:Name="ExportsHost"/>
-        <Border Classes="winpe-card" Padding="16,8" IsEnabled="{Binding !IsBusy}">
-          <WrapPanel>
-            <TextBlock Text="{t:Translate Execution mode}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
-            <ListBox Classes="un-segment" SelectionMode="AlwaysSelected" ItemsSource="{Binding Config.ExecutionModes}" SelectedItem="{Binding Config.ExecutionMode}"
-                     AutomationProperties.Name="{t:Translate Execution mode}"
-                     ToolTip.Tip="{t:Translate 'Autonomous installs without asking in WinPE. Interactive asks you to confirm key choices on screen.'}"/>
-          </WrapPanel>
-        </Border>
-        <Border Classes="winpe-info" IsVisible="{Binding Config.IsInteractiveMode}">
-          <TextBlock TextWrapping="Wrap" FontSize="12"
-                     Text="{t:Translate 'In WinPE you choose the edition (when downloading the image), the Windows disk, and what to erase. You can go back and refresh the disks, and you must type APAGAR; everything else comes from this configuration.'}"/>
-        </Border>
 
-        <!-- Pré-requisitos (ADK) -->
-        <Expander Classes="winpe-section" IsExpanded="{Binding CanShowInstallAction, Mode=OneWay}">
-          <Expander.Header>
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-              <TextBlock Text="Windows ADK" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
-              <c:StatusBadge Grid.Column="1" Text="{Binding HealthText}" Severity="{Binding HealthTone}"/>
-            </Grid>
-          </Expander.Header>
-          <StackPanel Spacing="10" Margin="0,8,0,0">
-            <TextBlock Classes="winpe-hint" Text="{t:Translate Windows ADK and the WinPE add-on status on this computer.}"/>
-            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4">
-              <TextBlock Text="{t:Translate Required version:}" FontSize="12" Opacity="0.7"/>
-              <SelectableTextBlock Grid.Column="1" Text="{Binding RequiredVersion}"
-                                   FontFamily="Cascadia Mono,Consolas" FontSize="12"/>
-              <TextBlock Grid.Row="1" Text="{t:Translate Kits root:}" FontSize="12" Opacity="0.7"
-                         IsVisible="{Binding HasKitsRoot}"/>
-              <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding KitsRoot}"
-                                   FontFamily="Cascadia Mono,Consolas" FontSize="12" TextWrapping="Wrap"
-                                   IsVisible="{Binding HasKitsRoot}"/>
-            </Grid>
-
-            <Expander Classes="winpe-section" Header="{t:Translate ADK component details}" IsExpanded="{Binding CanShowInstallAction}">
-              <ItemsControl ItemsSource="{Binding Components}" Margin="0,8,0,0">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <StackPanel Spacing="8"/>
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:WinPeComponentRow">
-                    <Border Classes="winpe-card">
-                      <StackPanel Spacing="6">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                          <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                          <c:StatusBadge Grid.Column="1" Text="{Binding StateText}" Severity="{Binding StateTone}"/>
-                        </Grid>
-                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4">
-                          <TextBlock Text="{t:Translate Component version:}" FontSize="12" Opacity="0.7"/>
-                          <SelectableTextBlock Grid.Column="1" Text="{Binding VersionText}"
-                                               FontFamily="Cascadia Mono,Consolas" FontSize="12"/>
-                          <TextBlock Grid.Row="1" Text="{t:Translate Component path:}" FontSize="12" Opacity="0.7"/>
-                          <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding PathText}"
-                                               FontFamily="Cascadia Mono,Consolas" FontSize="12" TextWrapping="Wrap"/>
-                        </Grid>
-                        <TextBlock Text="{Binding Detail}" FontSize="12" Opacity="0.7" TextWrapping="Wrap"
-                                   IsVisible="{Binding HasDetail}"/>
-                      </StackPanel>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </Expander>
-          </StackPanel>
-        </Expander>
-
-        <Expander Classes="winpe-section" IsEnabled="{Binding !IsBusy}">
-          <Expander.Header>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:action.download" Width="18" Height="18" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{t:Translate 1. Windows image and locale}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.ImageSummary}"/>
-            </Grid>
-          </Expander.Header>
-          <StackPanel Spacing="12" Margin="0,8,0,0">
-            <TextBlock Classes="winpe-hint" Text="{t:Translate Official ESD download in WinPE or local ESD/WIM/SWM file.}"/>
-            <StackPanel Spacing="4">
-              <TextBlock Classes="winpe-label" Text="{t:Translate Image source}"/>
-              <ComboBox ItemsSource="{Binding Config.ImageSources}" SelectedItem="{Binding Config.ImageSource}" HorizontalAlignment="Stretch"/>
-            </StackPanel>
-
-            <UniformGrid Columns="2">
-              <StackPanel Spacing="4" Margin="0,0,10,0">
-                <TextBlock Classes="winpe-label" Text="{t:Translate WinPE language}"/>
-                <TextBox Text="{Binding Config.LocaleLanguage}" PlaceholderText="pt-BR"/>
-              </StackPanel>
-              <StackPanel Spacing="4">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Keyboard layout}"/>
-                <TextBox Text="{Binding Config.LocaleKeyboard}" PlaceholderText="0416:00010416"/>
-              </StackPanel>
-            </UniformGrid>
-
-            <!-- Download ESD -->
-            <StackPanel Spacing="10" IsVisible="{Binding Config.IsDownloadImage}">
-              <UniformGrid Columns="2">
-                <StackPanel Spacing="4" Margin="0,0,12,0">
-                  <TextBlock Classes="winpe-label" Text="{t:Translate Windows release}"/>
-                  <ComboBox ItemsSource="{Binding Config.WindowsReleases}" SelectedItem="{Binding Config.DownloadRelease}" HorizontalAlignment="Stretch"/>
-                </StackPanel>
-                <StackPanel Spacing="4">
-                  <TextBlock Classes="winpe-label" Text="{t:Translate Download strategy}"/>
-                  <ComboBox ItemsSource="{Binding Config.DownloadStrategies}" SelectedItem="{Binding Config.DownloadStrategy}" HorizontalAlignment="Stretch"/>
-                </StackPanel>
-              </UniformGrid>
-              <UniformGrid Columns="3">
-                <StackPanel Spacing="4" Margin="0,0,10,0">
-                  <TextBlock Classes="winpe-label" Text="{t:Translate Download language code}"/>
-                  <TextBox Text="{Binding Config.DownloadLanguageCode}" PlaceholderText="pt-br"/>
-                </StackPanel>
-                <StackPanel Spacing="4" Margin="0,0,10,0">
-                  <TextBlock Classes="winpe-label" Text="{Binding Config.DownloadEditionIdLabel}"/>
-                  <TextBox Text="{Binding Config.DownloadEditionId}" PlaceholderText="Professional"/>
-                </StackPanel>
-                <StackPanel Spacing="4">
-                  <TextBlock Classes="winpe-label" Text="{t:Translate Architecture}"/>
-                  <TextBox Text="{Binding Config.DownloadArchitecture}" IsReadOnly="True"/>
-                </StackPanel>
-              </UniformGrid>
-              <WrapPanel Orientation="Horizontal">
-                <CheckBox Content="{t:Translate Reuse existing local ESD}" IsChecked="{Binding Config.ReuseExistingLocalEsd}" Margin="0,0,16,6"/>
-                <CheckBox Content="{t:Translate Delete ESD cache after apply}" IsChecked="{Binding Config.DeleteCacheAfterApply}" Margin="0,0,16,6"/>
-                <CheckBox Content="{t:Translate Allow fallback to wipe before download}" IsChecked="{Binding Config.AllowFallbackToWipe}" Margin="0,0,16,6"/>
-              </WrapPanel>
-            </StackPanel>
-
-            <!-- Arquivo local -->
-            <StackPanel Spacing="10" IsVisible="{Binding Config.IsLocalImage}">
-              <StackPanel Spacing="4">
-                <TextBlock Classes="winpe-label" Text="{t:Translate 'Local image file (.esd, .wim or .swm)'}"/>
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                  <TextBox Text="{Binding Config.LocalImageSourcePath}" PlaceholderText="C:\Images\install.esd"/>
-                  <Button Grid.Column="1" Content="{t:Translate Browse...}" Command="{Binding BrowseLocalImageCommand}"/>
-                </Grid>
-              </StackPanel>
-              <UniformGrid Columns="3">
-                <StackPanel Spacing="4" Margin="0,0,10,0">
-                  <TextBlock Classes="winpe-label" Text="{t:Translate Edition ID}"/>
-                  <TextBox Text="{Binding Config.LocalEditionId}" PlaceholderText="Professional"/>
-                </StackPanel>
-                <StackPanel Spacing="4" Margin="0,0,10,0">
-                  <TextBlock Classes="winpe-label" Text="{t:Translate Edition index (optional)}"/>
-                  <TextBox Text="{Binding Config.LocalEditionIndexText}" PlaceholderText="1"/>
-                </StackPanel>
-                <StackPanel Spacing="4">
-                  <TextBlock Classes="winpe-label" Text="{t:Translate File name on media (optional)}"/>
-                  <TextBox Text="{Binding Config.LocalImageFileName}" PlaceholderText="install.esd"/>
-                </StackPanel>
-              </UniformGrid>
-              <UniformGrid Columns="2">
-                <StackPanel Spacing="4" Margin="0,0,12,0">
-                  <TextBlock Classes="winpe-label" Text="{t:Translate Search directories on media (one per line)}"/>
-                  <TextBox Text="{Binding Config.LocalSearchDirsText}" AcceptsReturn="True" MinHeight="56" FontFamily="Cascadia Mono,Consolas"/>
-                </StackPanel>
-                <StackPanel Spacing="4">
-                  <TextBlock Classes="winpe-label" Text="{t:Translate Expected SHA-256 (optional)}"/>
-                  <TextBox Text="{Binding Config.LocalExpectedSha256}" FontFamily="Cascadia Mono,Consolas" PlaceholderText="64 hex chars"/>
-                </StackPanel>
-              </UniformGrid>
-            </StackPanel>
-          </StackPanel>
-        </Expander>
-
-        <!-- 2. Disco e particionamento -->
-        <Expander Classes="winpe-section" IsEnabled="{Binding !IsBusy}">
-          <Expander.Header>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:pv.disk-partition" Width="18" Height="18" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{t:Translate 2. Disk and partitioning}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.DiskSummary}"/>
-            </Grid>
-          </Expander.Header>
-          <StackPanel Spacing="12" Margin="0,8,0,0">
-            <TextBlock Classes="winpe-hint" Text="{Binding Config.DiskSectionSubtitle}"/>
-            <Border Classes="winpe-warning" IsVisible="{Binding Config.HasDestructiveDiskWarning}">
-              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                <c:SvgIcon Path="icon:status.warning-filled" Width="18" Height="18" VerticalAlignment="Top" Margin="0,2,0,0"
-                           Foreground="{DynamicResource WarningBannerSubtext}"/>
-                <TextBlock Grid.Column="1" TextWrapping="Wrap"
-                           Text="{t:Translate Destructive disk options enabled: additional internal disks or disks with unknown media type may be permanently erased. USB installation media is never wiped.}"/>
-              </Grid>
-            </Border>
-
-            <TextBlock Classes="winpe-hint" Text="{t:Translate Safety guarantee: the WinPE USB flash drive is never formatted by the installer.}"/>
-
-            <UniformGrid Rows="1" ColumnSpacing="12">
-              <StackPanel Spacing="4">
-                <TextBlock Classes="winpe-label" Text="{Binding Config.WipeScopeLabel}"/>
-                <ComboBox ItemsSource="{Binding Config.WipeScopes}" SelectedItem="{Binding Config.WipeScope}" HorizontalAlignment="Stretch"/>
-              </StackPanel>
-              <StackPanel Spacing="4" IsVisible="{Binding !Config.IsInteractiveMode}">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Windows target disk}"/>
-                <ComboBox ItemsSource="{Binding Config.OsDiskPolicies}" SelectedItem="{Binding Config.OsDiskPolicy}" HorizontalAlignment="Stretch"/>
-              </StackPanel>
-            </UniformGrid>
-
-            <UniformGrid Rows="1" ColumnSpacing="12" IsVisible="{Binding Config.ShowDiskTieBreakerOrSecondaryRow}">
-              <StackPanel Spacing="4" IsVisible="{Binding !Config.IsInteractiveMode}">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Tie-breaker when multiple disks match}"/>
-                <ComboBox ItemsSource="{Binding Config.OsDiskTieBreakers}" SelectedItem="{Binding Config.OsDiskTieBreaker}" HorizontalAlignment="Stretch"/>
-              </StackPanel>
-              <StackPanel Spacing="4" IsVisible="{Binding Config.IsMultiDiskWipe}">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Secondary disk label prefix}"/>
-                <TextBox Text="{Binding Config.SecondaryDataLabelPrefix}" PlaceholderText="Data"/>
-              </StackPanel>
-            </UniformGrid>
-
-            <UniformGrid Columns="3">
-              <StackPanel Spacing="4" Margin="0,0,10,0">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Partition layout}"/>
-                <ComboBox ItemsSource="{Binding Config.PartitionLayouts}" SelectedItem="{Binding Config.PartitionLayout}" HorizontalAlignment="Stretch"/>
-              </StackPanel>
-              <StackPanel Spacing="4" Margin="0,0,10,0">
-                <TextBlock Classes="winpe-label" Text="{t:Translate System partition (MB)}"/>
-                <NumericUpDown Value="{Binding Config.SystemPartitionMb}" Minimum="100" Maximum="4096" Increment="50" FormatString="0"/>
-              </StackPanel>
-              <StackPanel Spacing="4">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Minimum Windows disk size (GB)}"/>
-                <NumericUpDown Value="{Binding Config.MinimumOsDiskGb}" Minimum="32" Maximum="16384" Increment="16" FormatString="0"/>
-              </StackPanel>
-            </UniformGrid>
-
-            <UniformGrid Columns="2">
-              <StackPanel Spacing="4" Margin="0,0,12,0">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Recovery partition}"/>
-                <ComboBox ItemsSource="{Binding Config.RecoveryModes}" SelectedItem="{Binding Config.RecoveryMode}" HorizontalAlignment="Stretch"/>
-              </StackPanel>
-              <StackPanel Spacing="4" IsEnabled="{Binding Config.HasRecoveryPartition}">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Recovery partition size (MB)}"/>
-                <NumericUpDown Value="{Binding Config.RecoveryPartitionMb}" Minimum="300" Maximum="20000" Increment="100" FormatString="0"/>
-              </StackPanel>
-            </UniformGrid>
-
-            <WrapPanel Orientation="Horizontal">
-              <CheckBox Content="{t:Translate Only install on a disk without partitions (autonomous mode)}" IsChecked="{Binding Config.RequireEmptyDisk}" IsVisible="{Binding !Config.IsInteractiveMode}" Margin="0,0,16,6"/>
-              <CheckBox Content="{t:Translate Allow unknown media type (SSD/HDD)}" IsChecked="{Binding Config.AllowUnknownMediaType}" IsVisible="{Binding !Config.IsInteractiveMode}" Margin="0,0,16,6"/>
-              <CheckBox Content="CompactOS" IsChecked="{Binding Config.CompactOs}" Margin="0,0,16,6"/>
-            </WrapPanel>
-          </StackPanel>
-        </Expander>
-
-        <!-- 3. Rede -->
-        <Expander Classes="winpe-section" IsEnabled="{Binding !IsBusy}">
-          <Expander.Header>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:pv.globe" Width="18" Height="18" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{t:Translate '3. Network, proxy and NTP'}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.NetworkSummary}"/>
-            </Grid>
-          </Expander.Header>
-          <StackPanel Spacing="12" Margin="0,8,0,0">
-            <TextBlock Classes="winpe-hint" Text="{t:Translate 'Connectivity test before formatting, optional HTTP proxy and clock synchronization.'}"/>
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-              <CheckBox Content="{t:Translate Test network connectivity before formatting disks}" IsChecked="{Binding Config.TestNetworkBeforeFormat}" VerticalAlignment="Center"/>
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Timeout (s)}" VerticalAlignment="Center"/>
-                <NumericUpDown Value="{Binding Config.NetworkWaitTimeoutSeconds}" Minimum="10" Maximum="600" Increment="10" FormatString="0" Width="120"/>
-              </StackPanel>
-            </Grid>
-
-            <StackPanel Spacing="4">
-              <TextBlock Classes="winpe-label" Text="{t:Translate HTTPS test endpoints (one per line)}"/>
-              <TextBox Text="{Binding Config.NetworkTestEndpointsText}" AcceptsReturn="True" MinHeight="56" FontFamily="Cascadia Mono,Consolas"/>
-            </StackPanel>
-
-            <!-- Proxy -->
-            <CheckBox Content="{t:Translate Use HTTP/HTTPS proxy in WinPE}" IsChecked="{Binding Config.ProxyEnabled}"/>
-            <StackPanel Spacing="8" IsVisible="{Binding Config.ProxyEnabled}">
-              <TextBlock Classes="winpe-hint" Text="{t:Translate 'Note: passwords are never saved when exporting JSON, but if filled they are written in plain text on the WinPE media.'}"/>
-              <UniformGrid Columns="3">
-                <StackPanel Spacing="4" Margin="0,0,10,0">
-                  <TextBlock Classes="winpe-label" Text="{t:Translate Proxy URL}"/>
-                  <TextBox Text="{Binding Config.ProxyUrl}" PlaceholderText="http://proxy.local:8080"/>
-                </StackPanel>
-                <StackPanel Spacing="4" Margin="0,0,10,0">
-                  <TextBlock Classes="winpe-label" Text="{t:Translate Username (optional)}"/>
-                  <TextBox Text="{Binding Config.ProxyUsername}"/>
-                </StackPanel>
-                <StackPanel Spacing="4">
-                  <TextBlock Classes="winpe-label" Text="{t:Translate Password}"/>
-                  <TextBox Text="{Binding Config.ProxyPassword}" PasswordChar="•"/>
-                </StackPanel>
-              </UniformGrid>
-            </StackPanel>
-
-            <!-- NTP -->
-            <CheckBox Content="{t:Translate Synchronize clock via NTP in WinPE}" IsChecked="{Binding Config.NtpEnabled}"/>
-            <StackPanel Spacing="8" IsVisible="{Binding Config.NtpEnabled}">
-              <UniformGrid Columns="2">
-                <StackPanel Spacing="4" Margin="0,0,12,0">
-                  <TextBlock Classes="winpe-label" Text="{t:Translate NTP servers (one per line)}"/>
-                  <TextBox Text="{Binding Config.NtpServersText}" AcceptsReturn="True" MinHeight="56" FontFamily="Cascadia Mono,Consolas"/>
-                </StackPanel>
-                <StackPanel Spacing="8">
-                  <StackPanel Spacing="4">
-                    <TextBlock Classes="winpe-label" Text="{t:Translate Maximum clock drift (minutes)}"/>
-                    <NumericUpDown Value="{Binding Config.NtpMaxDriftMinutes}" Minimum="1" Maximum="1440" Increment="1" FormatString="0"/>
-                  </StackPanel>
-                  <CheckBox Content="{t:Translate Fallback to HTTP Date header}" IsChecked="{Binding Config.NtpFallbackHttpDate}"/>
-                </StackPanel>
-              </UniformGrid>
-            </StackPanel>
-          </StackPanel>
-        </Expander>
-
-        <!-- 4. Arquivo de resposta, $OEM$, drivers, pacotes e WinProvision -->
-        <Expander Classes="winpe-section" IsEnabled="{Binding !IsBusy}">
-          <Expander.Header>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:pv.document-file" Width="18" Height="18" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{t:Translate '4. Answer file, $OEM$, drivers and packages'}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.AnswerSummary}"/>
-            </Grid>
-          </Expander.Header>
-          <StackPanel Spacing="12" Margin="0,8,0,0">
-            <TextBlock Classes="winpe-hint" Text="{t:Translate 'Unattended XML from Provisioning or imported file, $OEM$, WinPE drivers, MSU packages and WinProvision bootstrap.'}"/>
-            <UniformGrid Columns="2">
-              <StackPanel Spacing="4" Margin="0,0,12,0">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Answer file (autounattend.xml)}"/>
-                <ComboBox ItemsSource="{Binding Config.AnswerFileModes}" SelectedItem="{Binding Config.AnswerFileMode}" HorizontalAlignment="Stretch"/>
-              </StackPanel>
-              <StackPanel Spacing="4" IsVisible="{Binding Config.HasAnswerFile}">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Relative path on media}"/>
-                <TextBox Text="{Binding Config.AnswerFileRelativePath}" PlaceholderText="WinProvision\Unattend\autounattend.xml"/>
-              </StackPanel>
-            </UniformGrid>
-
-            <StackPanel Spacing="6" IsVisible="{Binding Config.IsAnswerFromProvisioning}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Content="{t:Translate Check Provisioning saved plan}" Command="{Binding CheckProvisioningAnswerFileCommand}"/>
-                <TextBlock Text="{Binding AnswerFileStatusMessage}" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12" Opacity="0.85"/>
-              </StackPanel>
-            </StackPanel>
-
-            <StackPanel Spacing="4" IsVisible="{Binding Config.IsAnswerImportedFile}">
-              <TextBlock Classes="winpe-label" Text="{t:Translate Imported XML file path}"/>
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <TextBox Text="{Binding Config.AnswerFileSourcePath}" PlaceholderText="C:\Config\autounattend.xml"/>
-                <Button Grid.Column="1" Content="{t:Translate Browse...}" Command="{Binding BrowseAnswerFileCommand}"/>
-              </Grid>
-            </StackPanel>
-
-            <StackPanel Spacing="4" IsVisible="{Binding Config.HasAnswerFile}">
-              <TextBlock Classes="winpe-label" Text="{t:Translate Expected answer file SHA-256 (optional)}"/>
-              <TextBox Text="{Binding Config.AnswerFileSha256}" FontFamily="Cascadia Mono,Consolas" PlaceholderText="64 hex chars"/>
-            </StackPanel>
-
-            <!-- $OEM$ -->
-            <WrapPanel Orientation="Horizontal">
-              <CheckBox Content="{t:Translate Include $OEM$ folder}" IsChecked="{Binding Config.OemEnabled}" Margin="0,0,16,4"/>
-              <CheckBox Content="{t:Translate Fail installation if $OEM$ copy fails}" IsChecked="{Binding Config.OemFailOnError}" IsVisible="{Binding Config.OemEnabled}" Margin="0,0,16,4"/>
-            </WrapPanel>
-            <UniformGrid Columns="2" IsVisible="{Binding Config.OemEnabled}">
-              <StackPanel Spacing="4" Margin="0,0,12,0">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Source $OEM$ folder (optional)}"/>
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                  <TextBox Text="{Binding Config.OemSourceDirectory}"/>
-                  <Button Grid.Column="1" Content="{t:Translate Browse...}" Command="{Binding BrowseOemFolderCommand}"/>
-                </Grid>
-              </StackPanel>
-              <StackPanel Spacing="4">
-                <TextBlock Classes="winpe-label" Text="{t:Translate $OEM$ relative path on media}"/>
-                <TextBox Text="{Binding Config.OemRelativePath}" PlaceholderText="$OEM$"/>
-              </StackPanel>
-            </UniformGrid>
-
-            <!-- Drivers -->
-            <UniformGrid Columns="2">
-              <StackPanel Spacing="4" Margin="0,0,12,0">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Drivers source folder (optional)}"/>
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                  <TextBox Text="{Binding Config.DriversSourceDirectory}"/>
-                  <Button Grid.Column="1" Content="{t:Translate Browse...}" Command="{Binding BrowseDriversFolderCommand}"/>
-                </Grid>
-              </StackPanel>
-              <StackPanel Spacing="4">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Drivers relative path on media}"/>
-                <TextBox Text="{Binding Config.DriversRelativePath}" PlaceholderText="$WinPEDriver$"/>
-              </StackPanel>
-            </UniformGrid>
-
-            <!-- Pacotes MSU -->
-            <UniformGrid Columns="2">
-              <StackPanel Spacing="4" Margin="0,0,12,0">
-                <TextBlock Classes="winpe-label" Text="{t:Translate MSU packages source folder (optional)}"/>
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                  <TextBox Text="{Binding Config.PackagesSourceDirectory}"/>
-                  <Button Grid.Column="1" Content="{t:Translate Browse...}" Command="{Binding BrowsePackagesFolderCommand}"/>
-                </Grid>
-              </StackPanel>
-              <StackPanel Spacing="4">
-                <TextBlock Classes="winpe-label" Text="{t:Translate MSU packages relative path on media}"/>
-                <TextBox Text="{Binding Config.PackagesRelativePath}" PlaceholderText="$WinPEPackage$"/>
-              </StackPanel>
-            </UniformGrid>
-
-            <!-- WinProvision App folder (optional) -->
-            <StackPanel Spacing="4">
-              <TextBlock Classes="winpe-label" Text="{t:Translate WinProvision App folder for the new Windows (optional)}"/>
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <TextBox Text="{Binding Config.BootstrapSourceDirectory}"/>
-                <Button Grid.Column="1" Content="{t:Translate Browse...}" Command="{Binding BrowseBootstrapFolderCommand}"/>
-              </Grid>
-              <TextBlock Classes="winpe-hint" TextWrapping="Wrap" Text="{t:Translate 'Leave empty and Generate media builds this folder from the tabs. A folder chosen here takes priority. WinProvision is installed on the new Windows, applies the folder at first logon and opens. The MSI installer is required.'}"/>
-            </StackPanel>
-          </StackPanel>
-        </Expander>
-
-        <!-- 5. Backup FFU opcional -->
-        <Expander Classes="winpe-section" IsEnabled="{Binding !IsBusy}">
-          <Expander.Header>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:object.archive" Width="18" Height="18" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{t:Translate 5. Optional FFU disk backup}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.FfuSummary}"/>
-            </Grid>
-          </Expander.Header>
-          <StackPanel Spacing="12" Margin="0,8,0,0">
-            <TextBlock Classes="winpe-hint" Text="{t:Translate Capture a full-flash backup of the Windows disk before formatting.}"/>
-            <CheckBox Content="{t:Translate Capture FFU backup before formatting}" IsChecked="{Binding Config.FfuEnabled}"/>
-            <StackPanel Spacing="10" IsVisible="{Binding Config.FfuEnabled}">
-              <UniformGrid Columns="2">
-                <StackPanel Spacing="4" Margin="0,0,12,0">
-                  <TextBlock Classes="winpe-label" Text="{t:Translate FFU destination}"/>
-                  <ComboBox ItemsSource="{Binding Config.FfuDestinationModes}" SelectedItem="{Binding Config.FfuDestinationMode}" HorizontalAlignment="Stretch"/>
-                </StackPanel>
-                <StackPanel Spacing="4" IsVisible="{Binding Config.IsFfuExternalDrive}">
-                  <TextBlock Classes="winpe-label" Text="{t:Translate Relative folder on external drive}"/>
-                  <TextBox Text="{Binding Config.FfuRelativePath}" PlaceholderText="Backups"/>
-                </StackPanel>
-                <StackPanel Spacing="4" IsVisible="{Binding Config.IsFfuNetworkShare}">
-                  <TextBlock Classes="winpe-label" Text="{t:Translate SMB share UNC path}"/>
-                  <TextBox Text="{Binding Config.FfuUncPath}" PlaceholderText="\\server\share\backups"/>
-                </StackPanel>
-              </UniformGrid>
-
-              <StackPanel Spacing="6" IsVisible="{Binding Config.IsFfuNetworkShare}">
-                <TextBlock Classes="winpe-hint" Text="{t:Translate 'Note: SMB passwords are never saved when exporting JSON, but if filled they are written in plain text on the WinPE media.'}"/>
-                <UniformGrid Columns="2">
-                  <StackPanel Spacing="4" Margin="0,0,12,0">
-                    <TextBlock Classes="winpe-label" Text="{t:Translate SMB username (optional)}"/>
-                    <TextBox Text="{Binding Config.FfuUsername}"/>
-                  </StackPanel>
-                  <StackPanel Spacing="4">
-                    <TextBlock Classes="winpe-label" Text="{t:Translate Password}"/>
-                    <TextBox Text="{Binding Config.FfuPassword}" PasswordChar="•"/>
-                  </StackPanel>
-                </UniformGrid>
-              </StackPanel>
-
-              <UniformGrid Columns="2">
-                <StackPanel Spacing="4" Margin="0,0,12,0">
-                  <TextBlock Classes="winpe-label" Text="{t:Translate Compression}"/>
-                  <ComboBox ItemsSource="{Binding Config.FfuCompressions}" SelectedItem="{Binding Config.FfuCompression}" HorizontalAlignment="Stretch"/>
-                </StackPanel>
-                <StackPanel Spacing="4">
-                  <TextBlock Classes="winpe-label" Text="{t:Translate 'Split size in MB (optional, requires Compression = None)'}"/>
-                  <TextBox Text="{Binding Config.FfuSplitSizeMbText}" PlaceholderText="4000"/>
-                </StackPanel>
-              </UniformGrid>
-
-              <WrapPanel Orientation="Horizontal">
-                <CheckBox Content="{t:Translate Abort installation if FFU backup fails}" IsChecked="{Binding Config.FfuAbortOnFailure}" Margin="0,0,16,4"/>
-                <CheckBox Content="{t:Translate Verify FFU SHA-256 after capture}" IsChecked="{Binding Config.FfuVerifySha256}" Margin="0,0,16,4"/>
-              </WrapPanel>
-            </StackPanel>
-          </StackPanel>
-        </Expander>
-
-        <!-- 6. Proteções e comportamento -->
-        <Expander Classes="winpe-section" IsEnabled="{Binding !IsBusy}">
-          <Expander.Header>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:pv.shield" Width="18" Height="18" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{t:Translate 6. Safety guards and behavior}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.SafetySummary}"/>
-            </Grid>
-          </Expander.Header>
-          <StackPanel Spacing="12" Margin="0,8,0,0">
-            <TextBlock Classes="winpe-hint" Text="{Binding Config.SafetySectionSubtitle}"/>
-            <UniformGrid Rows="1" ColumnSpacing="10">
-              <StackPanel Spacing="4" IsVisible="{Binding !Config.IsInteractiveMode}">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Pre-wipe countdown (s)}"/>
-                <NumericUpDown Value="{Binding Config.SafetyCountdownSeconds}" Minimum="0" Maximum="120" Increment="5" FormatString="0"/>
-              </StackPanel>
-              <StackPanel Spacing="4">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Post-install action}"/>
-                <ComboBox ItemsSource="{Binding Config.PostInstallActions}" SelectedItem="{Binding Config.PostInstallAction}" HorizontalAlignment="Stretch"/>
-              </StackPanel>
-              <StackPanel Spacing="4">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Reboot countdown (s)}"/>
-                <NumericUpDown Value="{Binding Config.RebootCountdownSeconds}" Minimum="0" Maximum="60" Increment="5" FormatString="0"/>
-              </StackPanel>
-            </UniformGrid>
-
-            <StackPanel Spacing="4" MaxWidth="340" HorizontalAlignment="Left">
-              <TextBlock Classes="winpe-label" Text="{t:Translate Shell on fatal error}"/>
-              <ComboBox ItemsSource="{Binding Config.FatalErrorShells}" SelectedItem="{Binding Config.FatalErrorShell}" HorizontalAlignment="Stretch"/>
-            </StackPanel>
-
-            <WrapPanel Orientation="Horizontal">
-              <CheckBox Content="{Binding Config.BlockRepeatInstallLabel}" IsChecked="{Binding Config.BlockRepeatInstall}" Margin="0,0,16,6"/>
-              <CheckBox Content="{t:Translate Warn when running on battery}" IsChecked="{Binding Config.WarnOnBattery}" Margin="0,0,16,6"/>
-              <CheckBox Content="{t:Translate Block installation when on battery}" IsChecked="{Binding Config.BlockOnBattery}" Margin="0,0,16,6"/>
-              <CheckBox Content="{t:Translate High performance power plan in WinPE}" IsChecked="{Binding Config.HighPerformancePowerPlan}" Margin="0,0,16,6"/>
-              <CheckBox Content="{t:Translate Write execution logs to media}" IsChecked="{Binding Config.LogToMedia}" Margin="0,0,16,6"/>
-              <CheckBox Content="{t:Translate Pause before wiping disk}" IsChecked="{Binding Config.PauseBeforeWipe}" IsVisible="{Binding !Config.IsInteractiveMode}" Margin="0,0,16,6"/>
-              <CheckBox Content="{t:Translate Pause before rebooting}" IsChecked="{Binding Config.PauseBeforeReboot}" Margin="0,0,16,6"/>
-            </WrapPanel>
-          </StackPanel>
-        </Expander>
-
-        <!-- 7. WinPE -->
-        <Expander Classes="winpe-section" IsEnabled="{Binding !IsBusy}">
-          <Expander.Header>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:pv.winpe-drive" Width="18" Height="18" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{t:Translate 7. WinPE image options}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.WinPeSummary}"/>
-            </Grid>
-          </Expander.Header>
-          <StackPanel Spacing="12" Margin="0,8,0,0">
-            <TextBlock Classes="winpe-hint" Text="{t:Translate 'Optional WinPE components (with automatic dependencies), pt-BR language pack and scratch space.'}"/>
-            <UniformGrid Columns="2">
-              <StackPanel Spacing="4" Margin="0,0,12,0">
-                <TextBlock Classes="winpe-label" Text="{t:Translate WinPE profile preset}"/>
-                <ComboBox ItemsSource="{Binding Config.ProfilePresets}" SelectedItem="{Binding Config.ProfilePreset}" HorizontalAlignment="Stretch"/>
-              </StackPanel>
-              <StackPanel Spacing="4">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Scratch space}"/>
-                <ComboBox ItemsSource="{Binding Config.ScratchSpaceOptions}" SelectedItem="{Binding Config.ScratchSpace}" HorizontalAlignment="Stretch"/>
-              </StackPanel>
-            </UniformGrid>
-
-            <WrapPanel Orientation="Horizontal">
-              <CheckBox Content="{t:Translate Include pt-BR language pack in WinPE}" IsChecked="{Binding Config.IncludePortugueseLangPack}" Margin="0,0,16,6"/>
-              <CheckBox Content="{t:Translate Export compact boot.wim}" IsChecked="{Binding Config.ExportCompactBootWim}" Margin="0,0,16,6"/>
-              <CheckBox Content="{t:Translate Inject drivers into boot.wim}" IsChecked="{Binding Config.InjectDriversIntoBootWim}" Margin="0,0,16,6"/>
-            </WrapPanel>
-
-            <TextBlock Classes="winpe-label" Text="{t:Translate Optional components (WinPE_OCs)}"/>
-            <ItemsControl ItemsSource="{Binding Config.OptionalComponents}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <StackPanel Spacing="6"/>
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:WinPeOptionalComponentItem">
-                  <Border Classes="winpe-usb-row">
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                      <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Top"/>
-                      <StackPanel Grid.Column="1" Spacing="2">
-                        <TextBlock Text="{Binding Id}" FontWeight="SemiBold" FontSize="13"/>
-                        <TextBlock Text="{Binding Description}" FontSize="12" Opacity="0.75" TextWrapping="Wrap"/>
-                        <TextBlock FontSize="11" Opacity="0.65" TextWrapping="Wrap" IsVisible="{Binding HasDependencies}">
-                          <Run Text="{t:Translate Dependencies: }"/>
-                          <Run Text="{Binding DependenciesText}"/>
-                        </TextBlock>
-                      </StackPanel>
-                    </Grid>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </Expander>
-
-        <!-- 8. Saída -->
-        <Expander Classes="winpe-section" IsEnabled="{Binding !IsBusy}">
-          <Expander.Header>
+        <!-- Saída (pendrive USB, ISO ou pasta) -->
+        <Border Classes="winpe-card" IsEnabled="{Binding !IsBusy}">
+          <StackPanel Spacing="12">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
               <c:SvgIcon Path="icon:action.open-folder" Width="18" Height="18" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{t:Translate 8. Output target}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+              <TextBlock Grid.Column="1" Text="{t:Translate Output target}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
               <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.OutputSummary}"/>
             </Grid>
-          </Expander.Header>
-          <StackPanel Spacing="12" Margin="0,8,0,0">
             <TextBlock Classes="winpe-hint" Text="{t:Translate 'Generate a bootable USB flash drive (FAT32 + NTFS), an ISO image or a local media folder.'}"/>
             <StackPanel Spacing="4" MaxWidth="360" HorizontalAlignment="Left">
               <TextBlock Classes="winpe-label" Text="{t:Translate Output type}"/>
@@ -812,7 +140,13 @@
               </ItemsControl>
             </StackPanel>
           </StackPanel>
-        </Expander>
+        </Border>
+
+        <!-- Instalador MSI e pasta App manual (injetado pelo ProvisioningHubView) -->
+        <ContentControl x:Name="AppHost"/>
+
+        <!-- Exportações avulsas (injetado pelo ProvisioningHubView) -->
+        <ContentControl x:Name="ExportsHost"/>
       </StackPanel>
     </ScrollViewer>
 
@@ -820,10 +154,8 @@
     <ScrollViewer Grid.Row="2" MaxHeight="200" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="8" HorizontalAlignment="Stretch" Margin="0,8,0,0">
         <ContentControl x:Name="WarningHost"/>
-        <!-- Fora do expansor do ADK: o resultado de verificar, carregar ou gerar tem de ficar à vista. -->
         <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Opacity="0.85"
                    IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-        <!-- Progresso -->
         <Border Classes="winpe-card" IsVisible="{Binding ShowProgress}">
           <StackPanel Spacing="8">
             <TextBlock Text="{Binding ProgressMessage}" TextWrapping="Wrap" FontSize="13"/>
@@ -833,7 +165,6 @@
           </StackPanel>
         </Border>
 
-        <!-- Erro -->
         <Border Classes="winpe-error" IsVisible="{Binding HasError}">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
             <c:SvgIcon Path="icon:status.error" Width="18" Height="18" VerticalAlignment="Top" Margin="0,2,0,0"
@@ -843,7 +174,6 @@
           </Grid>
         </Border>
 
-        <!-- Resultado da geração -->
         <Border Classes="winpe-success" IsVisible="{Binding HasResult}">
           <StackPanel Spacing="8">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
@@ -870,7 +200,6 @@
           </StackPanel>
         </Border>
 
-        <!-- Erros de validação -->
         <Border Classes="winpe-error" IsVisible="{Binding HasValidationErrors}">
           <StackPanel Spacing="6">
             <TextBlock Text="{t:Translate Fix the following issues before generating:}" FontWeight="SemiBold" FontSize="13"/>
@@ -889,7 +218,6 @@
           </StackPanel>
         </Border>
 
-        <!-- Avisos de validação -->
         <Border Classes="winpe-warning" IsVisible="{Binding HasValidationWarnings}">
           <StackPanel Spacing="6">
             <TextBlock Text="{t:Translate Configuration warnings:}" FontWeight="SemiBold" FontSize="13"/>

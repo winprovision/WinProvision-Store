@@ -288,5 +288,13 @@
   "Lock keys · Core Isolation · Windows Terminal · variables · file associations · network drives": "Teclas de bloqueio · Isolamento de Núcleo · Windows Terminal · variáveis · associações de arquivos · unidades de rede",
   "Storage · deployment scripts": "Armazenamento · scripts de implantação",
   "No programs chosen": "Nenhum programa escolhido",
-  "Offline ZIP": "ZIP offline"
+  "Offline ZIP": "ZIP offline",
+  "System": "Sistema",
+  "Version": "Versão",
+  "Architecture": "Arquitetura",
+  "Answer file": "Arquivo de Resposta",
+  "MSI installer and App folder": "Instalador MSI e pasta App",
+  "Custom App folder (optional)": "Pasta App manual (opcional)",
+  "Overrides the Settings and Programs tabs when filled.": "Quando preenchida, substitui o que está nas abas Configurações e Programas.",
+  "Without the option Allow setup without internet (Answer File tab), the first Windows setup (OOBE) may require a network.": "Sem a opção Instalar sem internet (aba Arquivo de Resposta), a configuração inicial do Windows (OOBE) pode exigir rede."
 }

@@ -200,10 +200,52 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="Auto,*" Margin="24,16,24,12">
-    <TextBlock Text="{t:Translate Provisioning}" FontSize="32" FontWeight="SemiBold" Margin="0,0,0,12"/>
+  <Grid RowDefinitions="Auto,Auto,*" Margin="24,16,24,12">
+    <TextBlock Text="{t:Translate Provisioning}" FontSize="32" FontWeight="SemiBold" Margin="0,0,0,10"/>
 
-    <TabControl x:Name="Tabs" Grid.Row="1" SelectedIndex="{Binding SelectedTab}" Padding="0,10,0,0">
+    <!-- Seletor único: vale para todas as cinco abas -->
+    <Border Grid.Row="1" Classes="pv-card" Padding="14,10" Margin="0,0,0,10">
+      <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,4">
+          <TextBlock Text="{t:Translate System}" VerticalAlignment="Center" FontSize="12" Opacity="0.75"/>
+          <ComboBox ItemsSource="{Binding Target.OsFamilies}" SelectedItem="{Binding Target.OsFamily}" MinWidth="130"
+                    AutomationProperties.Name="{t:Translate System}"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,4">
+          <TextBlock Text="{t:Translate Version}" VerticalAlignment="Center" FontSize="12" Opacity="0.75"/>
+          <ComboBox ItemsSource="{Binding Target.Versions}" SelectedItem="{Binding Target.Version}" MinWidth="100"
+                    AutomationProperties.Name="{t:Translate Version}"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,4">
+          <TextBlock Text="{t:Translate Edition}" VerticalAlignment="Center" FontSize="12" Opacity="0.75"/>
+          <ComboBox ItemsSource="{Binding Target.Editions}" SelectedItem="{Binding Target.Edition}" MinWidth="180"
+                    AutomationProperties.Name="{t:Translate Edition}"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,4">
+          <TextBlock Text="{t:Translate Architecture}" VerticalAlignment="Center" FontSize="12" Opacity="0.75"/>
+          <ComboBox ItemsSource="{Binding Target.Architectures}" SelectedItem="{Binding Target.Architecture}" MinWidth="130"
+                    AutomationProperties.Name="{t:Translate Architecture}"/>
+        </StackPanel>
+      </WrapPanel>
+    </Border>
+
+    <TabControl x:Name="Tabs" Grid.Row="2" SelectedIndex="{Binding SelectedTab}" Padding="0,10,0,0">
+      <TabItem x:Name="WinPeTabItem" AutomationProperties.Name="WinPE">
+        <TabItem.Header>
+          <StackPanel Classes="pv-tab" Orientation="Horizontal" Spacing="8">
+            <c:SvgIcon Path="icon:pv.winpe-drive" Width="16" Height="16"/>
+            <TextBlock Text="WinPE" VerticalAlignment="Center"/>
+          </StackPanel>
+        </TabItem.Header>
+      </TabItem>
+      <TabItem x:Name="AnswerFileTabItem" AutomationProperties.Name="{t:Translate Answer file}">
+        <TabItem.Header>
+          <StackPanel Classes="pv-tab" Orientation="Horizontal" Spacing="8">
+            <c:SvgIcon Path="icon:pv.document-file" Width="16" Height="16"/>
+            <TextBlock Text="{t:Translate Answer file}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </TabItem.Header>
+      </TabItem>
       <TabItem x:Name="SettingsTabItem" AutomationProperties.Name="{t:Translate Settings}">
         <TabItem.Header>
           <StackPanel Classes="pv-tab" Orientation="Horizontal" Spacing="8">
@@ -217,14 +259,6 @@
           <StackPanel Classes="pv-tab" Orientation="Horizontal" Spacing="8">
             <c:SvgIcon Path="icon:nav.collection" Width="16" Height="16"/>
             <TextBlock Text="{t:Translate Programs}" VerticalAlignment="Center"/>
-          </StackPanel>
-        </TabItem.Header>
-      </TabItem>
-      <TabItem x:Name="WindowsTabItem" AutomationProperties.Name="Windows">
-        <TabItem.Header>
-          <StackPanel Classes="pv-tab" Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:pv.cpu-chip" Width="16" Height="16"/>
-            <TextBlock Text="Windows" VerticalAlignment="Center"/>
           </StackPanel>
         </TabItem.Header>
       </TabItem>

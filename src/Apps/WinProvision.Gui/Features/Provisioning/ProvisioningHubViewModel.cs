@@ -4,22 +4,27 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Provisioning;
+using WinProvision.Contracts.WinPe;
 using WinProvision.Engine.Base.Bundles;
 using WinProvision.Extensions.OfflinePackage;
 using WinProvision.Gui.Features.AppModule;
+using WinProvision.Gui.Features.Unattend;
 using WinProvision.Gui.Features.WinPe;
+using WinProvision.Gui.Shell;
 using WinProvision.Platform.Localization;
 using WinProvision.Providers.Provisioning.Profile;
+using WinProvision.Providers.Provisioning.Unattend;
 
 namespace WinProvision.Gui.Features.Provisioning;
 
-/// <summary>BLOCO-714: a página Provisionamento. Cada aba usa o modelo que já existia; aqui só se guarda qual está aberta.</summary>
+/// <summary>A página Provisionamento com cinco abas e seletor único de alvo. Cada aba reutiliza o modelo existente.</summary>
 public sealed partial class ProvisioningHubViewModel : ObservableObject
 {
-    public const int SettingsTab = 0;
-    public const int ProgramsTab = 1;
-    public const int WindowsTab = 2;
-    public const int MediaTab = 3;
+    public const int WinPeTab = 0;
+    public const int AnswerFileTab = 1;
+    public const int SettingsTab = 2;
+    public const int ProgramsTab = 3;
+    public const int MediaTab = 4;
 
     private readonly Func<IProgress<OperationProgress>?, CancellationToken, Task<OperationResult<string>>>? _officialInstaller;
 
@@ -28,11 +33,13 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
 
     private readonly OfflineDownload _offlineDownload;
     private readonly Func<string, long> _freeSpace;
+    private bool _syncingTarget;
 
     public ProvisioningHubViewModel(ProvisioningViewModel settings, AppViewModel app, WinPeViewModel winPe,
         Func<IProgress<OperationProgress>?, CancellationToken, Task<OperationResult<string>>>? officialInstaller = null,
         OfflineDownload? offlineDownload = null,
-        Func<string, long>? freeSpace = null)
+        Func<string, long>? freeSpace = null,
+        UiLayoutStore? layoutStore = null)
     {
         _officialInstaller = officialInstaller;
         _offlineDownload = offlineDownload ?? app.DownloadForOfflineAsync;
@@ -41,19 +48,63 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
         Settings = settings;
         App = app;
         WinPe = winPe;
-        settings.OpenWindows = () => SelectedTab = WindowsTab;
+        Target = new ProvisioningTargetViewModel(layoutStore ?? UiLayoutStore.Current);
+        settings.OpenWindows = () => SelectedTab = AnswerFileTab;
+
+        Target.TargetChanged += SyncTargetToModules;
+        winPe.ConfigLoaded += OnWinPeConfigLoaded;
+        SyncTargetToModules();
+        SyncOemToAnswerFile();
+        SyncLocaleToWinPe();
+
         winPe.Config.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName is nameof(WinPeAutonomousConfigViewModel.OemEnabled)
+                or nameof(WinPeAutonomousConfigViewModel.OemSourceDirectory))
+                SyncOemToAnswerFile();
+
+            if (e.PropertyName is nameof(WinPeAutonomousConfigViewModel.SelectedLanguageOption)
+                or nameof(WinPeAutonomousConfigViewModel.SelectedKeyboardOption))
+                SyncLocaleToWinPe();
+
             if (e.PropertyName is nameof(WinPeAutonomousConfigViewModel.BootstrapSourceDirectory)
                 or nameof(WinPeAutonomousConfigViewModel.AnswerFileMode)
                 or nameof(WinPeAutonomousConfigViewModel.ImageSource)
                 or nameof(WinPeAutonomousConfigViewModel.FfuEnabled)
-                or nameof(WinPeAutonomousConfigViewModel.FfuDestinationMode))
+                or nameof(WinPeAutonomousConfigViewModel.FfuDestinationMode)
+                or nameof(WinPeAutonomousConfigViewModel.ExecutionMode)
+                or nameof(WinPeAutonomousConfigViewModel.WipeScope)
+                or nameof(WinPeAutonomousConfigViewModel.OemEnabled)
+                or nameof(WinPeAutonomousConfigViewModel.OemSourceDirectory))
                 RaiseCards();
+        };
+
+        winPe.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(WinPeViewModel.IsReady) or nameof(WinPeViewModel.HealthText))
+                RaiseCards();
+        };
+
+        var previousPlanLoaded = settings.Unattend.PlanLoaded;
+        settings.Unattend.PlanLoaded = plan =>
+        {
+            previousPlanLoaded?.Invoke(plan);
+            SyncOemToAnswerFile();
+            SyncLocaleToWinPe();
+            if (!_syncingTarget)
+                SyncTargetToUnattendEditionIfConcrete();
+        };
+
+        settings.Unattend.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(UnattendViewModel.Language) or nameof(UnattendViewModel.Keyboard))
+                SyncLocaleToWinPe();
         };
     }
 
-    /// <summary>Perfil (aba Configurações) e arquivo de resposta (aba Windows).</summary>
+    public ProvisioningTargetViewModel Target { get; }
+
+    /// <summary>Perfil (aba Configurações) e arquivo de resposta (aba Arquivo de Resposta).</summary>
     public ProvisioningViewModel Settings { get; }
 
     public AppViewModel App { get; }
@@ -61,7 +112,75 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
     public WinPeViewModel WinPe { get; }
 
     [ObservableProperty]
-    private int _selectedTab;
+    private int _selectedTab = WinPeTab;
+
+    private void SyncTargetToModules()
+    {
+        if (_syncingTarget)
+            return;
+
+        _syncingTarget = true;
+        try
+        {
+            var release = Target.SelectedRelease;
+            if (WinPe.Config.WindowsReleases.FirstOrDefault(r => r.Value == release) is { } matchedRelease)
+                WinPe.Config.DownloadRelease = matchedRelease;
+
+            WinPe.Config.DownloadEditionId = Target.Edition.WinPeId;
+            WinPe.Config.LocalEditionId = Target.Edition.WinPeId;
+            WinPe.Config.DownloadArchitecture = Target.Architecture.Id;
+
+            SyncTargetToUnattendEditionIfConcrete();
+
+            var arch = Target.SelectedUnattendArchitecture;
+            if (Settings.Unattend.Architectures.FirstOrDefault(a => Equals(a.Value, arch)) is { } matchedArch)
+                Settings.Unattend.Architecture = matchedArch;
+        }
+        finally
+        {
+            _syncingTarget = false;
+        }
+
+        RaiseCards();
+    }
+
+    private void SyncTargetToUnattendEditionIfConcrete()
+    {
+        var currentEdition = Settings.Unattend.Plan.General.Edition;
+        if (currentEdition is UnattendCatalogs.InteractiveEdition or UnattendCatalogs.FirmwareEdition)
+            return;
+
+        if (Settings.Unattend.Editions.FirstOrDefault(e => string.Equals(e.Value as string, Target.Edition.UnattendId, StringComparison.OrdinalIgnoreCase)) is { } matchedEdition)
+            Settings.Unattend.Edition = matchedEdition;
+    }
+
+    private void OnWinPeConfigLoaded(WinPeAutonomousConfig config)
+    {
+        _syncingTarget = true;
+        try
+        {
+            Target.ApplyFromWinPeConfig(config);
+            SyncTargetToUnattendEditionIfConcrete();
+            var arch = Target.SelectedUnattendArchitecture;
+            if (Settings.Unattend.Architectures.FirstOrDefault(a => Equals(a.Value, arch)) is { } matchedArch)
+                Settings.Unattend.Architecture = matchedArch;
+            SyncOemToAnswerFile();
+        }
+        finally
+        {
+            _syncingTarget = false;
+        }
+
+        RaiseCards();
+    }
+
+    private void SyncOemToAnswerFile() =>
+        Settings.Unattend.UseOemFolder = WinPe.Config.OemEnabled && !string.IsNullOrWhiteSpace(WinPe.Config.OemSourceDirectory);
+
+    private void SyncLocaleToWinPe() =>
+        WinPe.Config.SyncLocaleFromAnswerFile(
+            Settings.Unattend.Plan.General.DisplayLanguage,
+            Settings.Unattend.Plan.General.Keyboards.FirstOrDefault());
 
     /// <summary>Como os programas vão na mídia. Online é o padrão; a escolha não é guardada entre aberturas.</summary>
     [ObservableProperty]
@@ -95,7 +214,17 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
 
     private bool HasNetworkBackup => WinPe.Config is { FfuEnabled: true, IsFfuNetworkShare: true };
 
-    // ---- Os três cartões de Gerar mídia ----
+    // ---- Os quatro cartões de Gerar mídia ----
+
+    public string WinPeStatus =>
+        $"{WinPe.Config.ExecutionMode.Label} · {Status(WinPe.IsReady)}";
+
+    public string WinPeDetail => string.Join(" · ",
+        new[]
+        {
+            WinPe.Config.ImageSource.Label,
+            WinPe.Config.WipeScope.Label,
+        }.Where(s => !string.IsNullOrEmpty(s)));
 
     public string SettingsStatus =>
         $"{ChangeText.Of(Settings.Changes.Total)} · {Status(Settings.Readiness[1].IsOk)}";
@@ -337,6 +466,8 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
 
     private void RaiseCards()
     {
+        OnPropertyChanged(nameof(WinPeStatus));
+        OnPropertyChanged(nameof(WinPeDetail));
         OnPropertyChanged(nameof(SettingsStatus));
         OnPropertyChanged(nameof(ProgramsStatus));
         OnPropertyChanged(nameof(WindowsStatus));
@@ -359,10 +490,10 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
     /// <summary>A página foi aberta pela navegação.</summary>
     public void OnEnter() => CheckMedia();
 
-    // O ADK só é verificado quando a aba que precisa dele está aberta.
+    // O ADK é verificado de forma assíncrona nas abas WinPE e Gerar Mídia, sem bloquear a tela.
     private void CheckMedia()
     {
-        if (SelectedTab != MediaTab)
+        if (SelectedTab is not WinPeTab and not MediaTab)
             return;
 
         RaiseCards();

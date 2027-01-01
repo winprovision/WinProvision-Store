@@ -27,12 +27,14 @@ public sealed partial class ProvisioningHubView : UserControl
 
         var media = new WinPeView { DataContext = model.WinPe };
         media.FindControl<ContentControl>("CardsHost")!.Content = new ProvisioningMediaCardsView { DataContext = model };
+        media.FindControl<ContentControl>("AppHost")!.Content = new ProvisioningMediaAppView { DataContext = model };
         media.FindControl<ContentControl>("WarningHost")!.Content = new ProvisioningMediaWarningView { DataContext = model };
         media.FindControl<ContentControl>("ExportsHost")!.Content = new ProvisioningExportsView { DataContext = model };
 
+        this.FindControl<TabItem>("WinPeTabItem")!.Content = new WinPeConfigView { DataContext = model.WinPe };
+        this.FindControl<TabItem>("AnswerFileTabItem")!.Content = new ProvisioningWindowsView { DataContext = model.Settings };
         this.FindControl<TabItem>("SettingsTabItem")!.Content = new ProvisioningPageView { DataContext = model.Settings };
         this.FindControl<TabItem>("ProgramsTabItem")!.Content = new AppPageView { DataContext = model.App };
-        this.FindControl<TabItem>("WindowsTabItem")!.Content = new ProvisioningWindowsView { DataContext = model.Settings };
         this.FindControl<TabItem>("MediaTabItem")!.Content = media;
     }
 

@@ -46,9 +46,11 @@ Use `--not-autounattend` se quiser gerar o arquivo sem o nome automático `autou
 
 ## Mídia WinPE própria
 
-A aba **Gerar mídia** da página **Provisionamento** cria uma mídia que instala o Windows 11 (`x64`) pelo próprio WinProvision, sem passar pelo instalador da Microsoft. Ela pode usar o arquivo de resposta do plano salvo na aba **Windows**.
+A página **Provisionamento** separa a configuração do sistema de instalação (aba **WinPE**) da conferência e geração (aba **Gerar Mídia**). O seletor único no topo define **Sistema**, **Versão**, **Edição** e **Arquitetura** para todas as abas (neste estágio, Windows 11 `24H2`, `25H2` ou `26H2`, `x64`).
 
-No topo, três cartões (**Configurações**, **Programas** e **Windows**) mostram o que está escolhido em cada aba, com o botão **Editar**. **Gerar mídia** leva sozinho o que está nas abas (veja [WinProvision no Windows novo](#winprovision-no-windows-novo)). Um aviso acima do rodapé aparece quando uma pasta App escolhida na seção 4 vai no lugar delas. As seções ficam fechadas, com o resumo do que está escolhido à direita. Acima do rodapé aparecem os erros e avisos e o tamanho estimado da mídia, calculado pelos arquivos do ADK e pelos que você apontou (a imagem baixada no WinPE e a pasta App montada a partir das abas não entram).
+Na aba **WinPE** ficam o estado do Windows ADK, **Carregar/Salvar config**, o modo de execução, a origem da imagem (download ESD ou arquivo local), idioma e teclado (com opção de seguir o Arquivo de Resposta), disco e partições, rede/proxy/NTP, a seção única de **`$OEM$`, drivers e pacotes MSU** (incluindo injetar drivers no `boot.wim`), backup FFU, proteções e opções da imagem WinPE. O controle de `$OEM$` fica só nessa aba: quando ligado com uma pasta escolhida, o `autounattend.xml` gerado também sai com `UseConfigurationSet = true`.
+
+Na aba **Gerar Mídia**, quatro cartões (**WinPE**, **Arquivo de Resposta**, **Configurações** e **Programas**) mostram o resumo com o botão **Editar**. Logo abaixo ficam a **Saída da mídia** (pendrive, ISO ou pasta), o cartão **Instalador MSI e pasta App** (com expansor opcional para pasta App manual), **Exportações**, o tamanho estimado, os erros/avisos e o botão **Gerar mídia**.
 
 **Requisitos:** Windows ADK e complemento WinPE (a aba mostra o estado e oferece **Instalar ou reparar**), permissão de administrador e, no computador de destino, firmware UEFI. Instalações em BIOS/MBR não são suportadas.
 

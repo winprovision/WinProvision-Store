@@ -280,12 +280,14 @@ public sealed class ProvisioningRedesignTests : IDisposable
     [Fact]
     public void TheMediaViewKeepsTheStatusVisibleAndOneModeSelected()
     {
-        var view = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
-            "src", "Apps", "WinProvision.Gui", "Features", "WinPe", "WinPeView.axaml"));
+        var root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "src", "Apps", "WinProvision.Gui", "Features", "WinPe");
+        var mediaView = File.ReadAllText(Path.Combine(root, "WinPeView.axaml"));
+        var configView = File.ReadAllText(Path.Combine(root, "WinPeConfigView.axaml"));
 
-        Assert.True(view.IndexOf("{Binding StatusMessage}", StringComparison.Ordinal)
-            > view.IndexOf("<ScrollViewer Grid.Row=\"2\"", StringComparison.Ordinal));
-        Assert.Contains("SelectionMode=\"AlwaysSelected\" ItemsSource=\"{Binding Config.ExecutionModes}\"", view, StringComparison.Ordinal);
+        Assert.True(mediaView.IndexOf("{Binding StatusMessage}", StringComparison.Ordinal)
+            > mediaView.IndexOf("<ScrollViewer Grid.Row=\"2\"", StringComparison.Ordinal));
+        Assert.Contains("SelectionMode=\"AlwaysSelected\" ItemsSource=\"{Binding Config.ExecutionModes}\"", configView, StringComparison.Ordinal);
     }
 
     private static WinPeViewModel Media(WinPeEnvironmentStatus? status = null) => new(

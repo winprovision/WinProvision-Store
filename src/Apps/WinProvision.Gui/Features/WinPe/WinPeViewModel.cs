@@ -129,6 +129,9 @@ public sealed partial class WinPeViewModel : ObservableObject
     public Func<Task<string?>>? PickFolder { get; set; }
     public Func<WinPeUsbCandidateItem, Task<bool>>? ConfirmUsbErase { get; set; }
 
+    /// <summary>Disparado depois que um arquivo <c>winpe-config.json</c> é carregado com sucesso.</summary>
+    public event Action<WinPeAutonomousConfig>? ConfigLoaded;
+
     /// <summary>
     /// Ligado pela página Provisionamento: monta na pasta indicada a <c>WinProvision\App\</c> com o que está nas abas e
     /// devolve o caminho dela, ou <c>null</c> se não há o que levar. Não é chamado com a pasta escolhida à mão.
@@ -523,6 +526,7 @@ public sealed partial class WinPeViewModel : ObservableObject
             }
 
             Config.ApplyConfig(parsed.Value);
+            ConfigLoaded?.Invoke(parsed.Value);
             Revalidate();
             StatusMessage = string.Format(CultureInfo.InvariantCulture, Localizer.T("Configuration loaded from {0}."), path);
             return true;

@@ -10,7 +10,7 @@ public sealed partial class WinPeAutonomousConfigViewModel
     private static readonly string[] SummaryNames =
     [
         nameof(ImageSummary), nameof(DiskSummary), nameof(NetworkSummary), nameof(AnswerSummary),
-        nameof(FfuSummary), nameof(SafetySummary), nameof(WinPeSummary), nameof(OutputSummary),
+        nameof(OemDriversMsuSummary), nameof(FfuSummary), nameof(SafetySummary), nameof(WinPeSummary), nameof(OutputSummary),
     ];
 
     public string ImageSummary => Join(
@@ -33,6 +33,13 @@ public sealed partial class WinPeAutonomousConfigViewModel
         Has(DriversSourceDirectory) ? Localizer.T("Drivers") : null,
         Has(PackagesSourceDirectory) ? "MSU" : null,
         Has(BootstrapSourceDirectory) ? Localizer.T("App folder") : null);
+
+    public string OemDriversMsuSummary => Join(
+        OemEnabled && Has(OemSourceDirectory) ? "$OEM$" : null,
+        Has(DriversSourceDirectory) ? Localizer.T("Drivers") : null,
+        Has(PackagesSourceDirectory) ? "MSU" : null) is { Length: > 0 } text
+        ? text
+        : Localizer.T("Not configured");
 
     public string FfuSummary => FfuEnabled ? FfuDestinationMode.Label : Localizer.T("No backup");
 

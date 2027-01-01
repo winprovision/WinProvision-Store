@@ -264,5 +264,18 @@
   "With pauses": "Com pausas",
   "With proxy": "Com proxy",
   "The App folder chosen in section 4 goes into the media instead of what is chosen in the tabs. Clear the field to use the tabs.": "A pasta App escolhida na seção 4 vai para a mídia no lugar do que está nas abas. Limpe o campo para usar as abas.",
-  "No answer file": "Sem arquivo de resposta"
+  "No answer file": "Sem arquivo de resposta",
+  "Follow Answer File": "Seguir o Arquivo de Resposta",
+  "Review and generate media": "Conferir e gerar mídia",
+  "Windows image and locale": "Imagem do Windows e localidade",
+  "Official ESD download in WinPE or local ESD/WIM/SWM file. Windows version, edition and architecture follow the selector at the top.": "Download oficial ESD no WinPE ou arquivo local ESD/WIM/SWM. Versão, edição e arquitetura seguem o seletor do topo.",
+  "Disk and partitioning": "Disco e particionamento",
+  "Network, proxy and NTP": "Rede, proxy e NTP",
+  "$OEM$, drivers and MSU packages": "$OEM$, drivers e pacotes MSU",
+  "Optional $OEM$ folder copied to the new Windows (also marks UseConfigurationSet in the generated XML), WinPE drivers and MSU update packages.": "Pasta $OEM$ opcional copiada para o novo Windows (também marca UseConfigurationSet no XML gerado), drivers do WinPE e pacotes MSU.",
+  "Optional FFU disk backup": "Backup FFU opcional",
+  "Safety guards and behavior": "Proteções e comportamento",
+  "WinPE image options": "Opções da imagem WinPE",
+  "Output target": "Saída da mídia",
+  "The custom App folder chosen in Generate Media goes into the media instead of what is chosen in the tabs. Clear the field to use the tabs.": "A pasta App manual escolhida em Gerar Mídia vai para a mídia no lugar do que está nas abas. Limpe o campo para usar as abas."
 }
