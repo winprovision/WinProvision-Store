@@ -97,6 +97,9 @@ public sealed record CliServices(
     /// <summary>Se a conta que roda a CLI é de administrador, elevada ou não.</summary>
     public Func<bool>? IsAdministratorAccount { get; init; }
 
+    /// <summary>Se este processo está elevado; nulo consulta o Windows. Elevado, os itens por usuário vão para um processo comum.</summary>
+    public Func<bool>? IsPrivilegedProcess { get; init; }
+
     /// <summary>Elevação usada para registrar a retomada quando a conta não é administradora.</summary>
     public IElevationService? Elevation { get; init; }
 

@@ -362,7 +362,7 @@ internal sealed class CollectionCommands(CliContext context)
             }
             else if (hasBundle)
             {
-                await ApplyOnlineAsync(folder, bundlePath, allowUnsigned, relaunched, System.Environment.IsPrivilegedProcess, alreadyDone, Record, cli, ct);
+                await ApplyOnlineAsync(folder, bundlePath, allowUnsigned, relaunched, IsElevated(), alreadyDone, Record, cli, ct);
             }
 
             if (pendingSettings is not null)
@@ -597,6 +597,8 @@ internal sealed class CollectionCommands(CliContext context)
         }
     }
 
+    private bool IsElevated() => services.IsPrivilegedProcess?.Invoke() ?? System.Environment.IsPrivilegedProcess;
+
     private async Task<BundleImportPolicy> LoadBundleImportPolicyAsync(CancellationToken ct)
     {
         if (services.Settings is not { } settings)
@@ -668,7 +670,7 @@ internal sealed class CollectionCommands(CliContext context)
         {
             steps = OfflinePackageInstallation.ForPhase(steps, firstLogon: true);
         }
-        else if (System.Environment.IsPrivilegedProcess)
+        else if (IsElevated())
         {
             var userSteps = OfflinePackageInstallation.ForPhase(steps, firstLogon: true);
             if (userSteps.Count > 0)

@@ -2189,6 +2189,8 @@ public sealed class CollectionApplyTests : IDisposable
             CollectionResumeDirectory = resumeDir ?? Path.Combine(_tempDir, "resume"),
             Processes = processes,
             GuestTools = guestTools,
+            // O executor do CI é elevado; sem isto o pai delegaria os itens por usuário em vez de instalá-los.
+            IsPrivilegedProcess = () => false,
             RetryDelay = _ => Task.CompletedTask,
         };
 
