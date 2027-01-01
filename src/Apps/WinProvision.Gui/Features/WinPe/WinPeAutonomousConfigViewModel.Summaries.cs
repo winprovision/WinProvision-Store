@@ -14,13 +14,14 @@ public sealed partial class WinPeAutonomousConfigViewModel
     ];
 
     public string ImageSummary => Join(
-        IsLocalImage ? FileName(LocalImageSourcePath) ?? Localizer.T("No file chosen") : DownloadRelease.Label,
-        IsLocalImage ? LocalEditionId : DownloadEditionId,
+        IsLocalImage ? FileName(LocalImageSourcePath) ?? Localizer.T("No file chosen")
+            : IsInteractiveMode && IsDownloadImage ? Localizer.T("Chosen in WinPE") : DownloadRelease.Label,
+        IsInteractiveMode ? null : IsLocalImage ? LocalEditionId : DownloadEditionId,
         IsIncludeOfficialImage ? Localizer.T("on media") : null,
         LocaleLanguage);
 
     public string DiskSummary => Join(
-        WipeScope.Label,
+        IsInteractiveMode ? null : WipeScope.Label,
         PartitionLayout.Label,
         CompactOs ? "CompactOS" : null);
 
@@ -46,7 +47,7 @@ public sealed partial class WinPeAutonomousConfigViewModel
 
     public string SafetySummary => Join(
         IsInteractiveMode ? null : Format("Countdown {0} s", SafetyCountdownSeconds ?? 30),
-        PostInstallAction.Label,
+        IsInteractiveMode ? null : PostInstallAction.Label,
         BlockOnBattery ? Localizer.T("Blocks on battery") : WarnOnBattery ? Localizer.T("Warns on battery") : null,
         HighPerformancePowerPlan ? Localizer.T("High performance") : null,
         LogToMedia ? Localizer.T("Logs") : null,

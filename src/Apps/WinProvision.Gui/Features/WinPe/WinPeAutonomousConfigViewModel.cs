@@ -234,11 +234,10 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsInteractiveMode))]
     [NotifyPropertyChangedFor(nameof(HasDestructiveDiskWarning))]
     [NotifyPropertyChangedFor(nameof(DownloadEditionIdLabel))]
-    [NotifyPropertyChangedFor(nameof(WipeScopeLabel))]
     [NotifyPropertyChangedFor(nameof(BlockRepeatInstallLabel))]
     [NotifyPropertyChangedFor(nameof(DiskSectionSubtitle))]
     [NotifyPropertyChangedFor(nameof(SafetySectionSubtitle))]
-    [NotifyPropertyChangedFor(nameof(ShowDiskTieBreakerOrSecondaryRow))]
+    [NotifyPropertyChangedFor(nameof(ShowSecondaryDataLabel))]
     private WinPeChoice<WinPeExecutionMode> _executionMode;
     [ObservableProperty] private string _localeLanguage = "pt-BR";
     [ObservableProperty] private string _localeKeyboard = "0416:00010416";
@@ -288,17 +287,14 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     public string DownloadEditionIdLabel => IsInteractiveMode
         ? Localizer.T("Default edition")
         : Localizer.T("Edition ID");
-    public string WipeScopeLabel => IsInteractiveMode
-        ? Localizer.T("Default wipe scope")
-        : Localizer.T("Format scope");
     public string BlockRepeatInstallLabel => IsInteractiveMode
         ? Localizer.T("Warn about repeat installation on same disk")
         : Localizer.T("Block repeat installation on same disk");
     public string DiskSectionSubtitle => IsInteractiveMode
-        ? Localizer.T("Default wipe scope, partitions, CompactOS and paging file.")
+        ? Localizer.T("Partitions, CompactOS and paging file.")
         : Localizer.T("Wipe scope, Windows disk selection, partitions, CompactOS and paging file.");
     public string SafetySectionSubtitle => IsInteractiveMode
-        ? Localizer.T("Repeat-install warning, battery checks, post-install action and error shell.")
+        ? Localizer.T("Repeat-install warning, battery checks, reboot countdown and error shell.")
         : Localizer.T("Countdown before wiping, repeat-install protection, battery checks, post-install action and error shell.");
 
     // ---- 1. Imagem ----
@@ -335,7 +331,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsMultiDiskWipe))]
     [NotifyPropertyChangedFor(nameof(HasDestructiveDiskWarning))]
-    [NotifyPropertyChangedFor(nameof(ShowDiskTieBreakerOrSecondaryRow))]
+    [NotifyPropertyChangedFor(nameof(ShowSecondaryDataLabel))]
     private WinPeChoice<WinPeWipeScope> _wipeScope;
 
     [ObservableProperty] private WinPeChoice<WinPeOsDiskPolicy> _osDiskPolicy;
@@ -355,11 +351,11 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [ObservableProperty] private bool _compactOs;
 
     public bool IsMultiDiskWipe => WipeScope.Value != WinPeWipeScope.OsDiskOnly;
-    public bool ShowDiskTieBreakerOrSecondaryRow => !IsInteractiveMode || IsMultiDiskWipe;
+    // No interativo o escopo é escolhido no WinPE, então o rótulo pode ser necessário.
+    public bool ShowSecondaryDataLabel => IsInteractiveMode || IsMultiDiskWipe;
     public bool HasRecoveryPartition => RecoveryMode.Value == WinPeRecoveryMode.Partition;
     public bool HasDestructiveDiskWarning =>
-        WipeScope.Value != WinPeWipeScope.OsDiskOnly
-        || (!IsInteractiveMode && AllowUnknownMediaType)
+        (!IsInteractiveMode && (WipeScope.Value != WinPeWipeScope.OsDiskOnly || AllowUnknownMediaType))
         || (IsDownloadImage && DownloadStrategy.Value == WinPeDownloadStrategy.WipeThenDownload);
 
     // ---- 3. Rede ----
@@ -537,7 +533,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             },
             Disk = new WinPeDiskConfig
             {
-                WipeScope = WipeScope.Value,
+                WipeScope = isInteractive ? defaultDisk.WipeScope : WipeScope.Value,
                 OsDisk = isInteractive ? defaultDisk.OsDisk : OsDiskPolicy.Value,
                 OsDiskTieBreaker = isInteractive ? defaultDisk.OsDiskTieBreaker : OsDiskTieBreaker.Value,
                 SecondaryDataLabelPrefix = SecondaryDataLabelPrefix.Trim(),
@@ -620,7 +616,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
                 LogToMedia = LogToMedia,
                 PauseBeforeWipe = isInteractive ? defaultBehavior.PauseBeforeWipe : PauseBeforeWipe,
                 PauseBeforeReboot = PauseBeforeReboot,
-                PostInstallAction = PostInstallAction.Value,
+                PostInstallAction = isInteractive ? defaultBehavior.PostInstallAction : PostInstallAction.Value,
                 RebootCountdownSeconds = ToInt(RebootCountdownSeconds, 10),
                 OpenShellOnFatalError = FatalErrorShell.Value,
             },
@@ -971,6 +967,8 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             EditionIndex = TryParseNullableInt(LocalEditionIndexText, out var parsedEditionIndex) ? parsedEditionIndex : -1,
             ExpectedSha256 = NullIfWhiteSpace(LocalExpectedSha256),
         };
+        if (IsInteractiveMode)
+            local = local with { EditionIndex = null };
         if (IsLocalImage)
             return local;
 

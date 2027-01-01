@@ -641,9 +641,11 @@ public sealed class WinPeAutonomousViewModelTests
         Assert.Equal(defaultSafety.CountdownSeconds, interactive.Safety.CountdownSeconds);
         Assert.Equal(defaultBehavior.PauseBeforeWipe, interactive.Behavior.PauseBeforeWipe);
 
+        // O WinPE pergunta o que apagar: a mídia leva o padrão.
+        Assert.Equal(defaultDisk.WipeScope, interactive.Disk.WipeScope);
+
         // Campos mantidos no interativo não são neutralizados.
         Assert.False(interactive.Safety.BlockRepeatInstall);
-        Assert.Equal(WinPeWipeScope.AllHdd, interactive.Disk.WipeScope);
         Assert.Equal("Enterprise", interactive.Image.Download.EditionId);
         Assert.Equal("Education", interactive.Image.Local.EditionId);
 
@@ -683,9 +685,9 @@ public sealed class WinPeAutonomousViewModelTests
         Assert.False(config.HasDestructiveDiskWarning);
         Assert.Contains(nameof(WinPeAutonomousConfigViewModel.HasDestructiveDiskWarning), changed);
 
-        // Outras opções destrutivas continuam ativando o aviso no interativo.
+        // O escopo é escolhido no WinPE: o valor oculto não gera aviso no interativo.
         config.WipeScope = config.WipeScopes.First(c => c.Value == WinPeWipeScope.AllSsd);
-        Assert.True(config.HasDestructiveDiskWarning);
+        Assert.False(config.HasDestructiveDiskWarning);
 
         config.WipeScope = config.WipeScopes.First(c => c.Value == WinPeWipeScope.OsDiskOnly);
         Assert.False(config.HasDestructiveDiskWarning);
@@ -711,46 +713,48 @@ public sealed class WinPeAutonomousViewModelTests
         config.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
         Assert.Equal(Localizer.T("Edition ID"), config.DownloadEditionIdLabel);
-        Assert.Equal(Localizer.T("Format scope"), config.WipeScopeLabel);
         Assert.Equal(Localizer.T("Block repeat installation on same disk"), config.BlockRepeatInstallLabel);
         Assert.Equal(Localizer.T("Wipe scope, Windows disk selection, partitions, CompactOS and paging file."), config.DiskSectionSubtitle);
         Assert.Equal(Localizer.T("Countdown before wiping, repeat-install protection, battery checks, post-install action and error shell."), config.SafetySectionSubtitle);
-        Assert.True(config.ShowDiskTieBreakerOrSecondaryRow);
+        Assert.False(config.ShowSecondaryDataLabel);
 
         changed.Clear();
         config.ExecutionMode = config.ExecutionModes.First(c => c.Value == WinPeExecutionMode.Interactive);
 
         Assert.Equal(Localizer.T("Default edition"), config.DownloadEditionIdLabel);
-        Assert.Equal(Localizer.T("Default wipe scope"), config.WipeScopeLabel);
         Assert.Equal(Localizer.T("Warn about repeat installation on same disk"), config.BlockRepeatInstallLabel);
-        Assert.Equal(Localizer.T("Default wipe scope, partitions, CompactOS and paging file."), config.DiskSectionSubtitle);
-        Assert.Equal(Localizer.T("Repeat-install warning, battery checks, post-install action and error shell."), config.SafetySectionSubtitle);
-        Assert.False(config.ShowDiskTieBreakerOrSecondaryRow);
+        Assert.Equal(Localizer.T("Partitions, CompactOS and paging file."), config.DiskSectionSubtitle);
+        Assert.Equal(Localizer.T("Repeat-install warning, battery checks, reboot countdown and error shell."), config.SafetySectionSubtitle);
+        Assert.True(config.ShowSecondaryDataLabel);
 
         Assert.Contains(nameof(WinPeAutonomousConfigViewModel.IsInteractiveMode), changed);
         Assert.Contains(nameof(WinPeAutonomousConfigViewModel.DownloadEditionIdLabel), changed);
-        Assert.Contains(nameof(WinPeAutonomousConfigViewModel.WipeScopeLabel), changed);
         Assert.Contains(nameof(WinPeAutonomousConfigViewModel.BlockRepeatInstallLabel), changed);
         Assert.Contains(nameof(WinPeAutonomousConfigViewModel.DiskSectionSubtitle), changed);
         Assert.Contains(nameof(WinPeAutonomousConfigViewModel.SafetySectionSubtitle), changed);
-        Assert.Contains(nameof(WinPeAutonomousConfigViewModel.ShowDiskTieBreakerOrSecondaryRow), changed);
-
-        // No interativo, a segunda linha volta a aparecer quando há limpeza multi-disco.
-        changed.Clear();
-        config.WipeScope = config.WipeScopes.First(c => c.Value == WinPeWipeScope.AllSsd);
-        Assert.True(config.ShowDiskTieBreakerOrSecondaryRow);
-        Assert.Contains(nameof(WinPeAutonomousConfigViewModel.ShowDiskTieBreakerOrSecondaryRow), changed);
-
-        config.WipeScope = config.WipeScopes.First(c => c.Value == WinPeWipeScope.OsDiskOnly);
-        Assert.False(config.ShowDiskTieBreakerOrSecondaryRow);
+        Assert.Contains(nameof(WinPeAutonomousConfigViewModel.ShowSecondaryDataLabel), changed);
 
         config.ExecutionMode = config.ExecutionModes.First(c => c.Value == WinPeExecutionMode.Autonomous);
         Assert.Equal(Localizer.T("Edition ID"), config.DownloadEditionIdLabel);
-        Assert.Equal(Localizer.T("Format scope"), config.WipeScopeLabel);
         Assert.Equal(Localizer.T("Block repeat installation on same disk"), config.BlockRepeatInstallLabel);
         Assert.Equal(Localizer.T("Wipe scope, Windows disk selection, partitions, CompactOS and paging file."), config.DiskSectionSubtitle);
         Assert.Equal(Localizer.T("Countdown before wiping, repeat-install protection, battery checks, post-install action and error shell."), config.SafetySectionSubtitle);
-        Assert.True(config.ShowDiskTieBreakerOrSecondaryRow);
+        Assert.False(config.ShowSecondaryDataLabel);
+    }
+
+    [Fact]
+    public void InteractiveModeDropsWhatWinPeAsksFromBuildConfig()
+    {
+        var config = CreateViewModel(ReadyStatus()).Config;
+        config.PostInstallAction = config.PostInstallActions.First(c => c.Value == WinPePostInstallAction.Shutdown);
+        config.LocalEditionIndexText = "3";
+        config.ImageSource = config.ImageSources.First(c => c.Value == WinPeImageSource.LocalMedia);
+        config.ExecutionMode = config.ExecutionModes.First(c => c.Value == WinPeExecutionMode.Interactive);
+
+        var built = config.BuildConfig();
+
+        Assert.Equal(new WinPeBehaviorConfig().PostInstallAction, built.Behavior.PostInstallAction);
+        Assert.Null(built.Image.Local.EditionIndex);
     }
 
     [Fact]

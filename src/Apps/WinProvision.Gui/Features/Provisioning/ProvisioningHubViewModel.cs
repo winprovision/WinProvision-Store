@@ -88,6 +88,13 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
                 or nameof(WinPeAutonomousConfigViewModel.OemSourceDirectory))
                 SyncOemToAnswerFile();
 
+            if (e.PropertyName is nameof(WinPeAutonomousConfigViewModel.ExecutionMode)
+                or nameof(WinPeAutonomousConfigViewModel.ImageSource))
+            {
+                OnPropertyChanged(nameof(ShowTargetImageChoice));
+                OnPropertyChanged(nameof(ShowTargetChosenInWinPe));
+            }
+
             if (e.PropertyName is nameof(WinPeAutonomousConfigViewModel.SelectedLanguageOption)
                 or nameof(WinPeAutonomousConfigViewModel.SelectedKeyboardOption))
                 SyncLocaleToWinPe();
@@ -128,6 +135,14 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
     }
 
     public ProvisioningTargetViewModel Target { get; }
+
+    /// <summary>
+    /// Versão e edição do seletor. No interativo o WinPE pergunta as duas; só a imagem incluída
+    /// na mídia precisa delas aqui, para saber o que baixar.
+    /// </summary>
+    public bool ShowTargetImageChoice => !WinPe.Config.IsInteractiveMode || WinPe.Config.IsIncludeOfficialImage;
+
+    public bool ShowTargetChosenInWinPe => !ShowTargetImageChoice;
 
     /// <summary>Perfil (aba Configurações) e arquivo de resposta (aba Arquivo de Resposta).</summary>
     public ProvisioningViewModel Settings { get; }

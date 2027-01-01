@@ -67,7 +67,7 @@
         </Border>
         <Border Classes="winpe-info" IsVisible="{Binding Config.IsInteractiveMode}">
           <TextBlock TextWrapping="Wrap" FontSize="12"
-                     Text="{t:Translate 'In WinPE you choose the edition (when downloading the image), the Windows disk, and what to erase. You can go back and refresh the disks, and you must type APAGAR; everything else comes from this configuration.'}"/>
+                     Text="{t:Translate 'In WinPE you choose the system, the Windows disk, what to erase, the extras and the final action, and you must type APAGAR. Only what WinPE does not ask is shown here.'}"/>
         </Border>
 
         <!-- Pré-requisitos (ADK) -->
@@ -197,7 +197,7 @@
                 </Grid>
               </StackPanel>
               <UniformGrid Columns="2">
-                <StackPanel Spacing="4" Margin="0,0,10,0">
+                <StackPanel Spacing="4" Margin="0,0,10,0" IsVisible="{Binding !Config.IsInteractiveMode}">
                   <TextBlock Classes="winpe-label" Text="{t:Translate Edition index (optional)}"/>
                   <TextBox Text="{Binding Config.LocalEditionIndexText}" PlaceholderText="1"/>
                 </StackPanel>
@@ -242,23 +242,23 @@
 
             <TextBlock Classes="winpe-hint" Text="{t:Translate Safety guarantee: the WinPE USB flash drive is never formatted by the installer.}"/>
 
-            <UniformGrid Rows="1" ColumnSpacing="12">
+            <UniformGrid Rows="1" ColumnSpacing="12" IsVisible="{Binding !Config.IsInteractiveMode}">
               <StackPanel Spacing="4">
-                <TextBlock Classes="winpe-label" Text="{Binding Config.WipeScopeLabel}"/>
+                <TextBlock Classes="winpe-label" Text="{t:Translate Format scope}"/>
                 <ComboBox ItemsSource="{Binding Config.WipeScopes}" SelectedItem="{Binding Config.WipeScope}" HorizontalAlignment="Stretch"/>
               </StackPanel>
-              <StackPanel Spacing="4" IsVisible="{Binding !Config.IsInteractiveMode}">
+              <StackPanel Spacing="4">
                 <TextBlock Classes="winpe-label" Text="{t:Translate Windows target disk}"/>
                 <ComboBox ItemsSource="{Binding Config.OsDiskPolicies}" SelectedItem="{Binding Config.OsDiskPolicy}" HorizontalAlignment="Stretch"/>
               </StackPanel>
             </UniformGrid>
 
-            <UniformGrid Rows="1" ColumnSpacing="12" IsVisible="{Binding Config.ShowDiskTieBreakerOrSecondaryRow}">
+            <UniformGrid Rows="1" ColumnSpacing="12">
               <StackPanel Spacing="4" IsVisible="{Binding !Config.IsInteractiveMode}">
                 <TextBlock Classes="winpe-label" Text="{t:Translate Tie-breaker when multiple disks match}"/>
                 <ComboBox ItemsSource="{Binding Config.OsDiskTieBreakers}" SelectedItem="{Binding Config.OsDiskTieBreaker}" HorizontalAlignment="Stretch"/>
               </StackPanel>
-              <StackPanel Spacing="4" IsVisible="{Binding Config.IsMultiDiskWipe}">
+              <StackPanel Spacing="4" IsVisible="{Binding Config.ShowSecondaryDataLabel}">
                 <TextBlock Classes="winpe-label" Text="{t:Translate Secondary disk label prefix}"/>
                 <TextBox Text="{Binding Config.SecondaryDataLabelPrefix}" PlaceholderText="Data"/>
               </StackPanel>
@@ -498,7 +498,7 @@
                 <TextBlock Classes="winpe-label" Text="{t:Translate Pre-wipe countdown (s)}"/>
                 <NumericUpDown Value="{Binding Config.SafetyCountdownSeconds}" Minimum="0" Maximum="120" Increment="5" FormatString="0"/>
               </StackPanel>
-              <StackPanel Spacing="4">
+              <StackPanel Spacing="4" IsVisible="{Binding !Config.IsInteractiveMode}">
                 <TextBlock Classes="winpe-label" Text="{t:Translate Post-install action}"/>
                 <ComboBox ItemsSource="{Binding Config.PostInstallActions}" SelectedItem="{Binding Config.PostInstallAction}" HorizontalAlignment="Stretch"/>
               </StackPanel>

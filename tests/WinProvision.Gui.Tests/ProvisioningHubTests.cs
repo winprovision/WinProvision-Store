@@ -40,6 +40,24 @@ public sealed class ProvisioningHubTests : IDisposable
         layoutStore: layoutStore);
 
     [Fact]
+    public void InteractiveModeHidesVersionAndEditionUnlessTheImageGoesOnTheMedia()
+    {
+        var hub = Create(new WinPeViewModelTests.FakeDetector(() => Missing));
+        var config = hub.WinPe.Config;
+        Assert.True(hub.ShowTargetImageChoice);
+
+        var changed = new List<string?>();
+        hub.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        config.ExecutionMode = config.ExecutionModes.First(c => c.Value == WinPeExecutionMode.Interactive);
+        Assert.False(hub.ShowTargetImageChoice);
+        Assert.True(hub.ShowTargetChosenInWinPe);
+        Assert.Contains(nameof(ProvisioningHubViewModel.ShowTargetImageChoice), changed);
+
+        config.ImageSource = config.ImageSources.First(c => c.Value == WinPeImageSource.IncludeOfficialEsd);
+        Assert.True(hub.ShowTargetImageChoice);
+    }
+
+    [Fact]
     public async Task ItOpensOnWinPeAndChecksTheAdkOnWinPeAndMediaTabs()
     {
         var detector = new WinPeViewModelTests.FakeDetector(() => Missing);
