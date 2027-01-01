@@ -1,14 +1,14 @@
 using System.Diagnostics;
-using System.Security.Cryptography;
 using WinProvision.Contracts.Operations;
-using WinProvision.Contracts.Packages;
 using WinProvision.Contracts.Provisioning;
 
 namespace WinProvision.Providers.Provisioning.Profile;
 
 /// <summary>
-/// Aplica um perfil na ordem: validação → tema → barra de tarefas → papel de parede → política de bloqueio → sistema → pacotes → Office → recursos avançados.
+/// Aplica um perfil na ordem: validação → tema → barra de tarefas → papel de parede → política de bloqueio → sistema → recursos avançados
+/// → tela de bloqueio → aparência e sistema restantes (<see cref="ProfileChanges"/>) → ajustes do catálogo → remoção de aplicativos. Cada ajuste e cada aplicativo é uma etapa.
 /// Uma etapa que falha não impede as demais, exceto a validação. Com <c>dryRun</c> só descreve o que faria.
+/// Com <c>applyToNewUsers</c>, os ajustes de usuário também vão para o perfil Default (etapas <c>newUsers:*</c>).
 /// </summary>
 public sealed class ProvisioningRunner(
     ThemeApplier theme,
@@ -16,30 +16,57 @@ public sealed class ProvisioningRunner(
     SystemSettingsApplier settings,
     WallpaperApplier wallpaper,
     WallpaperLockPolicy wallpaperLock,
-    IProfilePackageApplier packages,
     TerminalSettingsApplier terminal,
     AdvancedFeaturesApplier advanced,
     ProvisioningLog? log = null,
     IDesktopShell? desktop = null,
-    IProfileOfficeApplier? office = null,
-    ProvisioningCheckpointStore? checkpoints = null,
     MachineSettingsApplier? machine = null,
-    TempCleanupApplier? cleanup = null)
+    WindowsChangesApplier? windows = null,
+    LockScreenImageApplier? lockImage = null,
+    ElevationGate? gate = null,
+    NewUsersApplier? newUsers = null)
 {
     private readonly ProvisioningLog _log = log ?? ProvisioningLog.Default;
 
+    // Só para listar as etapas: nada vai para o histórico.
+    private bool _quiet;
+
+    private const string AlreadyDone = "já processado anteriormente.";
+
+    /// <summary>Repetir só adianta quando a causa pode passar sozinha; uma recusa do UAC nunca é pedida de novo.</summary>
+    public static bool IsWorthRetrying(OperationResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return !result.IsSuccess
+            && result.Status is not (OperationStatus.NeedsReboot or OperationStatus.RequiresElevation or OperationStatus.Cancelled)
+            && result.ErrorCode is not (OperationErrorCode.ElevationRequired or OperationErrorCode.InvalidArgument
+                or OperationErrorCode.NotSupported or OperationErrorCode.HashMismatch or OperationErrorCode.Cancelled);
+    }
+
     /// <summary>Cancelar interrompe na etapa atual e lança <see cref="OperationCanceledException"/>; o que já foi aplicado permanece.</summary>
-    public async Task<ProvisioningReport> RunAsync(
+    public Task<ProvisioningReport> RunAsync(
         LoadedProfile loaded,
         bool dryRun = false,
-        IProgress<OperationProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        bool applyToNewUsers = false,
+        CancellationToken cancellationToken = default) =>
+        RunAsync(loaded, new ProvisioningRunHooks(), dryRun, applyToNewUsers, cancellationToken);
+
+    public async Task<ProvisioningReport> RunAsync(
+        LoadedProfile loaded,
+        ProvisioningRunHooks hooks,
+        bool dryRun,
+        bool applyToNewUsers,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(loaded);
-        packages.BeginRun();
+        ArgumentNullException.ThrowIfNull(hooks);
+        _quiet = dryRun && hooks.Planned is not null;
+        gate?.Reset();
+        // Um só pedido de administrador para os itens de máquina deste lote; os de usuário rodam neste processo.
+        await using var batch = dryRun ? null : gate?.BeginBatch();
         try
         {
-            return await RunCoreAsync(loaded, dryRun, progress, cancellationToken).ConfigureAwait(false);
+            return await RunCoreAsync(loaded, hooks, dryRun, applyToNewUsers, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -69,21 +96,22 @@ public sealed class ProvisioningRunner(
 
     private async Task<ProvisioningReport> RunCoreAsync(
         LoadedProfile loaded,
+        ProvisioningRunHooks hooks,
         bool dryRun,
-        IProgress<OperationProgress>? progress,
+        bool applyToNewUsers,
         CancellationToken cancellationToken)
     {
         var profile = loaded.Profile;
         var steps = new List<ProvisioningStep>();
         var shellChanged = false;
-        var checkpoint = dryRun ? null : checkpoints?.Open(profile.Metadata?.Name ?? string.Empty);
-        _log.Write($"{ProvisioningHistory.Start}{(dryRun ? " (dry-run)" : string.Empty)}: {profile.Metadata?.Name ?? "perfil sem nome"}.");
+        Log($"{ProvisioningHistory.Start}{(dryRun ? " (dry-run)" : string.Empty)}: {profile.Metadata?.Name ?? "perfil sem nome"}.");
 
         var errors = ProvisioningProfileValidator.Validate(profile);
         if (errors.Count > 0)
         {
             Add(steps, "validation", ProvisioningStepStatus.Failed, string.Join(" ", errors), 0);
-            _log.Write(ProvisioningHistory.End);
+            hooks.Finished(steps[^1], "validar o perfil");
+            Log(ProvisioningHistory.End);
             return new ProvisioningReport(dryRun, steps);
         }
 
@@ -99,7 +127,7 @@ public sealed class ProvisioningRunner(
             Add(steps, "theme", ProvisioningStepStatus.Skipped, "o perfil não define tema.", 0);
         }
 
-        if (profile.Appearance?.Taskbar is { } taskbarSection)
+        if (profile.Appearance?.Taskbar is { } taskbarSection && TaskbarApplier.HasSettings(taskbarSection))
         {
             if (await StepAsync("taskbar", "ajustar a barra de tarefas", () => taskbar.ApplyAsync(taskbarSection, cancellationToken)))
                 shellChanged = true;
@@ -129,7 +157,8 @@ public sealed class ProvisioningRunner(
 
         var system = profile.System;
         if (system?.Explorer is { } explorer
-            && (explorer.ShowFileExtensions is not null || explorer.ShowHiddenFiles is not null || explorer.OpenExplorerToThisPc is not null))
+            && (explorer.ShowFileExtensions is not null || explorer.ShowHiddenFiles is not null || explorer.ShowProtectedFiles is not null
+                || explorer.OpenExplorerToThisPc is not null))
         {
             if (await StepAsync("explorer", "ajustar o Explorador (vale nas próximas janelas)", () => Task.FromResult(settings.ApplyExplorer(explorer))))
                 shellChanged = true;
@@ -156,51 +185,17 @@ public sealed class ProvisioningRunner(
             await MachineStepAsync("computerName", $"renomear o computador para {computerName}",
                 m => m.ApplyComputerNameAsync(computerName, cancellationToken));
 
-        foreach (var package in profile.Software?.Packages ?? [])
-        {
-            var item = new PackageApplyItem(
-                package.Provider == "store" ? "msstore" : package.Provider!,
-                package.Id!,
-                Version: null,
-                package.Scope switch { "user" => PackageScope.User, "machine" => PackageScope.Machine, _ => PackageScope.Default });
-            var name = $"package:{package.Provider}:{package.Id}";
-            var description = $"instalar {package.DisplayName ?? package.Id}";
-            var key = $"{name}:{item.Scope}";
-            cancellationToken.ThrowIfCancellationRequested();
-            if (AlreadyHandled(name, key, description))
-                continue;
-
-            if (!dryRun && await packages.IsInstalledAsync(item, cancellationToken).ConfigureAwait(false))
-            {
-                Add(steps, name, ProvisioningStepStatus.Skipped, $"{package.DisplayName ?? package.Id} já está instalado.", 0);
-                continue;
-            }
-
-            checkpoint?.Set(key, CheckpointState.Started);
-            try
-            {
-                Remember(key, await StepAsync(name, description,
-                    () => packages.InstallAsync(item, progress, cancellationToken)));
-            }
-            catch (OperationCanceledException)
-            {
-                // Cancelado pela pessoa: tentar de novo é o esperado. Só uma queda deixa o item incerto.
-                checkpoint?.Forget(key);
-                throw;
-            }
-        }
-
-        if (profile.Software?.Office is { } officeSection)
-            await OfficeStepAsync(officeSection);
-
-        // Depois dos pacotes: o Terminal e os aplicativos associados podem ter acabado de ser instalados.
         if (system?.Terminal is { } terminalSection)
             await StepAsync("terminal", "ajustar o Windows Terminal", () => Task.FromResult(terminal.Apply(terminalSection)));
 
         // Os valores das variáveis não vão para o log.
         foreach (var variable in system?.EnvironmentVariables ?? [])
-            await StepAsync($"env:{variable.Scope}:{variable.Name}", $"gravar a variável {variable.Name}",
-                () => advanced.ApplyVariableAsync(variable, cancellationToken));
+        {
+            var name = $"env:{variable.Scope}:{variable.Name}";
+            var description = $"gravar a variável {variable.Name}";
+            Task<OperationResult> Apply() => advanced.ApplyVariableAsync(variable, cancellationToken);
+            await (variable.Scope == EnvironmentScope.User ? StepAsync(name, description, Apply) : StepAsync(name, description, Apply));
+        }
 
         if (system?.FileAssociations is { Count: > 0 } associations)
             await StepAsync("fileAssociations", $"importar {associations.Count} associação(ões) para as novas contas de usuário",
@@ -210,144 +205,155 @@ public sealed class ProvisioningRunner(
             await StepAsync($"drive:{drive.Letter}", $"mapear {drive.Letter} para {drive.Path}",
                 () => advanced.ApplyDriveAsync(drive, cancellationToken));
 
-        // Por último: os instaladores acabaram de usar as pastas temporárias.
-        if (system?.TempCleanup is { } temp && (temp.UserTemp == true || temp.WindowsTemp == true))
-            await StepAsync("tempCleanup", "apagar arquivos temporários antigos", () => cleanup is null
-                ? Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "a limpeza não está disponível neste host."))
-                : cleanup.ApplyAsync(temp, cancellationToken));
+        var lockScreen = profile.Appearance?.LockScreen;
+        if (lockScreen?.Image is { } image)
+            await StepAsync("lockScreenImage", "definir a imagem da tela de bloqueio", () => lockImage is null
+                ? Unavailable()
+                : lockImage.ApplyAsync(image, loaded.Assets, cancellationToken));
+        if (lockScreen?.DisableTips == true)
+            await ChangeStepAsync("lockScreenTips", "desligar as dicas e os anúncios da tela de bloqueio", WindowsChanges.LockScreenTips);
+        foreach (var setting in ProfileChanges.Build(profile))
+        {
+            if (await ChangeStepAsync(setting.Name, setting.Description, setting.Change) && setting.Visual)
+                shellChanged = true;
+        }
+
+        foreach (var id in system?.Tweaks ?? [])
+            await ChangeStepAsync($"tweak:{id}", $"aplicar o ajuste {WindowsCatalogs.Tweaks.First(t => t.Id == id).Name}",
+                WindowsChanges.Tweak(id));
+        foreach (var id in system?.RemovedApps ?? [])
+        {
+            var app = WindowsCatalogs.Apps.First(a => a.Id == id);
+            await ChangeStepAsync($"app:{id}", $"remover {app.Name}", WindowsChanges.Removal(app));
+        }
+
+        if (applyToNewUsers)
+            await NewUsersStepsAsync();
 
         if (shellChanged && !dryRun)
             RefreshShell();
 
-        if (steps.All(step => step.Status != ProvisioningStepStatus.Failed && !step.Warning))
-            checkpoint?.Clear();
-
-        _log.Write(ProvisioningHistory.End);
+        Log(ProvisioningHistory.End);
 
         return new ProvisioningReport(dryRun, steps);
 
-        // Falha do Office é aviso: o restante do perfil já valeu e o Office pode ser reinstalado depois.
-        async Task OfficeStepAsync(OfficeSection section)
+        static Task<OperationResult> Unavailable() =>
+            Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "este ajuste não está disponível neste host."));
+
+        async Task NewUsersStepsAsync()
         {
-            var description = section.ConfigurationFile is not null ? "instalar o Office pelo configuration.xml do perfil" : $"instalar o Office {section.ProductId}";
+            cancellationToken.ThrowIfCancellationRequested();
+            var items = NewUsersPlan.Build(profile);
+            if (windows?.IsBeforeWindows11 == true)
+            {
+                items = [.. items.Select(item => item.Windows11Only
+                    ? item with { Hive = [], Logon = [], Warning = WindowsChangesApplier.OnlyWindows11 }
+                    : item)];
+            }
+
             if (dryRun)
             {
-                Add(steps, "office", ProvisioningStepStatus.Skipped, $"dry-run: {description}.", 0);
+                foreach (var item in items)
+                {
+                    hooks.Planned?.Invoke($"newUsers:{item.Name}", $"para novos usuários, {item.Description}");
+                    Add(steps, $"newUsers:{item.Name}", ProvisioningStepStatus.Skipped,
+                        $"dry-run: para novos usuários, {item.Description}{(item.Warning is { } w ? $": {w}" : ".")}", 0);
+                }
+
                 return;
             }
 
-            var key = $"office:{section.ProductId}:{section.Channel}:{section.Architecture}:{section.ConfigurationFile?.Sha256}:"
-                + $"{string.Join(',', section.Languages ?? [])}:{string.Join(',', section.ExcludedApps ?? [])}";
-            if (AlreadyHandled("office", key, description))
-                return;
+            // Os itens vão juntos num único script: ou todos já estão feitos, ou todos são refeitos.
+            if (items.Count > 0 && items.All(item => hooks.IsDone($"newUsers:{item.Name}")))
+            {
+                foreach (var item in items)
+                {
+                    Add(steps, $"newUsers:{item.Name}", ProvisioningStepStatus.Skipped, AlreadyDone, 0);
+                    hooks.Finished(steps[^1], $"para novos usuários, {item.Description}");
+                }
 
-            checkpoint?.Set(key, CheckpointState.Started);
+                return;
+            }
+
+            if (items.Count > 0)
+                hooks.Starting("newUsers", "aplicar os ajustes para novos usuários");
             var watch = Stopwatch.StartNew();
-            OperationResult result;
-            try
+            IReadOnlyList<(NewUserItem Item, OperationResult Result)> results;
+            for (var attempt = 0; ; attempt++)
             {
-                result = office is null
-                    ? OperationResult.Fail(OperationErrorCode.NotSupported, "a instalação do Office não está disponível neste host.")
-                    : await PrepareOfficeAsync(section) is { } request
-                        ? await office.InstallAsync(request, progress, cancellationToken).ConfigureAwait(false)
-                        : OperationResult.Fail(OperationErrorCode.InvalidArgument, "não foi possível obter o configuration.xml do perfil.");
-                if (!result.IsSuccess)
-                    cancellationToken.ThrowIfCancellationRequested();
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                checkpoint?.Forget(key);
-                throw;
-            }
-            catch (Exception ex)
-            {
-                result = OperationResult.Fail(OperationErrorCode.Unknown, ex.Message);
+                try
+                {
+                    results = newUsers is null
+                        ? [.. items.Select(item => (item, Unavailable().Result))]
+                        : await newUsers.ApplyAsync(items, loaded.Assets, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    results = [.. items.Select(item => (item, OperationResult.Fail(OperationErrorCode.Unknown, ex.Message)))];
+                }
+
+                if (attempt >= hooks.Retries || !results.Any(r => IsWorthRetrying(r.Result)))
+                    break;
+                await hooks.Delay(cancellationToken).ConfigureAwait(false);
             }
 
-            Remember(key, result.IsSuccess);
-            if (result.IsSuccess)
-                Add(steps, "office", ProvisioningStepStatus.Applied, $"{description}.", watch.ElapsedMilliseconds);
-            else
-                Add(steps, "office", ProvisioningStepStatus.Skipped, $"Office não instalado ({result.Message}); o restante do perfil foi aplicado.", watch.ElapsedMilliseconds, warning: true);
-        }
-
-        async Task<ProfileOfficeRequest?> PrepareOfficeAsync(OfficeSection section)
-        {
-            if (section.ConfigurationFile is not { } file)
+            foreach (var (item, result) in results)
             {
-                return new ProfileOfficeRequest(
-                    ProductId: section.ProductId,
-                    Channel: section.Channel,
-                    Languages: section.Languages,
-                    Architecture: section.Architecture == OfficeArchitecture.X86 ? "x86" : "x64",
-                    ExcludedApps: section.ExcludedApps);
-            }
-
-            var local = await loaded.Assets.GetFileAsync(file, cancellationToken).ConfigureAwait(false);
-            if (!local.IsSuccess || local.Value is null)
-                throw new InvalidOperationException(local.Message ?? "configuration.xml não encontrado.");
-
-            await using var stream = File.OpenRead(local.Value);
-            var hash = Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false));
-            if (!hash.Equals(file.Sha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("o configuration.xml não confere com o sha256 do perfil.");
-            return new ProfileOfficeRequest(ConfigurationPath: local.Value);
-        }
-
-        // Instalado antes: pula. Interrompido no meio: pula uma vez e avisa, sem repetir o instalador às cegas.
-        bool AlreadyHandled(string name, string key, string description)
-        {
-            switch (checkpoint?.StateOf(key))
-            {
-                case CheckpointState.Done:
-                    Add(steps, name, ProvisioningStepStatus.Skipped, $"{description}: já concluído numa execução anterior.", 0);
-                    return true;
-                case CheckpointState.Started:
-                    checkpoint.Forget(key);
-                    Add(steps, name, ProvisioningStepStatus.Skipped,
-                        $"{description}: a execução anterior foi interrompida durante este item; confira se ficou instalado e aplique de novo se preciso.", 0, warning: true);
-                    return true;
-                default:
-                    return false;
+                var message = result.IsSuccess && result.Status != OperationStatus.PartialSuccess
+                    ? $"para novos usuários, {item.Description}."
+                    : $"para novos usuários, {item.Description}: {result.Message}";
+                Add(steps, $"newUsers:{item.Name}", result.IsSuccess ? ProvisioningStepStatus.Applied : ProvisioningStepStatus.Failed,
+                    message, watch.ElapsedMilliseconds, result.Status == OperationStatus.PartialSuccess);
+                hooks.Finished(steps[^1], $"para novos usuários, {item.Description}");
             }
         }
 
-        // Falha não fica registrada: a próxima execução tenta de novo.
-        void Remember(string key, bool succeeded)
+        Task<bool> ChangeStepAsync(string name, string description, WindowsChange change)
         {
-            if (succeeded)
-                checkpoint?.Set(key, CheckpointState.Done);
-            else
-                checkpoint?.Forget(key);
+            return StepAsync(name, description, () => windows is null ? Unavailable() : windows.ApplyAsync(change, cancellationToken));
         }
 
         Task<bool> MachineStepAsync(string name, string description, Func<MachineSettingsApplier, Task<OperationResult>> action) =>
-            StepAsync(name, description, () => machine is null
-                ? Task.FromResult(OperationResult.Fail(OperationErrorCode.NotSupported, "este ajuste não está disponível neste host."))
-                : action(machine));
+            StepAsync(name, description, () => machine is null ? Unavailable() : action(machine));
 
         async Task<bool> StepAsync(string name, string description, Func<Task<OperationResult>> action)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (dryRun)
             {
+                hooks.Planned?.Invoke(name, description);
                 Add(steps, name, ProvisioningStepStatus.Skipped, $"dry-run: {description}.", 0);
                 return true;
             }
 
+            if (hooks.IsDone(name))
+            {
+                Add(steps, name, ProvisioningStepStatus.Skipped, AlreadyDone, 0);
+                hooks.Finished(steps[^1], description);
+                return true;
+            }
+
+            hooks.Starting(name, description);
             var watch = Stopwatch.StartNew();
             OperationResult result;
-            try
+            for (var attempt = 0; ; attempt++)
             {
-                result = await action().ConfigureAwait(false);
-                // Os provedores devolvem o cancelamento como resultado; não é uma falha da etapa.
-                if (!result.IsSuccess)
-                    cancellationToken.ThrowIfCancellationRequested();
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-            {
-                // Um provedor que lança (inclusive por tempo esgotado) não pode abortar os demais itens.
-                result = OperationResult.Fail(OperationErrorCode.Unknown, ex.Message);
+                try
+                {
+                    result = await action().ConfigureAwait(false);
+                    // Os provedores devolvem o cancelamento como resultado; não é uma falha da etapa.
+                    if (!result.IsSuccess)
+                        cancellationToken.ThrowIfCancellationRequested();
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    // Um provedor que lança (inclusive por tempo esgotado) não pode abortar os demais itens.
+                    result = OperationResult.Fail(OperationErrorCode.Unknown, ex.Message);
+                }
+
+                if (attempt >= hooks.Retries || !IsWorthRetrying(result))
+                    break;
+                await hooks.Delay(cancellationToken).ConfigureAwait(false);
             }
 
             var message = result.IsSuccess
@@ -356,6 +362,12 @@ public sealed class ProvisioningRunner(
                 : $"{description}: {result.Message}";
             Add(steps, name, result.IsSuccess ? ProvisioningStepStatus.Applied : ProvisioningStepStatus.Failed,
                 message, watch.ElapsedMilliseconds, result.Status == OperationStatus.PartialSuccess);
+            steps[^1] = steps[^1] with
+            {
+                NeedsReboot = result.Status == OperationStatus.NeedsReboot,
+                NeedsNetwork = result.ErrorCode == OperationErrorCode.NetworkUnavailable,
+            };
+            hooks.Finished(steps[^1], description);
             return result.IsSuccess;
         }
     }
@@ -367,6 +379,12 @@ public sealed class ProvisioningRunner(
     private void Add(List<ProvisioningStep> steps, string name, ProvisioningStepStatus status, string message, long duration, bool warning = false)
     {
         steps.Add(new(name, status, message, duration) { Warning = warning });
-        _log.Write($"{name}: {status}{(warning ? " (aviso)" : string.Empty)} - {message}");
+        Log($"{name}: {status}{(warning ? " (aviso)" : string.Empty)} - {message}");
+    }
+
+    private void Log(string line)
+    {
+        if (!_quiet)
+            _log.Write(line);
     }
 }

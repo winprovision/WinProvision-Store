@@ -80,9 +80,6 @@ public static partial class WinPeConfigValidator
 
         if (string.IsNullOrWhiteSpace(locale.Keyboard) || !KeyboardPattern().IsMatch(locale.Keyboard))
             error("locale.keyboard", $"Layout de teclado inválido: '{locale.Keyboard}'.");
-
-        if (string.IsNullOrWhiteSpace(locale.TimeZone) || !TimeZonePattern().IsMatch(locale.TimeZone))
-            error("locale.timeZone", $"Fuso horário inválido: '{locale.TimeZone}'.");
     }
 
     private static void CheckImage(WinPeImageConfig? image, Action<string, string> error)
@@ -209,21 +206,6 @@ public static partial class WinPeConfigValidator
             || (disk.WipeScope == WinPeWipeScope.AllSsd && disk.OsDisk == WinPeOsDiskPolicy.Hdd))
         {
             warn("disk.osDiskAlwaysWiped", "O disco do Windows sempre entra na formatação, mesmo quando sua classe difere de 'wipeScope'.");
-        }
-
-        if (disk.PagingFile is null)
-        {
-            error("disk.pagingFile.missing", "A seção 'disk.pagingFile' é obrigatória.");
-            return;
-        }
-
-        if (!Enum.IsDefined(disk.PagingFile.Mode))
-            error("disk.pagingFile.mode", "Modo do arquivo de paginação inválido.");
-
-        if (disk.PagingFile.Mode == WinPePagingFileMode.Custom
-            && (disk.PagingFile.InitialMb < 16 || disk.PagingFile.MaximumMb < disk.PagingFile.InitialMb))
-        {
-            error("disk.pagingFile.size", "O tamanho máximo do arquivo de paginação deve ser maior ou igual ao inicial (mínimo de 16 MB).");
         }
     }
 
@@ -395,9 +377,6 @@ public static partial class WinPeConfigValidator
             if (!string.IsNullOrEmpty(config.Oem.RelativePath) && !IsSafeRelativePath(config.Oem.RelativePath))
                 error("oem.relativePath", $"Caminho relativo inseguro para 'oem': '{config.Oem.RelativePath}'.");
         }
-
-        if (config.Bootstrap is null)
-            error("bootstrap.missing", "A seção 'bootstrap' é obrigatória.");
     }
 
     private static void CheckSafety(

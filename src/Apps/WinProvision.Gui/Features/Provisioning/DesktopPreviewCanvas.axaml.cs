@@ -15,8 +15,8 @@ namespace WinProvision.Gui.Features.Provisioning;
 public sealed partial class DesktopPreviewCanvas : UserControl
 {
     private const double ScreenWidth = 1920;
-    private const double CanvasWidth = 440;
-    private const double CanvasHeight = 248;
+    private const double CanvasWidth = 596;
+    private const double CanvasHeight = 335;
 
     private ProvisioningViewModel? _model;
     private Bitmap? _bitmap;

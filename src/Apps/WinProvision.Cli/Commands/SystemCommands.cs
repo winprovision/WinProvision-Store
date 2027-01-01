@@ -12,7 +12,6 @@ using WinProvision.Core.Tools;
 using WinProvision.Engine.Base.Bundles;
 using WinProvision.Platform.Scheduler;
 using WinProvision.Platform.Settings;
-using WinProvision.Providers.Provisioning.Orchestrator;
 using WinProvision.Providers.WinProvisionCatalog.Catalog;
 using WinProvision.Cli.Runtime;
 using static WinProvision.Cli.Commands.CliContext;
@@ -253,67 +252,6 @@ internal sealed class SystemCommands(CliContext context)
 
         return context.Emit(cli, "error", ExitCodes.Success, "success",
             $"0x{code:X8}  {entry.Name}  {entry.Description}");
-    }
-
-    public async Task<int> ApplyAsync(CliArguments cli, CancellationToken ct)
-    {
-        var fullPath = Path.GetFullPath(cli.Positional(0)!);
-        if (!File.Exists(fullPath))
-        {
-            return context.Emit(cli, "apply", ExitCodes.Usage, "invalid_argument", null, null,
-                [new CliFailure(fullPath, nameof(OperationErrorCode.InvalidArgument), "perfil não encontrado.")]);
-        }
-
-        var parsed = ProvisioningProfileCodec.Parse(await File.ReadAllTextAsync(fullPath, ct));
-        if (!parsed.IsSuccess || parsed.Value is null)
-        {
-            return context.Emit(cli, "apply", ExitCodes.From(parsed), "invalid_argument", null, null,
-                [FailureOf(fullPath, parsed)]);
-        }
-
-        if (services.Provisioning is null)
-        {
-            return context.Emit(cli, "apply", ExitCodes.Failure, "failed", null, null,
-                [new CliFailure(fullPath, nameof(OperationErrorCode.ProviderUnavailable), "motor de provisionamento indisponível.")]);
-        }
-
-        // Sem --phase a receita veio do roteamento por schemaVersion (FirstLogon): fase interativa, sem parar na primeira falha.
-        var implicitPhase = !cli.Has("phase");
-        var phase = ParsePhase(cli.Value("phase") ?? "interactive");
-        if (parsed.Value.IsEmpty)
-        {
-            return context.Emit(cli, "apply", ExitCodes.Usage, "invalid_argument", null, null,
-                [new CliFailure(fullPath, nameof(OperationErrorCode.InvalidArgument),
-                    "a receita não tem nada para aplicar (tweaks, appxCleanup, office ou packages). Perfis declarativos usam schemaVersion 2.")]);
-        }
-
-        var resumeCommand = phase == ExecutionPhase.SetupComplete
-            ? ProvisioningPaths.Default.BuildResumeCommand(services.ExecutablePath)
-            : null;
-
-        using var log = await OpenPhaseLog(phase);
-        log?.Log(LogLevel.Info, "apply", $"Início da fase {phase} com o perfil {fullPath}.");
-
-        OperationResult result;
-        using (var consoleProgress = context.ProgressFor(cli))
-        {
-            var progress = log is null
-                ? (IProgress<OperationProgress>?)consoleProgress
-                : new PhaseLogProgress(log, consoleProgress);
-
-            using var _ = CliComposition.EnterApplyPhase(phase);
-            result = await services.Provisioning.ApplyAsync(
-                parsed.Value, phase, resumeCommand, implicitPhase || cli.Has("continue-on-error"), progress, ct);
-        }
-        var partial = result.Status == OperationStatus.PartialSuccess;
-        log?.Log(!result.IsSuccess ? LogLevel.Error : partial ? LogLevel.Warning : LogLevel.Info, "apply",
-            $"Fim da fase {phase}: {StatusName(result.Status)} {result.Message}".TrimEnd());
-
-        // Itens pulados pela fase saem com código próprio e a lista deles, nunca como sucesso completo.
-        return partial
-            ? context.Emit(cli, "apply", ExitCodes.Partial, StatusName(result.Status),
-                $"apply PARCIAL: {phase} ({fullPath}). {result.Message}")
-            : context.EmitOperation(cli, "apply", $"{phase} ({fullPath})", result);
     }
 
     /// <summary>
@@ -580,56 +518,4 @@ internal sealed class SystemCommands(CliContext context)
     /// <summary>Uma linha por chave: id = chave, name = valor atual, detail = descrição.</summary>
     private static CliItem SettingItem(SettingDefinition definition, AppSettings settings) =>
         new("setting", null, definition.Key, SettingCatalog.Read(settings, definition), null, null, null, definition.Description);
-
-    private async Task<BoundedFileLogger?> OpenPhaseLog(ExecutionPhase phase)
-    {
-        if (services.LogDirectory is null)
-            return null;
-
-        var name = phase switch
-        {
-            ExecutionPhase.SetupComplete => "setup-complete",
-            ExecutionPhase.FirstLogon => "first-logon",
-            _ => "interactive",
-        };
-
-        try
-        {
-            Directory.CreateDirectory(services.LogDirectory);
-            var limits = services.Settings is null ? new LogSettings() : (await services.Settings.LoadAsync()).Value?.Logs ?? new LogSettings();
-            return new BoundedFileLogger(Path.Combine(services.LogDirectory, $"{name}.log"),
-                limits.MaxMegabytes * 1024L * 1024, limits.BackupCount);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            stderr.WriteLine($"aviso: log em arquivo indisponível: {ex.Message}");
-            return null;
-        }
-    }
-
-    private static ExecutionPhase ParsePhase(string value) => value switch
-    {
-        "setup-complete" => ExecutionPhase.SetupComplete,
-        "first-logon" => ExecutionPhase.FirstLogon,
-        _ => ExecutionPhase.Interactive,
-    };
-
-    /// <summary>
-    /// Encaminha progresso de forma síncrona para o console e registra a decisão de roteamento
-    /// (<c>catalog.route</c>) no log da fase antes que o arquivo de log seja fechado.
-    /// </summary>
-    internal sealed class PhaseLogProgress(IStructuredLogger log, IProgress<OperationProgress>? inner)
-        : IProgress<OperationProgress>
-    {
-        public void Report(OperationProgress value)
-        {
-            if (string.Equals(value.Stage, ProfilePackageApplier.CatalogRouteStage, StringComparison.Ordinal)
-                && value.Message is { Length: > 0 } message)
-            {
-                log.Log(LogLevel.Info, ProfilePackageApplier.CatalogRouteStage, message);
-            }
-
-            inner?.Report(value);
-        }
-    }
 }

@@ -61,5 +61,16 @@
   "Already installed": "Already installed",
   "Run installers that have no digital signature": "Run installers that have no digital signature",
   "Instalar.cmd was not included: this build of the app cannot carry it.": "Instalar.cmd was not included: this build of the app cannot carry it.",
-  "{0} was already installed": "{0} was already installed"
+  "{0} was already installed": "{0} was already installed",
+  "Preparing the package collection...": "Preparing the package collection...",
+  "Installing {0}...": "Installing {0}...",
+  "Applying {0}...": "Applying {0}...",
+  "Applied": "Applied",
+  "Waiting for the internet connection...": "Waiting for the internet connection...",
+  "{0} with warnings.": "{0} with warnings.",
+  "Skipped": "Skipped",
+  "Finished: {0} installed, {1} skipped, {2} failed.": "Finished: {0} installed, {1} skipped, {2} failed.",
+  "It will be tried again at the next sign-in or when the network connects.": "It will be tried again at the next sign-in or when the network connects.",
+  "The installation stopped before finishing. See the log.": "The installation stopped before finishing. See the log.",
+  "Closing this window does not cancel the installation.": "Closing this window does not cancel the installation."
 }

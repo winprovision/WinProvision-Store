@@ -131,7 +131,7 @@ Invoke-Section 'config' {
 
 Invoke-Section 'unattend' {
     $null = Invoke-Cli 'unattend' 'unattend presets --json' -Match 'corporate'
-    foreach ($preset in 'default', 'clean', 'corporate', 'vm') {
+    foreach ($preset in 'default', 'corporate', 'vm') {
         $null = Invoke-Cli 'unattend' "unattend generate --preset $preset --out $work\unattend\$preset.xml"
         Test-Effect 'unattend' "$preset.xml é XML válido" { [xml](Get-Content "$work\unattend\$preset.xml" -Raw -Encoding UTF8) }
         $null = Invoke-Cli 'unattend' "unattend validate $work\unattend\$preset.xml"
@@ -196,19 +196,6 @@ Invoke-Section 'perfil' {
 
     $null = Invoke-Cli 'perfil' "apply $work\profile.json --json" -Expected 0, 1 -TimeoutSec 600
 
-    # Receita no formato antigo, por fase.
-    Set-Json "$work\receita.json" @{
-        schemaVersion = 1
-        tweaks        = @(
-            @{ id = 'maquina'; scope = 'Machine'; subKey = 'SOFTWARE\WinProvisionTeste'; valueName = 'Fase'; value = 7 },
-            @{ id = 'usuario'; scope = 'User'; subKey = 'Software\WinProvisionTeste'; valueName = 'Fase'; value = 8 })
-        packages      = @()
-    }
-    foreach ($phase in 'setup-complete', 'first-logon', 'interactive') {
-        $null = Invoke-Cli 'fases' "apply $work\receita.json --phase $phase --json" -TimeoutSec 600
-    }
-    Test-Effect 'efeito' 'tweak de máquina aplicado' { (Get-Reg 'HKLM:\SOFTWARE\WinProvisionTeste' 'Fase') -eq 7 }
-    Test-Effect 'efeito' 'tweak de usuário aplicado' { (Get-Reg 'HKCU:\Software\WinProvisionTeste' 'Fase') -eq 8 }
 }
 
 Invoke-Section 'agendamento' {

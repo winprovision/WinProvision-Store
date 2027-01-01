@@ -1,3 +1,4 @@
+using WinProvision.Extensions.OfflinePackage;
 using WinProvision.Platform.Leftovers;
 using WinProvision.Providers.WinGet.ComCatalog;
 using WinProvision.Providers.WinGet.ComInstaller;
@@ -21,6 +22,7 @@ using WinProvision.Platform.Notifications;
 using WinProvision.Platform.Scheduler;
 using WinProvision.Core.Storage;
 using WinProvision.Core.Tools;
+using WinProvision.Core.Ipc;
 using WinProvision.Core.Elevation;
 using WinProvision.Engine.Base.NuGet;
 using WinProvision.Extensions.WinPe;
@@ -48,11 +50,9 @@ using WinProvision.Providers.MicrosoftStore.Installer;
 using WinProvision.Providers.MicrosoftStore.Interop;
 using WinProvision.Providers.MicrosoftStore.Inventory;
 using WinProvision.Providers.MicrosoftStore.Orchestrator;
-using WinProvision.Providers.Provisioning.AppxCleanup;
 using WinProvision.Providers.Provisioning.Office;
 using WinProvision.Providers.Provisioning.Orchestrator;
 using WinProvision.Providers.Provisioning.Profile;
-using WinProvision.Providers.Provisioning.SystemTweaks;
 using WinProvision.Providers.PowerShell.Interop;
 using WinProvision.Providers.PowerShell.Bootstrap;
 using WinProvision.Providers.PowerShell.Catalog;
@@ -84,20 +84,6 @@ namespace WinProvision.Cli.Runtime;
 /// </summary>
 public static class CliComposition
 {
-    private static readonly AsyncLocal<ExecutionPhase?> ActiveApplyPhase = new();
-
-    internal static IDisposable EnterApplyPhase(ExecutionPhase phase)
-    {
-        var previous = ActiveApplyPhase.Value;
-        ActiveApplyPhase.Value = phase;
-        return new ApplyPhaseScope(previous);
-    }
-
-    private sealed class ApplyPhaseScope(ExecutionPhase? previous) : IDisposable
-    {
-        public void Dispose() => ActiveApplyPhase.Value = previous;
-    }
-
     private sealed class LazyCatalogPackageApplier(Lazy<CatalogOrchestrator> orchestrator) : ICatalogPackageApplier
     {
         public Task<CatalogApplyResult> TryInstallAsync(
@@ -182,7 +168,8 @@ public static class CliComposition
         LogSanitizer.HiddenUserName = logPreferences.RedactUsername ? Environment.UserName : null;
         var logHub = new LogHub(logDirectory, logPreferences.MaxMegabytes * 1024L * 1024, logPreferences.BackupCount);
         var environment = new ExecutionEnvironment();
-        var elevationModule = ElevationModule.Create(environment, tools, settings, () => Environment.UserInteractive);
+        var elevationModule = ElevationModule.Create(environment, tools, settings, () => Environment.UserInteractive,
+            logger: logHub.For(LogSources.App));
         var processRunner = elevationModule.ProcessRunner;
 
         // LAN (BLOCO-27): cache de instaladores consultado pelo download só quando lan.enabled está ligado.
@@ -340,7 +327,7 @@ public static class CliComposition
             networkAttempts: ProfilePackageApplier.NetworkAttempts,
             catalogApplier: catalogApplier,
             executionPhase: ExecutionPhase.Interactive,
-            phaseProvider: () => ActiveApplyPhase.Value ?? environment.GetCurrent().Phase);
+            phaseProvider: () => environment.GetCurrent().Phase);
         // Sem escopo: o pacote do ODT não declara um, e "--scope machine" não acha instalador.
         var odt = new OdtProvisioner(
             (progress, ct) =>
@@ -354,12 +341,8 @@ public static class CliComposition
             official: new OdtOfficialDownload(processRunner, elevationModule.Elevation));
         var officeInstaller = new OfficeInstaller(downloads, processRunner, elevation: elevationModule.Elevation, provisioner: odt);
         var provisioning = new ProvisioningOrchestrator(
-            new SystemTweakEngine(registryService),
-            new AppxCleanupService(processRunner),
             officeInstaller,
             registryService,
-            paths: null,
-            packages: packageApplier,
             odt: odt,
             uninstaller: new OfficeUninstaller(registryService, processRunner, new GetHelpCmdSource(), elevationModule.Elevation));
 
@@ -433,22 +416,23 @@ public static class CliComposition
         var cloudBackupRunner = new CloudBackupRunner(backupService);
 
         // Perfis declarativos (BLOCO-264).
+        var gate = new ElevationGate(elevationModule.Elevation, processRunner);
         var desktop = new WindowsDesktopShell();
         var profiles = new ProfileServices(
             new ProvisioningRunner(
                 new ThemeApplier(registryService, desktop),
-                new TaskbarApplier(registryService, desktop, processRunner, elevationModule.Elevation),
-                new SystemSettingsApplier(registryService, processRunner, elevationModule.Elevation),
+                new TaskbarApplier(registryService, desktop, gate, gate),
+                new SystemSettingsApplier(registryService, gate, gate),
                 new WallpaperApplier(registryService, desktop),
                 new WallpaperLockPolicy(registryService),
-                packageApplier,
                 new TerminalSettingsApplier(),
-                new AdvancedFeaturesApplier(registryService, processRunner, elevationModule.Elevation),
+                new AdvancedFeaturesApplier(registryService, gate, gate),
                 desktop: desktop,
-                office: new ProfileOfficeApplier(officeInstaller),
-                checkpoints: ProvisioningCheckpointStore.Default,
-                machine: new MachineSettingsApplier(registryService, processRunner, elevationModule.Elevation),
-                cleanup: new TempCleanupApplier()),
+                machine: new MachineSettingsApplier(registryService, gate, gate),
+                windows: new WindowsChangesApplier(registryService, gate, gate),
+                lockImage: new LockScreenImageApplier(registryService, gate, gate),
+                gate: gate,
+                newUsers: new NewUsersApplier(gate, gate)),
             new GitHubProfileClient(backupHttp, gitHubAuth));
 
         var scheduler = new SchedulerService(
@@ -501,9 +485,39 @@ public static class CliComposition
                     CacheTotalBytes: 0,
                     CacheEntryCount: 0))
         {
-            SystemRegistry = registryService,
             Processes = processRunner,
+            ProgressWindow = pipe => OpenProgressWindow(CollectionProgressChannel.Argument, pipe),
+            SetupScreen = pipe => OpenProgressWindow(CollectionProgressChannel.SetupArgument, pipe),
+            GuestTools = new VmGuestTools(registryService, processRunner),
+            ElevatedAsAnotherUser = SessionUser.IsAnotherUser,
+            IsAdministratorAccount = SessionUser.IsAdministratorAccount,
+            Elevation = elevationModule.Elevation,
+            KeepAwake = () => SleepBlocker.TryStart("WinProvision collection apply"),
         };
+    }
+
+    /// <summary>
+    /// Abre o aplicativo instalado ao lado da CLI no modo de andamento. Pelo shell, para a janela não herdar a saída da CLI:
+    /// quem lê essa saída (o primeiro logon e a retomada) ficaria esperando a janela fechar.
+    /// </summary>
+    private static bool OpenProgressWindow(string mode, string pipeName)
+    {
+        var app = Path.Combine(AppContext.BaseDirectory, "WinProvision.Gui.exe");
+        if (!File.Exists(app))
+            return false;
+
+        try
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(app) { UseShellExecute = true };
+            start.ArgumentList.Add(mode);
+            start.ArgumentList.Add(pipeName);
+            using var process = System.Diagnostics.Process.Start(start);
+            return process is not null;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException)
+        {
+            return false;
+        }
     }
 
     internal static CatalogClientOptions CreateCatalogClientOptions(

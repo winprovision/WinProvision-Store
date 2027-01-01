@@ -503,6 +503,20 @@ public sealed class ChocolateyTests
     }
 
     [Fact]
+    public async Task RefusedPromptWhenBootstrappingIsNotWorthRetrying()
+    {
+        var runner = new FakeProcessRunner(_ => Exit(999));
+        var tools = new FakeToolLocator();
+        tools.Tools["gsudo"] = OperationResults.Ok(new ToolLocation("gsudo", "1", @"C:\tools\" + ElevatorCommandLine.ExecutableName, new string('a', 64)));
+        var components = Build(new FakeChocolateyFiles(), runner, PrivilegeLevel.StandardUser, interactive: true,
+            worker: @"C:\app\winprovision.exe", locator: tools);
+
+        var result = await components.Bootstrap.EnsureReadyAsync();
+
+        Assert.Equal(OperationErrorCode.ElevationRequired, result.ErrorCode);
+    }
+
+    [Fact]
     public async Task OrchestratorRejectsRequestsForAnotherProvider()
     {
         var files = new FakeChocolateyFiles();

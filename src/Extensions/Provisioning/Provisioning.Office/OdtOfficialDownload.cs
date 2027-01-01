@@ -74,6 +74,8 @@ public sealed class OdtOfficialDownload(
                 .ConfigureAwait(false);
             if (run.TimedOut)
                 return Fail(OperationErrorCode.Timeout, "A extração do ODT excedeu o tempo limite.");
+            if (ElevatorCommandLine.IsRefusal(fileName, run.ExitCode))
+                return Fail(OperationErrorCode.ElevationRequired, "a permissão de administrador não foi concedida.");
             if (run.ExitCode != 0)
                 return Fail(OperationErrorCode.ProcessNonZeroExit, $"Falha ao extrair o ODT (código {run.ExitCode}).");
 

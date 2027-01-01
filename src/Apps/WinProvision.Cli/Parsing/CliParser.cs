@@ -48,15 +48,16 @@ public static class CliParser
         "interval", "file", "to", "from", "out", "dir", "port", "pin",
         "product", "arch", "channel", "lang", "exclude", "odt-url", "odt-sha256", "slot",
         "config", "add-product", "display", "logging", "log-path", "update-path", "target-version", "preset",
-        "profile", "leftovers", "msi", "drivers", "plan", "from-xml", "edition", "computer-name", "language",
+        "profile", "leftovers", "msi", "drivers", "plan", "edition", "computer-name", "language", "collection", "office", "child-result", "progress-pipe",
     };
 
     private static readonly HashSet<string> FlagOptions = new(StringComparer.Ordinal)
     {
         "exact", "versions", "json", "all", "include-unknown", "include-suppressed", "silent", "interactive", "force",
         "include-versions", "ignore-unavailable", "ignore-versions", "continue-on-error", "background",
-        "check", "apply", "remove-msi", "no-updates", "allow-unsigned", "yes", "relaunched",
-        "dry-run", "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend", "bypass-win11", "ask-disk",
+        "check", "apply", "remove-msi", "no-updates", "allow-unsigned", "yes", "relaunched", "wait-for-admin",
+        "dry-run", "migrate-arch", "force-shutdown", "shared-licensing", "auto-activate", "pin-taskbar", "aggressive", "not-autounattend", "bypass-win11", "offline",
+        "new-users", "setup-screen",
     };
 
     private static readonly Dictionary<string, string[]> AllowedOptions = new(StringComparer.Ordinal)
@@ -71,6 +72,7 @@ public static class CliParser
         ["source"] = ["provider", "name", "url", "allow-unsigned", "force", "json"],
         ["pkg-index"] = ["json"],
         ["offline"] = ["yes", "allow-unsigned", "phase", "relaunched", "json"],
+        ["collection"] = ["silent", "allow-unsigned", "yes", "relaunched", "child-result", "wait-for-admin", "collection", "msi", "office", "offline", "json", "profile", "new-users", "setup-screen", "progress-pipe"],
         ["export"] = ["source", "include-versions"],
         ["import"] = ["ignore-unavailable", "ignore-versions"],
         ["doctor"] = ["json"],
@@ -78,7 +80,7 @@ public static class CliParser
         ["app"] = ["json"],
         ["bootstrap"] = ["force", "json"],
         ["error"] = [],
-        ["apply"] = ["phase", "continue-on-error", "dry-run", "json"],
+        ["apply"] = ["dry-run", "new-users", "json"],
         ["profile"] = ["json"],
         ["config"] = ["json"],
         ["logs"] = ["source", "level", "lines", "json"],
@@ -89,7 +91,7 @@ public static class CliParser
         ["office"] = ["product", "arch", "channel", "lang", "exclude", "remove-msi", "no-updates", "out", "odt-url", "odt-sha256", "json",
             "config", "add-product", "version", "migrate-arch", "display", "force-shutdown", "pin-taskbar", "logging", "log-path",
             "shared-licensing", "auto-activate", "update-path", "target-version", "aggressive"],
-        ["unattend"] = ["preset", "plan", "from-xml", "edition", "computer-name", "language", "bypass-win11", "ask-disk",
+        ["unattend"] = ["preset", "plan", "edition", "computer-name", "language", "bypass-win11",
             "out", "profile", "msi", "drivers", "not-autounattend", "json"],
         ["completion"] = [],
     };
@@ -99,7 +101,7 @@ public static class CliParser
     private static readonly string[] SourceValues = ["winget", "msstore", "choco", "winps", "pwsh", "installer", "all"];
     private static readonly string[] SourceManagementValues = ["winget", "choco", "winps", "pwsh", "installer"];
     private static readonly string[] ScopeValues = ["user", "machine"];
-    private static readonly string[] PhaseValues = ["setup-complete", "first-logon", "interactive"];
+    private static readonly string[] PhaseValues = ["first-logon"];
     private static readonly string[] BootstrapTargets = ["all", "winget", "msstore", "choco", "winps", "pwsh", "tools"];
     private static readonly string[] AppActions = ["status", "updates", "show"];
     private static readonly string[] OfflineActions = ["export", "install"];
@@ -115,6 +117,7 @@ public static class CliParser
     {
         ["source"] = SourceActions,
         ["offline"] = OfflineActions,
+        ["collection"] = ["apply", "export"],
         ["app"] = AppActions,
         ["logs"] = LogActions,
         ["config"] = ["list", "get", "set", "reset", "export", "import"],
@@ -125,7 +128,7 @@ public static class CliParser
         ["lan"] = ["peers", "serve", "send", "pull"],
         ["office"] = ["install", "download", "export-xml", "odt", "uninstall"],
         ["office odt"] = ["status", "install"],
-        ["unattend"] = ["presets", "plan", "generate", "bundle", "validate"],
+        ["unattend"] = ["presets", "plan", "generate", "validate"],
         ["profile"] = ["validate"],
         ["bootstrap"] = BootstrapTargets,
         ["completion"] = ["powershell"],
@@ -193,6 +196,9 @@ public static class CliParser
 
             if (body == "help")
                 return HelpFor(positionals, args, i);
+
+            if (body == "from-xml")
+                throw new CliUsageException("a opção --from-xml foi removida: a importação de XML saiu do produto. Use --preset <nome> ou --plan <json>.");
 
             if (ValueOptions.Contains(body))
             {
@@ -267,6 +273,40 @@ public static class CliParser
 
             if (options.ContainsKey("allow-unsigned") && (subcommand != "add" || options.GetValueOrDefault("provider") != "installer"))
                 throw new CliUsageException("--allow-unsigned só vale em 'source add --provider installer'.");
+        }
+
+        if (verb == "collection")
+        {
+            if (rest.Count == 0 || rest[0] is not ("apply" or "export"))
+                throw new CliUsageException("informe a ação de coleção: apply ou export.");
+
+            subcommand = rest[0];
+            rest.RemoveAt(0);
+            if (subcommand == "apply")
+            {
+                Exactly("collection apply", rest, 1, "<pasta>");
+                if (options.ContainsKey("collection") || options.ContainsKey("msi") || options.ContainsKey("office") || options.ContainsKey("offline")
+                    || options.ContainsKey("profile"))
+                {
+                    throw new CliUsageException("--collection, --msi, --office, --offline e --profile só valem em 'collection export'.");
+                }
+            }
+            else
+            {
+                Exactly("collection export", rest, 1, "<pasta-destino>");
+                if (!options.ContainsKey("collection") && !options.ContainsKey("profile"))
+                    throw new CliUsageException("'collection export' exige --collection ou --profile.");
+                if (options.ContainsKey("offline") && !options.ContainsKey("collection"))
+                    throw new CliUsageException("--offline exige --collection.");
+                if (!options.ContainsKey("msi"))
+                    throw new CliUsageException("'collection export' exige --msi.");
+                if (options.ContainsKey("allow-unsigned") || options.ContainsKey("yes") || options.ContainsKey("relaunched") || options.ContainsKey("child-result")
+                    || options.ContainsKey("wait-for-admin")
+                    || options.ContainsKey("new-users") || options.ContainsKey("setup-screen") || options.ContainsKey("progress-pipe"))
+                {
+                    throw new CliUsageException("--allow-unsigned, --yes, --relaunched, --child-result, --new-users, --setup-screen e --progress-pipe só valem em 'collection apply'.");
+                }
+            }
         }
 
         if (verb == "app")
@@ -528,23 +568,22 @@ public static class CliParser
 
     private static void ValidateUnattend(string subcommand, List<string> rest, Dictionary<string, string?> options)
     {
-        string[] planOptions = ["preset", "plan", "from-xml", "edition", "computer-name", "language", "bypass-win11", "ask-disk"];
+        string[] planOptions = ["preset", "plan", "edition", "computer-name", "language", "bypass-win11"];
         string[] allowed = subcommand switch
         {
             "presets" => ["json"],
             "plan" or "generate" => [.. planOptions, "out", "not-autounattend", "json"],
-            "bundle" => [.. planOptions, "out", "profile", "msi", "drivers", "not-autounattend", "json"],
             "validate" => ["json"],
-            _ => throw new CliUsageException($"ação desconhecida: 'unattend {subcommand}'. Use presets, plan, generate, bundle ou validate."),
+            _ => throw new CliUsageException($"ação desconhecida: 'unattend {subcommand}'. Use presets, plan, generate ou validate."),
         };
         if (options.Keys.FirstOrDefault(key => !allowed.Contains(key)) is { } extra)
             throw new CliUsageException($"a opção --{extra} não se aplica a 'unattend {subcommand}'.");
 
         Exactly($"unattend {subcommand}", rest, subcommand == "validate" ? 1 : 0, "o arquivo XML");
-        if (subcommand is "plan" or "generate" or "bundle"
-            && !(planOptions.Take(3).Count(options.ContainsKey) == 1 && options.ContainsKey("out")))
+        if (subcommand is "plan" or "generate"
+            && !(planOptions.Take(2).Count(options.ContainsKey) == 1 && options.ContainsKey("out")))
         {
-            throw new CliUsageException($"'unattend {subcommand}' exige --preset <nome>, --plan <json> ou --from-xml <xml> (apenas um) e --out <caminho>.");
+            throw new CliUsageException($"'unattend {subcommand}' exige --preset <nome> ou --plan <json> (apenas um) e --out <caminho>.");
         }
     }
 
@@ -702,13 +741,6 @@ public static class CliParser
         if (options.TryGetValue("phase", out var phase))
             RequireOneOf("--phase", phase, PhaseValues);
 
-        // Com --phase é a receita antiga (SetupComplete/FirstLogon); sem ele, o perfil declarativo.
-        if (verb == "apply" && options.ContainsKey("phase") && options.ContainsKey("dry-run"))
-            throw new CliUsageException("--dry-run não se aplica a 'apply --phase'.");
-
-        if (verb == "apply" && !options.ContainsKey("phase") && options.ContainsKey("continue-on-error"))
-            throw new CliUsageException("--continue-on-error só se aplica a 'apply --phase'.");
-
         if (verb is "install" or "uninstall" && source is "all")
             throw new CliUsageException($"'{verb}' exige uma fonte específica: winget, msstore, choco, winps ou pwsh.");
     }
@@ -766,6 +798,7 @@ public static class CliParser
                 Exactly(verb, rest, 1, "<pasta>");
                 break;
             case "offline":
+            case "collection":
             case "config":
             case "logs":
                 // Aridade já validada por ação em Parse().

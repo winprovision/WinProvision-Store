@@ -15,7 +15,6 @@ using WinProvision.Core.Process;
 using WinProvision.Core.Storage;
 using WinProvision.Extensions.OfflinePackage;
 using WinProvision.Orchestration;
-using WinProvision.Providers.Provisioning.Orchestrator;
 using static WinProvision.Cli.Commands.CliContext;
 using static WinProvision.Cli.Runtime.CliRunner;
 
@@ -25,9 +24,6 @@ namespace WinProvision.Cli.Commands;
 internal sealed class OfflineCommands(CliContext context)
 {
     private const string Command = "offline install";
-    private const string RunOnceValueName = "WinProvisionOfflineFirstLogon";
-    // O Windows ignora entradas de RunOnce maiores que isto.
-    private const int RunOnceLimit = 260;
 
     public async Task<int> InstallAsync(CliArguments cli, CancellationToken ct)
     {
@@ -81,7 +77,7 @@ internal sealed class OfflineCommands(CliContext context)
         }
 
         var phase = cli.Value("phase");
-        // O RunOnce da máquina chega elevado numa conta administradora; os itens por usuário não devem herdar isso.
+        // Num terminal elevado, os itens por usuário não devem herdar a elevação.
         if (phase == "first-logon" && !cli.Has("relaunched") && System.Environment.IsPrivilegedProcess)
         {
             if (await RunWithoutElevationAsync(zipPath, allowUnsigned, ct) is not { } reason)
@@ -90,19 +86,8 @@ internal sealed class OfflineCommands(CliContext context)
             context.Stderr.WriteLine($"aviso: instalando com elevação: {reason}");
         }
 
-        var deferred = 0;
-        if (phase == "setup-complete")
-        {
-            deferred = OfflinePackageInstallation.ForPhase(steps, firstLogon: true).Count;
-            steps = OfflinePackageInstallation.ForPhase(steps, firstLogon: false);
-            // Agendado antes de instalar: uma reinicialização no meio não pode perder os itens do usuário.
-            if (deferred > 0 && Schedule(zipPath, allowUnsigned) is { } problem)
-                return Refuse(cli, ExitCodes.Failure, zipPath, OperationErrorCode.RegistryError, problem);
-        }
-        else if (phase == "first-logon")
-        {
+        if (phase == "first-logon")
             steps = OfflinePackageInstallation.ForPhase(steps, firstLogon: true);
-        }
 
         var outcomes = await context.RunActivityAsync(cli, "Instalando pacote offline",
             () => OfflinePackageInstallation.RunAsync(steps, (step, token) => context.Services.Packages.InstallFileAsync(
@@ -119,32 +104,10 @@ internal sealed class OfflineCommands(CliContext context)
                 failures.Add(FailureOf(outcome.File.Id, outcome.Result));
         }
 
-        var message = $"{outcomes.Count(o => o.Result.IsSuccess)} de {outcomes.Count} concluído(s)."
-            + (deferred > 0 ? $" {deferred} por usuário ficaram para o primeiro logon." : "");
-        if (phase is "setup-complete" or "first-logon")
+        var message = $"{outcomes.Count(o => o.Result.IsSuccess)} de {outcomes.Count} concluído(s).";
+        if (phase == "first-logon")
             Log(phase, message, items);
         return context.Emit(cli, Command, code, StatusFor(code), message, items, failures);
-    }
-
-    // Nulo quando agendou; o texto é o motivo de não ter agendado.
-    private string? Schedule(string packagePath, bool allowUnsigned)
-    {
-        if (context.Services.SystemRegistry is not { } registry)
-            return "registro do Windows indisponível para agendar o primeiro logon.";
-
-        var command = OfflinePackageInstallation.FirstLogonCommand(context.Services.ExecutablePath, packagePath, allowUnsigned);
-        if (command.Length > RunOnceLimit)
-            return "o caminho do pacote é longo demais para agendar o primeiro logon; extraia-o numa pasta mais curta.";
-
-        try
-        {
-            registry.SetString(RegistryHive.LocalMachine, ProvisioningPaths.RunOnceSubKey, RunOnceValueName, command);
-            return null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
-        {
-            return $"não foi possível agendar o primeiro logon: {ex.Message}";
-        }
     }
 
     // Nulo quando a tarefa foi disparada; o texto é o motivo de não ter sido.
@@ -183,7 +146,7 @@ internal sealed class OfflineCommands(CliContext context)
         }
     }
 
-    // Sem console no SetupComplete e no primeiro logon: o resultado fica no log da fase.
+    // Sem console no primeiro logon: o resultado fica no log da fase.
     private void Log(string phase, string message, IReadOnlyList<CliItem> items)
     {
         if (context.Services.LogDirectory is not { } directory)

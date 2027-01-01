@@ -255,6 +255,9 @@ public sealed class ChocolateyBootstrap : IEngineBootstrap
             cancellationToken).ConfigureAwait(false);
         if (run.Value is null)
             return OperationResult.Fail(run.ErrorCode, run.Message ?? "Falha ao executar a instalação elevada do Chocolatey.", run.NativeExitCode);
+        // UAC recusado: não é falha passageira, e tentar de novo abriria outro pedido.
+        if (ElevatorCommandLine.IsRefusal(prepared.Value.FileName, run.Value.ExitCode))
+            return OperationResult.ElevationRequired(Required);
 
         var after = await ProbeAsync(cancellationToken).ConfigureAwait(false);
         return after.Value is { IsUsable: true }

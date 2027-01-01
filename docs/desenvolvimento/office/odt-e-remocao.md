@@ -76,4 +76,4 @@ A desinstalação opera em duas camadas independentes, ambas executadas com elev
 
 - [Guia de uso — Microsoft Office](../../uso/provisionamento/microsoft-office.md)
 - [Referência da CLI](../../uso/cli/referencia-cli.md)
-- [Perfis declarativos e receitas por fase](../provisionamento/perfis-e-fases.md)
+- [Perfis declarativos](../provisionamento/perfis-e-fases.md)

@@ -40,19 +40,13 @@ winprovision offline install estacao-offline.zip --yes
 
 Antes de rodar o primeiro instalador, o aplicativo confere a integridade de todos os arquivos. Programas já instalados em versão igual ou mais nova são pulados automaticamente, e cada dependência é instalada apenas uma vez.
 
-### Uso em instalação automatizada do Windows (somente CLI)
+### Só os pacotes por usuário (somente CLI)
 
-Ao montar scripts de instalação do Windows, você pode separar programas para todos os usuários e programas por usuário usando `--phase`:
+`--phase first-logon` instala apenas os pacotes por usuário. Num terminal elevado, eles são entregues a uma tarefa sem elevação:
 
 ```powershell
-# Durante a etapa de sistema (instala itens de máquina e agenda os de usuário)
-winprovision offline install C:\Offline\estacao-offline.zip --yes --phase setup-complete
-
-# No primeiro logon do usuário (instala apenas itens por usuário, sem elevação indevida)
 winprovision offline install C:\Offline\estacao-offline.zip --yes --phase first-logon
 ```
-
-> Use caminhos curtos (como `C:\Offline\`) para evitar o limite de tamanho do Windows ao agendar o primeiro logon.
 
 ## Veja também
 

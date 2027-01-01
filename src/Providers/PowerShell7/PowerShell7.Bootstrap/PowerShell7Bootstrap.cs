@@ -114,6 +114,9 @@ public sealed class PowerShell7Bootstrap : IEngineBootstrap
             PowerShellHost.InstallTimeout, cancellationToken).ConfigureAwait(false);
         if (run.Value is null)
             return OperationResult.Fail(run.ErrorCode, run.Message ?? "Falha ao executar a instalação elevada do PowerShell 7.");
+        // UAC recusado: não é falha passageira, e tentar de novo abriria outro pedido.
+        if (ElevatorCommandLine.IsRefusal(prepared.Value.FileName, run.Value.ExitCode))
+            return OperationResult.ElevationRequired(Required);
 
         if (_locate() is null)
             return OperationResult.Fail(OperationErrorCode.ProviderUnavailable,

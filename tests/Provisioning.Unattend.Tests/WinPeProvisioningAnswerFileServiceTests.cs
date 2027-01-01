@@ -20,11 +20,6 @@ public sealed class WinPeProvisioningAnswerFileServiceTests
                 ComputerName = "ESTACAO-01",
                 BypassWindows11Requirements = true,
             },
-            DiskAndPe = new UnattendDiskSection
-            {
-                PeMode = UnattendPeMode.GeneratedScript,
-                Layout = UnattendPartitionLayout.Gpt,
-            },
             AccountsAndNetwork = new UnattendAccountsSection
             {
                 Mode = UnattendAccountMode.LocalAccounts,
@@ -49,65 +44,6 @@ public sealed class WinPeProvisioningAnswerFileServiceTests
         // Specialize e oobeSystem preservados.
         Assert.Contains(doc.Descendants(), e => e.Name.LocalName == "ComputerName" && e.Value == "ESTACAO-01");
         Assert.Contains(doc.Descendants(), e => e.Name.LocalName == "settings" && (string?)e.Attribute("pass") == "oobeSystem");
-    }
-
-    [Fact]
-    public void BuildFromPlan_WhenCustomPeScript_ReturnsClearError()
-    {
-        var plan = new UnattendPlan
-        {
-            DiskAndPe = new UnattendDiskSection
-            {
-                PeMode = UnattendPeMode.CustomScript,
-                CustomPeScript = "echo custom",
-            },
-        };
-
-        var result = WinPeProvisioningAnswerFileService.BuildFromPlan(plan);
-
-        Assert.False(result.IsSuccess);
-        Assert.Equal(OperationErrorCode.InvalidArgument, result.ErrorCode);
-        Assert.Contains("CustomScript", result.Message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public void BuildFromPlan_WhenCustomDiskpartScript_ReturnsClearError()
-    {
-        var plan = new UnattendPlan
-        {
-            DiskAndPe = new UnattendDiskSection
-            {
-                PeMode = UnattendPeMode.GeneratedScript,
-                CustomDiskpartScript = "select disk 0\nclean\nassign letter=W\nassign letter=S",
-            },
-        };
-
-        var result = WinPeProvisioningAnswerFileService.BuildFromPlan(plan);
-
-        Assert.False(result.IsSuccess);
-        Assert.Equal(OperationErrorCode.InvalidArgument, result.ErrorCode);
-        Assert.Contains("diskpart", result.Message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public void BuildFromPlan_WhenExtraComponentInWindowsPePass_ReturnsClearError()
-    {
-        var plan = new UnattendPlan
-        {
-            AppsAndScripts = new UnattendAppsSection
-            {
-                ExtraComponents =
-                [
-                    new UnattendComponent("Microsoft-Windows-Setup", "windowsPE", "<Display><ColorDepth>32</ColorDepth></Display>"),
-                ],
-            },
-        };
-
-        var result = WinPeProvisioningAnswerFileService.BuildFromPlan(plan);
-
-        Assert.False(result.IsSuccess);
-        Assert.Equal(OperationErrorCode.InvalidArgument, result.ErrorCode);
-        Assert.Contains("windowsPE", result.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -161,7 +97,6 @@ public sealed class WinPeProvisioningAnswerFileServiceTests
         Assert.Equal("PC-TESTE", plan.General.ComputerName);
         Assert.Equal("pt-BR", plan.General.DisplayLanguage);
         Assert.True(plan.General.HidePowerShellWindows);
-        Assert.Equal(300, plan.DiskAndPe.SystemPartitionMb);
         Assert.True(plan.AccountsAndNetwork.ObscurePasswords);
 
         var account = Assert.Single(plan.AccountsAndNetwork.Accounts);
@@ -174,6 +109,45 @@ public sealed class WinPeProvisioningAnswerFileServiceTests
     }
 
     [Fact]
+    public void UnattendPlanStore_FromJson_IgnoresWhatLeftTheProduct()
+    {
+        const string oldJson =
+            """
+            {
+              "AccountsAndNetwork": { "Mode": "LocalAccounts", "AutoLogon": "None", "DisableCoreIsolation": true,
+                "Accounts": [ { "Name": "Fulano" } ] },
+              "Appearance": { "Theme": "Dark" },
+              "System": { "Tweaks": [ "PreventDeviceEncryption" ], "NumLock": "On" },
+              "AppsAndScripts": { "RemovedApps": [ "x" ], "AppLockerPolicyXml": "<AppLockerPolicy/>",
+                "ExtraComponents": [ { "Name": "a", "Pass": "specialize", "Xml": "<b/>" } ],
+                "Scripts": [ { "Stage": "FirstLogon", "Type": "Ps1",
+                  "Content": "# WinProvision zero-touch\nwinprovision.exe collection apply *>&1 | Out-File -FilePath $log -Append;" } ] }
+            }
+            """;
+
+        var plan = UnattendPlanStore.FromJson(oldJson);
+
+        Assert.NotNull(plan);
+        Assert.Equal(UnattendAutoLogonMode.FirstAdministrator, plan.AccountsAndNetwork.AutoLogon);
+        Assert.Empty(plan.AppsAndScripts.Scripts);
+        Assert.True(UnattendValidator.Validate(plan).IsValid);
+    }
+
+    [Fact]
+    public void UnattendPlanStore_FromJson_KeepsTheRestOfAScriptThatHadTheOldTrigger()
+    {
+        const string oldJson =
+            """
+            { "AppsAndScripts": { "Scripts": [ { "Stage": "FirstLogon", "Type": "Ps1",
+              "Content": "Write-Output 'antes';\r\n# WinProvision zero-touch\r\nx | Out-File -FilePath $log -Append;" } ] } }
+            """;
+
+        var script = Assert.Single(UnattendPlanStore.FromJson(oldJson)!.AppsAndScripts.Scripts);
+
+        Assert.Equal("Write-Output 'antes';", script.Content);
+    }
+
+    [Fact]
     public void UnattendPlan_DirectSourceGeneratedDeserialization_WithEmptyJson_PreservesDefaults()
     {
         // Regressão direta para o bug de 'init' com System.Text.Json source generator.
@@ -183,9 +157,6 @@ public sealed class WinPeProvisioningAnswerFileServiceTests
         Assert.Equal("pt-BR", plan.General.DisplayLanguage);
         Assert.Equal("E. South America Standard Time", plan.General.TimeZone);
         Assert.True(plan.General.HidePowerShellWindows);
-        Assert.Equal(300, plan.DiskAndPe.SystemPartitionMb);
-        Assert.Equal(1000, plan.DiskAndPe.RecoveryPartitionMb);
-        Assert.True(plan.DiskAndPe.RequireEmptyDisk);
         Assert.True(plan.AccountsAndNetwork.ObscurePasswords);
         Assert.Equal(UnattendExpressSettings.DisableAll, plan.System.ExpressSettings);
     }

@@ -87,6 +87,56 @@ public sealed class WinProvisionElevationServiceTests
         Assert.Equal(OperationErrorCode.ElevationRequired, result.ErrorCode);
     }
 
+    [Theory]
+    [InlineData(ElevationCacheMode.PerOperation, 2)]
+    [InlineData(ElevationCacheMode.PerBatch, 2)]
+    [InlineData(ElevationCacheMode.Session, 1)]
+    public async Task ABatchAsksOnceAndDropsTheConsentAtTheEnd(ElevationCacheMode mode, int calls)
+    {
+        var runner = new Runner();
+        var service = Build(runner, policy: new ElevationPolicy(CacheMode: mode));
+
+        await using (service.BeginBatch())
+        {
+            await service.PrepareAsync("a.exe", []);
+            await service.PrepareAsync("b.exe", []);
+            Assert.Equal(["cache", "on", "--pid", $"{Environment.ProcessId}", "-d", "1"], Assert.Single(runner.Calls).Arguments);
+        }
+
+        // Quem escolheu guardar pela sessão continua com o consentimento.
+        Assert.Equal(calls, runner.Calls.Count);
+        if (calls == 2)
+            Assert.Equal(["cache", "off"], runner.Calls[^1].Arguments.Take(2));
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public async Task AFailedCacheOffEndsEveryConsentAndIsLogged(int killExitCode, bool released)
+    {
+        var runner = new Runner(
+            new ProcessRunResult(0, "", "", false),
+            new ProcessRunResult(1, "", "", false),
+            new ProcessRunResult(killExitCode, "", "", false));
+        var logger = new RecordingLogger();
+        var cache = new ElevationCache(runner, logger: logger);
+        await cache.EnsureAsync(Elevator, ElevationCacheMode.Session);
+
+        var result = await cache.ReleaseAsync();
+
+        Assert.Equal(released, result.IsSuccess);
+        Assert.Equal(["-k"], runner.Calls[^1].Arguments);
+        Assert.Equal(released ? 1 : 2, logger.Messages.Count);
+    }
+
+    private sealed class RecordingLogger : WinProvision.Core.Diagnostics.IStructuredLogger
+    {
+        public List<string> Messages { get; } = [];
+
+        public void Log(WinProvision.Core.Diagnostics.LogLevel level, string moduleName, string message, Exception? exception = null) =>
+            Messages.Add(message);
+    }
+
     [Fact]
     public async Task SessionCacheAsksOnlyOnce()
     {

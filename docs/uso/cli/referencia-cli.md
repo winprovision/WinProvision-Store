@@ -83,7 +83,7 @@ Erro: Git.Git (WinGet) falhou.
 | `--provider` (`source list\|add\|remove\|reset`) | `winget`, `choco`, `winps`, `pwsh`, `installer` | Identifica o gerenciador alvo da operação de fonte. |
 | `--source` (`logs tail` e `logs clear`) | `app`, `interactive`, `setup-complete`, `first-logon`, `scheduler`, `winget`, `msstore`, `chocolatey`, `winps`, `pwsh`, `installer`, `download` | Nome do arquivo `<fonte>.log` em `%ProgramData%\WinProvision\Logs`. |
 | `--scope` | `user`, `machine` | Escopo de instalação ou desinstalação. |
-| `--phase` | `setup-complete`, `first-logon`, `interactive` | Fase de execução para receitas `apply --phase` e `offline install`. |
+| `--phase` | `first-logon` | Em `offline install`, instala só os pacotes por usuário, sem elevação. |
 | `--level` (`logs tail`) | `debug`, `info`, `warning`, `error` | Severidade mínima das entradas exibidas. |
 
 ---
@@ -140,8 +140,10 @@ winprovision source reset [--provider winget|choco|winps|pwsh|installer] [--forc
 winprovision pkg-index <pasta> [--json]
 winprovision export <caminho.json|.ubundle> [--source <src>] [--include-versions]
 winprovision import <caminho.json|.ubundle> [--ignore-unavailable] [--ignore-versions]
+winprovision collection apply <pasta> [--new-users] [--allow-unsigned] [--yes] [--silent] [--setup-screen] [--relaunched] [--wait-for-admin] [--json]
+winprovision collection export <saida> --msi <arq.msi> [--collection <arq>] [--profile <perfil.json|pasta>] [--office <office.xml>] [--offline] [--json]
 winprovision offline export <colecao.ubundle> <saida.zip> [--json]
-winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--phase setup-complete|first-logon] [--json]
+winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--phase first-logon] [--json]
 ```
 
 **Observações:**
@@ -149,6 +151,24 @@ winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--p
 - `--allow-unsigned` em `source add` é permitido exclusivamente com `--provider installer`.
 - `pkg-index <pasta>` gera o arquivo `index.json` com metadados e hashes SHA-256 para publicar uma pasta de instaladores via HTTPS.
 - `offline export` empacota os instaladores de uma coleção `.ubundle` em um arquivo `.zip` autossuficiente para instalação sem acesso à internet.
+- `collection apply` aplica o que houver na pasta, nesta ordem: `profile.json` (Configurações), a coleção (`collection.zip` ou `collection.ubundle`) e o `office.xml`. Basta um deles. A falha de um item não para os demais, e cada programa, Office ou etapa de configuração tem 2 novas tentativas (não há nova tentativa para elevação recusada, pedido inválido, operação não suportada ou hash que não confere). UAC recusado não é pedido de novo por nenhum instalador.
+- As Configurações não esperam a internet; sem ela, o que precisa de rede (programas, Office e a troca de DNS sem adaptador conectado) espera cerca de 5 minutos, sem gastar tentativas, e depois fica para a retomada. A janela mostra que está aguardando (`waitingForNetwork` no canal).
+- Com internet confirmada, a troca de DNS que ainda assim não acha adaptador físico com rota termina com aviso, sem ficar pendente.
+- Só um `collection apply` roda por vez: um segundo sai com código `1` sem instalar nada, e a retomada que o encontra em andamento registra isso no log e sai sem gastar tentativa. A trava é um arquivo ao lado da pasta de retomada que só administradores conseguem abrir.
+- Se a rede voltar enquanto a execução ainda roda, ela consulta a conexão de novo antes das etapas que ficaram esperando e do Office.
+- Uma etapa que termina com aviso tem `"warning": true` e o motivo em `message`; sem falhas, o código de saída é `4`, e não há retomada.
+- `collection apply` só instala numa conta de administrador, na própria sessão. Numa conta comum, mesmo que o UAC seja confirmado com a senha de outro administrador (os programas por usuário iriam para essa outra conta), nada é instalado: sai um aviso (também em `collection-apply.log`), o código de saída é `5` e a retomada fica registrada para o logon de qualquer administrador. Sem elevação, o comando pede o UAC uma vez só para registrá-la; se não houver quem confirme, é preciso rodá-lo de novo numa conta de administrador. Um processo elevado também não instala quando não dá para confirmar de quem é a sessão: sem usuário na sessão (sessão 0: conta SYSTEM, serviço, WinRM, SSH ou PowerShell Direct) ou quando o nome não é traduzido e difere do da conta do processo. `--wait-for-admin` é a opção interna desse pedido: registra a retomada e não instala nada.
+- Enquanto `collection apply` roda, ele pede ao Windows que não suspenda por inatividade (a tela pode apagar). O pedido não vale contra o botão de energia, a tampa ou o menu Iniciar e, em computadores com Modern Standby na bateria, o Windows o encerra 5 minutos depois do tempo de suspensão.
+- A retomada tenta no máximo 3 vezes, inclusive quando um processo elevado não pode instalar. Depois disso a tarefa é removida e não dispara mais, mas `result.json`, `collection-apply.log` e a cópia da pasta em `%WINDIR%\Setup\Scripts\WinProvisionCollectionResume\App` ficam. Para tentar de novo, rode `collection apply` como administrador: o que já foi concluído não se repete.
+- Na retomada (logon ou rede conectada), o que já foi concluído não se repete; uma pasta só com o perfil retoma sem rede.
+- `collection apply --new-users` (desligada por padrão) aplica os ajustes de usuário também às [contas criadas depois](../provisionamento/perfis-de-provisionamento.md#novos-usuários).
+- Em `result.json` e no canal da janela de andamento, cada item tem o campo `group`: `preparation`, `settings` ou `programs` (o Office entra em `programs`). As etapas de configuração usam `provider` `settings`.
+- `collection export` exige `--collection` ou `--profile`; `--offline` exige `--collection`. O perfil vai com as imagens que ele cita, que precisam estar no disco, ao lado dele (`relativePath`).
+- Numa máquina virtual, `collection apply` elevado instala antes dos pacotes as ferramentas de convidado (VirtualBox Guest Additions, VMware Tools, VirtIO Guest Tools ou Parallels Tools), se a imagem delas estiver conectada como CD/DVD. A escolha é conectar a imagem.
+- `collection apply` mostra uma janela com o andamento de cada item e o resumo (`WinProvision.Gui.exe --collection-progress`), aberta também na retomada. Fechá-la não cancela nada. Não há janela com `--silent`, `--json` ou em sessão não interativa, e a retomada de uma execução silenciosa continua silenciosa.
+- `--setup-screen` troca a janela pela tela cheia do primeiro logon (`WinProvision.Gui.exe --setup-screen`): etapas, itens, falhas e reinício. É o que a mídia WinPE usa, e a retomada de uma execução com a opção a mantém. O que a tela mostra também fica em `collection-setup.log`, ao lado de `collection-apply.log`. `--progress-pipe <nome>` é a opção interna do botão **Tentar de novo**: publica no canal da tela que já está aberta.
+- `collection apply` elevado instala sem elevação os itens por usuário (Microsoft Store e `InstallationScope: "user"`). As dependências de máquina desses itens do WinGet são instaladas antes, com elevação.
+- `collection apply` offline instala sem assinatura digital só os pacotes do WinGet, cujo SHA-256 foi conferido com o manifesto na exportação. Os demais continuam exigindo `--allow-unsigned`.
 - `offline install` aceita `.zip` ou pasta já extraída; `--yes`, `--allow-unsigned` e `--phase` aplicam-se apenas à instalação offline.
 
 **Exemplos:**
@@ -320,26 +340,24 @@ winprovision office odt status --json
 
 ## Windows Unattend (`autounattend.xml`)
 
-Geração de planos, arquivos de resposta `autounattend.xml` e pacotes de implantação prontos para mídia de instalação do Windows. Consulte [instalacao-automatizada-windows.md](../provisionamento/instalacao-automatizada-windows.md) e [perfis-de-provisionamento.md](../provisionamento/perfis-de-provisionamento.md) para detalhes completos dos presets e do fluxo de provisionamento.
+Geração de planos e arquivos de resposta `autounattend.xml`. Consulte [instalacao-automatizada-windows.md](../provisionamento/instalacao-automatizada-windows.md) e [perfis-de-provisionamento.md](../provisionamento/perfis-de-provisionamento.md) para detalhes completos dos presets e do fluxo de provisionamento.
 
 ```text
 winprovision unattend presets [--json]
 winprovision unattend plan <origem> --out <plano.json> [sobrescritas] [--json]
 winprovision unattend generate <origem> --out <pasta|arquivo.xml> [sobrescritas] [--not-autounattend] [--json]
-winprovision unattend bundle <origem> --out <pasta> [sobrescritas] [--profile <json>] [--msi <msi>] [--drivers <pasta>] [--not-autounattend] [--json]
 winprovision unattend validate <arquivo.xml> [--json]
 ```
 
-- **Origem** (informe exatamente uma): `--preset <default|clean|corporate|vm>`, `--plan <plano.json>` ou `--from-xml <autounattend.xml>`.
-- **Sobrescritas**: `--edition <id>`, `--computer-name <nome>`, `--language <pt-BR>`, `--bypass-win11`, `--ask-disk`.
+- **Origem** (informe exatamente uma): `--preset <default|corporate|vm>` ou `--plan <plano.json>`. A opção `--from-xml` foi removida e é recusada (código de uso).
+- **Sobrescritas**: `--edition <id>`, `--computer-name <nome>`, `--language <pt-BR>`, `--bypass-win11`.
 - `--not-autounattend`: gera o arquivo sem o nome automático `autounattend.xml` quando desejado.
 
 **Exemplos:**
 
 ```powershell
 winprovision unattend presets --json
-winprovision unattend generate --preset clean --language pt-BR --computer-name ESTACAO-01 --out .\unattend
-winprovision unattend bundle --preset corporate --profile .\perfil.json --msi .\WinProvision.Store-2.0.0-x64.msi --drivers .\drivers --out .\bundle
+winprovision unattend generate --preset default --language pt-BR --computer-name ESTACAO-01 --out .\unattend
 winprovision unattend validate .\unattend\autounattend.xml --json
 ```
 
@@ -347,11 +365,10 @@ winprovision unattend validate .\unattend\autounattend.xml --json
 
 ## Provisionamento e diagnóstico
 
-Execução de receitas e perfis declarativos, verificação de saúde dos motores, comunicação com o aplicativo aberto, gerenciamento de logs e decodificação de erros.
+Aplicação de perfis declarativos, verificação de saúde dos motores, comunicação com o aplicativo aberto, gerenciamento de logs e decodificação de erros.
 
 ```text
-winprovision apply <perfil.json> --phase setup-complete|first-logon|interactive [--continue-on-error] [--json]
-winprovision apply <arquivo.json|pasta|gist:ID|URL do Gist> [--dry-run] [--json]
+winprovision apply <arquivo.json|pasta|gist:ID|URL do Gist> [--dry-run] [--new-users] [--json]
 winprovision profile validate <arquivo.json> [--json]
 
 winprovision doctor [--json]
@@ -367,8 +384,7 @@ winprovision error <código-hex-ou-decimal>
 
 **Detalhes operacionais:**
 
-- **`apply` (receita v1)**: exige `--phase` e aceita `--continue-on-error` (não aceita `--dry-run`).
-- **`apply` (perfil declarativo v2)**: sem `--phase`, aplica tema, papel de parede, ajustes do sistema e pacotes a partir de arquivo local, pasta, `gist:ID` ou URL do Gist. Aceita `--dry-run` (simulação sem alterações; não aceita `--continue-on-error`).
+- **`apply`**: aplica um perfil declarativo (`schemaVersion: 3`) com tema, papel de parede e ajustes do sistema, a partir de arquivo local, pasta, `gist:ID` ou URL do Gist. Aceita `--dry-run` (simulação sem alterações) e `--new-users` (desligada por padrão: os ajustes de usuário valem também para [contas criadas depois](../provisionamento/perfis-de-provisionamento.md#novos-usuários)). Programas e Office são do `collection apply`, que também aplica um `profile.json` posto na pasta.
 - **`app status|updates|show`**: consulta o **WinProvision Store** aberto por meio de canal local (named pipe) restrito ao próprio usuário. Exige a opção **Permitir que outros programas consultem o app aberto** ativada em **Configurações → Configurações experimentais e opções de desenvolvedor** (ou `winprovision config set interface.backgroundApi true`, reabrindo o aplicativo).
 - **`logs export <caminho.zip>`**: exporta os logs em arquivo `.zip` sem aceitar `--source`, `--level` ou `--lines`.
 - **`error`**: traduz códigos de erro hexadecimais ou decimais comuns de instaladores e motores (ex.: `0x80070005`, `1603`, `3010`).
@@ -397,7 +413,7 @@ Em operações que combinam múltiplos pacotes ou tarefas, prevalece o código d
 | `0` | Sucesso total, ou operação idempotente (pacote já instalado/atualizado). |
 | `1` | Falha operacional em pacote, tarefa ou comunicação com o aplicativo, ou sobra que `--leftovers remove` não removeu. |
 | `2` | Erro de sintaxe, opção inválida, argumento ausente ou perfil malformado. |
-| `4` | Aplicação parcial de perfil: não houve falhas, mas há itens pulados ou com aviso (`apply`). |
+| `4` | Aplicação parcial: não houve falhas, mas há itens pulados ou com aviso (`apply` e `collection apply`). |
 | `5` | Permissão insuficiente (`ERROR_ACCESS_DENIED` / elevação necessária). |
 | `130` | Operação cancelada pelo usuário (`Ctrl+C`). |
 | `3010` | Sucesso, porém reinicialização do Windows necessária (`ERROR_SUCCESS_REBOOT_REQUIRED`). |

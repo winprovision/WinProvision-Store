@@ -41,6 +41,7 @@ using WinProvision.Gui.Shared.Models;
 using WinProvision.Gui.Shared.Styles;
 using WinProvision.Gui.Shell;
 using WinProvision.Composition;
+using WinProvision.Gui.Features.AppModule;
 using WinProvision.Contracts.Scheduling;
 using WinProvision.Core.Ipc;
 using WinProvision.Core.Diagnostics;
@@ -120,7 +121,15 @@ public partial class App : Application
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
             Resources.MergedDictionaries.Add(new WindowsMicaStyles());
 
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { Args: [CollectionProgressChannel.Argument, var pipeName] } progressOnly)
+        {
+            progressOnly.MainWindow = CollectionProgressWindow.Open(pipeName);
+        }
+        else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { Args: [CollectionProgressChannel.SetupArgument, var setupPipe] } setupOnly)
+        {
+            setupOnly.MainWindow = Features.Setup.SetupScreenWindow.Open(setupPipe);
+        }
+        else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             // Raiz de composição da GUI (GuiComposition): provedores reais, orquestrador, gestão de motores,
             // provisionamento, LAN e logs. Os provedores só são criados no primeiro uso.
@@ -295,7 +304,8 @@ public partial class App : Application
             desktop.Exit += (_, _) => unattendFile.Flush();
             var provisioningModel = new ProvisioningViewModel(
                 // Fora da thread da interface: o registro e o aviso de tema não travam a janela.
-                (profile, progress, ct) => Task.Run(() => services.ProfileRunner.RunAsync(profile, dryRun: false, progress, ct), ct),
+                (profile, newUsers, ct) => Task.Run(
+                    () => services.ProfileRunner.RunAsync(profile, dryRun: false, applyToNewUsers: newUsers, ct), ct),
                 services.ProfileGitHub,
                 services.ProfilesDirectory,
                 sync: services.CloudSync,
@@ -506,12 +516,16 @@ public partial class App : Application
                 viewModel.Navigate(NavKeys.History);
             };
 
+            var appModel = new AppViewModel(orchestrator, services.AppLauncher!.ApplyAsync);
+            var provisioningHub = new ProvisioningHubViewModel(provisioningModel, appModel, winPeModel,
+                services.OfficialInstaller is { } installer ? installer.GetAsync : null);
+
             var window = new MainWindow(
                 discover,
                 updates,
                 installed,
                 bundles,
-                new ProvisioningPageView { DataContext = provisioningModel },
+                new ProvisioningHubView(provisioningHub),
                 managersView,
                 new LanView { DataContext = lanModel },
                 new LogsView { DataContext = logsModel },
@@ -523,8 +537,7 @@ public partial class App : Application
                     skillsView,
                     new MoreView { DataContext = viewModel },
                     officeView,
-                    new AccountView { DataContext = accountModel },
-                    new WinPeView { DataContext = winPeModel })
+                    new AccountView { DataContext = accountModel })
             { DataContext = viewModel };
 
             // BLOCO-53: consumo só durante o processamento (memória liberada ao terminar, EcoQoS se minimizado).
@@ -598,8 +611,8 @@ public partial class App : Application
                     case NavKeys.Account:
                         _ = accountModel.RefreshAsync();
                         break;
-                    case NavKeys.WinPe:
-                        _ = winPeModel.OnEnterAsync();
+                    case NavKeys.Provisioning:
+                        provisioningHub.OnEnter();
                         break;
                     case NavKeys.Settings:
                         settingsView.Reset();

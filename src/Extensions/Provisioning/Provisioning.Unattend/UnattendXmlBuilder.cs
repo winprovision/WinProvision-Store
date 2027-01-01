@@ -63,10 +63,6 @@ public static class UnattendXmlBuilder
         return XDocument.Load(reader);
     }
 
-    /// <summary>Elementos soltos de um componente extra, já no namespace do unattend.</summary>
-    internal static XElement ParseFragment(string xml) =>
-        ParseXml($"<root xmlns=\"{Ns.NamespaceName}\" xmlns:wcm=\"{Wcm.NamespaceName}\">{xml}</root>").Root!;
-
     internal static string PsQuote(string value) => $"'{value.Replace("'", "''", StringComparison.Ordinal)}'";
 
     internal static string Invariant(FormattableString value) => value.ToString(CultureInfo.InvariantCulture);
@@ -78,11 +74,7 @@ public static class UnattendXmlBuilder
         // A ordem das chamadas define a ordem dos passos e dos arquivos embutidos.
         UnattendAccountsBuilder.AddSteps(c);
         UnattendWifiBuilder.AddSteps(c);
-        UnattendBloatwareBuilder.AddSteps(c);
-        UnattendSystemTweaksBuilder.AddSystemSteps(c);
-        UnattendSystemTweaksBuilder.AddKeyboardSteps(c);
-        UnattendAppearanceBuilder.AddSteps(c);
-        UnattendGuestToolsBuilder.AddSteps(c);
+        UnattendSystemBuilder.AddSteps(c);
         UnattendScriptsBuilder.AddSteps(c);
 
         var windowsPe = UnattendWinPeBuilder.Build(plan, c.Component, winPeOptions).ToList();
@@ -95,16 +87,14 @@ public static class UnattendXmlBuilder
             Pass("specialize", BuildSpecialize(c, deploymentCommands)),
             Pass("oobeSystem", UnattendAccountsBuilder.BuildOobe(c, firstLogonCommands)));
 
-        AddExtraComponents(c, root);
-
-        // O plano vai junto (sem senhas) para que a importação devolva todas as opções.
         var document = new XDocument(new XDeclaration("1.0", "utf-8", null), root);
-        var extensions = new XElement(Extensions + "Extensions",
-            c.Files.Count > 0 ? new XElement(Extensions + "ExtractScript", UnattendScriptsBuilder.ExtractScript) : null,
-            c.Files);
-        root.Add(extensions);
-        var stored = UnattendPlanStore.ToElement(plan, UnattendPlanStore.Hash(document));
-        extensions.Add(stored);
+        if (c.Files.Count > 0)
+        {
+            root.Add(new XElement(Extensions + "Extensions",
+                new XElement(Extensions + "ExtractScript", UnattendScriptsBuilder.ExtractScript),
+                c.Files));
+        }
+
         return document;
     }
 
@@ -164,37 +154,5 @@ public static class UnattendXmlBuilder
                 Commands("RunSynchronous", "RunSynchronousCommand", "Path", commands)),
             shell.Count == 0 ? null : c.Component("Microsoft-Windows-Shell-Setup", shell),
         ];
-    }
-
-    private static void AddExtraComponents(UnattendBuildContext c, XElement root)
-    {
-        var order = UnattendCatalogs.ComponentPasses.ToList();
-        foreach (var extra in c.Plan.AppsAndScripts.ExtraComponents)
-        {
-            var settings = root.Elements(Ns + "settings").FirstOrDefault(s => (string?)s.Attribute("pass") == extra.Pass);
-            if (settings is null)
-            {
-                settings = new XElement(Ns + "settings", new XAttribute("pass", extra.Pass));
-                var next = root.Elements(Ns + "settings")
-                    .FirstOrDefault(s => order.IndexOf((string)s.Attribute("pass")!) > order.IndexOf(extra.Pass));
-                if (next is not null)
-                    next.AddBeforeSelf(settings);
-                else
-                    root.Add(settings);
-            }
-
-            var component = settings.Elements(Ns + "component").FirstOrDefault(e => (string?)e.Attribute("name") == extra.Name);
-            if (component is null)
-            {
-                component = c.Component(extra.Name);
-                settings.Add(component);
-            }
-
-            // O XML do usuário substitui os elementos de mesmo nome; o restante do componente permanece.
-            var nodes = ParseFragment(extra.Xml).Elements().ToList();
-            foreach (var name in nodes.Select(n => n.Name).Distinct().ToList())
-                component.Elements(name).Remove();
-            component.Add(nodes);
-        }
     }
 }

@@ -37,8 +37,7 @@ public sealed partial class UnattendViewModel : ObservableObject
     {
         _file = file;
         var stored = file?.Load();
-        Tabs = Choices((0, "1. General"), (1, "2. Disk and PE"), (2, "3. Accounts and network"),
-            (3, "4. Appearance"), (4, "5. System"), (5, "6. Apps and scripts"));
+        Tabs = Choices((0, "1. General"), (1, "2. Accounts and network"), (2, "3. System"), (3, "4. Advanced"));
         _selectedTab = Tabs[0];
         Presets = [.. UnattendPresets.All.Select(p => new UnattendChoice(p.Id, Localizer.T(p.Name)))];
         _selectedPreset = stored is null ? Presets[0] : null;
@@ -52,19 +51,15 @@ public sealed partial class UnattendViewModel : ObservableObject
     public IReadOnlyList<UnattendChoice> Tabs { get; }
     public IReadOnlyList<UnattendChoice> Presets { get; }
 
-    public bool IsGeneralTab => (int)SelectedTab.Value == 0;
-    public bool IsDiskTab => (int)SelectedTab.Value == 1;
-    public bool IsAccountsTab => (int)SelectedTab.Value == 2;
-    public bool IsAppearanceTab => (int)SelectedTab.Value == 3;
-    public bool IsSystemTab => (int)SelectedTab.Value == 4;
-    public bool IsAppsTab => (int)SelectedTab.Value == 5;
+    public bool IsGeneralTab => (int)SelectedTab.Value == (int)UnattendSection.General;
+    public bool IsAccountsTab => (int)SelectedTab.Value == (int)UnattendSection.Accounts;
+    public bool IsSystemTab => (int)SelectedTab.Value == (int)UnattendSection.System;
+    public bool IsScriptsTab => (int)SelectedTab.Value == (int)UnattendSection.Scripts;
 
     // A view liga os diálogos.
     public Action? GoBack { get; set; }
-    public Func<Task<string?>>? PickImport { get; set; }
     public Func<string, string, Task<string?>>? PickSave { get; set; }
     public Func<Task>? ShowPreview { get; set; }
-    public Func<Task>? ShowPeScript { get; set; }
     public Func<UnattendAccountEditor, Task<bool>>? EditAccountDialog { get; set; }
     public Func<Task>? ShowAccounts { get; set; }
     public Func<string, Task>? CopyText { get; set; }
@@ -100,8 +95,7 @@ public sealed partial class UnattendViewModel : ObservableObject
                 first.Name.Length > 0 ? first.Name : Localizer.T("(no name)"),
                 Localizer.T(first.Administrator ? "Administrators" : "Users"),
             };
-            if (section.AutoLogon != UnattendAutoLogonMode.None)
-                parts.Add(Localizer.T("Automatic sign-in at first boot"));
+            parts.Add(Localizer.T("Automatic sign-in at first boot"));
             if (section.Accounts.Count > 1)
                 parts.Add(string.Format(System.Globalization.CultureInfo.CurrentCulture, Localizer.T("+{0} account(s)"), section.Accounts.Count - 1));
             return string.Join(" · ", parts);
@@ -114,7 +108,7 @@ public sealed partial class UnattendViewModel : ObservableObject
 
     partial void OnSelectedTabChanged(UnattendChoice value)
     {
-        foreach (var name in new[] { nameof(IsGeneralTab), nameof(IsDiskTab), nameof(IsAccountsTab), nameof(IsAppearanceTab), nameof(IsSystemTab), nameof(IsAppsTab) })
+        foreach (var name in new[] { nameof(IsGeneralTab), nameof(IsAccountsTab), nameof(IsSystemTab), nameof(IsScriptsTab) })
             OnPropertyChanged(name);
     }
 
@@ -127,7 +121,7 @@ public sealed partial class UnattendViewModel : ObservableObject
         StatusMessage = Localizer.T("Preset applied.");
     }
 
-    /// <summary>Troca o plano inteiro (predefinição ou importação) e atualiza a tela.</summary>
+    /// <summary>Troca o plano inteiro (predefinição) e atualiza a tela.</summary>
     public void LoadPlan(UnattendPlan plan)
     {
         _plan = plan;
@@ -137,21 +131,8 @@ public sealed partial class UnattendViewModel : ObservableObject
         PlanLoaded?.Invoke(_plan);
     }
 
-    /// <summary>Uma predefinição ou um XML trocou o plano inteiro.</summary>
+    /// <summary>Uma predefinição trocou o plano inteiro.</summary>
     public Action<UnattendPlan>? PlanLoaded { get; set; }
-
-    /// <summary>A tela hospedeira projeta no plano os valores que são dela (fonte única), sem disparar <see cref="PlanLoaded"/>.</summary>
-    public void Mirror(Func<UnattendPlan, UnattendPlan> change)
-    {
-        var next = change(_plan);
-        if (next.Equals(_plan))
-            return;
-
-        _plan = next;
-        RebuildTweaks();
-        OnPropertyChanged(string.Empty);
-        Refresh();
-    }
 
     // ---- Infraestrutura ----
 
@@ -178,8 +159,8 @@ public sealed partial class UnattendViewModel : ObservableObject
     private void General(Func<UnattendGeneralSection, UnattendGeneralSection> change, [CallerMemberName] string property = "") =>
         Set(p => p with { General = change(p.General) }, property);
 
-    private void Disk(Func<UnattendDiskSection, UnattendDiskSection> change, [CallerMemberName] string property = "") =>
-        Set(p => p with { DiskAndPe = change(p.DiskAndPe) }, property);
+    private void SystemSection(Func<UnattendSystemSection, UnattendSystemSection> change, [CallerMemberName] string property = "") =>
+        Set(p => p with { System = change(p.System) }, property);
 
     private void Account(Func<UnattendAccountsSection, UnattendAccountsSection> change, [CallerMemberName] string property = "") =>
         Set(p => p with { AccountsAndNetwork = change(p.AccountsAndNetwork) }, property);
@@ -240,98 +221,27 @@ public sealed partial class UnattendViewModel : ObservableObject
     public bool HidePowerShell { get => _plan.General.HidePowerShellWindows; set => General(g => g with { HidePowerShellWindows = value }); }
     public bool UseOemFolder { get => _plan.General.UseDistributionShare; set => General(g => g with { UseDistributionShare = value }); }
 
-    // ---- 2. Disco e PE ----
+    // ---- 2. Armazenamento do sistema ----
 
-    public IReadOnlyList<UnattendChoice> PeModes { get; } = Choices(
-        (UnattendPeMode.Interactive, "Interactive"),
-        (UnattendPeMode.Native, "Automatic (Native Setup)"),
-        (UnattendPeMode.GeneratedScript, "Automatic script (.cmd)"),
-        (UnattendPeMode.CustomScript, "Own .cmd script"));
-    public IReadOnlyList<UnattendChoice> Layouts { get; } = Choices(
-        (UnattendPartitionLayout.Automatic, "Automatic"), (UnattendPartitionLayout.Gpt, "GPT (UEFI)"), (UnattendPartitionLayout.Mbr, "MBR (BIOS)"));
     public IReadOnlyList<UnattendChoice> PagingModes { get; } = Choices(
         (UnattendPagingFileMode.Automatic, "Managed by Windows"), (UnattendPagingFileMode.Custom, "Custom size"), (UnattendPagingFileMode.None, "No paging file"));
 
-    public UnattendChoice? PeMode
-    {
-        get => Find(PeModes, _plan.DiskAndPe.PeMode);
-        set
-        {
-            if (value is null)
-                return;
-            Disk(d => d with { PeMode = (UnattendPeMode)value.Value });
-            OnPropertyChanged(nameof(IsNativePe));
-            OnPropertyChanged(nameof(IsGeneratedScript));
-            OnPropertyChanged(nameof(IsCustomScript));
-            OnPropertyChanged(nameof(IsInteractivePe));
-            OnPropertyChanged(nameof(HasPartitionOptions));
-            OnPropertyChanged(nameof(CanConfigureDrivers));
-            RaisePartitionMode();
-        }
-    }
-
-    public bool IsInteractivePe => _plan.DiskAndPe.PeMode == UnattendPeMode.Interactive;
-    public bool IsNativePe => _plan.DiskAndPe.PeMode == UnattendPeMode.Native;
-    public bool IsGeneratedScript => _plan.DiskAndPe.PeMode == UnattendPeMode.GeneratedScript;
-    public bool IsCustomScript => _plan.DiskAndPe.PeMode == UnattendPeMode.CustomScript;
-    public bool HasPartitionOptions => IsNativePe || IsGeneratedScript;
-    public bool CanConfigureDrivers => !IsCustomScript;
-
-    public string DriverPathsText
-    {
-        get => string.Join(Environment.NewLine, _plan.DiskAndPe.DriverPaths);
-        set
-        {
-            var paths = (value ?? "")
-                .Split(["\r\n", "\n", "\r"], StringSplitOptions.RemoveEmptyEntries)
-                .Select(p => p.Trim())
-                .Where(p => p.Length > 0)
-                .ToList();
-            Disk(d => d with { DriverPaths = paths });
-        }
-    }
-
-    public UnattendChoice? Layout
-    {
-        get => Find(Layouts, _plan.DiskAndPe.Layout);
-        set { if (value is not null) Disk(d => d with { Layout = (UnattendPartitionLayout)value.Value }); }
-    }
-
     public UnattendChoice? PagingMode
     {
-        get => Find(PagingModes, _plan.DiskAndPe.PagingFile);
+        get => Find(PagingModes, _plan.System.PagingFile);
         set
         {
             if (value is null)
                 return;
-            Disk(d => d with { PagingFile = (UnattendPagingFileMode)value.Value });
+            SystemSection(s => s with { PagingFile = (UnattendPagingFileMode)value.Value });
             OnPropertyChanged(nameof(IsCustomPaging));
         }
     }
 
-    public bool IsCustomPaging => _plan.DiskAndPe.PagingFile == UnattendPagingFileMode.Custom;
-
-    public string CustomPeScript { get => _plan.DiskAndPe.CustomPeScript; set => Disk(d => d with { CustomPeScript = value ?? "" }); }
-    public string CustomDiskpartScript { get => _plan.DiskAndPe.CustomDiskpartScript; set => Disk(d => d with { CustomDiskpartScript = value ?? "" }); }
-    public bool CompactOs { get => _plan.DiskAndPe.CompactOs; set => Disk(d => d with { CompactOs = value }); }
-    public bool Disable8Dot3 { get => _plan.DiskAndPe.Disable8Dot3Names; set => Disk(d => d with { Disable8Dot3Names = value }); }
-    public bool PauseBeforePartitioning { get => _plan.DiskAndPe.PauseBeforePartitioning; set => Disk(d => d with { PauseBeforePartitioning = value }); }
-    public bool PauseBeforeReboot { get => _plan.DiskAndPe.PauseBeforeReboot; set => Disk(d => d with { PauseBeforeReboot = value }); }
-    public decimal? DiskIndex { get => _plan.DiskAndPe.DiskIndex; set => Disk(d => d with { DiskIndex = (int)(value ?? 0) }); }
-    public decimal? SystemPartitionMb { get => _plan.DiskAndPe.SystemPartitionMb; set => Disk(d => d with { SystemPartitionMb = (int)(value ?? 300) }); }
-    public decimal? RecoveryPartitionMb { get => _plan.DiskAndPe.RecoveryPartitionMb; set => Disk(d => d with { RecoveryPartitionMb = (int)(value ?? 1000) }); }
-    public decimal? PagingInitialMb { get => _plan.DiskAndPe.PagingInitialMb; set => Disk(d => d with { PagingInitialMb = (int)(value ?? 0) }); }
-    public decimal? PagingMaximumMb { get => _plan.DiskAndPe.PagingMaximumMb; set => Disk(d => d with { PagingMaximumMb = (int)(value ?? 0) }); }
-
-    public bool RecoveryPartition
-    {
-        get => _plan.DiskAndPe.Recovery == UnattendRecoveryMode.Partition;
-        set => Disk(d => d with { Recovery = value ? UnattendRecoveryMode.Partition : UnattendRecoveryMode.None });
-    }
-
-    public bool RequireEmptyDisk { get => _plan.DiskAndPe.RequireEmptyDisk; set => Disk(d => d with { RequireEmptyDisk = value }); }
-    public bool OnlySataNvmeScsi { get => _plan.DiskAndPe.OnlySataNvmeScsi; set => Disk(d => d with { OnlySataNvmeScsi = value }); }
-    public bool OnlyFixedDisk { get => _plan.DiskAndPe.OnlyFixedDisk; set => Disk(d => d with { OnlyFixedDisk = value }); }
+    public bool IsCustomPaging => _plan.System.PagingFile == UnattendPagingFileMode.Custom;
+    public bool Disable8Dot3 { get => _plan.System.Disable8Dot3Names; set => SystemSection(s => s with { Disable8Dot3Names = value }); }
+    public decimal? PagingInitialMb { get => _plan.System.PagingInitialMb; set => SystemSection(s => s with { PagingInitialMb = (int)(value ?? 0) }); }
+    public decimal? PagingMaximumMb { get => _plan.System.PagingMaximumMb; set => SystemSection(s => s with { PagingMaximumMb = (int)(value ?? 0) }); }
 
     // ---- 3. Contas e rede ----
 
@@ -341,8 +251,7 @@ public sealed partial class UnattendViewModel : ObservableObject
         (UnattendAccountMode.LocalAccounts, "Local accounts"), (UnattendAccountMode.InteractiveLocal, "Local account during Setup"),
         (UnattendAccountMode.InteractiveMicrosoft, "Microsoft account during Setup"));
     public IReadOnlyList<UnattendChoice> AutoLogons { get; } = Choices(
-        (UnattendAutoLogonMode.FirstAdministrator, "First administrator account"), (UnattendAutoLogonMode.BuiltinAdministrator, "Built-in Administrator"),
-        (UnattendAutoLogonMode.None, "Do not log on automatically"));
+        (UnattendAutoLogonMode.FirstAdministrator, "First administrator account"), (UnattendAutoLogonMode.BuiltinAdministrator, "Built-in Administrator"));
     public IReadOnlyList<UnattendChoice> Expirations { get; } = Choices(
         (UnattendPasswordExpiration.Never, "Passwords never expire"), (UnattendPasswordExpiration.Default, "Windows default"),
         (UnattendPasswordExpiration.Days, "Expire after a number of days"));
@@ -445,11 +354,6 @@ public sealed partial class UnattendViewModel : ObservableObject
     public bool WifiHidden { get => _plan.AccountsAndNetwork.Wifi.Hidden; set => Wifi(w => w with { Hidden = value }); }
     public bool WifiAutoConnect { get => _plan.AccountsAndNetwork.Wifi.ConnectAutomatically; set => Wifi(w => w with { ConnectAutomatically = value }); }
     public string WifiProfileXml { get => _plan.AccountsAndNetwork.Wifi.ProfileXml; set => Wifi(w => w with { ProfileXml = value ?? "" }); }
-    public bool VirtualBoxTools { get => _plan.AccountsAndNetwork.VirtualBoxGuestAdditions; set => Account(a => a with { VirtualBoxGuestAdditions = value }); }
-    public bool VmwareTools { get => _plan.AccountsAndNetwork.VmwareTools; set => Account(a => a with { VmwareTools = value }); }
-    public bool VirtIoTools { get => _plan.AccountsAndNetwork.VirtIoGuestTools; set => Account(a => a with { VirtIoGuestTools = value }); }
-    public bool ParallelsTools { get => _plan.AccountsAndNetwork.ParallelsTools; set => Account(a => a with { ParallelsTools = value }); }
-    public bool DisableCoreIsolation { get => _plan.AccountsAndNetwork.DisableCoreIsolation; set => Account(a => a with { DisableCoreIsolation = value }); }
 
     [RelayCommand]
     private Task AddAccountAsync() => EditAsync(null);
@@ -460,13 +364,15 @@ public sealed partial class UnattendViewModel : ObservableObject
     [RelayCommand]
     private void RemoveAccount(UnattendAccountRow row)
     {
-        Account(a => a with { Accounts = [.. a.Accounts.Where(x => !ReferenceEquals(x, row.Account))] }, nameof(Accounts));
+        Account(a => a with { Accounts = FirstIsAdministrator([.. a.Accounts.Where(x => !ReferenceEquals(x, row.Account))]) }, nameof(Accounts));
         RebuildAccounts();
     }
 
     private async Task EditAsync(UnattendAccount? current)
     {
-        var editor = new UnattendAccountEditor(current);
+        var accounts = _plan.AccountsAndNetwork.Accounts;
+        var first = accounts.Count == 0 || ReferenceEquals(accounts[0], current);
+        var editor = new UnattendAccountEditor(current, first);
         if (EditAccountDialog is null || !await EditAccountDialog(editor))
             return;
 
@@ -477,16 +383,24 @@ public sealed partial class UnattendViewModel : ObservableObject
     {
         Account(a => a with
         {
-            Accounts = current is null ? [.. a.Accounts, account] : [.. a.Accounts.Select(x => ReferenceEquals(x, current) ? account : x)],
+            Accounts = FirstIsAdministrator(current is null ? [.. a.Accounts, account] : [.. a.Accounts.Select(x => ReferenceEquals(x, current) ? account : x)]),
         }, nameof(Accounts));
         RebuildAccounts();
+    }
+
+    /// <summary>A primeira conta local é sempre administradora: é nela que o logon automático entra.</summary>
+    private static List<UnattendAccount> FirstIsAdministrator(List<UnattendAccount> accounts)
+    {
+        if (accounts.Count > 0 && !accounts[0].Administrator)
+            accounts[0] = accounts[0] with { Administrator = true };
+        return accounts;
     }
 
     private void RebuildAccounts()
     {
         var section = _plan.AccountsAndNetwork;
         var logon = section.AutoLogon == UnattendAutoLogonMode.FirstAdministrator
-            ? section.Accounts.FirstOrDefault(a => a.Administrator)
+            ? section.Accounts.FirstOrDefault()
             : null;
         Accounts.Clear();
         foreach (var account in section.Accounts)
@@ -508,6 +422,7 @@ public sealed partial class UnattendViewModel : ObservableObject
     /// <summary>A seção "opções avançadas" está aberta.</summary>
     [ObservableProperty]
     private bool _isAdvancedOpen;
+    [ObservableProperty] private bool _isStorageExpanded;
 
     /// <summary>Abre a aba onde o problema se corrige; os que valem para o arquivo todo não têm aba.</summary>
     [RelayCommand]
@@ -518,6 +433,8 @@ public sealed partial class UnattendViewModel : ObservableObject
 
         SelectedTab = Tabs[tab];
         IsAdvancedOpen = true;
+        if (problem.Code == "system.paging")
+            IsStorageExpanded = true;
         ProblemOpened?.Invoke(tab);
     }
 
@@ -555,12 +472,6 @@ public sealed partial class UnattendViewModel : ObservableObject
         OnPropertyChanged(nameof(HasProblems));
         OnPropertyChanged(nameof(ValidationText));
         OnPropertyChanged(nameof(AccountSummary));
-        OnPropertyChanged(nameof(BloatwareSummary));
-        OnPropertyChanged(nameof(TweaksSummary));
-        OnPropertyChanged(nameof(PeSummary));
-        OnPropertyChanged(nameof(DiskFilterSummary));
-        OnPropertyChanged(nameof(DriversPagingSummary));
-        OnPropertyChanged(nameof(ShowsEmptyDiskGuard));
     }
 
     private static void Fill<T>(ObservableCollection<T> target, IEnumerable<T> lines)
@@ -576,7 +487,7 @@ public sealed partial class UnattendViewModel : ObservableObject
 
     // As abas seguem a ordem de UnattendSection; File não tem aba.
     private static UnattendProblem ToProblem(UnattendIssue issue, bool isError) =>
-        new(Translate(issue), issue.Section == UnattendSection.File ? null : (int)issue.Section, isError);
+        new(Translate(issue), issue.Section == UnattendSection.File ? null : (int)issue.Section, isError, issue.Code);
 
     private IEnumerable<string> SummaryLines() => UnattendPlanSummary.Describe(_plan).Select(line => string.Format(
         System.Globalization.CultureInfo.CurrentCulture,
@@ -589,45 +500,8 @@ public sealed partial class UnattendViewModel : ObservableObject
     [RelayCommand]
     private Task PreviewAsync() => ShowPreview?.Invoke() ?? Task.CompletedTask;
 
-    [RelayCommand]
-    private Task PreviewPeScriptAsync() => ShowPeScript?.Invoke() ?? Task.CompletedTask;
-
-    /// <summary>Há um <c>pe.cmd</c> para mostrar.</summary>
-    public bool HasPeScript => IsGeneratedScript || IsCustomScript;
-
-    /// <summary>O <c>pe.cmd</c> legível; no XML ele aparece picado em comandos <c>echo</c>.</summary>
-    public string PeScriptText() => IsXmlValid && HasPeScript
-        ? System.Text.Encoding.UTF8.GetString(UnattendWinPeScriptBuilder.BuildScriptBytes(_plan))
-        : string.Join(Environment.NewLine, Problems);
-
     /// <summary>XML da prévia, ou a lista de erros quando o plano é inválido.</summary>
     public string PreviewText() => IsXmlValid ? UnattendXmlBuilder.Build(_plan) : string.Join(Environment.NewLine, Problems);
-
-    [RelayCommand]
-    private async Task ImportAsync()
-    {
-        if (PickImport is null || await PickImport() is not { } path)
-            return;
-
-        Import(path);
-    }
-
-    public void Import(string path)
-    {
-        try
-        {
-            var result = UnattendXmlImporter.ImportFile(path);
-            SelectedPreset = null;
-            LoadPlan(result.Plan);
-            StatusMessage = result.Warnings.Count == 0
-                ? Localizer.T("XML imported.")
-                : string.Join(Environment.NewLine, result.Warnings.Select(Translate));
-        }
-        catch (Exception ex) when (ex is UnattendException or IOException or UnauthorizedAccessException)
-        {
-            StatusMessage = $"{Localizer.T("Could not import the file.")} {ex.Message}";
-        }
-    }
 
     [RelayCommand]
     private Task DownloadAsync() => SaveAnswerFileAsync(_plan);
@@ -635,11 +509,6 @@ public sealed partial class UnattendViewModel : ObservableObject
     /// <summary>Grava o XML de um plano derivado do da tela; falso quando nada foi gravado.</summary>
     public Task<bool> SaveAnswerFileAsync(UnattendPlan plan) =>
         SaveAsync(plan.OutputOptions.FileName, "xml", () => UnattendXmlBuilder.BuildBytes(plan));
-
-    public Task<bool> SaveIsoAsync(UnattendPlan plan) => SaveAsync("unattend.iso", "iso", () => UnattendIsoWriter.Build(plan));
-
-    [RelayCommand]
-    private Task CreateIsoAsync() => SaveIsoAsync(_plan);
 
     private async Task<bool> SaveAsync(string name, string extension, Func<byte[]> content)
     {
@@ -665,12 +534,10 @@ public sealed partial class UnattendViewModel : ObservableObject
         }
     }
 
-    partial void RebuildOtherLists();
-
     private void RebuildLists()
     {
         RebuildAccounts();
-        RebuildOtherLists();
+        _scriptText = CurrentScript()?.Content ?? "";
     }
 }
 
@@ -689,15 +556,19 @@ public sealed partial class UnattendAccountEditor : ObservableObject
     [ObservableProperty]
     private bool _isAdministrator = true;
 
-    public UnattendAccountEditor(UnattendAccount? account)
+    /// <summary>Falso na primeira conta, que é sempre administradora.</summary>
+    public bool CanChooseAdministrator { get; }
+
+    public UnattendAccountEditor(UnattendAccount? account, bool isFirst = false)
     {
+        CanChooseAdministrator = !isFirst;
         if (account is null)
             return;
 
         _name = account.Name;
         _displayName = account.DisplayName;
         _password = account.Password;
-        _isAdministrator = account.Administrator;
+        _isAdministrator = isFirst || account.Administrator;
     }
 
     public UnattendAccount ToAccount() => new()
@@ -710,7 +581,7 @@ public sealed partial class UnattendAccountEditor : ObservableObject
 }
 
 /// <summary>Um erro ou aviso na tela, com a aba que o corrige.</summary>
-public sealed record UnattendProblem(string Text, int? Tab, bool IsError)
+public sealed record UnattendProblem(string Text, int? Tab, bool IsError, string? Code = null)
 {
     public string Glyph => IsError ? "✕" : "!";
 

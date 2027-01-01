@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Xml;
 using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Provisioning;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Core.Process;
 using WinProvision.Extensions.WinPe.Disk;
@@ -11,6 +13,7 @@ namespace WinProvision.Extensions.WinPe.Agent;
 /// <c>bcdboot</c> (UEFI), WinRE na partição Recovery (com o <c>reagentc</c> do Windows aplicado), arquivo de resposta nos locais oficiais
 /// (<c>Windows\Panther\unattend.xml</c> e <c>Windows\Panther\Unattend\unattend.xml</c>), drivers offline,
 /// pacotes MSU, ajustes offline (fuso, 8.3, paginação), <c>$OEM$</c> e bootstrap <c>WinProvision\</c> com <c>robocopy</c>,
+/// gatilhos que instalam o WinProvision no primeiro uso (<see cref="WinPeFirstRunHooks"/>)
 /// e gravação do carimbo <c>winprovision-media-stamp.json</c>.
 /// </summary>
 public sealed class WinPePostApplyService : IWinPePostApplyService
@@ -101,12 +104,8 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
         progress?.Report(new OperationProgress("postapply.drivers", 55, "Injetando drivers e pacotes offline..."));
         await InjectOfflineDriversAndPackagesAsync(request, windowsRoot, scratchDir, warnings, cancellationToken).ConfigureAwait(false);
 
-        // 5. Aplicar ajustes offline (fuso horário, nomes 8.3 e arquivo de paginação).
-        progress?.Report(new OperationProgress("postapply.tweaks", 70, "Aplicando ajustes offline do sistema..."));
-        await ApplyOfflineSettingsAsync(request, windowsRoot, windowsDir, warnings, cancellationToken).ConfigureAwait(false);
-
-        // 6. Copiar $OEM$ e pasta WinProvision\ com robocopy.
-        progress?.Report(new OperationProgress("postapply.oem", 82, "Copiando arquivos $OEM$ e bootstrap do WinProvision..."));
+        // 5. Copiar $OEM$ e pasta WinProvision\App\ com robocopy.
+        progress?.Report(new OperationProgress("postapply.oem", 82, "Copiando arquivos $OEM$ e pasta WinProvision\\App..."));
         var oemResult = await CopyOemAndBootstrapAsync(request, windowsRoot, windowsDir, warnings, cancellationToken).ConfigureAwait(false);
         if (!oemResult.IsSuccess)
             return Fail(oemResult.ErrorCode, oemResult.Message!, oemResult.NativeExitCode);
@@ -230,88 +229,6 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
         }
     }
 
-    private async Task ApplyOfflineSettingsAsync(
-        WinPePostApplyRequest request,
-        string windowsRoot,
-        string windowsDir,
-        List<string> warnings,
-        CancellationToken cancellationToken)
-    {
-        if (!string.IsNullOrWhiteSpace(request.Config.Locale.TimeZone))
-        {
-            var tzRun = await RunToolAsync(
-                "dism.exe",
-                ["/English", $"/Image:{windowsRoot}", $"/Set-TimeZone:{request.Config.Locale.TimeZone}"],
-                ToolTimeout,
-                cancellationToken).ConfigureAwait(false);
-            if (!tzRun.IsSuccess)
-                warnings.Add($"Aviso: não foi possível configurar o fuso horário '{request.Config.Locale.TimeZone}': {tzRun.Message}");
-        }
-
-        var systemHivePath = Path.Combine(windowsDir, "System32", "config", "SYSTEM");
-
-        if (request.Config.Disk.Disable8Dot3Names)
-        {
-            var winDrive = $"{char.ToUpperInvariant(request.WindowsVolumeLetter)}:";
-            await RunToolAsync("fsutil.exe", ["8dot3name", "set", winDrive, "1"], ToolTimeout, cancellationToken).ConfigureAwait(false);
-            await RunToolAsync("fsutil.exe", ["8dot3name", "strip", "/s", "/f", windowsRoot], ToolTimeout, cancellationToken).ConfigureAwait(false);
-
-            var loadRun = await RunToolAsync("reg.exe", ["LOAD", @"HKLM\WP_MOUNT", systemHivePath], ToolTimeout, cancellationToken).ConfigureAwait(false);
-            if (loadRun.IsSuccess)
-            {
-                try
-                {
-                    var addRun = await RunToolAsync(
-                        "reg.exe",
-                        ["ADD", @"HKLM\WP_MOUNT\ControlSet001\Control\FileSystem", "/v", "NtfsDisable8dot3NameCreation", "/t", "REG_DWORD", "/d", "1", "/f"],
-                        ToolTimeout,
-                        cancellationToken).ConfigureAwait(false);
-                    if (!addRun.IsSuccess)
-                        warnings.Add($"Aviso: não foi possível desativar nomes 8.3 no registro offline: {addRun.Message}");
-                }
-                finally
-                {
-                    await RunToolAsync("reg.exe", ["UNLOAD", @"HKLM\WP_MOUNT"], ToolTimeout, CancellationToken.None).ConfigureAwait(false);
-                }
-            }
-        }
-
-        if (request.Config.Disk.PagingFile.Mode != WinPePagingFileMode.Automatic)
-        {
-            var loadRun = await RunToolAsync("reg.exe", ["LOAD", @"HKLM\WP_MOUNT", systemHivePath], ToolTimeout, cancellationToken).ConfigureAwait(false);
-            if (loadRun.IsSuccess)
-            {
-                try
-                {
-                    var regArgs = new List<string>
-                    {
-                        "ADD",
-                        @"HKLM\WP_MOUNT\ControlSet001\Control\Session Manager\Memory Management",
-                        "/v", "PagingFiles",
-                        "/t", "REG_MULTI_SZ",
-                        "/f",
-                    };
-                    if (request.Config.Disk.PagingFile.Mode == WinPePagingFileMode.Custom)
-                    {
-                        var val = string.Create(
-                            CultureInfo.InvariantCulture,
-                            $@"C:\pagefile.sys {request.Config.Disk.PagingFile.InitialMb} {request.Config.Disk.PagingFile.MaximumMb}");
-                        regArgs.Add("/d");
-                        regArgs.Add(val);
-                    }
-
-                    var addRun = await RunToolAsync("reg.exe", regArgs, ToolTimeout, cancellationToken).ConfigureAwait(false);
-                    if (!addRun.IsSuccess)
-                        warnings.Add($"Aviso: não foi possível configurar o arquivo de paginação offline: {addRun.Message}");
-                }
-                finally
-                {
-                    await RunToolAsync("reg.exe", ["UNLOAD", @"HKLM\WP_MOUNT"], ToolTimeout, CancellationToken.None).ConfigureAwait(false);
-                }
-            }
-        }
-    }
-
     private async Task<OperationResult> CopyOemAndBootstrapAsync(
         WinPePostApplyRequest request,
         string windowsRoot,
@@ -360,25 +277,110 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
             }
         }
 
-        if (request.Config.Bootstrap.IncludeWinProvision)
+        // Copia apenas WinProvision\App\ para o Windows instalado quando presente na mídia; WinProvision\WinPE\ nunca vai para o disco.
+        var mediaApp = ResolveMediaSubpath(request.MediaRoot, ProvisioningMediaLayout.AppRelativeFolder);
+        if (mediaApp is not null && _fileSystem.DirectoryExists(mediaApp))
         {
-            var mediaWinProvision = ResolveMediaSubpath(request.MediaRoot, WinPeConfigLoader.WinProvisionFolderName);
-            if (mediaWinProvision is not null && _fileSystem.DirectoryExists(mediaWinProvision))
-            {
-                var targetWinProvision = Path.Combine(windowsRoot, WinPeConfigLoader.WinProvisionFolderName);
-                // Exclui winpe-config.json para não copiar eventuais senhas em texto claro (proxy/SMB) para o disco instalado.
-                var rc = await RunRobocopyAsync(
-                    mediaWinProvision,
-                    targetWinProvision,
-                    extraArgs: ["/XF", WinPeAutonomousConfig.DefaultFileName],
-                    cancellationToken).ConfigureAwait(false);
+            var targetApp = Path.Combine(windowsRoot, ProvisioningMediaLayout.InstalledAppRelativeFolder);
+            // O primeiro logon executa elevado o que está aqui: só administradores e o sistema escrevem. A pasta de cima
+            // também, para ninguém a renomear. Antes da cópia, para os arquivos já nascerem com a permissão.
+            var root = Path.Combine(windowsRoot, ProvisioningMediaLayout.RootFolder);
+            _fileSystem.CreateDirectory(root);
+            var secured = await RunToolAsync("icacls.exe",
+                [root, "/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-32-545:(OI)(CI)RX"],
+                TimeSpan.FromMinutes(5), cancellationToken).ConfigureAwait(false);
+            if (!secured.IsSuccess)
+                return OperationResult.Fail(secured.ErrorCode, $"Não foi possível proteger a pasta '{root}': {secured.Message}", secured.NativeExitCode);
 
-                if (!rc.IsSuccess)
-                    warnings.Add($"Aviso na cópia da pasta WinProvision para '{targetWinProvision}': {rc.Message}");
+            var rc = await RunRobocopyAsync(
+                mediaApp,
+                targetApp,
+                extraArgs: null,
+                cancellationToken).ConfigureAwait(false);
+
+            // Sem a pasta o Windows novo ficaria sem o que foi pedido: a instalação falha.
+            if (!rc.IsSuccess)
+            {
+                return OperationResult.Fail(
+                    rc.ErrorCode,
+                    $"Falha ao copiar a pasta {ProvisioningMediaLayout.AppRelativeFolder} para '{targetApp}': {rc.Message}",
+                    rc.NativeExitCode);
+            }
+
+            try
+            {
+                await WinPeFirstRunHooks.InstallAsync(_fileSystem, windowsRoot, cancellationToken).ConfigureAwait(false);
+                await KeepStartClosedOnFirstLogonAsync(windowsRoot, warnings, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or XmlException)
+            {
+                return OperationResult.Fail(
+                    OperationErrorCode.Unknown,
+                    $"Não foi possível preparar a instalação do WinProvision no primeiro logon: {ex.Message}");
             }
         }
 
         return OperationResult.Ok();
+    }
+
+    // Grava StartShownOnUpgrade no perfil Default, de onde as contas novas o copiam; o primeiro logon o apaga. Se o valor já
+    // está lá, é de quem montou a imagem: nem é regravado nem, sem o marcador, apagado. Falhar aqui não para a instalação.
+    private async Task KeepStartClosedOnFirstLogonAsync(string windowsRoot, List<string> warnings, CancellationToken cancellationToken)
+    {
+        var hive = Path.Combine(windowsRoot, "Users", "Default", "NTUSER.DAT");
+        if (!_fileSystem.FileExists(hive))
+            return;
+
+        const string warning = "Aviso: o menu Iniciar pode abrir sobre a tela de preparação";
+        var loaded = await RunToolAsync("reg.exe", ["load", WinPeFirstRunHooks.DefaultHiveMount, hive], ToolTimeout, cancellationToken)
+            .ConfigureAwait(false);
+        if (!loaded.IsSuccess)
+        {
+            warnings.Add($"{warning}: {loaded.Message}");
+            return;
+        }
+
+        try
+        {
+            var key = $@"{WinPeFirstRunHooks.DefaultHiveMount}\{WinPeFirstRunHooks.StartShownKey}";
+            var query = await RunToolAsync("reg.exe", ["query", key, "/v", WinPeFirstRunHooks.StartShownValue], ToolTimeout,
+                cancellationToken).ConfigureAwait(false);
+            if (query.IsSuccess)
+                return;
+
+            // 1 é "não encontrado"; outra falha não prova que o valor não existe.
+            if (query.NativeExitCode != 1)
+            {
+                warnings.Add($"{warning}: {query.Message}");
+                return;
+            }
+
+            // O marcador antes do valor: uma interrupção entre os dois não deixa um valor que ninguém apaga.
+            // Sem o marcador o valor não é gravado.
+            try
+            {
+                _fileSystem.WriteAllText(
+                    Path.Combine(windowsRoot, "Windows", "Setup", "Scripts", WinPeFirstRunHooks.StartMarkerFileName), "");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                warnings.Add($"{warning}: {ex.Message}");
+                return;
+            }
+
+            var added = await RunToolAsync("reg.exe",
+                ["add", key, "/v", WinPeFirstRunHooks.StartShownValue, "/t", "REG_DWORD", "/d", "1", "/f"], ToolTimeout,
+                cancellationToken).ConfigureAwait(false);
+            if (!added.IsSuccess)
+                warnings.Add($"{warning}: {added.Message}");
+        }
+        finally
+        {
+            var unloaded = await RunToolAsync("reg.exe", ["unload", WinPeFirstRunHooks.DefaultHiveMount], ToolTimeout,
+                CancellationToken.None).ConfigureAwait(false);
+            if (!unloaded.IsSuccess)
+                warnings.Add($"Aviso: o perfil Default do Windows aplicado não foi descarregado: {unloaded.Message}");
+        }
     }
 
     private async Task<OperationResult> RunRobocopyAsync(
@@ -394,6 +396,8 @@ public sealed class WinPePostApplyService : IWinPePostApplyService
             "/E",
             "/XX",
             "/COPY:DAT",
+            // Arquivos de uma ISO chegam somente leitura, e o SetupComplete.cmd do $OEM$ ainda é regravado.
+            "/A-:R",
             "/DCOPY:DAT",
             "/R:2",
             "/W:5",

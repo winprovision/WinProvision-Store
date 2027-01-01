@@ -27,22 +27,32 @@ public sealed class SystemSettingsApplier(IRegistryService registry, IProcessRun
         ArgumentNullException.ThrowIfNull(explorer);
         return RegistryWrites.Guard("Explorador", () =>
         {
-            if (explorer.ShowFileExtensions is { } extensions)
-                Set("HideFileExt", extensions ? 0 : 1);
-            if (explorer.ShowHiddenFiles is { } hidden)
-            {
-                Set("Hidden", hidden ? 1 : 2);
-                // Arquivos protegidos do sistema (como desktop.ini) continuam ocultos.
-                if (hidden)
-                    Set("ShowSuperHidden", 0);
-            }
-
-            if (explorer.OpenExplorerToThisPc is { } thisPc)
-                Set("LaunchTo", thisPc ? 1 : 2);
+            foreach (var (name, value) in ExplorerValues(explorer))
+                registry.SetDWord(RegistryWrites.Hive, AdvancedKey, name, value);
             return OperationResult.Ok();
         });
+    }
 
-        void Set(string name, int value) => registry.SetDWord(RegistryWrites.Hive, AdvancedKey, name, value);
+    /// <summary>Valores de <see cref="AdvancedKey"/> do usuário que o Explorador define.</summary>
+    internal static IReadOnlyList<(string Name, int Value)> ExplorerValues(ExplorerSection explorer)
+    {
+        var values = new List<(string, int)>();
+        if (explorer.ShowFileExtensions is { } extensions)
+            values.Add(("HideFileExt", extensions ? 0 : 1));
+        if (explorer.ShowHiddenFiles is { } hidden)
+        {
+            values.Add(("Hidden", hidden ? 1 : 2));
+        }
+
+        // Sem pedido explícito, arquivos protegidos do sistema (como desktop.ini) continuam ocultos.
+        if (explorer.ShowProtectedFiles is { } superHidden)
+            values.Add(("ShowSuperHidden", superHidden ? 1 : 0));
+        else if (explorer.ShowHiddenFiles == true)
+            values.Add(("ShowSuperHidden", 0));
+
+        if (explorer.OpenExplorerToThisPc is { } thisPc)
+            values.Add(("LaunchTo", thisPc ? 1 : 2));
+        return values;
     }
 
     public async Task<OperationResult> ApplyPowerPlanAsync(PowerPlan plan, CancellationToken cancellationToken = default)
@@ -107,7 +117,9 @@ public sealed class SystemSettingsApplier(IRegistryService registry, IProcessRun
 
         var result = await RunElevatedAsync(PowerShellPath, ["-NoProfile", "-NonInteractive", "-Command", script],
             "o DNS não foi alterado.", cancellationToken).ConfigureAwait(false);
-        return result.NativeExitCode == 3 ? Warning("nenhum adaptador de rede físico conectado; o DNS não mudou.") : result;
+        return result.NativeExitCode == 3
+            ? new(OperationStatus.PartialSuccess, OperationErrorCode.NetworkUnavailable, "nenhum adaptador de rede físico conectado; o DNS não mudou.")
+            : result;
     }
 
     // Num processo com Bypass (primeiro logon), Set-ExecutionPolicy grava e mesmo assim lança erro, porque o escopo

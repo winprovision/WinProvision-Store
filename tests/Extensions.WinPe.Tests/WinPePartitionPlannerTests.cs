@@ -577,7 +577,17 @@ public sealed class WinPePartitionPlannerTests
         public void CreateDirectory(string path) => _dirs.Add(path);
         public string? ReadAllText(string path) => _textFiles.TryGetValue(path, out var text) ? text : null;
 
-        public void WriteAllText(string path, string content) => AddFile(path, content);
+        public byte[]? ReadAllBytes(string path) => ReadAllText(path) is { } text ? System.Text.Encoding.UTF8.GetBytes(text) : null;
+
+        /// <summary>Gravar um arquivo com este fim falha, como num volume com problema.</summary>
+        public string? FailingWriteSuffix { get; set; }
+
+        public void WriteAllText(string path, string content)
+        {
+            if (FailingWriteSuffix is { } suffix && path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("falha simulada de gravação.");
+            AddFile(path, content);
+        }
 
         public Task CopyFileAsync(string sourcePath, string destinationPath, CancellationToken cancellationToken = default)
         {

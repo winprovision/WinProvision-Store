@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using WinProvision.Contracts.Provisioning;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Extensions.WinPe;
 using WinProvision.Platform.Localization;
@@ -71,12 +72,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             new(WinPeRecoveryMode.Partition, Localizer.T("Create recovery partition (WinRE)")),
             new(WinPeRecoveryMode.None, Localizer.T("No recovery partition")),
         ];
-        PagingModes =
-        [
-            new(WinPePagingFileMode.Automatic, Localizer.T("Managed by Windows")),
-            new(WinPePagingFileMode.Custom, Localizer.T("Custom size")),
-            new(WinPePagingFileMode.None, Localizer.T("No paging file")),
-        ];
         FfuDestinationModes =
         [
             new(WinPeFfuDestinationMode.ExternalDrive, Localizer.T("External drive")),
@@ -135,7 +130,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         _osDiskTieBreaker = OsDiskTieBreakers[0];
         _partitionLayout = PartitionLayouts[0];
         _recoveryMode = RecoveryModes[0];
-        _pagingFileMode = PagingModes[0];
         _ffuDestinationMode = FfuDestinationModes[0];
         _ffuCompression = FfuCompressions[0];
         _answerFileMode = AnswerFileModes[0];
@@ -168,7 +162,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     public IReadOnlyList<WinPeChoice<WinPeOsDiskTieBreaker>> OsDiskTieBreakers { get; }
     public IReadOnlyList<WinPeChoice<WinPePartitionLayout>> PartitionLayouts { get; }
     public IReadOnlyList<WinPeChoice<WinPeRecoveryMode>> RecoveryModes { get; }
-    public IReadOnlyList<WinPeChoice<WinPePagingFileMode>> PagingModes { get; }
     public IReadOnlyList<WinPeChoice<WinPeFfuDestinationMode>> FfuDestinationModes { get; }
     public IReadOnlyList<WinPeChoice<WinPeFfuCompression>> FfuCompressions { get; }
     public IReadOnlyList<WinPeChoice<WinPeAnswerFileMode>> AnswerFileModes { get; }
@@ -193,7 +186,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     private WinPeChoice<WinPeExecutionMode> _executionMode;
     [ObservableProperty] private string _localeLanguage = "pt-BR";
     [ObservableProperty] private string _localeKeyboard = "0416:00010416";
-    [ObservableProperty] private string _localeTimeZone = "E. South America Standard Time";
 
     public bool IsInteractiveMode => ExecutionMode.Value == WinPeExecutionMode.Interactive;
     public string DownloadEditionIdLabel => IsInteractiveMode
@@ -261,24 +253,27 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasDestructiveDiskWarning))]
     private bool _allowUnknownMediaType;
     [ObservableProperty] private bool _compactOs;
-    [ObservableProperty] private bool _disable8Dot3Names;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsCustomPagingFile))]
-    private WinPeChoice<WinPePagingFileMode> _pagingFileMode;
-    [ObservableProperty] private decimal? _pagingInitialMb = 4096;
-    [ObservableProperty] private decimal? _pagingMaximumMb = 8192;
 
     public bool IsMultiDiskWipe => WipeScope.Value != WinPeWipeScope.OsDiskOnly;
     public bool ShowDiskTieBreakerOrSecondaryRow => !IsInteractiveMode || IsMultiDiskWipe;
     public bool HasRecoveryPartition => RecoveryMode.Value == WinPeRecoveryMode.Partition;
-    public bool IsCustomPagingFile => PagingFileMode.Value == WinPePagingFileMode.Custom;
     public bool HasDestructiveDiskWarning =>
         WipeScope.Value != WinPeWipeScope.OsDiskOnly
         || (!IsInteractiveMode && AllowUnknownMediaType)
         || (IsDownloadImage && DownloadStrategy.Value == WinPeDownloadStrategy.WipeThenDownload);
 
     // ---- 3. Rede ----
+    /// <summary>Programas "Offline" em Gerar mídia; a aba avisa aqui. Não vai no JSON salvo.</summary>
+    [ObservableProperty] private bool _offlinePrograms;
+
+    /// <summary>Download da imagem e backup FFU em rede não funcionam sem o teste.</summary>
+    private bool RequiresNetworkTest => IsDownloadImage || (FfuEnabled && IsFfuNetworkShare);
+
+    /// <summary>A pasta App escolhida à mão pode levar uma coleção online: com ela o teste não é dispensado.</summary>
+    private bool SkipsOptionalNetworkTest => OfflinePrograms && string.IsNullOrWhiteSpace(BootstrapSourceDirectory)
+        // Sem endereços, o teste fica ligado para o validador apontar o erro antes de a configuração ser salva.
+        && SplitLines(NetworkTestEndpointsText).Count > 0;
+
     [ObservableProperty] private bool _testNetworkBeforeFormat;
     [ObservableProperty] private decimal? _networkWaitTimeoutSeconds = 120;
     [ObservableProperty] private string _networkTestEndpointsText = "https://download.microsoft.com\nhttps://go.microsoft.com";
@@ -298,7 +293,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasAnswerFile))]
     private WinPeChoice<WinPeAnswerFileMode> _answerFileMode;
     [ObservableProperty] private string _answerFileSourcePath = string.Empty;
-    [ObservableProperty] private string _answerFileRelativePath = "autounattend.xml";
+    [ObservableProperty] private string _answerFileRelativePath = ProvisioningMediaLayout.AnswerFileRelativePath;
     [ObservableProperty] private string _answerFileSha256 = string.Empty;
 
     [ObservableProperty] private bool _oemEnabled = true;
@@ -312,7 +307,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [ObservableProperty] private string _packagesSourceDirectory = string.Empty;
     [ObservableProperty] private string _packagesRelativePath = "$WinPEPackage$";
 
-    [ObservableProperty] private bool _includeWinProvision = true;
     [ObservableProperty] private string _bootstrapSourceDirectory = string.Empty;
 
     public bool IsAnswerFromProvisioning => AnswerFileMode.Value == WinPeAnswerFileMode.FromProvisioning;
@@ -389,6 +383,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
+        RaiseSummaries();
         if (!_suppressChangedEvent)
             ConfigChanged?.Invoke();
     }
@@ -420,7 +415,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             {
                 Language = LocaleLanguage.Trim(),
                 Keyboard = LocaleKeyboard.Trim(),
-                TimeZone = LocaleTimeZone.Trim(),
             },
             Image = new WinPeImageConfig
             {
@@ -452,20 +446,11 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
                 RequireEmptyDisk = isInteractive ? defaultDisk.RequireEmptyDisk : RequireEmptyDisk,
                 AllowUnknownMediaType = isInteractive ? defaultDisk.AllowUnknownMediaType : AllowUnknownMediaType,
                 CompactOs = CompactOs,
-                Disable8Dot3Names = Disable8Dot3Names,
-                PagingFile = new WinPePagingFileConfig
-                {
-                    Mode = PagingFileMode.Value,
-                    InitialMb = ToInt(PagingInitialMb, 4096),
-                    MaximumMb = ToInt(PagingMaximumMb, 8192),
-                },
             },
             Network = new WinPeNetworkConfig
             {
-                // Download e backup em rede exigem o teste; com imagem local ele é opcional e desligado por padrão.
-                TestBeforeFormat = TestNetworkBeforeFormat
-                    || IsDownloadImage
-                    || (FfuEnabled && IsFfuNetworkShare),
+                // Com imagem local o teste é opcional, e a mídia offline sai sem ele: o computador pode não ter rede.
+                TestBeforeFormat = RequiresNetworkTest || (TestNetworkBeforeFormat && !SkipsOptionalNetworkTest),
                 WaitTimeoutSeconds = ToInt(NetworkWaitTimeoutSeconds, 120),
                 TestEndpoints = SplitLines(NetworkTestEndpointsText),
                 Proxy = new WinPeProxyConfig
@@ -519,10 +504,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
                 RelativePath = OemRelativePath.Trim(),
                 FailOnError = OemFailOnError,
             },
-            Bootstrap = new WinPeBootstrapConfig
-            {
-                IncludeWinProvision = IncludeWinProvision,
-            },
             Safety = new WinPeSafetyConfig
             {
                 CountdownSeconds = isInteractive ? defaultSafety.CountdownSeconds : ToInt(SafetyCountdownSeconds, 30),
@@ -563,6 +544,8 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         {
             Network = config.Network with
             {
+                // O arquivo guarda a escolha da pessoa, não o que a mídia offline dispensa.
+                TestBeforeFormat = RequiresNetworkTest || TestNetworkBeforeFormat,
                 Proxy = config.Network.Proxy with { Password = null },
             },
             Ffu = config.Ffu with
@@ -585,7 +568,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             ExecutionMode = Find(ExecutionModes, config.Mode);
             LocaleLanguage = config.Locale.Language;
             LocaleKeyboard = config.Locale.Keyboard;
-            LocaleTimeZone = config.Locale.TimeZone;
 
             ImageSource = Find(ImageSources, config.Image.Source);
             DownloadRelease = Find(WindowsReleases, config.Image.Download.Release);
@@ -615,10 +597,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             RequireEmptyDisk = config.Disk.RequireEmptyDisk;
             AllowUnknownMediaType = config.Disk.AllowUnknownMediaType;
             CompactOs = config.Disk.CompactOs;
-            Disable8Dot3Names = config.Disk.Disable8Dot3Names;
-            PagingFileMode = Find(PagingModes, config.Disk.PagingFile.Mode);
-            PagingInitialMb = config.Disk.PagingFile.InitialMb;
-            PagingMaximumMb = config.Disk.PagingFile.MaximumMb;
 
             TestNetworkBeforeFormat = config.Network.TestBeforeFormat;
             NetworkWaitTimeoutSeconds = config.Network.WaitTimeoutSeconds;
@@ -640,7 +618,6 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             OemEnabled = config.Oem.Enabled;
             OemRelativePath = config.Oem.RelativePath;
             OemFailOnError = config.Oem.FailOnError;
-            IncludeWinProvision = config.Bootstrap.IncludeWinProvision;
 
             FfuEnabled = config.Ffu.Enabled;
             FfuDestinationMode = Find(FfuDestinationModes, config.Ffu.Destination.Mode);
@@ -711,6 +688,15 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         if (config.AnswerFile.Mode == WinPeAnswerFileMode.ImportedFile && string.IsNullOrWhiteSpace(AnswerFileSourcePath))
         {
             errors.Add(new("ui.answerFile.required", Localizer.T("Select an imported autounattend.xml file.")));
+        }
+
+        if (IsLinkedFolder(BootstrapSourceDirectory))
+        {
+            errors.Add(new("ui.appFolder.link", Localizer.T("The WinProvision App folder is a link or junction. Choose the folder it points to.")));
+        }
+        else if (IsAppFolderWithoutInstaller(BootstrapSourceDirectory))
+        {
+            errors.Add(new("ui.appFolder.msi", Localizer.T("The WinProvision App folder has no MSI installer. Export it under Exports.")));
         }
 
         switch (config.WinPe.OutputTarget)
@@ -810,8 +796,36 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
 
     private void NotifyConfigChanged()
     {
+        // Os componentes opcionais não passam por PropertyChanged.
+        RaiseSummaries();
         if (!_suppressChangedEvent)
             ConfigChanged?.Invoke();
+    }
+
+    private static bool IsLinkedFolder(string? folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder))
+            return false;
+
+        var info = new DirectoryInfo(Path.TrimEndingDirectorySeparator(folder.Trim()));
+        return info.Exists && (info.Attributes & FileAttributes.ReparsePoint) != 0;
+    }
+
+    /// <summary>Uma pasta que não existe fica para o gerador relatar; aqui só o que dá para corrigir antes do UAC.</summary>
+    private static bool IsAppFolderWithoutInstaller(string? folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder))
+            return false;
+
+        try
+        {
+            var path = folder.Trim();
+            return Directory.Exists(path) && !Directory.EnumerateFiles(path).Any(ProvisioningMediaLayout.IsInstallerFileName);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
+        }
     }
 
     private static WinPeChoice<T> Find<T>(IReadOnlyList<WinPeChoice<T>> list, T value) where T : notnull =>

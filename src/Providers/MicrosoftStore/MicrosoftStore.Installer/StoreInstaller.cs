@@ -21,8 +21,14 @@ public sealed class StoreInstaller
 
     private readonly TimeSpan _stallTimeout;
 
-    public StoreInstaller(StoreClient client, IAppxPackageRemover remover, TimeSpan? stallTimeout = null)
+    /// <summary>Repetições quando a Store se atualiza no meio e o Windows encerra o <c>store.exe</c>.</summary>
+    private const int SelfUpdateRetries = 2;
+
+    private readonly TimeSpan _selfUpdateWait;
+
+    public StoreInstaller(StoreClient client, IAppxPackageRemover remover, TimeSpan? stallTimeout = null, TimeSpan? selfUpdateWait = null)
     {
+        _selfUpdateWait = selfUpdateWait ?? TimeSpan.FromSeconds(30);
         _stallTimeout = stallTimeout ?? DefaultStallTimeout;
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _remover = remover ?? throw new ArgumentNullException(nameof(remover));
@@ -97,7 +103,8 @@ public sealed class StoreInstaller
         bool selfUpdate,
         string successMessage,
         IProgress<OperationProgress>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int retries = SelfUpdateRetries)
     {
         progress?.Report(new OperationProgress(Stage, Message: $"store {verb} {target}..."));
 
@@ -140,6 +147,15 @@ public sealed class StoreInstaller
         // The AppX service ends store.exe itself when it registers a new Store version. With no reported error, that is the Store's success.
         if (selfUpdate && StoreOperationOutput.IsSelfUpdateTerminationCode(command.ExitCode))
             return OperationResult.Ok("Microsoft Store atualizada: o AppX encerrou store.exe ao registrar a nova versão.");
+
+        // Outro app: a Store se atualizou no meio do pedido. Espera o registro terminar e pede de novo.
+        if (!selfUpdate && retries > 0 && StoreOperationOutput.IsSelfUpdateTerminationCode(command.ExitCode))
+        {
+            progress?.Report(new OperationProgress(Stage, Message: "A Microsoft Store está se atualizando; tentando de novo..."));
+            await Task.Delay(_selfUpdateWait, cancellationToken).ConfigureAwait(false);
+            return await RunStoreVerbAsync(verb, target, arguments, selfUpdate, successMessage, progress, cancellationToken, retries - 1)
+                .ConfigureAwait(false);
+        }
 
         return OperationResult.Fail(
             OperationErrorCode.ProcessNonZeroExit,

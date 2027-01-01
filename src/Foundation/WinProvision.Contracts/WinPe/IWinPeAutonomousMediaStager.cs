@@ -28,7 +28,8 @@ public sealed record WinPeAutonomousMediaStageResult(
 
 /// <summary>
 /// Prepara a pasta de mídia WinPE (estrutura UEFI e BIOS do ADK, <c>sources\boot.wim</c>,
-/// <c>WinProvision\winpe-config.json</c>, <c>WinProvision\winpe-manifest.json</c>, arquivo de resposta,
+/// <c>WinProvision\WinPE\winpe-config.json</c>, <c>WinProvision\WinPE\winpe-manifest.json</c>,
+/// <c>WinProvision\Unattend\autounattend.xml</c>, <c>WinProvision\App\</c>,
 /// <c>$OEM$</c>, <c>$WinPEDriver$</c>, <c>$WinPEPackage$</c> e imagem local opcional).
 /// Recusa pastas de saída não vazias que não tenham o marcador do WinProvision.
 /// </summary>

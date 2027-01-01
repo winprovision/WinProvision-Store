@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:WinProvision.Gui.Shared.Controls"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
+             x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningMediaCardsView"
+             x:DataType="vm:ProvisioningHubViewModel">
+  <!-- O que está escolhido em cada aba, um cartão por aba. -->
+  <StackPanel Spacing="8">
+  <UniformGrid Rows="1" ColumnSpacing="8">
+    <Border Classes="pv-card">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <StackPanel Spacing="4">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:SvgIcon Path="icon:pv.settings-gear" Width="18" Height="18"/>
+            <TextBlock Text="{t:Translate Settings}" FontWeight="SemiBold"/>
+          </StackPanel>
+        <TextBlock Classes="pv-hint" Text="{Binding SettingsStatus}" TextWrapping="Wrap"/>
+        </StackPanel>
+        <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="0"/>
+      </Grid>
+    </Border>
+    <Border Classes="pv-card">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <StackPanel Spacing="4">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:SvgIcon Path="icon:nav.collection" Width="18" Height="18"/>
+            <TextBlock Text="{t:Translate Programs}" FontWeight="SemiBold"/>
+          </StackPanel>
+        <TextBlock Classes="pv-hint" Text="{Binding ProgramsStatus}" TextWrapping="Wrap"/>
+        </StackPanel>
+        <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="1"/>
+      </Grid>
+    </Border>
+    <Border Classes="pv-card">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <StackPanel Spacing="4">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:SvgIcon Path="icon:pv.cpu-chip" Width="18" Height="18"/>
+            <TextBlock Text="Windows" FontWeight="SemiBold"/>
+          </StackPanel>
+        <StackPanel Spacing="2">
+          <TextBlock Classes="pv-hint" Text="{Binding WindowsStatus}" TextWrapping="Wrap"/>
+          <TextBlock Classes="pv-hint" Text="{Binding WindowsDetail}" TextWrapping="Wrap"/>
+        </StackPanel>
+        </StackPanel>
+        <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="2"/>
+      </Grid>
+    </Border>
+  </UniformGrid>
+    <StackPanel Orientation="Horizontal" Spacing="12" IsEnabled="{Binding !WinPe.IsBusy}">
+      <TextBlock Text="{t:Translate Programs}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      <RadioButton GroupName="MediaPrograms" Content="Online" IsChecked="{Binding OnlinePrograms}"/>
+      <RadioButton GroupName="MediaPrograms" Content="Offline" IsChecked="{Binding OfflinePrograms}"/>
+    </StackPanel>
+    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OnlinePrograms}"
+               Text="{t:Translate 'Online: the new Windows downloads the programs during installation (internet required).'}"/>
+    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflinePrograms}"
+               Text="{t:Translate 'Offline: the packages are downloaded now and carried in the media. Office is not included offline: it is downloaded during installation. The offline installers are not counted in the estimated size.'}"/>
+    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding SkipsNetworkTest}"
+               Text="{t:Translate 'With a local image, this media does not test the network connection before formatting, even if the option in the Network section is checked. Your choice is kept.'}"/>
+    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflineStillDownloadsImage}"
+               Text="{t:Translate 'Internet is still required: the Windows image is downloaded in WinPE. Choose a local image file so that WinPE does not need internet.'}"/>
+    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflineStillNeedsNetworkBackup}"
+               Text="{t:Translate 'Network is still required: the FFU backup goes to a network share, so WinPE tests the addresses of the Network section before formatting (the default ones need internet).'}"/>
+    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflineStillDownloadsOffice}"
+               Text="{t:Translate 'Internet is still required: Microsoft Office is downloaded on the new Windows at the first sign-in.'}"/>
+    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflinePrograms}"
+               Text="{t:Translate 'Without the option Allow setup without internet (Windows tab), the first Windows setup (OOBE) may require a network.'}"/>
+  </StackPanel>
+</UserControl>

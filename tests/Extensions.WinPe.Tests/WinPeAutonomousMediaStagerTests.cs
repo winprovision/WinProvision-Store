@@ -31,6 +31,7 @@ public sealed class WinPeAutonomousMediaStagerTests
         fs.AddTextFile(@"C:\SrcOem\$1\Scripts\setup.cmd", "echo ok");
         fs.AddTextFile(@"C:\SrcDrivers\nvme\nvme.inf", "driver");
         fs.AddTextFile(@"C:\SrcPackages\kb.msu", "msu");
+        fs.AddTextFile(@"C:\SrcBootstrap\WinProvision.Store-2.0.0-x64.msi", "msi");
         fs.AddTextFile(@"C:\SrcBootstrap\winprovision-profile.json", "{\"name\":\"padrao\"}");
 
         var config = new WinPeAutonomousConfig
@@ -74,14 +75,14 @@ public sealed class WinPeAutonomousMediaStagerTests
         Assert.Contains("bootmgr", bootListLines, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(bootListLines, l => l.StartsWith("WinProvision/", StringComparison.OrdinalIgnoreCase));
         Assert.True(fs.FileExists($@"{OutputDir}\sources\boot.wim"));
-        Assert.True(fs.FileExists($@"{OutputDir}\autounattend.xml"));
+        Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\Unattend\autounattend.xml"));
         Assert.True(fs.FileExists($@"{OutputDir}\$OEM$\$$\System32\custom.txt"));
         Assert.True(fs.FileExists($@"{OutputDir}\$OEM$\$1\Scripts\setup.cmd"));
         Assert.True(fs.FileExists($@"{OutputDir}\$WinPEDriver$\nvme\nvme.inf"));
         Assert.True(fs.FileExists($@"{OutputDir}\$WinPEPackage$\kb.msu"));
-        Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\winprovision-profile.json"));
-        Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\winpe-config.json"));
-        Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\winpe-manifest.json"));
+        Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\App\winprovision-profile.json"));
+        Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\WinPE\winpe-config.json"));
+        Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\WinPE\winpe-manifest.json"));
 
         // Integração real com WinPeConfigLoader (valida schema, manifesto SHA-256 e autounattend.xml):
         var loader = new WinPeConfigLoader(fs);
@@ -455,6 +456,45 @@ public sealed class WinPeAutonomousMediaStagerTests
         fs.AddFile($@"{AdkMediaDir}\bootmgr.efi", "bootmgr-efi"u8.ToArray());
         fs.AddFile(BuiltBootWim, "custom-boot-wim"u8.ToArray());
         return fs;
+    }
+
+    [Fact]
+    public async Task StageAsync_AppFolderWithoutInstaller_DoesNotGenerateTheMedia()
+    {
+        var fs = CreateBaseFileSystem();
+        fs.AddTextFile(@"C:\SrcBootstrap\collection.ubundle", "{}");
+
+        var result = await new WinPeAutonomousMediaStager(fs).StageAsync(new WinPeAutonomousMediaStageRequest(
+            Environment: CreateReadyEnvironment(),
+            Config: new WinPeAutonomousConfig(),
+            BootWimPath: BuiltBootWim,
+            OutputDirectory: OutputDir,
+            AnswerFileContent: System.Text.Encoding.UTF8.GetBytes(ValidAnswerXml),
+            BootstrapSourceDirectory: @"C:\SrcBootstrap"));
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("WinProvision.Store-*.msi", result.Message, StringComparison.Ordinal);
+        Assert.False(fs.FileExists($@"{OutputDir}\sources\boot.wim"));
+    }
+
+    [Fact]
+    public async Task StageAsync_LinkedAppFolder_DoesNotGenerateTheMedia()
+    {
+        var fs = CreateBaseFileSystem();
+        fs.AddDirectoryReparsePoint(@"C:\SrcBootstrap", @"C:\RealApp");
+        fs.AddTextFile(@"C:\SrcBootstrap\WinProvision.Store-2.0.0-x64.msi", "msi");
+
+        var result = await new WinPeAutonomousMediaStager(fs).StageAsync(new WinPeAutonomousMediaStageRequest(
+            Environment: CreateReadyEnvironment(),
+            Config: new WinPeAutonomousConfig(),
+            BootWimPath: BuiltBootWim,
+            OutputDirectory: OutputDir,
+            AnswerFileContent: System.Text.Encoding.UTF8.GetBytes(ValidAnswerXml),
+            BootstrapSourceDirectory: @"C:\SrcBootstrap\"));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(OperationErrorCode.InvalidArgument, result.ErrorCode);
+        Assert.False(fs.FileExists($@"{OutputDir}\sources\boot.wim"));
     }
 
     private static WinPeEnvironmentStatus CreateReadyEnvironment() =>

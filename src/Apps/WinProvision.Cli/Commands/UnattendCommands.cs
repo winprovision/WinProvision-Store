@@ -2,12 +2,11 @@ using System.Text;
 using System.Text.Json;
 using WinProvision.Cli.Output;
 using WinProvision.Cli.Parsing;
-using WinProvision.Providers.Provisioning.Profile;
 using WinProvision.Providers.Provisioning.Unattend;
 
 namespace WinProvision.Cli.Commands;
 
-/// <summary><c>winprovision unattend presets|plan|generate|bundle|validate</c>.</summary>
+/// <summary><c>winprovision unattend presets|plan|generate|validate</c>.</summary>
 internal sealed class UnattendCommands(CliContext context)
 {
     private const string Source = "unattend";
@@ -22,7 +21,6 @@ internal sealed class UnattendCommands(CliContext context)
                 "presets" => Presets(cli, command),
                 "plan" => await ExportPlanAsync(cli, command, ct),
                 "generate" => await GenerateAsync(cli, command, ct),
-                "bundle" => await BundleAsync(cli, command, ct),
                 _ => Validate(cli, command),
             };
         }
@@ -96,83 +94,11 @@ internal sealed class UnattendCommands(CliContext context)
         return context.Emit(cli, command, ExitCodes.Success, "Success", $"Arquivo de resposta gravado em '{path}'.", warnings);
     }
 
-    private async Task<int> BundleAsync(CliArguments cli, string command, CancellationToken ct)
-    {
-        var source = LoadPlan(cli);
-        if (source.Plan is not { } plan)
-            return Fail(cli, command, ExitCodes.Usage, source.Code, source.Message);
-        var targetDirectory = Path.GetFullPath(cli.Value("out")!);
-
-        byte[]? profileBytes = null;
-        var assets = new List<UnattendBundleAsset>();
-        if (cli.Value("profile") is { Length: > 0 } profilePath)
-        {
-            var fullProfilePath = Path.GetFullPath(profilePath);
-            if (!File.Exists(fullProfilePath))
-                return Fail(cli, command, ExitCodes.Usage, "profile", $"Perfil não encontrado: '{fullProfilePath}'.");
-
-            var json = await File.ReadAllTextAsync(fullProfilePath, ct);
-            var parsed = ProvisioningProfileSerializer.Parse(json);
-            if (!parsed.IsSuccess || parsed.Value is null)
-                return Fail(cli, command, ExitCodes.Usage, "profile", parsed.Message ?? "Perfil inválido.");
-
-            profileBytes = new UTF8Encoding(false).GetBytes(ProvisioningProfileSerializer.Serialize(parsed.Value));
-            var profileFolder = Path.GetDirectoryName(fullProfilePath)!;
-
-            foreach (var item in parsed.Value.Appearance.Wallpaper?.Items ?? [])
-            {
-                if (item.RelativePath is { } rel && ProvisioningProfileValidator.IsSafeRelativePath(rel))
-                {
-                    var src = Path.GetFullPath(rel, profileFolder);
-                    if (File.Exists(src))
-                        assets.Add(new UnattendBundleAsset(src, rel));
-                }
-            }
-
-            if (parsed.Value.Software.Office?.ConfigurationFile?.RelativePath is { } officeRel
-                && ProvisioningProfileValidator.IsSafeRelativePath(officeRel))
-            {
-                var src = Path.GetFullPath(officeRel, profileFolder);
-                if (File.Exists(src))
-                    assets.Add(new UnattendBundleAsset(src, officeRel));
-            }
-        }
-
-        string[] drivers = cli.Value("drivers") is { Length: > 0 } driverFolder ? [Path.GetFullPath(driverFolder)] : [];
-        var msi = cli.Value("msi") is { Length: > 0 } msiPath ? Path.GetFullPath(msiPath) : null;
-
-        UnattendMediaBundleResult result;
-        try
-        {
-            result = UnattendMediaBundleBuilder.Export(new UnattendMediaBundleOptions
-            {
-                Plan = plan,
-                TargetDirectory = targetDirectory,
-                ProfileJsonBytes = profileBytes,
-                ProfileAssets = assets,
-                MsiPath = msi,
-                LocalDriverFolders = drivers,
-            });
-        }
-        catch (UnattendException ex)
-        {
-            return Fail(cli, command, ExitCodes.Usage, "bundle", ex.Message);
-        }
-
-        var items = result.Files
-            .Select(f => new CliItem("file", Source, f.RelativePath, f.RelativePath, null, null, null, $"{f.SizeBytes} bytes • sha256:{f.Sha256}"))
-            .Concat(Summary(cli, plan))
-            .Concat(source.Warnings.Concat(result.Warnings).Select(w => Warning(cli, w)))
-            .ToList();
-        return context.Emit(cli, command, ExitCodes.Success, "Success",
-            $"Mídia zero-touch preparada em '{result.TargetDirectory}' ({result.Files.Count} arquivo(s)).", items);
-    }
-
-    /// <summary>Plano de origem (<c>--preset</c>, <c>--plan</c> ou <c>--from-xml</c>) já com as sobrescritas da linha de comando.</summary>
+    /// <summary>Plano de origem (<c>--preset</c> ou <c>--plan</c>) já com as sobrescritas da linha de comando.</summary>
     private static PlanSource LoadPlan(CliArguments cli)
     {
         var plan = default(UnattendPlan);
-        IReadOnlyList<UnattendIssue> warnings = [];
+        IReadOnlyList<string> removed = [];
         try
         {
             if (cli.Value("preset") is { } name)
@@ -184,22 +110,15 @@ internal sealed class UnattendCommands(CliContext context)
             }
             else
             {
-                var option = cli.Has("plan") ? "plan" : "from-xml";
-                var path = Path.GetFullPath(cli.Value(option)!);
+                var path = Path.GetFullPath(cli.Value("plan")!);
                 if (!File.Exists(path))
-                    return Invalid(option, $"Arquivo não encontrado: '{path}'.");
+                    return Invalid("plan", $"Arquivo não encontrado: '{path}'.");
 
-                if (option == "plan")
-                {
-                    var json = UnattendXmlImporter.ReadFile(path);
-                    plan = IsPlan(json) ? UnattendPlanStore.FromJson(json) : null;
-                    if (plan is null)
-                        return Invalid(option, $"'{path}' não é um plano de arquivo de resposta.");
-                }
-                else
-                {
-                    (plan, warnings) = UnattendXmlImporter.ImportFile(path);
-                }
+                var json = UnattendValidator.ReadFile(path);
+                plan = IsPlan(json) ? UnattendPlanStore.FromJson(json) : null;
+                if (plan is null)
+                    return Invalid("plan", $"'{path}' não é um plano de arquivo de resposta.");
+                removed = UnattendPlanStore.RemovedChoices(json);
             }
         }
         catch (JsonException ex)
@@ -227,26 +146,34 @@ internal sealed class UnattendCommands(CliContext context)
         if (cli.Has("bypass-win11"))
             general = general with { BypassWindows11Requirements = true };
 
-        var disk = cli.Has("ask-disk")
-            ? plan.DiskAndPe with { PeMode = UnattendPeMode.GeneratedScript, AskTargetDisk = true }
-            : plan.DiskAndPe;
         var output = cli.Has("not-autounattend") ? plan.OutputOptions with { UseNotAutounattendName = true } : plan.OutputOptions;
-        return new(plan with { General = general, DiskAndPe = disk, OutputOptions = output }, warnings, "", "");
+        UnattendIssue[] ignored = removed.Count == 0 ? [] :
+        [
+            new("plan.removed", $"The plan has choices that are no longer part of the answer file and were ignored: {string.Join(", ", removed)}.")
+            {
+                Template = "The plan has choices that are no longer part of the answer file and were ignored: {0}.",
+                Arguments = [string.Join(", ", removed)],
+            },
+        ];
+        return new(plan with { General = general, OutputOptions = output }, "", "") { Warnings = ignored };
 
-        static PlanSource Invalid(string code, string message) => new(null, [], code, message);
+        static PlanSource Invalid(string code, string message) => new(null, code, message);
     }
 
-    /// <summary>Sem nenhuma seção conhecida o JSON viraria o plano padrão, que apaga o disco 0.</summary>
+    /// <summary>Sem nenhuma seção conhecida o JSON viraria um plano vazio.</summary>
     private static bool IsPlan(string json)
     {
         using var document = JsonDocument.Parse(json);
         return document.RootElement.ValueKind == JsonValueKind.Object
             && document.RootElement.EnumerateObject().Any(p => p.Name is
-                nameof(UnattendPlan.General) or nameof(UnattendPlan.DiskAndPe) or nameof(UnattendPlan.AccountsAndNetwork)
-                or nameof(UnattendPlan.Appearance) or nameof(UnattendPlan.System) or nameof(UnattendPlan.AppsAndScripts));
+                nameof(UnattendPlan.General) or nameof(UnattendPlan.AccountsAndNetwork)
+                or nameof(UnattendPlan.System) or nameof(UnattendPlan.AppsAndScripts));
     }
 
-    private sealed record PlanSource(UnattendPlan? Plan, IReadOnlyList<UnattendIssue> Warnings, string Code, string Message);
+    private sealed record PlanSource(UnattendPlan? Plan, string Code, string Message)
+    {
+        public IReadOnlyList<UnattendIssue> Warnings { get; init; } = [];
+    }
 
     private int Validate(CliArguments cli, string command)
     {
@@ -257,18 +184,7 @@ internal sealed class UnattendCommands(CliContext context)
         UnattendValidationResult result;
         try
         {
-            var xml = UnattendXmlImporter.ReadFile(path);
-            result = UnattendValidator.ValidateXml(xml);
-            if (result.IsValid)
-            {
-                // Arquivos gerados aqui também passam pelas regras do plano (contas, disco, nome do computador).
-                var imported = UnattendXmlImporter.Import(xml);
-                if (!imported.Warnings.Any(w => w.Code == "import.foreign"))
-                {
-                    var plan = UnattendValidator.Validate(imported.Plan);
-                    result = new(plan.Errors, [.. result.Warnings.Concat(plan.Warnings).Concat(imported.Warnings).DistinctBy(w => w.Code)]);
-                }
-            }
+            result = UnattendValidator.ValidateXml(UnattendValidator.ReadFile(path));
         }
         catch (UnattendException ex)
         {

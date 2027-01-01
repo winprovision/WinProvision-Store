@@ -17,6 +17,9 @@ public static class ElevatorCommandLine
     /// <summary>Idle time after which a per-batch consent expires.</summary>
     public static readonly TimeSpan BatchIdleWindow = TimeSpan.FromMinutes(5);
 
+    /// <summary>O elevador saiu sem executar: UAC recusado ou elevação indisponível.</summary>
+    public static bool IsRefusal(string fileName, int exitCode) => exitCode == ErrorExitCode && IsElevator(fileName);
+
     public static bool IsElevator(string fileName) =>
         string.Equals(Path.GetFileName(fileName), ExecutableName, StringComparison.OrdinalIgnoreCase);
 
@@ -31,6 +34,9 @@ public static class ElevatorCommandLine
 
     public static IReadOnlyList<string> CacheOff(int processId) =>
         ["cache", "off", "--pid", processId.ToString(CultureInfo.InvariantCulture)];
+
+    /// <summary><c>-k</c>: ends every consent cache of the current user.</summary>
+    public static IReadOnlyList<string> CacheKill { get; } = ["-k"];
 
     /// <summary>Piped mode, for Windows builds that refuse the elevator's process token switch.</summary>
     public static IReadOnlyList<string> Piped(IReadOnlyList<string> arguments) => ["--piped", "--wait", .. arguments];

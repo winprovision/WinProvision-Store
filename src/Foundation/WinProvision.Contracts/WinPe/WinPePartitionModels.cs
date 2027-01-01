@@ -238,6 +238,7 @@ public interface IWinPePartitionFileSystem
     bool FileExists(string path);
     void CreateDirectory(string path);
     string? ReadAllText(string path);
+    byte[]? ReadAllBytes(string path);
     void WriteAllText(string path, string content);
     Task CopyFileAsync(string sourcePath, string destinationPath, CancellationToken cancellationToken = default);
     void DeleteFile(string path);

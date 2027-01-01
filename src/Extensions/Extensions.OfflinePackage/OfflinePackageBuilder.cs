@@ -12,7 +12,7 @@ public sealed record OfflineRequest(string ProviderId, string PackageId, string 
 
 /// <summary>Um pacote que entrou no ZIP. <paramref name="Note"/> avisa o que o usuário precisa saber.</summary>
 public sealed record OfflineItem(string ProviderId, string PackageId, string Name, string Version, string File,
-    IReadOnlyList<string> Dependencies, string? Note = null);
+    IReadOnlyList<string> Dependencies, string? Note = null, IReadOnlyList<string>? MissingDependencies = null);
 
 public sealed record OfflineSkipped(string ProviderId, string PackageId, string Name, string Reason);
 
@@ -108,6 +108,7 @@ public sealed class OfflinePackageBuilder(OfflineDownload download, string? appl
 
             var dependencies = new List<string>();
             var notes = new List<string>();
+            var missing = new List<string>();
             var dependencyRoot = Path.Combine(folder, DependenciesFolder);
             if (Directory.Exists(dependencyRoot))
             {
@@ -127,21 +128,23 @@ public sealed class OfflinePackageBuilder(OfflineDownload download, string? appl
                     }
 
                     Directory.Delete(own, recursive: true);
-                    notes.Add($"Uma dependência ficou de fora: {why}");
+                    missing.Add($"Uma dependência ficou de fora: {why}");
                 }
 
                 foreach (var left in Directory.GetFiles(dependencyRoot))
                 {
                     File.Delete(left);
-                    notes.Add($"Uma dependência ficou de fora: {Path.GetFileName(left)} não tem manifesto.");
+                    missing.Add($"Uma dependência ficou de fora: {Path.GetFileName(left)} não tem manifesto.");
                 }
             }
 
+            notes.AddRange(missing);
             if (request.Version is { Length: > 0 } wanted && !string.Equals(wanted, installer.Version, StringComparison.OrdinalIgnoreCase))
                 notes.Add($"A coleção pede a versão {wanted}; o ZIP leva a {installer.Version}.");
 
             return (new OfflineItem(request.ProviderId, request.PackageId, request.Name, installer.Version,
-                $"{relative}/{installer.File}", dependencies, notes.Count > 0 ? string.Join(' ', notes) : null), null);
+                $"{relative}/{installer.File}", dependencies, notes.Count > 0 ? string.Join(' ', notes) : null,
+                missing.Count > 0 ? missing : null), null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {

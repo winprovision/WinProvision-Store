@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Text.RegularExpressions;
 using WinProvision.Providers.Provisioning.Unattend;
 using Xunit;
 using static WinProvision.Provisioning.Unattend.Tests.TestPlans;
@@ -7,15 +6,12 @@ using static WinProvision.Provisioning.Unattend.Tests.TestPlans;
 namespace WinProvision.Provisioning.Unattend.Tests;
 
 /// <summary>Retrato do XML de cada predefinição. Para atualizar: <c>UPDATE_GOLDEN=1 dotnet test</c>.</summary>
-public sealed partial class GoldenTests
+public sealed class GoldenTests
 {
-    [GeneratedRegex(@"\s*<Plan [^>]*>.*?</Plan>", RegexOptions.Singleline)]
-    private static partial Regex StoredPlan();
-
     public static TheoryData<string, UnattendArchitecture> Cases()
     {
         var data = new TheoryData<string, UnattendArchitecture>();
-        foreach (var preset in new[] { UnattendPresets.Default, UnattendPresets.Clean, UnattendPresets.VirtualMachine })
+        foreach (var preset in new[] { UnattendPresets.Default, UnattendPresets.VirtualMachine })
         {
             foreach (var architecture in Enum.GetValues<UnattendArchitecture>())
                 data.Add(preset, architecture);
@@ -30,7 +26,7 @@ public sealed partial class GoldenTests
     {
         var plan = Preset(id);
         var xml = UnattendXmlBuilder.Build(plan with { General = plan.General with { Architecture = architecture } });
-        var actual = StoredPlan().Replace(xml, "").ReplaceLineEndings("\n");
+        var actual = xml.ReplaceLineEndings("\n");
 
         var file = Path.Combine(Folder(), "Golden", $"{id}.xml");
         if (architecture == UnattendArchitecture.Amd64 && Environment.GetEnvironmentVariable("UPDATE_GOLDEN") == "1")

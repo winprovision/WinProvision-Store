@@ -38,8 +38,9 @@ public sealed partial class ProvisioningViewModel
 
     public Action? OpenLogs { get; set; }
 
+    /// <summary>As duas execuções mais recentes, uma por linha.</summary>
     public string LatestRunSummary => Runs.Count > 0
-        ? $"{Runs[0].When} · {Runs[0].Title} · {Runs[0].Status}"
+        ? string.Join(Environment.NewLine, Runs.Take(2).Select(run => $"{run.When} · {run.Title} · {run.Status}"))
         : Localizer.T("No profile has been applied yet.");
 
     [RelayCommand]

@@ -72,13 +72,6 @@ public sealed class WinPeConfigTests
                 RequireEmptyDisk = true,
                 AllowUnknownMediaType = false,
                 CompactOs = true,
-                Disable8Dot3Names = true,
-                PagingFile = new WinPePagingFileConfig
-                {
-                    Mode = WinPePagingFileMode.Custom,
-                    InitialMb = 2048,
-                    MaximumMb = 4096,
-                },
             },
             Network = new WinPeNetworkConfig
             {
@@ -148,7 +141,7 @@ public sealed class WinPeConfigTests
     {
         const string validJson = """
         {
-          "schemaVersion": 1,
+          "schemaVersion": 2,
           "mode": "autonomous",
           "mediaId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
           "image": {
@@ -218,7 +211,7 @@ public sealed class WinPeConfigTests
             Guid.Parse("99999999-8888-7777-6666-555555555555"),
             "2026-12-26T12:00:00.0000000Z",
             WinPeManifest.DefaultConfigFileName,
-            [new WinPeManifestFileEntry("WinProvision/winpe-config.json", 1234, new string('b', 64))]);
+            [new WinPeManifestFileEntry("WinProvision/WinPE/winpe-config.json", 1234, new string('b', 64))]);
 
         var json = WinPeConfigSerializer.SerializeManifest(manifest);
         var parsed = WinPeConfigSerializer.DeserializeManifest(json);
@@ -409,12 +402,6 @@ public sealed class WinPeConfigTests
                 Recovery = WinPeRecoveryMode.Partition,
                 RecoveryPartitionMb = 100,
                 MinimumOsDiskGb = 16,
-                PagingFile = new WinPePagingFileConfig
-                {
-                    Mode = WinPePagingFileMode.Custom,
-                    InitialMb = 4096,
-                    MaximumMb = 2048,
-                },
             },
         };
 
@@ -425,7 +412,6 @@ public sealed class WinPeConfigTests
         Assert.Contains(result.Errors, e => e.Code == "disk.systemPartitionMb");
         Assert.Contains(result.Errors, e => e.Code == "disk.recoveryPartitionMb");
         Assert.Contains(result.Errors, e => e.Code == "disk.minimumOsDiskGb");
-        Assert.Contains(result.Errors, e => e.Code == "disk.pagingFile.size");
     }
 
     [Fact]

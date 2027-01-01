@@ -29,12 +29,9 @@ public sealed class UnattendViewModelTests
         Assert.NotEmpty(model.Problems);
 
         model.ComputerName = "PC01";
-        model.PeMode = model.PeModes[2];
         model.UseNotAutounattendName = true;
 
         Assert.True(model.IsXmlValid);
-        Assert.Equal(4, model.PeModes.Count);
-        Assert.Equal(UnattendPeMode.GeneratedScript, model.Plan.DiskAndPe.PeMode);
         Assert.Equal("notautounattend.xml", model.Plan.OutputOptions.FileName);
     }
 
@@ -45,56 +42,43 @@ public sealed class UnattendViewModelTests
 
         model.SaveAccount(null, new UnattendAccount { Name = "maria", Administrator = false });
         Assert.Equal(2, model.Accounts.Count);
-        model.SaveAccount(model.Accounts[1].Account, new UnattendAccount { Name = "joana" });
+        model.SaveAccount(model.Accounts[1].Account, new UnattendAccount { Name = "joana", Administrator = false });
         Assert.Equal("joana", model.Plan.AccountsAndNetwork.Accounts[1].Name);
         model.RemoveAccountCommand.Execute(model.Accounts[1]);
         Assert.Single(model.Accounts);
     }
 
     [Fact]
-    public void AppsScriptsAndTweaksStayInSyncWithThePlan()
+    public void TheFirstAccountIsAlwaysAnAdministrator()
     {
         var model = new UnattendViewModel();
+        model.SaveAccount(null, new UnattendAccount { Name = "maria", Administrator = false });
 
-        model.ClearAppsCommand.Execute(null);
-        model.Apps[0].IsChecked = true;
-        Assert.Equal([model.Apps[0].Id], model.Plan.AppsAndScripts.RemovedApps);
+        model.SaveAccount(model.Accounts[0].Account, new UnattendAccount { Name = "Admin", Administrator = false });
+        Assert.True(model.Plan.AccountsAndNetwork.Accounts[0].Administrator);
+        Assert.False(model.Plan.AccountsAndNetwork.Accounts[1].Administrator);
+
+        model.RemoveAccountCommand.Execute(model.Accounts[0]);
+        var only = Assert.Single(model.Plan.AccountsAndNetwork.Accounts);
+        Assert.Equal("maria", only.Name);
+        Assert.True(only.Administrator);
+
+        Assert.False(new UnattendAccountEditor(only, isFirst: true).CanChooseAdministrator);
+        Assert.True(new UnattendAccountEditor(only with { Administrator = false }, isFirst: true).IsAdministrator);
+        Assert.True(new UnattendAccountEditor(null, isFirst: false).CanChooseAdministrator);
+    }
+
+    [Fact]
+    public void ScriptsStayInSyncWithThePlan()
+    {
+        var model = new UnattendViewModel();
 
         model.ScriptStage = model.ScriptStages[0];
         model.ScriptText = "Write-Output 1";
         model.ScriptText = "Write-Output 2";
-        Assert.Equal("Write-Output 2", Assert.Single(model.Plan.AppsAndScripts.Scripts, s => s.Stage == UnattendScriptStage.System).Content);
+        Assert.Equal("Write-Output 2", Assert.Single(model.Plan.AppsAndScripts.Scripts).Content);
         model.ScriptText = "";
-        Assert.DoesNotContain(model.Plan.AppsAndScripts.Scripts, s => s.Stage == UnattendScriptStage.System);
-
-        model.InsertWinProvisionCommand.Execute(null);
-        Assert.Contains("winprovision", model.ScriptText, StringComparison.OrdinalIgnoreCase);
-        Assert.Single(model.Plan.AppsAndScripts.Scripts);
-
-        model.TweakFilter = model.TweakFilters[1];
-        model.Tweaks[0].IsChecked = true;
-        Assert.Contains(model.Tweaks[0].Id, model.Plan.System.Tweaks);
-    }
-
-    [Fact]
-    public void ImportRestoresThePlan()
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"unattend-{Guid.NewGuid():N}.xml");
-        try
-        {
-            var source = new UnattendViewModel { ComputerName = "IMPORTADO" };
-            File.WriteAllText(path, source.PreviewText());
-            var model = new UnattendViewModel();
-
-            model.Import(path);
-
-            Assert.Equal("IMPORTADO", model.ComputerName);
-            Assert.Null(model.SelectedPreset);
-        }
-        finally
-        {
-            File.Delete(path);
-        }
+        Assert.Empty(model.Plan.AppsAndScripts.Scripts);
     }
 
     [Fact]
@@ -102,23 +86,24 @@ public sealed class UnattendViewModelTests
     {
         var model = new UnattendViewModel();
 
-        Assert.Contains("GPT", model.Summary[1], StringComparison.Ordinal);
-        Assert.Contains("diskpart.exe", model.PeScriptText(), StringComparison.Ordinal);
-        var fixedDisk = model.Summary[1];
-        model.PartitionAsk = true;
-        Assert.NotEqual(fixedDisk, model.Summary[1]);
-        Assert.Contains("ERASE", model.Summary[1], StringComparison.Ordinal);
+        Assert.Contains("Windows Setup", model.Summary[1], StringComparison.Ordinal);
     }
 
     [Fact]
     public void ClickingAProblemOpensTheTabThatFixesIt()
     {
-        var model = new UnattendViewModel { ComputerName = "1234", DiskIndex = -1 };
+        var model = new UnattendViewModel
+        {
+            ComputerName = "1234",
+            PagingMode = new UnattendViewModel().PagingModes.Single(m => m.Value is WinProvision.Providers.Provisioning.Unattend.UnattendPagingFileMode.Custom),
+            PagingInitialMb = 4096,
+            PagingMaximumMb = 1024,
+        };
 
-        var disk = model.Problems.Single(p => p.Tab == 1);
-        Assert.Contains(model.Problems, p => p.Tab == 0);
-        model.OpenProblemCommand.Execute(disk);
-        Assert.True(model.IsDiskTab);
+        var system = model.Problems.Single(p => p.Tab == (int)UnattendSection.System);
+        Assert.Contains(model.Problems, p => p.Tab == (int)UnattendSection.General);
+        model.OpenProblemCommand.Execute(system);
+        Assert.True(model.IsSystemTab);
         Assert.True(model.IsAdvancedOpen);
     }
 
@@ -127,43 +112,19 @@ public sealed class UnattendViewModelTests
     {
         var model = new UnattendViewModel();
 
-        model.PartitionAutomatic = true;
-        Assert.Equal(UnattendPeMode.GeneratedScript, model.Plan.DiskAndPe.PeMode);
-        Assert.True(model.IsGeneratedScript);
-        Assert.True(model.HasPartitionOptions);
-        model.PartitionAsk = true;
-        Assert.Equal(UnattendPeMode.GeneratedScript, model.Plan.DiskAndPe.PeMode);
-        Assert.True(model.Plan.DiskAndPe.AskTargetDisk);
-        Assert.True(model.PartitionAsk);
-        Assert.False(model.UsesFixedDisk);
-        model.PartitionAutomatic = true;
-        Assert.False(model.Plan.DiskAndPe.AskTargetDisk);
-        Assert.True(model.UsesFixedDisk);
-
         model.SkipOobeScreens = false;
         Assert.Equal(UnattendExpressSettings.Interactive, model.Plan.System.ExpressSettings);
 
         Assert.True(model.PreventDeviceEncryption);
         model.PreventDeviceEncryption = false;
-        Assert.DoesNotContain("PreventDeviceEncryption", model.Plan.System.Tweaks);
+        Assert.False(model.Plan.System.PreventDeviceEncryption);
         model.PreventDeviceEncryption = true;
-        Assert.Contains("PreventDeviceEncryption", model.Plan.System.Tweaks);
+        Assert.Contains("PreventDeviceEncryption", model.PreviewText(), StringComparison.Ordinal);
 
         model.LocalAccountName = "Usuario";
         Assert.Equal("Usuario", model.Plan.AccountsAndNetwork.Accounts[0].Name);
         Assert.Equal(UnattendAccountMode.LocalAccounts, model.Plan.AccountsAndNetwork.Mode);
 
-        model.AutoLogonFirstAccount = false;
-        Assert.Equal(UnattendAutoLogonMode.None, model.Plan.AccountsAndNetwork.AutoLogon);
-
-        model.RemoveRecommendedApps = false;
-        Assert.Empty(model.Plan.AppsAndScripts.RemovedApps);
-        model.RemoveRecommendedApps = true;
-        Assert.NotEmpty(model.Plan.AppsAndScripts.RemovedApps);
-        Assert.True(model.RemoveRecommendedApps);
-
-        model.DriverPathsText = "  D:\\Drivers\\IRST \n\n E:\\VirtIO  ";
-        Assert.Equal([@"D:\Drivers\IRST", @"E:\VirtIO"], model.Plan.DiskAndPe.DriverPaths);
         Assert.True(model.IsXmlValid);
     }
 }

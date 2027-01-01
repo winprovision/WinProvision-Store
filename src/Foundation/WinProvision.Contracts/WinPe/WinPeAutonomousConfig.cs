@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using WinProvision.Contracts.Provisioning;
 
 namespace WinProvision.Contracts.WinPe;
 
@@ -56,13 +57,6 @@ public enum WinPeRecoveryMode
     None,
 }
 
-public enum WinPePagingFileMode
-{
-    Automatic,
-    Custom,
-    None,
-}
-
 public enum WinPeFfuDestinationMode
 {
     ExternalDrive,
@@ -110,11 +104,11 @@ public enum WinPeOutputTarget
     Folder,
 }
 
-/// <summary>Configuração declarativa do modo autônomo gravada em <c>WinProvision\winpe-config.json</c>.</summary>
+/// <summary>Configuração declarativa do modo autônomo gravada em <c>WinProvision\WinPE\winpe-config.json</c>.</summary>
 /// <remarks>Usa <c>set</c>: com <c>init</c>, o gerador de JSON zera os padrões dos campos ausentes no arquivo.</remarks>
 public sealed record WinPeAutonomousConfig
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
     public const string DefaultFileName = "winpe-config.json";
 
     [JsonRequired]
@@ -131,7 +125,6 @@ public sealed record WinPeAutonomousConfig
     public WinPeDriversConfig Drivers { get; set; } = new();
     public WinPePackagesConfig Packages { get; set; } = new();
     public WinPeOemConfig Oem { get; set; } = new();
-    public WinPeBootstrapConfig Bootstrap { get; set; } = new();
     public WinPeSafetyConfig Safety { get; set; } = new();
     public WinPeBehaviorConfig Behavior { get; set; } = new();
     public WinPeImageBuildConfig WinPe { get; set; } = new();
@@ -141,7 +134,6 @@ public sealed record WinPeLocaleConfig
 {
     public string Language { get; set; } = "pt-BR";
     public string Keyboard { get; set; } = "0416:00010416";
-    public string TimeZone { get; set; } = "E. South America Standard Time";
 }
 
 public sealed record WinPeImageConfig
@@ -186,15 +178,6 @@ public sealed record WinPeDiskConfig
     public bool RequireEmptyDisk { get; set; }
     public bool AllowUnknownMediaType { get; set; }
     public bool CompactOs { get; set; }
-    public bool Disable8Dot3Names { get; set; }
-    public WinPePagingFileConfig PagingFile { get; set; } = new();
-}
-
-public sealed record WinPePagingFileConfig
-{
-    public WinPePagingFileMode Mode { get; set; } = WinPePagingFileMode.Automatic;
-    public int InitialMb { get; set; } = 4096;
-    public int MaximumMb { get; set; } = 8192;
 }
 
 public sealed record WinPeNetworkConfig
@@ -255,7 +238,7 @@ public sealed record WinPeFfuDestinationConfig
 public sealed record WinPeAnswerFileConfig
 {
     public WinPeAnswerFileMode Mode { get; set; } = WinPeAnswerFileMode.FromProvisioning;
-    public string RelativePath { get; set; } = "autounattend.xml";
+    public string RelativePath { get; set; } = ProvisioningMediaLayout.AnswerFileRelativePath;
     public string? Sha256 { get; set; }
 }
 
@@ -274,11 +257,6 @@ public sealed record WinPeOemConfig
     public bool Enabled { get; set; } = true;
     public string RelativePath { get; set; } = "$OEM$";
     public bool FailOnError { get; set; }
-}
-
-public sealed record WinPeBootstrapConfig
-{
-    public bool IncludeWinProvision { get; set; } = true;
 }
 
 public sealed record WinPeSafetyConfig

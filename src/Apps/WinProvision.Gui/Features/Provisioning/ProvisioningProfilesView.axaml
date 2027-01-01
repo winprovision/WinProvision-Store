@@ -7,16 +7,18 @@
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningProfilesView"
              x:DataType="vm:ProvisioningViewModel">
   <StackPanel Spacing="10">
-    <!-- Ciclo: ISO oficial → autounattend.xml → FirstLogon → Perfil aplicado. -->
-    <StackPanel Orientation="Horizontal" Spacing="14" Opacity="0.75" Margin="0,0,0,6">
-      <TextBlock Text="{t:Translate Official ISO}"/>
-      <TextBlock Text="→"/>
-      <TextBlock Text="autounattend.xml"/>
-      <TextBlock Text="→"/>
-      <TextBlock Text="FirstLogon"/>
-      <TextBlock Text="→"/>
-      <TextBlock Text="{t:Translate Profile applied}"/>
-    </StackPanel>
+    <!-- Ciclo: Mídia WinPE › Instalação do Windows › FirstLogon › Coleção aplicada. -->
+    <Border Classes="pv-card" Padding="16,10">
+      <WrapPanel>
+        <TextBlock Text="{t:Translate WinPE media}" Margin="0,0,12,0"/>
+        <TextBlock Text="›" Opacity="0.5" Margin="0,0,12,0"/>
+        <TextBlock Text="{t:Translate Windows installation}" Margin="0,0,12,0"/>
+        <TextBlock Text="›" Opacity="0.5" Margin="0,0,12,0"/>
+        <TextBlock Text="FirstLogon" Margin="0,0,12,0"/>
+        <TextBlock Text="›" Opacity="0.5" Margin="0,0,12,0"/>
+        <TextBlock Text="{t:Translate Collection applied}"/>
+      </WrapPanel>
+    </Border>
 
     <Border Classes="pv-warning" IsVisible="{Binding HasUnreadableProfiles}">
       <StackPanel Orientation="Horizontal" Spacing="10">
@@ -42,7 +44,7 @@
               </ContextMenu>
             </Border.ContextMenu>
             <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="14">
-              <vm:RowIcon Path="icon:profile.laptop"/>
+              <vm:RowIcon Path="icon:pv.laptop"/>
               <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
                 <TextBlock Classes="pv-hint" Text="{Binding Summary}"/>
@@ -56,7 +58,7 @@
               </Button>
               <Button Grid.Column="3" Command="{Binding Delete}" MinHeight="32" VerticalAlignment="Center" Background="Transparent"
                       ToolTip.Tip="{t:Translate Delete profile}" AutomationProperties.Name="{t:Translate Delete profile}">
-                <c:SvgIcon Path="icon:action.delete" Width="16" Height="16"/>
+                <c:SvgIcon Path="icon:pv.trash" Width="16" Height="16"/>
               </Button>
             </Grid>
           </Border>
@@ -65,9 +67,9 @@
     </ItemsControl>
 
     <TextBlock Classes="pv-section" Text="{t:Translate Cloud sync}" Margin="0,6,0,0"/>
-    <vm:SettingsRow Icon="icon:object.cloud" Header="{t:Translate Private cloud}" Description="{Binding CloudSyncText}">
+    <vm:SettingsRow Icon="icon:pv.cloud" Header="{t:Translate Private cloud}" Description="{Binding CloudSyncText}">
       <Button Content="{t:Translate Sync now}" Command="{Binding SyncNowCommand}" IsEnabled="{Binding HasCloudSync}" MinHeight="32"/>
     </vm:SettingsRow>
-    <TextBlock Classes="pv-hint" Text="{t:Translate Profiles and wallpapers and Office saved in your private cloud}"/>
+    <TextBlock Classes="pv-hint" Text="{t:Translate Profiles and wallpapers saved in your private cloud}"/>
   </StackPanel>
 </UserControl>

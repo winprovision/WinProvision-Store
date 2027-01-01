@@ -493,17 +493,17 @@ public sealed class WinPeUsbMediaCreatorTests
         Assert.True(fs.FileExists(@"W:\bootmgr"));
         Assert.True(fs.FileExists(@"W:\bootmgr.efi"));
         Assert.True(fs.FileExists(@"W:\sources\boot.wim"));
-        Assert.False(fs.FileExists(@"W:\WinProvision\winpe-config.json"));
-        Assert.False(fs.FileExists(@"W:\WinProvision\winpe-manifest.json"));
+        Assert.False(fs.FileExists(@"W:\WinProvision\WinPE\winpe-config.json"));
+        Assert.False(fs.FileExists(@"W:\WinProvision\WinPE\winpe-manifest.json"));
         Assert.False(fs.FileExists(@"W:\sources\install.esd"));
         Assert.False(fs.FileExists($@"W:\{WinPeAutonomousMediaStager.MediaMarkerFileName}"));
         Assert.False(fs.FileExists($@"W:\{WinPeAutonomousMediaStager.BootFilesListFileName}"));
 
-        // Divisão NTFS (V:\): WinProvision\, autounattend.xml, $OEM$, $WinPEDriver$, $WinPEPackage$, sources\install.esd; NADA de boot.wim.
-        Assert.True(fs.FileExists(@"V:\WinProvision\winpe-config.json"));
-        Assert.True(fs.FileExists(@"V:\WinProvision\winpe-manifest.json"));
-        Assert.True(fs.FileExists(@"V:\WinProvision\winprovision-profile.json"));
-        Assert.True(fs.FileExists(@"V:\autounattend.xml"));
+        // Divisão NTFS (V:\): WinProvision\{WinPE,Unattend,App}, $OEM$, $WinPEDriver$, $WinPEPackage$, sources\install.esd; NADA de boot.wim.
+        Assert.True(fs.FileExists(@"V:\WinProvision\WinPE\winpe-config.json"));
+        Assert.True(fs.FileExists(@"V:\WinProvision\WinPE\winpe-manifest.json"));
+        Assert.True(fs.FileExists(@"V:\WinProvision\App\winprovision-profile.json"));
+        Assert.True(fs.FileExists(@"V:\WinProvision\Unattend\autounattend.xml"));
         Assert.True(fs.FileExists(@"V:\$OEM$\$$\System32\custom.txt"));
         Assert.True(fs.FileExists(@"V:\$WinPEDriver$\nvme\nvme.inf"));
         Assert.True(fs.FileExists(@"V:\$WinPEPackage$\kb.msu"));
@@ -659,6 +659,7 @@ public sealed class WinPeUsbMediaCreatorTests
         fs.AddTextFile(@"C:\SrcOem\$$\System32\custom.txt", "oem-win");
         fs.AddTextFile(@"C:\SrcDrivers\nvme\nvme.inf", "driver");
         fs.AddTextFile(@"C:\SrcPackages\kb.msu", "msu");
+        fs.AddTextFile(@"C:\SrcBootstrap\WinProvision.Store-2.0.0-x64.msi", "msi");
         fs.AddTextFile(@"C:\SrcBootstrap\winprovision-profile.json", "{\"name\":\"padrao\"}");
 
         string? localImagePath = null;

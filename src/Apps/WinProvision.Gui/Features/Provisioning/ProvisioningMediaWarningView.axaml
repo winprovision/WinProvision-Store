@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
+             x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningMediaWarningView"
+             x:DataType="vm:ProvisioningHubViewModel">
+  <!-- Fica junto do botão Gerar mídia: a pasta escolhida à mão deixa de fora o que foi preparado nas abas. -->
+  <StackPanel Spacing="8">
+  <Border Classes="pv-warning" IsVisible="{Binding HasAppFolderWarning}">
+    <TextBlock TextWrapping="Wrap"
+               Text="{t:Translate 'The App folder chosen in section 4 goes into the media instead of what is chosen in the tabs. Clear the field to use the tabs.'}"/>
+  </Border>
+  <Border Classes="pv-warning" IsVisible="{Binding HasProgramsProfileNotice}">
+    <TextBlock TextWrapping="Wrap" Text="{t:Translate 'The profile chosen on the Programs tab does not go into the media: Generate media takes the profile open on the Settings tab.'}"/>
+  </Border>
+  </StackPanel>
+</UserControl>

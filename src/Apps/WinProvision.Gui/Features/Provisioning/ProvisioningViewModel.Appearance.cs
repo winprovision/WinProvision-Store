@@ -151,14 +151,16 @@ public sealed partial class ProvisioningViewModel
         SaveTheme();
     }
 
-    public bool Transparency
+    /// <summary>0 não alterar, 1 sim, 2 não.</summary>
+    public int TransparencyIndex
     {
-        get => Theme?.EnableTransparency ?? false;
+        get => Index(Theme?.EnableTransparency);
         set
         {
-            if (value == Transparency)
+            // O ComboBox passa por -1 enquanto é montado.
+            if (value < 0 || value == TransparencyIndex)
                 return;
-            EnsureTheme().EnableTransparency = value;
+            EnsureTheme().EnableTransparency = Choice(value);
             SaveTheme();
         }
     }
@@ -347,11 +349,11 @@ public sealed partial class ProvisioningViewModel
             [
                 nameof(IsSlideshow), nameof(IsSingle), nameof(HasSlides), nameof(SlideLabel), nameof(PreviewImagePath),
                 nameof(PreviewCaption), nameof(IntervalMinutes), nameof(Shuffle), nameof(FitIndex), nameof(Fit), nameof(LockChanges),
-                nameof(IsThemeLight), nameof(IsThemeDark), nameof(IsThemeSystem), nameof(IsSystemDark), nameof(IsSystemLight), nameof(IsAppsDark), nameof(IsAppsLight), nameof(Transparency),
+                nameof(IsThemeLight), nameof(IsThemeDark), nameof(IsThemeSystem), nameof(IsSystemDark), nameof(IsSystemLight), nameof(IsAppsDark), nameof(IsAppsLight), nameof(TransparencyIndex),
                 nameof(AccentPreview), nameof(TaskbarColor), nameof(TaskbarForeground), nameof(TaskbarOpacity),
                 nameof(WindowColor), nameof(WindowForeground), nameof(HasImages),
                 nameof(AlignmentIndex), nameof(SearchIndex), nameof(TaskViewIndex), nameof(WidgetsIndex), nameof(SecondsIndex),
-                nameof(AutoHideIndex), nameof(TaskViewVisible), nameof(WidgetsVisible), nameof(ClockSecondsVisible), nameof(AutoHideOn),
+                nameof(AutoHideIndex),
                 nameof(TaskbarAlignmentPreview), nameof(WidgetsAlignment), nameof(WidgetsMargin),
                 nameof(ShowPreviewWidgets), nameof(ShowPreviewTaskView), nameof(IsSearchIcon), nameof(IsSearchBox),
                 nameof(IsSearchPill), nameof(ClockText), nameof(TaskbarMargin),

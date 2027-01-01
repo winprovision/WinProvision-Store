@@ -4,19 +4,24 @@
              xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningDeviceView"
              x:DataType="vm:ProvisioningViewModel">
+  <!-- O nome do computador fica só na aba Windows: é o mesmo valor, gravado no perfil e no autounattend.xml. -->
   <StackPanel Spacing="4">
-    <Grid ColumnDefinitions="*,Auto" Margin="0,12,0,4">
-      <TextBlock Classes="pv-section" Text="{t:Translate Computer}"/>
-      <Border Grid.Column="1" Classes="pv-badge"><TextBlock Text="CLI"/></Border>
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="24">
+      <Grid Grid.Column="0" Classes="pv-line" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{t:Translate Automatic date and time}"/>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutomaticTime}" OnContent="" OffContent=""
+                          AutomationProperties.Name="{t:Translate Automatic date and time}"/>
+      </Grid>
+      <Grid Grid.Column="1" Classes="pv-line" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{t:Translate Automatic time zone}"/>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutomaticTimeZone}" OnContent="" OffContent=""
+                          AutomationProperties.Name="{t:Translate Automatic time zone}"/>
+      </Grid>
     </Grid>
-
-    <vm:SettingsRow Icon="icon:action.settings" Header="{t:Translate Computer name}" Description="{t:Translate Letters digits and hyphens up to 15. Requires a restart}">
-      <TextBox Text="{Binding ComputerName}" MaxLength="15" Width="180" AutomationProperties.Name="{t:Translate Computer name}"/>
-    </vm:SettingsRow>
 
     <Expander Classes="pv-row">
       <Expander.Header>
-        <vm:RowHeader Icon="icon:action.options" Title="{t:Translate Screen and sleep}" Subtitle="{t:Translate Plugged in and on battery}"/>
+        <vm:RowHeader Icon="icon:pv.monitor-small" Title="{t:Translate Screen and sleep}" Subtitle="{t:Translate Plugged in and on battery}"/>
       </Expander.Header>
       <UniformGrid Columns="2">
         <StackPanel Spacing="4">
@@ -42,16 +47,9 @@
       </UniformGrid>
     </Expander>
 
-    <vm:SettingsRow Icon="icon:action.settings" Header="{t:Translate Automatic date and time}" Description="{t:Translate Keep the clock synchronized}">
-      <ToggleSwitch IsChecked="{Binding AutomaticTime}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Automatic date and time}"/>
-    </vm:SettingsRow>
-    <vm:SettingsRow Icon="icon:action.settings" Header="{t:Translate Automatic time zone}" Description="{t:Translate Depends on the location permission}">
-      <ToggleSwitch IsChecked="{Binding AutomaticTimeZone}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Automatic time zone}"/>
-    </vm:SettingsRow>
-
     <Expander Classes="pv-row">
       <Expander.Header>
-        <vm:RowHeader Icon="icon:status.shield" Title="{t:Translate Manufacturer information}" Subtitle="{t:Translate Shown in the Windows About page}"/>
+        <vm:RowHeader Icon="icon:pv.laptop" Title="{t:Translate Manufacturer information}" Subtitle="{t:Translate Shown in the Windows About page}"/>
       </Expander.Header>
       <StackPanel Spacing="6">
         <TextBox Text="{Binding OemManufacturer}" MaxLength="128" PlaceholderText="{t:Translate Manufacturer}" AutomationProperties.Name="{t:Translate Manufacturer}"/>
@@ -60,12 +58,5 @@
         <TextBox Text="{Binding OemSupportPhone}" MaxLength="128" PlaceholderText="{t:Translate Support phone}" AutomationProperties.Name="{t:Translate Support phone}"/>
       </StackPanel>
     </Expander>
-
-    <vm:SettingsRow Icon="icon:action.clean" Header="{t:Translate Clean user temporary files}" Description="{t:Translate Deletes files older than 7 days}">
-      <ToggleSwitch IsChecked="{Binding CleanUserTemp}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Clean user temporary files}"/>
-    </vm:SettingsRow>
-    <vm:SettingsRow Icon="icon:action.clean" Header="{t:Translate Clean Windows temporary files}" Description="{t:Translate Deletes files older than 7 days that you have access to}">
-      <ToggleSwitch IsChecked="{Binding CleanWindowsTemp}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Clean Windows temporary files}"/>
-    </vm:SettingsRow>
   </StackPanel>
 </UserControl>

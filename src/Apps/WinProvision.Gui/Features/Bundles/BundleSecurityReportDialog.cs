@@ -7,6 +7,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using WinProvision.Gui.Shared.Controls;
 using WinProvision.Gui.Shared.Dialogs;
+using WinProvision.Platform.InstallOptions;
 
 namespace WinProvision.Gui.Features.Bundles;
 

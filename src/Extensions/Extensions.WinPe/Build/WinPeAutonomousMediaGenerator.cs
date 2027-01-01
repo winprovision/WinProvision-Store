@@ -4,6 +4,7 @@ using System.Xml;
 using System.Xml.Linq;
 using WinProvision.Contracts.Execution;
 using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Provisioning;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Core.Diagnostics;
 using WinProvision.Core.Elevation;
@@ -304,8 +305,8 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
                 finalResult.OutputFolderPath = normalizedFolderOutput;
                 finalResult.StagingDirectory = normalizedFolderOutput!;
                 finalResult.BootWimPath = Path.Combine(normalizedFolderOutput!, "sources", "boot.wim");
-                finalResult.ConfigPath = Path.Combine(normalizedFolderOutput!, WinPeConfigLoader.WinProvisionFolderName, WinPeAutonomousConfig.DefaultFileName);
-                finalResult.ManifestPath = Path.Combine(normalizedFolderOutput!, WinPeConfigLoader.WinProvisionFolderName, WinPeManifest.DefaultFileName);
+                finalResult.ConfigPath = Path.Combine(normalizedFolderOutput!, ProvisioningMediaLayout.WinPeConfigRelativePath);
+                finalResult.ManifestPath = Path.Combine(normalizedFolderOutput!, ProvisioningMediaLayout.WinPeManifestRelativePath);
                 finalResult.AnswerFilePath = stageResult.Value.AnswerFilePath is null
                     ? null
                     : Path.Combine(normalizedFolderOutput!, Path.GetRelativePath(stageResult.Value.OutputDirectory, stageResult.Value.AnswerFilePath));
@@ -645,7 +646,7 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
             }
 
             var answerBytes = await _fileSystem.ReadAllBytesAsync(request.AnswerFileSourcePath, cancellationToken).ConfigureAwait(false);
-            var xmlValidation = ValidateAnswerXml(answerBytes);
+            var xmlValidation = ValidateAnswerXml(answerBytes, preparedByApp: !string.IsNullOrWhiteSpace(request.BootstrapSourceDirectory));
             if (!xmlValidation.IsSuccess)
                 return xmlValidation;
         }
@@ -708,17 +709,23 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
             return OperationResult.Fail(OperationErrorCode.InvalidArgument, $"Pasta de pacotes MSU de origem não encontrada: '{request.PackagesSourceDirectory}'.");
         }
 
-        if (request.Config.Bootstrap.IncludeWinProvision
-            && !string.IsNullOrWhiteSpace(request.BootstrapSourceDirectory)
+        if (!string.IsNullOrWhiteSpace(request.BootstrapSourceDirectory)
             && (!Path.IsPathFullyQualified(request.BootstrapSourceDirectory) || !_fileSystem.DirectoryExists(request.BootstrapSourceDirectory)))
         {
             return OperationResult.Fail(OperationErrorCode.InvalidArgument, $"Pasta de bootstrap WinProvision de origem não encontrada: '{request.BootstrapSourceDirectory}'.");
         }
 
+        // Antes de montar o boot.wim: a pasta App vai para o Windows novo e sem o MSI nada a aplica.
+        if (!string.IsNullOrWhiteSpace(request.BootstrapSourceDirectory)
+            && WinPeAppFolder.RequireInstaller(request.BootstrapSourceDirectory, _fileSystem) is { IsSuccess: false } noInstaller)
+        {
+            return noInstaller;
+        }
+
         return OperationResult.Ok();
     }
 
-    private static OperationResult ValidateAnswerXml(byte[] bytes)
+    private static OperationResult ValidateAnswerXml(byte[] bytes, bool preparedByApp)
     {
         try
         {
@@ -736,16 +743,52 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
                 .Descendants()
                 .Any(e => e.Name.LocalName.Equals("RunSynchronousCommand", StringComparison.OrdinalIgnoreCase));
 
-            return hasWindowsPeCommands
+            if (hasWindowsPeCommands)
+            {
+                return OperationResult.Fail(
+                    OperationErrorCode.InvalidArgument,
+                    "O arquivo de resposta contém RunSynchronousCommand no pass 'windowsPE', o que causaria execução dupla no WinPE autônomo.");
+            }
+
+            // Sem a pasta App o WinProvision não prepara o computador, e as contas são escolha de quem montou o arquivo.
+            return preparedByApp && NonAdministratorAccount(doc) is { } account
                 ? OperationResult.Fail(
                     OperationErrorCode.InvalidArgument,
-                    "O arquivo de resposta contém RunSynchronousCommand no pass 'windowsPE', o que causaria execução dupla no WinPE autônomo.")
+                    $"A conta '{account}' do arquivo de resposta não é administradora. A primeira conta local e a do logon automático precisam ser: é nelas que o WinProvision prepara o computador.")
                 : OperationResult.Ok();
         }
         catch (XmlException ex)
         {
             return OperationResult.Fail(OperationErrorCode.InvalidArgument, $"Arquivo de resposta XML inválido: {ex.Message}");
         }
+    }
+
+    /// <summary>A primeira conta local ou a do logon automático, se alguma delas não for administradora.</summary>
+    private static string? NonAdministratorAccount(XDocument document)
+    {
+        static string Child(XElement element, string name) =>
+            element.Elements().FirstOrDefault(e => e.Name.LocalName == name)?.Value.Trim() ?? "";
+        bool IsAdministrator(XElement account) => Child(account, "Group").Split(';', StringSplitOptions.TrimEntries)
+            .Contains("Administrators", StringComparer.OrdinalIgnoreCase);
+
+        var accounts = document.Descendants().Where(e => e.Name.LocalName == "LocalAccount").ToList();
+        if (accounts.Count == 0)
+            return null;
+        if (!IsAdministrator(accounts[0]))
+            return Child(accounts[0], "Name");
+
+        foreach (var logon in document.Descendants().Where(e => e.Name.LocalName == "AutoLogon"
+            && !string.Equals(Child(e, "Enabled"), "false", StringComparison.OrdinalIgnoreCase)))
+        {
+            var user = Child(logon, "Username");
+            if (accounts.FirstOrDefault(a => string.Equals(Child(a, "Name"), user, StringComparison.OrdinalIgnoreCase)) is { } account
+                && !IsAdministrator(account))
+            {
+                return user;
+            }
+        }
+
+        return null;
     }
 
     private OperationResult ValidateAdkEnvironment(

@@ -1,3 +1,4 @@
+using WinProvision.Extensions.OfflinePackage;
 using WinProvision.Core.Storage;
 using WinProvision.Core.Process;
 using WinProvision.Platform.Leftovers;
@@ -33,7 +34,7 @@ public interface ICliEngines
 public sealed record ProfileServices(ProvisioningRunner Runner, IProfileGitHubClient GitHub);
 
 /// <summary>Dependências que o runner usa. Montado por <see cref="CliComposition"/> ou por testes.</summary>
-/// <param name="Provisioning">Motor <c>SetupComplete</c>/<c>FirstLogon</c>. Nulo quando indisponível (testes).</param>
+/// <param name="Provisioning">Office: instalação, download, ODT e remoção. Nulo quando indisponível (testes).</param>
 /// <param name="LogDirectory">Pasta dos logs de <c>apply</c>. Nula desativa o log em arquivo.</param>
 /// <param name="Settings">Preferências gerais de <c>config</c>. Nulo quando indisponível.</param>
 /// <param name="Logs">Leitura e limpeza de <c>logs</c>. Nulo quando indisponível.</param>
@@ -72,9 +73,42 @@ public sealed record CliServices(
     /// <summary>Pedido ao aplicativo aberto; nulo usa o canal real.</summary>
     public Func<string, CancellationToken, Task<AppReply?>>? AppChannel { get; init; }
 
-    /// <summary>Onde o <c>offline install --phase setup-complete</c> agenda o primeiro logon.</summary>
-    public IRegistryService? SystemRegistry { get; init; }
-
     /// <summary>Com que o primeiro logon cria a tarefa sem elevação.</summary>
     public IProcessRunner? Processes { get; init; }
+
+    /// <summary>Ferramentas de convidado que o <c>collection apply</c> instala numa máquina virtual; nulo: não instala.</summary>
+    public VmGuestTools? GuestTools { get; init; }
+
+    /// <summary>Caminho do <c>result.json</c> de <c>collection apply</c>; nulo usa <c>ProvisioningMediaLayout.InstalledAppResultPath</c>.</summary>
+    public string? AppResultPath { get; init; }
+
+    /// <summary>Abre a janela de andamento ligada ao pipe dado; falso quando ela não abre. Nulo: sem janela.</summary>
+    public Func<string, bool>? ProgressWindow { get; init; }
+
+    /// <summary>Como <see cref="ProgressWindow"/>, para a tela cheia do primeiro logon (<c>--setup-screen</c>).</summary>
+    public Func<string, bool>? SetupScreen { get; init; }
+
+    /// <summary>Espera entre as tentativas de um item de <c>collection apply</c>; nulo espera alguns segundos.</summary>
+    public Func<CancellationToken, Task>? RetryDelay { get; init; }
+
+    /// <summary>O processo é de outra conta que não a da sessão (UAC com outro administrador); nulo: não.</summary>
+    public Func<bool>? ElevatedAsAnotherUser { get; init; }
+
+    /// <summary>Se a conta que roda a CLI é de administrador, elevada ou não.</summary>
+    public Func<bool>? IsAdministratorAccount { get; init; }
+
+    /// <summary>Se este processo está elevado; nulo consulta o Windows. Elevado, os itens por usuário vão para um processo comum.</summary>
+    public Func<bool>? IsPrivilegedProcess { get; init; }
+
+    /// <summary>Elevação usada para registrar a retomada quando a conta não é administradora.</summary>
+    public IElevationService? Elevation { get; init; }
+
+    /// <summary>Script do primeiro logon da mídia WinPE; nulo usa o caminho padrão do Windows.</summary>
+    public string? FirstRunScriptPath { get; init; }
+
+    /// <summary>Impede a suspensão do computador até o descarte.</summary>
+    public Func<IDisposable?>? KeepAwake { get; init; }
+
+    /// <summary>Pasta da tarefa de retomada de <c>collection apply</c>; nulo usa <c>%WINDIR%\Setup\Scripts\WinProvisionCollectionResume</c>.</summary>
+    public string? CollectionResumeDirectory { get; init; }
 }

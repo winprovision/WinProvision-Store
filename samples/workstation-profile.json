@@ -1,41 +1,9 @@
 {
-  "schemaVersion": 1,
-  "tweaks": [
-    {
-      "id": "machine-telemetry",
-      "scope": "Machine",
-      "subKey": "SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection",
-      "valueName": "AllowTelemetry",
-      "value": 1
-    },
-    {
-      "id": "user-tips",
-      "scope": "User",
-      "subKey": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
-      "valueName": "SubscribedContent-338389Enabled",
-      "value": 0
-    }
-  ],
-  "appxCleanup": {
-    "scope": "Provisioned",
-    "packages": [
-      "Microsoft.BingWeather_8wekyb3d8bbwe"
-    ]
+  "schemaVersion": 3,
+  "metadata": {
+    "name": "Estação de trabalho"
   },
-  "packages": [
-    {
-      "provider": "winget",
-      "id": "Git.Git",
-      "scope": "Machine"
-    },
-    {
-      "provider": "choco",
-      "id": "7zip",
-      "scope": "Default"
-    },
-    {
-      "provider": "msstore",
-      "id": "9N0DX20HK701"
-    }
-  ]
+  "system": {
+    "longPaths": true
+  }
 }

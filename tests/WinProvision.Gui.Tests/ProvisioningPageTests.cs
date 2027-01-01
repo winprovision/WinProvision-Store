@@ -11,10 +11,13 @@ public sealed class ProvisioningPageTests : IDisposable
     private readonly FakeGist _gist = new();
     private readonly List<LoadedProfile> _applied = [];
 
+    private readonly List<bool> _newUsers = [];
+
     private ProvisioningViewModel Create() => new(
-        (profile, _, _) =>
+        (profile, newUsers, _) =>
         {
             _applied.Add(profile);
+            _newUsers.Add(newUsers);
             return Task.FromResult(new ProvisioningReport(false, [new("validation", ProvisioningStepStatus.Applied, "ok", 0)]));
         },
         _gist, _directory, new ProvisioningLog(Path.Combine(_directory, "provisioning.log")))
@@ -29,15 +32,28 @@ public sealed class ProvisioningPageTests : IDisposable
     }
 
     [Fact]
-    public void BuiltInProfilesAreValidAndNotWrittenUntilUsed()
+    public void AFreshLibraryStartsWithOneEmptyProfileThatIsNotWrittenUntilUsed()
     {
         var vm = Create();
 
-        Assert.All(vm.Profiles, entry => Assert.Empty(ProvisioningProfileValidator.Validate(entry.Profile)));
-        Assert.Equal(3, vm.Cards.Count);
-        Assert.True(vm.Cards[0].IsSelected);
-        Assert.True(vm.SelectedProfile.IsDefault);
+        var entry = Assert.Single(vm.Profiles);
+        Assert.Empty(ProvisioningProfileValidator.Validate(entry.Profile));
+        Assert.Null(entry.Profile.Appearance.Theme);
+        Assert.True(Assert.Single(vm.Cards).IsSelected);
         Assert.False(Directory.Exists(_directory));
+    }
+
+    [Fact]
+    public async Task NewUsersAreIncludedOnlyWhenTheBoxIsChecked()
+    {
+        var vm = Create();
+        Assert.False(vm.ApplyToNewUsers);
+
+        await vm.ApplyCommand.ExecuteAsync(null);
+        vm.ApplyToNewUsers = true;
+        await vm.ApplyCommand.ExecuteAsync(null);
+
+        Assert.Equal([false, true], _newUsers);
     }
 
     [Fact]
@@ -51,30 +67,30 @@ public sealed class ProvisioningPageTests : IDisposable
         vm.Confirm = (_, _, _) => Task.FromResult(true);
         await vm.ApplyCommand.ExecuteAsync(null);
 
-        Assert.Equal(vm.SelectedProfile.Profile.Software.Packages.Count, Assert.Single(_applied).Profile.Software.Packages.Count);
+        Assert.Equal(vm.SelectedProfile.Name, Assert.Single(_applied).Profile.Metadata!.Name);
     }
 
     [Fact]
-    public void StepperWalksTheSevenStepsAndHidesTheEdgeButtons()
+    public void StepperWalksTheFourStepsAndHidesTheEdgeButtons()
     {
         var vm = Create();
 
-        Assert.Equal(7, vm.Steps.Count);
+        Assert.Equal(4, vm.Steps.Count);
         Assert.True(vm.IsStartStep);
         Assert.False(vm.CanGoPrevious);
-        Assert.Equal("Próximo: Instalação", vm.NextLabel);
+        Assert.Equal("Próximo: Sistema e Privacidade", vm.NextLabel);
 
         for (var i = 1; i < ProvisioningViewModel.StepCount; i++)
             vm.NextStepCommand.Execute(null);
 
         Assert.True(vm.IsApplyStep);
         Assert.False(vm.CanGoNext);
-        Assert.All(vm.Steps.Take(6), step => Assert.True(step.IsDone));
-        Assert.True(vm.Steps[6].IsActive);
+        Assert.All(vm.Steps.Take(3), step => Assert.True(step.IsDone));
+        Assert.True(vm.Steps[3].IsActive);
 
         vm.PreviousStepCommand.Execute(null);
-        Assert.True(vm.IsSoftwareStep);
-        Assert.False(vm.Steps[6].IsDone);
+        Assert.True(vm.IsPersonalizationStep);
+        Assert.False(vm.Steps[3].IsDone);
     }
 
     [Fact]
@@ -88,7 +104,7 @@ public sealed class ProvisioningPageTests : IDisposable
     }
 
     [Fact]
-    public void ThemeSegmentAndTaskbarTogglesEditTheProfile()
+    public void ThemeSegmentAndTaskbarChoicesEditTheProfile()
     {
         var vm = Create();
 
@@ -102,10 +118,10 @@ public sealed class ProvisioningPageTests : IDisposable
         Assert.True(vm.IsThemeSystem);
         Assert.Equal(ThemeMode.SystemDefault, vm.SelectedProfile.Profile.Appearance.Theme.AppsMode);
 
-        // Sem valor no perfil as chaves mostram o padrão do Windows 11; mexer grava a escolha.
-        Assert.True(vm.WidgetsVisible);
-        vm.WidgetsVisible = false;
-        vm.ClockSecondsVisible = true;
+        // Sem valor no perfil a lista mostra "Não alterar"; escolher grava.
+        Assert.Equal(0, vm.WidgetsIndex);
+        vm.WidgetsIndex = 2;
+        vm.SecondsIndex = 1;
         var bar = vm.SelectedProfile.Profile.Appearance.Taskbar!;
         Assert.False(bar.ShowWidgets);
         Assert.True(bar.ShowClockSeconds);
@@ -131,13 +147,64 @@ public sealed class ProvisioningPageTests : IDisposable
     }
 
     [Fact]
+    public void WindowsSettingsAndLockScreenSurviveSaveAndReload()
+    {
+        var vm = Create();
+        vm.ProfileTweaks.Single(t => t.Id == "DisableUac").IsChecked = true;
+        vm.RecommendedProfileAppsCommand.Execute(null);
+        vm.DisableLockScreenTips = true;
+        vm.Prompt = (_, _, _) => Task.FromResult<string?>("o/r/bloqueio.png");
+        vm.AddRemoteLockScreenImageCommand.Execute(null);
+
+        var reloaded = Create();
+        var saved = reloaded.SelectedProfile.Profile;
+
+        Assert.Equal(["DisableUac"], saved.System.Tweaks!);
+        Assert.Contains("Copilot", saved.System.RemovedApps!);
+        Assert.True(reloaded.ProfileApps.Single(a => a.Id == "Copilot").IsChecked);
+        Assert.True(reloaded.DisableLockScreenTips);
+        Assert.Equal("bloqueio.png", reloaded.LockScreenImageName);
+        Assert.DoesNotContain(reloaded.ProfileTweaks, t => t.Id is "EnableLongPaths" or "AllowPowerShellScripts");
+
+        reloaded.ClearProfileAppsCommand.Execute(null);
+        reloaded.ProfileTweaks.Single(t => t.Id == "DisableUac").IsChecked = false;
+        reloaded.RemoveLockScreenImageCommand.Execute(null);
+        reloaded.DisableLockScreenTips = false;
+
+        var cleared = Create().SelectedProfile.Profile;
+        Assert.Null(cleared.System.Tweaks);
+        Assert.Null(cleared.System.RemovedApps);
+        Assert.Null(cleared.Appearance.LockScreen);
+    }
+
+    [Fact]
+    public async Task EmptyListsAndEmptyLockScreenAreNotCountedAsChanges()
+    {
+        var source = Path.Combine(_directory, "origem");
+        Directory.CreateDirectory(source);
+        await File.WriteAllTextAsync(Path.Combine(source, "vazio.json"), """
+            { "schemaVersion": 3, "appearance": { "lockScreen": {} }, "system": { "tweaks": [], "removedApps": [] } }
+            """);
+        var vm = Create();
+        var empty = vm.SummarySystem;
+
+        await vm.ImportFileAsync(Path.Combine(source, "vazio.json"));
+
+        Assert.Equal("vazio", vm.SelectedProfile.Name);
+        Assert.Equal(empty, vm.SummarySystem);
+        Assert.False(vm.Readiness[2].IsOk);
+        Assert.DoesNotContain("bloqueio", vm.ReviewCards[1].Summary, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Lock screen", vm.ReviewCards[1].Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ImportKeepsImagesAlongsideTheProfile()
     {
         var source = Path.Combine(_directory, "origem");
         Directory.CreateDirectory(source);
         await File.WriteAllBytesAsync(Path.Combine(source, "fundo.png"), [1]);
         await File.WriteAllTextAsync(Path.Combine(source, "profile.json"), """
-            { "schemaVersion": 2, "metadata": { "name": "Com imagem" },
+            { "schemaVersion": 3, "metadata": { "name": "Com imagem" },
               "appearance": { "wallpaper": { "mode": "Single", "items": [ { "relativePath": "fundo.png" } ] } } }
             """);
         var vm = Create();
@@ -203,23 +270,6 @@ public sealed class ProvisioningPageTests : IDisposable
     }
 
     [Fact]
-    public void DisabledPackagesLeaveTheProfileButAreRemembered()
-    {
-        var vm = Create();
-        var total = vm.SelectedProfile.Profile.Software.Packages.Count;
-
-        vm.Apps[0].Toggle.Execute(null);
-
-        var reopened = Create();
-        Assert.Equal(total - 1, reopened.SelectedProfile.Profile.Software.Packages.Count);
-        Assert.Equal(total, reopened.Apps.Count);
-        Assert.Single(reopened.Apps, app => !app.IsEnabled);
-
-        reopened.AddPackage(new ProfilePackage { Provider = "choco", Id = "--force" });
-        Assert.Equal(total, reopened.Apps.Count);
-    }
-
-    [Fact]
     public void HistoryComesFromTheProvisioningLog()
     {
         var log = new ProvisioningLog(Path.Combine(_directory, "provisioning.log"));
@@ -275,7 +325,7 @@ public sealed class ProvisioningPageTests : IDisposable
         Assert.All(files, file => Assert.DoesNotContain("gsudo", File.ReadAllText(file), StringComparison.OrdinalIgnoreCase));
     }
 
-    private sealed class FakeGist : IProfileGitHubClient
+    internal sealed class FakeGist : IProfileGitHubClient
     {
         public string Content { get; set; } = "";
 

@@ -25,7 +25,18 @@ public sealed partial class ProvisioningViewModel
     public bool ShowHiddenFiles
     {
         get => Explorer?.ShowHiddenFiles == true;
-        set { if (value != ShowHiddenFiles) EditExplorer(e => e.ShowHiddenFiles = value ? true : null); }
+        set
+        {
+            if (value == ShowHiddenFiles)
+                return;
+            EditExplorer(e =>
+            {
+                e.ShowHiddenFiles = value ? true : null;
+                // A chave dos arquivos de sistema some junto: não pode ficar valendo escondida.
+                if (!value)
+                    e.ShowProtectedFiles = null;
+            });
+        }
     }
 
     public bool OpenExplorerToThisPc
@@ -135,7 +146,7 @@ public sealed partial class ProvisioningViewModel
         var system = SelectedProfile.Profile.System;
         var section = system.Explorer ??= new ExplorerSection();
         change(section);
-        if (section is { ShowFileExtensions: null, ShowHiddenFiles: null, OpenExplorerToThisPc: null })
+        if (section is { ShowFileExtensions: null, ShowHiddenFiles: null, ShowProtectedFiles: null, OpenExplorerToThisPc: null })
             system.Explorer = null;
         Edited();
         RaiseGeneral();
@@ -152,7 +163,7 @@ public sealed partial class ProvisioningViewModel
     {
         foreach (var name in (ReadOnlySpan<string>)
             [
-                nameof(ShowFileExtensions), nameof(ShowHiddenFiles), nameof(OpenExplorerToThisPc), nameof(PowerPlanIndex),
+                nameof(ShowFileExtensions), nameof(ShowHiddenFiles), nameof(ShowProtectedFiles), nameof(OpenExplorerToThisPc), nameof(PowerPlanIndex),
                 nameof(EnableLongPaths), nameof(AllowPowerShellScripts), nameof(DnsIndex), nameof(IsCustomDns),
                 nameof(DnsPrimary), nameof(DnsSecondary), nameof(DnsWarning),
             ])

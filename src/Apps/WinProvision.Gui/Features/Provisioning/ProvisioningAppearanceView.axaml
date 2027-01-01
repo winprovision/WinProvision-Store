@@ -34,33 +34,33 @@
       <Setter Property="BorderBrush" Value="Transparent"/>
     </Style>
     <Style Selector="Button.pa-tile.on">
-      <Setter Property="BorderBrush" Value="#4CC2FF"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource PvAccentBrush}"/>
     </Style>
   </UserControl.Styles>
 
   <StackPanel Spacing="8">
-    <StackPanel Orientation="Horizontal" Spacing="10">
-      <TextBlock Classes="pv-section" Text="{t:Translate Appearance and desktop}"/>
-      <Border Classes="pv-badge"><TextBlock Text="XML + CLI"/></Border>
-    </StackPanel>
-
     <Grid ColumnDefinitions="3*,2*" ColumnSpacing="16">
       <StackPanel Spacing="8">
         <Border Classes="pv-card" Padding="16,12">
           <StackPanel Spacing="6">
             <Grid ColumnDefinitions="*,Auto">
-            <StackPanel Orientation="Horizontal" Spacing="12">
-              <vm:RowIcon Path="icon:object.appearance"/>
-              <TextBlock Text="{t:Translate Theme and accent color}" VerticalAlignment="Center"/>
-            </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <vm:RowIcon Path="icon:object.appearance"/>
+                <TextBlock Text="{t:Translate Theme and accent color}" VerticalAlignment="Center"/>
+              </StackPanel>
+              <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding Changes.ThemeText}"/></Border>
+            </Grid>
+            <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+              <TextBlock Text="{t:Translate Theme}"/>
               <StackPanel Grid.Column="1" Orientation="Horizontal">
                 <ToggleButton Classes="pv-seg" Content="{t:Translate Light}" IsChecked="{Binding IsThemeLight}" MinWidth="70"/>
                 <ToggleButton Classes="pv-seg" Content="{t:Translate Dark}" IsChecked="{Binding IsThemeDark}" MinWidth="70"/>
                 <ToggleButton Classes="pv-seg" Content="{t:Translate System}" IsChecked="{Binding IsThemeSystem}" MinWidth="70"/>
               </StackPanel>
             </Grid>
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-              <ItemsControl ItemsSource="{Binding Accents}">
+            <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+              <TextBlock Text="{t:Translate Accent color}"/>
+              <ItemsControl Grid.Column="1" ItemsSource="{Binding Accents}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
@@ -75,21 +75,29 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <TextBlock Grid.Column="1" Text="{t:Translate Transparency}" VerticalAlignment="Center"/>
-              <ToggleSwitch Grid.Column="2" IsChecked="{Binding Transparency}" OnContent="" OffContent="" MinWidth="0"
-                            AutomationProperties.Name="{t:Translate Transparency}"/>
+            </Grid>
+            <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+              <TextBlock Text="{t:Translate Transparency}"/>
+              <ComboBox Grid.Column="1" SelectedIndex="{Binding TransparencyIndex}" MinWidth="170" AutomationProperties.Name="{t:Translate Transparency}">
+                <ComboBoxItem Content="{t:Translate Keep current}"/>
+                <ComboBoxItem Content="{t:Translate Yes}"/>
+                <ComboBoxItem Content="{t:Translate No}"/>
+              </ComboBox>
             </Grid>
           </StackPanel>
         </Border>
 
         <Border Classes="pv-card" Padding="16,12">
           <StackPanel Spacing="8">
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-            <StackPanel Orientation="Horizontal" Spacing="12">
-              <vm:RowIcon Path="icon:view.icons"/>
-              <TextBlock Text="{t:Translate Wallpaper}" VerticalAlignment="Center"/>
-            </StackPanel>
-              <Button Grid.Column="1" Content="{t:Translate Choose image}" MinHeight="32">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <vm:RowIcon Path="icon:view.icons"/>
+                <TextBlock Text="{t:Translate Wallpaper}" VerticalAlignment="Center"/>
+              </StackPanel>
+              <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding Changes.WallpaperText}"/></Border>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+              <Button Content="{t:Translate Choose image}" MinHeight="32">
                 <Button.Flyout>
                   <MenuFlyout>
                     <MenuItem Header="{t:Translate Local file}" Command="{Binding AddImageFileCommand}"/>
@@ -121,7 +129,7 @@
                       <Panel Width="100" Height="58">
                         <Border Background="#20808080" CornerRadius="3"/>
                         <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
-                        <Border IsVisible="{Binding IsSelected}" Background="#4CC2FF" CornerRadius="9" Width="18" Height="18" Margin="3"
+                        <Border IsVisible="{Binding IsSelected}" Background="{DynamicResource PvAccentBrush}" CornerRadius="9" Width="18" Height="18" Margin="3"
                                 HorizontalAlignment="Right" VerticalAlignment="Top">
                           <TextBlock Text="✓" Foreground="Black" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -172,10 +180,46 @@
 
         <Border Classes="pv-card" Padding="16,12">
           <StackPanel Spacing="4">
-            <StackPanel Orientation="Horizontal" Spacing="12">
-              <vm:RowIcon Path="icon:view.details-panel"/>
-              <TextBlock Text="{t:Translate Taskbar}" VerticalAlignment="Center"/>
-            </StackPanel>
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <vm:RowIcon Path="icon:pv.lock"/>
+                <TextBlock Text="{t:Translate Lock screen}" VerticalAlignment="Center"/>
+              </StackPanel>
+              <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding Changes.LockScreenText}"/></Border>
+            </Grid>
+
+            <!-- Imagem: bloco isolado. -->
+            <Grid Classes="pa-row" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+              <TextBlock Text="{Binding LockScreenImageName}" TextTrimming="CharacterEllipsis"/>
+              <Button Grid.Column="1" Content="{t:Translate Remove}" Command="{Binding RemoveLockScreenImageCommand}"
+                      IsVisible="{Binding HasLockScreenImage}" MinHeight="32"/>
+              <Button Grid.Column="2" Content="{t:Translate Choose image}" MinHeight="32">
+                <Button.Flyout>
+                  <MenuFlyout>
+                    <MenuItem Header="{t:Translate Local file}" Command="{Binding AddLockScreenFileCommand}"/>
+                    <MenuItem Header="{t:Translate Remote reference (GitHub)}" Command="{Binding AddRemoteLockScreenImageCommand}"/>
+                  </MenuFlyout>
+                </Button.Flyout>
+              </Button>
+            </Grid>
+
+            <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+              <TextBlock Text="{t:Translate Turn off tips and ads on the lock screen}"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding DisableLockScreenTips}" OnContent="" OffContent=""
+                            AutomationProperties.Name="{t:Translate Turn off tips and ads on the lock screen}"/>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="pv-card" Padding="16,12">
+          <StackPanel Spacing="4">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <vm:RowIcon Path="icon:pv.monitor-small"/>
+                <TextBlock Text="{t:Translate Taskbar}" VerticalAlignment="Center"/>
+              </StackPanel>
+              <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding Changes.TaskbarText}"/></Border>
+            </Grid>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Alignment}"/>
               <ComboBox Grid.Column="1" SelectedIndex="{Binding AlignmentIndex}" MinWidth="130" AutomationProperties.Name="{t:Translate Alignment}">
@@ -186,21 +230,32 @@
             </Grid>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Widgets}"/>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding WidgetsVisible}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Widgets}"/>
+              <ComboBox Grid.Column="1" SelectedIndex="{Binding WidgetsIndex}" MinWidth="170" AutomationProperties.Name="{t:Translate Widgets}">
+                <ComboBoxItem Content="{t:Translate Keep current}"/>
+                <ComboBoxItem Content="{t:Translate Yes}"/>
+                <ComboBoxItem Content="{t:Translate No}"/>
+              </ComboBox>
             </Grid>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Hide automatically}"/>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutoHideOn}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Hide automatically}"/>
+              <ComboBox Grid.Column="1" SelectedIndex="{Binding AutoHideIndex}" MinWidth="170" AutomationProperties.Name="{t:Translate Hide automatically}">
+                <ComboBoxItem Content="{t:Translate Keep current}"/>
+                <ComboBoxItem Content="{t:Translate Yes}"/>
+                <ComboBoxItem Content="{t:Translate No}"/>
+              </ComboBox>
             </Grid>
           </StackPanel>
         </Border>
 
         <Border Classes="pv-card" Padding="16,12">
           <StackPanel Spacing="4">
-            <StackPanel Orientation="Horizontal" Spacing="12">
-              <vm:RowIcon Path="icon:action.open-folder"/>
-              <TextBlock Text="{t:Translate File Explorer}" VerticalAlignment="Center"/>
-            </StackPanel>
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <vm:RowIcon Path="icon:pv.folder"/>
+                <TextBlock Text="{t:Translate File Explorer}" VerticalAlignment="Center"/>
+              </StackPanel>
+              <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding Changes.ExplorerText}"/></Border>
+            </Grid>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Show file extensions}"/>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowFileExtensions}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Show file extensions}"/>
@@ -218,8 +273,11 @@
 
         <Expander Classes="pv-row">
           <Expander.Header>
-            <vm:RowHeader Icon="icon:action.options" Title="{t:Translate Advanced appearance options}"
-                          Subtitle="{t:Translate Search · task view · clock · pins · visual effects · icons and Start folders}"/>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+              <vm:RowHeader Icon="icon:pv.sliders" Title="{t:Translate Advanced appearance options}"
+                            Subtitle="{t:Translate Search · task view · clock · pins · visual effects · icons and Start folders}"/>
+              <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding Changes.AppearanceAdvancedText}"/></Border>
+            </Grid>
           </Expander.Header>
           <StackPanel Spacing="4">
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
@@ -234,38 +292,48 @@
             </Grid>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Task view}"/>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding TaskViewVisible}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Task view}"/>
+              <ComboBox Grid.Column="1" SelectedIndex="{Binding TaskViewIndex}" MinWidth="170" AutomationProperties.Name="{t:Translate Task view}">
+                <ComboBoxItem Content="{t:Translate Keep current}"/>
+                <ComboBoxItem Content="{t:Translate Yes}"/>
+                <ComboBoxItem Content="{t:Translate No}"/>
+              </ComboBox>
             </Grid>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Seconds on the clock}"/>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ClockSecondsVisible}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Seconds on the clock}"/>
+              <ComboBox Grid.Column="1" SelectedIndex="{Binding SecondsIndex}" MinWidth="170" AutomationProperties.Name="{t:Translate Seconds on the clock}">
+                <ComboBoxItem Content="{t:Translate Keep current}"/>
+                <ComboBoxItem Content="{t:Translate Yes}"/>
+                <ComboBoxItem Content="{t:Translate No}"/>
+              </ComboBox>
             </Grid>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto" IsVisible="{Binding ShowHiddenFiles}">
               <TextBlock Text="{t:Translate Show hidden and system files}"/>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.ShowProtectedFiles}" OnContent="" OffContent=""
-                            AutomationProperties.Name="{t:Translate Show hidden and system files}"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowProtectedFiles}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Show hidden and system files}"/>
             </Grid>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Show End task on the taskbar}"/>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.EndTask}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Show End task on the taskbar}"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding EndTask}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Show End task on the taskbar}"/>
             </Grid>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
-              <TextBlock Text="{t:Translate Taskbar icons}"/>
-              <ComboBox Grid.Column="1" ItemsSource="{Binding Unattend.PinModes}" SelectedItem="{Binding Unattend.TaskbarIcons}" MinWidth="170" AutomationProperties.Name="{t:Translate Taskbar icons}"/>
+              <TextBlock Text="{t:Translate Remove all Start menu pins}"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding RemoveStartPins}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Remove all Start menu pins}"/>
             </Grid>
-            <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
-              <TextBlock Text="{t:Translate Start menu pins}"/>
-              <ComboBox Grid.Column="1" ItemsSource="{Binding Unattend.PinModes}" SelectedItem="{Binding Unattend.StartPins}" MinWidth="170" AutomationProperties.Name="{t:Translate Start menu pins}"/>
-            </Grid>
+            <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding RemoveStartPins}"
+                       Text="{t:Translate Windows 11 policy for all accounts: pins added later may be removed again.}"/>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Disable Bing results in search}"/>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.DisableBing}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Disable Bing results in search}"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding DisableBing}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Disable Bing results in search}"/>
             </Grid>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Visual effects}"/>
-              <ComboBox Grid.Column="1" ItemsSource="{Binding Unattend.EffectModes}" SelectedItem="{Binding Unattend.EffectMode}" MinWidth="170" AutomationProperties.Name="{t:Translate Visual effects}"/>
+              <ComboBox Grid.Column="1" SelectedIndex="{Binding EffectModeIndex}" MinWidth="170" AutomationProperties.Name="{t:Translate Visual effects}">
+                <ComboBoxItem Content="{t:Translate Keep current}"/>
+                <ComboBoxItem Content="{t:Translate Best appearance}"/>
+                <ComboBoxItem Content="{t:Translate Best performance}"/>
+                <ComboBoxItem Content="{t:Translate Custom}"/>
+              </ComboBox>
             </Grid>
-            <ItemsControl ItemsSource="{Binding Unattend.Effects}" IsVisible="{Binding Unattend.IsCustomEffects}">
+            <ItemsControl ItemsSource="{Binding EffectItems}" IsVisible="{Binding IsCustomEffects}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
@@ -277,9 +345,9 @@
             </ItemsControl>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Choose the desktop icons}"/>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.CustomizeDesktopIcons}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Choose the desktop icons}"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding CustomizeDesktopIcons}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Choose the desktop icons}"/>
             </Grid>
-            <ItemsControl ItemsSource="{Binding Unattend.DesktopIconItems}" IsVisible="{Binding Unattend.CustomizeDesktopIcons}">
+            <ItemsControl ItemsSource="{Binding DesktopIconChoices}" IsVisible="{Binding CustomizeDesktopIcons}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
@@ -291,9 +359,9 @@
             </ItemsControl>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Choose the folders next to the Start power button}"/>
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.CustomizeStartFolders}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Choose the folders next to the Start power button}"/>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding CustomizeStartFolders}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Choose the folders next to the Start power button}"/>
             </Grid>
-            <ItemsControl ItemsSource="{Binding Unattend.StartFolderItems}" IsVisible="{Binding Unattend.CustomizeStartFolders}">
+            <ItemsControl ItemsSource="{Binding StartFolderChoices}" IsVisible="{Binding CustomizeStartFolders}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>

@@ -11,13 +11,13 @@ internal static class UnattendAccountsBuilder
 {
     internal static void AddSteps(UnattendBuildContext c)
     {
-        var autoLogon = c.Accounts.Mode == UnattendAccountMode.LocalAccounts && c.Accounts.AutoLogon != UnattendAutoLogonMode.None;
+        var autoLogon = c.Accounts.Mode == UnattendAccountMode.LocalAccounts;
         if (autoLogon)
             c.FirstLogon.Add(@"Set-ItemProperty -LiteralPath 'Registry::HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' -Name 'AutoLogonCount' -Type 'DWord' -Force -Value 0;");
 
         // Apaga as cópias do arquivo de resposta, que contêm senhas (de contas ou do Wi-Fi embutido).
         if (autoLogon || c.Accounts.Wifi.Mode is UnattendWifiMode.Configure or UnattendWifiMode.ProfileXml)
-            c.FirstLogon.Add(@"Remove-Item -LiteralPath 'C:\Windows\Panther\unattend.xml', 'C:\Windows\Panther\unattend-original.xml' -Force -ErrorAction 'SilentlyContinue' -Verbose;");
+            c.FirstLogon.Add(@"Remove-Item -LiteralPath 'C:\Windows\Panther\unattend.xml', 'C:\Windows\Panther\unattend-original.xml', 'C:\Windows\Panther\Unattend\unattend.xml' -Force -ErrorAction 'SilentlyContinue' -Verbose;");
 
         if (c.Accounts.PasswordExpiration == UnattendPasswordExpiration.Never)
             c.System.Add("net.exe accounts /maxpwage:UNLIMITED;");
@@ -31,12 +31,6 @@ internal static class UnattendAccountsBuilder
 
         if (c.General.BypassNetworkRequirement)
             c.MachineRegistry(@"SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE", "BypassNRO", 1);
-
-        if (c.Accounts.DisableCoreIsolation)
-        {
-            c.MachineRegistry(@"System\CurrentControlSet\Control\DeviceGuard", "EnableVirtualizationBasedSecurity", 0);
-            c.MachineRegistry(@"System\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled", 0);
-        }
     }
 
     internal static IEnumerable<XElement?> BuildOobe(UnattendBuildContext c, List<string> firstLogonCommands)
@@ -76,15 +70,12 @@ internal static class UnattendAccountsBuilder
                 builtin ? Password(c, UnattendPasswordEncoder.AdministratorPasswordSuffix, c.Accounts.BuiltinAdministratorPassword) : null,
                 local);
 
-            if (c.Accounts.AutoLogon != UnattendAutoLogonMode.None)
-            {
-                var first = builtin ? null : c.Accounts.Accounts.First(a => a.Administrator);
-                autoLogon = E("AutoLogon",
-                    E("Username", first?.Name ?? "Administrator"),
-                    E("Enabled", "true"),
-                    E("LogonCount", "1"),
-                    Password(c, UnattendPasswordEncoder.PasswordSuffix, first?.Password ?? c.Accounts.BuiltinAdministratorPassword));
-            }
+            var first = builtin ? null : c.Accounts.Accounts[0];
+            autoLogon = E("AutoLogon",
+                E("Username", first?.Name ?? "Administrator"),
+                E("Enabled", "true"),
+                E("LogonCount", "1"),
+                Password(c, UnattendPasswordEncoder.PasswordSuffix, first?.Password ?? c.Accounts.BuiltinAdministratorPassword));
         }
 
         return

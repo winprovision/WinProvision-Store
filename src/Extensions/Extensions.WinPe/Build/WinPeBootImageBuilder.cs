@@ -696,16 +696,9 @@ public sealed class WinPeBootImageBuilder : IWinPeBootImageBuilder
                 return userLocale;
         }
 
-        var inputLocale = await RunDismAsync(
-            dism,
-            ["/English", $"/Image:{mountDir}", $"/Set-InputLocale:{locale.Keyboard}"])
-            .ConfigureAwait(false);
-        if (!inputLocale.IsSuccess)
-            return inputLocale;
-
         return await RunDismAsync(
             dism,
-            ["/English", $"/Image:{mountDir}", $"/Set-TimeZone:{locale.TimeZone}"])
+            ["/English", $"/Image:{mountDir}", $"/Set-InputLocale:{locale.Keyboard}"])
             .ConfigureAwait(false);
     }
 
@@ -911,7 +904,7 @@ public sealed class WinPeBootImageBuilder : IWinPeBootImageBuilder
     {
         var payload = string.Create(
             CultureInfo.InvariantCulture,
-            $"v2|{adkVersion}|wim={baseWinPeWimSha256.ToLowerInvariant()}|{string.Join(',', orderedOcs.Select(o => o.Id))}|ptbr={installPortugueseLangPack}|lang={locale.Language}|kb={locale.Keyboard}|tz={locale.TimeZone}|scratch={scratchSpaceMb}");
+            $"v3|{adkVersion}|wim={baseWinPeWimSha256.ToLowerInvariant()}|{string.Join(',', orderedOcs.Select(o => o.Id))}|ptbr={installPortugueseLangPack}|lang={locale.Language}|kb={locale.Keyboard}|scratch={scratchSpaceMb}");
         var hash = SHA256.HashData(Utf8NoBom.GetBytes(payload));
         return Convert.ToHexString(hash.AsSpan(0, 16)).ToLowerInvariant();
     }

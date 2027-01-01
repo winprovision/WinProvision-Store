@@ -7,9 +7,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\Foundation\WinProvision.Contracts\WinProvision.Contracts.csproj" />
     <ProjectReference Include="..\..\..\Foundation\WinProvision.Core\WinProvision.Core.csproj" />
-    <ProjectReference Include="..\..\..\Foundation\WinProvision.Engine.Base\WinProvision.Engine.Base.csproj" />
-    <ProjectReference Include="..\Provisioning.SystemTweaks\Provisioning.SystemTweaks.csproj" />
-    <ProjectReference Include="..\Provisioning.AppxCleanup\Provisioning.AppxCleanup.csproj" />
     <ProjectReference Include="..\Provisioning.Office\Provisioning.Office.csproj" />
   </ItemGroup>
 </Project>

@@ -41,7 +41,7 @@ No **modo autônomo**, o destinatário só precisa extrair o ZIP em uma pasta e 
 ## Instalação e garantias (`winprovision offline install`)
 
 ```powershell
-winprovision offline install <zip|pasta> [--yes] [--allow-unsigned] [--phase setup-complete|first-logon|interactive]
+winprovision offline install <zip|pasta> [--yes] [--allow-unsigned] [--phase first-logon]
 ```
 
 - **Validação prévia de integridade**: todos os hashes **SHA-256** registrados em `offline.json` são verificados antes de executar o primeiro instalador.
@@ -49,19 +49,14 @@ winprovision offline install <zip|pasta> [--yes] [--allow-unsigned] [--phase set
 - **Conferência de assinatura Authenticode**: antes da execução, cada instalador e dependência tem seu assinante exibido. Itens sem assinatura são pulados, a menos que o usuário confirme interativamente ou informe `--allow-unsigned`.
 - **Ordem de dependências**: cada dependência é instalada uma única vez (mesmo quando compartilhada por vários pacotes). Se uma dependência falhar, os pacotes que dependem dela são pulados sem interromper os demais itens independentes.
 - **Idempotência**: o inspetor compara cada arquivo com os programas já instalados no computador e pula pacotes já presentes em versão igual ou superior.
-- **Tratamento de reinicialização (`3010`)**: o código de saída `3010` é reconhecido como sucesso com reinicialização pendente, preservando o agendamento dos itens restantes.
+- **Tratamento de reinicialização (`3010`)**: o código de saída `3010` é reconhecido como sucesso com reinicialização pendente.
 
-## Execução por fases offline
+## Itens por usuário
 
-Em implantações automatizadas do Windows, a instalação offline separa itens de máquina e itens por usuário:
-
-| Fase | Contexto | Comportamento |
-| :--- | :--- | :--- |
-| **`setup-complete`** | `SYSTEM` | Instala dependências e pacotes de máquina (ou sem escopo explícito). Antes do primeiro instalador, agenda os pacotes `per-user` em `HKLM\Software\Microsoft\Windows\CurrentVersion\RunOnce` (respeitando o limite de 260 caracteres do Windows). |
-| **`first-logon`** | Usuário | Instala exclusivamente pacotes por usuário. Como o `RunOnce` da máquina inicia elevado em contas administradoras, o comando cria e dispara a tarefa agendada `\WinProvision\OfflineFirstLogon` (`FirstLogonTask`) com `RunLevel = LeastPrivilege` e `LogonType = InteractiveToken` (adicionando `--relaunched`), garantindo que instaladores por usuário não herdem privilégios de administrador. |
-| **`interactive`** (ou omitida) | Sessão atual | Executa todos os itens aplicáveis na ordem planejada (com confirmação interativa se `--yes` não for informado). |
-
-> Em caminhos muito extensos que ultrapassem o limite de 260 caracteres do `RunOnce`, extraia o pacote offline em uma pasta mais curta (por exemplo, `C:\Offline\`).
+| `--phase` | Comportamento |
+| :--- | :--- |
+| **`first-logon`** | Instala exclusivamente pacotes por usuário. Se o processo estiver elevado, cria e dispara a tarefa agendada `\WinProvision\OfflineFirstLogon` (`FirstLogonTask`) com `RunLevel = LeastPrivilege` e `LogonType = InteractiveToken` (adicionando `--relaunched`), para que instaladores por usuário não herdem privilégios de administrador. |
+| omitida | Executa todos os itens na ordem planejada, na sessão atual (com confirmação interativa se `--yes` não for informado). |
 
 ## Referências
 

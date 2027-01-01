@@ -4,7 +4,7 @@ using static WinProvision.Providers.Provisioning.Unattend.UnattendXmlBuilder;
 
 namespace WinProvision.Providers.Provisioning.Unattend;
 
-/// <summary>Scripts do usuário, AppLocker e o extrator dos arquivos embutidos.</summary>
+/// <summary>Scripts do usuário e o extrator dos arquivos embutidos.</summary>
 internal static class UnattendScriptsBuilder
 {
     internal static void AddSteps(UnattendBuildContext c)
@@ -12,16 +12,6 @@ internal static class UnattendScriptsBuilder
         var apps = c.Plan.AppsAndScripts;
         if (apps.RestartExplorer)
             c.UserOnce.RestartExplorer = true;
-
-        if (apps.AppLockerPolicyXml.Trim().Length > 0)
-        {
-            var path = c.Embed("AppLockerPolicy.xml", ParseXml(apps.AppLockerPolicyXml).ToString());
-            c.System.Add($"""
-                Get-Service -Name 'AppIDSvc' | Set-Service -StartupType 'Automatic';
-                Get-Service -Name 'AppIDSvc' | Start-Service;
-                Set-AppLockerPolicy -XmlPolicy '{path}';
-                """);
-        }
 
         var index = 0;
         foreach (var script in apps.Scripts)

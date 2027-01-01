@@ -23,24 +23,69 @@ public enum PowerShellPolicy { RemoteSigned }
 
 public enum EnvironmentScope { User, Machine }
 
+public enum VisualEffectsMode { BestAppearance, BestPerformance, Custom }
+
+public enum LockKeyState { On, Off, Disabled }
+
+/// <summary><c>Disabled</c> desliga o atalho das teclas de aderência; <c>Custom</c> liga só o que for escolhido.</summary>
+public enum StickyKeysMode { Disabled, Custom }
+
 public sealed class ProvisioningProfile
 {
-    /// <summary>Versão 2: seções agrupadas em <c>appearance</c>, <c>system</c> e <c>software</c>. Não há leitura da versão 1.</summary>
-    public const int CurrentSchemaVersion = 2;
+    /// <summary>Versão 3: só ajustes, em <c>appearance</c> e <c>system</c>. Não há leitura das versões anteriores.</summary>
+    public const int CurrentSchemaVersion = WinProvision.Contracts.Provisioning.ProfileSchema.CurrentVersion;
 
     public int SchemaVersion { get; set; }
     public ProfileMetadata? Metadata { get; set; }
     public AppearanceSection Appearance { get; set; } = new();
     public SystemSection System { get; set; } = new();
-    public SoftwareSection Software { get; set; } = new();
 }
 
-/// <summary>Aparência do Windows: tema, papel de parede e barra de tarefas.</summary>
+/// <summary>Aparência do Windows: tema, papel de parede, barra de tarefas e tela de bloqueio.</summary>
 public sealed class AppearanceSection
 {
     public ThemeSection? Theme { get; set; }
     public WallpaperSection? Wallpaper { get; set; }
     public TaskbarSection? Taskbar { get; set; }
+    public LockScreenSection? LockScreen { get; set; }
+    public StartMenuSection? StartMenu { get; set; }
+
+    /// <summary>Ícones visíveis na Área de Trabalho (ids de <c>WindowsCatalogs.DesktopIcons</c>); lista vazia oculta todos.</summary>
+    public List<string>? DesktopIcons { get; set; }
+    public VisualEffectsSection? VisualEffects { get; set; }
+}
+
+public sealed class StartMenuSection
+{
+    /// <summary>Deixa o menu Iniciar sem aplicativos fixados (política do Windows 11, para todas as contas).</summary>
+    public bool? RemovePins { get; set; }
+
+    /// <summary>Pastas ao lado do botão de energia (ids de <c>WindowsCatalogs.StartFolders</c>); lista vazia não mostra nenhuma.</summary>
+    public List<string>? Folders { get; set; }
+}
+
+public sealed class VisualEffectsSection
+{
+    public VisualEffectsMode Mode { get; set; }
+
+    /// <summary>Efeitos ligados quando <see cref="Mode"/> é <c>Custom</c> (ids de <c>WindowsCatalogs.VisualEffects</c>).</summary>
+    public List<string>? Effects { get; set; }
+}
+
+public sealed class KeyboardSection
+{
+    public LockKeyState? NumLock { get; set; }
+    public LockKeyState? CapsLock { get; set; }
+    public LockKeyState? ScrollLock { get; set; }
+    public StickyKeysSection? StickyKeys { get; set; }
+}
+
+public sealed class StickyKeysSection
+{
+    public StickyKeysMode Mode { get; set; }
+
+    /// <summary>Ids de <c>WindowsCatalogs.StickyKeyFlags</c>, só com <c>Custom</c>.</summary>
+    public List<string>? Flags { get; set; }
 }
 
 /// <summary>Configuração da máquina e do usuário. Campo ausente não altera o Windows.</summary>
@@ -61,41 +106,20 @@ public sealed class SystemSection
     public PowerTimeoutsSection? PowerTimeouts { get; set; }
     public ClockSection? Clock { get; set; }
     public OemSection? Oem { get; set; }
-    public TempCleanupSection? TempCleanup { get; set; }
-}
 
-/// <summary>Programas a instalar.</summary>
-public sealed class SoftwareSection
-{
-    public List<ProfilePackage> Packages { get; set; } = [];
+    /// <summary>Ids de <c>WindowsCatalogs.Tweaks</c>, limitados a <see cref="ProvisioningProfileValidator.ProfileTweaks"/>.</summary>
+    public List<string>? Tweaks { get; set; }
 
-    /// <summary>Office pelo ODT. Falhar aqui vira aviso e não interrompe o restante do perfil.</summary>
-    public OfficeSection? Office { get; set; }
-}
+    /// <summary>Ids de <c>WindowsCatalogs.Apps</c>.</summary>
+    public List<string>? RemovedApps { get; set; }
 
-public enum OfficeArchitecture { X64, X86 }
+    public KeyboardSection? Keyboard { get; set; }
 
-/// <summary>
-/// Uma fonte por vez: <see cref="ConfigurationFile"/> OU os parâmetros declarativos (<see cref="ProductId"/> e demais).
-/// Não há chave de produto: o perfil não carrega segredos.
-/// </summary>
-public sealed class OfficeSection
-{
-    /// <summary><c>configuration.xml</c> pronto, com <c>sha256</c> obrigatório.</summary>
-    public ProfileFileRef? ConfigurationFile { get; set; }
+    /// <summary>Tira os resultados da web (Bing) da pesquisa do Windows.</summary>
+    public bool? DisableBingResults { get; set; }
 
-    public string? ProductId { get; set; }
-
-    /// <summary>Ausente usa o canal padrão do produto.</summary>
-    public string? Channel { get; set; }
-
-    /// <summary>Ausente usa <c>MatchOS</c>.</summary>
-    public List<string>? Languages { get; set; }
-    public OfficeArchitecture? Architecture { get; set; }
-    public List<string>? ExcludedApps { get; set; }
-
-    public bool HasDeclarativeFields =>
-        ProductId is not null || Channel is not null || Languages is not null || Architecture is not null || ExcludedApps is not null;
+    /// <summary>Desliga o isolamento de núcleo (VBS e integridade de memória).</summary>
+    public bool? DisableCoreIsolation { get; set; }
 }
 
 /// <summary>Arquivo citado pelo perfil: caminho relativo ao perfil ou <c>owner/repo/caminho[@ref]</c> no GitHub.</summary>
@@ -141,6 +165,15 @@ public sealed class ThemeSection
     public bool? EnableTransparency { get; set; }
 }
 
+/// <summary>Tela de bloqueio. Campo ausente não altera o Windows.</summary>
+public sealed class LockScreenSection
+{
+    public WallpaperItem? Image { get; set; }
+
+    /// <summary>Desliga as dicas e os anúncios da tela de bloqueio.</summary>
+    public bool? DisableTips { get; set; }
+}
+
 /// <summary>Cada campo ausente mantém o que o Windows já tem.</summary>
 public sealed class TaskbarSection
 {
@@ -150,6 +183,9 @@ public sealed class TaskbarSection
     public bool? ShowWidgets { get; set; }
     public bool? ShowClockSeconds { get; set; }
     public bool? AutoHide { get; set; }
+
+    /// <summary>"Finalizar tarefa" no menu do ícone na barra (Windows 11).</summary>
+    public bool? ShowEndTask { get; set; }
 }
 
 /// <summary>Ambiente e Explorador. Campo ausente não altera o Windows.</summary>
@@ -157,6 +193,9 @@ public sealed class ExplorerSection
 {
     public bool? ShowFileExtensions { get; set; }
     public bool? ShowHiddenFiles { get; set; }
+
+    /// <summary>Mostra também os arquivos protegidos do sistema.</summary>
+    public bool? ShowProtectedFiles { get; set; }
     public bool? OpenExplorerToThisPc { get; set; }
 }
 
@@ -202,15 +241,4 @@ public sealed class NetworkDriveItem
     public string? Path { get; set; }
     public bool Persistent { get; set; } = true;
     public string? Label { get; set; }
-}
-
-public sealed class ProfilePackage
-{
-    /// <summary><c>winget</c>, <c>choco</c> ou <c>store</c>.</summary>
-    public string? Provider { get; set; }
-    public string? Id { get; set; }
-    public string? DisplayName { get; set; }
-
-    /// <summary><c>user</c>, <c>machine</c> ou ausente.</summary>
-    public string? Scope { get; set; }
 }

@@ -3,7 +3,7 @@ using System.Globalization;
 namespace WinProvision.Providers.Provisioning.Unattend;
 
 /// <summary>Parte do plano em que o problema está; <see cref="File"/> vale para o XML ou o pacote como um todo.</summary>
-public enum UnattendSection { General, Disk, Accounts, Appearance, System, Apps, File }
+public enum UnattendSection { General, Accounts, System, Scripts, File }
 
 /// <summary>
 /// Um problema encontrado no plano. <see cref="Code"/> é estável; <see cref="Template"/> e <see cref="Arguments"/>
@@ -18,10 +18,9 @@ public sealed record UnattendIssue(string Code, string Message)
     public UnattendSection Section => Code.Split('.')[0] switch
     {
         "general" => UnattendSection.General,
-        "disk" => UnattendSection.Disk,
         "accounts" or "wifi" => UnattendSection.Accounts,
-        "appearance" => UnattendSection.Appearance,
-        "apps" or "scripts" => UnattendSection.Apps,
+        "system" => UnattendSection.System,
+        "scripts" => UnattendSection.Scripts,
         _ => UnattendSection.File,
     };
 
@@ -35,15 +34,7 @@ public sealed record UnattendIssue(string Code, string Message)
         "general.computerName" => "General.ComputerName",
         "general.productKey" => "General.ProductKey",
         "general.x86" => "General.Architecture",
-        "disk.driverPath" => "DiskAndPe.DriverPaths",
-        "disk.peScript" => "DiskAndPe.CustomPeScript",
-        "disk.index" => "DiskAndPe.DiskIndex",
-        "disk.nativeLayout" or "disk.layout" or "disk.layoutConflict" => "DiskAndPe.Layout",
-        "disk.systemSize" => "DiskAndPe.SystemPartitionMb",
-        "disk.recoverySize" => "DiskAndPe.RecoveryPartitionMb",
-        "disk.askIgnored" or "disk.askCustom" => "DiskAndPe.AskTargetDisk",
-        "disk.paging" => "DiskAndPe.PagingFile",
-        "disk.diskpartLetters" => "DiskAndPe.CustomDiskpartScript",
+        "system.paging" => "System.PagingFile",
         "accounts.passwordAge" => "AccountsAndNetwork.PasswordMaxAgeDays",
         "accounts.lockout" => "AccountsAndNetwork.Lockout",
         "accounts.plainText" => "AccountsAndNetwork.ObscurePasswords",
@@ -53,8 +44,6 @@ public sealed record UnattendIssue(string Code, string Message)
         "wifi.password" => "AccountsAndNetwork.Wifi.Password",
         "wifi.profile" => "AccountsAndNetwork.Wifi.ProfileXml",
         "scripts.empty" => "AppsAndScripts.Scripts",
-        "apps.appLocker" => "AppsAndScripts.AppLockerPolicyXml",
-        "apps.component" => "AppsAndScripts.ExtraComponents",
         _ => null,
     };
 

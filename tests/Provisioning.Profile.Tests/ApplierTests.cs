@@ -47,7 +47,7 @@ public sealed class ApplierTests
         using var source = new TempFolder();
         using var target = new TempFolder();
         source.Write("img/a.jpg", "a");
-        source.Write("profile.json", $$"""{"schemaVersion":2,"appearance":{"wallpaper":{"mode":"{{mode}}","items":[{"relativePath":"img/a.jpg"}]} } }""");
+        source.Write("profile.json", $$"""{"schemaVersion":3,"appearance":{"wallpaper":{"mode":"{{mode}}","items":[{"relativePath":"img/a.jpg"}]} } }""");
         var loaded = (await new LocalProfileSource(source.Path).LoadAsync()).Value!;
         var desktop = new FakeDesktop();
 
@@ -63,7 +63,7 @@ public sealed class ApplierTests
     {
         using var source = new TempFolder();
         source.Write("a.jpg", "a");
-        var file = source.Write("p.json", $$"""{"schemaVersion":2,"appearance":{"wallpaper":{"mode":"Single","items":[{"relativePath":"a.jpg","sha256":"{{new string('0', 64)}}"} ]} } }""");
+        var file = source.Write("p.json", $$"""{"schemaVersion":3,"appearance":{"wallpaper":{"mode":"Single","items":[{"relativePath":"a.jpg","sha256":"{{new string('0', 64)}}"} ]} } }""");
         var loaded = (await new LocalProfileSource(file).LoadAsync()).Value!;
         var registry = new FakeRegistry();
 

@@ -63,11 +63,9 @@ using WinProvision.Providers.MicrosoftStore.Installer;
 using WinProvision.Providers.MicrosoftStore.Interop;
 using WinProvision.Providers.MicrosoftStore.Inventory;
 using WinProvision.Providers.MicrosoftStore.Orchestrator;
-using WinProvision.Providers.Provisioning.AppxCleanup;
 using WinProvision.Providers.Provisioning.Office;
 using WinProvision.Providers.Provisioning.Orchestrator;
 using WinProvision.Providers.Provisioning.Profile;
-using WinProvision.Providers.Provisioning.SystemTweaks;
 using WinProvision.Providers.PowerShell.Interop;
 using WinProvision.Providers.PowerShell.Bootstrap;
 using WinProvision.Providers.PowerShell.Catalog;
@@ -131,7 +129,9 @@ public sealed record GuiServices(
     ILeftoverService? Leftovers = null,
     IWinPeAutonomousMediaClient? WinPeMediaClient = null,
     IWinPeProvisioningAnswerFileService? WinPeAnswerFileService = null,
-    IWinPeUsbMediaCreator? WinPeUsbMediaCreator = null);
+    IWinPeUsbMediaCreator? WinPeUsbMediaCreator = null,
+    AppCollectionLauncher? AppLauncher = null,
+    OfficialInstallerProvider? OfficialInstaller = null);
 
 /// <summary>
 /// Raiz de composição da GUI. Espelha <c>CliComposition</c>: cada motor é criado sob demanda (<see cref="Lazy{T}"/>), e o
@@ -156,7 +156,8 @@ public static class GuiComposition
         var logHub = new LogHub(logDirectory, logPreferences.MaxMegabytes * 1024L * 1024, logPreferences.BackupCount);
         AppLog.Initialize(logHub.For(LogSources.App));
         var environment = new ExecutionEnvironment();
-        var elevationModule = ElevationModule.Create(environment, tools, settings, () => Environment.UserInteractive);
+        var elevationModule = ElevationModule.Create(environment, tools, settings, () => Environment.UserInteractive,
+            logger: logHub.For(LogSources.App));
         var processRunner = elevationModule.ProcessRunner;
         var elevation = elevationModule.Elevation;
         var downloads = logHub.Downloads(new DownloadService(tools, processRunner));
@@ -299,12 +300,8 @@ public static class GuiComposition
             official: new OdtOfficialDownload(processRunner, elevation));
         var officeInstaller = new OfficeInstaller(downloads, processRunner, elevation: elevation, provisioner: odt);
         var provisioning = new ProvisioningOrchestrator(
-            new SystemTweakEngine(registryService),
-            new AppxCleanupService(processRunner),
             officeInstaller,
             registryService,
-            paths: null,
-            packages: packageApplier,
             odt: odt,
             uninstaller: new OfficeUninstaller(registryService, processRunner, new GetHelpCmdSource(), elevation));
 
@@ -400,6 +397,7 @@ public static class GuiComposition
             RealWinPeBuildFileSystem.Instance,
             new RealWinPeUsbHostContext(registryService));
 
+        var gate = new ElevationGate(elevation, processRunner);
         return new GuiServices(
             packages,
             engines,
@@ -437,18 +435,18 @@ public static class GuiComposition
             // Perfis declarativos (BLOCO-265): os mesmos aplicadores da CLI.
             new ProvisioningRunner(
                 new ThemeApplier(registryService, desktop),
-                new TaskbarApplier(registryService, desktop, processRunner, elevation),
-                new SystemSettingsApplier(registryService, processRunner, elevation),
+                new TaskbarApplier(registryService, desktop, gate, gate),
+                new SystemSettingsApplier(registryService, gate, gate),
                 new WallpaperApplier(registryService, desktop),
                 new WallpaperLockPolicy(registryService),
-                packageApplier,
                 new TerminalSettingsApplier(),
-                new AdvancedFeaturesApplier(registryService, processRunner, elevation),
+                new AdvancedFeaturesApplier(registryService, gate, gate),
                 desktop: desktop,
-                office: new ProfileOfficeApplier(officeInstaller),
-                checkpoints: ProvisioningCheckpointStore.Default,
-                machine: new MachineSettingsApplier(registryService, processRunner, elevation),
-                cleanup: new TempCleanupApplier()),
+                machine: new MachineSettingsApplier(registryService, gate, gate),
+                windows: new WindowsChangesApplier(registryService, gate, gate),
+                lockImage: new LockScreenImageApplier(registryService, gate, gate),
+                gate: gate,
+                newUsers: new NewUsersApplier(gate, gate)),
             new GitHubProfileClient(backupHttp, gitHubAuth),
             cloudSync,
             profilesDirectory,
@@ -459,7 +457,13 @@ public static class GuiComposition
             WinPeInstaller: winPeInstaller,
             WinPeMediaClient: winPeMediaClient,
             WinPeAnswerFileService: winPeAnswerFileService,
-            WinPeUsbMediaCreator: winPeUsbMediaCreator);
+            WinPeUsbMediaCreator: winPeUsbMediaCreator,
+            AppLauncher: new AppCollectionLauncher(elevation, processRunner, cliExecutable, Path.Combine(userData, "app-apply"),
+                SessionUser.IsAdministratorAccount),
+            // MSI que Gerar mídia leva quando a pessoa não escolhe um: só a release oficial desta versão.
+            OfficialInstaller: new OfficialInstallerProvider(new HttpClient(), downloads,
+                typeof(GuiComposition).Assembly.GetName().Version ?? new Version(0, 0, 0),
+                Path.Combine(userData, "media-installer")));
     }
 
     /// <summary>"Executar agora": a tarefa roda no processo da CLI, o mesmo que o agendador dispara.</summary>

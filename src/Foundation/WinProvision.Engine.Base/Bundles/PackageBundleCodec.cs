@@ -43,6 +43,10 @@ public static class PackageBundleCodec
     /// <summary>Detecta o formato (winget ou .ubundle) e converte o JSON para <see cref="PackageBundle"/>.</summary>
     public static OperationResult<PackageBundle> Parse(ReadOnlyMemory<byte> utf8Json)
     {
+        // Arquivo salvo como UTF-8 com BOM (PowerShell 5.1) é JSON válido.
+        if (utf8Json.Span is [0xEF, 0xBB, 0xBF, ..])
+            utf8Json = utf8Json[3..];
+
         JsonDocument document;
         try
         {

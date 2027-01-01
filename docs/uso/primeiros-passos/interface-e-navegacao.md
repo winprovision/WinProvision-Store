@@ -4,11 +4,22 @@ A interface gráfica do **WinProvision Store** segue o visual do Windows (com ef
 
 ## Janela principal e barra lateral
 
-- **Barra lateral personalizável:** recolhível ou fixa, com **Descobrir pacotes**, **Atualizações de software** (com contador), **Pacotes instalados**, **Coleção de pacotes** (com indicador de alterações não salvas) e **WinPE** (estado e instalação/reparo do Windows ADK, complemento WinPE e `oscdimg`).
+- **Barra lateral personalizável:** recolhível ou fixa, com **Descobrir pacotes**, **Atualizações de software** (com contador), **Pacotes instalados**, **Coleção de pacotes** (com indicador de alterações não salvas) e **Provisionamento**.
 - **Rodapé fixo:** botão **Conta**, **Configurações**, **Gerenciadores de pacotes** e **Mais**.
 - **Reordenar e fixar páginas:** arraste e solte itens entre a barra lateral e o menu **Mais**, use `Alt+Up`/`Alt+Down`, ou clique com o botão direito para fixar/desafixar e **Restaurar o menu de navegação**.
 - **Instância única e bandeja do sistema:** abrir o app de novo traz a janela existente para a frente. Com o modo de segundo plano ligado, fechar a janela mantém o ícone na bandeja com menu rápido (*Descobrir pacotes*, *Atualizações disponíveis*, *Pacotes instalados*, *Mostrar WinProvision Store* e *Sair*).
 - **Links `winprovision://` e arquivos `.ubundle`:** o formato do link é `winprovision://package?manager=<gerenciador>&source=<origem>&id=<id>&name=<nome>` (`source` e `name` opcionais; limite de 2.048 caracteres no link e 256 por parâmetro). O link nunca carrega endereço de instalador, argumentos nem opções: abri-lo apenas exibe **Detalhes do pacote** (instalar sempre depende do seu clique). Abrir um `.ubundle` carrega a lista em **Coleção de pacotes**.
+
+## Provisionamento
+
+A página tem quatro abas; cada uma guarda o que você fez ao trocar para outra e tem o botão principal fixo no rodapé.
+
+| Aba | O que faz |
+| --- | --- |
+| **Configurações** | Perfil com os ajustes do Windows (sistema, privacidade, remoção de aplicativos, aparência, tela de bloqueio) e **Aplicar neste PC**. Cada seção mostra quantas alterações tem. Veja [perfis de provisionamento](../provisionamento/perfis-de-provisionamento.md). |
+| **Programas** | Perfil, coleção de pacotes e `office.xml` para aplicar neste PC. Veja [coleções](../pacotes/colecoes.md#aba-programas). |
+| **Windows** | Instalação do Windows (`autounattend.xml`). Veja [instalação automatizada](../provisionamento/instalacao-automatizada-windows.md). |
+| **Gerar mídia** | [Mídia WinPE](../provisionamento/instalacao-automatizada-windows.md#mídia-winpe-própria) (ISO, pendrive ou pasta), com um cartão para cada uma das outras abas, o tamanho estimado, a inclusão automática do que está nas abas e, em **Exportações**, o `autounattend.xml`, o perfil, o comando FirstLogon e a pasta `WinProvision\App\`. |
 
 ## Atalhos de teclado
 

@@ -15,6 +15,7 @@ public sealed class WinProvisionElevationService : IElevationService
     private readonly Func<bool> _isInteractive;
     private readonly IElevationPolicyProvider _policy;
     private readonly IElevationCache _cache;
+    private int _batches;
 
     /// <param name="environment">Source of the current privilege level.</param>
     /// <param name="tools">Verified tool resolver (<c>Tools/</c>).</param>
@@ -57,13 +58,39 @@ public sealed class WinProvisionElevationService : IElevationService
         if (elevator.Value is null)
             return Refuse($"Elevação indisponível: o WinProvision Elevator não está verificado em Tools/ ({elevator.Message}).");
 
-        var cached = await _cache.EnsureAsync(elevator.Value.ExecutablePath, policy.CacheMode, cancellationToken)
+        // No lote o consentimento não expira por tempo parado (um item pode demorar); o fim do lote o descarta.
+        var mode = Volatile.Read(ref _batches) > 0 ? ElevationCacheMode.Session : policy.CacheMode;
+        var cached = await _cache.EnsureAsync(elevator.Value.ExecutablePath, mode, cancellationToken)
             .ConfigureAwait(false);
         if (!cached.IsSuccess)
             return Refuse(cached.Message ?? "Permissão de administrador não concedida.");
 
         return OperationResults.Ok(new ElevatedCommand(
             elevator.Value.ExecutablePath, ElevatorCommandLine.Wrap(fileName, arguments)));
+    }
+
+    public IAsyncDisposable BeginBatch()
+    {
+        Interlocked.Increment(ref _batches);
+        return new Batch(this);
+    }
+
+    private async ValueTask EndBatchAsync()
+    {
+        if (Interlocked.Decrement(ref _batches) > 0)
+            return;
+
+        // Quem pediu o consentimento pela sessão inteira continua com ele.
+        var policy = await _policy.GetAsync().ConfigureAwait(false);
+        if (policy.CacheMode != ElevationCacheMode.Session)
+            await _cache.ReleaseAsync().ConfigureAwait(false);
+    }
+
+    private sealed class Batch(WinProvisionElevationService service) : IAsyncDisposable
+    {
+        private WinProvisionElevationService? _service = service;
+
+        public ValueTask DisposeAsync() => Interlocked.Exchange(ref _service, null)?.EndBatchAsync() ?? ValueTask.CompletedTask;
     }
 
     private static OperationResult<ElevatedCommand> Refuse(string message) =>

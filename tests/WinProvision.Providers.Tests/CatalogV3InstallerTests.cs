@@ -195,6 +195,24 @@ public sealed class CatalogV3InstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task RefusedUacAtTheElevatorIsNotAFailureWithFallback()
+    {
+        var payload = "elevated-payload"u8.ToArray();
+        var runner = new FakeProcessRunner(_ => new ProcessRunResult(999, "", "", false));
+        var elevation = new FakeElevationService((file, args) =>
+            OperationResults.Ok(new ElevatedCommand("C:\\Tools\\WinProvision Elevator.exe", [file, .. args])));
+        var installer = new CatalogPackageInstaller(CreateSuccessfulDownload(payload), runner, elevation);
+
+        var result = await installer.InstallAsync(CreateRequest(
+            Candidate(type: "exe", sha256: Sha256Hex(payload), silentArgs: "/S", elevation: "required"),
+            phase: ExecutionPhase.Interactive, allowElevation: true));
+
+        Assert.Equal(OperationErrorCode.ElevationRequired, result.ErrorCode);
+        Assert.False(result.FallbackAllowed);
+        Assert.Single(runner.Calls);
+    }
+
+    [Fact]
     public async Task ElevationCancelledByUserMarksCancelledWithoutFallback()
     {
         var payload = "elevated-payload"u8.ToArray();

@@ -49,6 +49,27 @@ public sealed class ChocolateyInstallerBusyTests
     }
 
     [Fact]
+    public async Task RefusedUacIsReportedAsElevationRequired()
+    {
+        var files = new FakeChocolateyFiles();
+        files.ExistingFiles.Add(files.ChocoExecutable);
+        var installer = new ChocolateyInstaller(
+            new ChocolateyClient(new FakeProcessRunner(_ => new ProcessRunResult(999, "", "", TimedOut: false)), files),
+            new ElevatorWrapper());
+
+        var result = await installer.InstallAsync(new InstallRequest(new PackageIdentity(ChocolateyIdentity.ProviderId, "git")));
+
+        Assert.Equal(OperationErrorCode.ElevationRequired, result.ErrorCode);
+    }
+
+    private sealed class ElevatorWrapper : IElevationService
+    {
+        public Task<OperationResult<ElevatedCommand>> PrepareAsync(
+            string fileName, IReadOnlyList<string> arguments, CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResults.Ok(new ElevatedCommand(ElevatorCommandLine.ExecutableName, [fileName, .. arguments])));
+    }
+
+    [Fact]
     public async Task OtherFailuresAreNotRetried()
     {
         var (result, runs, waits) = await InstallAsync(1);

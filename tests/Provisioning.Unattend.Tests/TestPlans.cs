@@ -10,19 +10,13 @@ internal static class TestPlans
     public static UnattendPlan Preset(string id) => UnattendPresets.Find(id)!.Create();
 
     /// <summary>Plano que liga praticamente todas as opções, para exercitar cada ramo do gerador.</summary>
-    public static UnattendPlan Everything(UnattendPeMode mode = UnattendPeMode.GeneratedScript) => new()
+    public static UnattendPlan Everything() => new()
     {
         General = new()
         {
             ComputerName = "PC-LAB", ProductKey = "ABCDE-12345-ABCDE-12345-ABCDE",
             BypassWindows11Requirements = true, BypassNetworkRequirement = true,
             Keyboards = ["0416:00010416", "0409:00000409"],
-        },
-        DiskAndPe = new()
-        {
-            PeMode = mode, CompactOs = true, Disable8Dot3Names = true, PauseBeforePartitioning = true,
-            PauseBeforeReboot = true, Layout = UnattendPartitionLayout.Automatic, OnlyFixedDisk = true,
-            OnlySataNvmeScsi = true, PagingFile = UnattendPagingFileMode.Custom,
         },
         AccountsAndNetwork = new()
         {
@@ -35,28 +29,14 @@ internal static class TestPlans
             PasswordExpiration = UnattendPasswordExpiration.Days,
             Lockout = UnattendLockoutMode.Custom,
             Wifi = new() { Mode = UnattendWifiMode.Configure, Ssid = "Casa d'Ana", Password = "12345678", Hidden = true, Authentication = UnattendWifiAuthentication.Wpa3 },
-            VirtualBoxGuestAdditions = true, VmwareTools = true, VirtIoGuestTools = true, ParallelsTools = true,
-            DisableCoreIsolation = true,
-        },
-        Appearance = new()
-        {
-            HiddenFiles = UnattendHiddenFiles.ShowAll, ShowFileExtensions = true, ClassicContextMenu = true,
-            LaunchToThisPc = true, ShowEndTask = true, TaskbarSearch = UnattendSearchMode.Hide,
-            TaskbarIcons = UnattendPinMode.RemoveAll, StartPins = UnattendPinMode.RemoveAll, DisableWidgets = true,
-            HideTaskViewButton = true, LeftTaskbar = true, DisableBingResults = true, Theme = UnattendTheme.Dark,
-            VisualEffects = UnattendVisualEffects.Custom, CustomEffects = ["FontSmoothing"],
-            CustomizeDesktopIcons = true, DesktopIcons = [UnattendAppCatalog.DesktopIcons[0].Id],
-            CustomizeStartFolders = true, StartFolders = [UnattendAppCatalog.StartFolders[0].Id],
         },
         System = new()
         {
-            Tweaks = [.. UnattendCatalogs.Tweaks.Select(t => t.Id)],
-            NumLock = UnattendLockKey.On, CapsLock = UnattendLockKey.Disabled,
-            StickyKeys = UnattendStickyKeys.Disabled,
+            Disable8Dot3Names = true,
+            PagingFile = UnattendPagingFileMode.Custom,
         },
         AppsAndScripts = new()
         {
-            RemovedApps = [.. UnattendAppCatalog.Bloatware.Select(a => a.Id)],
             Scripts =
             [
                 new(UnattendScriptStage.System, UnattendScriptType.Cmd, "echo \"a & b\" > %TEMP%\\x.txt"),
@@ -65,8 +45,6 @@ internal static class TestPlans
                 new(UnattendScriptStage.UserOnce, UnattendScriptType.Ps1, "Write-Output \"aspas\""),
             ],
             RestartExplorer = true,
-            AppLockerPolicyXml = "<AppLockerPolicy Version=\"1\" />",
-            ExtraComponents = [new("Microsoft-Windows-Shell-Setup", "specialize", "<RegisteredOwner>Lab</RegisteredOwner>")],
         },
     };
 

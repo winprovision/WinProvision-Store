@@ -1,0 +1,341 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Packages;
+using WinProvision.Contracts.Provisioning;
+using WinProvision.Engine.Base.Bundles;
+using WinProvision.Extensions.OfflinePackage;
+using WinProvision.Orchestration;
+using WinProvision.Platform.Localization;
+using WinProvision.Providers.Provisioning.Profile;
+
+namespace WinProvision.Gui.Features.AppModule;
+
+/// <summary>
+/// BLOCO-674: a página do módulo App. Escolhe um perfil de Configurações, uma coleção e um <c>office.xml</c>; aplica neste
+/// PC ou monta a pasta <c>WinProvision\App\</c> para levar a outra máquina. A coleção é montada na página de coleções.
+/// </summary>
+public sealed partial class AppViewModel(
+    MultiProviderOrchestrator orchestrator,
+    Func<string?, string?, string?, CancellationToken, Task<OperationResult>> apply) : ObservableObject
+{
+    private const int MaxBundleBytes = 16 * 1024 * 1024;
+
+    private int _packageCount;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProfileText), nameof(HasProfile))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(RemoveProfileCommand))]
+    private string? _profilePath;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CollectionText), nameof(HasCollection))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(ExportOfflineCommand),
+        nameof(RemoveCollectionCommand))]
+    private string? _collectionPath;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OfficeText), nameof(HasOffice))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(ExportOfflineCommand),
+        nameof(RemoveOfficeCommand))]
+    private string? _officePath;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MsiText), nameof(HasMsi))]
+    [NotifyCanExecuteChangedFor(nameof(ExportOnlineCommand), nameof(ExportOfflineCommand), nameof(RemoveMsiCommand))]
+    private string? _msiPath;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PickCollectionCommand), nameof(PickOfficeCommand), nameof(RemoveOfficeCommand),
+        nameof(PickProfileCommand), nameof(RemoveProfileCommand), nameof(RemoveCollectionCommand), nameof(PickMsiCommand), nameof(RemoveMsiCommand), nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(ExportOfflineCommand))]
+    private bool _isBusy;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatus))]
+    private string _statusMessage = "";
+
+    /// <summary>Ligados pela tela: seletores de arquivo e a confirmação antes de instalar.</summary>
+    public Func<string, string[], Task<string?>>? PickFile { get; set; }
+
+    public Func<Task<string?>>? PickFolder { get; set; }
+
+    public Func<Task<bool>>? Confirm { get; set; }
+
+    public bool HasStatus => StatusMessage.Length > 0;
+
+    public bool HasOffice => OfficePath is not null;
+
+    public bool HasProfile => ProfilePath is not null;
+
+    public bool HasCollection => CollectionPath is not null;
+
+    public string ProfileText => ProfilePath is { } path ? Path.GetFileName(path) : Localizer.T("None (optional)");
+
+    public string CollectionText => CollectionPath is not { } path ? Localizer.T("None (optional)")
+        : IsOfflinePackage(path) ? string.Format(Localizer.T("{0} · offline ZIP"), Path.GetFileName(path))
+        : string.Format(Localizer.T("{0} · {1} packages"), Path.GetFileName(path), _packageCount);
+
+    public string OfficeText => OfficePath is { } path ? Path.GetFileName(path) : Localizer.T("None (optional)");
+
+    /// <summary>Os programas em uma linha, para o cartão da aba Gerar mídia; o perfil é contado em Configurações.</summary>
+    public string ProgramsSummary
+    {
+        get
+        {
+            var collection = CollectionPath is not { } path ? null
+                : IsOfflinePackage(path) ? Localizer.T("Offline ZIP")
+                : string.Format(Localizer.T("{0} packages"), _packageCount);
+            var parts = string.Join(" + ", new[] { collection, HasOffice ? "Office" : null }.Where(part => part is not null));
+            return parts.Length > 0 ? parts : Localizer.T("No programs chosen");
+        }
+    }
+
+    public bool HasMsi => MsiPath is not null;
+
+    public string MsiText => MsiPath is { } path ? Path.GetFileName(path) : Localizer.T("None");
+
+    private bool IsIdle => !IsBusy;
+
+    private bool CanRemoveOffice => !IsBusy && HasOffice;
+
+    private bool CanRemoveMsi => !IsBusy && HasMsi;
+
+    private bool CanRemoveProfile => !IsBusy && HasProfile;
+
+    private bool CanRemoveCollection => !IsBusy && HasCollection;
+
+    private bool CanApply => !IsBusy && (CollectionPath is not null || OfficePath is not null || ProfilePath is not null);
+
+    private bool CanExportOffline => !IsBusy && CollectionPath is not null && MsiPath is not null;
+
+    // Um ZIP offline não volta a ser coleção online.
+    private bool CanExportOnline => !IsBusy && MsiPath is not null
+        && (CollectionPath is null ? ProfilePath is not null || OfficePath is not null : !IsOfflinePackage(CollectionPath));
+
+    internal static bool IsOfflinePackage(string path) => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private async Task PickCollectionAsync()
+    {
+        if (await Pick(Localizer.T("Choose collection"), ["*.ubundle", "*.json", "*.zip"]) is { } path)
+            await OpenCollectionAsync(path);
+    }
+
+    /// <summary>Aceita o arquivo só se der para ler; senão mantém a escolha anterior.</summary>
+    public async Task OpenCollectionAsync(string path)
+    {
+        StatusMessage = "";
+        if (!IsOfflinePackage(path))
+        {
+            if (await ReadBundleAsync(path) is not { } bundle)
+                return;
+            _packageCount = bundle.Entries.Count;
+        }
+
+        CollectionPath = path;
+        // O mesmo caminho pode ter mudado de conteúdo.
+        OnPropertyChanged(nameof(CollectionText));
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRemoveCollection))]
+    private void RemoveCollection() => CollectionPath = null;
+
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private async Task PickProfileAsync()
+    {
+        if (await Pick(Localizer.T("Choose settings profile..."), ["*.json"]) is { } path)
+            await OpenProfileAsync(path);
+    }
+
+    /// <summary>Aceita o perfil só se ele puder ir junto, com as imagens; senão mantém a escolha anterior.</summary>
+    public async Task OpenProfileAsync(string path)
+    {
+        StatusMessage = "";
+        var profile = await ProfileFolder.ReadAsync(path);
+        if (profile.IsSuccess)
+            ProfilePath = profile.Value!.ProfilePath;
+        else
+            StatusMessage = profile.Message ?? "";
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRemoveProfile))]
+    private void RemoveProfile() => ProfilePath = null;
+
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private async Task PickOfficeAsync()
+    {
+        if (await Pick(Localizer.T("Choose office.xml..."), ["*.xml"]) is { } path)
+            OfficePath = path;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRemoveOffice))]
+    private void RemoveOffice() => OfficePath = null;
+
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private async Task PickMsiAsync()
+    {
+        if (await Pick(Localizer.T("Select WinProvision Store MSI installer"), ["*.msi"]) is { } path)
+            MsiPath = path;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRemoveMsi))]
+    private void RemoveMsi() => MsiPath = null;
+
+    [RelayCommand(CanExecute = nameof(CanApply))]
+    private async Task ApplyAsync()
+    {
+        if (Confirm is not null && !await Confirm())
+            return;
+
+        await RunAsync(async () =>
+        {
+            StatusMessage = Localizer.T("Applying. Follow the progress window.");
+            var result = await apply(CollectionPath, OfficePath, ProfilePath, CancellationToken.None);
+            StatusMessage = result.Status == OperationStatus.NeedsReboot
+                ? Localizer.T("Applied. Restart the computer to finish.")
+                : result.Status == OperationStatus.PartialSuccess
+                    ? Localizer.T("Applied with warnings. The reasons are in the progress window.")
+                : result.IsSuccess
+                    ? Localizer.T("Applied.")
+                    : result.NativeExitCode is { } code
+                        ? string.Format(Localizer.T("Could not apply everything (code {0})."), code)
+                        : string.Format(Localizer.T("Could not apply everything: {0}"), result.Message);
+        });
+    }
+
+    [RelayCommand(CanExecute = nameof(CanExportOnline))]
+    private Task ExportOnlineAsync() => ExportAsync(offline: false);
+
+    [RelayCommand(CanExecute = nameof(CanExportOffline))]
+    private Task ExportOfflineAsync() => ExportAsync(offline: true);
+
+    private async Task ExportAsync(bool offline)
+    {
+        if (PickFolder is null || await PickFolder() is not { } output)
+            return;
+
+        await RunAsync(async () =>
+        {
+            var collection = CollectionPath;
+            PortableProfile? profile = null;
+            if (ProfilePath is not null)
+            {
+                var read = await ProfileFolder.ReadAsync(ProfilePath);
+                if (!read.IsSuccess)
+                {
+                    StatusMessage = read.Message ?? "";
+                    return;
+                }
+
+                profile = read.Value;
+            }
+
+            var workDirectory = Path.Combine(Path.GetTempPath(), $"winprovision-app-{Guid.NewGuid():N}");
+            try
+            {
+                string? online = null, zip = null;
+                IReadOnlyList<OfflineSkipped> skipped = [];
+                if (collection is null)
+                {
+                    // Sem coleção: perfil, Office ou os dois.
+                }
+                else if (IsOfflinePackage(collection))
+                {
+                    zip = collection;
+                }
+                else if (!offline)
+                {
+                    online = collection;
+                }
+                else
+                {
+                    if (await ReadBundleAsync(collection) is not { } bundle)
+                        return;
+
+                    StatusMessage = Localizer.T("Downloading the packages...");
+                    Directory.CreateDirectory(workDirectory);
+                    var report = await BuildOfflineAsync(bundle,
+                        Path.Combine(workDirectory, ProvisioningMediaLayout.OfflineCollectionFileName));
+                    skipped = report.Skipped;
+                    if (report.ZipPath is null)
+                    {
+                        StatusMessage = Join(Localizer.T("No package could be included in the offline ZIP."), skipped);
+                        return;
+                    }
+
+                    zip = report.ZipPath;
+                }
+
+                var exported = AppFolderExporter.Export(new AppFolderExportRequest(
+                    output, MsiPath!, OnlineBundlePath: online, OfflineZipPath: zip, OfficeXmlPath: OfficePath, Skipped: skipped,
+                    ProfilePath: profile?.ProfilePath, ProfileImages: profile?.Images));
+                StatusMessage = exported.Value is { } value
+                    ? Join(string.Format(Localizer.T("App folder exported to {0}"), value.AppDirectory), skipped)
+                    : exported.Message ?? "";
+            }
+            finally
+            {
+                if (Directory.Exists(workDirectory))
+                    Directory.Delete(workDirectory, recursive: true);
+            }
+        });
+    }
+
+    private Task<OfflineBuildReport> BuildOfflineAsync(PackageBundle bundle, string zipPath)
+    {
+        var builder = new OfflinePackageBuilder(DownloadForOfflineAsync, AppContext.BaseDirectory);
+        return builder.BuildAsync(OfflineRequests(bundle), zipPath, null, CancellationToken.None);
+    }
+
+    internal static List<OfflineRequest> OfflineRequests(PackageBundle bundle) => [.. bundle.Entries
+        .Select(entry => new OfflineRequest(entry.ProviderId, entry.PackageId, entry.Name ?? entry.PackageId, entry.Version))];
+
+    internal Task<OperationResult> DownloadForOfflineAsync(OfflineRequest request, string directory, CancellationToken cancellationToken) =>
+        orchestrator.DownloadForOfflineAsync(new PackageIdentity(request.ProviderId, request.PackageId), directory,
+            cancellationToken, new OperationDescription(request.Name) { Step = true });
+
+    private static string Join(string message, IReadOnlyList<OfflineSkipped> skipped) =>
+        skipped.Count == 0 ? message : message + " " + string.Join(" ", skipped.Select(item => $"{item.Name}: {item.Reason}"));
+
+    internal async Task<PackageBundle?> ReadBundleAsync(string path)
+    {
+        try
+        {
+            if (new FileInfo(path).Length > MaxBundleBytes)
+            {
+                StatusMessage = Localizer.T("The collection file exceeds 16 MB.");
+                return null;
+            }
+
+            var parsed = PackageBundleCodec.Parse(await File.ReadAllBytesAsync(path));
+            if (parsed.Value is null)
+                StatusMessage = parsed.Message ?? Localizer.T("Could not read the collection.");
+            return parsed.Value;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = ex.Message;
+            return null;
+        }
+    }
+
+    private Task<string?> Pick(string title, string[] patterns) =>
+        PickFile is null ? Task.FromResult<string?>(null) : PickFile(title, patterns);
+
+    private async Task RunAsync(Func<Task> work)
+    {
+        IsBusy = true;
+        try
+        {
+            await work();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+}

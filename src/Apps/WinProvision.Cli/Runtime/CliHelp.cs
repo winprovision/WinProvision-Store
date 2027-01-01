@@ -65,11 +65,12 @@ public static class CliHelp
           winprovision source                 Gerencia fontes (list, add, remove, reset)
           winprovision pkg-index <pasta>      Gera o index.json de uma pasta HTTPS
           winprovision offline                Exporta ou instala pacotes sem internet
+          winprovision collection <ação>      Aplica ou exporta a pasta WinProvision\App\
           winprovision export <arquivo>       Exporta lista de pacotes (.json/.ubundle)
           winprovision import <arquivo>       Instala pacotes de um arquivo exportado
 
         Provisionamento e Office:
-          winprovision apply <perfil>         Aplica perfil declarativo ou receita de fase
+          winprovision apply <perfil>         Aplica perfil declarativo
           winprovision profile validate       Valida um arquivo de perfil declarativo
           winprovision office                 Instala, baixa, exporta XML ou remove o Office
           winprovision unattend               Planeja, gera ou valida autounattend.xml
@@ -125,9 +126,18 @@ public static class CliHelp
           winprovision source add --provider installer --name <nome> --url <pasta|https://...> [--allow-unsigned]
           winprovision pkg-index <pasta> [--json]   (gera o index.json para publicar a pasta por https)
           winprovision offline export <colecao.ubundle> <saida.zip> [--json]   (instaladores para uso sem internet)
-          winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--phase setup-complete|first-logon] [--json]   (instala sem internet)
+          winprovision offline install <arquivo.zip|pasta> [--yes] [--allow-unsigned] [--phase first-logon] [--json]   (instala sem internet)
           winprovision export <caminho.json|.ubundle> [--source <src>] [--include-versions]
           winprovision import <caminho.json|.ubundle> [--ignore-unavailable] [--ignore-versions]
+          winprovision collection apply <pasta> [--new-users] [--allow-unsigned] [--yes] [--silent] [--setup-screen] [--relaunched] [--wait-for-admin] [--json]
+                       Aplica profile.json (Configurações), depois collection.zip (offline) ou collection.ubundle (online)
+                       e por fim office.xml, todos opcionais, com 2 novas tentativas por item, gravando result.json.
+                       Só instala numa conta de administrador; em outra, avisa e fica para o logon de um administrador
+                       (--wait-for-admin só registra essa retomada). Pede para não suspender enquanto roda.
+                       --new-users aplica os ajustes de usuário também às contas criadas depois (perfil Default).
+          winprovision collection export <saida> --msi <arq.msi> [--collection <arq>] [--profile <perfil.json|pasta>] [--office <office.xml>] [--offline] [--json]
+                       Monta WinProvision\App\ com o MSI, a coleção (online ou ZIP offline), o perfil com as imagens
+                       e office.xml. Exige --collection ou --profile.
 
         Configurações (settings.json em %LOCALAPPDATA%\WinProvision):
           winprovision config list [--json]
@@ -182,9 +192,8 @@ public static class CliHelp
           winprovision unattend presets [--json]
           winprovision unattend plan <origem> --out <plano.json> [sobrescritas] [--json]
           winprovision unattend generate <origem> --out <pasta|arquivo.xml> [sobrescritas] [--not-autounattend] [--json]
-          winprovision unattend bundle <origem> --out <pasta> [sobrescritas] [--profile <json>] [--msi <msi>] [--drivers <pasta>] [--not-autounattend] [--json]
-            origem: --preset <default|clean|corporate|vm> | --plan <plano.json> | --from-xml <autounattend.xml>
-            sobrescritas: --edition <id> --computer-name <nome> --language <pt-BR> --bypass-win11 --ask-disk
+            origem: --preset <default|corporate|vm> | --plan <plano.json>
+            sobrescritas: --edition <id> --computer-name <nome> --language <pt-BR> --bypass-win11
           winprovision unattend validate <arquivo.xml> [--json]
 
         Diagnóstico e motores:
@@ -200,10 +209,10 @@ public static class CliHelp
           winprovision logs export <caminho.zip> [--json]
           winprovision bootstrap [all|winget|msstore|choco|winps|pwsh|tools] [--force]
           winprovision error <código-hex-ou-decimal>
-          winprovision apply <perfil.json> --phase setup-complete|first-logon|interactive [--continue-on-error] [--json]
 
-        Perfil declarativo (tema, papel de parede e pacotes):
-          winprovision apply <arquivo.json|pasta|gist:ID|URL do Gist> [--dry-run] [--json]
+        Perfil declarativo (tema, papel de parede e ajustes do sistema):
+          winprovision apply <arquivo.json|pasta|gist:ID|URL do Gist> [--dry-run] [--new-users] [--json]
+                       --new-users aplica os ajustes de usuário também às contas criadas depois (perfil Default).
           winprovision profile validate <arquivo.json> [--json]
 
         Geral:

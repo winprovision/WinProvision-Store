@@ -11,7 +11,7 @@ public static class BundleInstallScript
 {
     /// <summary>Verdadeiro quando o valor não tem caracteres que o cmd.exe interprete.</summary>
     public static bool IsSafeValue(string value) =>
-        value.Length > 0 && value[0] != '-' && value.All(c => char.IsAsciiLetterOrDigit(c) || "._+- ()".Contains(c));
+        WinProvision.Platform.InstallOptions.BundleImportFilter.IsSafeValue(value);
 
     /// <summary>Linha de comando do pacote; nulo quando não pode entrar no script.</summary>
     public static string? Command(PackageRow row, InstallOptions options, bool skipHash)

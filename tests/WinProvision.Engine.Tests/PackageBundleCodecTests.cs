@@ -65,6 +65,20 @@ public sealed class PackageBundleCodecTests
     }
 
     [Fact]
+    public void ParsesABundleSavedWithUtf8Bom()
+    {
+        // O PowerShell 5.1 grava UTF-8 com BOM.
+        using var stream = new MemoryStream();
+        PackageBundleCodec.Write(stream, SampleBundle(), BundleFormat.UniGetUI);
+        byte[] withBom = [0xEF, 0xBB, 0xBF, .. stream.ToArray()];
+
+        var parsed = PackageBundleCodec.Parse(withBom);
+
+        Assert.True(parsed.IsSuccess, parsed.Message);
+        Assert.Equal(3, parsed.Value!.Entries.Count);
+    }
+
+    [Fact]
     public void ParsesWingetExportSample()
     {
         const string json = """

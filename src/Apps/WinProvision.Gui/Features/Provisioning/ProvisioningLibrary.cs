@@ -14,13 +14,6 @@ public sealed class ProfileLink
 
     /// <summary>SHA-256 do JSON na última publicação ou leitura do Gist.</summary>
     public string? SyncedSha256 { get; set; }
-
-    /// <summary>Pacotes desligados na aba Aplicativos: ficam fora do perfil, mas não se perdem.</summary>
-    public List<ProfilePackage> DisabledPackages { get; set; } = [];
-
-    /// <summary>Perfil embutido que a pessoa excluiu: não volta a aparecer.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool Hidden { get; set; }
 }
 
 [JsonSerializable(typeof(Dictionary<string, ProfileLink>))]
@@ -43,8 +36,6 @@ public sealed class ProfileEntry(string key, ProvisioningProfile profile, string
 
     public string Name => string.IsNullOrWhiteSpace(Profile.Metadata?.Name) ? Key : Profile.Metadata.Name;
 
-    public bool IsDefault => Key == ProvisioningLibrary.DefaultKey;
-
     public ProfileSyncState Sync => Link.GistId is null ? ProfileSyncState.Local
         : Link.SyncedSha256 == ProvisioningLibrary.Hash(Profile) ? ProfileSyncState.Synced
         : ProfileSyncState.Pending;
@@ -52,10 +43,9 @@ public sealed class ProfileEntry(string key, ProvisioningProfile profile, string
     public override string ToString() => Name;
 }
 
-/// <summary>Perfis (<c>&lt;chave&gt;.json</c>) numa pasta; os embutidos só vão para o disco quando editados ou usados.</summary>
+/// <summary>Perfis (<c>&lt;chave&gt;.json</c>) numa pasta.</summary>
 public sealed class ProvisioningLibrary
 {
-    public const string DefaultKey = "pos-formatacao";
     private const string LinksFile = "library.state";
 
     private readonly Dictionary<string, ProfileLink> _links;
@@ -85,17 +75,10 @@ public sealed class ProvisioningLibrary
             }
         }
 
-        foreach (var (key, profile) in BuiltIns())
-        {
-            // Um arquivo ilegível de mesmo nome não é substituído: o embutido simplesmente não aparece.
-            if (Find(key) is null && !File.Exists(PathOf(key)) && _links.GetValueOrDefault(key) is not { Hidden: true })
-                Add(key, profile);
-        }
-
         if (_entries.Count == 0)
             Add(UniqueKey("perfil"), NewProfile(Localizer.T("New profile")));
 
-        _entries.Sort((a, b) => a.IsDefault == b.IsDefault ? string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase) : a.IsDefault ? -1 : 1);
+        _entries.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
     }
 
     public string Directory { get; }
@@ -154,10 +137,7 @@ public sealed class ProvisioningLibrary
             throw new IOException(string.Format(Localizer.T("{0} could not be moved to the Recycle Bin."), System.IO.Path.GetFileName(entry.Path)));
 
         _entries.Remove(entry);
-        if (BuiltIns().Any(item => item.Key.Equals(entry.Key, StringComparison.OrdinalIgnoreCase)))
-            _links[entry.Key] = new ProfileLink { Hidden = true };
-        else
-            _links.Remove(entry.Key);
+        _links.Remove(entry.Key);
         SaveLinks();
 
         var assets = System.IO.Path.Combine(Directory, $"{entry.Key}.assets");
@@ -175,17 +155,6 @@ public sealed class ProvisioningLibrary
 
     /// <summary>Copia uma imagem para a pasta do perfil e devolve a referência relativa.</summary>
     public WallpaperItem ImportImage(ProfileEntry entry, string source) => new() { RelativePath = CopyAsset(entry, source) };
-
-    /// <summary>
-    /// Copia o <c>configuration.xml</c> do Office para a pasta do perfil e devolve a referência já com o SHA-256 que o
-    /// backend exige antes de executar o arquivo.
-    /// </summary>
-    public ProfileFileRef ImportOfficeConfiguration(ProfileEntry entry, string source)
-    {
-        var relative = CopyAsset(entry, source);
-        var hash = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(System.IO.Path.Combine(Directory, relative))));
-        return new ProfileFileRef { RelativePath = relative, Sha256 = hash };
-    }
 
     private string CopyAsset(ProfileEntry entry, string source)
     {
@@ -272,27 +241,4 @@ public sealed class ProvisioningLibrary
         return new(StringComparer.OrdinalIgnoreCase);
     }
 
-    private static IEnumerable<(string Key, ProvisioningProfile Profile)> BuiltIns()
-    {
-        yield return (DefaultKey, Built(Localizer.T("Essential post-format setup"), ThemeMode.Dark,
-            "7zip.7zip", "Google.Chrome", "VideoLAN.VLC", "Microsoft.PowerToys", "Mozilla.Firefox",
-            "Notepad++.Notepad++", "Adobe.Acrobat.Reader.64-bit", "Microsoft.WindowsTerminal", "ShareX.ShareX"));
-        yield return ("dev-fullstack", Built("Dev Fullstack (.NET 10 + Git + VS Code)", ThemeMode.Dark,
-            "Microsoft.DotNet.SDK.10", "Git.Git", "Microsoft.VisualStudioCode", "Microsoft.WindowsTerminal",
-            "Microsoft.PowerShell", "GitHub.cli", "OpenJS.NodeJS.LTS", "Python.Python.3.13",
-            "Docker.DockerDesktop", "Postman.Postman", "DBeaver.DBeaver.Community", "Microsoft.Azure.StorageExplorer",
-            "JanDeDobbeleer.OhMyPosh", "7zip.7zip"));
-        yield return ("escritorio", Built(Localizer.T("Office"), ThemeMode.SystemDefault,
-            "7zip.7zip", "Google.Chrome", "Adobe.Acrobat.Reader.64-bit", "Microsoft.Teams", "Zoom.Zoom",
-            "Notepad++.Notepad++"));
-    }
-
-    private static ProvisioningProfile Built(string name, ThemeMode theme, params string[] ids)
-    {
-        var profile = NewProfile(name);
-        if (theme != ThemeMode.SystemDefault)
-            profile.Appearance.Theme = new ThemeSection { AppsMode = theme, SystemMode = theme };
-        profile.Software.Packages = [.. ids.Select(id => new ProfilePackage { Provider = "winget", Id = id })];
-        return profile;
-    }
 }

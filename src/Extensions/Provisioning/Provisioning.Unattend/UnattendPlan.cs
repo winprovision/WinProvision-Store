@@ -1,27 +1,19 @@
+using WinProvision.Contracts.Provisioning;
+
 namespace WinProvision.Providers.Provisioning.Unattend;
 
 // Modelo declarativo do arquivo de resposta. A paridade conceitual segue unattend-generator
 // (Copyright (c) 2024-2026 Christoph Schneegans, MIT License).
 
 public enum UnattendArchitecture { Amd64, X86, Arm64 }
-public enum UnattendPeMode { Interactive, Native, GeneratedScript, CustomScript }
-public enum UnattendPartitionLayout { Automatic, Gpt, Mbr }
-public enum UnattendRecoveryMode { Partition, None }
 public enum UnattendPagingFileMode { Automatic, Custom, None }
 public enum UnattendAccountMode { InteractiveMicrosoft, InteractiveLocal, LocalAccounts }
-public enum UnattendAutoLogonMode { None, FirstAdministrator, BuiltinAdministrator }
+public enum UnattendAutoLogonMode { FirstAdministrator, BuiltinAdministrator }
 public enum UnattendPasswordExpiration { Default, Never, Days }
 public enum UnattendLockoutMode { Default, Disabled, Custom }
 public enum UnattendWifiMode { Interactive, Skip, Configure, ProfileXml }
 public enum UnattendWifiAuthentication { Wpa2, Wpa3, Open }
-public enum UnattendHiddenFiles { HideHiddenAndSystem, ShowHidden, ShowAll }
-public enum UnattendSearchMode { Hide, Icon, Box, Label }
-public enum UnattendPinMode { Default, RemoveAll }
-public enum UnattendTheme { Default, Dark, Light }
-public enum UnattendVisualEffects { Default, BestAppearance, BestPerformance, Custom }
 public enum UnattendExpressSettings { DisableAll, EnableAll, Interactive }
-public enum UnattendLockKey { Default, On, Off, Disabled }
-public enum UnattendStickyKeys { Default, Disabled, Custom }
 public enum UnattendScriptStage { System, DefaultUser, FirstLogon, UserOnce }
 public enum UnattendScriptType { Ps1, Cmd }
 
@@ -31,11 +23,9 @@ public enum UnattendScriptType { Ps1, Cmd }
 public sealed record UnattendPlan
 {
     public UnattendGeneralSection General { get; set; } = new();
-    public UnattendDiskSection DiskAndPe { get; set; } = new();
     public UnattendAccountsSection AccountsAndNetwork { get; set; } = new();
-    public UnattendAppearanceSection Appearance { get; set; } = new();
     public UnattendSystemSection System { get; set; } = new();
-    public UnattendAppsSection AppsAndScripts { get; set; } = new();
+    public UnattendScriptsSection AppsAndScripts { get; set; } = new();
     public UnattendOutputOptions OutputOptions { get; set; } = new();
 }
 
@@ -61,37 +51,6 @@ public sealed record UnattendGeneralSection
     public bool BypassNetworkRequirement { get; set; }
     public bool HidePowerShellWindows { get; set; } = true;
     public bool UseDistributionShare { get; set; }
-}
-
-public sealed record UnattendDiskSection
-{
-    public UnattendPeMode PeMode { get; set; } = UnattendPeMode.GeneratedScript;
-    public string CustomPeScript { get; set; } = "";
-    public bool CompactOs { get; set; }
-    public bool Disable8Dot3Names { get; set; }
-    public bool PauseBeforePartitioning { get; set; }
-    public bool PauseBeforeReboot { get; set; }
-    public UnattendPartitionLayout Layout { get; set; } = UnattendPartitionLayout.Gpt;
-    public int DiskIndex { get; set; }
-
-    /// <summary>
-    /// No script gerado, o PE lista os discos, pede o número e a confirmação antes de apagar;
-    /// <see cref="DiskIndex"/> e <see cref="RequireEmptyDisk"/> ficam sem efeito.
-    /// </summary>
-    public bool AskTargetDisk { get; set; }
-    public int SystemPartitionMb { get; set; } = 300;
-    public UnattendRecoveryMode Recovery { get; set; } = UnattendRecoveryMode.Partition;
-    public int RecoveryPartitionMb { get; set; } = 1000;
-    public bool RequireEmptyDisk { get; set; } = true;
-    public bool OnlySataNvmeScsi { get; set; }
-    public bool OnlyFixedDisk { get; set; }
-    public string CustomDiskpartScript { get; set; } = "";
-    public UnattendPagingFileMode PagingFile { get; set; } = UnattendPagingFileMode.Automatic;
-    public int PagingInitialMb { get; set; } = 4096;
-    public int PagingMaximumMb { get; set; } = 8192;
-
-    /// <summary>Caminhos extras de drivers carregados no WinPE (ex.: Intel VMD/IRST, VirtIO).</summary>
-    public IReadOnlyList<string> DriverPaths { get; set; } = [];
 }
 
 public sealed record UnattendAccount
@@ -132,71 +91,28 @@ public sealed record UnattendAccountsSection
     public int LockoutDurationMinutes { get; set; } = 10;
     public int LockoutWindowMinutes { get; set; } = 10;
     public UnattendWifi Wifi { get; set; } = new();
-    public bool VirtualBoxGuestAdditions { get; set; }
-    public bool VmwareTools { get; set; }
-    public bool VirtIoGuestTools { get; set; }
-    public bool ParallelsTools { get; set; }
-    public bool DisableCoreIsolation { get; set; }
 
     public override string ToString() => $"UnattendAccountsSection {{ Mode = {Mode}, Accounts = {Accounts.Count} }}";
-}
-
-public sealed record UnattendAppearanceSection
-{
-    public UnattendHiddenFiles HiddenFiles { get; set; }
-    public bool ShowFileExtensions { get; set; }
-    /// <summary>Mantido apenas para compatibilidade de planos antigos; ignorado em atualizações recentes do Windows 11.</summary>
-    public bool ClassicContextMenu { get; set; }
-    public bool LaunchToThisPc { get; set; }
-    public bool ShowEndTask { get; set; }
-    public UnattendSearchMode TaskbarSearch { get; set; } = UnattendSearchMode.Box;
-    public UnattendPinMode TaskbarIcons { get; set; }
-    public UnattendPinMode StartPins { get; set; }
-    public bool DisableWidgets { get; set; }
-    public bool HideTaskViewButton { get; set; }
-    public bool LeftTaskbar { get; set; }
-    public bool DisableBingResults { get; set; }
-    public UnattendTheme Theme { get; set; }
-    public UnattendVisualEffects VisualEffects { get; set; }
-
-    /// <summary>Efeitos ligados quando <see cref="VisualEffects"/> é Custom.</summary>
-    public IReadOnlyList<string> CustomEffects { get; set; } = [];
-
-    public bool CustomizeDesktopIcons { get; set; }
-    public IReadOnlyList<string> DesktopIcons { get; set; } = [];
-    public bool CustomizeStartFolders { get; set; }
-    public IReadOnlyList<string> StartFolders { get; set; } = [];
 }
 
 public sealed record UnattendSystemSection
 {
     public UnattendExpressSettings ExpressSettings { get; set; } = UnattendExpressSettings.DisableAll;
-
-    /// <summary>Ids de <see cref="UnattendCatalogs.Tweaks"/>.</summary>
-    public IReadOnlyList<string> Tweaks { get; set; } = [];
-
-    public UnattendLockKey NumLock { get; set; }
-    public UnattendLockKey CapsLock { get; set; }
-    public UnattendLockKey ScrollLock { get; set; }
-    public UnattendStickyKeys StickyKeys { get; set; }
-
-    /// <summary>Subconjunto de <see cref="UnattendCatalogs.StickyKeyFlags"/>.</summary>
-    public IReadOnlyList<string> StickyKeyFlags { get; set; } = [];
+    /// <summary>Impede a criptografia automática do dispositivo (BitLocker) já na instalação.</summary>
+    public bool PreventDeviceEncryption { get; set; }
+    public bool Disable8Dot3Names { get; set; }
+    public UnattendPagingFileMode PagingFile { get; set; } = UnattendPagingFileMode.Automatic;
+    public int PagingInitialMb { get; set; } = 4096;
+    public int PagingMaximumMb { get; set; } = 8192;
 }
 
 public sealed record UnattendScript(UnattendScriptStage Stage, UnattendScriptType Type, string Content);
 
-public sealed record UnattendComponent(string Name, string Pass, string Xml);
-
-public sealed record UnattendAppsSection
+/// <summary>Os scripts de implantação. O nome da propriedade no plano continua <c>AppsAndScripts</c>.</summary>
+public sealed record UnattendScriptsSection
 {
-    /// <summary>Ids de <see cref="UnattendAppCatalog.Bloatware"/>.</summary>
-    public IReadOnlyList<string> RemovedApps { get; set; } = [];
-
     public IReadOnlyList<UnattendScript> Scripts { get; set; } = [];
     public bool RestartExplorer { get; set; }
-    public string AppLockerPolicyXml { get; set; } = "";
-    public IReadOnlyList<UnattendComponent> ExtraComponents { get; set; } = [];
 }
 
 public sealed record UnattendOutputOptions

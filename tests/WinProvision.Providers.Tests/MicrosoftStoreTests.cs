@@ -254,6 +254,32 @@ public sealed class MicrosoftStoreBootstrapTests
         Assert.Equal(["-i"], call.Arguments.ToArray());
     }
 
+    /// <summary>Numa instalação nova o store.exe só aparece quando a versão baixada é registrada; sem rede não há o que esperar.</summary>
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("Error: 0x80072ee7", false)]
+    public async Task WaitsForTheDownloadOnlyWhenWsResetCouldStartIt(string output, bool arrives)
+    {
+        var files = new FakeStoreFiles();
+        var runner = new FakeProcessRunner(_ => new ProcessRunResult(0, output, "", false));
+        var probe = new LateStore(files, probesBeforeArrival: 10);
+        var bootstrap = new StoreBootstrap(new StoreClient(runner, probe), probe,
+            new FakeExecutionEnvironment(PrivilegeLevel.StandardUser), TimeSpan.Zero, maxProbeAttempts: 3, downloadProbeAttempts: 20);
+
+        var ready = await bootstrap.EnsureReadyAsync();
+
+        Assert.Equal(arrives, ready.IsSuccess);
+    }
+
+    private sealed class LateStore(FakeStoreFiles files, int probesBeforeArrival) : IStoreFileProbe
+    {
+        private int _probes;
+
+        public string WindowsAppsDirectory => files.WindowsAppsDirectory;
+        public string SystemDirectory => files.SystemDirectory;
+        public bool FileExists(string path) => ++_probes > probesBeforeArrival;
+    }
+
     [Fact]
     public async Task StoreStillMissingAfterWsResetFailsAsProviderUnavailable()
     {

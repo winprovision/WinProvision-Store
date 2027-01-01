@@ -21,9 +21,9 @@ Instale, atualize e configure aplicativos no Windows em um só lugar — pela in
 <details>
 <summary>Ver mais telas da interface (Atualizações, Provisionamento, Office e Pacotes instalados)</summary>
 
-| Atualizações de software | Provisionamento em 7 etapas |
+| Atualizações de software | Provisionamento |
 | --- | --- |
-| ![Atualizações de software](docs/assets/screenshots/updates-dark.png) | ![Provisionamento em 7 etapas](docs/assets/screenshots/provisioning-dark.png) |
+| ![Atualizações de software](docs/assets/screenshots/updates-dark.png) | ![Provisionamento](docs/assets/screenshots/provisioning-dark.png) |
 
 | Microsoft Office (ODT) | Pacotes instalados |
 | --- | --- |
@@ -38,7 +38,7 @@ Instale, atualize e configure aplicativos no Windows em um só lugar — pela in
 - **Várias fontes em uma só tela:** busca, instala, atualiza e remove programas do WinGet, Microsoft Store, Chocolatey, PowerShell (5.1 e 7), fontes próprias de instaladores (`.exe`/`.msi`) e do catálogo WinProvision.
 - **Atualizações sob controle:** atualiza tudo de uma vez, ignora versões que você prefere pular, limpa sobras após desinstalar e agenda verificações pelo Agendador de Tarefas do Windows, sem manter processos rodando em segundo plano.
 - **Listas e pacotes sem internet:** exporta sua seleção de aplicativos (`.ubundle` ou JSON do `winget`) para replicar em outro PC ou monta um `.zip` autossuficiente para instalar em máquinas offline.
-- **Formatação e provisionamento prontos:** cria perfis com aplicativos, tema, papel de parede e ajustes do sistema, além de gerar o `autounattend.xml` para instalar o Windows de forma automatizada.
+- **Formatação e provisionamento prontos:** cria coleções de aplicativos e perfis com tema, papel de parede e ajustes do sistema, além de gerar o `autounattend.xml` para instalar o Windows de forma automatizada.
 - **Mídia WinPE própria:** gera pendrive ou ISO que instala o Windows 11 em computadores UEFI, sem intervenção ou com as escolhas feitas na tela do WinPE.
 - **Microsoft Office oficial:** configura, baixa para uso offline, instala e remove o Microsoft Office usando o Office Deployment Tool (ODT) da Microsoft.
 - **Rede local e backup opcionais:** compartilha instaladores entre computadores na mesma rede e faz backup de perfis e listas localmente ou na sua conta do GitHub, com credenciais protegidas pelo Windows.
@@ -118,8 +118,8 @@ winprovision offline export estacao.ubundle estacao-offline.zip
 winprovision offline install estacao-offline.zip --yes
 
 # Provisionamento, autounattend.xml e Microsoft Office
-winprovision apply samples/workstation-profile.json --phase setup-complete
-winprovision unattend generate --preset clean --language pt-BR --out .\unattend
+winprovision apply samples/workstation-profile.json --dry-run
+winprovision unattend generate --preset default --language pt-BR --out .\unattend
 winprovision office export-xml --product ProPlus2024Volume --lang pt-br --out .\office.xml
 ```
 

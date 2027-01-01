@@ -21,120 +21,77 @@ public sealed class ProvisioningExportTests : IDisposable
         var vm = new ProvisioningViewModel(apply ?? ((_, _, _) => throw new NotSupportedException()),
             new GitHubProfileClient(new HttpClient(), null!), At("profiles"), new ProvisioningLog(At("provisioning.log")));
         vm.Unattend.PickSave = (name, _) => Task.FromResult<string?>(At(name));
-        vm.PickFolder = () => Task.FromResult<string?>(At("usb"));
         return vm;
     }
 
-    private async Task UseOfficeFileAsync(ProvisioningViewModel vm)
+    private async Task ImportProfileWithImageAsync(ProvisioningViewModel vm, string name)
     {
-        await File.WriteAllTextAsync(At("configuration.xml"), "<Configuration/>");
-        vm.OfficeEnabled = true;
-        await vm.ChooseOfficeFileAsync(At("configuration.xml"));
+        Directory.CreateDirectory(At("source"));
+        await File.WriteAllBytesAsync(At("source", "fundo.png"), [1]);
+        var json = """{"schemaVersion":3,"metadata":{"name":"NAME"},"appearance":{"wallpaper":{"mode":"Single","items":[{"relativePath":"fundo.png"}]}}}""";
+        await File.WriteAllTextAsync(At("source", name + ".json"), json.Replace("NAME", name, StringComparison.Ordinal));
+        await vm.ImportFileAsync(At("source", name + ".json"));
+    }
+
+    private static async Task NewProfileAsync(ProvisioningViewModel vm, string name)
+    {
+        vm.Prompt = (_, _, _) => Task.FromResult<string?>(name);
+        await vm.NewProfileCommand.ExecuteAsync(null);
     }
 
     [Fact]
-    public async Task XmlAndIsoCarryTheProfileAndTheOfficeFile()
+    public async Task XmlOnlyInstallsWindows()
     {
         var vm = Create();
-        await UseOfficeFileAsync(vm);
         var plan = vm.Unattend.Plan;
 
         await vm.ExportAutounattendCommand.ExecuteAsync(null);
-        await vm.GenerateIsoCommand.ExecuteAsync(null);
 
         var profile = Convert.ToBase64String(Encoding.UTF8.GetBytes(ProvisioningProfileSerializer.Serialize(vm.SelectedProfile.Profile)));
-        foreach (var file in new[] { "autounattend.xml", "unattend.iso" })
-        {
-            var text = await File.ReadAllTextAsync(At(file));
-            Assert.Contains(profile, text, StringComparison.Ordinal);
-            Assert.Contains(Convert.ToBase64String("<Configuration/>"u8), text, StringComparison.Ordinal);
-            Assert.DoesNotContain(_root, text, StringComparison.OrdinalIgnoreCase);
-        }
+        var text = await File.ReadAllTextAsync(At("autounattend.xml"));
+        Assert.DoesNotContain("collection apply", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(profile, text, StringComparison.Ordinal);
+        Assert.DoesNotContain(_root, text, StringComparison.OrdinalIgnoreCase);
 
         Assert.Same(plan, vm.Unattend.Plan);
-        Assert.Contains("WinProvision.Store-*.msi", vm.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("WinPE", vm.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task UsbPreparedAfterTheXmlUsesItsOwnProfileAndAsksForTheInstaller()
+    public async Task ExportedJsonTakesTheImagesAndImportBringsThemBack()
     {
         var vm = Create();
-        await vm.ExportAutounattendCommand.ExecuteAsync(null);
-
-        await vm.ExportBundleCommand.ExecuteAsync(null);
-
-        var xml = await File.ReadAllTextAsync(At("usb", "autounattend.xml"));
-        Assert.Contains("'winprovision-profile.json'", xml, StringComparison.Ordinal);
-        Assert.DoesNotContain("FromBase64String('ew", xml, StringComparison.Ordinal);
-        Assert.DoesNotContain(_root, xml, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("falta o instalador", vm.StatusMessage, StringComparison.Ordinal);
-
-        await File.WriteAllTextAsync(At("usb", "WinProvision", "WinProvision.Store-2.0.0-x64.msi"), "msi");
-        await vm.ExportBundleCommand.ExecuteAsync(null);
-        Assert.Contains("pronta", vm.StatusMessage, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task InvalidAnswerFileIsExplainedBeforeAskingForTheFolder()
-    {
-        var vm = Create();
-        vm.Unattend.ComputerName = "nome inválido!";
-        vm.PickFolder = () => throw new InvalidOperationException();
-
-        await vm.ExportBundleCommand.ExecuteAsync(null);
-
-        Assert.Contains(vm.Unattend.Problems[0].Text, vm.StatusMessage, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task ExportedJsonTakesTheOfficeFileAndImportBringsItBack()
-    {
-        var vm = Create();
-        await UseOfficeFileAsync(vm);
+        await ImportProfileWithImageAsync(vm, "Origem");
+        var key = vm.SelectedProfile.Key;
         Directory.CreateDirectory(At("out"));
         vm.PickSave = _ => Task.FromResult<string?>(At("out", "p.json"));
         await vm.ExportJsonCommand.ExecuteAsync(null);
 
         await vm.ImportFileAsync(At("out", "p.json"));
 
-        var file = vm.SelectedProfile.Profile.Software.Office!.ConfigurationFile!;
-        Assert.StartsWith(vm.SelectedProfile.Key + ".assets/", file.RelativePath, StringComparison.Ordinal);
-        Assert.Equal("<Configuration/>", await File.ReadAllTextAsync(At("profiles", file.RelativePath!)));
+        var image = Assert.Single(vm.SelectedProfile.Profile.Appearance.Wallpaper!.Items);
+        Assert.StartsWith(vm.SelectedProfile.Key + ".assets/", image.RelativePath, StringComparison.Ordinal);
+        Assert.True(File.Exists(At("profiles", image.RelativePath!)));
 
-        Directory.Delete(At("out", Path.GetDirectoryName(file.RelativePath!)!.Replace(vm.SelectedProfile.Key, "pos-formatacao", StringComparison.Ordinal)), recursive: true);
+        Directory.Delete(At("out", key + ".assets"), recursive: true);
         await vm.ImportFileAsync(At("out", "p.json"));
-        Assert.Contains("não encontrado", vm.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("não encontrad", vm.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ComputerNameBelongsToEachProfile()
+    public async Task ComputerNameBelongsToEachProfile()
     {
         var vm = Create();
         var first = vm.SelectedProfile;
         vm.ComputerName = "PC-A";
 
-        vm.SelectedProfile = vm.Profiles[1];
+        await NewProfileAsync(vm, "Outro");
         Assert.Equal("", vm.ComputerName);
         Assert.Equal("", vm.Unattend.Plan.General.ComputerName);
 
         vm.SelectedProfile = first;
         Assert.Equal("PC-A", vm.ComputerName);
         Assert.Equal("PC-A", vm.Unattend.Plan.General.ComputerName);
-
-        vm.Unattend.LoadPlan(new UnattendPlan { General = new() { ComputerName = "PC-XML" } });
-        Assert.Equal("PC-XML", vm.SelectedProfile.Profile.System.ComputerName);
-    }
-
-    [Fact]
-    public void EveryProviderOfferedByTheDialogIsAccepted()
-    {
-        var vm = Create();
-        var before = vm.Apps.Count;
-
-        foreach (var (_, key) in ProvisioningViewModel.PackageProviders)
-            vm.AddPackage(new ProfilePackage { Provider = key, Id = "Pacote.Teste" });
-
-        Assert.Equal(before + 3, vm.Apps.Count);
     }
 
     [Fact]
@@ -179,16 +136,16 @@ public sealed class ProvisioningExportTests : IDisposable
         var vm = Create((profile, _, _) =>
         {
             log.Write($"Início: {profile.Profile.Metadata!.Name}.");
-            log.Write("office: Skipped (aviso) - Office não instalado");
+            log.Write("terminal: Skipped (aviso) - Terminal não encontrado");
             log.Write("Fim.");
             return Task.FromResult(new ProvisioningReport(false,
-                [new("office", ProvisioningStepStatus.Skipped, "Office não instalado", 1) { Warning = true }]));
+                [new("terminal", ProvisioningStepStatus.Skipped, "Terminal não encontrado", 1) { Warning = true }]));
         });
         vm.Confirm = (_, _, _) => Task.FromResult(true);
 
         await vm.ApplyCommand.ExecuteAsync(null);
 
-        Assert.Contains("Office não instalado", vm.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("Terminal não encontrado", vm.StatusMessage, StringComparison.Ordinal);
         Assert.Equal("Concluído com avisos", Assert.Single(vm.Runs).Status);
     }
 
@@ -206,11 +163,9 @@ public sealed class ProvisioningExportTests : IDisposable
     {
         var vm = Create();
         vm.Recycle = Erase;
-        await UseOfficeFileAsync(vm);
+        await ImportProfileWithImageAsync(vm, "Guardado");
         var kept = vm.SelectedProfile;
-        await File.WriteAllTextAsync(At("novo.json"), ProvisioningProfileSerializer.Serialize(ProvisioningLibrary.NewProfile("Novo")));
-        await vm.ImportFileAsync(At("novo.json"));
-        await UseOfficeFileAsync(vm);
+        await ImportProfileWithImageAsync(vm, "Novo");
         var entry = vm.SelectedProfile;
         Assert.True(Directory.Exists(At("profiles", entry.Key + ".assets")));
 
@@ -230,7 +185,7 @@ public sealed class ProvisioningExportTests : IDisposable
     }
 
     [Fact]
-    public void ADeletedBuiltInDoesNotComeBackAndTheListIsNeverEmpty()
+    public void TheListIsNeverEmptyAfterDeletingEverything()
     {
         var library = new ProvisioningLibrary(At("profiles"));
         foreach (var entry in library.Entries.ToList())
@@ -268,28 +223,6 @@ public sealed class ProvisioningExportTests : IDisposable
         Assert.True(Directory.Exists(At("profiles", entry.Key + ".assets")));
     }
 
-    [Fact]
-    public async Task UsbTakesTheInstallerThePersonChooses()
-    {
-        var vm = Create();
-        await File.WriteAllTextAsync(At("WinProvision.Store-2.0.0-x64.msi"), "msi");
-        var asked = 0;
-        vm.Confirm = (_, _, _) => Task.FromResult(++asked == 1);
-        vm.PickOpen = _ => Task.FromResult<string?>(At("WinProvision.Store-2.0.0-x64.msi"));
-
-        await vm.ExportBundleCommand.ExecuteAsync(null);
-        Assert.True(File.Exists(At("usb", "WinProvision", "WinProvision.Store-2.0.0-x64.msi")));
-        Assert.Contains("pronta", vm.StatusMessage, StringComparison.Ordinal);
-
-        // A mídia já tem o instalador: não pergunta de novo.
-        await vm.ExportBundleCommand.ExecuteAsync(null);
-        Assert.Equal(1, asked);
-
-        vm.PickFolder = () => Task.FromResult<string?>(At("usb2"));
-        await vm.ExportBundleCommand.ExecuteAsync(null);
-        Assert.Contains("falta o instalador", vm.StatusMessage, StringComparison.Ordinal);
-    }
-
     private ProvisioningViewModel Open(UnattendPlanFile file) => new((_, _, _) => throw new NotSupportedException(),
         new GitHubProfileClient(new HttpClient(), null!), At("profiles"), new ProvisioningLog(At("provisioning.log")),
         unattend: new UnattendViewModel(file));
@@ -300,14 +233,14 @@ public sealed class ProvisioningExportTests : IDisposable
         var file = new UnattendPlanFile(At("plano.dat"));
         var vm = Open(file);
         vm.ComputerName = "PC-SALA";
-        vm.Unattend.CompactOs = true;
+        vm.Unattend.Disable8Dot3 = true;
         vm.Unattend.WifiSsid = "Rede secreta";
         vm.Unattend.WifiPassword = "senha-do-wifi";
         file.Flush();
 
         var again = Open(new UnattendPlanFile(At("plano.dat")));
 
-        Assert.True(again.Unattend.CompactOs);
+        Assert.True(again.Unattend.Disable8Dot3);
         Assert.Equal("senha-do-wifi", again.Unattend.WifiPassword);
         Assert.Equal("PC-SALA", again.SelectedProfile.Profile.System.ComputerName);
         Assert.Null(again.Unattend.SelectedPreset);
@@ -320,6 +253,6 @@ public sealed class ProvisioningExportTests : IDisposable
         Assert.Equal("", Open(new UnattendPlanFile(At("plano.dat"))).Unattend.ComputerName);
 
         File.WriteAllText(At("plano.dat"), "estragado");
-        Assert.False(Open(new UnattendPlanFile(At("plano.dat"))).Unattend.CompactOs);
+        Assert.False(Open(new UnattendPlanFile(At("plano.dat"))).Unattend.Disable8Dot3);
     }
 }

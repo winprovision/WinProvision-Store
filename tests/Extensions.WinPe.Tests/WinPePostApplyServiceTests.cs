@@ -20,13 +20,14 @@ public sealed class WinPePostApplyServiceTests
     {
         var fs = new WinPePartitionPlannerTests.FakePartitionFileSystem();
         fs.AddBinaryFile(@"W:\Windows\System32\Recovery\winre.wim", 500 * MiB, new string('r', 64));
-        fs.AddFile(@"M:\autounattend.xml", "<unattend />");
+        fs.AddFile(@"M:\WinProvision\Unattend\autounattend.xml", "<unattend xmlns=\"urn:schemas-microsoft-com:unattend\" />");
         fs.CreateDirectory(@"M:\$WinPEDriver$");
         fs.CreateDirectory(@"M:\$OEM$");
         fs.CreateDirectory(@"M:\$OEM$\$$");
         fs.CreateDirectory(@"M:\$OEM$\D");
         fs.CreateDirectory(@"M:\$OEM$\$1");
-        fs.CreateDirectory(@"M:\WinProvision");
+        fs.CreateDirectory(@"M:\WinProvision\App");
+        fs.CreateDirectory(@"M:\WinProvision\WinPE");
 
         var invocations = new List<ProcessRunOptions>();
         var runner = new FakeProcessRunner(options =>
@@ -51,7 +52,6 @@ public sealed class WinPePostApplyServiceTests
             Disk = new WinPeDiskConfig { Recovery = WinPeRecoveryMode.Partition },
             AnswerFile = new WinPeAnswerFileConfig { Mode = WinPeAnswerFileMode.FromProvisioning },
             Oem = new WinPeOemConfig { Enabled = true, RelativePath = "$OEM$" },
-            Bootstrap = new WinPeBootstrapConfig { IncludeWinProvision = true },
         };
 
         var service = new WinPePostApplyService(runner, fs, new FixedTimeProvider(FixedNow), @"X:\Windows\System32");
@@ -60,7 +60,7 @@ public sealed class WinPePostApplyServiceTests
             DiskPlan: diskPlan,
             PostPartitionSnapshot: snapshot,
             MediaRoot: @"M:\",
-            AnswerFilePath: @"M:\autounattend.xml"));
+            AnswerFilePath: @"M:\WinProvision\Unattend\autounattend.xml"));
 
         Assert.True(result.IsSuccess, result.Message);
         var value = result.Value!;
@@ -94,13 +94,16 @@ public sealed class WinPePostApplyServiceTests
             i.FileName.EndsWith("dism.exe", StringComparison.OrdinalIgnoreCase)
             && i.Arguments.Contains("/Add-Driver"));
 
-        // $OEM$ e WinProvision copiados com robocopy (excluindo winpe-config.json no bootstrap).
+        // $OEM$ e WinProvision\App copiados com robocopy; WinProvision\WinPE nunca vai para o Windows.
         var roboCalls = invocations.Where(i => i.FileName.EndsWith("robocopy.exe", StringComparison.OrdinalIgnoreCase)).ToList();
         Assert.Equal(3, roboCalls.Count);
 
         // As ferramentas do Windows escrevem na página OEM; em UTF-8 os acentos das falhas saem trocados.
         Assert.All(invocations, i => Assert.True(i.OemOutput, i.FileName));
-        Assert.Contains(roboCalls, r => r.Arguments.Contains("/XF") && r.Arguments.Contains("winpe-config.json"));
+        Assert.Contains(roboCalls, r =>
+            r.Arguments[0] == @"M:\WinProvision\App"
+            && r.Arguments[1] == @"W:\WinProvision\App");
+        Assert.DoesNotContain(roboCalls, r => r.Arguments[0].Contains(@"WinProvision\WinPE", StringComparison.OrdinalIgnoreCase));
 
         // Carimbo winprovision-media-stamp.json gravado e válido.
         var stampPath = @"W:\Windows\Panther\winprovision-media-stamp.json";

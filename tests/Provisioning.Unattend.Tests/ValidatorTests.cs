@@ -6,6 +6,18 @@ namespace WinProvision.Provisioning.Unattend.Tests;
 
 public sealed class ValidatorTests
 {
+    [Theory]
+    [InlineData("""["PreventDeviceEncryption"]""", true, false)]
+    [InlineData("""["PreventDeviceEncryption","Outro"]""", true, true)]
+    [InlineData("""["Outro"]""", false, true)]
+    public void EncryptionSavedAmongTheOldTweaksBecomesThePlanOption(string tweaks, bool prevents, bool reported)
+    {
+        var json = $$$"""{"System":{"Tweaks":{{{tweaks}}}}}""";
+
+        Assert.Equal(prevents, UnattendPlanStore.FromJson(json)!.System.PreventDeviceEncryption);
+        Assert.Equal(reported, UnattendPlanStore.RemovedChoices(json).Contains("System.Tweaks"));
+    }
+
     [Fact]
     public void ExternalXmlAccountProblemsAreWarnings()
     {
@@ -31,9 +43,6 @@ public sealed class ValidatorTests
     private static UnattendPlan Accounts(params UnattendAccount[] accounts) =>
         new() { AccountsAndNetwork = new() { Mode = UnattendAccountMode.LocalAccounts, Accounts = accounts } };
 
-    private static UnattendPlan Disk(UnattendDiskSection disk) =>
-        new() { DiskAndPe = disk with { PeMode = UnattendPeMode.GeneratedScript } };
-
     [Fact]
     public void PresetsAndFullPlanAreValid()
     {
@@ -57,20 +66,8 @@ public sealed class ValidatorTests
         Rejects("accounts.duplicate", Accounts(new UnattendAccount { Name = "a" }, new UnattendAccount { Name = "A" }));
         Rejects("accounts.administrator", Accounts(new UnattendAccount { Name = "a", Administrator = false }));
         Rejects("accounts.administrator", Accounts());
-    }
-
-    [Fact]
-    public void RejectsBadDiskSettings()
-    {
-        Rejects("disk.index", Disk(new() { DiskIndex = -1 }));
-        Rejects("disk.layout", Disk(new() { Layout = UnattendPartitionLayout.Mbr }) with { General = new() { Architecture = UnattendArchitecture.Arm64 } });
-        Rejects("disk.layoutConflict", Disk(new() { Layout = UnattendPartitionLayout.Mbr, CustomDiskpartScript = "CONVERT GPT\nASSIGN LETTER=W\nASSIGN LETTER=S" }));
-        Rejects("disk.diskpartLetters", Disk(new() { CustomDiskpartScript = "CLEAN" }));
-        Rejects("disk.peScript", new() { DiskAndPe = new() { PeMode = UnattendPeMode.CustomScript } });
-        Rejects("build", new() { DiskAndPe = new() { PeMode = UnattendPeMode.CustomScript, CustomPeScript = new string('x', 300) } });
-        Rejects("disk.nativeLayout", new() { DiskAndPe = new() { PeMode = UnattendPeMode.Native, Layout = UnattendPartitionLayout.Automatic } });
-        Rejects("disk.driverPath", new() { DiskAndPe = new() { DriverPaths = [@"D:\bad""path"] } });
-        Rejects("disk.driverPath", new() { DiskAndPe = new() { DriverPaths = ["  "] } });
+        Rejects("accounts.administrator", Accounts(
+            new UnattendAccount { Name = "a", Administrator = false }, new UnattendAccount { Name = "b" }));
     }
 
     [Fact]
@@ -78,8 +75,6 @@ public sealed class ValidatorTests
     {
         Rejects("scripts.empty", new() { AppsAndScripts = new() { Scripts = [new(UnattendScriptStage.System, UnattendScriptType.Ps1, "  ")] } });
         Rejects("xml.chars", new() { AppsAndScripts = new() { Scripts = [new(UnattendScriptStage.System, UnattendScriptType.Ps1, "a\u0001b")] } });
-        Rejects("apps.appLocker", new() { AppsAndScripts = new() { AppLockerPolicyXml = "<!DOCTYPE x [<!ENTITY e SYSTEM \"file:///c:/x\">]><AppLockerPolicy/>" } });
-        Rejects("apps.component", new() { AppsAndScripts = new() { ExtraComponents = [new("Microsoft-Windows-Shell-Setup", "specialize", "<component/>")] } });
         Rejects("wifi.password", new() { AccountsAndNetwork = new() { Wifi = new() { Mode = UnattendWifiMode.Configure, Ssid = "x", Password = "123" } } });
         Rejects("general.productKey", new() { General = new() { ProductKey = "123" } });
     }
@@ -89,23 +84,26 @@ public sealed class ValidatorTests
     {
         var result = UnattendValidator.Validate(Preset(UnattendPresets.VirtualMachine));
         Assert.True(result.IsValid);
-        Assert.Contains(result.Warnings, w => w.Code == "disk.wipe");
         Assert.Contains(result.Warnings, w => w.Code == "accounts.emptyPassword");
-
-        var classic = UnattendValidator.Validate(new UnattendPlan { Appearance = new() { ClassicContextMenu = true } });
-        Assert.True(classic.IsValid);
-        Assert.Contains(classic.Warnings, w => w.Code == "appearance.classicContextMenu");
     }
 
+    [Theory]
+    [InlineData("<!DOCTYPE unattend [<!ENTITY e SYSTEM \"file:///C:/Windows/win.ini\">]><unattend xmlns=\"urn:schemas-microsoft-com:unattend\">&e;</unattend>")]
+    [InlineData("<unattend")]
+    [InlineData("<root />")]
+    public void RejectsUnsafeOrForeignDocuments(string xml) => Assert.False(UnattendValidator.ValidateXml(xml).IsValid);
+
     [Fact]
-    public void FirstLogonSnippetIsInsertedOnceAndUsesProcessScopedBypass()
+    public void ValidateXmlFindsStructuralProblems()
     {
-        var plan = UnattendFirstLogonBuilder.InsertWinProvision(UnattendFirstLogonBuilder.InsertWinProvision(new UnattendPlan()));
-        var script = Assert.Single(plan.AppsAndScripts.Scripts);
-        Assert.Equal(UnattendScriptStage.FirstLogon, script.Stage);
-        Assert.Contains("Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass", script.Content);
-        Assert.Contains("winprovision.exe", script.Content);
-        Assert.Contains(UnattendFirstLogonBuilder.LogPath, script.Content);
-        Assert.Contains("unattend-01.ps1", Files(Build(plan))["FirstLogon.ps1"]);
+        const string xml = """
+            <unattend xmlns="urn:schemas-microsoft-com:unattend">
+              <settings pass="oobe"><component name="x" processorArchitecture="ia64">
+                <AdministratorPassword><Value>???</Value><PlainText>false</PlainText></AdministratorPassword>
+              </component></settings>
+            </unattend>
+            """;
+        var codes = UnattendValidator.ValidateXml(xml).Errors.Select(e => e.Code).ToList();
+        Assert.Equal(["xml.pass", "xml.component", "xml.password"], codes);
     }
 }

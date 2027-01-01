@@ -77,6 +77,9 @@ public sealed class CliRunner(
                 "offline" => cli.Subcommand == "install"
                     ? await new OfflineCommands(context).InstallAsync(cli, cancellationToken)
                     : await sources.OfflineExportAsync(cli, cancellationToken),
+                "collection" => cli.Subcommand == "export"
+                    ? await new CollectionCommands(context).ExportAsync(cli, cancellationToken)
+                    : await new CollectionCommands(context).ApplyAsync(cli, cancellationToken),
                 "export" => await sources.ExportAsync(cli, cancellationToken),
                 "import" => await sources.ImportAsync(cli, cancellationToken),
                 "health" => await health.HealthAsync(cli, cancellationToken),
@@ -84,7 +87,7 @@ public sealed class CliRunner(
                 "doctor" => await system.DoctorAsync(cli, cancellationToken),
                 "bootstrap" => await system.BootstrapAsync(cli, cancellationToken),
                 "error" => system.ErrorVerb(cli),
-                "apply" => await profiles.RouteApplyAsync(cli, system, cancellationToken),
+                "apply" => await profiles.ApplyAsync(cli, cancellationToken),
                 "profile" => await profiles.ProfileAsync(cli, cancellationToken),
                 "config" => await system.ConfigAsync(cli, cancellationToken),
                 "logs" => await system.LogsAsync(cli, cancellationToken),

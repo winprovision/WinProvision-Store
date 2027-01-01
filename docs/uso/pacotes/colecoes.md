@@ -26,6 +26,17 @@ Antes de abrir uma coleção importada que contenha opções fora do padrão —
 
 Na mesma página, você também pode gerar um arquivo `.zip` com os instaladores da coleção (**Exportar para uso offline**) ou instalar um pacote `.zip` já preparado (**Instalar pacote offline**). Veja o passo a passo completo em [Pacotes offline](pacotes-offline.md).
 
+## Aba Programas
+
+A aba **Programas** da página **Provisionamento** aplica um perfil de configurações, uma coleção já pronta (sem abri-la para edição) e o Office. Cada um é opcional:
+
+- **Perfil de configurações (opcional):** o `.json` de um [perfil](../provisionamento/perfis-de-provisionamento.md). As imagens que ele cita precisam estar ao lado dele.
+- **Coleção:** um `.ubundle`, um `.json` do WinGet ou um `.zip` offline.
+- **Office (opcional):** um `office.xml` gerado na [página Office](../provisionamento/microsoft-office.md).
+- **Aplicar neste PC:** depois da sua confirmação, pede administrador uma vez e roda `winprovision collection apply`, que aplica as configurações, depois os programas e por fim o Office. Uma janela mostra o andamento e o resumo; se a rede faltar ou o computador reiniciar, a instalação é retomada. É preciso estar numa conta de administrador; numa conta comum o botão não instala nada, mesmo que você tenha a senha de um administrador.
+
+Para **levar para outra máquina**, abra a aba **Gerar mídia**, expanda **Exportações**, escolha o MSI do WinProvision Store e use **Exportar online** ou **Exportar offline (ZIP)**. A pasta `WinProvision\App\` leva o perfil, a coleção e o Office escolhidos na aba **Programas** e é aplicada no primeiro logon pela [mídia WinPE](../provisionamento/instalacao-automatizada-windows.md#winprovision-no-windows-novo). Um `.zip` já é offline e só permite a segunda. Sem coleção, com o perfil, o Office ou os dois, use **Exportar online**. **Gerar mídia** também leva sozinho o que está nas abas, com a escolha **Online** ou **Offline** para os programas.
+
 ## Pela linha de comando
 
 ```powershell

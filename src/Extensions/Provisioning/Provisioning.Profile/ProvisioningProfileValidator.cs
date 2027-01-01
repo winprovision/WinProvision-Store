@@ -1,14 +1,21 @@
 using System.Buffers;
 using System.Net;
 using System.Net.Sockets;
+using WinProvision.Contracts.Provisioning;
 
 namespace WinProvision.Providers.Provisioning.Profile;
 
 public static class ProvisioningProfileValidator
 {
-    private static readonly string[] Providers = ["winget", "choco", "store"];
     private static readonly string[] ImageExtensions = [".jpg", ".jpeg", ".png", ".bmp"];
     private static readonly SearchValues<char> InvalidNameChars = SearchValues.Create("<>:\"|?*\\/");
+
+    /// <summary>Ajustes do catálogo aceitos em <c>system.tweaks</c>: os que têm campo próprio no perfil ficam de fora.</summary>
+    public static IReadOnlyList<WindowsTweak> ProfileTweaks { get; } =
+        [.. WindowsCatalogs.Tweaks.Where(t => t.Id is not ("EnableLongPaths" or "AllowPowerShellScripts"))];
+
+    public static string UnsupportedVersionMessage =>
+        $"schemaVersion deve ser {ProvisioningProfile.CurrentSchemaVersion}: perfis de outra versão não são lidos, recrie o perfil.";
 
     /// <summary>Todos os problemas encontrados; lista vazia significa perfil válido.</summary>
     public static IReadOnlyList<string> Validate(ProvisioningProfile profile)
@@ -17,43 +24,16 @@ public static class ProvisioningProfileValidator
         var errors = new List<string>();
 
         if (profile.SchemaVersion != ProvisioningProfile.CurrentSchemaVersion)
-            errors.Add($"schemaVersion deve ser {ProvisioningProfile.CurrentSchemaVersion}.");
+            errors.Add(UnsupportedVersionMessage);
 
         if (profile.Appearance is { } appearance)
             ValidateAppearance(appearance, errors);
         if (profile.System is { } system)
             ValidateSystem(system, errors);
 
-        var packages = profile.Software?.Packages ?? [];
-        for (var i = 0; i < packages.Count; i++)
-        {
-            var package = packages[i];
-            if (package is null)
-            {
-                errors.Add($"software.packages[{i}] está vazio.");
-                continue;
-            }
-
-            if (!Providers.Contains(package.Provider, StringComparer.Ordinal))
-                errors.Add($"software.packages[{i}].provider deve ser winget, choco ou store.");
-
-            // O ID vira argumento de linha de comando: nada de vazio, opção disfarçada, espaços ou aspas.
-            if (string.IsNullOrWhiteSpace(package.Id))
-                errors.Add($"software.packages[{i}].id não pode ficar vazio.");
-            else if (package.Id[0] is '-' or '/' || package.Id.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || c is '"' or '\''))
-                errors.Add($"software.packages[{i}].id contém caracteres não permitidos.");
-
-            if (package.Scope is not (null or "user" or "machine"))
-                errors.Add($"software.packages[{i}].scope deve ser user ou machine.");
-        }
-
-        if (profile.Software?.Office is { } office)
-            ValidateOffice(office, errors);
-
         return errors;
     }
 
-    /// <summary>Uma fonte por vez; o conteúdo do XML (PIDKEY, SourcePath, DTD) é verificado ao aplicar, pelo módulo do Office.</summary>
     private static void ValidateDevice(SystemSection system, List<string> errors)
     {
         if (system.ComputerName is { } name && !MachineSettingsApplier.IsComputerName(name))
@@ -66,44 +46,7 @@ public static class ProvisioningProfileValidator
             && new[] { oem.Manufacturer, oem.Model, oem.SupportUrl, oem.SupportPhone }
                 .Any(value => value is not null && (value.Length > OemSection.MaxLength || value.Any(char.IsControl))))
             errors.Add($"system.oem aceita textos de até {OemSection.MaxLength} caracteres, em uma linha.");
-        if (system.TempCleanup?.MinimumAgeDays is < 1 or > TempCleanupSection.MaxAgeDays)
-            errors.Add($"system.tempCleanup.minimumAgeDays deve ficar entre 1 e {TempCleanupSection.MaxAgeDays}.");
     }
-
-    private static void ValidateOffice(OfficeSection office, List<string> errors)
-    {
-        if (office.ConfigurationFile is { } file)
-        {
-            if (office.HasDeclarativeFields)
-                errors.Add("software.office: use configurationFile OU os parâmetros declarativos, não os dois.");
-            if (file.RelativePath is null == (file.RemoteRef is null))
-                errors.Add("software.office.configurationFile exige relativePath ou remoteRef (apenas um).");
-            if (file.RelativePath is { } path && !IsSafeRelativePath(path))
-                errors.Add("software.office.configurationFile.relativePath deve ser um caminho relativo sem '..'.");
-            if (file.RemoteRef is { } remote && !GitHubFileRef.TryParse(remote, out _))
-                errors.Add("software.office.configurationFile.remoteRef deve ter o formato owner/repo/caminho[@ref].");
-            if ((file.RelativePath ?? file.RemoteRef) is { } target && !target.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
-                errors.Add("software.office.configurationFile deve apontar para um arquivo .xml.");
-            if (file.Sha256 is not { } hash || !(hash.Length == 64 && hash.All(char.IsAsciiHexDigit)))
-                errors.Add("software.office.configurationFile.sha256 é obrigatório (64 dígitos hexadecimais).");
-            return;
-        }
-
-        if (!IsOfficeToken(office.ProductId))
-            errors.Add("software.office: informe configurationFile ou productId (letras, dígitos, '-' e '_').");
-        if (office.Channel is not null && !IsOfficeToken(office.Channel))
-            errors.Add("software.office.channel inválido.");
-        if (office.Languages is { } languages
-            && (languages.Count == 0 || languages.Any(l => string.IsNullOrEmpty(l) || l.Length > 16 || !l.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'))))
-            errors.Add("software.office.languages deve listar idiomas como pt-br, en-us ou MatchOS.");
-        if (office.ExcludedApps?.Any(a => !IsOfficeToken(a)) == true)
-            errors.Add("software.office.excludedApps contém um nome inválido.");
-        if (office.Architecture is { } architecture && !Enum.IsDefined(architecture))
-            errors.Add("software.office.architecture deve ser X64 ou X86.");
-    }
-
-    private static bool IsOfficeToken(string? value) =>
-        !string.IsNullOrEmpty(value) && value.Length <= 64 && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     public const int MinFontSize = 8;
     public const int MaxFontSize = 32;
@@ -217,6 +160,18 @@ public static class ProvisioningProfileValidator
         {
             errors.Add("appearance.taskbar: alignment (Left ou Center) ou search (Hidden, Icon, Box ou IconAndLabel) inválido.");
         }
+
+        ValidateIds("appearance.desktopIcons", appearance.DesktopIcons, WindowsCatalogs.DesktopIcons.Select(i => i.Id), errors);
+        ValidateIds("appearance.startMenu.folders", appearance.StartMenu?.Folders, WindowsCatalogs.StartFolders.Select(f => f.Id), errors);
+        if (appearance.VisualEffects is { } effects)
+        {
+            if (!Enum.IsDefined(effects.Mode))
+                errors.Add("appearance.visualEffects.mode inválido (BestAppearance, BestPerformance ou Custom).");
+            ValidateIds("appearance.visualEffects.effects", effects.Effects, WindowsCatalogs.VisualEffects, errors);
+        }
+
+        if (appearance.LockScreen?.Image is { } image)
+            ValidateImage(image, "appearance.lockScreen.image", errors);
     }
 
     private static void ValidateSystem(SystemSection system, List<string> errors)
@@ -233,6 +188,36 @@ public static class ProvisioningProfileValidator
         ValidateAssociations(system.FileAssociations ?? [], errors);
         ValidateDrives(system.NetworkDrives ?? [], errors);
         ValidateDevice(system, errors);
+        ValidateIds("system.tweaks", system.Tweaks, ProfileTweaks.Select(t => t.Id), errors);
+        ValidateIds("system.removedApps", system.RemovedApps, WindowsCatalogs.Apps.Select(a => a.Id), errors);
+        if (system.Keyboard is { } keyboard)
+            ValidateKeyboard(keyboard, errors);
+    }
+
+    private static void ValidateKeyboard(KeyboardSection keyboard, List<string> errors)
+    {
+        if (new[] { keyboard.NumLock, keyboard.CapsLock, keyboard.ScrollLock }.Any(key => key is { } state && !Enum.IsDefined(state)))
+            errors.Add("system.keyboard: numLock, capsLock e scrollLock aceitam On, Off ou Disabled.");
+        if (keyboard.StickyKeys is not { } sticky)
+            return;
+        if (!Enum.IsDefined(sticky.Mode))
+            errors.Add("system.keyboard.stickyKeys.mode inválido (Disabled ou Custom).");
+        ValidateIds("system.keyboard.stickyKeys.flags", sticky.Flags, WindowsCatalogs.StickyKeyFlags, errors);
+    }
+
+    private static void ValidateIds(string field, List<string>? ids, IEnumerable<string> catalog, List<string> errors)
+    {
+        if (ids is null)
+            return;
+        var known = catalog.ToHashSet(StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < ids.Count; i++)
+        {
+            if (ids[i] is not { } id || !known.Contains(id))
+                errors.Add($"{field}[{i}]: id desconhecido '{ids[i]}'.");
+            else if (!seen.Add(id))
+                errors.Add($"{field}[{i}]: id repetido '{id}'.");
+        }
     }
 
     private static void ValidateDns(DnsSection dns, List<string> errors)
@@ -272,26 +257,27 @@ public static class ProvisioningProfileValidator
             errors.Add("appearance.wallpaper.mode Slideshow exige ao menos uma imagem.");
 
         for (var i = 0; i < items.Count; i++)
-        {
-            var item = items[i];
-            var at = $"appearance.wallpaper.items[{i}]";
-            if (item is null || (item.RelativePath is null && item.RemoteRef is null))
-            {
-                errors.Add($"{at} exige relativePath ou remoteRef.");
-                continue;
-            }
+            ValidateImage(items[i], $"appearance.wallpaper.items[{i}]", errors);
+    }
 
-            if (item.RelativePath is { } path && !IsSafeRelativePath(path))
-                errors.Add($"{at}.relativePath deve ser um caminho relativo sem '..'.");
-            if (item.RemoteRef is { } remote && !GitHubFileRef.TryParse(remote, out _))
-                errors.Add($"{at}.remoteRef deve ter o formato owner/repo/caminho[@ref].");
-            if (item.FileName is { } name && !IsSafeFileName(name))
-                errors.Add($"{at}.fileName deve ser apenas um nome de arquivo.");
-            if (item.Sha256 is { } hash && !(hash.Length == 64 && hash.All(char.IsAsciiHexDigit)))
-                errors.Add($"{at}.sha256 deve ter 64 dígitos hexadecimais.");
-            if (!ImageExtensions.Contains(Path.GetExtension(TargetName(item)), StringComparer.OrdinalIgnoreCase))
-                errors.Add($"{at} deve apontar para uma imagem {string.Join(", ", ImageExtensions)}.");
+    private static void ValidateImage(WallpaperItem? item, string at, List<string> errors)
+    {
+        if (item is null || (item.RelativePath is null && item.RemoteRef is null))
+        {
+            errors.Add($"{at} exige relativePath ou remoteRef.");
+            return;
         }
+
+        if (item.RelativePath is { } path && !IsSafeRelativePath(path))
+            errors.Add($"{at}.relativePath deve ser um caminho relativo sem '..'.");
+        if (item.RemoteRef is { } remote && !GitHubFileRef.TryParse(remote, out _))
+            errors.Add($"{at}.remoteRef deve ter o formato owner/repo/caminho[@ref].");
+        if (item.FileName is { } name && !IsSafeFileName(name))
+            errors.Add($"{at}.fileName deve ser apenas um nome de arquivo.");
+        if (item.Sha256 is { } hash && !(hash.Length == 64 && hash.All(char.IsAsciiHexDigit)))
+            errors.Add($"{at}.sha256 deve ter 64 dígitos hexadecimais.");
+        if (!ImageExtensions.Contains(Path.GetExtension(TargetName(item)), StringComparer.OrdinalIgnoreCase))
+            errors.Add($"{at} deve apontar para uma imagem {string.Join(", ", ImageExtensions)}.");
     }
 
     /// <summary>Nome do arquivo de destino: <c>fileName</c> ou o último segmento da referência.</summary>

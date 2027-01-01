@@ -25,7 +25,7 @@ public sealed partial class ProvisioningViewModel
         set => SetTaskbar(value, SearchIndex, bar => bar.Search = value == 0 ? null : (TaskbarSearch)(value - 1));
     }
 
-    /// <summary>0 não alterar, 1 mostrar, 2 ocultar.</summary>
+    /// <summary>0 não alterar, 1 sim (mostrar), 2 não (ocultar).</summary>
     public int TaskViewIndex
     {
         get => Index(Bar?.ShowTaskView);
@@ -44,37 +44,11 @@ public sealed partial class ProvisioningViewModel
         set => SetTaskbar(value, SecondsIndex, bar => bar.ShowClockSeconds = Choice(value));
     }
 
-    /// <summary>0 não alterar, 1 ativado, 2 desativado.</summary>
+    /// <summary>0 não alterar, 1 sim, 2 não.</summary>
     public int AutoHideIndex
     {
         get => Index(Bar?.AutoHide);
         set => SetTaskbar(value, AutoHideIndex, bar => bar.AutoHide = Choice(value));
-    }
-
-    // Chaves da etapa Personalização: sem valor no perfil elas mostram o padrão do Windows 11; ao mexer, o perfil grava a escolha.
-
-    public bool TaskViewVisible
-    {
-        get => Bar?.ShowTaskView ?? true;
-        set => SetTaskbar(value ? 1 : 2, TaskViewIndex, bar => bar.ShowTaskView = value);
-    }
-
-    public bool WidgetsVisible
-    {
-        get => Bar?.ShowWidgets ?? true;
-        set => SetTaskbar(value ? 1 : 2, WidgetsIndex, bar => bar.ShowWidgets = value);
-    }
-
-    public bool ClockSecondsVisible
-    {
-        get => Bar?.ShowClockSeconds ?? false;
-        set => SetTaskbar(value ? 1 : 2, SecondsIndex, bar => bar.ShowClockSeconds = value);
-    }
-
-    public bool AutoHideOn
-    {
-        get => Bar?.AutoHide ?? false;
-        set => SetTaskbar(value ? 1 : 2, AutoHideIndex, bar => bar.AutoHide = value);
     }
 
     // ---- Prévia ----
@@ -115,7 +89,11 @@ public sealed partial class ProvisioningViewModel
 
         var bar = SelectedProfile.Profile.Appearance.Taskbar ??= new TaskbarSection();
         change(bar);
-        if (bar is { Alignment: null, Search: null, ShowTaskView: null, ShowWidgets: null, ShowClockSeconds: null, AutoHide: null })
+        if (bar is
+            {
+                Alignment: null, Search: null, ShowTaskView: null, ShowWidgets: null, ShowClockSeconds: null, AutoHide: null,
+                ShowEndTask: null,
+            })
             SelectedProfile.Profile.Appearance.Taskbar = null;
         Edited();
         RaiseAppearance();

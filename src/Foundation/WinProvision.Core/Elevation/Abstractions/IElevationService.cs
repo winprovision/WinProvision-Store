@@ -24,4 +24,21 @@ public interface IElevationService
         string fileName,
         IReadOnlyList<string> arguments,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Até o descarte, o primeiro consentimento vale para os pedidos seguintes deste processo, sem novo UAC.
+    /// </summary>
+    IAsyncDisposable BeginBatch() => NoElevationBatch.Instance;
+}
+
+/// <summary>Lote de quem não tem consentimento a guardar.</summary>
+public sealed class NoElevationBatch : IAsyncDisposable
+{
+    public static readonly NoElevationBatch Instance = new();
+
+    private NoElevationBatch()
+    {
+    }
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }

@@ -1,5 +1,6 @@
 // Comportamento adaptado de UniGetUI (MIT) — Copyright (c) 2025 Martí Climent. Ver THIRD-PARTY-NOTICES.md (BLOCO-46).
 using WinProvision.Contracts.Operations;
+using WinProvision.Core.Diagnostics;
 using WinProvision.Core.Process;
 
 namespace WinProvision.Core.Elevation;
@@ -14,7 +15,7 @@ public interface IElevationCache
 }
 
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "SemaphoreSlim sem AvailableWaitHandle não aloca recurso nativo.")]
-public sealed class ElevationCache(IProcessRunner processRunner, TimeProvider? clock = null) : IElevationCache
+public sealed class ElevationCache(IProcessRunner processRunner, TimeProvider? clock = null, IStructuredLogger? logger = null) : IElevationCache
 {
     private readonly IProcessRunner _runner = processRunner ?? throw new ArgumentNullException(nameof(processRunner));
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
@@ -65,6 +66,15 @@ public sealed class ElevationCache(IProcessRunner processRunner, TimeProvider? c
 
             var run = await RunAsync(path, ElevatorCommandLine.CacheOff(Environment.ProcessId), cancellationToken)
                 .ConfigureAwait(false);
+            if (!run.IsSuccess)
+            {
+                // Um consentimento que sobra vale até o app fechar: encerra todos os do elevador.
+                logger?.Log(LogLevel.Warning, "elevation", $"'cache off' falhou, encerrando todos os consentimentos (-k): {run.Message}");
+                run = await RunAsync(path, ElevatorCommandLine.CacheKill, cancellationToken).ConfigureAwait(false);
+                if (!run.IsSuccess)
+                    logger?.Log(LogLevel.Error, "elevation", $"não foi possível descartar a permissão de administrador: {run.Message}");
+            }
+
             if (run.IsSuccess)
                 _elevatorPath = null;
             return run;

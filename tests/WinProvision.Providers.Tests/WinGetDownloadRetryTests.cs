@@ -216,6 +216,20 @@ public sealed class WinGetDownloadRetryTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new WinGetInstaller(NewClient(runner), downloadRetries: -1));
     }
 
+    [Fact]
+    public async Task DownloadWithoutSourceRetriesOnTheCommunitySource()
+    {
+        // Sem --source o winget consulta todas as fontes, e a Store com defeito derruba o download.
+        var runner = new FakeProcessRunner(start => Exit(start.Arguments.Contains("--source") ? 0 : unchecked((int)0x8A15005E)));
+        var installer = new WinGetInstaller(NewClient(runner));
+
+        var result = await installer.DownloadAsync(new PackageIdentity(WinGetOrchestrator.Id, "Git.Git"), Path.GetTempPath(), "winget.exe");
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Equal(2, runner.Calls.Count);
+        Assert.Equal(["--source", "winget"], runner.Calls[1].Arguments.TakeLast(2));
+    }
+
     private static WinGetClient NewClient(FakeProcessRunner runner)
     {
         var files = new FakeWinGetFiles();

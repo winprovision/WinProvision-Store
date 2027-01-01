@@ -20,7 +20,7 @@ public sealed class TaskbarTests
     [Fact]
     public void JsonRoundTripsAndOldProfilesStayValid()
     {
-        var old = ProvisioningProfileSerializer.Parse("""{"schemaVersion":2}""").Value!;
+        var old = ProvisioningProfileSerializer.Parse("""{"schemaVersion":3}""").Value!;
         Assert.Null(old.Appearance.Taskbar);
         Assert.DoesNotContain("taskbar", ProvisioningProfileSerializer.Serialize(old), StringComparison.Ordinal);
 
@@ -31,7 +31,7 @@ public sealed class TaskbarTests
         Assert.Equal(TaskbarSearch.IconAndLabel, read.Search);
         Assert.False(read.ShowWidgets);
         Assert.True(read.AutoHide);
-        Assert.False(ProvisioningProfileSerializer.Parse("""{"schemaVersion":2,"appearance":{"taskbar":{"search":9}}}""").IsSuccess);
+        Assert.False(ProvisioningProfileSerializer.Parse("""{"schemaVersion":3,"appearance":{"taskbar":{"search":9}}}""").IsSuccess);
     }
 
     [Fact]

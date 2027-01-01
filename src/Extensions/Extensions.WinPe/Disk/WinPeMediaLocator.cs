@@ -1,21 +1,22 @@
 using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Provisioning;
 using WinProvision.Contracts.WinPe;
 
 namespace WinProvision.Extensions.WinPe.Disk;
 
-/// <summary>Resultado da descoberta da mídia que contém <c>WinProvision\winpe-config.json</c>.</summary>
+/// <summary>Resultado da descoberta da mídia que contém <c>WinProvision\WinPE\winpe-config.json</c>.</summary>
 public sealed record WinPeLocatedMedia(string RootPath, string ConfigPath, WinPeAutonomousConfig Config);
 
 /// <summary>
-/// Localiza a mídia WinPE a partir de <c>WinProvision\winpe-config.json</c> e do <c>mediaId</c>.
+/// Localiza a mídia WinPE a partir de <c>WinProvision\WinPE\winpe-config.json</c> e do <c>mediaId</c>.
 /// Necessário porque <c>PEBootRamdiskSourceDrive</c> vem vazio em boot por ISO.
 /// </summary>
 public static class WinPeMediaLocator
 {
-    public const string ConfigRelativePath = @"WinProvision\" + WinPeAutonomousConfig.DefaultFileName;
+    public const string ConfigRelativePath = ProvisioningMediaLayout.WinPeConfigRelativePath;
 
     /// <summary>
-    /// Encontra exatamente uma mídia contendo <c>WinProvision\winpe-config.json</c> com o <paramref name="expectedMediaId"/>.
+    /// Encontra exatamente uma mídia contendo <c>WinProvision\WinPE\winpe-config.json</c> com o <paramref name="expectedMediaId"/>.
     /// Zero ou mais de uma correspondência abortam.
     /// </summary>
     public static OperationResult<WinPeLocatedMedia> LocateByMediaId(

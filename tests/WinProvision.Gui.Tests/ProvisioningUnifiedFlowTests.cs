@@ -7,7 +7,7 @@ using Xunit;
 
 namespace WinProvision.Gui.Tests;
 
-/// <summary>BLOCO-315: a jornada única de sete etapas (stepper, Office v2, exportação unificada e selo da nuvem).</summary>
+/// <summary>BLOCO-315/671: as etapas da aba Configurações (stepper, exportação unificada e selo da nuvem).</summary>
 public sealed class ProvisioningUnifiedFlowTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("wp-unified-").FullName;
@@ -28,16 +28,27 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
         (_, _, _) => throw new NotSupportedException(), new GitHubProfileClient(new HttpClient(), null!), _directory,
         new ProvisioningLog(Path.Combine(_directory, "provisioning.log")), sync);
 
+    /// <summary>O primeiro logon aplica só a coleção: a faixa do ciclo não pode prometer o perfil.</summary>
+    [Fact]
+    public void TheCycleStripEndsWithTheCollection()
+    {
+        var view = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "src", "Apps", "WinProvision.Gui", "Features", "Provisioning", "ProvisioningProfilesView.axaml"));
+
+        Assert.Contains("{t:Translate Collection applied}", view);
+        Assert.DoesNotContain("{t:Translate Profile applied}", view);
+    }
+
     [Fact]
     public void StepperCanJumpToAnyStepAndLabelsTheNextOne()
     {
         var vm = Create();
 
-        vm.Steps[3].Go.Execute(null);
+        vm.Steps[1].Go.Execute(null);
         Assert.True(vm.IsSystemStep);
         Assert.Equal("Próximo: Personalização", vm.NextLabel);
-        Assert.Equal([true, true, true, false, false, false, false], vm.Steps.Select(s => s.IsDone));
-        Assert.True(vm.Steps[3].IsActive);
+        Assert.Equal([true, false, false, false], vm.Steps.Select(s => s.IsDone));
+        Assert.True(vm.Steps[1].IsActive);
 
         vm.GoToStep(99);
         Assert.True(vm.IsApplyStep);
@@ -45,82 +56,24 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task OfficeUsesOneSourceAtATimeAndAlwaysSavesAValidProfile()
-    {
-        var vm = Create();
-        Assert.False(vm.OfficeEnabled);
-
-        vm.OfficeEnabled = true;
-        vm.OfficeChannelIndex = 1;
-        vm.OfficeArchitectureIndex = 1;
-        vm.OfficeApps.First(a => a.Name == "Access").Toggle.Execute(null);
-        var office = vm.SelectedProfile.Profile.Software.Office!;
-        Assert.NotNull(office.ProductId);
-        Assert.Equal("Current", office.Channel);
-        Assert.Equal(OfficeArchitecture.X86, office.Architecture);
-        Assert.Equal(["Access"], office.ExcludedApps);
-        Assert.True(vm.ShowOfficeHere);
-
-        var xml = Path.Combine(_directory, "configuration.xml");
-        await File.WriteAllTextAsync(xml, "<Configuration/>");
-        await vm.ChooseOfficeFileAsync(xml);
-
-        office = vm.SelectedProfile.Profile.Software.Office!;
-        Assert.NotNull(office.ConfigurationFile?.Sha256);
-        Assert.False(office.HasDeclarativeFields);
-        Assert.True(vm.ShowOfficeFile);
-        Assert.False(vm.ShowOfficeHere);
-        Assert.Empty(ProvisioningProfileValidator.Validate(vm.SelectedProfile.Profile));
-
-        vm.UseOfficeHereCommand.Execute(null);
-        office = vm.SelectedProfile.Profile.Software.Office!;
-        Assert.Null(office.ConfigurationFile);
-        Assert.NotNull(office.ProductId);
-        Assert.Empty(ProvisioningProfileValidator.Validate(vm.SelectedProfile.Profile));
-
-        vm.OfficeEnabled = false;
-        Assert.Null(vm.SelectedProfile.Profile.Software.Office);
-    }
-
-    [Fact]
-    public async Task CancellingTheOfficeDialogRestoresTheSectionAndExportWritesTheXml()
-    {
-        var vm = Create();
-        vm.ShowOffice = () =>
-        {
-            vm.OfficeArchitectureIndex = 1;
-            return Task.FromResult(false);
-        };
-        await vm.ConfigureOfficeCommand.ExecuteAsync(null);
-        Assert.False(vm.OfficeEnabled);
-
-        vm.ShowOffice = () => Task.FromResult(true);
-        await vm.ConfigureOfficeCommand.ExecuteAsync(null);
-        Assert.True(vm.OfficeEnabled);
-        Assert.Contains("Word", vm.OfficeSummary);
-
-        var target = Path.Combine(_directory, "office.xml");
-        vm.PickSave = _ => Task.FromResult<string?>(target);
-        await vm.ExportOfficeXmlCommand.ExecuteAsync(null);
-        Assert.Contains("<Configuration>", await File.ReadAllTextAsync(target), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void ReviewShowsFiveCardsThatLeadBackToTheirSteps()
+    public void ReviewShowsTheProfileCardsThatLeadBackToWhereEachIsEdited()
     {
         var vm = Create();
         vm.GoToStep(ProvisioningViewModel.ApplyStep);
 
-        Assert.Equal(5, vm.ReviewCards.Count);
+        Assert.Equal(2, vm.ReviewCards.Count);
         Assert.All(vm.ReviewCards, card => Assert.NotEqual("", card.Summary));
         Assert.True(vm.HasReviewAlerts);
 
+        vm.ReviewCards[0].Go.Execute(null);
+        Assert.Equal(ProvisioningViewModel.SystemStep, vm.StepIndex);
+
         vm.ReviewCards[1].Go.Execute(null);
-        Assert.Equal(ProvisioningViewModel.DiskStep, vm.StepIndex);
+        Assert.Equal(ProvisioningViewModel.PersonalizationStep, vm.StepIndex);
     }
 
     [Fact]
-    public async Task ExportingTheAutounattendEmbedsTheFirstLogonForTheSelectedProfile()
+    public async Task ExportingTheAutounattendCarriesNoAppOrProfileCommands()
     {
         var vm = Create();
         var target = Path.Combine(_directory, "autounattend.xml");
@@ -129,23 +82,21 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
         await vm.ExportAutounattendCommand.ExecuteAsync(null);
 
         var xml = await File.ReadAllTextAsync(target);
-        Assert.Contains(UnattendFirstLogonBuilder.Marker, xml, StringComparison.Ordinal);
-        Assert.Contains("FromBase64String", xml, StringComparison.Ordinal);
+        Assert.DoesNotContain("collection apply", xml, StringComparison.Ordinal);
+        Assert.DoesNotContain("FromBase64String", xml, StringComparison.Ordinal);
         Assert.DoesNotContain(_directory, xml, StringComparison.OrdinalIgnoreCase);
         Assert.True(File.Exists(vm.SelectedProfile.Path));
     }
 
     [Fact]
-    public async Task GeneratingTheIsoUsesTheSameAnswerFile()
+    public void AScriptProblemTakesAwayTheReadyState()
     {
         var vm = Create();
-        var target = Path.Combine(_directory, "unattend.iso");
-        vm.Unattend.PickSave = (_, _) => Task.FromResult<string?>(target);
+        Assert.True(vm.Readiness[0].IsOk);
 
-        await vm.GenerateIsoCommand.ExecuteAsync(null);
+        vm.Unattend.ScriptText = "a\u0001b";
 
-        Assert.True(new FileInfo(target).Length > 0);
-        Assert.Contains(UnattendFirstLogonBuilder.Marker, vm.Unattend.PreviewText(), StringComparison.Ordinal);
+        Assert.False(vm.Readiness[0].IsOk);
     }
 
     [Theory]
@@ -164,16 +115,40 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
     }
 
     [Fact]
-    public void ReadinessChecklistCoversTheFiveTechnicalSections()
+    public void ReadinessChecklistCoversTheThreeTechnicalSections()
     {
         var vm = Create();
 
-        Assert.Equal(5, vm.Readiness.Count);
+        Assert.Equal(3, vm.Readiness.Count);
+        Assert.True(vm.Readiness[0].IsOk);
         Assert.True(vm.Readiness[1].IsOk);
 
-        vm.Unattend.DiskIndex = -1;
-        Assert.False(vm.Readiness[1].IsOk);
-        Assert.False(vm.IsReady);
+        vm.Unattend.PagingMode = vm.Unattend.PagingModes.Single(m => m.Value is UnattendPagingFileMode.Custom);
+        vm.Unattend.PagingInitialMb = 4096;
+        vm.Unattend.PagingMaximumMb = 1024;
+        // A paginação vai no autounattend.xml: pesa na Instalação, não nos ajustes do perfil.
+        Assert.False(vm.Readiness[0].IsOk);
+        Assert.True(vm.Readiness[1].IsOk);
+
+        var pagingProblem = Assert.Single(vm.Unattend.Problems, p => p.Tab == (int)UnattendSection.System);
+        Assert.False(vm.Unattend.IsStorageExpanded);
+        var windows = 0;
+        vm.OpenWindows = () => windows++;
+        vm.Unattend.OpenProblemCommand.Execute(pagingProblem);
+        Assert.Equal(1, windows);
+        Assert.True(vm.Unattend.IsStorageExpanded);
+    }
+
+    [Fact]
+    public void InstallationSummaryIncludes8Dot3AndPagingFile()
+    {
+        var vm = Create();
+        vm.Unattend.Disable8Dot3 = true;
+        vm.Unattend.PagingMode = vm.Unattend.PagingModes.Single(m => m.Value is UnattendPagingFileMode.None);
+
+        var summary = vm.InstallationSummary;
+        Assert.Contains("8.3", summary, StringComparison.Ordinal);
+        Assert.Contains(vm.Unattend.PagingMode.Label, summary, StringComparison.Ordinal);
     }
 
     [Fact]

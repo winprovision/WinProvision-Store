@@ -13,11 +13,13 @@ internal sealed class FakeRegistry : IRegistryService
     public string? DenyKey { get; set; }
     public string? DenyValue { get; set; }
 
+    public string? DenyRead { get; set; }
+
     private static string K(RegistryHive hive, string subKey, string name) => $"{hive}\\{subKey}\\{name}";
     public object? Get(string subKey, string name) => Values.GetValueOrDefault(K(RegistryHive.CurrentUser, subKey, name));
     public object? Get(RegistryHive hive, string subKey, string name) => Values.GetValueOrDefault(K(hive, subKey, name));
     public string? GetString(RegistryHive hive, string subKey, string valueName, RegistryView view = RegistryView.Default) =>
-        Values.GetValueOrDefault(K(hive, subKey, valueName))?.ToString();
+        subKey == DenyRead ? throw new System.Security.SecurityException() : Values.GetValueOrDefault(K(hive, subKey, valueName))?.ToString();
     public void SetString(RegistryHive hive, string subKey, string valueName, string value, RegistryView view = RegistryView.Default) => Set(hive, subKey, valueName, value);
     public void SetDWord(RegistryHive hive, string subKey, string valueName, int value, RegistryView view = RegistryView.Default) => Set(hive, subKey, valueName, value);
     public void DeleteValue(RegistryHive hive, string subKey, string valueName, RegistryView view = RegistryView.Default) { Writes++; Values.Remove(K(hive, subKey, valueName)); }

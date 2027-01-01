@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using WinProvision.Contracts.Operations;
 using WinProvision.Contracts.Sync;
 using WinProvision.Gui.Features.Unattend;
 using WinProvision.Gui.Shared.Controls;
@@ -14,11 +13,11 @@ namespace WinProvision.Gui.Features.Provisioning;
 
 /// <summary>Aplica um perfil carregado; na composição é o <see cref="ProvisioningRunner.RunAsync"/>.</summary>
 public delegate Task<ProvisioningReport> ProfileApply(
-    LoadedProfile profile, IProgress<OperationProgress>? progress, CancellationToken cancellationToken);
+    LoadedProfile profile, bool applyToNewUsers, CancellationToken cancellationToken);
 
 /// <summary>Cartão da lista de perfis.</summary>
 public sealed record ProfileCard(
-    ProfileEntry Entry, string Name, string Summary, bool IsDefault,
+    ProfileEntry Entry, string Name, string Summary,
     bool IsSelected, string ActionLabel, IRelayCommand Command, IRelayCommand Rename, IRelayCommand Delete)
 {
     public bool NotSelected => !IsSelected;
@@ -44,25 +43,28 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         UnattendViewModel? unattend = null)
     {
         Unattend = unattend ?? new UnattendViewModel();
-        Unattend.PlanLoaded = AdoptFromPlan;
-        // A ordem segue UnattendSection: geral, disco, contas, aparência, sistema e scripts.
-        Unattend.ProblemOpened = tab => GoToStep(tab switch
-        {
-            1 => DiskStep,
-            3 => PersonalizationStep,
-            4 => SystemStep,
-            _ => InstallStep,
-        });
+        // A predefinição troca o plano inteiro; o nome do computador continua sendo o do perfil.
+        Unattend.PlanLoaded = _ => ShowDevice();
+        // Todo problema é do arquivo de resposta: o campo está na aba Windows.
+        Unattend.ProblemOpened = _ => OpenWindows?.Invoke();
         Unattend.PropertyChanged += (_, e) =>
         {
-            // A importação de XML e as predefinições avisam pelo modelo do arquivo de resposta.
+            // Cada edição do plano termina avisando o resumo da conta: é a hora de recontar.
+            if (e.PropertyName == nameof(UnattendViewModel.AccountSummary))
+            {
+                OnPropertyChanged(nameof(WindowsChanges));
+                OnPropertyChanged(nameof(InstallationSummary));
+            }
+            // As predefinições avisam pelo modelo do arquivo de resposta.
             if (e.PropertyName == nameof(UnattendViewModel.StatusMessage))
                 StatusMessage = Unattend.StatusMessage;
             if (e.PropertyName is nameof(UnattendViewModel.IsXmlValid) or "" or null)
             {
                 OnPropertyChanged(nameof(Readiness));
-                OnPropertyChanged(nameof(IsReady));
-                OnPropertyChanged(nameof(ReadyTitle));
+                // O resumo da aba Configurações mostra o que se edita na aba Windows.
+                OnPropertyChanged(nameof(ReviewCards));
+                OnPropertyChanged(nameof(ReviewAlerts));
+                OnPropertyChanged(nameof(HasReviewAlerts));
             }
         };
         _sync = sync;
@@ -72,7 +74,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         _gitHub = gitHub ?? throw new ArgumentNullException(nameof(gitHub));
         _library = new ProvisioningLibrary(profilesDirectory);
         Title = Localizer.T("Provisioning");
-        SearchPlaceholder = Localizer.T("Search profiles, settings and packages");
+        SearchPlaceholder = Localizer.T("Search profiles and settings");
 
         Profiles = new(_library.Entries);
         _selectedProfile = Profiles[0];
@@ -101,10 +103,11 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     /// <summary>Seletor de arquivo para gravar, com o nome sugerido.</summary>
     public Func<string, Task<string?>>? PickSave { get; set; }
 
-    /// <summary>Seletor de pasta para exportação de mídia zero-touch.</summary>
-    public Func<Task<string?>>? PickFolder { get; set; }
 
     public Func<string, Task>? CopyText { get; set; }
+
+    /// <summary>Abre a aba Windows, onde o arquivo de resposta é editado.</summary>
+    public Action? OpenWindows { get; set; }
 
     public ObservableCollection<ProfileEntry> Profiles { get; }
 
@@ -154,24 +157,25 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
 
     public string SummaryAppearance => DescribeAppearance(SelectedProfile.Profile);
 
-    public string SummaryPackages => string.Format(
-        Localizer.T(SelectedProfile.Profile.Software.Office is null ? "{0} applications" : "{0} apps + Office"),
-        SelectedProfile.Profile.Software.Packages.Count);
-
     /// <summary>Quantos ajustes de sistema o perfil realmente altera.</summary>
     public string SummarySystem => string.Format(Localizer.T("{0} active settings"), CountSystemSettings(SelectedProfile.Profile.System));
 
     internal static int CountSystemSettings(SystemSection system)
     {
         var explorer = system.Explorer;
-        var count = explorer is null ? 0 : new[] { explorer.ShowFileExtensions, explorer.ShowHiddenFiles, explorer.OpenExplorerToThisPc }.Count(v => v == true);
+        var count = explorer is null ? 0 : new[] { explorer.ShowFileExtensions, explorer.ShowHiddenFiles, explorer.ShowProtectedFiles, explorer.OpenExplorerToThisPc }.Count(v => v == true);
         count += new object?[] { system.PowerPlan, system.Dns, system.LongPaths, system.PowerShellExecutionPolicy, system.Terminal,
-            system.ComputerName, system.PowerTimeouts, system.Clock, system.Oem, system.TempCleanup }.Count(v => v is not null);
+            system.ComputerName, system.PowerTimeouts, system.Clock, system.Oem }.Count(v => v is not null);
         return count + (system.EnvironmentVariables?.Count > 0 ? 1 : 0) + (system.FileAssociations?.Count > 0 ? 1 : 0)
-            + (system.NetworkDrives?.Count > 0 ? 1 : 0);
+            + (system.NetworkDrives?.Count > 0 ? 1 : 0) + (system.Tweaks?.Count > 0 ? 1 : 0) + (system.RemovedApps?.Count > 0 ? 1 : 0)
+            + (system.Keyboard is { NumLock: not null } or { CapsLock: not null } or { ScrollLock: not null } or { StickyKeys: not null } ? 1 : 0)
+            + new[] { system.DisableBingResults, system.DisableCoreIsolation }.Count(v => v == true);
     }
 
-    /// <summary>O arquivo do perfil: é ele que o FirstLogon entrega ao <c>winprovision apply</c>.</summary>
+    private static bool ChangesStartMenu(AppearanceSection appearance) =>
+        appearance.StartMenu is { RemovePins: true } or { Folders: not null };
+
+    /// <summary>O arquivo do perfil, para aplicar à mão com <c>winprovision apply</c>.</summary>
     public string ProfileSourceArgument => SelectedProfile.Path;
 
     public string FirstLogonCommand => $"winprovision apply \"{ProfileSourceArgument}\"";
@@ -195,12 +199,11 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         OnPropertyChanged(nameof(SyncText));
         OnPropertyChanged(nameof(SyncTone));
         OnPropertyChanged(nameof(SummaryAppearance));
-        OnPropertyChanged(nameof(SummaryPackages));
         OnPropertyChanged(nameof(SummarySystem));
         RaiseSystemSummary();
         OnPropertyChanged(nameof(Readiness));
-        OnPropertyChanged(nameof(IsReady));
-        OnPropertyChanged(nameof(ReadyTitle));
+        OnPropertyChanged(nameof(Changes));
+        OnPropertyChanged(nameof(ReviewCards));
         OnPropertyChanged(nameof(FirstLogonCommand));
         BuildCards();
     }
@@ -212,7 +215,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         {
             var selected = entry == SelectedProfile;
             var target = entry;
-            Cards.Add(new(entry, entry.Name, DescribeProfile(entry.Profile), entry.IsDefault, selected,
+            Cards.Add(new(entry, entry.Name, DescribeProfile(entry.Profile), selected,
                 selected ? Localizer.T("Selected") : Localizer.T("Select"),
                 new RelayCommand(() => SelectedProfile = target),
                 new AsyncRelayCommand(async () =>
@@ -224,12 +227,10 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         }
     }
 
-    /// <summary>Resumo do perfil em uma linha: aplicativos, Office, tema e papel de parede.</summary>
+    /// <summary>Resumo do perfil em uma linha: tema e papel de parede.</summary>
     private static string DescribeProfile(ProvisioningProfile profile)
     {
-        var parts = new List<string> { string.Format(Localizer.T("{0} applications"), profile.Software.Packages.Count) };
-        if (profile.Software.Office is not null)
-            parts.Add(Localizer.T("Microsoft Office"));
+        var parts = new List<string>();
         parts.Add(Localizer.T(profile.Appearance.Theme?.AppsMode switch
         {
             ThemeMode.Dark => "Dark theme",
@@ -238,6 +239,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         }));
         if (profile.Appearance.Wallpaper is { Mode: not WallpaperMode.None })
             parts.Add(Localizer.T("Wallpaper"));
+        parts.Add(ChangeText.Of(ProfileChanges.Count(profile).Total));
         return string.Join(" · ", parts);
     }
 
@@ -245,23 +247,20 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     {
         _search = query;
         BuildCards();
-        ShowApps();
     }
 
     /// <summary>Recarrega todas as abas a partir do perfil selecionado.</summary>
     private void Show()
     {
         ShowAppearance();
-        ShowApps();
         ShowGeneral();
-        RaiseOffice();
-        ProjectToPlan();
+        ShowWindowsSettings();
+        ShowExtras();
+        RaiseLockScreen();
         RefreshSummary();
     }
 
     partial void ShowAppearance();
-
-    partial void ShowApps();
 
     partial void ShowGeneral();
 
@@ -286,6 +285,9 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         return true;
     }
 
+    /// <summary>O perfil aberto, gravado, para viajar na mídia; <c>null</c> se não puder ser gravado.</summary>
+    public string? SaveSelectedProfile() => Persist() ? SelectedProfile.Path : null;
+
     // ---- Sincronização automática ----
 
     public bool HasCloudSync => _sync is { State: not CloudSyncState.Disabled };
@@ -307,8 +309,6 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         OnPropertyChanged(nameof(SyncTone));
         OnPropertyChanged(nameof(CloudSyncReady));
         OnPropertyChanged(nameof(Readiness));
-        OnPropertyChanged(nameof(IsReady));
-        OnPropertyChanged(nameof(ReadyTitle));
     }
 
     /// <summary>Verdadeiro quando a nuvem está em dia; sem sincronização ligada não há o que esperar.</summary>
@@ -349,7 +349,6 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     private void Edited()
     {
         Persist();
-        ProjectToPlan();
         RefreshSummary();
     }
 
@@ -457,8 +456,15 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         (profile.Metadata ??= new()).Name = name;
         var entry = _library.Add(_library.UniqueKey(name), profile);
 
-        // As imagens e o configuration.xml vêm junto, para o perfil continuar funcionando sem a origem.
+        // As imagens vêm junto, para o perfil continuar funcionando sem a origem.
         var problem = "";
+        if (profile.Appearance.LockScreen is { Image: { RelativePath: not null } image } lockScreen)
+        {
+            var file = await loaded.Value.Assets.GetFileAsync(image);
+            if (!file.IsSuccess || !Try(() => lockScreen.Image = Keep(image, _library.ImportImage(entry, file.Value!))))
+                problem = file.Message ?? StatusMessage;
+        }
+
         var items = profile.Appearance.Wallpaper?.Items ?? [];
         for (var i = 0; i < items.Count; i++)
         {
@@ -466,14 +472,6 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
                 continue;
             var file = await loaded.Value.Assets.GetFileAsync(items[i]);
             if (!file.IsSuccess || !Try(() => items[i] = Keep(items[i], _library.ImportImage(entry, file.Value!))))
-                problem = file.Message ?? StatusMessage;
-        }
-
-        if (profile.Software.Office?.ConfigurationFile is { RelativePath: not null } office)
-        {
-            var file = await loaded.Value.Assets.GetFileAsync(office);
-            // O SHA-256 do perfil é mantido: um arquivo trocado no caminho continua sendo recusado.
-            if (!file.IsSuccess || !Try(() => office.RelativePath = _library.ImportOfficeConfiguration(entry, file.Value!).RelativePath))
                 problem = file.Message ?? StatusMessage;
         }
 
@@ -502,52 +500,17 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         StatusMessage = Localizer.T("Command copied.");
     }
 
-    /// <summary>
-    /// Exporta o autounattend.xml com este perfil dentro dele. O plano da tela não muda: o que vai para o arquivo é uma cópia.
-    /// </summary>
+    /// <summary>Exporta o autounattend.xml, só com a instalação e o OOBE; o app e o perfil vão pela mídia WinPE.</summary>
     [RelayCommand]
     private async Task ExportAutounattendAsync()
     {
         if (IsBusy || !Persist())
             return;
 
-        await ExportWithProfileAsync(Unattend.SaveAnswerFileAsync);
-    }
-
-    private async Task ExportWithProfileAsync(Func<UnattendPlan, Task<bool>> save)
-    {
-        var profile = SelectedProfile.Profile;
-        var files = new List<UnattendEmbeddedFile>
-        {
-            new(UnattendMediaBundleBuilder.ProfileFileName, System.Text.Encoding.UTF8.GetBytes(ProvisioningProfileSerializer.Serialize(profile))),
-        };
-        if (!Try(() =>
-            {
-                if (profile.Software.Office?.ConfigurationFile?.RelativePath is { } office)
-                    files.Add(new(office, File.ReadAllBytes(Path.GetFullPath(office, _library.Directory))));
-            }))
-            return;
-
-        var saved = await save(UnattendFirstLogonBuilder.WithProfile(Unattend.Plan, files));
-        var notes = new List<string> { Unattend.StatusMessage };
-        if (saved)
-        {
-            notes.Add(Localizer.T("The profile goes inside the file. For it to be applied, put WinProvision.Store-*.msi in a WinProvision folder on the installation USB drive."));
-            if (profile.Appearance.Wallpaper?.Items.Any(item => item.RelativePath is not null) == true)
-                notes.Add(Localizer.T("The wallpaper images are not included in this file; use the zero-touch USB drive to include them."));
-        }
-
-        StatusMessage = string.Join(" ", notes);
-    }
-
-    /// <summary>Gera o <c>unattend.iso</c> com o mesmo arquivo de resposta.</summary>
-    [RelayCommand]
-    private async Task GenerateIsoAsync()
-    {
-        if (IsBusy || !Persist())
-            return;
-
-        await ExportWithProfileAsync(Unattend.SaveIsoAsync);
+        var saved = await Unattend.SaveAnswerFileAsync(Unattend.Plan);
+        StatusMessage = saved
+            ? Unattend.StatusMessage + " " + Localizer.T("The file only installs Windows. Use the WinProvision WinPE media to install the app and apply the profile.")
+            : Unattend.StatusMessage;
     }
 
     [RelayCommand]
@@ -573,79 +536,12 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
             StatusMessage = string.Format(Localizer.T("Profile saved to {0}."), target);
     }
 
-    /// <summary>Arquivos ao lado do perfil: imagens e o <c>configuration.xml</c> do Office.</summary>
+    /// <summary>Arquivos ao lado do perfil: as imagens.</summary>
     private static IEnumerable<string> RelativeFiles(ProvisioningProfile profile) =>
-        (profile.Appearance.Wallpaper?.Items ?? []).Append<ProfileFileRef?>(profile.Software.Office?.ConfigurationFile)
-            .Select(item => item?.RelativePath)
+        (profile.Appearance.Wallpaper?.Items ?? []).Select(item => item.RelativePath)
+            .Append(profile.Appearance.LockScreen?.Image?.RelativePath)
             .OfType<string>()
             .Where(ProvisioningProfileValidator.IsSafeRelativePath);
-
-    /// <summary>Prepara uma pasta/pendrive zero-touch completo com XML, perfil, assets, manifesto SHA-256 e MSI (se disponível).</summary>
-    [RelayCommand]
-    private async Task ExportBundleAsync()
-    {
-        if (IsBusy || PickFolder is null || !Persist())
-            return;
-        if (!Unattend.IsXmlValid)
-        {
-            StatusMessage = Localizer.T("Fix the errors before saving.") + " " + string.Join(" ", Unattend.Problems.Select(problem => problem.Text));
-            return;
-        }
-
-        if (await PickFolder() is not { Length: > 0 } target)
-            return;
-
-        var msiPath = await FindInstallerAsync(target);
-        Try(() =>
-        {
-            var profile = SelectedProfile.Profile;
-            var profileBytes = System.Text.Encoding.UTF8.GetBytes(ProvisioningProfileSerializer.Serialize(profile));
-            var assets = new List<UnattendBundleAsset>();
-
-            foreach (var relative in RelativeFiles(profile))
-            {
-                var source = Path.GetFullPath(relative, _library.Directory);
-                if (File.Exists(source))
-                    assets.Add(new(source, relative));
-            }
-
-            var result = UnattendMediaBundleBuilder.Export(
-                new UnattendMediaBundleOptions
-                {
-                    Plan = Unattend.Plan,
-                    TargetDirectory = target,
-                    ProfileJsonBytes = profileBytes,
-                    ProfileAssets = assets,
-                    MsiPath = msiPath,
-                });
-
-            StatusMessage = result.Warnings.Any(warning => warning.Code == UnattendMediaBundleBuilder.MissingInstallerCode)
-                ? string.Format(Localizer.T("Files saved in {0}, but the WinProvision installer is missing: copy WinProvision.Store-*.msi to {1}. Without it, the profile is not applied."),
-                    result.TargetDirectory, Path.Combine(result.TargetDirectory, UnattendMediaBundleBuilder.WinProvisionFolder))
-                : string.Format(Localizer.T("Zero-touch media ready in {0} ({1} files)."), result.TargetDirectory, result.Files.Count);
-        });
-    }
-
-    /// <summary>O instalador que vai na mídia: ao lado do app ou, se a mídia ainda não tem um, o que a pessoa escolher.</summary>
-    private async Task<string?> FindInstallerAsync(string target)
-    {
-        const string pattern = "WinProvision.Store-*.msi";
-        if (Directory.EnumerateFiles(AppContext.BaseDirectory, pattern).FirstOrDefault() is { } bundled)
-            return bundled;
-
-        var folder = Path.Combine(target, UnattendMediaBundleBuilder.WinProvisionFolder);
-        if (Directory.Exists(folder)
-            && (Directory.EnumerateFiles(folder, pattern).Any() || File.Exists(Path.Combine(folder, "winprovision.exe"))))
-            return null;
-
-        if (Confirm is null || PickOpen is null
-            || !await Confirm(Localizer.T("WinProvision installer"),
-                Localizer.T("The media needs the WinProvision installer (.msi, version 2.0 or later) to apply the profile after Windows is installed. Choose the file now?"),
-                Localizer.T("Choose file")))
-            return null;
-
-        return await PickOpen(["*.msi"]) is { Length: > 0 } path ? path : null;
-    }
 
     // ---- Aplicação ----
 
@@ -654,6 +550,10 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
     /// <summary>Há um perfil em andamento que ainda não recebeu o pedido de cancelamento.</summary>
     [ObservableProperty]
     private bool _canCancelApply;
+
+    /// <summary>Vale para esta aplicação neste PC; não faz parte do perfil e começa desmarcada.</summary>
+    [ObservableProperty]
+    private bool _applyToNewUsers;
 
     [RelayCommand]
     private void CancelApply()
@@ -672,7 +572,7 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
         var entry = SelectedProfile;
         if (IsBusy || Confirm is null || !Persist()
             || !await Confirm(Localizer.T("Apply to this PC"),
-                string.Format(Localizer.T("The profile {0} will be applied now and may change programs, settings and Windows. Continue?"), "\"" + entry.Name + "\""),
+                string.Format(Localizer.T("The profile {0} will be applied now and may change settings and Windows. Continue?"), "\"" + entry.Name + "\""),
                 Localizer.T("Apply to this PC")))
             return;
 
@@ -686,17 +586,12 @@ public sealed partial class ProvisioningViewModel : ExtensionPageViewModelBase
             }
 
             StatusMessage = Localizer.T("Running the profile...");
-            var progress = new Progress<OperationProgress>(p =>
-            {
-                if (CanCancelApply && p.Message is { Length: > 0 } message)
-                    StatusMessage = message;
-            });
             using var applying = _applying = new CancellationTokenSource();
             CanCancelApply = true;
             ProvisioningReport report;
             try
             {
-                report = await _apply(loaded.Value, progress, applying.Token);
+                report = await _apply(loaded.Value, ApplyToNewUsers, applying.Token);
             }
             catch (OperationCanceledException) when (applying.IsCancellationRequested)
             {

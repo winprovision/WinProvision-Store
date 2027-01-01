@@ -28,14 +28,3 @@ public sealed class OemSection
     public string? SupportUrl { get; set; }
     public string? SupportPhone { get; set; }
 }
-
-/// <summary>Apaga arquivos temporários antigos. Arquivos em uso e atalhos para outras pastas ficam.</summary>
-public sealed class TempCleanupSection
-{
-    public const int DefaultAgeDays = 7;
-    public const int MaxAgeDays = 365;
-
-    public bool? UserTemp { get; set; }
-    public bool? WindowsTemp { get; set; }
-    public int? MinimumAgeDays { get; set; }
-}

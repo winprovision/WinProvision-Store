@@ -17,6 +17,13 @@ internal static partial class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // Janela ou tela de andamento do collection apply: processo à parte, antes da instância única e dos links.
+        if (args is [CollectionProgressChannel.Argument or CollectionProgressChannel.SetupArgument, _])
+        {
+            RegisterGlobalExceptionHandlers();
+            return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        }
+
         // Link winprovision:// (BLOCO-428): com o aplicativo já aberto, ele mostra o pacote e esta execução termina.
         if (PackageLink.FindIn(args) is { } link && HandOver(link))
             return 0;

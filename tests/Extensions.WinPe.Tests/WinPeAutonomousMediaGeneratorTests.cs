@@ -151,8 +151,8 @@ public sealed class WinPeAutonomousMediaGeneratorTests
         Assert.StartsWith(workRoot.WorkRootDirectory, stager.LastOutputDir!, StringComparison.OrdinalIgnoreCase);
         // Arquivos copiados para a pasta escolhida pelo usuário:
         Assert.True(fs.FileExists(@"C:\Out\WinPeFolder\sources\boot.wim"));
-        Assert.True(fs.FileExists(@"C:\Out\WinPeFolder\WinProvision\winpe-config.json"));
-        Assert.True(fs.FileExists(@"C:\Out\WinPeFolder\WinProvision\winpe-manifest.json"));
+        Assert.True(fs.FileExists(@"C:\Out\WinPeFolder\WinProvision\WinPE\winpe-config.json"));
+        Assert.True(fs.FileExists(@"C:\Out\WinPeFolder\WinProvision\WinPE\winpe-manifest.json"));
         Assert.True(fs.FileExists($@"C:\Out\WinPeFolder\{WinPeAutonomousMediaStager.MediaMarkerFileName}"));
         // Subpasta protegida da execução foi removida ao final:
         Assert.False(fs.DirectoryExists(workRoot.LastSession!.RunDirectory));
@@ -355,6 +355,53 @@ public sealed class WinPeAutonomousMediaGeneratorTests
         Assert.Equal(0, bootBuilder.Calls);
     }
 
+    [Theory]
+    [InlineData("Users", null, false)]
+    [InlineData("Administrators", "Beltrano", false)]
+    [InlineData("Administrators", "Fulano", true)]
+    [InlineData("Administrators;Power Users", "Administrator", true)]
+    [InlineData("Administrators", null, true)]
+    public async Task GenerateAsync_RequiresTheFirstAndTheAutoLogonAccountsToBeAdministrators(string firstGroup, string? autoLogon, bool accepted)
+    {
+        var logon = autoLogon is null ? "" : $"<AutoLogon><Enabled>true</Enabled><Username>{autoLogon}</Username></AutoLogon>";
+        var fs = CreateBaseFs();
+        fs.AddTextFile(AnswerPath,
+            $"""
+            <unattend xmlns="urn:schemas-microsoft-com:unattend">
+              <settings pass="oobeSystem">
+                <component name="Microsoft-Windows-Shell-Setup">
+                  <UserAccounts><LocalAccounts>
+                    <LocalAccount><Name>Fulano</Name><Group>{firstGroup}</Group></LocalAccount>
+                    <LocalAccount><Name>Beltrano</Name><Group>Users</Group></LocalAccount>
+                  </LocalAccounts></UserAccounts>
+                  {logon}
+                </component>
+              </settings>
+            </unattend>
+            """);
+        var bootBuilder = new FakeBootImageBuilder(fs);
+        var generator = CreateGenerator(fs, bootBuilder, new FakeMediaStager(fs), new FakeIsoBuilder(), new FakeUsbCreator());
+
+        // A exigência é do WinProvision: só vale quando há pasta App para preparar o computador.
+        fs.CreateDirectory(AppFolder);
+        fs.AddTextFile(AppFolder + @"\WinProvision.Store-9.9.9-x64.msi", "msi");
+
+        var withoutApp = await generator.GenerateAsync(CreateRequest(WinPeOutputTarget.Iso));
+        Assert.True(withoutApp.IsSuccess, withoutApp.Message);
+        var calls = bootBuilder.Calls;
+
+        var result = await generator.GenerateAsync(CreateRequest(WinPeOutputTarget.Iso) with { BootstrapSourceDirectory = AppFolder });
+
+        Assert.True(result.IsSuccess == accepted, result.Message);
+        if (!accepted)
+        {
+            Assert.Contains("não é administradora", result.Message, StringComparison.Ordinal);
+            Assert.Equal(calls, bootBuilder.Calls);
+        }
+    }
+
+    private const string AppFolder = @"C:\Source\App";
+
     private static WinPeAutonomousMediaGenerator CreateGenerator(
         FakeBuildFileSystem fs,
         IWinPeBootImageBuilder bootBuilder,
@@ -550,9 +597,9 @@ public sealed class WinPeAutonomousMediaGeneratorTests
             progress?.Report(new OperationProgress("media.done", 100, "Staging ok"));
 
             var bootWim = Path.Combine(request.OutputDirectory, "sources", "boot.wim");
-            var config = Path.Combine(request.OutputDirectory, "WinProvision", "winpe-config.json");
-            var manifest = Path.Combine(request.OutputDirectory, "WinProvision", "winpe-manifest.json");
-            var answer = Path.Combine(request.OutputDirectory, "autounattend.xml");
+            var config = Path.Combine(request.OutputDirectory, "WinProvision", "WinPE", "winpe-config.json");
+            var manifest = Path.Combine(request.OutputDirectory, "WinProvision", "WinPE", "winpe-manifest.json");
+            var answer = Path.Combine(request.OutputDirectory, "WinProvision", "Unattend", "autounattend.xml");
             fs.AddTextFile(Path.Combine(request.OutputDirectory, WinPeAutonomousMediaStager.MediaMarkerFileName), "marker");
             fs.AddFile(bootWim, [1, 2, 3]);
             fs.AddTextFile(config, "{}");

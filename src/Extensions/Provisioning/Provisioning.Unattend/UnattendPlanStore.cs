@@ -1,8 +1,8 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
-using System.Xml.Linq;
+using System.Text.RegularExpressions;
+using WinProvision.Contracts.Provisioning;
 
 namespace WinProvision.Providers.Provisioning.Unattend;
 
@@ -10,34 +10,60 @@ namespace WinProvision.Providers.Provisioning.Unattend;
 [JsonSerializable(typeof(UnattendPlan))]
 internal sealed partial class UnattendJsonContext : JsonSerializerContext;
 
-/// <summary>
-/// Cópia do plano dentro de <c>Extensions</c>. Nenhuma senha é gravada aqui: elas são relidas dos elementos
-/// padrão do próprio XML. O hash detecta edição manual do arquivo.
-/// </summary>
-public static class UnattendPlanStore
+/// <summary>Leitura e gravação do plano em JSON.</summary>
+public static partial class UnattendPlanStore
 {
-    internal const string ElementName = "Plan";
+    private static readonly (string Section, string Field)[] Removed =
+    [
+        ("Appearance", ""), ("AccountsAndNetwork", "DisableCoreIsolation"), ("System", "Tweaks"), ("System", "NumLock"),
+        ("System", "CapsLock"), ("System", "ScrollLock"), ("System", "StickyKeys"), ("System", "StickyKeyFlags"),
+        ("AppsAndScripts", "RemovedApps"), ("AppsAndScripts", "AppLockerPolicyXml"), ("AppsAndScripts", "ExtraComponents"),
+    ];
 
-    /// <summary>Ignora a indentação entre elementos, que o documento lido traz e o gerado não.</summary>
-    internal static string Hash(XDocument documentWithoutPlan)
+    /// <summary>Ajuste que deixou a lista de <c>System.Tweaks</c> e virou um campo próprio do plano.</summary>
+    private const string EncryptionTweak = "PreventDeviceEncryption";
+
+    private static bool IsEncryptionTweak(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<string>(out var id) && id == EncryptionTweak;
+
+    /// <summary>
+    /// Escolhas de um plano salvo que o arquivo de resposta já não leva. Campos com o valor padrão antigo não contam.
+    /// </summary>
+    public static IReadOnlyList<string> RemovedChoices(string json)
     {
-        var copy = new XDocument(documentWithoutPlan);
-        copy.DescendantNodes().OfType<XText>()
-            .Where(text => string.IsNullOrWhiteSpace(text.Value) && text.Parent?.HasElements != false)
-            .ToList()
-            .ForEach(text => text.Remove());
-        var canonical = UnattendXmlBuilder.Serialize(copy).ReplaceLineEndings("\n");
-        return Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(canonical)));
+        if (JsonNode.Parse(json) is not JsonObject stored)
+            return [];
+
+        var found = new List<string>();
+        foreach (var (section, field) in Removed)
+        {
+            var node = field.Length == 0 ? stored[section] : (stored[section] as JsonObject)?[field];
+            if ((section, field) == ("System", "Tweaks") && node is JsonArray tweaks ? !tweaks.All(IsEncryptionTweak) : IsChosen(node))
+                found.Add(field.Length == 0 ? section : $"{section}.{field}");
+        }
+
+        if (stored["AccountsAndNetwork"]?["AutoLogon"] is JsonValue logon && logon.TryGetValue<string>(out var mode) && mode == "None")
+            found.Add("AccountsAndNetwork.AutoLogon");
+        if (stored["AppsAndScripts"]?["Scripts"] is JsonArray scripts && scripts.Any(script =>
+                script?["Content"]?.ToString().Contains(ProvisioningMediaLayout.AnswerFileScriptMarker, StringComparison.Ordinal) == true))
+        {
+            found.Add("AppsAndScripts.Scripts (WinProvision)");
+        }
+
+        return found;
     }
 
-    internal static XElement ToElement(UnattendPlan plan, string hash) => new(
-        UnattendXmlBuilder.Extensions + ElementName,
-        new XAttribute("sha256", hash),
-        JsonSerializer.Serialize(WithoutSecrets(plan), UnattendJsonContext.Default.UnattendPlan));
+    private static bool IsChosen(JsonNode? node) => node switch
+    {
+        JsonObject section => section.Any(p => IsChosen(p.Value)),
+        JsonArray list => list.Count > 0,
+        JsonValue value when value.TryGetValue<bool>(out var on) => on,
+        JsonValue value when value.TryGetValue<string>(out var text) => text is not ("" or "Default" or "Box" or "HideHiddenAndSystem"),
+        _ => false,
+    };
 
     private static UnattendPlan WithoutSecrets(UnattendPlan plan) => plan with
     {
-        // A chave continua nos elementos padrão do XML, de onde a importação a relê.
         General = plan.General with { ProductKey = "" },
         AccountsAndNetwork = plan.AccountsAndNetwork with
         {
@@ -72,15 +98,49 @@ public static class UnattendPlanStore
             || accounts.Wifi.Password.Length > 0 || accounts.Wifi.ProfileXml.Length > 0;
     }
 
-    /// <summary>Sobrepõe o JSON salvo aos valores padrão, para que campos ausentes não virem <c>null</c>.</summary>
+    /// <summary>
+    /// Sobrepõe o JSON salvo aos valores padrão, para que campos ausentes não virem <c>null</c>. Campos que saíram do
+    /// produto são ignorados.
+    /// </summary>
     public static UnattendPlan? FromJson(string json)
     {
         var defaults = JsonSerializer.SerializeToNode(new UnattendPlan(), UnattendJsonContext.Default.UnattendPlan)!.AsObject();
         if (JsonNode.Parse(json) is not JsonObject stored)
             return null;
+        // Com contas locais o logon automático agora é obrigatório: a opção antiga de desligá-lo quebraria a leitura.
+        if (stored["AccountsAndNetwork"] is JsonObject accounts && accounts["AutoLogon"] is JsonValue logon
+            && logon.TryGetValue<string>(out var mode) && mode == "None")
+        {
+            accounts.Remove("AutoLogon");
+        }
+
+        if (stored["System"] is JsonObject system && system["Tweaks"] is JsonArray chosen && chosen.Any(IsEncryptionTweak))
+            system[EncryptionTweak] = true;
+
         Overlay(defaults, stored);
-        return defaults.Deserialize(UnattendJsonContext.Default.UnattendPlan);
+        return defaults.Deserialize(UnattendJsonContext.Default.UnattendPlan) is { } plan ? WithoutOldTrigger(plan) : null;
     }
+
+    /// <summary>
+    /// Um plano antigo guarda nos scripts o trecho que aplicava a pasta do App; hoje quem faz isso é a mídia WinPE.
+    /// </summary>
+    private static UnattendPlan WithoutOldTrigger(UnattendPlan plan) => plan with
+    {
+        AppsAndScripts = plan.AppsAndScripts with
+        {
+            Scripts =
+            [
+                .. plan.AppsAndScripts.Scripts
+                    .Select(script => script.Content.Contains(ProvisioningMediaLayout.AnswerFileScriptMarker, StringComparison.Ordinal)
+                        ? script with { Content = OldTrigger().Replace(script.Content.ReplaceLineEndings("\n"), "").Trim() }
+                        : script)
+                    .Where(script => script.Content.Length > 0),
+            ],
+        },
+    };
+
+    [GeneratedRegex(ProvisioningMediaLayout.AnswerFileScriptMarker + @"\n.*?Out-File -FilePath \$log[^\n]*;", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
+    private static partial Regex OldTrigger();
 
     private static void Overlay(JsonObject target, JsonObject source)
     {

@@ -8,14 +8,14 @@ public sealed class AdvancedSchemaTests
     [Fact]
     public void AdvancedFieldsRoundTripAndStayAbsentWhenUnused()
     {
-        var empty = ProvisioningProfileSerializer.Serialize(new() { SchemaVersion = 2 });
+        var empty = ProvisioningProfileSerializer.Serialize(new() { SchemaVersion = 3 });
         Assert.DoesNotContain("terminal", empty, StringComparison.Ordinal);
         Assert.DoesNotContain("networkDrives", empty, StringComparison.Ordinal);
         Assert.Null(ProvisioningProfileSerializer.Parse(empty).Value!.System.EnvironmentVariables);
 
         var json = ProvisioningProfileSerializer.Serialize(new()
         {
-            SchemaVersion = 2,
+            SchemaVersion = 3,
             System = new()
             {
                 Terminal = new() { DefaultProfile = "Cmd", ColorScheme = "Campbell", FontFace = "Cascadia Mono", FontSize = 12 },
@@ -47,7 +47,7 @@ public sealed class AdvancedSchemaTests
     [InlineData("""{"networkDrives":[{"letter":"Z:","path":"\\\\srv\\a","password":"x"}]}""")]
     [InlineData("""{"networkDrives":[{"letter":"Z:","path":"\\\\srv\\a"},{"letter":"z:","path":"\\\\srv\\b"}]}""")]
     public void InvalidValuesAreRejected(string body) =>
-        Assert.False(ProvisioningProfileSerializer.Parse("{\"schemaVersion\":2,\"system\":" + body + "}").IsSuccess);
+        Assert.False(ProvisioningProfileSerializer.Parse("{\"schemaVersion\":3,\"system\":" + body + "}").IsSuccess);
 
     [Fact]
     public void ExtensionIsNormalized() => Assert.Equal(".json", ProvisioningProfileValidator.NormalizeExtension(" JSON "));

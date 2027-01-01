@@ -1,6 +1,7 @@
 using System.Text;
 using WinProvision.Contracts.Execution;
 using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Provisioning;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Core.Diagnostics;
 using WinProvision.Core.Elevation;
@@ -625,11 +626,11 @@ public sealed class WinPeUsbMediaCreator : IWinPeUsbMediaCreator
         if (!HasNonEmptyFile(bootFiles, "sources/boot.wim"))
             return Fail<StagingCopyPlan>(OperationErrorCode.PackageNotFound, "Arquivo obrigatório 'sources\\boot.wim' ausente ou vazio.");
 
-        var requiredConfig = $"{WinPeConfigLoader.WinProvisionFolderName}/{WinPeAutonomousConfig.DefaultFileName}";
+        var requiredConfig = ProvisioningMediaLayout.WinPeConfigRelativePath.Replace('\\', '/');
         if (!HasNonEmptyFile(dataFiles, requiredConfig))
             return Fail<StagingCopyPlan>(OperationErrorCode.PackageNotFound, $"Arquivo obrigatório '{requiredConfig}' ausente ou vazio.");
 
-        var requiredManifest = $"{WinPeConfigLoader.WinProvisionFolderName}/{WinPeManifest.DefaultFileName}";
+        var requiredManifest = ProvisioningMediaLayout.WinPeManifestRelativePath.Replace('\\', '/');
         if (!HasNonEmptyFile(dataFiles, requiredManifest))
             return Fail<StagingCopyPlan>(OperationErrorCode.PackageNotFound, $"Arquivo obrigatório '{requiredManifest}' ausente ou vazio.");
 

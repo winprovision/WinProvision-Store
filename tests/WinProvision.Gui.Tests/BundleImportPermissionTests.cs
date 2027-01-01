@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using WinProvision.Gui.Features.Bundles;
+using WinProvision.Platform.InstallOptions;
 using Xunit;
 
 namespace WinProvision.Gui.Tests;
@@ -26,8 +26,8 @@ public sealed class BundleImportPermissionTests
         Assert.Equal(arguments, options.ContainsKey("CustomArguments"));
         Assert.Equal(commands, options.ContainsKey("PreInstallCommand"));
         Assert.Equal(commands, options.ContainsKey("PostUpdateCommand"));
-        Assert.Equal(arguments, findings.Single(f => f.Label.StartsWith("Argumentos personalizados de instalação")).KeptByPermission);
-        Assert.Equal(!commands, findings.Single(f => f.Label == "Comando antes da instalação").Removed);
+        Assert.Equal(arguments, findings.Single(f => f.Label == "Custom arguments for installation").KeptByPermission);
+        Assert.Equal(!commands, findings.Single(f => f.Label == "Command before installation").Removed);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Text;
 using WinProvision.Contracts.Operations;
+using WinProvision.Contracts.Provisioning;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Extensions.WinPe;
 using WinProvision.Gui.Features.WinPe;
@@ -14,6 +15,14 @@ public sealed class WinPeAutonomousViewModelTests
     private const string DismPath = @"C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\DISM\dism.exe";
     private const string WinPePath = @"C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Windows Preinstallation Environment\amd64\en-us\winpe.wim";
     private const string OscdimgPath = @"C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe";
+
+    [Fact]
+    public void DefaultAnswerFileRelativePathMatchesMediaLayout()
+    {
+        var vm = CreateViewModel(ReadyStatus());
+        var config = vm.Config.BuildConfig();
+        Assert.Equal(ProvisioningMediaLayout.AnswerFileRelativePath, config.AnswerFile.RelativePath);
+    }
 
     [Fact]
     public async Task GenerateIsDisabledWhileConfigOrEnvironmentIsInvalidAndShowsValidatorErrors()
@@ -354,6 +363,64 @@ public sealed class WinPeAutonomousViewModelTests
     }
 
     [Fact]
+    public async Task LinkedAppFolderBlocksGeneration()
+    {
+        var root = Directory.CreateTempSubdirectory("winpe-app-link-");
+        var link = Path.Combine(root.FullName, "link");
+        try
+        {
+            var target = root.CreateSubdirectory("real").FullName;
+            File.WriteAllText(Path.Combine(target, "WinProvision.Store-2.0.0-x64.msi"), "msi");
+            // Junção: não exige administrador, ao contrário do link simbólico.
+            using (var mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", link, target])
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!)
+            {
+                await mklink.WaitForExitAsync();
+                Assert.Equal(0, mklink.ExitCode);
+            }
+
+            var vm = CreateViewModel(ReadyStatus());
+            await vm.CheckAsync();
+            vm.Config.BootstrapSourceDirectory = link;
+            vm.Revalidate();
+
+            Assert.Contains(vm.ValidationErrors, e => e.Code == "ui.appFolder.link");
+            Assert.False(vm.CanGenerate);
+        }
+        finally
+        {
+            // A junção sai primeiro, sem recursão: não apaga o destino.
+            if (Directory.Exists(link))
+                Directory.Delete(link);
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task AppFolderWithoutInstallerBlocksGeneration()
+    {
+        var folder = Directory.CreateTempSubdirectory("winpe-app-");
+        try
+        {
+            var vm = CreateViewModel(ReadyStatus());
+            await vm.CheckAsync();
+
+            vm.Config.BootstrapSourceDirectory = folder.FullName;
+            vm.Revalidate();
+            Assert.Contains(vm.ValidationErrors, e => e.Code == "ui.appFolder.msi");
+            Assert.False(vm.CanGenerate);
+
+            File.WriteAllText(Path.Combine(folder.FullName, "WinProvision.Store-2.0.0-x64.msi"), "msi");
+            vm.Revalidate();
+            Assert.DoesNotContain(vm.ValidationErrors, e => e.Code == "ui.appFolder.msi");
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task GenerateMediaCanBeCancelledWithoutError()
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -684,6 +751,30 @@ public sealed class WinPeAutonomousViewModelTests
         Assert.Equal(Localizer.T("Wipe scope, Windows disk selection, partitions, CompactOS and paging file."), config.DiskSectionSubtitle);
         Assert.Equal(Localizer.T("Countdown before wiping, repeat-install protection, battery checks, post-install action and error shell."), config.SafetySectionSubtitle);
         Assert.True(config.ShowDiskTieBreakerOrSecondaryRow);
+    }
+
+    [Fact]
+    public async Task TheAnswerFileIsBuiltBeforeTheAppFolderSoAnInvalidPlanDownloadsNothing()
+    {
+        var mediaClient = new FakeMediaClient();
+        var vm = CreateViewModel(ReadyStatus(), mediaClient: mediaClient,
+            answerFileService: new FakeAnswerFileService([]));
+        var prepared = false;
+        vm.PrepareAppFolder = (_, _, _) =>
+        {
+            prepared = true;
+            return Task.FromResult(OperationResults.Ok<string?>(null));
+        };
+        await vm.CheckAsync();
+        vm.Config.OutputTarget = vm.Config.OutputTargets.First(c => c.Value == WinPeOutputTarget.Iso);
+        vm.Config.IsoOutputPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".iso");
+        vm.Config.AnswerFileMode = vm.Config.AnswerFileModes.Single(m => m.Value == WinPeAnswerFileMode.FromProvisioning);
+
+        await vm.GenerateMediaAsync();
+
+        Assert.NotEmpty(vm.ErrorMessage);
+        Assert.False(prepared);
+        Assert.Equal(0, mediaClient.Calls);
     }
 
     private static WinPeViewModel CreateViewModel(

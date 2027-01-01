@@ -6,7 +6,7 @@ namespace WinProvision.Contracts.WinPe;
 /// <param name="Sha256">Hash SHA-256 em hexadecimal minúsculo (64 caracteres).</param>
 public sealed record WinPeManifestFileEntry(string RelativePath, long SizeBytes, string Sha256);
 
-/// <summary>Manifesto gravado em <c>WinProvision\winpe-manifest.json</c>.</summary>
+/// <summary>Manifesto gravado em <c>WinProvision\WinPE\winpe-manifest.json</c>.</summary>
 public sealed record WinPeManifest(
     int SchemaVersion,
     Guid MediaId,

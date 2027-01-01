@@ -81,7 +81,7 @@ Principais áreas e arquivos adaptados:
 
 - **Copyright:** Copyright (c) 2024-2026 Christoph Schneegans — **MIT License**
 - **Origem:** <https://github.com/cschneegans/unattend-generator>
-- **Escopo de reuso:** tabelas, scripts de apoio e lógica de geração do arquivo de resposta em `src/Extensions/Provisioning/Provisioning.Unattend/` (catálogos, `Resources/`, script do Windows PE, DiskPart e comandos por estágio).
+- **Escopo de reuso:** tabelas, scripts de apoio e lógica de geração do arquivo de resposta em `src/Extensions/Provisioning/Provisioning.Unattend/` (catálogos e comandos por estágio), catálogos de aplicativos removíveis, ícones da Área de Trabalho e pastas do Iniciar em `src/Foundation/WinProvision.Contracts/Provisioning/WindowsCatalogs.cs` e, adaptados para um Windows já instalado, os comandos e tarefas agendadas de `src/Extensions/Provisioning/Provisioning.Profile/` (`WindowsActions.cs`, `ProfileChanges.cs` e `Resources/`).
 
 ```text
 MIT License
@@ -146,6 +146,7 @@ Gerenciadas centralmente em `Directory.Packages.props` (exceto pacotes exclusivo
   - **Copyright:** Copyright (c) 2020 Microsoft Corporation — **MIT License**
   - **Origem:** <https://github.com/microsoft/fluentui-system-icons> (licença em `src/Platform/Platform.Icons/Assets/Icons/ui/LICENSE`; aviso em `ui/NOTICE.md`).
   - **Uso:** SVGs em `src/Platform/Platform.Icons/Assets/Icons/fluent/` (`mcp/` com `source-manifest.json` e SHA-256 por arquivo; `owner/` com ícones monocromáticos de `currentColor`), manifestos `icons.json`, `icons.schema.json`, `icon-sources.json` e `icon-manifest.json`, além dos ícones em `src/Apps/WinProvision.Gui/Assets/Symbols/` (com `LICENSE`). Embutidos em `WinProvision.Gui.csproj` como `AvaloniaResource` (`avares://WinProvision.Gui/Assets/Icons/fluent/...`).
+  - `ui/actions/subtract.svg` e `ui/status/wifi-off.svg` são contornos dos glifos da fonte distribuída no pacote NuGet `FluentIcons.WinUI` `2.2.344` (<https://github.com/davidxuang/FluentIcons>, MIT), com os mesmos desenhos do Fluent UI System Icons.
   - Os SVGs `Assets/Symbols/open_folder.svg` e `clipboard_list.svg` provêm do UniGetUI (`src/UniGetUI.Avalonia/`, MIT, Copyright (c) 2025 Martí Climent).
 - **GitHub Octicons** (`primer/octicons`)
   - **Copyright:** Copyright (c) GitHub Inc. — **MIT License**
