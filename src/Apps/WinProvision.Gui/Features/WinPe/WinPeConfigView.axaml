@@ -135,7 +135,7 @@
             </Grid>
           </Expander.Header>
           <StackPanel Spacing="12" Margin="0,8,0,0">
-            <TextBlock Classes="winpe-hint" Text="{t:Translate 'Official ESD download in WinPE or local ESD/WIM/SWM file. Windows system, version and edition follow the selector at the top (x64).'}"/>
+            <TextBlock Classes="winpe-hint" IsVisible="{Binding !Config.IsInteractiveMode}" Text="{t:Translate 'Official ESD download in WinPE or local ESD/WIM/SWM file. Windows system, version and edition follow the selector at the top (x64).'}"/>
             <StackPanel Spacing="6">
               <TextBlock Classes="winpe-label" Text="{t:Translate Image source}"/>
               <ListBox Classes="un-segment" SelectionMode="AlwaysSelected" ItemsSource="{Binding Config.ImageSources}" SelectedItem="{Binding Config.ImageSource}"
