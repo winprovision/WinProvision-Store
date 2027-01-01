@@ -174,7 +174,7 @@
               <StackPanel Spacing="8">
                 <TextBlock Text="{Binding OfficialImageStatusText}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                 <TextBlock Classes="winpe-hint" TextWrapping="Wrap"
-                           Text="{t:Translate 'Stored outside boot.wim (sources\install.esd). Requires a 16 GB+ USB drive or an NTFS/exFAT destination for files of 4 GB or larger.'}"/>
+                           Text="{t:Translate 'Stored outside boot.wim, as install.esd in the sources folder. Requires a 16 GB+ USB drive or an NTFS/exFAT destination for files of 4 GB or larger.'}"/>
                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                   <StackPanel Spacing="2" VerticalAlignment="Center">
                     <TextBlock Classes="winpe-label" Text="{t:Translate 'Image cache:'}"/>

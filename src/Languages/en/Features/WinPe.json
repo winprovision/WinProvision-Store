@@ -292,6 +292,6 @@
   "Official image download service is not available.": "Official image download service is not available.",
   "Checking and downloading official Windows image...": "Checking and downloading official Windows image...",
   "Failed to download official Windows image.": "Failed to download official Windows image.",
-  "Stored outside boot.wim (sources\\install.esd). Requires a 16 GB+ USB drive or an NTFS/exFAT destination for files of 4 GB or larger.": "Stored outside boot.wim (sources\\install.esd). Requires a 16 GB+ USB drive or an NTFS/exFAT destination for files of 4 GB or larger.",
+  "Stored outside boot.wim, as install.esd in the sources folder. Requires a 16 GB+ USB drive or an NTFS/exFAT destination for files of 4 GB or larger.": "Stored outside boot.wim, as install.esd in the sources folder. Requires a 16 GB+ USB drive or an NTFS/exFAT destination for files of 4 GB or larger.",
   "Image cache:": "Image cache:"
 }

@@ -292,6 +292,6 @@
   "Official image download service is not available.": "O serviço de download da imagem oficial não está disponível.",
   "Checking and downloading official Windows image...": "Verificando e baixando a imagem oficial do Windows...",
   "Failed to download official Windows image.": "Falha ao baixar a imagem oficial do Windows.",
-  "Stored outside boot.wim (sources\\install.esd). Requires a 16 GB+ USB drive or an NTFS/exFAT destination for files of 4 GB or larger.": "Gravada fora do boot.wim (sources\\install.esd). Exige pendrive de 16 GB+ ou destino NTFS/exFAT para arquivos de 4 GB ou mais.",
+  "Stored outside boot.wim, as install.esd in the sources folder. Requires a 16 GB+ USB drive or an NTFS/exFAT destination for files of 4 GB or larger.": "Gravada fora do boot.wim, como install.esd na pasta sources. Exige pendrive de 16 GB+ ou destino NTFS/exFAT para arquivos de 4 GB ou mais.",
   "Image cache:": "Cache de imagens:"
 }
