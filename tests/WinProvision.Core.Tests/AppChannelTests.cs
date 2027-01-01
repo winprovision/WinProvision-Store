@@ -3,6 +3,12 @@ using Xunit;
 
 namespace WinProvision.Core.Tests;
 
+// O canal depende do pool de threads e o cliente só espera 400 ms pela conexão. Com o pool ocupado por outros testes em
+// paralelo, o pedido volta nulo sem haver defeito no canal.
+[CollectionDefinition("AppChannel", DisableParallelization = true)]
+public sealed class AppChannelCollectionDefinition;
+
+[Collection("AppChannel")]
 public sealed class AppChannelTests
 {
     private readonly string _pipe = $"wp-test-{Guid.NewGuid():N}";
@@ -21,8 +27,10 @@ public sealed class AppChannelTests
         var first = await AppChannel.SendAsync(AppChannel.Status, "", _pipe, default);
         var second = await AppChannel.SendAsync(AppChannel.Open, "winprovision://package?id=a b", _pipe, default);
 
-        Assert.Equal("Ação", Assert.Single(first!.Updates!).Name);
-        Assert.True(second!.Ok);
+        Assert.NotNull(first);
+        Assert.NotNull(second);
+        Assert.Equal("Ação", Assert.Single(first.Updates!).Name);
+        Assert.True(second.Ok);
         Assert.Equal(["status|", "open|winprovision://package?id=a b"], received);
         await stop.CancelAsync();
         await server.WaitAsync(TimeSpan.FromSeconds(5));
