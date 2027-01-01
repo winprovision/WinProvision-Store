@@ -34,7 +34,7 @@
       <Setter Property="BorderBrush" Value="Transparent"/>
     </Style>
     <Style Selector="Button.pa-tile.on">
-      <Setter Property="BorderBrush" Value="#4CC2FF"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource PvAccentBrush}"/>
     </Style>
   </UserControl.Styles>
 
@@ -129,7 +129,7 @@
                       <Panel Width="100" Height="58">
                         <Border Background="#20808080" CornerRadius="3"/>
                         <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
-                        <Border IsVisible="{Binding IsSelected}" Background="#4CC2FF" CornerRadius="9" Width="18" Height="18" Margin="3"
+                        <Border IsVisible="{Binding IsSelected}" Background="{DynamicResource PvAccentBrush}" CornerRadius="9" Width="18" Height="18" Margin="3"
                                 HorizontalAlignment="Right" VerticalAlignment="Top">
                           <TextBlock Text="✓" Foreground="Black" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>

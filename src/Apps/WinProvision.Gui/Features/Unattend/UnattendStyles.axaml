@@ -44,8 +44,8 @@
       <Setter Property="Padding" Value="14,6"/>
     </Style>
     <Style Selector="ListBox.un-segment ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#264CB4F5"/>
-      <Setter Property="BorderBrush" Value="#4CB4F5"/>
+      <Setter Property="Background" Value="{DynamicResource SettingsCardHoverBackground}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentButtonBackground}"/>
     </Style>
     <Style Selector="CheckBox.un-toggle">
       <Setter Property="Margin" Value="0,0,16,4"/>

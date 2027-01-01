@@ -6,6 +6,14 @@
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningHubView"
              x:DataType="vm:ProvisioningHubViewModel">
 
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://WinProvision.Gui/Features/Provisioning/ProvisioningPalette.axaml"/>
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </UserControl.Resources>
+
   <UserControl.Styles>
     <!-- As linhas usam a largura toda, como os expansores (o SettingsCard recua 40 px por padrão). -->
     <Style Selector="vm|SettingsRow Border.settings-card">
@@ -15,8 +23,8 @@
       <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Padding" Value="18,16"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="20,18"/>
     </Style>
     <Style Selector="Border.pv-inner">
       <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
@@ -27,8 +35,8 @@
     </Style>
     <!-- O perfil em uso tem a barra azul à esquerda. -->
     <Style Selector="Border.pv-inner.selected">
-      <Setter Property="BorderBrush" Value="#4CC2FF"/>
-      <Setter Property="BorderThickness" Value="3,1,1,1"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource PvAccentBrush}"/>
+      <Setter Property="BorderThickness" Value="4,1,1,1"/>
     </Style>
     <Style Selector="TextBlock.pv-title">
       <Setter Property="FontSize" Value="17"/>
@@ -56,9 +64,9 @@
       <Setter Property="BorderThickness" Value="1"/>
     </Style>
     <Style Selector="ToggleButton.pv-seg:checked /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#4CC2FF"/>
-      <Setter Property="BorderBrush" Value="#4CC2FF"/>
-      <Setter Property="Foreground" Value="#000000"/>
+      <Setter Property="Background" Value="{DynamicResource PvAccentBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource PvAccentBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource PvOnAccentBrush}"/>
     </Style>
     <!-- Selo discreto de origem (autounattend.xml, CLI · WinGet, CLI · ODT). -->
     <Style Selector="Border.pv-badge">
@@ -72,7 +80,7 @@
       <Setter Property="Opacity" Value="0.75"/>
     </Style>
     <Style Selector="Border.pv-warning">
-      <Setter Property="Background" Value="#26E0A030"/>
+      <Setter Property="Background" Value="{DynamicResource PvWarningBrush}"/>
       <Setter Property="CornerRadius" Value="8"/>
       <Setter Property="Padding" Value="14,12"/>
     </Style>
@@ -85,28 +93,32 @@
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     </Style>
-    <!-- Stepper: sublinhado azul na etapa ativa, check nas concluídas. -->
+    <!-- Trilho da sequência: cada etapa é um trecho da mesma linha (feita, atual, por fazer). -->
     <Style Selector="Button.pv-step">
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="BorderThickness" Value="0,0,0,2"/>
-      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0,3,0,0"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
       <Setter Property="CornerRadius" Value="0"/>
-      <Setter Property="Padding" Value="8,8"/>
-      <Setter Property="Opacity" Value="0.6"/>
+      <Setter Property="Padding" Value="4,10,20,10"/>
+      <Setter Property="MinWidth" Value="168"/>
+      <Setter Property="Margin" Value="0,0,3,0"/>
     </Style>
     <Style Selector="Button.pv-step.done">
-      <Setter Property="Opacity" Value="0.85"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource PvDoneBrush}"/>
     </Style>
     <Style Selector="Button.pv-step.active">
-      <Setter Property="BorderBrush" Value="#4CC2FF"/>
-      <Setter Property="Opacity" Value="1"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource PvAccentBrush}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
-    <Style Selector="Button.pv-step:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="Button.pv-step /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
+    </Style>
+    <Style Selector="Button.pv-step.done /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource PvDoneBrush}"/>
     </Style>
     <Style Selector="Button.pv-step.active /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="BorderBrush" Value="#4CC2FF"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource PvAccentBrush}"/>
     </Style>
     <Style Selector="Border.pv-chip">
       <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
@@ -156,48 +168,76 @@
       <Setter Property="MinWidth" Value="170"/>
     </Style>
     <StyleInclude Source="avares://WinProvision.Gui/Features/Unattend/UnattendStyles.axaml"/>
+    <!-- Abas em pílula: a ativa é preenchida, sem a barrinha padrão. -->
     <Style Selector="TabItem">
       <Setter Property="FontSize" Value="14"/>
       <Setter Property="MinHeight" Value="36"/>
+      <Setter Property="Padding" Value="16,6"/>
+      <Setter Property="Margin" Value="0,0,6,0"/>
+      <Setter Property="CornerRadius" Value="18"/>
+    </Style>
+    <Style Selector="TabItem /template/ Border#PART_SelectedPipe">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="TabItem /template/ Border#PART_LayoutRoot">
+      <Setter Property="CornerRadius" Value="18"/>
+    </Style>
+    <Style Selector="TabItem:selected /template/ Border#PART_LayoutRoot">
+      <Setter Property="Background" Value="{DynamicResource PvAccentBrush}"/>
+    </Style>
+    <!-- Só o cabeçalho: o conteúdo da aba é filho lógico do TabItem e herdaria a cor. -->
+    <Style Selector="TabItem:selected StackPanel.pv-tab > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource PvOnAccentBrush}"/>
+    </Style>
+    <Style Selector="TabItem:selected StackPanel.pv-tab > c|SvgIcon">
+      <Setter Property="Foreground" Value="{DynamicResource PvOnAccentBrush}"/>
+    </Style>
+    <Style Selector="Border.settings-card">
+      <Setter Property="CornerRadius" Value="12"/>
+    </Style>
+    <Style Selector="Expander">
+      <Setter Property="CornerRadius" Value="12"/>
     </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="Auto,*" Margin="24,16,24,12">
-    <TextBlock Text="{t:Translate Provisioning}" FontSize="28" FontWeight="SemiBold" Margin="0,0,0,8"/>
+  <Border Background="{DynamicResource PvPageBrush}">
+    <Grid RowDefinitions="Auto,*" Margin="28,20,28,12">
+      <TextBlock Text="{t:Translate Provisioning}" FontSize="32" FontWeight="SemiBold" Margin="0,0,0,12"/>
 
-    <TabControl x:Name="Tabs" Grid.Row="1" SelectedIndex="{Binding SelectedTab}" Padding="0,10,0,0">
-      <TabItem x:Name="SettingsTabItem" AutomationProperties.Name="{t:Translate Settings}">
-        <TabItem.Header>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:action.settings" Width="16" Height="16"/>
-            <TextBlock Text="{t:Translate Settings}" VerticalAlignment="Center"/>
-          </StackPanel>
-        </TabItem.Header>
-      </TabItem>
-      <TabItem x:Name="ProgramsTabItem" AutomationProperties.Name="{t:Translate Programs}">
-        <TabItem.Header>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:nav.collection" Width="16" Height="16"/>
-            <TextBlock Text="{t:Translate Programs}" VerticalAlignment="Center"/>
-          </StackPanel>
-        </TabItem.Header>
-      </TabItem>
-      <TabItem x:Name="WindowsTabItem" AutomationProperties.Name="Windows">
-        <TabItem.Header>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:hardware.chip" Width="16" Height="16"/>
-            <TextBlock Text="Windows" VerticalAlignment="Center"/>
-          </StackPanel>
-        </TabItem.Header>
-      </TabItem>
-      <TabItem x:Name="MediaTabItem" AutomationProperties.Name="{t:Translate Generate media}">
-        <TabItem.Header>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:hardware.storage" Width="16" Height="16"/>
-            <TextBlock Text="{t:Translate Generate media}" VerticalAlignment="Center"/>
-          </StackPanel>
-        </TabItem.Header>
-      </TabItem>
-    </TabControl>
-  </Grid>
+      <TabControl x:Name="Tabs" Grid.Row="1" SelectedIndex="{Binding SelectedTab}" Padding="0,10,0,0">
+        <TabItem x:Name="SettingsTabItem" AutomationProperties.Name="{t:Translate Settings}">
+          <TabItem.Header>
+            <StackPanel Classes="pv-tab" Orientation="Horizontal" Spacing="8">
+              <c:SvgIcon Path="icon:action.settings" Width="16" Height="16"/>
+              <TextBlock Text="{t:Translate Settings}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </TabItem.Header>
+        </TabItem>
+        <TabItem x:Name="ProgramsTabItem" AutomationProperties.Name="{t:Translate Programs}">
+          <TabItem.Header>
+            <StackPanel Classes="pv-tab" Orientation="Horizontal" Spacing="8">
+              <c:SvgIcon Path="icon:nav.collection" Width="16" Height="16"/>
+              <TextBlock Text="{t:Translate Programs}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </TabItem.Header>
+        </TabItem>
+        <TabItem x:Name="WindowsTabItem" AutomationProperties.Name="Windows">
+          <TabItem.Header>
+            <StackPanel Classes="pv-tab" Orientation="Horizontal" Spacing="8">
+              <c:SvgIcon Path="icon:hardware.chip" Width="16" Height="16"/>
+              <TextBlock Text="Windows" VerticalAlignment="Center"/>
+            </StackPanel>
+          </TabItem.Header>
+        </TabItem>
+        <TabItem x:Name="MediaTabItem" AutomationProperties.Name="{t:Translate Generate media}">
+          <TabItem.Header>
+            <StackPanel Classes="pv-tab" Orientation="Horizontal" Spacing="8">
+              <c:SvgIcon Path="icon:hardware.storage" Width="16" Height="16"/>
+              <TextBlock Text="{t:Translate Generate media}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </TabItem.Header>
+        </TabItem>
+      </TabControl>
+    </Grid>
+  </Border>
 </UserControl>

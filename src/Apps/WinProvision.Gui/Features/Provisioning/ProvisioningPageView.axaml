@@ -25,7 +25,7 @@
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:ProvisioningStep">
-          <Grid ColumnDefinitions="Auto,Auto">
+          <Grid>
             <Button Classes="pv-step" Classes.active="{Binding IsActive}" Classes.done="{Binding IsDone}"
                     Command="{Binding Go}" AutomationProperties.Name="{Binding Title}">
               <StackPanel Orientation="Horizontal" Spacing="6">
@@ -33,8 +33,6 @@
                 <TextBlock Text="{Binding Title}"/>
               </StackPanel>
             </Button>
-            <Border Grid.Column="1" Width="12" Height="1" Margin="4,0" VerticalAlignment="Center" Opacity="0.4"
-                    Background="{DynamicResource SettingsCardBorderBrush}"/>
           </Grid>
         </DataTemplate>
       </ItemsControl.ItemTemplate>
