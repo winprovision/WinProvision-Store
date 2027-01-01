@@ -74,7 +74,11 @@
     </ScrollViewer>
 
     <Border Grid.Row="1" Classes="pv-footer">
-      <Button Classes="accent" Content="{t:Translate Apply to this PC}" Command="{Binding App.ApplyCommand}" HorizontalAlignment="Right"/>
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <TextBlock Classes="pv-hint" VerticalAlignment="Center" IsVisible="{Binding Settings.HasTargetOsMismatchWithCurrentPc}"
+                   Text="{t:Translate 'Apply to this PC always follows the Windows version installed on this computer, not the top selector.'}"/>
+        <Button Grid.Column="1" Classes="accent" Content="{t:Translate Apply to this PC}" Command="{Binding App.ApplyCommand}" HorizontalAlignment="Right"/>
+      </Grid>
     </Border>
   </Grid>
 </UserControl>

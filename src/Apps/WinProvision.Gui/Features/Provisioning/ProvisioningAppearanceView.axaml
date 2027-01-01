@@ -220,7 +220,7 @@
               </StackPanel>
               <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding Changes.TaskbarText}"/></Border>
             </Grid>
-            <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+            <Grid Classes="pa-row" ColumnDefinitions="*,Auto" IsVisible="{Binding !IsWindows10Target}">
               <TextBlock Text="{t:Translate Alignment}"/>
               <ComboBox Grid.Column="1" SelectedIndex="{Binding AlignmentIndex}" MinWidth="130" AutomationProperties.Name="{t:Translate Alignment}">
                 <ComboBoxItem Content="{t:Translate Keep current}"/>
@@ -228,7 +228,7 @@
                 <ComboBoxItem Content="{t:Translate Center}"/>
               </ComboBox>
             </Grid>
-            <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+            <Grid Classes="pa-row" ColumnDefinitions="*,Auto" IsVisible="{Binding !IsWindows10Target}">
               <TextBlock Text="{t:Translate Widgets}"/>
               <ComboBox Grid.Column="1" SelectedIndex="{Binding WidgetsIndex}" MinWidth="170" AutomationProperties.Name="{t:Translate Widgets}">
                 <ComboBoxItem Content="{t:Translate Keep current}"/>
@@ -287,7 +287,7 @@
                 <ComboBoxItem Content="{t:Translate Hidden}"/>
                 <ComboBoxItem Content="{t:Translate Icon only}"/>
                 <ComboBoxItem Content="{t:Translate Search box}"/>
-                <ComboBoxItem Content="{t:Translate Icon and label}"/>
+                <ComboBoxItem Content="{t:Translate Icon and label}" IsVisible="{Binding !IsWindows10Target}"/>
               </ComboBox>
             </Grid>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
@@ -310,16 +310,18 @@
               <TextBlock Text="{t:Translate Show hidden and system files}"/>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowProtectedFiles}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Show hidden and system files}"/>
             </Grid>
-            <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+            <Grid Classes="pa-row" ColumnDefinitions="*,Auto" IsVisible="{Binding !IsWindows10Target}">
               <TextBlock Text="{t:Translate Show End task on the taskbar}"/>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding EndTask}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Show End task on the taskbar}"/>
             </Grid>
-            <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+            <Grid Classes="pa-row" ColumnDefinitions="*,Auto" IsVisible="{Binding !IsWindows10Target}">
               <TextBlock Text="{t:Translate Remove all Start menu pins}"/>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding RemoveStartPins}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Remove all Start menu pins}"/>
             </Grid>
-            <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding RemoveStartPins}"
-                       Text="{t:Translate Windows 11 policy for all accounts: pins added later may be removed again.}"/>
+            <Panel IsVisible="{Binding !IsWindows10Target}">
+              <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding RemoveStartPins}"
+                         Text="{t:Translate Windows 11 policy for all accounts: pins added later may be removed again.}"/>
+            </Panel>
             <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
               <TextBlock Text="{t:Translate Disable Bing results in search}"/>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding DisableBing}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Disable Bing results in search}"/>
@@ -347,7 +349,7 @@
               <TextBlock Text="{t:Translate Choose the desktop icons}"/>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding CustomizeDesktopIcons}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Choose the desktop icons}"/>
             </Grid>
-            <ItemsControl ItemsSource="{Binding DesktopIconChoices}" IsVisible="{Binding CustomizeDesktopIcons}">
+            <ItemsControl ItemsSource="{Binding FilteredDesktopIconChoices}" IsVisible="{Binding CustomizeDesktopIcons}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
@@ -357,11 +359,12 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+            <Grid Classes="pa-row" ColumnDefinitions="*,Auto" IsVisible="{Binding !IsWindows10Target}">
               <TextBlock Text="{t:Translate Choose the folders next to the Start power button}"/>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding CustomizeStartFolders}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Choose the folders next to the Start power button}"/>
             </Grid>
-            <ItemsControl ItemsSource="{Binding StartFolderChoices}" IsVisible="{Binding CustomizeStartFolders}">
+            <StackPanel IsVisible="{Binding !IsWindows10Target}">
+              <ItemsControl ItemsSource="{Binding StartFolderChoices}" IsVisible="{Binding CustomizeStartFolders}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
@@ -371,6 +374,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            </StackPanel>
           </StackPanel>
         </Expander>
       </StackPanel>

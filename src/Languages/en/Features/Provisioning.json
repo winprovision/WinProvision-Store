@@ -289,13 +289,11 @@
   "Storage · deployment scripts": "Storage · deployment scripts",
   "No programs chosen": "No programs chosen",
   "Offline ZIP": "Offline ZIP",
-  "System": "System",
-  "Version": "Version",
-  "Architecture": "Architecture",
-  "Answer file": "Answer File",
   "MSI installer and App folder": "MSI installer and App folder",
   "Custom App folder (optional)": "Custom App folder (optional)",
   "Overrides the Settings and Programs tabs when filled.": "Overrides the Settings and Programs tabs when filled.",
   "Without the option Allow setup without internet (Answer File tab), the first Windows setup (OOBE) may require a network.": "Without the option Allow setup without internet (Answer File tab), the first Windows setup (OOBE) may require a network.",
-  "Manage profiles and cloud": "Manage profiles and cloud"
+  "Manage profiles and cloud": "Manage profiles and cloud",
+  "Standard support for Windows 10 22H2 ended on October 14, 2025. ESU and LTSC follow separate lifecycles.": "Standard support for Windows 10 22H2 ended on October 14, 2025. ESU and LTSC follow separate lifecycles.",
+  "Apply to this PC always follows the Windows version installed on this computer, not the top selector.": "Apply to this PC always follows the Windows version installed on this computer, not the top selector."
 }

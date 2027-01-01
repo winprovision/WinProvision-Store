@@ -24,6 +24,11 @@ public sealed partial class UnattendViewModel : ObservableObject
     private UnattendPlan _saved;
 
     [ObservableProperty]
+    private bool _isWindows10;
+
+    partial void OnIsWindows10Changed(bool value) => Refresh();
+
+    [ObservableProperty]
     private string _statusMessage = "";
 
     [ObservableProperty]
@@ -531,7 +536,7 @@ public sealed partial class UnattendViewModel : ObservableObject
     private static UnattendProblem ToProblem(UnattendIssue issue, bool isError) =>
         new(Translate(issue), issue.Section == UnattendSection.File ? null : (int)issue.Section, isError, issue.Code);
 
-    private IEnumerable<string> SummaryLines() => UnattendPlanSummary.Describe(_plan).Select(line => string.Format(
+    private IEnumerable<string> SummaryLines() => UnattendPlanSummary.Describe(_plan, IsWindows10).Select(line => string.Format(
         System.Globalization.CultureInfo.CurrentCulture,
         Localizer.T(line.Template),
         [.. line.Arguments.Select(a => Localizer.T(a))]));
@@ -543,14 +548,14 @@ public sealed partial class UnattendViewModel : ObservableObject
     private Task PreviewAsync() => ShowPreview?.Invoke() ?? Task.CompletedTask;
 
     /// <summary>XML da prévia, ou a lista de erros quando o plano é inválido.</summary>
-    public string PreviewText() => IsXmlValid ? UnattendXmlBuilder.Build(_plan) : string.Join(Environment.NewLine, Problems);
+    public string PreviewText() => IsXmlValid ? UnattendXmlBuilder.Build(_plan, IsWindows10) : string.Join(Environment.NewLine, Problems);
 
     [RelayCommand]
     private Task DownloadAsync() => SaveAnswerFileAsync(_plan);
 
     /// <summary>Grava o XML de um plano derivado do da tela; falso quando nada foi gravado.</summary>
     public Task<bool> SaveAnswerFileAsync(UnattendPlan plan) =>
-        SaveAsync(plan.OutputOptions.FileName, "xml", () => UnattendXmlBuilder.BuildBytes(plan));
+        SaveAsync(plan.OutputOptions.FileName, "xml", () => UnattendXmlBuilder.BuildBytes(plan, IsWindows10));
 
     private async Task<bool> SaveAsync(string name, string extension, Func<byte[]> content)
     {

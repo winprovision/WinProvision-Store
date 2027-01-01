@@ -277,5 +277,6 @@
   "Safety guards and behavior": "Proteções e comportamento",
   "WinPE image options": "Opções da imagem WinPE",
   "Output target": "Saída da mídia",
-  "The custom App folder chosen in Generate Media goes into the media instead of what is chosen in the tabs. Clear the field to use the tabs.": "A pasta App manual escolhida em Gerar Mídia vai para a mídia no lugar do que está nas abas. Limpe o campo para usar as abas."
+  "The custom App folder chosen in Generate Media goes into the media instead of what is chosen in the tabs. Clear the field to use the tabs.": "A pasta App manual escolhida em Gerar Mídia vai para a mídia no lugar do que está nas abas. Limpe o campo para usar as abas.",
+  "32-bit (x86) is supported only for autounattend.xml export. WinPE media (UEFI x64) and the App folder (x64 MSI) require 64-bit (x64).": "32 bits (x86) é suportado apenas na exportação do autounattend.xml. A mídia WinPE própria (UEFI x64) e a pasta App (MSI x64) exigem 64 bits (x64)."
 }

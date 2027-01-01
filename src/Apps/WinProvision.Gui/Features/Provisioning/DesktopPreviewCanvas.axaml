@@ -92,8 +92,8 @@
           <TextBlock Text="{Binding PreviewCaption}" Foreground="White" Opacity="0.8" HorizontalAlignment="Center"
                      VerticalAlignment="Center" MaxWidth="460" TextTrimming="CharacterEllipsis"/>
 
-          <!-- Janela de exemplo: segue o tema dos apps e a cor de destaque. -->
-          <Border Width="188" Height="112" CornerRadius="6" Background="{Binding WindowColor}"
+          <!-- Janela de exemplo: segue o tema dos apps, a cor de destaque e o Windows alvo (cantos retos no Win 10). -->
+          <Border Width="188" Height="112" CornerRadius="{Binding PreviewWindowCornerRadius}" Background="{Binding WindowColor}"
                   HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,18"
                   BorderBrush="#24FFFFFF" BorderThickness="0.8">
             <StackPanel Margin="12" Spacing="8">

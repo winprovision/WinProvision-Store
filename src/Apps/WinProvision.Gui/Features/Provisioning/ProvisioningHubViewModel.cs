@@ -135,6 +135,7 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
         _syncingTarget = true;
         try
         {
+            var isWin10 = Target.IsWindows10;
             var release = Target.SelectedRelease;
             if (WinPe.Config.WindowsReleases.FirstOrDefault(r => r.Value == release) is { } matchedRelease)
                 WinPe.Config.DownloadRelease = matchedRelease;
@@ -142,6 +143,10 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
             WinPe.Config.DownloadEditionId = Target.Edition.WinPeId;
             WinPe.Config.LocalEditionId = Target.Edition.WinPeId;
             WinPe.Config.DownloadArchitecture = Target.Architecture.Id;
+            WinPe.Config.IsUnsupportedMediaArchitecture = Target.IsUnsupportedMediaArchitecture;
+
+            Settings.IsWindows10Target = isWin10;
+            Settings.Unattend.IsWindows10 = isWin10;
 
             SyncTargetToUnattendEditionIfConcrete();
 
@@ -154,6 +159,7 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
             _syncingTarget = false;
         }
 
+        WinPe.Revalidate();
         RaiseCards();
     }
 
@@ -173,6 +179,10 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
         try
         {
             Target.ApplyFromWinPeConfig(config);
+            var isWin10 = Target.IsWindows10;
+            WinPe.Config.IsUnsupportedMediaArchitecture = Target.IsUnsupportedMediaArchitecture;
+            Settings.IsWindows10Target = isWin10;
+            Settings.Unattend.IsWindows10 = isWin10;
             SyncTargetToUnattendEditionIfConcrete();
             var arch = Target.SelectedUnattendArchitecture;
             if (Settings.Unattend.Architectures.FirstOrDefault(a => Equals(a.Value, arch)) is { } matchedArch)
@@ -184,6 +194,7 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
             _syncingTarget = false;
         }
 
+        WinPe.Revalidate();
         RaiseCards();
     }
 

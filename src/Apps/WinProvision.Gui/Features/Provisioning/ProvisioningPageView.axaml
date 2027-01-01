@@ -95,17 +95,21 @@
 
     <!-- Rodapé fixo: novos usuários, histórico, logs e Aplicar neste PC -->
     <Border Grid.Row="3" Classes="pv-footer">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <CheckBox Content="{t:Translate Also apply to new users}" IsChecked="{Binding ApplyToNewUsers}"
-                    ToolTip.Tip="{t:Translate Saves the user settings in the Default profile for accounts created from now on.}"
-                    Margin="0,0,16,0" VerticalAlignment="Center"/>
-          <Button Content="{t:Translate View history}" Command="{Binding OpenHistoryPageCommand}" MinHeight="32" Margin="0,0,8,0"/>
-          <Button Content="{t:Translate View logs}" Command="{Binding OpenLogsPageCommand}" MinHeight="32"/>
-        </WrapPanel>
-        <Button Grid.Column="1" Classes="accent" Content="{t:Translate Apply to this PC}" Command="{Binding ApplyCommand}"
-                IsEnabled="{Binding !IsBusy}" VerticalAlignment="Center"/>
-      </Grid>
+      <StackPanel Spacing="6">
+        <TextBlock Classes="pv-hint" IsVisible="{Binding HasTargetOsMismatchWithCurrentPc}"
+                   Text="{t:Translate 'Apply to this PC always follows the Windows version installed on this computer, not the top selector.'}"/>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <CheckBox Content="{t:Translate Also apply to new users}" IsChecked="{Binding ApplyToNewUsers}"
+                      ToolTip.Tip="{t:Translate Saves the user settings in the Default profile for accounts created from now on.}"
+                      Margin="0,0,16,0" VerticalAlignment="Center"/>
+            <Button Content="{t:Translate View history}" Command="{Binding OpenHistoryPageCommand}" MinHeight="32" Margin="0,0,8,0"/>
+            <Button Content="{t:Translate View logs}" Command="{Binding OpenLogsPageCommand}" MinHeight="32"/>
+          </WrapPanel>
+          <Button Grid.Column="1" Classes="accent" Content="{t:Translate Apply to this PC}" Command="{Binding ApplyCommand}"
+                  IsEnabled="{Binding !IsBusy}" VerticalAlignment="Center"/>
+        </Grid>
+      </StackPanel>
     </Border>
   </Grid>
 </UserControl>

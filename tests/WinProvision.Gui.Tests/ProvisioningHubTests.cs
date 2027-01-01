@@ -219,4 +219,63 @@ public sealed class ProvisioningHubTests : IDisposable
         hub.OfflinePrograms = true;
         Assert.Equal("Offline", hub.ProgramsModeText);
     }
+
+    [Fact]
+    public void SelectingWindows10Exposes22H2AndX86AndBlocksWinPeMediaForX86()
+    {
+        var hub = Create(new WinPeViewModelTests.FakeDetector(() => Missing));
+
+        hub.Target.OsFamily = hub.Target.OsFamilies.Single(f => f.Id == ProvisioningTargetViewModel.Windows10Family);
+
+        Assert.True(hub.Target.IsWindows10);
+        Assert.Equal(["22H2"], hub.Target.Versions.Select(v => v.Id));
+        Assert.Equal(["x64", "x86"], hub.Target.Architectures.Select(a => a.Id));
+        Assert.Equal(WindowsRelease.Windows10Version22H2, hub.WinPe.Config.DownloadRelease.Value);
+        Assert.True(hub.Settings.IsWindows10Target);
+        Assert.True(hub.Settings.Unattend.IsWindows10);
+        Assert.False(hub.Target.IsUnsupportedMediaArchitecture);
+
+        hub.Target.Architecture = hub.Target.Architectures.Single(a => a.Id == ProvisioningTargetViewModel.X86Architecture);
+        Assert.True(hub.Target.IsUnsupportedMediaArchitecture);
+        Assert.Equal(UnattendArchitecture.X86, hub.Settings.Unattend.Plan.General.Architecture);
+        Assert.Contains(hub.WinPe.ValidationErrors, e => e.Code == "winpe.arch.unsupported");
+        Assert.False(hub.WinPe.CanGenerate);
+    }
+
+    [Fact]
+    public void SwitchingToWindows10HidesWin11OptionsWithoutDeletingProfileDataAndAdaptsPreview()
+    {
+        var hub = Create(new WinPeViewModelTests.FakeDetector(() => Missing));
+        hub.Settings.ProfileTweaks.Single(t => t.Id == "DisableSmartAppControl").IsChecked = true;
+        hub.Settings.ProfileApps.Single(a => a.Id == "Recall").IsChecked = true;
+        hub.Settings.CustomizeDesktopIcons = true;
+        hub.Settings.DesktopIconChoices.Single(i => i.Id == "Gallery").IsChecked = true;
+        hub.Settings.AlignmentIndex = 2;
+        hub.Settings.SearchIndex = 4;
+
+        hub.Target.OsFamily = hub.Target.OsFamilies.Single(f => f.Id == ProvisioningTargetViewModel.Windows10Family);
+
+        Assert.DoesNotContain(hub.Settings.FilteredProfileTweaks, t => t.Id == "DisableSmartAppControl");
+        Assert.DoesNotContain(hub.Settings.FilteredProfileApps, a => a.Id == "Recall");
+        Assert.DoesNotContain(hub.Settings.FilteredDesktopIconChoices, i => i.Id == "Gallery");
+
+        // Dados salvos no perfil permanecem intactos.
+        Assert.Contains("DisableSmartAppControl", hub.Settings.SelectedProfile.Profile.System.Tweaks!);
+        Assert.Contains("Recall", hub.Settings.SelectedProfile.Profile.System.RemovedApps!);
+        Assert.Contains("Gallery", hub.Settings.SelectedProfile.Profile.Appearance.DesktopIcons!);
+
+        // Prévia adaptada ao Windows 10.
+        Assert.Equal(0, hub.Settings.PreviewWindowCornerRadius.TopLeft);
+        Assert.Equal(Avalonia.Layout.HorizontalAlignment.Left, hub.Settings.TaskbarAlignmentPreview);
+        Assert.False(hub.Settings.ShowPreviewWidgets);
+        Assert.False(hub.Settings.IsSearchPill);
+        Assert.True(hub.Settings.IsSearchBox);
+
+        // XML gerado para Windows 10 omite LabConfig e BypassNRO.
+        hub.Settings.Unattend.BypassRequirements = true;
+        hub.Settings.Unattend.BypassNetwork = true;
+        var xml = hub.Settings.Unattend.PreviewText();
+        Assert.DoesNotContain("BypassTPMCheck", xml, StringComparison.Ordinal);
+        Assert.DoesNotContain("BypassNRO", xml, StringComparison.Ordinal);
+    }
 }

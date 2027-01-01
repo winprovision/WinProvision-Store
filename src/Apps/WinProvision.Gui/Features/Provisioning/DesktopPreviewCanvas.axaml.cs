@@ -44,7 +44,7 @@ public sealed partial class DesktopPreviewCanvas : UserControl
         if (e.PropertyName is nameof(ProvisioningViewModel.PreviewImagePath) or nameof(ProvisioningViewModel.Fit))
             Draw();
         // A troca de perfil ou de tema passa por aqui; também é a nova tentativa depois de uma falha de rede.
-        else if (e.PropertyName is nameof(ProvisioningViewModel.TaskbarColor))
+        else if (e.PropertyName is nameof(ProvisioningViewModel.TaskbarColor) or nameof(ProvisioningViewModel.IsWindows10Target))
             _ = ShowTaskbarAsync();
     }
 
@@ -52,6 +52,13 @@ public sealed partial class DesktopPreviewCanvas : UserControl
     {
         if (_model is null)
             return;
+        if (_model.IsWindows10Target)
+        {
+            _theme = null;
+            _loadingTaskbar = false;
+            UseAssets(false);
+            return;
+        }
         var theme = _model.IsSystemLight ? "light" : "dark";
         if (theme == _theme && (_loadingTaskbar || AssetBar.IsVisible))
             return;
@@ -64,8 +71,8 @@ public sealed partial class DesktopPreviewCanvas : UserControl
         var bitmaps = await Task.WhenAll(images.Select(image =>
             CanvasAssetCache.Shared.GetAsync(((string)image.Tag!).Replace("{0}", theme, StringComparison.Ordinal))));
 
-        // O tema mudou durante o download: a chamada mais nova cuida da barra.
-        if (theme != _theme)
+        // O tema ou o Windows alvo mudou durante o download: a chamada mais nova cuida da barra.
+        if (theme != _theme || _model.IsWindows10Target)
             return;
         _loadingTaskbar = false;
         if (bitmaps.Any(bitmap => bitmap is null))

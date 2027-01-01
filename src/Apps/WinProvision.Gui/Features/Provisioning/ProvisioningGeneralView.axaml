@@ -77,7 +77,7 @@
             <vm:RowHeader Icon="icon:pv.settings-gear" Title="{t:Translate Windows tweaks}" Subtitle="{Binding ProfileTweaksSummary}"/>
           </Expander.Header>
           <StackPanel Spacing="10">
-            <ItemsControl ItemsSource="{Binding ProfileTweaks}">
+            <ItemsControl ItemsSource="{Binding FilteredProfileTweaks}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>

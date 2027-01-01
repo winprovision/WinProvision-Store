@@ -55,6 +55,10 @@
 
     <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="8" Margin="0,0,10,0" HorizontalAlignment="Stretch">
+        <Border Classes="winpe-warning" IsVisible="{Binding Config.IsUnsupportedMediaArchitecture}">
+          <TextBlock TextWrapping="Wrap" FontSize="12"
+                     Text="{t:Translate '32-bit (x86) is supported only for autounattend.xml export. WinPE media (UEFI x64) and the App folder (x64 MSI) require 64-bit (x64).'}"/>
+        </Border>
         <!-- Modo de execução -->
         <Border Classes="winpe-card" Padding="16,10" IsEnabled="{Binding !IsBusy}">
           <WrapPanel>

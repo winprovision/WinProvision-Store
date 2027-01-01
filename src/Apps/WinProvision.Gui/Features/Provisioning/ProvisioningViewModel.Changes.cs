@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using WinProvision.Contracts.Provisioning;
 using WinProvision.Gui.Features.Unattend;
 using WinProvision.Platform.Localization;
 
@@ -7,6 +8,22 @@ namespace WinProvision.Gui.Features.Provisioning;
 /// <summary>Contagem de alterações por seção, busca em "Remover bloatware" e resumos usados fora da aba.</summary>
 public sealed partial class ProvisioningViewModel
 {
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTargetOsMismatchWithCurrentPc))]
+    [NotifyPropertyChangedFor(nameof(FilteredProfileTweaks))]
+    [NotifyPropertyChangedFor(nameof(FilteredProfileApps))]
+    [NotifyPropertyChangedFor(nameof(FilteredDesktopIconChoices))]
+    [NotifyPropertyChangedFor(nameof(PreviewWindowCornerRadius))]
+    [NotifyPropertyChangedFor(nameof(TaskbarAlignmentPreview))]
+    [NotifyPropertyChangedFor(nameof(ShowPreviewWidgets))]
+    [NotifyPropertyChangedFor(nameof(IsSearchBox))]
+    [NotifyPropertyChangedFor(nameof(IsSearchPill))]
+    private bool _isWindows10Target;
+
+    /// <summary>Verdadeiro quando o seletor do topo aponta para um Windows diferente do instalado neste PC.</summary>
+    public bool HasTargetOsMismatchWithCurrentPc =>
+        IsWindows10Target == OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
+
     /// <summary>Do perfil selecionado.</summary>
     public ProfileChanges Changes => ProfileChanges.Count(SelectedProfile.Profile);
 
@@ -17,9 +34,17 @@ public sealed partial class ProvisioningViewModel
 
     partial void OnBloatwareSearchChanged(string value) => OnPropertyChanged(nameof(FilteredProfileApps));
 
-    /// <summary>A busca só esconde; a seleção continua em <see cref="ProfileApps"/>.</summary>
+    /// <summary>No Windows 10, oculta ajustes exclusivos do Windows 11 sem apagar o que está salvo no perfil.</summary>
+    public IReadOnlyList<UnattendToggle> FilteredProfileTweaks =>
+        [.. ProfileTweaks.Where(tweak => !IsWindows10Target || !WindowsCompatibility.IsWindows11OnlyTweak(tweak.Id))];
+
+    /// <summary>A busca e o filtro de Windows só escondem; a seleção continua em <see cref="ProfileApps"/>.</summary>
     public IReadOnlyList<UnattendToggle> FilteredProfileApps =>
-        [.. ProfileApps.Where(app => Matches(app.Label, BloatwareSearch))];
+        [.. ProfileApps.Where(app => (!IsWindows10Target || !WindowsCompatibility.IsWindows11OnlyApp(app.Id)) && Matches(app.Label, BloatwareSearch))];
+
+    /// <summary>No Windows 10, oculta ícones exclusivos do Windows 11 (Galeria e Início).</summary>
+    public IReadOnlyList<UnattendToggle> FilteredDesktopIconChoices =>
+        [.. DesktopIconChoices.Where(icon => !IsWindows10Target || !WindowsCompatibility.IsWindows11OnlyDesktopIcon(icon.Id))];
 
     public static bool Matches(string label, string? query) =>
         string.IsNullOrWhiteSpace(query) || Fold(label).Contains(Fold(query.Trim()), StringComparison.OrdinalIgnoreCase);

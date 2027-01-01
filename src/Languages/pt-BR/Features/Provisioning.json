@@ -289,13 +289,11 @@
   "Storage · deployment scripts": "Armazenamento · scripts de implantação",
   "No programs chosen": "Nenhum programa escolhido",
   "Offline ZIP": "ZIP offline",
-  "System": "Sistema",
-  "Version": "Versão",
-  "Architecture": "Arquitetura",
-  "Answer file": "Arquivo de Resposta",
   "MSI installer and App folder": "Instalador MSI e pasta App",
   "Custom App folder (optional)": "Pasta App manual (opcional)",
   "Overrides the Settings and Programs tabs when filled.": "Quando preenchida, substitui o que está nas abas Configurações e Programas.",
   "Without the option Allow setup without internet (Answer File tab), the first Windows setup (OOBE) may require a network.": "Sem a opção Instalar sem internet (aba Arquivo de Resposta), a configuração inicial do Windows (OOBE) pode exigir rede.",
-  "Manage profiles and cloud": "Gerenciar perfis e nuvem"
+  "Manage profiles and cloud": "Gerenciar perfis e nuvem",
+  "Standard support for Windows 10 22H2 ended on October 14, 2025. ESU and LTSC follow separate lifecycles.": "O suporte padrão do Windows 10 22H2 encerrou em 14/10/2025. ESU e LTSC seguem calendários próprios.",
+  "Apply to this PC always follows the Windows version installed on this computer, not the top selector.": "Aplicar neste PC sempre segue o Windows instalado neste computador, não o seletor do topo."
 }
