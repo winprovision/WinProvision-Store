@@ -51,7 +51,7 @@ public sealed partial class WaitPageViewModel : ObservableObject
     [ObservableProperty] private string _message = "Preparando...";
 }
 
-public sealed record ReleaseOption(WindowsRelease Value, string Label);
+public sealed record ReleaseOption(WindowsReleaseInfo Value, string Label);
 
 /// <summary>Etapa 1 "Sistema": origem da imagem, versão/idioma (download) e edição.</summary>
 public sealed partial class SystemPageViewModel : ObservableObject

@@ -46,7 +46,7 @@ Use `--not-autounattend` se quiser gerar o arquivo sem o nome automático `autou
 
 ## Mídia WinPE própria
 
-A página **Provisionamento** separa a configuração do sistema de instalação (aba **WinPE**) da conferência e geração (aba **Gerar Mídia**). O seletor único no topo define **Sistema**, **Versão** e **Edição** para todas as abas (somente `x64`): **Windows 11** (`24H2`, `25H2` ou `26H2`) ou **Windows 10** (`22H2`). O suporte padrão do Windows 10 22H2 encerrou em 14/10/2025 (ESU e LTSC seguem calendários próprios).
+A página **Provisionamento** separa a configuração do sistema de instalação (aba **WinPE**) da conferência e geração (aba **Gerar Mídia**). O seletor único no topo define **Sistema**, **Versão** e **Edição** para todas as abas (somente `x64`): **Windows 11** (`24H2`, `25H2` ou `26H2` — padrão na versão mais recente para PCs em geral) ou **Windows 10** (`22H2`). O suporte padrão do Windows 10 22H2 encerrou em 14/10/2025 (ESU e LTSC seguem calendários próprios). A mídia gerada grava um snapshot da lista de versões (`WinProvision\WinPE\windows-releases.json`) e o `winpe-config.json` (`schemaVersion: 3`, sem leitura de versões anteriores), para funcionar no WinPE sem depender do GitHub.
 
 Na aba **WinPE** ficam o estado do Windows ADK, **Carregar/Salvar config**, o modo de execução, a origem da imagem (download ESD ou arquivo local), idioma e teclado (com opção de seguir o Arquivo de Resposta), disco e partições, rede/proxy/NTP, a seção única de **`$OEM$`, drivers e pacotes MSU** (incluindo injetar drivers no `boot.wim`), backup FFU, proteções e opções da imagem WinPE. O controle de `$OEM$` fica só nessa aba: quando ligado com uma pasta escolhida, o `autounattend.xml` gerado também sai com `UseConfigurationSet = true`.
 

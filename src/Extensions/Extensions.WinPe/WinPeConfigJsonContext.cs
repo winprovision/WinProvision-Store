@@ -20,6 +20,8 @@ namespace WinProvision.Extensions.WinPe;
 [JsonSerializable(typeof(WinPeFfuBackupManifest))]
 [JsonSerializable(typeof(WinPeAgentLogRecord))]
 [JsonSerializable(typeof(WinPeUiProfile))]
+[JsonSerializable(typeof(WindowsReleaseCatalogDocument))]
+[JsonSerializable(typeof(WindowsReleaseInfo))]
 public sealed partial class WinPeConfigJsonContext : JsonSerializerContext
 {
 }
@@ -41,10 +43,40 @@ public static class WinPeConfigSerializer
         if (json.Length > MaxBytes)
             return Invalid<WinPeAutonomousConfig>("O arquivo winpe-config.json excede o tamanho máximo permitido.");
 
+        var trimmed = json.TrimStart('\uFEFF');
         try
         {
+            // Valida schemaVersion antes da desserialização estrita para dar erro claro em arquivos antigos (ex.: v2).
+            using (var doc = JsonDocument.Parse(trimmed))
+            {
+                if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                    return Invalid<WinPeAutonomousConfig>("O arquivo winpe-config.json deve conter um objeto JSON.");
+
+                var hasSchema = false;
+                foreach (var prop in doc.RootElement.EnumerateObject())
+                {
+                    if (!prop.Name.Equals("schemaVersion", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    hasSchema = true;
+                    if (prop.Value.ValueKind != JsonValueKind.Number || !prop.Value.TryGetInt32(out var version))
+                        return Invalid<WinPeAutonomousConfig>("Campo 'schemaVersion' inválido em winpe-config.json.");
+
+                    if (version != WinPeAutonomousConfig.CurrentSchemaVersion)
+                    {
+                        return Invalid<WinPeAutonomousConfig>(
+                            $"Versão de esquema de winpe-config.json não suportada: {version}. Este app exige schemaVersion {WinPeAutonomousConfig.CurrentSchemaVersion}; gere ou salve uma configuração nova.");
+                    }
+
+                    break;
+                }
+
+                if (!hasSchema)
+                    return Invalid<WinPeAutonomousConfig>("Campo obrigatório 'schemaVersion' ausente em winpe-config.json.");
+            }
+
             var config = JsonSerializer.Deserialize(
-                json.TrimStart('\uFEFF'),
+                trimmed,
                 WinPeConfigJsonContext.Default.WinPeAutonomousConfig);
             return config is null
                 ? Invalid<WinPeAutonomousConfig>("O arquivo winpe-config.json está vazio.")

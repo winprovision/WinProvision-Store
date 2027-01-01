@@ -108,7 +108,7 @@ public enum WinPeOutputTarget
 /// <remarks>Usa <c>set</c>: com <c>init</c>, o gerador de JSON zera os padrões dos campos ausentes no arquivo.</remarks>
 public sealed record WinPeAutonomousConfig
 {
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 3;
     public const string DefaultFileName = "winpe-config.json";
 
     [JsonRequired]
@@ -145,7 +145,14 @@ public sealed record WinPeImageConfig
 
 public sealed record WinPeDownloadImageConfig
 {
-    public WindowsRelease Release { get; set; } = WindowsRelease.Windows11Version25H2;
+    public const string DefaultReleaseId = "win11-26h2";
+    public const string DefaultReleaseLabel = "Windows 11 26H2";
+    public const string DefaultCatalogUrl = "https://download.microsoft.com/download/94d0e279-394d-40cf-a23a-3f466694fe27/products.xml";
+
+    public string ReleaseId { get; set; } = DefaultReleaseId;
+    public string ReleaseLabel { get; set; } = DefaultReleaseLabel;
+    public string CatalogUrl { get; set; } = DefaultCatalogUrl;
+    public WindowsCatalogFormat CatalogFormat { get; set; } = WindowsCatalogFormat.Xml;
     public string LanguageCode { get; set; } = "pt-br";
     public string Architecture { get; set; } = "x64";
     public string EditionId { get; set; } = "Professional";
@@ -153,6 +160,18 @@ public sealed record WinPeDownloadImageConfig
     public bool AllowFallbackToWipe { get; set; }
     public bool ReuseExistingLocalEsd { get; set; } = true;
     public bool DeleteCacheAfterApply { get; set; } = true;
+
+    public WindowsReleaseInfo ToReleaseInfo() => new()
+    {
+        Id = ReleaseId,
+        OsFamily = ReleaseId.StartsWith("win10-", StringComparison.OrdinalIgnoreCase)
+            ? WindowsReleaseCatalogDocument.Windows10Family
+            : WindowsReleaseCatalogDocument.Windows11Family,
+        Version = ReleaseId.Split('-', 2) is [_, var ver] ? ver.ToUpperInvariant() : ReleaseId,
+        DisplayName = string.IsNullOrWhiteSpace(ReleaseLabel) ? ReleaseId : ReleaseLabel,
+        CatalogUrl = CatalogUrl,
+        CatalogFormat = CatalogFormat,
+    };
 }
 
 public sealed record WinPeLocalImageConfig

@@ -116,7 +116,7 @@ public sealed class ProvisioningHubTests : IDisposable
         hub.Target.Version = hub.Target.Versions.Single(v => v.Id == "26H2");
         hub.Target.Edition = hub.Target.Editions.Single(e => e.UnattendId == "enterprise");
 
-        Assert.Equal(WindowsRelease.Windows11Version26H2, hub.WinPe.Config.DownloadRelease.Value);
+        Assert.Equal("win11-26h2", hub.WinPe.Config.DownloadRelease.Value.Id);
         Assert.Equal("Enterprise", hub.WinPe.Config.DownloadEditionId);
         Assert.Equal("Enterprise", hub.WinPe.Config.LocalEditionId);
         Assert.Equal("enterprise", hub.Settings.Unattend.Plan.General.Edition);
@@ -165,7 +165,10 @@ public sealed class ProvisioningHubTests : IDisposable
                 Source = WinPeImageSource.DownloadEsd,
                 Download = new WinPeDownloadImageConfig
                 {
-                    Release = WindowsRelease.Windows11Version24H2,
+                    ReleaseId = "win11-24h2",
+                    ReleaseLabel = "Windows 11 24H2",
+                    CatalogUrl = "https://go.microsoft.com/fwlink/?LinkId=2156292",
+                    CatalogFormat = WindowsCatalogFormat.Cab,
                     EditionId = "Education",
                     Architecture = "x64",
                 },
@@ -229,7 +232,7 @@ public sealed class ProvisioningHubTests : IDisposable
 
         Assert.True(hub.Target.IsWindows10);
         Assert.Equal(["22H2"], hub.Target.Versions.Select(v => v.Id));
-        Assert.Equal(WindowsRelease.Windows10Version22H2, hub.WinPe.Config.DownloadRelease.Value);
+        Assert.Equal("win10-22h2", hub.WinPe.Config.DownloadRelease.Value.Id);
         Assert.Equal(ProvisioningTargetViewModel.X64Architecture, hub.WinPe.Config.DownloadArchitecture);
         Assert.Equal(UnattendArchitecture.Amd64, hub.Settings.Unattend.Plan.General.Architecture);
         Assert.True(hub.Settings.IsWindows10Target);

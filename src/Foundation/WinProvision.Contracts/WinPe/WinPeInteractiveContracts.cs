@@ -15,19 +15,21 @@ public sealed record WinPeImageEdition(int Index, string Name, string? EditionId
 /// <param name="EditionIndex">Índice na imagem local; <see langword="null"/> resolve pelo EditionId.</param>
 public sealed record WinPeSystemChoice(
     WinPeImageSource Source,
-    WindowsRelease Release,
+    string ReleaseId,
     string LanguageCode,
     string EditionId,
     int? EditionIndex = null);
 
 /// <summary>Dados para o usuário escolher o sistema.</summary>
 /// <param name="LoadCatalog">Imagens do catálogo oficial de uma versão; espera a rede na primeira chamada.</param>
+/// <param name="AvailableReleases">Versões disponíveis (carregadas da mídia ou da cópia embutida).</param>
 /// <param name="LocalImageName">Arquivo da imagem local encontrada; <see langword="null"/> quando não há.</param>
 /// <param name="LocalEditions">Edições da imagem local; vazia quando não foi possível listá-las.</param>
 /// <param name="Error">Por que a escolha anterior não pôde ser usada.</param>
 public sealed record WinPeSystemQuestion(
     WinPeSystemChoice Default,
-    Func<WindowsRelease, CancellationToken, Task<OperationResult<IReadOnlyList<WindowsImage>>>> LoadCatalog,
+    Func<WindowsReleaseInfo, CancellationToken, Task<OperationResult<IReadOnlyList<WindowsImage>>>> LoadCatalog,
+    IReadOnlyList<WindowsReleaseInfo> AvailableReleases,
     string? LocalImageName = null,
     IReadOnlyList<WinPeImageEdition>? LocalEditions = null,
     string? Error = null);

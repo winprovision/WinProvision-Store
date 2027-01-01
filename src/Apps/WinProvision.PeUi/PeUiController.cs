@@ -544,10 +544,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
 
             IReadOnlyList<ReleaseOption> releases =
             [
-                new(WindowsRelease.Windows10Version22H2, "Windows 10 22H2"),
-                new(WindowsRelease.Windows11Version24H2, "Windows 11 24H2"),
-                new(WindowsRelease.Windows11Version25H2, "Windows 11 25H2"),
-                new(WindowsRelease.Windows11Version26H2, "Windows 11 26H2"),
+                .. question.AvailableReleases.Select(r => new ReleaseOption(r, r.DisplayName)),
             ];
 
             var hasLocal = !string.IsNullOrWhiteSpace(question.LocalImageName);
@@ -558,11 +555,11 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             if (preferredSource == WinPeImageSource.LocalMedia && !hasLocal)
                 preferredSource = WinPeImageSource.DownloadEsd;
 
-            var preferredRelease = _lastSystem?.Release ?? question.Default.Release;
-            var initialReleaseItem = releases.FirstOrDefault(r => r.Value == preferredRelease)
-                ?? releases.FirstOrDefault(r => r.Value == WindowsRelease.Windows11Version25H2)
+            var preferredReleaseId = _lastSystem?.ReleaseId ?? question.Default.ReleaseId;
+            var initialReleaseItem = releases.FirstOrDefault(r => string.Equals(r.Value.Id, preferredReleaseId, StringComparison.OrdinalIgnoreCase))
+                ?? releases.FirstOrDefault(r => r.Value.IsDefault && r.Value.OsFamily == WindowsReleaseCatalogDocument.Windows11Family)
                 ?? releases[0];
-            preferredRelease = initialReleaseItem.Value;
+            var preferredRelease = initialReleaseItem.Value;
 
             var preferredLanguage = _lastSystem?.LanguageCode ?? question.Default.LanguageCode;
             var preferredDownloadEdition = _lastSystem?.EditionId
@@ -587,7 +584,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             CancellationTokenRegistration cancelRegistration = default;
             var leftScreen = false;
             var updatingCatalog = false;
-            WindowsRelease? loadedRelease = null;
+            WindowsReleaseInfo? loadedRelease = null;
             IReadOnlyList<WindowsImage> currentX64Images = [];
             var localEditionByOption = new Dictionary<OptionItem, WinPeImageEdition>();
 
@@ -687,7 +684,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                 UpdateCanAdvance();
             }
 
-            void ApplyCatalogResult(WindowsRelease release, OperationResult<IReadOnlyList<WindowsImage>> result)
+            void ApplyCatalogResult(WindowsReleaseInfo release, OperationResult<IReadOnlyList<WindowsImage>> result)
             {
                 if (!result.IsSuccess || result.Value is null)
                 {
@@ -751,7 +748,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                 PopulateDownloadEditions(chosenLanguage);
             }
 
-            void StartLoad(WindowsRelease release)
+            void StartLoad(WindowsReleaseInfo release)
             {
                 CancelLoad();
                 if (leftScreen || cancellationToken.IsCancellationRequested)
@@ -778,7 +775,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                     updatingCatalog = false;
                 }
 
-                var releaseLabel = releases.FirstOrDefault(r => r.Value == release)?.Label ?? release.ToString();
+                var releaseLabel = releases.FirstOrDefault(r => string.Equals(r.Value.Id, release.Id, StringComparison.OrdinalIgnoreCase))?.Label ?? release.DisplayName;
                 page.LoadError = null;
                 page.LoadStatus = $"Consultando o catálogo do {releaseLabel}...";
                 page.IsLoading = true;
@@ -935,7 +932,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                     {
                         choice = new WinPeSystemChoice(
                             WinPeImageSource.DownloadEsd,
-                            selectedRelease,
+                            selectedRelease.Id,
                             page.SelectedLanguage!,
                             page.DownloadEditions.First(e => e.IsSelected).Value);
                     }
@@ -946,7 +943,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                         var editionId = edition.EditionId?.Trim() ?? string.Empty;
                         choice = new WinPeSystemChoice(
                             WinPeImageSource.LocalMedia,
-                            selectedRelease,
+                            selectedRelease.Id,
                             preferredLanguage ?? question.Default.LanguageCode,
                             editionId,
                             edition.Index);
@@ -955,7 +952,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                     {
                         choice = new WinPeSystemChoice(
                             WinPeImageSource.LocalMedia,
-                            selectedRelease,
+                            selectedRelease.Id,
                             preferredLanguage ?? question.Default.LanguageCode,
                             question.Default.EditionId,
                             question.Default.EditionIndex);
@@ -1474,7 +1471,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
 
     private string CurrentReleaseName() =>
         _lastSystem is { } choice
-            ? ReleaseName(choice.Source, choice.Release)
+            ? ReleaseName(choice.Source, choice.ReleaseId)
             : ReleaseName(_config);
 
     private string CurrentLanguage() =>
@@ -1482,17 +1479,19 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             ? (choice.Source == WinPeImageSource.DownloadEsd ? choice.LanguageCode : _config?.Locale.Language ?? "pt-BR")
             : Language(_config);
 
-    private static string ReleaseName(WinPeImageSource source, WindowsRelease release) =>
+    private string ReleaseName(WinPeImageSource source, string? releaseId) =>
         source != WinPeImageSource.DownloadEsd
             ? "Imagem local"
-            : release.ToString().Replace("Windows11Version", "Windows 11 ").Replace("Windows10Version", "Windows 10 ");
+            : _config?.Image.Download is { } dl && string.Equals(dl.ReleaseId, releaseId, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(dl.ReleaseLabel)
+                ? dl.ReleaseLabel
+                : releaseId ?? "Windows";
 
-    private static string ReleaseName(WinPeAutonomousConfig? config) =>
+    private string ReleaseName(WinPeAutonomousConfig? config) =>
         config is null
             ? "Imagem local"
-            : ReleaseName(config.Image.Source, config.Image.Download.Release);
+            : ReleaseName(config.Image.Source, config.Image.Download.ReleaseId);
 
-    private static string SystemName(WinPeAutonomousConfig config) =>
+    private string SystemName(WinPeAutonomousConfig config) =>
         config.Image.Source == WinPeImageSource.DownloadEsd
             ? $"{ReleaseName(config)} {config.Image.Download.EditionId}"
             : $"Imagem local {config.Image.Local.EditionId}";

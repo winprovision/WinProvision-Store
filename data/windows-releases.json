@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2027-01-01",
+  "releases": [
+    {
+      "id": "win11-26h2",
+      "osFamily": "win11",
+      "version": "26H2",
+      "displayName": "Windows 11 26H2",
+      "isDefault": true,
+      "catalogUrl": "https://download.microsoft.com/download/94d0e279-394d-40cf-a23a-3f466694fe27/products.xml",
+      "catalogFormat": "xml"
+    },
+    {
+      "id": "win11-25h2",
+      "osFamily": "win11",
+      "version": "25H2",
+      "displayName": "Windows 11 25H2",
+      "isDefault": false,
+      "catalogUrl": "https://download.microsoft.com/download/eb1cc454-1c9a-4c94-adf8-b30c7f3d03d1/products.xml",
+      "catalogFormat": "xml"
+    },
+    {
+      "id": "win11-24h2",
+      "osFamily": "win11",
+      "version": "24H2",
+      "displayName": "Windows 11 24H2",
+      "isDefault": false,
+      "catalogUrl": "https://go.microsoft.com/fwlink/?LinkId=2156292",
+      "catalogFormat": "cab"
+    },
+    {
+      "id": "win10-22h2",
+      "osFamily": "win10",
+      "version": "22H2",
+      "displayName": "Windows 10 22H2",
+      "isDefault": true,
+      "catalogUrl": "https://go.microsoft.com/fwlink/?LinkId=841361",
+      "catalogFormat": "cab"
+    }
+  ]
+}

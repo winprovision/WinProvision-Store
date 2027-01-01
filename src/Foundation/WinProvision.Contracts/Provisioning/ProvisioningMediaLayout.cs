@@ -32,6 +32,7 @@ public static class ProvisioningMediaLayout
     public const string WinPeConfigFileName = "winpe-config.json";
     public const string WinPeManifestFileName = "winpe-manifest.json";
     public const string WinPeUiProfileFileName = "pe-ui-profile.json";
+    public const string WinPeWindowsReleasesFileName = "windows-releases.json";
     public const string AnswerFileName = "autounattend.xml";
     public const string OnlineCollectionFileName = "collection.ubundle";
     public const string OfflineCollectionFileName = "collection.zip";
@@ -42,6 +43,7 @@ public static class ProvisioningMediaLayout
     public const string WinPeConfigRelativePath = @"WinProvision\WinPE\winpe-config.json";
     public const string WinPeManifestRelativePath = @"WinProvision\WinPE\winpe-manifest.json";
     public const string WinPeUiProfileRelativePath = @"WinProvision\WinPE\pe-ui-profile.json";
+    public const string WinPeWindowsReleasesRelativePath = @"WinProvision\WinPE\windows-releases.json";
     public const string AnswerFileRelativePath = @"WinProvision\Unattend\autounattend.xml";
     public const string AppOnlineCollectionRelativePath = @"WinProvision\App\collection.ubundle";
     public const string AppOfflineCollectionRelativePath = @"WinProvision\App\collection.zip";

@@ -36,7 +36,7 @@ O módulo grava só o arquivo de resposta e não procura nem instala o aplicativ
 
 ## Mídia WinPE própria
 
-A mídia WinPE própria é gerada pelo módulo `Extensions.WinPe`, com `winpe-config.json` (`schemaVersion: 2`) e `winpe-manifest.json` em `WinProvision\WinPE\`, `autounattend.xml` em `WinProvision\Unattend\` e os arquivos do app em `WinProvision\App\`. Quando o arquivo de resposta vem do Provisionamento, ele é gerado sem o pass `windowsPE` para evitar execução dupla pelo `wpeinit`.
+A mídia WinPE própria é gerada pelo módulo `Extensions.WinPe`, com `winpe-config.json` (`schemaVersion: 3`), `windows-releases.json` (snapshot da lista de versões usado pelo modo interativo sem acesso ao GitHub) e `winpe-manifest.json` em `WinProvision\WinPE\`, `autounattend.xml` em `WinProvision\Unattend\` e os arquivos do app em `WinProvision\App\`. Arquivos `winpe-config.json` de versões anteriores (ex.: `schemaVersion: 2`) não são lidos e retornam mensagem explícita de versão não suportada. Os catálogos de imagem vêm de `data/windows-releases.json` (embutido no módulo, aceitando apenas `https://` em `download.microsoft.com` ou `go.microsoft.com`), eliminando o antigo `enum WindowsRelease`. Quando o arquivo de resposta vem do Provisionamento, ele é gerado sem o pass `windowsPE` para evitar execução dupla pelo `wpeinit`.
 
 ### WinProvision no Windows instalado
 

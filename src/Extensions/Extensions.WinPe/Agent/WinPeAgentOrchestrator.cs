@@ -40,7 +40,7 @@ public sealed class WinPeAgentOrchestrator
     private readonly Action<string>? _onStageStarted;
     private readonly IWinPeInteractiveSession? _interactive;
     private readonly WinPeAgentObserver? _observer;
-    private readonly Func<WinPeAutonomousConfig, WindowsRelease, CancellationToken, Task<OperationResult<IReadOnlyList<WindowsImage>>>>? _catalogLoader;
+    private readonly Func<WinPeAutonomousConfig, WindowsReleaseInfo, CancellationToken, Task<OperationResult<IReadOnlyList<WindowsImage>>>>? _catalogLoader;
 
     public WinPeAgentOrchestrator(
         IWinPeRuntimeEnvironment environment,
@@ -65,7 +65,7 @@ public sealed class WinPeAgentOrchestrator
         Action<string>? onStageStarted = null,
         IWinPeInteractiveSession? interactiveSession = null,
         WinPeAgentObserver? observer = null,
-        Func<WinPeAutonomousConfig, WindowsRelease, CancellationToken, Task<OperationResult<IReadOnlyList<WindowsImage>>>>? catalogLoader = null)
+        Func<WinPeAutonomousConfig, WindowsReleaseInfo, CancellationToken, Task<OperationResult<IReadOnlyList<WindowsImage>>>>? catalogLoader = null)
     {
         _environment = environment ?? throw new ArgumentNullException(nameof(environment));
         _configLoader = configLoader ?? throw new ArgumentNullException(nameof(configLoader));
@@ -93,31 +93,48 @@ public sealed class WinPeAgentOrchestrator
     }
 
     /// <summary>Escreve a escolha da tela de sistema na configuração efetiva.</summary>
-    private static WinPeAutonomousConfig ApplySystemChoice(WinPeAutonomousConfig config, WinPeSystemChoice choice) =>
-        choice.Source == WinPeImageSource.DownloadEsd
-            ? config with
+    private static WinPeAutonomousConfig ApplySystemChoice(
+        WinPeAutonomousConfig config,
+        WinPeSystemChoice choice,
+        WindowsReleaseCatalogDocument releaseCatalog)
+    {
+        if (choice.Source == WinPeImageSource.DownloadEsd)
+        {
+            var matched = WindowsReleaseCatalog.FindById(releaseCatalog, choice.ReleaseId);
+            return config with
             {
                 // Mídia gravada para imagem local pode trazer o teste de rede desligado; com download ele é obrigatório.
                 Network = config.Network with { TestBeforeFormat = true },
                 Image = config.Image with
                 {
                     Source = choice.Source,
-                    Download = config.Image.Download with { Release = choice.Release, LanguageCode = choice.LanguageCode, EditionId = choice.EditionId },
-                },
-            }
-            : config with
-            {
-                Image = config.Image with
-                {
-                    Source = choice.Source,
-                    // Sem identificador na imagem, o índice sozinho escolhe.
-                    Local = config.Image.Local with
+                    Download = config.Image.Download with
                     {
-                        EditionId = choice.EditionId.Length == 0 ? null : choice.EditionId,
-                        EditionIndex = choice.EditionIndex,
+                        ReleaseId = matched?.Id ?? choice.ReleaseId,
+                        ReleaseLabel = matched?.DisplayName ?? config.Image.Download.ReleaseLabel,
+                        CatalogUrl = matched?.CatalogUrl ?? config.Image.Download.CatalogUrl,
+                        CatalogFormat = matched?.CatalogFormat ?? config.Image.Download.CatalogFormat,
+                        LanguageCode = choice.LanguageCode,
+                        EditionId = choice.EditionId,
                     },
                 },
             };
+        }
+
+        return config with
+        {
+            Image = config.Image with
+            {
+                Source = choice.Source,
+                // Sem identificador na imagem, o índice sozinho escolhe.
+                Local = config.Image.Local with
+                {
+                    EditionId = choice.EditionId.Length == 0 ? null : choice.EditionId,
+                    EditionIndex = choice.EditionIndex,
+                },
+            },
+        };
+    }
 
     private bool MediaHasFolder(string mediaRoot, string? relativePath) =>
         !string.IsNullOrWhiteSpace(relativePath)
@@ -497,7 +514,7 @@ public sealed class WinPeAgentOrchestrator
                 return await _localImageLocator.LocateAsync(candidateRoots, config.Image.Local, cancellationToken).ConfigureAwait(false);
             }
 
-            async Task<OperationResult<IReadOnlyList<WindowsImage>>> LoadCatalogAsync(WindowsRelease release, CancellationToken token)
+            async Task<OperationResult<IReadOnlyList<WindowsImage>>> LoadCatalogAsync(WindowsReleaseInfo release, CancellationToken token)
             {
                 var network = await EnsureNetworkAsync().ConfigureAwait(false);
                 if (!network.IsSuccess)
@@ -507,6 +524,8 @@ public sealed class WinPeAgentOrchestrator
                     ? OperationResults.Fail<IReadOnlyList<WindowsImage>>(OperationErrorCode.NotSupported, "Catálogo indisponível.")
                     : await _catalogLoader(config, release, token).ConfigureAwait(false);
             }
+
+            var releaseCatalog = WindowsReleaseCatalog.LoadFromMediaOrEmbedded(loadedConfig.MediaRoot);
 
             while (true)
             {
@@ -535,11 +554,12 @@ public sealed class WinPeAgentOrchestrator
                             new WinPeSystemQuestion(
                                 new WinPeSystemChoice(
                                     config.Image.Source,
-                                    config.Image.Download.Release,
+                                    config.Image.Download.ReleaseId,
                                     config.Image.Download.LanguageCode,
                                     (fromMedia ? config.Image.Local.EditionId : config.Image.Download.EditionId) ?? string.Empty,
                                     fromMedia ? config.Image.Local.EditionIndex : null),
                                 LoadCatalogAsync,
+                                releaseCatalog.Releases,
                                 localLookup.Value?.FileName,
                                 localEditions,
                                 systemError),
@@ -548,7 +568,7 @@ public sealed class WinPeAgentOrchestrator
                             return await FailAsync("interactive.system", answer.Message ?? "Instalação cancelada pelo usuário.", exitCode: 130).ConfigureAwait(false);
 
                         systemError = null;
-                        config = ApplySystemChoice(config, answer.Value);
+                        config = ApplySystemChoice(config, answer.Value, releaseCatalog);
                     }
 
                     MarkStage("identify-image");
@@ -567,7 +587,7 @@ public sealed class WinPeAgentOrchestrator
                             continue;
                         }
 
-                        logger.Info("image.catalog", $"Consultando catálogo oficial para {config.Image.Download.Release} ({config.Image.Download.LanguageCode}/{config.Image.Download.EditionId})...");
+                        logger.Info("image.catalog", $"Consultando catálogo oficial para {config.Image.Download.ReleaseLabel} ({config.Image.Download.LanguageCode}/{config.Image.Download.EditionId})...");
                         var imgResult = await _downloadImageIdentifier(config, cancellationToken).ConfigureAwait(false);
                         if (!imgResult.IsSuccess || imgResult.Value is null)
                         {

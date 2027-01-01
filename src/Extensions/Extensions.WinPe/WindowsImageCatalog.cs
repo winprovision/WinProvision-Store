@@ -9,20 +9,11 @@ using WinProvision.Core.Process;
 namespace WinProvision.Extensions.WinPe;
 
 /// <summary>
-/// Lê os catálogos oficiais de ESD: os <c>products.cab</c> da Media Creation Tool (Windows 10 22H2 e Windows 11 24H2)
-/// e os <c>products.xml</c> publicados no Microsoft Download Center (25H2: id 108396; 26H2: id 108844).
+/// Lê os catálogos oficiais de ESD definidos em <c>windows-releases.json</c> (arquivos <c>products.cab</c> ou <c>products.xml</c>
+/// publicados pela Microsoft).
 /// </summary>
 public sealed class WindowsImageCatalog : IWindowsImageCatalog
 {
-    public static Uri CatalogUri(WindowsRelease release) => release switch
-    {
-        WindowsRelease.Windows10Version22H2 => new("https://go.microsoft.com/fwlink/?LinkId=841361"),
-        WindowsRelease.Windows11Version24H2 => new("https://go.microsoft.com/fwlink/?LinkId=2156292"),
-        WindowsRelease.Windows11Version25H2 => new("https://download.microsoft.com/download/eb1cc454-1c9a-4c94-adf8-b30c7f3d03d1/products.xml"),
-        WindowsRelease.Windows11Version26H2 => new("https://download.microsoft.com/download/94d0e279-394d-40cf-a23a-3f466694fe27/products.xml"),
-        _ => throw new ArgumentOutOfRangeException(nameof(release)),
-    };
-
     private const long MaxCatalogBytes = 8 * 1024 * 1024;
 
     private readonly IProcessRunner _runner;
@@ -35,11 +26,14 @@ public sealed class WindowsImageCatalog : IWindowsImageCatalog
     }
 
     public async Task<OperationResult<IReadOnlyList<WindowsImage>>> GetImagesAsync(
-        WindowsRelease release,
+        WindowsReleaseInfo release,
         CancellationToken cancellationToken = default)
     {
-        var uri = CatalogUri(release);
-        var isCab = release is WindowsRelease.Windows10Version22H2 or WindowsRelease.Windows11Version24H2;
+        ArgumentNullException.ThrowIfNull(release);
+        if (!Uri.TryCreate(release.CatalogUrl, UriKind.Absolute, out var uri) || !WindowsReleaseCatalog.IsTrustedCatalogUrl(uri))
+            return Fail(OperationErrorCode.InvalidArgument, $"URL de catálogo não confiável para '{release.Id}': '{release.CatalogUrl}'.");
+
+        var isCab = release.CatalogFormat == WindowsCatalogFormat.Cab;
         var work = Directory.CreateTempSubdirectory("winpe-catalog-").FullName;
         try
         {

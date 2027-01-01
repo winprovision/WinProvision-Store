@@ -29,25 +29,14 @@ public sealed partial class ProvisioningTargetViewModel : ObservableObject
     public const string Windows10Family = "win10";
     public const string X64Architecture = "x64";
 
-    private static readonly TargetChoice[] Win11Versions =
-    [
-        new("24H2", "24H2"),
-        new("25H2", "25H2"),
-        new("26H2", "26H2"),
-    ];
-
-    private static readonly TargetChoice[] Win10Versions =
-    [
-        new("22H2", "22H2"),
-    ];
-
-    private static readonly IReadOnlyList<TargetEdition> ConcreteEditions =
+    private static readonly TargetEdition[] ConcreteEditions =
     [
         .. UnattendCatalogs.Editions
             .Where(e => e.Id is not UnattendCatalogs.InteractiveEdition and not UnattendCatalogs.FirmwareEdition)
             .Select(e => new TargetEdition(e.Id, ToWinPeEditionId(e.Id), e.Name)),
     ];
 
+    private WindowsReleaseCatalogDocument _catalog = WindowsReleaseCatalog.LoadEmbedded();
     private readonly UiLayoutStore? _store;
     private bool _suppressNotify;
 
@@ -84,7 +73,7 @@ public sealed partial class ProvisioningTargetViewModel : ObservableObject
     public string ArchitectureId => X64Architecture;
     public bool HasTargetOsMismatchWithCurrentPc => IsWindows10 == OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
 
-    public WindowsRelease SelectedRelease => ToWindowsRelease(OsFamily.Id, Version.Id);
+    public WindowsReleaseInfo SelectedRelease => ResolveRelease(OsFamily.Id, Version.Id);
     public UnattendArchitecture SelectedUnattendArchitecture => UnattendArchitecture.Amd64;
     public string Summary => $"{OsFamily.Label} {Version.Label} · {Edition.Label} · {X64Architecture}";
 
@@ -132,10 +121,11 @@ public sealed partial class ProvisioningTargetViewModel : ObservableObject
         _suppressNotify = true;
         try
         {
-            var (family, version) = FromWindowsRelease(config.Image.Download.Release);
-            if (FindById(OsFamilies, family) is { } matchedFamily)
+            var matchedRelease = WindowsReleaseCatalog.FindById(_catalog, config.Image.Download.ReleaseId)
+                ?? config.Image.Download.ToReleaseInfo();
+            if (FindById(OsFamilies, matchedRelease.OsFamily) is { } matchedFamily)
                 OsFamily = matchedFamily;
-            if (FindById(Versions, version) is { } matchedVersion)
+            if (FindById(Versions, matchedRelease.Version) is { } matchedVersion)
                 Version = matchedVersion;
 
             var editionId = config.Image.Source == WinPeImageSource.LocalMedia
@@ -180,11 +170,20 @@ public sealed partial class ProvisioningTargetViewModel : ObservableObject
         Architecture = X64Architecture,
     });
 
-    private static IReadOnlyList<TargetChoice> GetVersionsFor(string osFamily) =>
-        osFamily == Windows10Family ? Win10Versions : Win11Versions;
+    private IReadOnlyList<TargetChoice> GetVersionsFor(string osFamily) =>
+        [.. WindowsReleaseCatalog.GetByFamily(_catalog, osFamily).Select(r => new TargetChoice(r.Version, r.Version))];
 
-    private static TargetChoice GetDefaultVersion(string osFamily, IReadOnlyList<TargetChoice> versions) =>
-        osFamily == Windows10Family ? versions[0] : versions.FirstOrDefault(v => v.Id == "25H2") ?? versions[0];
+    private TargetChoice GetDefaultVersion(string osFamily, IReadOnlyList<TargetChoice> versions)
+    {
+        var defaultRelease = WindowsReleaseCatalog.GetDefault(_catalog, osFamily);
+        return (defaultRelease is not null ? FindById(versions, defaultRelease.Version) : null) ?? versions[0];
+    }
+
+    private WindowsReleaseInfo ResolveRelease(string osFamily, string version) =>
+        WindowsReleaseCatalog.GetByFamily(_catalog, osFamily)
+            .FirstOrDefault(r => string.Equals(r.Version, version, StringComparison.OrdinalIgnoreCase))
+        ?? WindowsReleaseCatalog.GetDefault(_catalog, osFamily)
+        ?? _catalog.Releases[0];
 
     private static void Replace(ObservableCollection<TargetChoice> target, IReadOnlyList<TargetChoice> items)
     {
@@ -209,22 +208,6 @@ public sealed partial class ProvisioningTargetViewModel : ObservableObject
         "enterprise" => "Enterprise",
         "enterprise_n" => "EnterpriseN",
         _ => "Professional",
-    };
-
-    public static WindowsRelease ToWindowsRelease(string osFamily, string version) => (osFamily, version) switch
-    {
-        (Windows10Family, _) => WindowsRelease.Windows10Version22H2,
-        (Windows11Family, "24H2") => WindowsRelease.Windows11Version24H2,
-        (Windows11Family, "26H2") => WindowsRelease.Windows11Version26H2,
-        _ => WindowsRelease.Windows11Version25H2,
-    };
-
-    public static (string OsFamily, string Version) FromWindowsRelease(WindowsRelease release) => release switch
-    {
-        WindowsRelease.Windows10Version22H2 => (Windows10Family, "22H2"),
-        WindowsRelease.Windows11Version24H2 => (Windows11Family, "24H2"),
-        WindowsRelease.Windows11Version26H2 => (Windows11Family, "26H2"),
-        _ => (Windows11Family, "25H2"),
     };
 
     private static TargetChoice? FindById(IReadOnlyList<TargetChoice> items, string? id) =>

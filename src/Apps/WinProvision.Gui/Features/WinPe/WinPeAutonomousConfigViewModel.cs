@@ -33,10 +33,8 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         ];
         WindowsReleases =
         [
-            new(WindowsRelease.Windows10Version22H2, "Windows 10 22H2"),
-            new(WindowsRelease.Windows11Version24H2, "Windows 11 24H2"),
-            new(WindowsRelease.Windows11Version25H2, "Windows 11 25H2"),
-            new(WindowsRelease.Windows11Version26H2, "Windows 11 26H2"),
+            .. WindowsReleaseCatalog.LoadEmbedded().Releases
+                .Select(r => new WinPeChoice<WindowsReleaseInfo>(r, r.DisplayName)),
         ];
         DownloadStrategies =
         [
@@ -141,7 +139,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         _selectedLanguageOption = LanguageOptions[0];
         _selectedKeyboardOption = KeyboardOptions[0];
         _imageSource = ImageSources[0];
-        _downloadRelease = WindowsReleases[1];
+        _downloadRelease = WindowsReleases.FirstOrDefault(r => r.Value.IsDefault && r.Value.OsFamily == WindowsReleaseCatalogDocument.Windows11Family) ?? WindowsReleases[0];
         _downloadStrategy = DownloadStrategies[0];
         _wipeScope = WipeScopes[0];
         _osDiskPolicy = OsDiskPolicies[0];
@@ -183,7 +181,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     // ---- Listas de opções ----
     public IReadOnlyList<WinPeChoice<WinPeExecutionMode>> ExecutionModes { get; }
     public IReadOnlyList<WinPeChoice<WinPeImageSource>> ImageSources { get; }
-    public IReadOnlyList<WinPeChoice<WindowsRelease>> WindowsReleases { get; }
+    public IReadOnlyList<WinPeChoice<WindowsReleaseInfo>> WindowsReleases { get; private set; }
     public IReadOnlyList<WinPeChoice<WinPeDownloadStrategy>> DownloadStrategies { get; }
     public IReadOnlyList<WinPeChoice<WinPeWipeScope>> WipeScopes { get; }
     public IReadOnlyList<WinPeChoice<WinPeOsDiskPolicy>> OsDiskPolicies { get; }
@@ -283,7 +281,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsLocalImage))]
     private WinPeChoice<WinPeImageSource> _imageSource;
 
-    [ObservableProperty] private WinPeChoice<WindowsRelease> _downloadRelease;
+    [ObservableProperty] private WinPeChoice<WindowsReleaseInfo> _downloadRelease;
     [ObservableProperty] private string _downloadLanguageCode = "pt-br";
     [ObservableProperty] private string _downloadArchitecture = "x64";
     [ObservableProperty] private string _downloadEditionId = "Professional";
@@ -494,7 +492,10 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
                 Source = ImageSource.Value,
                 Download = new WinPeDownloadImageConfig
                 {
-                    Release = DownloadRelease.Value,
+                    ReleaseId = DownloadRelease.Value.Id,
+                    ReleaseLabel = DownloadRelease.Value.DisplayName,
+                    CatalogUrl = DownloadRelease.Value.CatalogUrl,
+                    CatalogFormat = DownloadRelease.Value.CatalogFormat,
                     LanguageCode = DownloadLanguageCode.Trim(),
                     Architecture = DownloadArchitecture.Trim(),
                     EditionId = DownloadEditionId.Trim(),
@@ -645,7 +646,9 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             SelectedKeyboardOption = KeyboardOptions.FirstOrDefault(o => string.Equals(o.Value, config.Locale.Keyboard, StringComparison.OrdinalIgnoreCase)) ?? KeyboardOptions[0];
 
             ImageSource = Find(ImageSources, config.Image.Source);
-            DownloadRelease = Find(WindowsReleases, config.Image.Download.Release);
+            DownloadRelease = WindowsReleases.FirstOrDefault(r => string.Equals(r.Value.Id, config.Image.Download.ReleaseId, StringComparison.OrdinalIgnoreCase))
+                ?? WindowsReleases.FirstOrDefault(r => r.Value.IsDefault && r.Value.OsFamily == WindowsReleaseCatalogDocument.Windows11Family)
+                ?? WindowsReleases[0];
             DownloadLanguageCode = config.Image.Download.LanguageCode;
             DownloadArchitecture = config.Image.Download.Architecture;
             DownloadEditionId = config.Image.Download.EditionId;

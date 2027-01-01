@@ -60,8 +60,9 @@ public sealed class WindowsImageCatalogTests
         var runner = new FakeCatalogRunner(xmlText);
         using var http = new HttpClient(new FakeCatalogHandler(_ =>
             new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3]) }));
+        var release = WindowsReleaseCatalog.FindById(WindowsReleaseCatalog.LoadEmbedded(), "win11-24h2")!;
 
-        var result = await new WindowsImageCatalog(runner, http).GetImagesAsync(WindowsRelease.Windows11Version24H2);
+        var result = await new WindowsImageCatalog(runner, http).GetImagesAsync(release);
 
         Assert.True(result.IsSuccess, result.Message);
         Assert.NotNull(runner.Last);
@@ -83,8 +84,9 @@ public sealed class WindowsImageCatalogTests
             requested = req.RequestUri;
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3]) };
         }));
+        var release = WindowsReleaseCatalog.FindById(WindowsReleaseCatalog.LoadEmbedded(), "win10-22h2")!;
 
-        var result = await new WindowsImageCatalog(runner, http).GetImagesAsync(WindowsRelease.Windows10Version22H2);
+        var result = await new WindowsImageCatalog(runner, http).GetImagesAsync(release);
 
         Assert.True(result.IsSuccess, result.Message);
         Assert.Equal("https://go.microsoft.com/fwlink/?LinkId=841361", requested?.ToString());
@@ -97,18 +99,41 @@ public sealed class WindowsImageCatalogTests
     }
 
     [Fact]
-    public async Task GetImagesAsyncDownloadsXmlDirectlyFor25H2WithoutProcess()
+    public async Task GetImagesAsyncDownloadsXmlDirectlyFor26H2WithoutProcess()
     {
         var xmlText = $"<MCT><Files>{Entry("Core")}</Files></MCT>";
         var runner = new FakeCatalogRunner(xmlText);
         using var http = new HttpClient(new FakeCatalogHandler(_ =>
             new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(xmlText, Encoding.UTF8, "application/xml") }));
+        var release = WindowsReleaseCatalog.FindById(WindowsReleaseCatalog.LoadEmbedded(), "win11-26h2")!;
 
-        var result = await new WindowsImageCatalog(runner, http).GetImagesAsync(WindowsRelease.Windows11Version25H2);
+        var result = await new WindowsImageCatalog(runner, http).GetImagesAsync(release);
 
         Assert.True(result.IsSuccess, result.Message);
         Assert.Null(runner.Last);
         Assert.Single(result.Value!);
+    }
+
+    [Fact]
+    public async Task GetImagesAsyncRejectsUntrustedCatalogUrl()
+    {
+        var runner = new FakeCatalogRunner("<MCT/>");
+        using var http = new HttpClient(new FakeCatalogHandler(_ =>
+            throw new InvalidOperationException("Não deveria baixar de domínio não confiável.")));
+        var untrusted = new WindowsReleaseInfo
+        {
+            Id = "win11-99h2",
+            OsFamily = "win11",
+            Version = "99H2",
+            DisplayName = "Fake",
+            CatalogUrl = "https://example.com/products.xml",
+            CatalogFormat = WindowsCatalogFormat.Xml,
+        };
+
+        var result = await new WindowsImageCatalog(runner, http).GetImagesAsync(untrusted);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(OperationErrorCode.InvalidArgument, result.ErrorCode);
     }
 
     [Fact]

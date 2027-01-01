@@ -137,8 +137,10 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
         {
             var isWin10 = Target.IsWindows10;
             var release = Target.SelectedRelease;
-            if (WinPe.Config.WindowsReleases.FirstOrDefault(r => r.Value == release) is { } matchedRelease)
+            if (WinPe.Config.WindowsReleases.FirstOrDefault(r => string.Equals(r.Value.Id, release.Id, StringComparison.OrdinalIgnoreCase)) is { } matchedRelease)
                 WinPe.Config.DownloadRelease = matchedRelease;
+            else
+                WinPe.Config.DownloadRelease = new(release, release.DisplayName);
 
             WinPe.Config.DownloadEditionId = Target.Edition.WinPeId;
             WinPe.Config.LocalEditionId = Target.Edition.WinPeId;

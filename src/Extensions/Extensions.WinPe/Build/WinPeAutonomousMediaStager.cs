@@ -332,11 +332,18 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
             }
         }
 
-        // 12. Gravar WinProvision\WinPE\winpe-config.json.
+        // 12. Gravar WinProvision\WinPE\winpe-config.json e snapshot de windows-releases.json.
         progress?.Report(new OperationProgress("media.config", 88, $"Gravando {ProvisioningMediaLayout.WinPeConfigRelativePath}..."));
         var configPath = Path.Combine(winPeDir, WinPeAutonomousConfig.DefaultFileName);
         var configJson = WinPeConfigSerializer.SerializeConfig(effectiveConfig);
         await _fileSystem.WriteAllTextAsync(configPath, configJson, Utf8NoBom, cancellationToken).ConfigureAwait(false);
+
+        var releasesJson = !string.IsNullOrWhiteSpace(request.WindowsReleasesCatalogJson)
+            && WindowsReleaseCatalog.TryParseAndValidate(request.WindowsReleasesCatalogJson).IsSuccess
+            ? request.WindowsReleasesCatalogJson
+            : WindowsReleaseCatalog.GetEmbeddedJson();
+        var releasesPath = Path.Combine(winPeDir, ProvisioningMediaLayout.WinPeWindowsReleasesFileName);
+        await _fileSystem.WriteAllTextAsync(releasesPath, releasesJson, Utf8NoBom, cancellationToken).ConfigureAwait(false);
 
         // 13. Gerar e gravar WinProvision\WinPE\winpe-manifest.json com SHA-256 de todos os arquivos protegidos.
         progress?.Report(new OperationProgress("media.manifest", 95, $"Gerando {ProvisioningMediaLayout.WinPeManifestRelativePath}..."));
