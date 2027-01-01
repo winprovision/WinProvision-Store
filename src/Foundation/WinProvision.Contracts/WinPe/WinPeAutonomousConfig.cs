@@ -12,6 +12,7 @@ public enum WinPeExecutionMode
 public enum WinPeImageSource
 {
     DownloadEsd,
+    IncludeOfficialEsd,
     LocalMedia,
 }
 

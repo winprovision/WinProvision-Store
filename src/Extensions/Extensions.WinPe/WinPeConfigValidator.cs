@@ -114,7 +114,7 @@ public static partial class WinPeConfigValidator
             if (!Enum.IsDefined(image.Download.Strategy))
                 error("image.download.strategy", "Estratégia de download inválida.");
 
-            if (image.Source == WinPeImageSource.DownloadEsd)
+            if (image.Source is WinPeImageSource.DownloadEsd or WinPeImageSource.IncludeOfficialEsd)
             {
                 if (string.IsNullOrWhiteSpace(image.Download.LanguageCode)
                     || !CatalogLanguagePattern().IsMatch(image.Download.LanguageCode))

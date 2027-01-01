@@ -562,7 +562,8 @@ public sealed class WinPeAgentOrchestrator
                                 releaseCatalog.Releases,
                                 localLookup.Value?.FileName,
                                 localEditions,
-                                systemError),
+                                systemError,
+                                RestrictToMediaImage: fromMedia && localLookup.Value is not null),
                             cancellationToken).ConfigureAwait(false);
                         if (!answer.IsSuccess || answer.Value is null)
                             return await FailAsync("interactive.system", answer.Message ?? "Instalação cancelada pelo usuário.", exitCode: 130).ConfigureAwait(false);

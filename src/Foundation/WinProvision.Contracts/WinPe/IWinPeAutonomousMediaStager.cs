@@ -15,7 +15,8 @@ public sealed record WinPeAutonomousMediaStageRequest(
     string? PackagesSourceDirectory = null,
     string? BootstrapSourceDirectory = null,
     string? LocalImageSourcePath = null,
-    string? WindowsReleasesCatalogJson = null);
+    string? WindowsReleasesCatalogJson = null,
+    string? OfficialImageExpectedHash = null);
 
 /// <summary>Resultado da preparação (staging) da mídia WinPE autônoma.</summary>
 public sealed record WinPeAutonomousMediaStageResult(

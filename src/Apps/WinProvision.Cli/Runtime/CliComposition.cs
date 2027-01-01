@@ -105,7 +105,7 @@ public static class CliComposition
     }
 
     /// <summary>Worker elevado: gera a mídia WinPE autônoma e emite eventos JSON por linha na saída padrão.</summary>
-    public static Task<int> RunWinPeGenerateWorkerAsync(
+    public static async Task<int> RunWinPeGenerateWorkerAsync(
         string appDirectory,
         IReadOnlyList<string> arguments,
         TextWriter output,
@@ -130,6 +130,10 @@ public static class CliComposition
             new RealWinPeUsbHostContext(registry));
 
         var protectedWorkRoot = new WindowsWinPeProtectedWorkRoot(fileSystem: fileSystem);
+        using var imageHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        var imageCache = new WindowsImageCacheService(
+            new WindowsImageCatalog(processRunner, imageHttp),
+            new WindowsImageDownloader(tools, processRunner, imageHttp));
         var generator = new WinPeAutonomousMediaGenerator(
             detector,
             bootBuilder,
@@ -139,15 +143,16 @@ public static class CliComposition
             environment,
             peAgentExecutableResolver: () => Path.Combine(appDirectory, "winpe-agent.exe"),
             fileSystem: fileSystem,
-            protectedWorkRoot: protectedWorkRoot);
+            protectedWorkRoot: protectedWorkRoot,
+            imageCacheService: imageCache);
 
-        return WinPeGenerateWorker.RunAsync(
+        return await WinPeGenerateWorker.RunAsync(
             arguments,
             generator,
             isElevated,
             output,
             fileSystem: fileSystem,
-            hostCancellationToken: cancellationToken);
+            hostCancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
     public static CliServices Create(string appDirectory, string executablePath)

@@ -551,9 +551,22 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
             IReadOnlyList<WinPeImageEdition> localEditions = hasLocal && question.LocalEditions is { Count: > 0 } list ? list : [];
             var hasLocalList = localEditions.Count > 0;
 
-            var preferredSource = _lastSystem?.Source ?? question.Default.Source;
+            var restrictToMedia = question.RestrictToMediaImage && hasLocal;
+            var preferredSource = restrictToMedia
+                ? WinPeImageSource.LocalMedia
+                : _lastSystem?.Source ?? question.Default.Source;
             if (preferredSource == WinPeImageSource.LocalMedia && !hasLocal)
                 preferredSource = WinPeImageSource.DownloadEsd;
+
+            var distinctLocalLanguages = localEditions
+                .SelectMany(e => e.Languages ?? [])
+                .Where(l => !string.IsNullOrWhiteSpace(l))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var mediaLanguageText = distinctLocalLanguages.Count > 0
+                ? string.Join(", ", distinctLocalLanguages)
+                : null;
+            var isSingleFixedLocal = restrictToMedia && hasLocalList && localEditions.Count == 1 && distinctLocalLanguages.Count <= 1;
 
             var preferredReleaseId = _lastSystem?.ReleaseId ?? question.Default.ReleaseId;
             var initialReleaseItem = releases.FirstOrDefault(r => string.Equals(r.Value.Id, preferredReleaseId, StringComparison.OrdinalIgnoreCase))
@@ -566,7 +579,14 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                 ?? (question.Default.Source == WinPeImageSource.DownloadEsd ? question.Default.EditionId : null);
 
             string? defaultLocalText = null;
-            if (!hasLocalList)
+            if (isSingleFixedLocal)
+            {
+                var single = localEditions[0];
+                var label = FindProfileEditionLabel(single.EditionId)
+                    ?? (!string.IsNullOrWhiteSpace(single.Name) ? single.Name : single.EditionId ?? $"Índice {single.Index}");
+                defaultLocalText = label;
+            }
+            else if (!hasLocalList)
             {
                 var label = FindProfileEditionLabel(question.Default.EditionId)
                     ?? (!string.IsNullOrWhiteSpace(question.Default.EditionId) ? question.Default.EditionId : null);
@@ -827,6 +847,9 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                 LocalImageSubtitle = hasLocal ? question.LocalImageName! : "Não há imagem na mídia",
                 HasLocalEditionList = hasLocalList,
                 LocalDefaultEditionText = defaultLocalText,
+                RestrictToMediaImage = restrictToMedia,
+                MediaLanguageText = mediaLanguageText,
+                IsSingleFixedLocalChoice = isSingleFixedLocal,
                 Error = question.Error,
                 IsDownloadSelected = preferredSource == WinPeImageSource.DownloadEsd,
                 SelectedRelease = initialReleaseItem,
@@ -941,12 +964,17 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
                         var selectedOption = page.LocalEditions.First(e => e.IsSelected);
                         var edition = localEditionByOption[selectedOption];
                         var editionId = edition.EditionId?.Trim() ?? string.Empty;
+                        // Quando o EditionId existe, resolve por EditionId (nunca por índice fixo).
+                        int? chosenIndex = editionId.Length > 0 ? null : edition.Index;
+                        var chosenLanguage = edition.Languages is { Count: > 0 } langs
+                            ? langs[0]
+                            : preferredLanguage ?? question.Default.LanguageCode;
                         choice = new WinPeSystemChoice(
                             WinPeImageSource.LocalMedia,
                             selectedRelease.Id,
-                            preferredLanguage ?? question.Default.LanguageCode,
+                            chosenLanguage,
                             editionId,
-                            edition.Index);
+                            chosenIndex);
                     }
                     else
                     {
