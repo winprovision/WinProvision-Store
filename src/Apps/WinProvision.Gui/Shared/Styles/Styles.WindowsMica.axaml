@@ -43,10 +43,10 @@
             <SolidColorBrush x:Key="ComboBoxDropDownBackground"    Color="#FFFFFFFF"/>
             <SolidColorBrush x:Key="ToolTipBackground"             Color="#FFFFFFFF"/>
             <!-- Expander chrome -->
-            <SolidColorBrush x:Key="ExpanderHeaderBackground"            Color="#80FFFFFF"/>
-            <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#99FFFFFF"/>
-            <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed"     Color="#A6FFFFFF"/>
-            <SolidColorBrush x:Key="ExpanderHeaderBackgroundDisabled"    Color="#40FFFFFF"/>
+            <SolidColorBrush x:Key="ExpanderHeaderBackground"            Color="#B3FFFFFF"/>
+            <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#CCFFFFFF"/>
+            <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed"     Color="#D9FFFFFF"/>
+            <SolidColorBrush x:Key="ExpanderHeaderBackgroundDisabled"    Color="#59FFFFFF"/>
             <SolidColorBrush x:Key="ExpanderContentBackground"           Color="Transparent"/>
             <SolidColorBrush x:Key="ExpanderHeaderBorderBrush"           Color="#14000000"/>
             <SolidColorBrush x:Key="ExpanderContentBorderBrush"          Color="#14000000"/>
@@ -86,10 +86,10 @@
             <SolidColorBrush x:Key="ComboBoxDropDownBackground"    Color="#BF2D2D2D"/>
             <SolidColorBrush x:Key="ToolTipBackground"             Color="#BF2D2D2D"/>
             <!-- Expander chrome -->
-            <SolidColorBrush x:Key="ExpanderHeaderBackground"            Color="#662D2D2D"/>
-            <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#802D2D2D"/>
-            <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed"     Color="#8C2D2D2D"/>
-            <SolidColorBrush x:Key="ExpanderHeaderBackgroundDisabled"    Color="#402D2D2D"/>
+            <SolidColorBrush x:Key="ExpanderHeaderBackground"            Color="#992D2D2D"/>
+            <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#B32D2D2D"/>
+            <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed"     Color="#BF2D2D2D"/>
+            <SolidColorBrush x:Key="ExpanderHeaderBackgroundDisabled"    Color="#592D2D2D"/>
             <SolidColorBrush x:Key="ExpanderContentBackground"           Color="Transparent"/>
             <SolidColorBrush x:Key="ExpanderHeaderBorderBrush"           Color="#19000000"/>
             <SolidColorBrush x:Key="ExpanderContentBorderBrush"          Color="#19000000"/>
