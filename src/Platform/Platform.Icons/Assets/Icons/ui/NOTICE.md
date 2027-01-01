@@ -15,3 +15,7 @@ No SVG path data was copied into code or XAML. The application loads SVG files b
 ## Extracted files
 
 `actions/subtract.svg` (`subtract.regular`, 20) and `status/wifi-off.svg` (`wifi_off.regular`, 20) are the glyph outlines of `FluentSystemIcons-Size20.otf` shipped in the `FluentIcons.WinUI` NuGet package `2.2.344` (<https://github.com/davidxuang/FluentIcons>, MIT), a redistribution of Microsoft Fluent UI System Icons. The unchanged MIT text in `LICENSE` applies. The outlines were only moved to the 20 × 20 view box.
+
+## Provisioning
+
+`provisioning/` (keys `pv.*`) holds 24 px regular and filled monochrome SVGs from `@fluentui/svg-icons` (Microsoft Fluent UI System Icons, MIT license in `LICENSE`) used by the Provisioning page.

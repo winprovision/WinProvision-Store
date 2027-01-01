@@ -74,7 +74,7 @@
         </Grid>
         <Expander Classes="pv-row">
           <Expander.Header>
-            <vm:RowHeader Icon="icon:action.settings" Title="{t:Translate Windows tweaks}" Subtitle="{Binding ProfileTweaksSummary}"/>
+            <vm:RowHeader Icon="icon:pv.settings-gear" Title="{t:Translate Windows tweaks}" Subtitle="{Binding ProfileTweaksSummary}"/>
           </Expander.Header>
           <StackPanel Spacing="10">
             <ItemsControl ItemsSource="{Binding ProfileTweaks}">
@@ -94,7 +94,7 @@
 
     <Expander Classes="pv-row">
       <Expander.Header>
-        <vm:RowHeader Icon="icon:action.clean" Title="{t:Translate Remove bloatware}" Subtitle="{Binding ProfileAppsSummary}"/>
+        <vm:RowHeader Icon="icon:pv.apps-remove" Title="{t:Translate Remove bloatware}" Subtitle="{Binding ProfileAppsSummary}"/>
       </Expander.Header>
       <StackPanel Spacing="10">
         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
@@ -122,7 +122,7 @@
     <Expander Classes="pv-row">
       <Expander.Header>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-          <vm:RowHeader Icon="icon:action.options" Title="{t:Translate Advanced options}"
+          <vm:RowHeader Icon="icon:pv.sliders" Title="{t:Translate Advanced options}"
                         Subtitle="{t:Translate Lock keys · Core Isolation · Windows Terminal · variables · file associations · network drives}"/>
           <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding Changes.SystemAdvancedText}"/></Border>
         </Grid>
@@ -130,7 +130,7 @@
       <StackPanel Spacing="6">
         <Expander Classes="pv-row">
           <Expander.Header>
-            <vm:RowHeader Icon="icon:view.grid" Title="{t:Translate Lock keys and sticky keys}" Subtitle="Num Lock · Caps Lock · Scroll Lock"/>
+            <vm:RowHeader Icon="icon:pv.keyboard" Title="{t:Translate Lock keys and sticky keys}" Subtitle="Num Lock · Caps Lock · Scroll Lock"/>
           </Expander.Header>
           <StackPanel Spacing="10">
             <UniformGrid Columns="2">
@@ -183,13 +183,13 @@
           </StackPanel>
         </Expander>
 
-        <vm:SettingsRow Icon="icon:status.shield" Header="{t:Translate Disable Core Isolation}" Description="{t:Translate Turns off VBS and memory integrity; needs a restart.}">
+        <vm:SettingsRow Icon="icon:pv.shield" Header="{t:Translate Disable Core Isolation}" Description="{t:Translate Turns off VBS and memory integrity; needs a restart.}">
           <ToggleSwitch IsChecked="{Binding DisableCoreIsolation}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Disable Core Isolation}"/>
         </vm:SettingsRow>
 
         <Expander Classes="pv-row">
           <Expander.Header>
-            <vm:RowHeader Icon="icon:object.terminal" Title="{t:Translate Windows Terminal profile}" Subtitle="{Binding TerminalSummary}"/>
+            <vm:RowHeader Icon="icon:pv.terminal" Title="{t:Translate Windows Terminal profile}" Subtitle="{Binding TerminalSummary}"/>
           </Expander.Header>
           <StackPanel Spacing="10">
             <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="14" RowSpacing="10">
@@ -307,7 +307,7 @@
 
         <Expander Classes="pv-row">
           <Expander.Header>
-            <vm:RowHeader Icon="icon:action.open-folder" Title="{t:Translate Network drive mapping}" Subtitle="{Binding DrivesSummary}"/>
+            <vm:RowHeader Icon="icon:pv.network-drive" Title="{t:Translate Network drive mapping}" Subtitle="{Binding DrivesSummary}"/>
           </Expander.Header>
           <StackPanel Spacing="8">
             <ItemsControl ItemsSource="{Binding Drives}">

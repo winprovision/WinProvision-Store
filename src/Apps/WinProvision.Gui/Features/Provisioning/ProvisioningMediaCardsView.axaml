@@ -12,7 +12,7 @@
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
         <StackPanel Spacing="4">
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:action.settings" Width="18" Height="18"/>
+            <c:SvgIcon Path="icon:pv.settings-gear" Width="18" Height="18"/>
             <TextBlock Text="{t:Translate Settings}" FontWeight="SemiBold"/>
           </StackPanel>
         <TextBlock Classes="pv-hint" Text="{Binding SettingsStatus}" TextWrapping="Wrap"/>
@@ -36,7 +36,7 @@
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
         <StackPanel Spacing="4">
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:hardware.chip" Width="18" Height="18"/>
+            <c:SvgIcon Path="icon:pv.cpu-chip" Width="18" Height="18"/>
             <TextBlock Text="Windows" FontWeight="SemiBold"/>
           </StackPanel>
         <StackPanel Spacing="2">

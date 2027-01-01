@@ -27,7 +27,7 @@ public sealed partial class ProvisioningViewModel
             var apps = system.RemovedApps?.Count ?? 0;
             return
             [
-                Card(SystemStep, "icon:status.shield", Localizer.T("System and Privacy"), changes.System,
+                Card(SystemStep, "icon:pv.shield", Localizer.T("System and Privacy"), changes.System,
                 [
                     system.LongPaths == true ? Localizer.T("Long paths") : null,
                     system.PowerShellExecutionPolicy is null ? null : "PowerShell",

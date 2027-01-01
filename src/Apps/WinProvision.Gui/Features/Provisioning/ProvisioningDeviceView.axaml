@@ -21,7 +21,7 @@
 
     <Expander Classes="pv-row">
       <Expander.Header>
-        <vm:RowHeader Icon="icon:action.options" Title="{t:Translate Screen and sleep}" Subtitle="{t:Translate Plugged in and on battery}"/>
+        <vm:RowHeader Icon="icon:pv.monitor-small" Title="{t:Translate Screen and sleep}" Subtitle="{t:Translate Plugged in and on battery}"/>
       </Expander.Header>
       <UniformGrid Columns="2">
         <StackPanel Spacing="4">
@@ -49,7 +49,7 @@
 
     <Expander Classes="pv-row">
       <Expander.Header>
-        <vm:RowHeader Icon="icon:status.shield" Title="{t:Translate Manufacturer information}" Subtitle="{t:Translate Shown in the Windows About page}"/>
+        <vm:RowHeader Icon="icon:pv.laptop" Title="{t:Translate Manufacturer information}" Subtitle="{t:Translate Shown in the Windows About page}"/>
       </Expander.Header>
       <StackPanel Spacing="6">
         <TextBox Text="{Binding OemManufacturer}" MaxLength="128" PlaceholderText="{t:Translate Manufacturer}" AutomationProperties.Name="{t:Translate Manufacturer}"/>

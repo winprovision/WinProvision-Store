@@ -8,15 +8,19 @@ public sealed class ProvisioningPaletteTests
 {
     private static readonly XNamespace X = "http://schemas.microsoft.com/winfx/2006/xaml";
 
-    private static Dictionary<string, Dictionary<string, string>> Load()
+    private static string Source(string file)
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "WinProvision.Next.slnx")))
             directory = directory.Parent;
         Assert.NotNull(directory);
 
-        var palette = XDocument.Load(Path.Combine(directory.FullName,
-            "src", "Apps", "WinProvision.Gui", "Features", "Provisioning", "ProvisioningPalette.axaml"));
+        return Path.Combine(directory.FullName, "src", "Apps", "WinProvision.Gui", "Features", "Provisioning", file);
+    }
+
+    private static Dictionary<string, Dictionary<string, string>> Load()
+    {
+        var palette = XDocument.Load(Source("ProvisioningPalette.axaml"));
         return palette.Descendants()
             .Where(e => e.Name.LocalName == "ResourceDictionary" && e.Attribute(X + "Key") is not null)
             .ToDictionary(
@@ -36,6 +40,16 @@ public sealed class ProvisioningPaletteTests
     }
 
     [Fact]
+    public void Preview_monitor_has_no_brand_and_the_page_keeps_the_app_background()
+    {
+        var preview = File.ReadAllText(Source("DesktopPreviewCanvas.axaml"));
+
+        Assert.DoesNotContain("UltraGear", preview, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Width=\"596\" Height=\"335\"", preview, StringComparison.Ordinal);
+        Assert.DoesNotContain("PvPageBrush", File.ReadAllText(Source("ProvisioningHubView.axaml")), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Light_and_dark_define_the_same_keys()
     {
         var variants = Load();
@@ -51,14 +65,17 @@ public sealed class ProvisioningPaletteTests
     {
         var colors = Load()[variant];
 
+        // A superfície é a do app (Mica); usa a cor opaca de referência de cada tema.
+        var surface = variant == "Light" ? "#F3F3F3" : "#252525";
+
         foreach (var (first, second) in new[]
         {
-            ("PvOnAccentBrush", "PvAccentBrush"),
-            ("PvAccentBrush", "SettingsCardBackground"),
+            ("PvOnAccentBrush", colors["PvAccentBrush"]),
+            ("PvAccentBrush", surface),
         })
         {
             var a = Luminance(colors[first]);
-            var b = Luminance(colors[second]);
+            var b = Luminance(second);
             var ratio = (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
             Assert.True(ratio >= 4.5, $"{variant}: {first} sobre {second} = {ratio:F2}");
         }

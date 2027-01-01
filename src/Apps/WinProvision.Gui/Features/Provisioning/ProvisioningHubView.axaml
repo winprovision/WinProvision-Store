@@ -200,44 +200,42 @@
     </Style>
   </UserControl.Styles>
 
-  <Border Background="{DynamicResource PvPageBrush}">
-    <Grid RowDefinitions="Auto,*" Margin="28,20,28,12">
-      <TextBlock Text="{t:Translate Provisioning}" FontSize="32" FontWeight="SemiBold" Margin="0,0,0,12"/>
+  <Grid RowDefinitions="Auto,*" Margin="24,16,24,12">
+    <TextBlock Text="{t:Translate Provisioning}" FontSize="32" FontWeight="SemiBold" Margin="0,0,0,12"/>
 
-      <TabControl x:Name="Tabs" Grid.Row="1" SelectedIndex="{Binding SelectedTab}" Padding="0,10,0,0">
-        <TabItem x:Name="SettingsTabItem" AutomationProperties.Name="{t:Translate Settings}">
-          <TabItem.Header>
-            <StackPanel Classes="pv-tab" Orientation="Horizontal" Spacing="8">
-              <c:SvgIcon Path="icon:action.settings" Width="16" Height="16"/>
-              <TextBlock Text="{t:Translate Settings}" VerticalAlignment="Center"/>
-            </StackPanel>
-          </TabItem.Header>
-        </TabItem>
-        <TabItem x:Name="ProgramsTabItem" AutomationProperties.Name="{t:Translate Programs}">
-          <TabItem.Header>
-            <StackPanel Classes="pv-tab" Orientation="Horizontal" Spacing="8">
-              <c:SvgIcon Path="icon:nav.collection" Width="16" Height="16"/>
-              <TextBlock Text="{t:Translate Programs}" VerticalAlignment="Center"/>
-            </StackPanel>
-          </TabItem.Header>
-        </TabItem>
-        <TabItem x:Name="WindowsTabItem" AutomationProperties.Name="Windows">
-          <TabItem.Header>
-            <StackPanel Classes="pv-tab" Orientation="Horizontal" Spacing="8">
-              <c:SvgIcon Path="icon:hardware.chip" Width="16" Height="16"/>
-              <TextBlock Text="Windows" VerticalAlignment="Center"/>
-            </StackPanel>
-          </TabItem.Header>
-        </TabItem>
-        <TabItem x:Name="MediaTabItem" AutomationProperties.Name="{t:Translate Generate media}">
-          <TabItem.Header>
-            <StackPanel Classes="pv-tab" Orientation="Horizontal" Spacing="8">
-              <c:SvgIcon Path="icon:hardware.storage" Width="16" Height="16"/>
-              <TextBlock Text="{t:Translate Generate media}" VerticalAlignment="Center"/>
-            </StackPanel>
-          </TabItem.Header>
-        </TabItem>
-      </TabControl>
-    </Grid>
-  </Border>
+    <TabControl x:Name="Tabs" Grid.Row="1" SelectedIndex="{Binding SelectedTab}" Padding="0,10,0,0">
+      <TabItem x:Name="SettingsTabItem" AutomationProperties.Name="{t:Translate Settings}">
+        <TabItem.Header>
+          <StackPanel Classes="pv-tab" Orientation="Horizontal" Spacing="8">
+            <c:SvgIcon Path="icon:pv.settings-gear" Width="16" Height="16"/>
+            <TextBlock Text="{t:Translate Settings}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </TabItem.Header>
+      </TabItem>
+      <TabItem x:Name="ProgramsTabItem" AutomationProperties.Name="{t:Translate Programs}">
+        <TabItem.Header>
+          <StackPanel Classes="pv-tab" Orientation="Horizontal" Spacing="8">
+            <c:SvgIcon Path="icon:nav.collection" Width="16" Height="16"/>
+            <TextBlock Text="{t:Translate Programs}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </TabItem.Header>
+      </TabItem>
+      <TabItem x:Name="WindowsTabItem" AutomationProperties.Name="Windows">
+        <TabItem.Header>
+          <StackPanel Classes="pv-tab" Orientation="Horizontal" Spacing="8">
+            <c:SvgIcon Path="icon:pv.cpu-chip" Width="16" Height="16"/>
+            <TextBlock Text="Windows" VerticalAlignment="Center"/>
+          </StackPanel>
+        </TabItem.Header>
+      </TabItem>
+      <TabItem x:Name="MediaTabItem" AutomationProperties.Name="{t:Translate Generate media}">
+        <TabItem.Header>
+          <StackPanel Classes="pv-tab" Orientation="Horizontal" Spacing="8">
+            <c:SvgIcon Path="icon:pv.hard-drive" Width="16" Height="16"/>
+            <TextBlock Text="{t:Translate Generate media}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </TabItem.Header>
+      </TabItem>
+    </TabControl>
+  </Grid>
 </UserControl>

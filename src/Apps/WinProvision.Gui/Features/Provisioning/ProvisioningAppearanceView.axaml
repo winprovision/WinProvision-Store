@@ -182,7 +182,7 @@
           <StackPanel Spacing="4">
             <Grid ColumnDefinitions="*,Auto">
               <StackPanel Orientation="Horizontal" Spacing="12">
-                <vm:RowIcon Path="icon:status.shield"/>
+                <vm:RowIcon Path="icon:pv.lock"/>
                 <TextBlock Text="{t:Translate Lock screen}" VerticalAlignment="Center"/>
               </StackPanel>
               <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding Changes.LockScreenText}"/></Border>
@@ -215,7 +215,7 @@
           <StackPanel Spacing="4">
             <Grid ColumnDefinitions="*,Auto">
               <StackPanel Orientation="Horizontal" Spacing="12">
-                <vm:RowIcon Path="icon:view.details-panel"/>
+                <vm:RowIcon Path="icon:pv.monitor-small"/>
                 <TextBlock Text="{t:Translate Taskbar}" VerticalAlignment="Center"/>
               </StackPanel>
               <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding Changes.TaskbarText}"/></Border>
@@ -251,7 +251,7 @@
           <StackPanel Spacing="4">
             <Grid ColumnDefinitions="*,Auto">
               <StackPanel Orientation="Horizontal" Spacing="12">
-                <vm:RowIcon Path="icon:action.open-folder"/>
+                <vm:RowIcon Path="icon:pv.folder"/>
                 <TextBlock Text="{t:Translate File Explorer}" VerticalAlignment="Center"/>
               </StackPanel>
               <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding Changes.ExplorerText}"/></Border>
@@ -274,7 +274,7 @@
         <Expander Classes="pv-row">
           <Expander.Header>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-              <vm:RowHeader Icon="icon:action.options" Title="{t:Translate Advanced appearance options}"
+              <vm:RowHeader Icon="icon:pv.sliders" Title="{t:Translate Advanced appearance options}"
                             Subtitle="{t:Translate Search · task view · clock · pins · visual effects · icons and Start folders}"/>
               <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding Changes.AppearanceAdvancedText}"/></Border>
             </Grid>

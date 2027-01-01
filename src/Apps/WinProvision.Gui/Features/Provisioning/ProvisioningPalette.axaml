@@ -3,104 +3,76 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
-      <SolidColorBrush x:Key="PvPageBrush" Color="#EEF1F4"/>
-      <SolidColorBrush x:Key="PvAccentBrush" Color="#2547D0"/>
-      <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#2547D0"/>
+      <SolidColorBrush x:Key="PvAccentBrush" Color="#005FB8"/>
+      <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#005FB8"/>
       <SolidColorBrush x:Key="PvOnAccentBrush" Color="#FFFFFF"/>
-      <SolidColorBrush x:Key="PvDoneBrush" Color="#12805C"/>
-      <SolidColorBrush x:Key="PvWarningBrush" Color="#1AA85B00"/>
-      <SolidColorBrush x:Key="SettingsCardBackground" Color="#FFFFFF"/>
-      <SolidColorBrush x:Key="SettingsCardBorderBrush" Color="#D9DEE7"/>
-      <SolidColorBrush x:Key="SettingsCardHoverBackground" Color="#F6F8FB"/>
-      <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#FFFFFF"/>
-      <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#F6F8FB"/>
-      <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed" Color="#F6F8FB"/>
-      <SolidColorBrush x:Key="ExpanderContentBackground" Color="#FFFFFF"/>
-      <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="#D9DEE7"/>
-      <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="#D9DEE7"/>
-      <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFF"/>
-      <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="#FFFFFF"/>
-      <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#F6F8FB"/>
-      <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#F6F8FB"/>
-      <SolidColorBrush x:Key="AccentButtonBackground" Color="#2547D0"/>
-      <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#1E3BB0"/>
-      <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#183092"/>
+      <SolidColorBrush x:Key="PvDoneBrush" Color="#0F7B0F"/>
+      <SolidColorBrush x:Key="PvWarningBrush" Color="#1A9D5D00"/>
+      <SolidColorBrush x:Key="AccentButtonBackground" Color="#005FB8"/>
+      <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#0A6CC4"/>
+      <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#004E98"/>
       <SolidColorBrush x:Key="AccentButtonForeground" Color="#FFFFFF"/>
       <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#FFFFFF"/>
       <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#FFFFFF"/>
-      <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#2547D0"/>
-      <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#1E3BB0"/>
-      <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#183092"/>
-      <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#2547D0"/>
-      <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="#1E3BB0"/>
-      <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="#183092"/>
+      <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#005FB8"/>
+      <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#0A6CC4"/>
+      <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#004E98"/>
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#005FB8"/>
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="#0A6CC4"/>
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="#004E98"/>
       <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFF"/>
       <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#FFFFFF"/>
       <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#FFFFFF"/>
-      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#2547D0"/>
-      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#1E3BB0"/>
-      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#183092"/>
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#005FB8"/>
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#0A6CC4"/>
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#004E98"/>
       <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FFFFFF"/>
       <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FFFFFF"/>
       <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#FFFFFF"/>
-      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#2547D0"/>
-      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#2547D0"/>
-      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" Color="#1E3BB0"/>
-      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="#1E3BB0"/>
+      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#005FB8"/>
+      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#005FB8"/>
+      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" Color="#0A6CC4"/>
+      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="#0A6CC4"/>
       <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FFFFFF"/>
       <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#FFFFFF"/>
-      <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#2547D0"/>
-      <SolidColorBrush x:Key="ProgressBarForeground" Color="#2547D0"/>
+      <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#005FB8"/>
+      <SolidColorBrush x:Key="ProgressBarForeground" Color="#005FB8"/>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
-      <SolidColorBrush x:Key="PvPageBrush" Color="#131A2A"/>
-      <SolidColorBrush x:Key="PvAccentBrush" Color="#8FA8FF"/>
-      <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#8FA8FF"/>
-      <SolidColorBrush x:Key="PvOnAccentBrush" Color="#0E1733"/>
-      <SolidColorBrush x:Key="PvDoneBrush" Color="#5BD0A0"/>
+      <SolidColorBrush x:Key="PvAccentBrush" Color="#60CDFF"/>
+      <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#60CDFF"/>
+      <SolidColorBrush x:Key="PvOnAccentBrush" Color="#0A1822"/>
+      <SolidColorBrush x:Key="PvDoneBrush" Color="#6CCB5F"/>
       <SolidColorBrush x:Key="PvWarningBrush" Color="#26F2B84B"/>
-      <SolidColorBrush x:Key="SettingsCardBackground" Color="#1C2539"/>
-      <SolidColorBrush x:Key="SettingsCardBorderBrush" Color="#2F3A55"/>
-      <SolidColorBrush x:Key="SettingsCardHoverBackground" Color="#232D44"/>
-      <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#1C2539"/>
-      <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#232D44"/>
-      <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed" Color="#232D44"/>
-      <SolidColorBrush x:Key="ExpanderContentBackground" Color="#1C2539"/>
-      <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="#2F3A55"/>
-      <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="#2F3A55"/>
-      <SolidColorBrush x:Key="ComboBoxBackground" Color="#1C2539"/>
-      <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="#1C2539"/>
-      <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#232D44"/>
-      <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#232D44"/>
-      <SolidColorBrush x:Key="AccentButtonBackground" Color="#8FA8FF"/>
-      <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#A6BAFF"/>
-      <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#7690EA"/>
-      <SolidColorBrush x:Key="AccentButtonForeground" Color="#0E1733"/>
-      <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#0E1733"/>
-      <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#0E1733"/>
-      <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#8FA8FF"/>
-      <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#A6BAFF"/>
-      <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#7690EA"/>
-      <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#8FA8FF"/>
-      <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="#A6BAFF"/>
-      <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="#7690EA"/>
-      <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#0E1733"/>
-      <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#0E1733"/>
-      <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#0E1733"/>
-      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#8FA8FF"/>
-      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#A6BAFF"/>
-      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#7690EA"/>
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#0E1733"/>
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#0E1733"/>
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#0E1733"/>
-      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#8FA8FF"/>
-      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#8FA8FF"/>
-      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" Color="#A6BAFF"/>
-      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="#A6BAFF"/>
-      <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#0E1733"/>
-      <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#0E1733"/>
-      <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#8FA8FF"/>
-      <SolidColorBrush x:Key="ProgressBarForeground" Color="#8FA8FF"/>
+      <SolidColorBrush x:Key="AccentButtonBackground" Color="#60CDFF"/>
+      <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#7AD6FF"/>
+      <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#4CB4E6"/>
+      <SolidColorBrush x:Key="AccentButtonForeground" Color="#0A1822"/>
+      <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#0A1822"/>
+      <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#0A1822"/>
+      <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#60CDFF"/>
+      <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#7AD6FF"/>
+      <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#4CB4E6"/>
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#60CDFF"/>
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="#7AD6FF"/>
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="#4CB4E6"/>
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#0A1822"/>
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#0A1822"/>
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#0A1822"/>
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#60CDFF"/>
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#7AD6FF"/>
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#4CB4E6"/>
+      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#0A1822"/>
+      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#0A1822"/>
+      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#0A1822"/>
+      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#60CDFF"/>
+      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#60CDFF"/>
+      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" Color="#7AD6FF"/>
+      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="#7AD6FF"/>
+      <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#0A1822"/>
+      <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#0A1822"/>
+      <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#60CDFF"/>
+      <SolidColorBrush x:Key="ProgressBarForeground" Color="#60CDFF"/>
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>

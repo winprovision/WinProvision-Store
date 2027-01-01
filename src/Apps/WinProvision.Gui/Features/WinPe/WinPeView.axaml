@@ -99,7 +99,7 @@
         </Button>
         <Button Classes="winpe-action" Command="{Binding SaveConfigCommand}">
           <StackPanel Orientation="Horizontal" Spacing="6">
-            <c:SvgIcon Path="icon:object.document" Width="16" Height="16"/>
+            <c:SvgIcon Path="icon:pv.document-file" Width="16" Height="16"/>
             <TextBlock Text="{t:Translate Save config}" VerticalAlignment="Center"/>
           </StackPanel>
         </Button>
@@ -300,7 +300,7 @@
         <Expander Classes="winpe-section" IsEnabled="{Binding !IsBusy}">
           <Expander.Header>
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:hardware.storage" Width="18" Height="18" VerticalAlignment="Center"/>
+              <c:SvgIcon Path="icon:pv.disk-partition" Width="18" Height="18" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="1" Text="{t:Translate 2. Disk and partitioning}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
               <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.DiskSummary}"/>
             </Grid>
@@ -378,7 +378,7 @@
         <Expander Classes="winpe-section" IsEnabled="{Binding !IsBusy}">
           <Expander.Header>
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:hardware.network" Width="18" Height="18" VerticalAlignment="Center"/>
+              <c:SvgIcon Path="icon:pv.globe" Width="18" Height="18" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="1" Text="{t:Translate '3. Network, proxy and NTP'}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
               <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.NetworkSummary}"/>
             </Grid>
@@ -442,7 +442,7 @@
         <Expander Classes="winpe-section" IsEnabled="{Binding !IsBusy}">
           <Expander.Header>
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:object.document" Width="18" Height="18" VerticalAlignment="Center"/>
+              <c:SvgIcon Path="icon:pv.document-file" Width="18" Height="18" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="1" Text="{t:Translate '4. Answer file, $OEM$, drivers and packages'}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
               <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.AnswerSummary}"/>
             </Grid>
@@ -606,7 +606,7 @@
         <Expander Classes="winpe-section" IsEnabled="{Binding !IsBusy}">
           <Expander.Header>
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:status.shield" Width="18" Height="18" VerticalAlignment="Center"/>
+              <c:SvgIcon Path="icon:pv.shield" Width="18" Height="18" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="1" Text="{t:Translate 6. Safety guards and behavior}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
               <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.SafetySummary}"/>
             </Grid>
@@ -649,7 +649,7 @@
         <Expander Classes="winpe-section" IsEnabled="{Binding !IsBusy}">
           <Expander.Header>
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:object.terminal" Width="18" Height="18" VerticalAlignment="Center"/>
+              <c:SvgIcon Path="icon:pv.winpe-drive" Width="18" Height="18" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="1" Text="{t:Translate 7. WinPE image options}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
               <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.WinPeSummary}"/>
             </Grid>

@@ -81,7 +81,7 @@
     <Expander Classes="pv-row">
       <Expander.Header>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-          <vm:RowHeader Icon="icon:status.shield" Title="{t:Translate Requirements and offline mode}"
+          <vm:RowHeader Icon="icon:pv.shield-lock" Title="{t:Translate Requirements and offline mode}"
                         Subtitle="{t:Translate Windows 11 requirements · offline install · $OEM$ folder · product key · PowerShell windows}"/>
           <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding WindowsChanges.RequirementsText}"/></Border>
         </Grid>
@@ -106,7 +106,7 @@
     <Expander Classes="pv-row" IsExpanded="{Binding Unattend.IsStorageExpanded, Mode=TwoWay}">
       <Expander.Header>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-          <vm:RowHeader Icon="icon:action.options" Title="{t:Translate Advanced}" Subtitle="{t:Translate Storage · deployment scripts}"/>
+          <vm:RowHeader Icon="icon:pv.sliders" Title="{t:Translate Advanced}" Subtitle="{t:Translate Storage · deployment scripts}"/>
           <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding WindowsChanges.AdvancedText}"/></Border>
         </Grid>
       </Expander.Header>
@@ -114,7 +114,7 @@
         <TextBlock Classes="pv-section" Text="{t:Translate Storage}"/>
         <TextBlock Classes="pv-hint" Text="{t:Translate Applied during specialize.}"/>
       <StackPanel Spacing="10">
-        <vm:SettingsRow Icon="icon:object.document" Header="{t:Translate Disable 8.3 file names}" Description="{t:Translate Applied during specialize on C:.}">
+        <vm:SettingsRow Icon="icon:pv.document-file" Header="{t:Translate Disable 8.3 file names}" Description="{t:Translate Applied during specialize on C:.}">
           <ToggleSwitch IsChecked="{Binding Unattend.Disable8Dot3}" OnContent="" OffContent="" MinWidth="0"
                         AutomationProperties.Name="{t:Translate Disable 8.3 file names}"/>
         </vm:SettingsRow>

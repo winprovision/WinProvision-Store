@@ -79,10 +79,10 @@ public sealed class WarningIcon : SvgIcon
 {
     public WarningIcon()
     {
-        Path = "icon:status.warning-filled";
+        Path = "icon:pv.warning";
         Width = 18;
         Height = 18;
-        Foreground = new SolidColorBrush(Color.Parse("#E0A030"));
+        Foreground = new SolidColorBrush(Color.Parse("#F2B84B"));
         VerticalAlignment = VerticalAlignment.Center;
     }
 }
