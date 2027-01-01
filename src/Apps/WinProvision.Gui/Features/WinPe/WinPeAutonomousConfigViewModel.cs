@@ -182,6 +182,31 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     public IReadOnlyList<WinPeChoice<WinPeExecutionMode>> ExecutionModes { get; }
     public IReadOnlyList<WinPeChoice<WinPeImageSource>> ImageSources { get; }
     public IReadOnlyList<WinPeChoice<WindowsReleaseInfo>> WindowsReleases { get; private set; }
+
+    /// <summary>Atualiza a lista de versões suportadas preservando a escolha atual quando possível.</summary>
+    public void ApplyCatalog(WindowsReleaseCatalogDocument catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (!WindowsReleaseCatalog.Validate(catalog).IsSuccess)
+            return;
+
+        var currentId = DownloadRelease?.Value.Id;
+        _suppressChangedEvent = true;
+        try
+        {
+            WindowsReleases = [.. catalog.Releases.Select(r => new WinPeChoice<WindowsReleaseInfo>(r, r.DisplayName))];
+            OnPropertyChanged(nameof(WindowsReleases));
+            DownloadRelease = WindowsReleases.FirstOrDefault(r => string.Equals(r.Value.Id, currentId, StringComparison.OrdinalIgnoreCase))
+                ?? WindowsReleases.FirstOrDefault(r => r.Value.IsDefault && r.Value.OsFamily == WindowsReleaseCatalogDocument.Windows11Family)
+                ?? WindowsReleases[0];
+        }
+        finally
+        {
+            _suppressChangedEvent = false;
+        }
+
+        RaiseSummaries();
+    }
     public IReadOnlyList<WinPeChoice<WinPeDownloadStrategy>> DownloadStrategies { get; }
     public IReadOnlyList<WinPeChoice<WinPeWipeScope>> WipeScopes { get; }
     public IReadOnlyList<WinPeChoice<WinPeOsDiskPolicy>> OsDiskPolicies { get; }

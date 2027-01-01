@@ -138,6 +138,9 @@ public sealed partial class WinPeViewModel : ObservableObject
     /// </summary>
     public Func<string, IProgress<OperationProgress>, CancellationToken, Task<OperationResult<string?>>>? PrepareAppFolder { get; set; }
 
+    /// <summary>Retorna o JSON do catálogo de versões ativo para gravar como snapshot na mídia WinPE.</summary>
+    public Func<string>? GetWindowsReleasesCatalogJson { get; set; }
+
     public IRelayCommand BackCommand { get; }
     public IAsyncRelayCommand CheckCommand { get; }
     public IAsyncRelayCommand InstallOrRepairCommand { get; }
@@ -697,6 +700,7 @@ public sealed partial class WinPeViewModel : ObservableObject
                 BootstrapSourceDirectory = appFolder,
                 // O campo some da tela ao escolher download: um caminho antigo levaria GBs à mídia sem aviso.
                 LocalImageSourcePath = Config.IsLocalImage ? NullIfWhiteSpace(Config.LocalImageSourcePath) : null,
+                WindowsReleasesCatalogJson = GetWindowsReleasesCatalogJson?.Invoke(),
                 Iso = config.WinPe.OutputTarget == WinPeOutputTarget.Iso
                     ? new WinPeIsoTarget
                     {

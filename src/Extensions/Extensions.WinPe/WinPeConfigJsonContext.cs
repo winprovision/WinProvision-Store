@@ -22,6 +22,7 @@ namespace WinProvision.Extensions.WinPe;
 [JsonSerializable(typeof(WinPeUiProfile))]
 [JsonSerializable(typeof(WindowsReleaseCatalogDocument))]
 [JsonSerializable(typeof(WindowsReleaseInfo))]
+[JsonSerializable(typeof(WindowsReleaseCatalogCacheMeta))]
 public sealed partial class WinPeConfigJsonContext : JsonSerializerContext
 {
 }

@@ -31,7 +31,8 @@ public sealed class PageLayoutData
 public sealed class ProvisioningTargetData
 {
     public string OsFamily { get; set; } = "win11";
-    public string Version { get; set; } = "25H2";
+    public string? Version { get; set; }
+    public bool VersionPinned { get; set; }
     public string Edition { get; set; } = "pro";
     public string Architecture { get; set; } = "x64";
 }
@@ -202,7 +203,8 @@ public sealed class UiLayoutStore
     private static ProvisioningTargetData CloneTarget(ProvisioningTargetData source) => new()
     {
         OsFamily = string.IsNullOrWhiteSpace(source.OsFamily) ? "win11" : source.OsFamily,
-        Version = string.IsNullOrWhiteSpace(source.Version) ? "25H2" : source.Version,
+        Version = source.VersionPinned && !string.IsNullOrWhiteSpace(source.Version) ? source.Version : null,
+        VersionPinned = source.VersionPinned && !string.IsNullOrWhiteSpace(source.Version),
         Edition = string.IsNullOrWhiteSpace(source.Edition) ? "pro" : source.Edition,
         Architecture = string.IsNullOrWhiteSpace(source.Architecture) ? "x64" : source.Architecture,
     };

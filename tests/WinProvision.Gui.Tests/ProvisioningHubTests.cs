@@ -128,6 +128,40 @@ public sealed class ProvisioningHubTests : IDisposable
     }
 
     [Fact]
+    public void UnpinnedTargetFollowsNewDefaultVersionWhilePinnedTargetKeepsUserChoice()
+    {
+        var unpinnedStore = new UiLayoutStore(Path.Combine(_directory, "unpinned.json"));
+        var pinnedStore = new UiLayoutStore(Path.Combine(_directory, "pinned.json"));
+        var unpinned = Create(new WinPeViewModelTests.FakeDetector(() => Missing), unpinnedStore);
+        var pinned = Create(new WinPeViewModelTests.FakeDetector(() => Missing), pinnedStore);
+
+        Assert.False(unpinned.Target.IsVersionPinned);
+        Assert.Equal("26H2", unpinned.Target.Version.Id);
+
+        pinned.Target.Version = pinned.Target.Versions.Single(v => v.Id == "25H2");
+        Assert.True(pinned.Target.IsVersionPinned);
+
+        var updatedCatalog = WinProvision.Extensions.WinPe.WindowsReleaseCatalog.TryParseAndValidate("""
+        {
+          "schemaVersion": 1,
+          "updatedAt": "2027-10-01",
+          "releases": [
+            { "id": "win11-27h2", "osFamily": "win11", "version": "27H2", "displayName": "Windows 11 27H2", "isDefault": true, "catalogUrl": "https://download.microsoft.com/new/products.xml", "catalogFormat": "xml" },
+            { "id": "win11-26h2", "osFamily": "win11", "version": "26H2", "displayName": "Windows 11 26H2", "isDefault": false, "catalogUrl": "https://download.microsoft.com/download/94d0e279-394d-40cf-a23a-3f466694fe27/products.xml", "catalogFormat": "xml" },
+            { "id": "win11-25h2", "osFamily": "win11", "version": "25H2", "displayName": "Windows 11 25H2", "isDefault": false, "catalogUrl": "https://download.microsoft.com/download/eb1cc454-1c9a-4c94-adf8-b30c7f3d03d1/products.xml", "catalogFormat": "xml" },
+            { "id": "win10-22h2", "osFamily": "win10", "version": "22H2", "displayName": "Windows 10 22H2", "isDefault": true, "catalogUrl": "https://go.microsoft.com/fwlink/?LinkId=841361", "catalogFormat": "cab" }
+          ]
+        }
+        """).Value!;
+
+        unpinned.Target.ApplyCatalog(updatedCatalog);
+        pinned.Target.ApplyCatalog(updatedCatalog);
+
+        Assert.Equal("27H2", unpinned.Target.Version.Id);
+        Assert.Equal("25H2", pinned.Target.Version.Id);
+    }
+
+    [Fact]
     public void TargetSelectorPreservesSpecialUnattendEditionModes()
     {
         var hub = Create(new WinPeViewModelTests.FakeDetector(() => Missing));

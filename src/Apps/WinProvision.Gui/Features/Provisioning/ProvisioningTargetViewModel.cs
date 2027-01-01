@@ -36,13 +36,15 @@ public sealed partial class ProvisioningTargetViewModel : ObservableObject
             .Select(e => new TargetEdition(e.Id, ToWinPeEditionId(e.Id), e.Name)),
     ];
 
-    private WindowsReleaseCatalogDocument _catalog = WindowsReleaseCatalog.LoadEmbedded();
+    private WindowsReleaseCatalogDocument _catalog;
     private readonly UiLayoutStore? _store;
     private bool _suppressNotify;
+    private bool _versionPinned;
 
-    public ProvisioningTargetViewModel(UiLayoutStore? store = null)
+    public ProvisioningTargetViewModel(UiLayoutStore? store = null, WindowsReleaseCatalogDocument? initialCatalog = null)
     {
         _store = store;
+        _catalog = initialCatalog ?? WindowsReleaseCatalog.LoadEmbedded();
         OsFamilies =
         [
             new(Windows11Family, "Windows 11"),
@@ -55,8 +57,52 @@ public sealed partial class ProvisioningTargetViewModel : ObservableObject
 
         Versions = new(GetVersionsFor(_osFamily.Id));
 
-        _version = FindById(Versions, saved?.Version) ?? GetDefaultVersion(_osFamily.Id, Versions);
+        _versionPinned = saved?.VersionPinned == true && !string.IsNullOrWhiteSpace(saved.Version);
+        _version = (_versionPinned ? FindById(Versions, saved!.Version) : null)
+            ?? GetDefaultVersion(_osFamily.Id, Versions);
+        if (_versionPinned && !string.Equals(_version.Id, saved!.Version, StringComparison.OrdinalIgnoreCase))
+            _versionPinned = false;
         _edition = FindEdition(saved?.Edition) ?? Editions.First(e => e.UnattendId == "pro");
+    }
+
+    public bool IsVersionPinned => _versionPinned;
+
+    /// <summary>Aplica uma nova lista de versões (ex.: baixada do GitHub) sem travar a escolha do usuário.</summary>
+    public void ApplyCatalog(WindowsReleaseCatalogDocument catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (!WindowsReleaseCatalog.Validate(catalog).IsSuccess)
+            return;
+
+        var previousId = SelectedRelease.Id;
+        var wasSuppressing = _suppressNotify;
+        _suppressNotify = true;
+        try
+        {
+            _catalog = catalog;
+            var nextVersions = GetVersionsFor(OsFamily.Id);
+            Replace(Versions, nextVersions);
+
+            if (_versionPinned && FindById(Versions, Version?.Id) is { } pinned)
+            {
+                Version = pinned;
+            }
+            else
+            {
+                _versionPinned = false;
+                Version = GetDefaultVersion(OsFamily.Id, Versions);
+            }
+        }
+        finally
+        {
+            _suppressNotify = wasSuppressing;
+        }
+
+        if (!string.Equals(previousId, SelectedRelease.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            RaiseDerived();
+            TargetChanged?.Invoke();
+        }
     }
 
     public event Action? TargetChanged;
@@ -88,10 +134,8 @@ public sealed partial class ProvisioningTargetViewModel : ObservableObject
         {
             var nextVersions = GetVersionsFor(value.Id);
             Replace(Versions, nextVersions);
-            if (FindById(Versions, Version?.Id) is not { } keptVersion)
-                Version = GetDefaultVersion(value.Id, Versions);
-            else
-                Version = keptVersion;
+            _versionPinned = false;
+            Version = GetDefaultVersion(value.Id, Versions);
         }
         finally
         {
@@ -103,8 +147,11 @@ public sealed partial class ProvisioningTargetViewModel : ObservableObject
 
     partial void OnVersionChanged(TargetChoice value)
     {
-        if (value is not null)
-            NotifyAndSave();
+        if (value is null)
+            return;
+        if (!_suppressNotify)
+            _versionPinned = true;
+        NotifyAndSave();
     }
 
     partial void OnEditionChanged(TargetEdition value)
@@ -126,7 +173,10 @@ public sealed partial class ProvisioningTargetViewModel : ObservableObject
             if (FindById(OsFamilies, matchedRelease.OsFamily) is { } matchedFamily)
                 OsFamily = matchedFamily;
             if (FindById(Versions, matchedRelease.Version) is { } matchedVersion)
+            {
                 Version = matchedVersion;
+                _versionPinned = !matchedRelease.IsDefault;
+            }
 
             var editionId = config.Image.Source == WinPeImageSource.LocalMedia
                 ? config.Image.Local.EditionId
@@ -165,7 +215,8 @@ public sealed partial class ProvisioningTargetViewModel : ObservableObject
     private void Save() => _store?.SaveProvisioningTarget(new ProvisioningTargetData
     {
         OsFamily = OsFamily.Id,
-        Version = Version.Id,
+        Version = _versionPinned ? Version.Id : null,
+        VersionPinned = _versionPinned,
         Edition = Edition.UnattendId,
         Architecture = X64Architecture,
     });

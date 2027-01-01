@@ -7,6 +7,7 @@ using WinProvision.Contracts.Provisioning;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Engine.Base.Bundles;
 using WinProvision.Extensions.OfflinePackage;
+using WinProvision.Extensions.WinPe;
 using WinProvision.Gui.Features.AppModule;
 using WinProvision.Gui.Features.Unattend;
 using WinProvision.Gui.Features.WinPe;
@@ -33,22 +34,33 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
 
     private readonly OfflineDownload _offlineDownload;
     private readonly Func<string, long> _freeSpace;
+    private readonly WindowsReleaseCatalogClient? _releaseCatalogClient;
+    private readonly Action<Action> _dispatch;
     private bool _syncingTarget;
 
     public ProvisioningHubViewModel(ProvisioningViewModel settings, AppViewModel app, WinPeViewModel winPe,
         Func<IProgress<OperationProgress>?, CancellationToken, Task<OperationResult<string>>>? officialInstaller = null,
         OfflineDownload? offlineDownload = null,
         Func<string, long>? freeSpace = null,
-        UiLayoutStore? layoutStore = null)
+        UiLayoutStore? layoutStore = null,
+        WindowsReleaseCatalogClient? releaseCatalogClient = null,
+        Action<Action>? dispatch = null)
     {
         _officialInstaller = officialInstaller;
         _offlineDownload = offlineDownload ?? app.DownloadForOfflineAsync;
         _freeSpace = freeSpace ?? (path => new DriveInfo(Path.GetPathRoot(Path.GetFullPath(path))!).AvailableFreeSpace);
+        _releaseCatalogClient = releaseCatalogClient;
+        _dispatch = dispatch ?? (action => action());
         winPe.PrepareAppFolder = PrepareAppFolderAsync;
+        winPe.GetWindowsReleasesCatalogJson = _releaseCatalogClient is not null
+            ? _releaseCatalogClient.GetActiveCatalogJson
+            : WindowsReleaseCatalog.GetEmbeddedJson;
         Settings = settings;
         App = app;
         WinPe = winPe;
-        Target = new ProvisioningTargetViewModel(layoutStore ?? UiLayoutStore.Current);
+        var initialCatalog = _releaseCatalogClient?.LoadCachedOrEmbedded() ?? WindowsReleaseCatalog.LoadEmbedded();
+        WinPe.Config.ApplyCatalog(initialCatalog);
+        Target = new ProvisioningTargetViewModel(layoutStore ?? UiLayoutStore.Current, initialCatalog);
         settings.OpenWindows = () => SelectedTab = AnswerFileTab;
         settings.Unattend.SelectorEdition = () => Target.Edition.UnattendId;
 
@@ -517,7 +529,24 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
     partial void OnSelectedTabChanged(int value) => CheckMedia();
 
     /// <summary>A página foi aberta pela navegação.</summary>
-    public void OnEnter() => CheckMedia();
+    public void OnEnter()
+    {
+        CheckMedia();
+        _ = RefreshReleaseCatalogAsync();
+    }
+
+    public async Task RefreshReleaseCatalogAsync(CancellationToken cancellationToken = default)
+    {
+        if (_releaseCatalogClient is null)
+            return;
+
+        var refreshed = await _releaseCatalogClient.RefreshAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+        _dispatch(() =>
+        {
+            WinPe.Config.ApplyCatalog(refreshed);
+            Target.ApplyCatalog(refreshed);
+        });
+    }
 
     // O ADK é verificado de forma assíncrona nas abas WinPE e Gerar Mídia, sem bloquear a tela.
     private void CheckMedia()

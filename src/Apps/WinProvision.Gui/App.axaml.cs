@@ -517,8 +517,11 @@ public partial class App : Application
             };
 
             var appModel = new AppViewModel(orchestrator, services.AppLauncher!.ApplyAsync);
+            var releaseCatalogClient = new WinProvision.Extensions.WinPe.WindowsReleaseCatalogClient();
             var provisioningHub = new ProvisioningHubViewModel(provisioningModel, appModel, winPeModel,
-                services.OfficialInstaller is { } installer ? installer.GetAsync : null);
+                services.OfficialInstaller is { } installer ? installer.GetAsync : null,
+                releaseCatalogClient: releaseCatalogClient,
+                dispatch: action => Dispatcher.UIThread.Post(action));
 
             var window = new MainWindow(
                 discover,
