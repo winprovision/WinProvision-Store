@@ -296,5 +296,6 @@
   "MSI installer and App folder": "Instalador MSI e pasta App",
   "Custom App folder (optional)": "Pasta App manual (opcional)",
   "Overrides the Settings and Programs tabs when filled.": "Quando preenchida, substitui o que está nas abas Configurações e Programas.",
-  "Without the option Allow setup without internet (Answer File tab), the first Windows setup (OOBE) may require a network.": "Sem a opção Instalar sem internet (aba Arquivo de Resposta), a configuração inicial do Windows (OOBE) pode exigir rede."
+  "Without the option Allow setup without internet (Answer File tab), the first Windows setup (OOBE) may require a network.": "Sem a opção Instalar sem internet (aba Arquivo de Resposta), a configuração inicial do Windows (OOBE) pode exigir rede.",
+  "Manage profiles and cloud": "Gerenciar perfis e nuvem"
 }

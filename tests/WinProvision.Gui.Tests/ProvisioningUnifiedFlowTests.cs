@@ -162,4 +162,23 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
 
         Assert.Empty(offenders);
     }
+
+    [Fact]
+    public void SettingsTabIsFlattenedAndKeepsProfilesCloudAndFooterActions()
+    {
+        var view = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "src", "Apps", "WinProvision.Gui", "Features", "Provisioning", "ProvisioningPageView.axaml"));
+
+        Assert.DoesNotContain("pv-step", view, StringComparison.Ordinal);
+        Assert.Contains("NewProfileCommand", view, StringComparison.Ordinal);
+        Assert.Contains("ImportJsonCommand", view, StringComparison.Ordinal);
+        Assert.Contains("SyncNowCommand", view, StringComparison.Ordinal);
+        Assert.Contains("ItemsSource=\"{Binding Cards}\"", view, StringComparison.Ordinal);
+        Assert.Contains("ProvisioningGeneralView", view, StringComparison.Ordinal);
+        Assert.Contains("ProvisioningAppearanceView", view, StringComparison.Ordinal);
+        Assert.Contains("ApplyToNewUsers", view, StringComparison.Ordinal);
+        Assert.Contains("OpenHistoryPageCommand", view, StringComparison.Ordinal);
+        Assert.Contains("OpenLogsPageCommand", view, StringComparison.Ordinal);
+        Assert.Contains("ApplyCommand", view, StringComparison.Ordinal);
+    }
 }

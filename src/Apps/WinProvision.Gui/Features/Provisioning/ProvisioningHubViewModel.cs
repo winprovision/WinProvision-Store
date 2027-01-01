@@ -510,6 +510,9 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
     // O ADK é verificado de forma assíncrona nas abas WinPE e Gerar Mídia, sem bloquear a tela.
     private void CheckMedia()
     {
+        if (SelectedTab == SettingsTab)
+            Settings.OnEnterSettingsTab();
+
         if (SelectedTab is not WinPeTab and not MediaTab)
             return;
 

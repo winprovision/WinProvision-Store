@@ -296,5 +296,6 @@
   "MSI installer and App folder": "MSI installer and App folder",
   "Custom App folder (optional)": "Custom App folder (optional)",
   "Overrides the Settings and Programs tabs when filled.": "Overrides the Settings and Programs tabs when filled.",
-  "Without the option Allow setup without internet (Answer File tab), the first Windows setup (OOBE) may require a network.": "Without the option Allow setup without internet (Answer File tab), the first Windows setup (OOBE) may require a network."
+  "Without the option Allow setup without internet (Answer File tab), the first Windows setup (OOBE) may require a network.": "Without the option Allow setup without internet (Answer File tab), the first Windows setup (OOBE) may require a network.",
+  "Manage profiles and cloud": "Manage profiles and cloud"
 }

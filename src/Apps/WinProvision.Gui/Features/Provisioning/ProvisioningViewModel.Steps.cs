@@ -102,6 +102,13 @@ public sealed partial class ProvisioningViewModel
 
     private bool HasUnattendProblem() => Unattend.Problems.Count > 0;
 
+    /// <summary>Carrega a galeria de papéis de parede e o histórico recente quando a aba Configurações é aberta.</summary>
+    public void OnEnterSettingsTab()
+    {
+        ShowHistory();
+        _ = LoadWallpaperGalleryAsync();
+    }
+
     partial void OnStepIndexChanged(int value)
     {
         // Outra execução (CLI, FirstLogon) pode ter acontecido desde a última leitura.
