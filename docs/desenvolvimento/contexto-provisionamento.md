@@ -35,14 +35,13 @@ Resumo para retomar o trabalho em outra conversa: objetivo, decisões e estado n
 
 ## Testado em VM
 
-- Windows 11: primeiro logon concluído com todos os itens, inclusive um teste completo com mídia online acompanhado pelo usuário.
+- Windows 11: primeiro logon concluído com todos os itens, inclusive um teste completo em que o usuário gerou a ISO com mídia online pela tela **Gerar mídia** e instalou na VM.
 - Windows 10 Pro: tela do primeiro logon, com código anterior ao ajuste de primeiro plano e do menu Iniciar.
 - Mídia offline sem rede, no Windows 11: antes do `[BLOCO-721]` e com o teste de rede desmarcado à mão.
 
 ## Falta testar
 
 - Computador físico, geração e boot por pendrive, Secure Boot em hardware real e drivers.
-- Botões da aba **Gerar mídia** gerando a mídia até o fim.
 - Queda de internet, falha de um pacote e nova tentativa (a retomada tem até 3 tentativas).
 - Conta comum, Office e computador com chave OEM.
 - **Aplicar neste PC agora**.
