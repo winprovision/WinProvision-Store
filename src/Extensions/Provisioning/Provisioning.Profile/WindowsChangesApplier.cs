@@ -41,14 +41,15 @@ public sealed class WindowsChangesApplier(
         if (change.NotOnHome && registry.GetString(RegistryHive.LocalMachine, EditionKey, "EditionID")
                 ?.StartsWith("Core", StringComparison.OrdinalIgnoreCase) == true)
             return Warning("não aplicado: o Windows Home não tem este recurso.");
-        if (change.Windows11Only && IsBeforeWindows11)
+        var beforeWin11 = IsBeforeWindows11;
+        if (change.Windows11Only && beforeWin11)
             return Warning(OnlyWindows11);
 
         var results = new List<OperationResult>();
 
         var machine = change.Actions.Where(a => a.Scopes.HasFlag(WindowsScopes.Machine)).SelectMany(action => action switch
         {
-            RegistryValueAction value when !IsSet(RegistryHive.LocalMachine, value) => [Write($@"HKEY_LOCAL_MACHINE\{value.Key}", value)],
+            RegistryValueAction value when !(beforeWin11 && value.Windows11Only) && !IsSet(RegistryHive.LocalMachine, value) => [Write($@"HKEY_LOCAL_MACHINE\{value.Key}", value)],
             ScriptAction script when Applies(script) => [script.Script],
             _ => Array.Empty<string>(),
         }).ToList();
@@ -62,6 +63,8 @@ public sealed class WindowsChangesApplier(
             cancellationToken.ThrowIfCancellationRequested();
             switch (action)
             {
+                case RegistryValueAction value when beforeWin11 && value.Windows11Only:
+                    break;
                 case RegistryValueAction value when !IsSet(RegistryHive.CurrentUser, value):
                     var written = WriteUser(value);
                     // As chaves de política do usuário só aceitam escrita de administrador.

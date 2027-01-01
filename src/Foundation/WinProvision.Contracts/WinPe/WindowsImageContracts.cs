@@ -2,12 +2,13 @@ using WinProvision.Contracts.Operations;
 
 namespace WinProvision.Contracts.WinPe;
 
-/// <summary>Versões do Windows 11 com catálogo oficial.</summary>
+/// <summary>Versões do Windows com catálogo oficial.</summary>
 public enum WindowsRelease
 {
     Windows11Version24H2 = 0,
     Windows11Version25H2 = 1,
     Windows11Version26H2 = 2,
+    Windows10Version22H2 = 3,
 }
 
 /// <summary>Um ESD do catálogo oficial da Microsoft; o mesmo arquivo atende a várias edições.</summary>

@@ -9,13 +9,14 @@ using WinProvision.Core.Process;
 namespace WinProvision.Extensions.WinPe;
 
 /// <summary>
-/// Lê os catálogos oficiais de ESD: o <c>products.cab</c> da Media Creation Tool (24H2) e os <c>products.xml</c>
-/// publicados no Microsoft Download Center (25H2: id 108396; 26H2: id 108844).
+/// Lê os catálogos oficiais de ESD: os <c>products.cab</c> da Media Creation Tool (Windows 10 22H2 e Windows 11 24H2)
+/// e os <c>products.xml</c> publicados no Microsoft Download Center (25H2: id 108396; 26H2: id 108844).
 /// </summary>
 public sealed class WindowsImageCatalog : IWindowsImageCatalog
 {
     public static Uri CatalogUri(WindowsRelease release) => release switch
     {
+        WindowsRelease.Windows10Version22H2 => new("https://go.microsoft.com/fwlink/?LinkId=841361"),
         WindowsRelease.Windows11Version24H2 => new("https://go.microsoft.com/fwlink/?LinkId=2156292"),
         WindowsRelease.Windows11Version25H2 => new("https://download.microsoft.com/download/eb1cc454-1c9a-4c94-adf8-b30c7f3d03d1/products.xml"),
         WindowsRelease.Windows11Version26H2 => new("https://download.microsoft.com/download/94d0e279-394d-40cf-a23a-3f466694fe27/products.xml"),
@@ -38,7 +39,7 @@ public sealed class WindowsImageCatalog : IWindowsImageCatalog
         CancellationToken cancellationToken = default)
     {
         var uri = CatalogUri(release);
-        var isCab = release == WindowsRelease.Windows11Version24H2;
+        var isCab = release is WindowsRelease.Windows10Version22H2 or WindowsRelease.Windows11Version24H2;
         var work = Directory.CreateTempSubdirectory("winpe-catalog-").FullName;
         try
         {
@@ -58,11 +59,16 @@ public sealed class WindowsImageCatalog : IWindowsImageCatalog
             var xml = Path.Combine(work, "products.xml");
             if (isCab)
             {
-                // O WinPE 26100 não inclui tar.exe; a extração do products.cab (24H2) usa expand.exe.
+                // Extrair para subpasta evita "Não é possível expandir um arquivo em si mesmo" no expand.exe pt-BR.
+                var extractDir = Path.Combine(work, "extracted");
+                Directory.CreateDirectory(extractDir);
+                xml = Path.Combine(extractDir, "products.xml");
+
+                // O WinPE 26100 não inclui tar.exe; a extração do products.cab usa expand.exe.
                 var run = await _runner.RunAsync(
                     new ProcessRunOptions(
                         Path.Combine(Environment.SystemDirectory, "expand.exe"),
-                        [download, "-F:products.xml", work],
+                        ["-R", "-F:products.xml", download, extractDir],
                         Timeout: TimeSpan.FromMinutes(2),
                         CloseStandardInput: true),
                     cancellationToken).ConfigureAwait(false);
@@ -137,12 +143,18 @@ public sealed class WindowsImageCatalog : IWindowsImageCatalog
         return trimmed.ToUpperInvariant() switch
         {
             "HOME" or "WINDOWS 11 HOME" or "WINDOWS 10 HOME" or "CORE" => "Core",
+            "HOME N" or "WINDOWS 11 HOME N" or "WINDOWS 10 HOME N" or "COREN" => "CoreN",
             "HOME SINGLE LANGUAGE" or "WINDOWS 11 HOME SINGLE LANGUAGE" or "WINDOWS 10 HOME SINGLE LANGUAGE" or "CORESINGLELANGUAGE" => "CoreSingleLanguage",
             "PRO" or "WINDOWS 11 PRO" or "WINDOWS 10 PRO" or "PROFESSIONAL" => "Professional",
-            "PRO EDUCATION" or "WINDOWS 11 PRO EDUCATION" or "PROFESSIONALEDUCATION" => "ProfessionalEducation",
-            "PRO FOR WORKSTATIONS" or "WINDOWS 11 PRO FOR WORKSTATIONS" or "PROFESSIONALWORKSTATION" => "ProfessionalWorkstation",
+            "PRO N" or "WINDOWS 11 PRO N" or "WINDOWS 10 PRO N" or "PROFESSIONALN" => "ProfessionalN",
+            "PRO EDUCATION" or "WINDOWS 11 PRO EDUCATION" or "WINDOWS 10 PRO EDUCATION" or "PROFESSIONALEDUCATION" => "ProfessionalEducation",
+            "PRO EDUCATION N" or "WINDOWS 11 PRO EDUCATION N" or "WINDOWS 10 PRO EDUCATION N" or "PROFESSIONALEDUCATIONN" => "ProfessionalEducationN",
+            "PRO FOR WORKSTATIONS" or "WINDOWS 11 PRO FOR WORKSTATIONS" or "WINDOWS 10 PRO FOR WORKSTATIONS" or "PROFESSIONALWORKSTATION" => "ProfessionalWorkstation",
+            "PRO N FOR WORKSTATIONS" or "WINDOWS 11 PRO N FOR WORKSTATIONS" or "WINDOWS 10 PRO N FOR WORKSTATIONS" or "PROFESSIONALWORKSTATIONN" => "ProfessionalWorkstationN",
             "EDUCATION" or "WINDOWS 11 EDUCATION" or "WINDOWS 10 EDUCATION" => "Education",
+            "EDUCATION N" or "WINDOWS 11 EDUCATION N" or "WINDOWS 10 EDUCATION N" or "EDUCATIONN" => "EducationN",
             "ENTERPRISE" or "WINDOWS 11 ENTERPRISE" or "WINDOWS 10 ENTERPRISE" => "Enterprise",
+            "ENTERPRISE N" or "WINDOWS 11 ENTERPRISE N" or "WINDOWS 10 ENTERPRISE N" or "ENTERPRISEN" => "EnterpriseN",
             _ => trimmed,
         };
     }

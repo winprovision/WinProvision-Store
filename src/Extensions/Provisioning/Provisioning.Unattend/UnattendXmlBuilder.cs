@@ -21,16 +21,23 @@ public static class UnattendXmlBuilder
     internal const string WifiNamespace = "http://www.microsoft.com/networking/WLAN/profile/v1";
 
     /// <summary>Valida e gera. Plano inválido lança <see cref="UnattendException"/>.</summary>
-    public static string Build(UnattendPlan plan)
+    public static string Build(UnattendPlan plan) => Build(plan, isWindows10: false);
+
+    /// <summary>Valida e gera para Windows 11 (<c>isWindows10: false</c>) ou Windows 10 (<c>true</c>).</summary>
+    public static string Build(UnattendPlan plan, bool isWindows10)
     {
         var validation = UnattendValidator.Validate(plan);
         return validation.IsValid
-            ? Serialize(BuildDocument(plan))
+            ? Serialize(BuildDocument(plan, isWindows10 ? new UnattendWinPeBuildOptions(IsWindows10: true) : null))
             : throw new UnattendException(string.Join(Environment.NewLine, validation.Errors.Select(e => e.Message)));
     }
 
     /// <summary>UTF-8 sem BOM, com CRLF.</summary>
     public static byte[] BuildBytes(UnattendPlan plan) => BuildBytes(plan, winPeOptions: null);
+
+    /// <summary>UTF-8 sem BOM, com CRLF, permitindo escolher Windows 10 ou Windows 11.</summary>
+    public static byte[] BuildBytes(UnattendPlan plan, bool isWindows10) =>
+        BuildBytes(plan, isWindows10 ? new UnattendWinPeBuildOptions(IsWindows10: true) : null);
 
     /// <summary>UTF-8 sem BOM, com CRLF, permitindo opções internas de <c>windowsPE</c>.</summary>
     internal static byte[] BuildBytes(UnattendPlan plan, UnattendWinPeBuildOptions? winPeOptions)
@@ -69,7 +76,7 @@ public static class UnattendXmlBuilder
 
     internal static XDocument BuildDocument(UnattendPlan plan, UnattendWinPeBuildOptions? winPeOptions = null)
     {
-        var c = new UnattendBuildContext(plan);
+        var c = new UnattendBuildContext(plan, winPeOptions?.IsWindows10 == true);
 
         // A ordem das chamadas define a ordem dos passos e dos arquivos embutidos.
         UnattendAccountsBuilder.AddSteps(c);

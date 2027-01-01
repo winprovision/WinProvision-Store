@@ -86,7 +86,8 @@ public static class ProfileChanges
     private static WindowsChange DesktopIcons(List<string> visible) => new(
     [
         .. new[] { "ClassicStartMenu", "NewStartPanel" }.SelectMany(panel => WindowsCatalogs.DesktopIcons.Select(icon =>
-            Dword(Session, $@"{Version}\Explorer\HideDesktopIcons\{panel}", icon.Clsid, visible.Contains(icon.Id) ? 0 : 1))),
+            Dword(Session, $@"{Version}\Explorer\HideDesktopIcons\{panel}", icon.Clsid, visible.Contains(icon.Id) ? 0 : 1)
+                with { Windows11Only = WindowsCompatibility.IsWindows11OnlyDesktopIcon(icon.Id) })),
     ]);
 
     // VisualFXSetting só marca a opção escolhida; quem muda o efeito são os valores e o SystemParametersInfo de cada um.

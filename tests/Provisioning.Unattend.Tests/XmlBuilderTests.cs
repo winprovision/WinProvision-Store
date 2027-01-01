@@ -107,6 +107,22 @@ public sealed class XmlBuilderTests
     }
 
     [Fact]
+    public void Windows10OmitsLabConfigAndBypassNroAndUsesWindows10Summary()
+    {
+        var plan = new UnattendPlan
+        {
+            General = new() { BypassWindows11Requirements = true, BypassNetworkRequirement = true, Edition = "pro" },
+        };
+
+        var xml10 = UnattendXmlBuilder.Build(plan, isWindows10: true);
+        var summary10 = UnattendPlanSummary.Describe(plan, isWindows10: true);
+
+        foreach (var value in new[] { "BypassTPMCheck", "BypassSecureBootCheck", "BypassRAMCheck", "BypassCPUCheck", "BypassStorageCheck", "BypassNRO" })
+            Assert.DoesNotContain(value, xml10);
+        Assert.Contains("Windows 10 Pro", summary10[0].ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void OobeHidesOemRegistration()
     {
         var doc = Build(new UnattendPlan());

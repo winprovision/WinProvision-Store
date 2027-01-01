@@ -137,4 +137,40 @@ public sealed class TaskbarTests
         Assert.Equal(1, elevation.Requests);
         Assert.Single(processes.Runs);
     }
+
+    [Fact]
+    public async Task BeforeWindows11SkipsWindows11OnlyTaskbarSettingsWithWarning()
+    {
+        var registry = new FakeRegistry();
+        registry.SetString(RegistryHive.LocalMachine, WindowsChangesApplier.EditionKey, "CurrentBuildNumber", "19045");
+        var desktop = new FakeDesktop();
+        var taskbar = new TaskbarSection
+        {
+            Alignment = TaskbarAlignment.Center,
+            Search = TaskbarSearch.IconAndLabel,
+            ShowWidgets = false,
+            ShowEndTask = true,
+            ShowClockSeconds = true,
+        };
+
+        var result = await new TaskbarApplier(registry, desktop).ApplyAsync(taskbar);
+
+        Assert.Equal(OperationStatus.PartialSuccess, result.Status);
+        Assert.Null(registry.Get(TaskbarApplier.AdvancedKey, "TaskbarAl"));
+        Assert.Null(registry.Get(TaskbarApplier.SearchKey, "SearchboxTaskbarMode"));
+        Assert.Null(registry.Get(TaskbarApplier.AdvancedKey, "TaskbarDa"));
+        Assert.Null(registry.Get(TaskbarApplier.AdvancedKey + @"\TaskbarDeveloperSettings", "TaskbarEndTask"));
+        Assert.Equal(1, registry.Get(TaskbarApplier.AdvancedKey, "ShowSecondsInSystemClock"));
+    }
+
+    [Fact]
+    public void Windows11OnlyMetadataCoversSmartAppControlIconsAndApps()
+    {
+        Assert.True(WindowsChanges.Tweak("DisableSmartAppControl").Windows11Only);
+        Assert.True(WindowsChanges.Removal(WinProvision.Contracts.Provisioning.WindowsCatalogs.Apps.Single(a => a.Id == "Recall")).Windows11Only);
+        Assert.True(WindowsChanges.Removal(WinProvision.Contracts.Provisioning.WindowsCatalogs.Apps.Single(a => a.Id == "DevHome")).Windows11Only);
+        Assert.True(WindowsChanges.Removal(WinProvision.Contracts.Provisioning.WindowsCatalogs.Apps.Single(a => a.Id == "GameAssist")).Windows11Only);
+        Assert.True(WinProvision.Contracts.Provisioning.WindowsCompatibility.IsWindows11OnlyDesktopIcon("Gallery"));
+        Assert.True(WinProvision.Contracts.Provisioning.WindowsCompatibility.IsWindows11OnlyDesktopIcon("Home"));
+    }
 }

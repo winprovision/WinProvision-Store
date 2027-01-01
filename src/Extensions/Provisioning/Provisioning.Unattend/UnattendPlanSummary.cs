@@ -11,16 +11,19 @@ public sealed record UnattendSummaryLine(string Template, params string[] Argume
 /// <summary>O que o arquivo de resposta vai fazer, em quatro frases: Windows, disco, conta e scripts.</summary>
 public static class UnattendPlanSummary
 {
-    public static IReadOnlyList<UnattendSummaryLine> Describe(UnattendPlan plan)
+    public static IReadOnlyList<UnattendSummaryLine> Describe(UnattendPlan plan) => Describe(plan, isWindows10: false);
+
+    public static IReadOnlyList<UnattendSummaryLine> Describe(UnattendPlan plan, bool isWindows10)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        return [Windows(plan.General), Disk(), Accounts(plan.AccountsAndNetwork), Scripts(plan.AppsAndScripts)];
+        return [Windows(plan.General, isWindows10), Disk(), Accounts(plan.AccountsAndNetwork), Scripts(plan.AppsAndScripts)];
     }
 
-    private static UnattendSummaryLine Windows(UnattendGeneralSection general)
+    private static UnattendSummaryLine Windows(UnattendGeneralSection general, bool isWindows10)
     {
+        var osPrefix = isWindows10 ? "Windows 10" : "Windows 11";
         var edition = UnattendCatalogs.Editions.FirstOrDefault(e => e.Id == general.Edition);
-        var name = edition is { GenericKey.Length: > 0 } ? $"Windows 11 {edition.Name}" : edition?.Name ?? "Ask during Setup";
+        var name = edition is { GenericKey.Length: > 0 } ? $"{osPrefix} {edition.Name}" : edition?.Name ?? "Ask during Setup";
         var architecture = general.Architecture == UnattendArchitecture.Amd64 ? "x64" : general.Architecture.ToString().ToLowerInvariant();
         var language = general.DisplayLanguage.Length == 0 ? "Ask during Setup" : general.DisplayLanguage.ToUpperInvariant();
         return new("{0} • {1} • {2}", name, architecture, language);

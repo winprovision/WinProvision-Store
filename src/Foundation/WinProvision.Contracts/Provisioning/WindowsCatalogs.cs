@@ -188,3 +188,20 @@ public static class WindowsCatalogs
         return map;
     }
 }
+
+/// <summary>Fonte única de itens exclusivos do Windows 11 para o applier e para a interface.</summary>
+public static class WindowsCompatibility
+{
+    public static IReadOnlySet<string> Windows11OnlyTweaks { get; } =
+        new HashSet<string>(["DisableSmartAppControl"], StringComparer.OrdinalIgnoreCase);
+
+    public static IReadOnlySet<string> Windows11OnlyDesktopIcons { get; } =
+        new HashSet<string>(["Gallery", "Home"], StringComparer.OrdinalIgnoreCase);
+
+    public static IReadOnlySet<string> Windows11OnlyApps { get; } =
+        new HashSet<string>(["Recall", "DevHome", "GameAssist"], StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsWindows11OnlyTweak(string id) => Windows11OnlyTweaks.Contains(id);
+    public static bool IsWindows11OnlyDesktopIcon(string id) => Windows11OnlyDesktopIcons.Contains(id);
+    public static bool IsWindows11OnlyApp(string id) => Windows11OnlyApps.Contains(id);
+}

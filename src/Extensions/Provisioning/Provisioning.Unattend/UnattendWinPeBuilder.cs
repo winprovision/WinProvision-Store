@@ -7,7 +7,8 @@ namespace WinProvision.Providers.Provisioning.Unattend;
 internal sealed record UnattendWinPeBuildOptions(
     string? ExternalPeScriptFileName = null,
     bool ScriptStartedByImage = false,
-    bool OmitWindowsPePass = false);
+    bool OmitWindowsPePass = false,
+    bool IsWindows10 = false);
 
 /// <summary>
 /// Especialista responsável por montar os componentes do pass <c>windowsPE</c> conforme a
@@ -55,7 +56,7 @@ internal static class UnattendWinPeBuilder
             ]));
         }
 
-        IReadOnlyList<string> commandsList = general.BypassWindows11Requirements
+        IReadOnlyList<string> commandsList = general.BypassWindows11Requirements && options?.IsWindows10 != true
             ? ConsolidatedLabConfigCommand
             : [];
 

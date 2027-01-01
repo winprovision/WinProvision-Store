@@ -544,6 +544,7 @@ internal sealed class PeUiController : IWinPeInteractiveSession, IWinPeCountdown
 
             IReadOnlyList<ReleaseOption> releases =
             [
+                new(WindowsRelease.Windows10Version22H2, "Windows 10 22H2"),
                 new(WindowsRelease.Windows11Version24H2, "Windows 11 24H2"),
                 new(WindowsRelease.Windows11Version25H2, "Windows 11 25H2"),
                 new(WindowsRelease.Windows11Version26H2, "Windows 11 26H2"),

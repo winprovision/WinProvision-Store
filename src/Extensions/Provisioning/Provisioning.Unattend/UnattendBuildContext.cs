@@ -6,8 +6,9 @@ using static WinProvision.Providers.Provisioning.Unattend.UnattendXmlBuilder;
 namespace WinProvision.Providers.Provisioning.Unattend;
 
 /// <summary>Estado de uma única geração, passado explicitamente aos módulos especialistas.</summary>
-internal sealed class UnattendBuildContext(UnattendPlan plan)
+internal sealed class UnattendBuildContext(UnattendPlan plan, bool isWindows10 = false)
 {
+    internal bool IsWindows10 => isWindows10;
     internal UnattendScriptSequence System { get; } = new("Specialize.ps1", "Running scripts to customize your Windows installation.", ScriptsFolder + @"\Specialize.log");
     internal UnattendScriptSequence DefaultUser { get; } = new("DefaultUser.ps1", "Running scripts to modify the default user registry hive.", ScriptsFolder + @"\DefaultUser.log");
     internal UnattendScriptSequence FirstLogon { get; } = new("FirstLogon.ps1", "Running scripts to finalize your Windows installation.", ScriptsFolder + @"\FirstLogon.log");
