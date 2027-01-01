@@ -11,9 +11,23 @@ using WinProvision.Providers.Provisioning.Profile;
 
 namespace WinProvision.Gui.Features.AppModule;
 
+/// <summary>De onde vem o perfil aplicado junto com a coleção na aba Programas.</summary>
+public enum AppProfileSource
+{
+    FromSettingsTab,
+    None,
+    CustomFile,
+}
+
+/// <summary>Item de escolha da origem do perfil na aba Programas.</summary>
+public sealed record AppProfileSourceOption(AppProfileSource Value, string Label)
+{
+    public override string ToString() => Label;
+}
+
 /// <summary>
-/// BLOCO-674: a página do módulo App. Escolhe um perfil de Configurações, uma coleção e um <c>office.xml</c>; aplica neste
-/// PC ou monta a pasta <c>WinProvision\App\</c> para levar a outra máquina. A coleção é montada na página de coleções.
+/// A aba Programas: escolhe uma coleção, um <c>office.xml</c> e o perfil a aplicar junto (por padrão, o da aba
+/// Configurações); aplica neste PC ou monta a pasta <c>WinProvision\App\</c> para levar a outra máquina.
 /// </summary>
 public sealed partial class AppViewModel(
     MultiProviderOrchestrator orchestrator,
@@ -23,8 +37,51 @@ public sealed partial class AppViewModel(
 
     private int _packageCount;
 
+    public IReadOnlyList<AppProfileSourceOption> ProfileSources { get; } =
+    [
+        new(AppProfileSource.FromSettingsTab, Localizer.T("Use profile from Settings tab")),
+        new(AppProfileSource.None, Localizer.T("Do not apply a profile")),
+        new(AppProfileSource.CustomFile, Localizer.T("Choose another JSON file...")),
+    ];
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ProfileText), nameof(HasProfile))]
+    [NotifyPropertyChangedFor(nameof(ProfileText), nameof(IsCustomProfileSource), nameof(IsUsingSettingsProfile), nameof(HasEffectiveProfile))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(RemoveProfileCommand))]
+    private AppProfileSourceOption? _selectedProfileSource;
+
+    partial void OnSelectedProfileSourceChanged(AppProfileSourceOption? value)
+    {
+        if (value is null)
+            return;
+
+        if (value.Value == AppProfileSource.None)
+            ProfilePath = null;
+        else if (value.Value == AppProfileSource.FromSettingsTab)
+            ProfilePath = null;
+
+        ProfileSourceChanged?.Invoke();
+    }
+
+    public event Action? ProfileSourceChanged;
+
+    /// <summary>Ligados pelo hub para usar o perfil aberto na aba Configurações (Q4).</summary>
+    public Func<string?>? GetSettingsProfilePath { get; set; }
+    public Func<string>? GetSettingsProfileName { get; set; }
+    public Func<bool>? HasSettingsProfileChanges { get; set; }
+
+    public Action? OpenOffice { get; set; }
+
+    public bool IsCustomProfileSource => SelectedProfileSource?.Value == AppProfileSource.CustomFile;
+    public bool IsUsingSettingsProfile => (SelectedProfileSource?.Value ?? AppProfileSource.FromSettingsTab) == AppProfileSource.FromSettingsTab;
+    public bool HasEffectiveProfile => IsCustomProfileSource
+        ? ProfilePath is not null
+        : IsUsingSettingsProfile && HasSettingsProfileChanges?.Invoke() == true;
+
+    [RelayCommand]
+    private void ConfigureOffice() => OpenOffice?.Invoke();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProfileText), nameof(HasProfile), nameof(HasEffectiveProfile))]
     [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(RemoveProfileCommand))]
     private string? _profilePath;
 
@@ -69,7 +126,29 @@ public sealed partial class AppViewModel(
 
     public bool HasCollection => CollectionPath is not null;
 
-    public string ProfileText => ProfilePath is { } path ? Path.GetFileName(path) : Localizer.T("None (optional)");
+    public string ProfileText => (SelectedProfileSource?.Value ?? AppProfileSource.FromSettingsTab) switch
+    {
+        AppProfileSource.FromSettingsTab when GetSettingsProfileName?.Invoke() is { Length: > 0 } name =>
+            string.Format(Localizer.T("Settings tab profile: {0}"), name),
+        AppProfileSource.FromSettingsTab => Localizer.T("Use profile from Settings tab"),
+        AppProfileSource.CustomFile when ProfilePath is { } path => Path.GetFileName(path),
+        _ => Localizer.T("None (optional)"),
+    };
+
+    public void NotifySettingsProfileChanged()
+    {
+        OnPropertyChanged(nameof(ProfileText));
+        OnPropertyChanged(nameof(HasEffectiveProfile));
+        ApplyCommand.NotifyCanExecuteChanged();
+        ExportOnlineCommand.NotifyCanExecuteChanged();
+    }
+
+    private string? ResolveProfilePathForAction() => (SelectedProfileSource?.Value ?? AppProfileSource.FromSettingsTab) switch
+    {
+        AppProfileSource.CustomFile => ProfilePath,
+        AppProfileSource.FromSettingsTab => HasSettingsProfileChanges?.Invoke() == true ? GetSettingsProfilePath?.Invoke() : null,
+        _ => null,
+    };
 
     public string CollectionText => CollectionPath is not { } path ? Localizer.T("None (optional)")
         : IsOfflinePackage(path) ? string.Format(Localizer.T("{0} · offline ZIP"), Path.GetFileName(path))
@@ -104,13 +183,13 @@ public sealed partial class AppViewModel(
 
     private bool CanRemoveCollection => !IsBusy && HasCollection;
 
-    private bool CanApply => !IsBusy && (CollectionPath is not null || OfficePath is not null || ProfilePath is not null);
+    private bool CanApply => !IsBusy && (CollectionPath is not null || OfficePath is not null || HasEffectiveProfile);
 
     private bool CanExportOffline => !IsBusy && CollectionPath is not null && MsiPath is not null;
 
     // Um ZIP offline não volta a ser coleção online.
     private bool CanExportOnline => !IsBusy && MsiPath is not null
-        && (CollectionPath is null ? ProfilePath is not null || OfficePath is not null : !IsOfflinePackage(CollectionPath));
+        && (CollectionPath is null ? HasEffectiveProfile || OfficePath is not null : !IsOfflinePackage(CollectionPath));
 
     internal static bool IsOfflinePackage(string path) => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
@@ -153,7 +232,10 @@ public sealed partial class AppViewModel(
         StatusMessage = "";
         var profile = await ProfileFolder.ReadAsync(path);
         if (profile.IsSuccess)
+        {
+            SelectedProfileSource = ProfileSources.First(o => o.Value == AppProfileSource.CustomFile);
             ProfilePath = profile.Value!.ProfilePath;
+        }
         else
             StatusMessage = profile.Message ?? "";
     }
@@ -190,7 +272,8 @@ public sealed partial class AppViewModel(
         await RunAsync(async () =>
         {
             StatusMessage = Localizer.T("Applying. Follow the progress window.");
-            var result = await apply(CollectionPath, OfficePath, ProfilePath, CancellationToken.None);
+            var profilePath = ResolveProfilePathForAction();
+            var result = await apply(CollectionPath, OfficePath, profilePath, CancellationToken.None);
             StatusMessage = result.Status == OperationStatus.NeedsReboot
                 ? Localizer.T("Applied. Restart the computer to finish.")
                 : result.Status == OperationStatus.PartialSuccess
@@ -218,9 +301,9 @@ public sealed partial class AppViewModel(
         {
             var collection = CollectionPath;
             PortableProfile? profile = null;
-            if (ProfilePath is not null)
+            if (ResolveProfilePathForAction() is { } resolvedProfilePath)
             {
-                var read = await ProfileFolder.ReadAsync(ProfilePath);
+                var read = await ProfileFolder.ReadAsync(resolvedProfilePath);
                 if (!read.IsSuccess)
                 {
                     StatusMessage = read.Message ?? "";

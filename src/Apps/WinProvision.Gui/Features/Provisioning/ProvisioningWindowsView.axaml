@@ -3,18 +3,64 @@
              xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
              xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningWindowsView"
-             x:DataType="vm:ProvisioningViewModel">
-  <!-- Aba Windows: o que vai no autounattend.xml. -->
+             x:DataType="vm:ProvisioningHubViewModel">
+  <!-- Aba Arquivo de Resposta: origem do XML (gerar, arquivo pronto ou nenhum) e editor do autounattend.xml. -->
   <Grid RowDefinitions="Auto,*,Auto">
-    <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="12" Opacity="0.75" Margin="0,0,0,6"
-               IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    <TextBlock Text="{Binding Settings.StatusMessage}" TextWrapping="Wrap" FontSize="12" Opacity="0.75" Margin="0,0,0,6"
+               IsVisible="{Binding Settings.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
     <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
-      <vm:ProvisioningInstallView Margin="0,0,10,0" IsEnabled="{Binding !IsBusy}"/>
+      <StackPanel Spacing="10" Margin="0,0,10,0">
+        <!-- Origem do arquivo de resposta (vinda da antiga seção 4 do WinPE) -->
+        <Border Classes="pv-card" IsEnabled="{Binding !WinPe.IsBusy}">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="pv-section" Text="{t:Translate Answer file source}"/>
+            <UniformGrid Columns="2">
+              <StackPanel Spacing="4" Margin="0,0,12,0">
+                <TextBlock FontSize="12" Opacity="0.8" Text="{t:Translate Answer file (autounattend.xml)}"/>
+                <ComboBox ItemsSource="{Binding WinPe.Config.AnswerFileModes}" SelectedItem="{Binding WinPe.Config.AnswerFileMode}" HorizontalAlignment="Stretch"
+                          AutomationProperties.Name="{t:Translate Answer file (autounattend.xml)}"/>
+              </StackPanel>
+              <StackPanel Spacing="4" IsVisible="{Binding WinPe.Config.HasAnswerFile}">
+                <TextBlock FontSize="12" Opacity="0.8" Text="{t:Translate Relative path on media}"/>
+                <TextBox Text="{Binding WinPe.Config.AnswerFileRelativePath}" PlaceholderText="WinProvision\Unattend\autounattend.xml"/>
+              </StackPanel>
+            </UniformGrid>
+
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding WinPe.Config.IsAnswerFromProvisioning}">
+              <Button Content="{t:Translate Check Provisioning saved plan}" Command="{Binding WinPe.CheckProvisioningAnswerFileCommand}" MinHeight="32"/>
+              <TextBlock Text="{Binding WinPe.AnswerFileStatusMessage}" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12" Opacity="0.85"/>
+            </StackPanel>
+
+            <StackPanel Spacing="4" IsVisible="{Binding WinPe.Config.IsAnswerImportedFile}">
+              <TextBlock FontSize="12" Opacity="0.8" Text="{t:Translate Imported XML file path}"/>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBox Text="{Binding WinPe.Config.AnswerFileSourcePath}" PlaceholderText="C:\Config\autounattend.xml"/>
+                <Button Grid.Column="1" Content="{t:Translate Browse...}" Command="{Binding WinPe.BrowseAnswerFileCommand}" MinHeight="32"/>
+              </Grid>
+            </StackPanel>
+
+            <StackPanel Spacing="4" IsVisible="{Binding WinPe.Config.HasAnswerFile}">
+              <TextBlock FontSize="12" Opacity="0.8" Text="{t:Translate Expected answer file SHA-256 (optional)}"/>
+              <TextBox Text="{Binding WinPe.Config.AnswerFileSha256}" FontFamily="Cascadia Mono,Consolas" PlaceholderText="64 hex chars"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- Editor completo quando gerado por esta aba -->
+        <vm:ProvisioningInstallView DataContext="{Binding Settings}"
+                                    IsVisible="{Binding $parent[vm:ProvisioningWindowsView].((vm:ProvisioningHubViewModel)DataContext).WinPe.Config.IsAnswerFromProvisioning}"
+                                    IsEnabled="{Binding !IsBusy}"/>
+      </StackPanel>
     </ScrollViewer>
 
     <Border Grid.Row="2" Classes="pv-footer">
-      <Button Classes="accent" Content="{t:Translate XML preview}" Command="{Binding Unattend.PreviewCommand}" HorizontalAlignment="Right"/>
+      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+        <Button Content="{t:Translate Export autounattend.xml}" Command="{Binding Settings.ExportAutounattendCommand}"
+                IsVisible="{Binding WinPe.Config.IsAnswerFromProvisioning}" IsEnabled="{Binding !Settings.IsBusy}"/>
+        <Button Classes="accent" Content="{t:Translate XML preview}" Command="{Binding Settings.Unattend.PreviewCommand}"
+                IsVisible="{Binding WinPe.Config.IsAnswerFromProvisioning}"/>
+      </StackPanel>
     </Border>
   </Grid>
 </UserControl>

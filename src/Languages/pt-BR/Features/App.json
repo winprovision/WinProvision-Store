@@ -25,5 +25,11 @@
   "No package could be included in the offline ZIP.": "Nenhum pacote pôde ser incluído no ZIP offline.",
   "Select destination folder": "Selecione a pasta de destino",
   "Select WinProvision Store MSI installer": "Selecione o instalador MSI do WinProvision Store",
-  "App folder exported to {0}": "Pasta App exportada em {0}"
+  "App folder exported to {0}": "Pasta App exportada em {0}",
+  "Configure Office...": "Configurar Office...",
+  "Use profile from Settings tab": "Usar perfil da aba Configurações",
+  "Do not apply a profile": "Não aplicar perfil",
+  "Choose another JSON file...": "Escolher outro arquivo JSON...",
+  "Settings tab profile: {0}": "Perfil da aba Configurações: {0}",
+  "Mode on media": "Modo na mídia"
 }

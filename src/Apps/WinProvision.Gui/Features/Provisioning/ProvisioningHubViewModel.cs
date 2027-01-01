@@ -50,6 +50,19 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
         WinPe = winPe;
         Target = new ProvisioningTargetViewModel(layoutStore ?? UiLayoutStore.Current);
         settings.OpenWindows = () => SelectedTab = AnswerFileTab;
+        settings.Unattend.SelectorEdition = () => Target.Edition.UnattendId;
+
+        app.SelectedProfileSource ??= app.ProfileSources[0];
+        app.GetSettingsProfilePath = () => Settings.SaveSelectedProfile();
+        app.GetSettingsProfileName = () => Settings.SelectedProfile.Name;
+        app.HasSettingsProfileChanges = () => Settings.Changes.Total > 0;
+        app.ProfileSourceChanged += RaiseCards;
+
+        settings.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ProvisioningViewModel.SelectedProfile) or nameof(ProvisioningViewModel.Changes))
+                app.NotifySettingsProfileChanged();
+        };
 
         Target.TargetChanged += SyncTargetToModules;
         winPe.ConfigLoaded += OnWinPeConfigLoaded;
@@ -231,6 +244,8 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
 
     public string ProgramsStatus => App.ProgramsSummary;
 
+    public string ProgramsModeText => Localizer.T(OfflinePrograms ? "Offline" : "Online");
+
     public string WindowsStatus => WinPe.Config.HasAnswerFile
         ? $"{Settings.Unattend.Plan.OutputOptions.FileName} · {Status(Settings.Readiness[0].IsOk)}"
         : Localizer.T("No answer file");
@@ -242,7 +257,8 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
         HasSomethingToTake && !string.IsNullOrWhiteSpace(WinPe.Config.BootstrapSourceDirectory);
 
     /// <summary>O perfil escolhido na aba Programas não é o que a mídia leva.</summary>
-    public bool HasProgramsProfileNotice => App.ProfilePath is { } path
+    public bool HasProgramsProfileNotice => App.IsCustomProfileSource
+        && App.ProfilePath is { } path
         && !path.Equals(Settings.SelectedProfile.Path, StringComparison.OrdinalIgnoreCase)
         && string.IsNullOrWhiteSpace(WinPe.Config.BootstrapSourceDirectory);
 
@@ -470,6 +486,7 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
         OnPropertyChanged(nameof(WinPeDetail));
         OnPropertyChanged(nameof(SettingsStatus));
         OnPropertyChanged(nameof(ProgramsStatus));
+        OnPropertyChanged(nameof(ProgramsModeText));
         OnPropertyChanged(nameof(WindowsStatus));
         OnPropertyChanged(nameof(WindowsDetail));
         OnPropertyChanged(nameof(HasAppFolderWarning));

@@ -127,4 +127,29 @@ public sealed class UnattendViewModelTests
 
         Assert.True(model.IsXmlValid);
     }
+
+    [Fact]
+    public void EditionModeSwitchesBetweenSelectorFirmwareAndInteractive()
+    {
+        var model = new UnattendViewModel { SelectorEdition = () => "enterprise" };
+
+        model.EditionMode = model.EditionModes.Single(m => Equals(m.Value, UnattendCatalogs.FirmwareEdition));
+        Assert.Equal(UnattendCatalogs.FirmwareEdition, model.Plan.General.Edition);
+
+        model.EditionMode = model.EditionModes.Single(m => Equals(m.Value, UnattendCatalogs.InteractiveEdition));
+        Assert.Equal(UnattendCatalogs.InteractiveEdition, model.Plan.General.Edition);
+
+        model.EditionMode = model.EditionModes.Single(m => Equals(m.Value, "selector"));
+        Assert.Equal("enterprise", model.Plan.General.Edition);
+    }
+
+    [Fact]
+    public void WifiSummaryReflectsConfiguredSsid()
+    {
+        var model = new UnattendViewModel();
+        model.WifiMode = model.WifiModes.Single(m => Equals(m.Value, UnattendWifiMode.Configure));
+        model.WifiSsid = "MinhaRede";
+
+        Assert.Contains("MinhaRede", model.WifiSummary, StringComparison.Ordinal);
+    }
 }

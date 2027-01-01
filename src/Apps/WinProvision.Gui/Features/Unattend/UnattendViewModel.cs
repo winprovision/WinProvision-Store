@@ -67,6 +67,46 @@ public sealed partial class UnattendViewModel : ObservableObject
     /// <summary>A tela hospedeira leva à etapa que corrige o problema clicado.</summary>
     public Action<int>? ProblemOpened { get; set; }
 
+    /// <summary>Retorna a edição concreta escolhida no seletor único do topo.</summary>
+    public Func<string>? SelectorEdition { get; set; }
+
+    /// <summary>Resumo curto do Wi-Fi para exibir na aba Arquivo de Resposta sem repetir o seletor.</summary>
+    public string WifiSummary => _plan.AccountsAndNetwork.Wifi.Mode switch
+    {
+        UnattendWifiMode.Configure when !string.IsNullOrWhiteSpace(_plan.AccountsAndNetwork.Wifi.Ssid) =>
+            $"{WifiMode?.Label} · {_plan.AccountsAndNetwork.Wifi.Ssid}",
+        _ => WifiMode?.Label ?? "",
+    };
+
+    public IReadOnlyList<UnattendChoice> EditionModes { get; } = Choices(
+        ("selector", "Use selector edition"),
+        (UnattendCatalogs.FirmwareEdition, "Use the key stored in firmware"),
+        (UnattendCatalogs.InteractiveEdition, "Ask during Setup"));
+
+    public UnattendChoice? EditionMode
+    {
+        get => _plan.General.Edition switch
+        {
+            UnattendCatalogs.FirmwareEdition => EditionModes[1],
+            UnattendCatalogs.InteractiveEdition => EditionModes[2],
+            _ => EditionModes[0],
+        };
+        set
+        {
+            if (value is null)
+                return;
+
+            var target = (string)value.Value switch
+            {
+                UnattendCatalogs.FirmwareEdition => UnattendCatalogs.FirmwareEdition,
+                UnattendCatalogs.InteractiveEdition => UnattendCatalogs.InteractiveEdition,
+                _ => SelectorEdition?.Invoke() is { Length: > 0 } selected ? selected : "pro",
+            };
+            General(g => g with { Edition = target });
+            OnPropertyChanged(nameof(Edition));
+        }
+    }
+
     [RelayCommand]
     private Task ManageAccountsAsync() => ShowAccounts?.Invoke() ?? Task.CompletedTask;
 
@@ -472,6 +512,8 @@ public sealed partial class UnattendViewModel : ObservableObject
         OnPropertyChanged(nameof(HasProblems));
         OnPropertyChanged(nameof(ValidationText));
         OnPropertyChanged(nameof(AccountSummary));
+        OnPropertyChanged(nameof(WifiSummary));
+        OnPropertyChanged(nameof(EditionMode));
     }
 
     private static void Fill<T>(ObservableCollection<T> target, IEnumerable<T> lines)

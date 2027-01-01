@@ -32,9 +32,9 @@ public sealed partial class ProvisioningHubView : UserControl
         media.FindControl<ContentControl>("ExportsHost")!.Content = new ProvisioningExportsView { DataContext = model };
 
         this.FindControl<TabItem>("WinPeTabItem")!.Content = new WinPeConfigView { DataContext = model.WinPe };
-        this.FindControl<TabItem>("AnswerFileTabItem")!.Content = new ProvisioningWindowsView { DataContext = model.Settings };
+        this.FindControl<TabItem>("AnswerFileTabItem")!.Content = new ProvisioningWindowsView { DataContext = model };
         this.FindControl<TabItem>("SettingsTabItem")!.Content = new ProvisioningPageView { DataContext = model.Settings };
-        this.FindControl<TabItem>("ProgramsTabItem")!.Content = new AppPageView { DataContext = model.App };
+        this.FindControl<TabItem>("ProgramsTabItem")!.Content = new AppPageView { DataContext = model };
         this.FindControl<TabItem>("MediaTabItem")!.Content = media;
     }
 
@@ -62,6 +62,7 @@ public sealed partial class ProvisioningHubView : UserControl
         model.Confirm = () => MessageDialog.ShowAsync(this, Localizer.T("Apply to this PC"),
             Localizer.T("The chosen settings, collection and Office will be applied to this computer now. Continue?"),
             Localizer.T("Apply to this PC"));
+        model.OpenOffice = () => (TopLevel.GetTopLevel(this)?.DataContext as MainWindowViewModel)?.Navigate(NavKeys.Office);
     }
 
     private Task<string?> PromptAsync(string title, string label, string initial) =>

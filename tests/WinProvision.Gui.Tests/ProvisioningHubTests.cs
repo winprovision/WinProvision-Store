@@ -191,4 +191,32 @@ public sealed class ProvisioningHubTests : IDisposable
         Assert.Equal("en-US", hub.WinPe.Config.LocaleLanguage);
         Assert.Equal("en-us", hub.WinPe.Config.DownloadLanguageCode);
     }
+
+    [Fact]
+    public void ProgramsTabDefaultsToSettingsProfileWithoutMismatchNotice()
+    {
+        var hub = Create(new WinPeViewModelTests.FakeDetector(() => Missing));
+
+        Assert.True(hub.App.IsUsingSettingsProfile);
+        Assert.False(hub.HasProgramsProfileNotice);
+        Assert.Contains(hub.Settings.SelectedProfile.Name, hub.App.ProfileText, StringComparison.Ordinal);
+
+        hub.Settings.EnableLongPaths = true;
+        Assert.True(hub.App.HasEffectiveProfile);
+        Assert.True(hub.App.ApplyCommand.CanExecute(null));
+
+        hub.App.SelectedProfileSource = hub.App.ProfileSources.Single(o => o.Value == AppProfileSource.None);
+        Assert.False(hub.App.HasEffectiveProfile);
+        Assert.False(hub.App.ApplyCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void ProgramsModeSummaryReflectsOnlineAndOfflineChoice()
+    {
+        var hub = Create(new WinPeViewModelTests.FakeDetector(() => Missing));
+
+        Assert.Equal("Online", hub.ProgramsModeText);
+        hub.OfflinePrograms = true;
+        Assert.Equal("Offline", hub.ProgramsModeText);
+    }
 }
