@@ -7,9 +7,27 @@
              x:DataType="vm:ProvisioningHubViewModel">
   <!-- Um lugar só para salvar, carregar e escolher o que vale para a aba aberta. -->
   <Panel VerticalAlignment="Center">
-    <WrapPanel Orientation="Horizontal" IsVisible="{Binding IsWinPeTab}">
-      <Button Content="{t:Translate Load config}" Command="{Binding WinPe.LoadConfigCommand}" MinHeight="32" Margin="0,0,8,0"/>
-      <Button Content="{t:Translate Save config}" Command="{Binding WinPe.SaveConfigCommand}" MinHeight="32" Margin="0,0,8,0"/>
+    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right" IsVisible="{Binding IsWinPeTab}">
+      <c:StatusBadge Text="{Binding WinPe.HealthText, StringFormat='WinPE {0}'}" Severity="{Binding WinPe.HealthTone}"
+                     VerticalAlignment="Center" Margin="0,0,10,0"/>
+      <Button Command="{Binding WinPe.LoadConfigCommand}" MinHeight="32" Margin="0,0,8,0">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <c:SvgIcon Path="icon:action.open-folder" Width="15" Height="15"/>
+          <TextBlock Text="{t:Translate Load config}" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
+      <Button Command="{Binding WinPe.SaveConfigCommand}" MinHeight="32" Margin="0,0,8,0">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <c:SvgIcon Path="icon:action.download" Width="15" Height="15"/>
+          <TextBlock Text="{t:Translate Save config}" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
+      <Button Command="{Binding WinPe.CheckCommand}" MinHeight="32" Margin="0,0,8,0">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <c:SvgIcon Path="icon:action.refresh" Width="15" Height="15"/>
+          <TextBlock Text="{t:Translate Check again}" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
       <Button Content="{t:Translate Cancel}" Command="{Binding WinPe.CancelCommand}" IsVisible="{Binding WinPe.IsBusy}" MinHeight="32"/>
     </WrapPanel>
 

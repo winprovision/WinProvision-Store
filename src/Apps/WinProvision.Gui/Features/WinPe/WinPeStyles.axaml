@@ -91,6 +91,16 @@
     <Setter Property="CornerRadius" Value="8"/>
     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
   </Style>
+  <Style Selector="ListBox.winpe-nav > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="BorderThickness" Value="3,0,0,0"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+  </Style>
+  <Style Selector="ListBox.winpe-nav > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SettingsCardHoverBackground}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentButtonBackground}"/>
+  </Style>
   <Style Selector="TextBlock.winpe-summary">
     <Setter Property="FontSize" Value="12"/>
     <Setter Property="Opacity" Value="0.7"/>

@@ -298,5 +298,10 @@
   "Partition layout on the Windows disk": "Partições no disco do Windows",
   "Windows (rest of the disk)": "Windows (resto do disco)",
   "Advanced disk options": "Opções avançadas do disco",
-  "Review the plan": "Conferir plano"
+  "Review the plan": "Conferir plano",
+  "Mode:": "Modo:",
+  "Compresses the operating system to save disk space": "Compacta o sistema operacional para economizar espaço em disco",
+  "EFI partition size": "Tamanho da partição EFI",
+  "Recovery partition size (WinRE)": "Tamanho da partição de recuperação (WinRE)",
+  "Partitioning preview (Windows disk)": "Visualização do particionamento (disco do Windows)"
 }

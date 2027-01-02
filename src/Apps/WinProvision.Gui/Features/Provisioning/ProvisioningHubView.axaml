@@ -181,6 +181,8 @@
     </Style>
     <Style Selector="ListBox.pv-tabs > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="CornerRadius" Value="18"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
     </Style>
     <Style Selector="ListBox.pv-tabs > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource PvAccentBrush}"/>
@@ -209,6 +211,36 @@
     <Style Selector="ListBox.pv-sub > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderBrush" Value="{DynamicResource PvAccentBrush}"/>
+    </Style>
+    <Style Selector="Border.pv-card.split">
+      <Setter Property="Padding" Value="0"/>
+    </Style>
+    <Style Selector="Border.pv-head">
+      <Setter Property="Padding" Value="18,14"/>
+      <Setter Property="BorderThickness" Value="0,0,0,1"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
+    </Style>
+    <Style Selector="StackPanel.pv-body">
+      <Setter Property="Margin" Value="18,14"/>
+    </Style>
+    <Style Selector="ListBox.pv-join">
+      <Setter Property="Background" Value="{DynamicResource SettingsCardHoverBackground}"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Padding" Value="0"/>
+    </Style>
+    <Style Selector="ListBox.pv-join > ListBoxItem">
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="MinHeight" Value="32"/>
+    </Style>
+    <Style Selector="ListBox.pv-join > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Padding" Value="18,6"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ListBox.pv-join > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource PvAccentBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource PvOnAccentBrush}"/>
     </Style>
     <Style Selector="Border.settings-card">
       <Setter Property="CornerRadius" Value="12"/>
@@ -240,7 +272,7 @@
       </StackPanel>
     </Grid>
 
-    <WrapPanel Grid.Row="1" Orientation="Horizontal">
+    <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
       <ListBox x:Name="Tabs" Classes="pv-tabs" SelectionMode="AlwaysSelected" SelectedIndex="{Binding SelectedTab}" Margin="0,0,16,4">
         <ListBox.ItemsPanel>
           <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
@@ -276,8 +308,8 @@
           </StackPanel>
         </ListBoxItem>
       </ListBox>
-      <vm:ProvisioningTabActionsView Margin="0,0,0,4"/>
-    </WrapPanel>
+      <vm:ProvisioningTabActionsView Grid.Column="1" Margin="0,0,0,4" HorizontalAlignment="Right"/>
+    </Grid>
 
     <ContentControl x:Name="TabHost" Grid.Row="2" Margin="0,8,0,0"/>
   </Grid>
