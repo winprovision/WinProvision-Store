@@ -10,13 +10,23 @@
                IsVisible="{Binding Settings.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
     <ScrollViewer x:Name="AnswerScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Spacing="10" Margin="0,2,10,8">
-        <!-- Origem do arquivo de resposta (vinda da antiga seção 4 do WinPE) -->
-        <Border Classes="pv-card" IsEnabled="{Binding !WinPe.IsBusy}">
-          <StackPanel Spacing="10">
-            <TextBlock Classes="pv-section" Text="{t:Translate Answer file source}"/>
-            <UniformGrid Columns="2">
-              <StackPanel Spacing="4" Margin="0,0,12,0">
+      <Grid ColumnDefinitions="3*,2*" ColumnSpacing="12" Margin="0,2,10,8">
+        <!-- Esquerda: o que o Windows Setup pergunta. Só se edita quando o arquivo é gerado aqui. -->
+        <vm:ProvisioningInstallView DataContext="{Binding Settings}" IsEnabled="{Binding !IsBusy}"
+                                    IsVisible="{Binding $parent[vm:ProvisioningWindowsView].((vm:ProvisioningHubViewModel)DataContext).WinPe.Config.IsAnswerFromProvisioning}"/>
+        <TextBlock Classes="pv-hint" IsVisible="{Binding !WinPe.Config.IsAnswerFromProvisioning}" Margin="4,8,0,0"
+                   Text="{t:Translate 'The Windows Setup options are edited here only when this tab generates the answer file.'}"/>
+
+        <StackPanel Grid.Column="1" Spacing="8">
+          <vm:ProvisioningInstallOptionsView DataContext="{Binding Settings}" IsEnabled="{Binding !IsBusy}"
+                                             IsVisible="{Binding $parent[vm:ProvisioningWindowsView].((vm:ProvisioningHubViewModel)DataContext).WinPe.Config.IsAnswerFromProvisioning}"/>
+
+          <Border Classes="pv-card">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="pv-section" Text="{t:Translate Advanced}"/>
+              <StackPanel Spacing="10" IsEnabled="{Binding !WinPe.IsBusy}">
+            <StackPanel Spacing="10">
+              <StackPanel Spacing="4">
                 <TextBlock FontSize="12" Opacity="0.8" Text="{t:Translate Answer file (autounattend.xml)}"/>
                 <ComboBox ItemsSource="{Binding WinPe.Config.AnswerFileModes}" SelectedItem="{Binding WinPe.Config.AnswerFileMode}" HorizontalAlignment="Stretch"
                           AutomationProperties.Name="{t:Translate Answer file (autounattend.xml)}"/>
@@ -25,11 +35,11 @@
                 <TextBlock FontSize="12" Opacity="0.8" Text="{t:Translate Relative path on media}"/>
                 <TextBox Text="{Binding WinPe.Config.AnswerFileRelativePath}" PlaceholderText="WinProvision\Unattend\autounattend.xml"/>
               </StackPanel>
-            </UniformGrid>
+            </StackPanel>
 
-            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding WinPe.Config.IsAnswerFromProvisioning}">
+            <StackPanel Spacing="6" IsVisible="{Binding WinPe.Config.IsAnswerFromProvisioning}">
               <Button Content="{t:Translate Check Provisioning saved plan}" Command="{Binding WinPe.CheckProvisioningAnswerFileCommand}" MinHeight="32"/>
-              <TextBlock Text="{Binding WinPe.AnswerFileStatusMessage}" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12" Opacity="0.85"/>
+              <TextBlock Text="{Binding WinPe.AnswerFileStatusMessage}" TextWrapping="Wrap" FontSize="12" Opacity="0.85"/>
             </StackPanel>
 
             <StackPanel Spacing="4" IsVisible="{Binding WinPe.Config.IsAnswerImportedFile}">
@@ -44,14 +54,13 @@
               <TextBlock FontSize="12" Opacity="0.8" Text="{t:Translate Expected answer file SHA-256 (optional)}"/>
               <TextBox Text="{Binding WinPe.Config.AnswerFileSha256}" FontFamily="Cascadia Mono,Consolas" PlaceholderText="{t:Translate 64 hex chars}"/>
             </StackPanel>
-          </StackPanel>
-        </Border>
-
-        <!-- Editor completo quando gerado por esta aba -->
-        <vm:ProvisioningInstallView DataContext="{Binding Settings}"
-                                    IsVisible="{Binding $parent[vm:ProvisioningWindowsView].((vm:ProvisioningHubViewModel)DataContext).WinPe.Config.IsAnswerFromProvisioning}"
-                                    IsEnabled="{Binding !IsBusy}"/>
-      </StackPanel>
+              </StackPanel>
+              <vm:ProvisioningInstallAdvancedView DataContext="{Binding Settings}" IsEnabled="{Binding !IsBusy}"
+                                                  IsVisible="{Binding $parent[vm:ProvisioningWindowsView].((vm:ProvisioningHubViewModel)DataContext).WinPe.Config.IsAnswerFromProvisioning}"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
     </ScrollViewer>
 
     <Border Grid.Row="2" Classes="pv-footer">

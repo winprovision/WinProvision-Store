@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
+             x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningInstallAdvancedView"
+             x:DataType="vm:ProvisioningViewModel">
+  <StackPanel Spacing="8">
+    <CheckBox Content="{t:Translate Hide PowerShell windows}" IsChecked="{Binding Unattend.HidePowerShell}"/>
+    <CheckBox Content="{t:Translate Name the file notautounattend.xml}" IsChecked="{Binding Unattend.UseNotAutounattendName}"/>
+    <Expander Classes="pv-row" IsExpanded="{Binding Unattend.IsStorageExpanded, Mode=TwoWay}">
+      <Expander.Header>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <vm:RowHeader Icon="icon:pv.sliders" Title="{t:Translate Advanced}" Subtitle="{t:Translate Storage · deployment scripts}"/>
+          <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding WindowsChanges.AdvancedText}"/></Border>
+        </Grid>
+      </Expander.Header>
+      <StackPanel Spacing="10">
+        <TextBlock Classes="pv-section" Text="{t:Translate Storage}"/>
+        <TextBlock Classes="pv-hint" Text="{t:Translate Applied during specialize.}"/>
+        <StackPanel Spacing="10">
+          <vm:SettingsRow Icon="icon:pv.document-file" Header="{t:Translate Disable 8.3 file names}" Description="{t:Translate Applied during specialize on C:.}">
+            <ToggleSwitch IsChecked="{Binding Unattend.Disable8Dot3}" OnContent="" OffContent="" MinWidth="0"
+                          AutomationProperties.Name="{t:Translate Disable 8.3 file names}"/>
+          </vm:SettingsRow>
+          <StackPanel Spacing="6">
+            <TextBlock Classes="pv-hint" Text="{t:Translate Paging file}"/>
+            <ListBox Classes="un-segment" ItemsSource="{Binding Unattend.PagingModes}" SelectedItem="{Binding Unattend.PagingMode}"/>
+            <UniformGrid Columns="2" IsVisible="{Binding Unattend.IsCustomPaging}">
+              <StackPanel Classes="un-field">
+                <TextBlock Text="{t:Translate Initial size in MB}"/>
+                <NumericUpDown Value="{Binding Unattend.PagingInitialMb}" Minimum="16" Increment="512" FormatString="0"/>
+              </StackPanel>
+              <StackPanel Classes="un-field">
+                <TextBlock Text="{t:Translate Maximum size in MB}"/>
+                <NumericUpDown Value="{Binding Unattend.PagingMaximumMb}" Minimum="16" Increment="512" FormatString="0"/>
+              </StackPanel>
+            </UniformGrid>
+          </StackPanel>
+        </StackPanel>
+        <TextBlock Classes="pv-section" Text="{t:Translate Deployment scripts}" Margin="0,8,0,0"/>
+        <TextBlock Classes="pv-hint" Text="{t:Translate System · default user · first logon · once per user}"/>
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <ListBox Classes="un-segment" ItemsSource="{Binding Unattend.ScriptStages}" SelectedItem="{Binding Unattend.ScriptStage}"/>
+            <ListBox Grid.Column="1" Classes="un-segment" ItemsSource="{Binding Unattend.ScriptTypes}" SelectedItem="{Binding Unattend.ScriptType}"/>
+          </Grid>
+          <TextBox Text="{Binding Unattend.ScriptText}" AcceptsReturn="True" MinHeight="180" MaxHeight="360" FontFamily="Consolas" FontSize="12"/>
+          <Grid ColumnDefinitions="*,Auto">
+            <CheckBox Content="{t:Translate Restart Explorer after the scripts}" IsChecked="{Binding Unattend.RestartExplorer}"/>
+            <Button Grid.Column="1" Content="{t:Translate Copy script}" Command="{Binding Unattend.CopyScriptCommand}" MinHeight="32"/>
+          </Grid>
+        </StackPanel>
+      </StackPanel>
+    </Expander>
+  </StackPanel>
+</UserControl>

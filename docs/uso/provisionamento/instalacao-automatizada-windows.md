@@ -13,7 +13,7 @@ O **WinProvision Store** gera o arquivo `autounattend.xml` usado pelo instalador
 ## Gerar pela interface
 
 1. Abra **Provisionamento** na barra lateral e a aba **Windows**.
-2. Escolha uma **Predefinição**, **Idioma**, **Teclado**, **Fuso horário**, **Edição**, **Arquitetura**, **Nome do PC (opcional)**, contas locais em **Gerenciar contas** (incluindo **Login automático** e **Configurar Wi-Fi** se desejar), **Privacidade expressa**, **Pular requisitos do Windows 11** e **Prevenir criptografia BitLocker automática** (em **Requisitos e modo offline**). O grupo **Avançado** reúne o **Armazenamento** e os **Scripts de implantação**. Use **Prévia XML** para conferir o arquivo.
+2. Escolha uma **Predefinição**, **Idioma**, **Teclado**, **Fuso horário**, **Edição**, **Arquitetura**, **Nome do PC (opcional)**, contas locais em **Gerenciar contas** (incluindo **Login automático** e **Configurar Wi-Fi** se desejar), **Privacidade expressa**, **Pular requisitos do Windows 11** e **Prevenir criptografia BitLocker automática** (em **Requisitos e modo offline**). O grupo **Avançado** reúne a origem do arquivo de resposta, o SHA-256 esperado, **Ocultar janelas do PowerShell**, o nome `notautounattend.xml`, o **Armazenamento** e os **Scripts de implantação**. Use **Prévia XML** para conferir o arquivo.
 
    Com contas locais, a primeira é sempre administradora, e o Windows entra uma vez sozinho como ela (ou como o `Administrator` interno, se você escolher).
 3. Em **Avançado**, na parte **Armazenamento**, defina se deseja desativar nomes curtos 8.3 e configurar o arquivo de paginação (aplicados no `specialize`). O disco, as partições e a imagem do Windows são escolhidos pelo Instalador do Windows ou pela **mídia WinPE**.
