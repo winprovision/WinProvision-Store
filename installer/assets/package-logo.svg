@@ -1,1 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>WinProvision</title><defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#52647C"/><stop offset="1" stop-color="#111C31"/></linearGradient><linearGradient id="oa" gradientUnits="userSpaceOnUse" x1="60" y1="60" x2="150" y2="190"><stop offset="0" stop-color="#67E8F9"/><stop offset="1" stop-color="#3B82F6"/></linearGradient></defs><rect x="56" y="14" width="192" height="136" rx="26" fill="#94A3B8" /><rect x="32" y="46" width="192" height="136" rx="26" fill="#64748B" /><rect x="70" y="222" width="68" height="22" rx="11" fill="#64748B" /><rect x="8" y="80" width="192" height="140" rx="26" fill="url(#gr)" stroke="#E2E8F0" stroke-width="5"/><path d="M104 106V184M62 148L104 190L146 148" fill="none" stroke="url(#oa)" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">WinProvision Store — App Icon</title>
+  <defs>
+    <!-- Back package layer gradient -->
+    <linearGradient id="bg-back" gradientUnits="userSpaceOnUse" x1="48" y1="21" x2="208" y2="54">
+      <stop offset="0%" stop-color="#223052"/>
+      <stop offset="55%" stop-color="#181F34"/>
+      <stop offset="100%" stop-color="#13141B"/>
+    </linearGradient>
+
+    <!-- Middle package layer gradient -->
+    <linearGradient id="bg-mid" gradientUnits="userSpaceOnUse" x1="34" y1="48" x2="222" y2="82">
+      <stop offset="0%" stop-color="#243769"/>
+      <stop offset="55%" stop-color="#172448"/>
+      <stop offset="100%" stop-color="#0F1424"/>
+    </linearGradient>
+
+    <!-- Front main package layer gradient -->
+    <linearGradient id="bg-front" gradientUnits="userSpaceOnUse" x1="21" y1="75" x2="235" y2="235">
+      <stop offset="0%" stop-color="#1B367A"/>
+      <stop offset="42%" stop-color="#142352"/>
+      <stop offset="78%" stop-color="#0E1428"/>
+      <stop offset="100%" stop-color="#090A10"/>
+    </linearGradient>
+
+    <!-- Subtle top-edge bevel highlight for satin depth -->
+    <linearGradient id="rim-light" gradientUnits="userSpaceOnUse" x1="21" y1="75" x2="21" y2="112">
+      <stop offset="0%" stop-color="#7B93C9" stop-opacity="0.65"/>
+      <stop offset="40%" stop-color="#3E568E" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#090A10" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Back/mid subtle top rim highlight -->
+    <linearGradient id="rim-sub" gradientUnits="userSpaceOnUse" x1="34" y1="48" x2="222" y2="48">
+      <stop offset="0%" stop-color="#6B82B8" stop-opacity="0.55"/>
+      <stop offset="65%" stop-color="#4A5D8A" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#2B344D" stop-opacity="0.15"/>
+    </linearGradient>
+
+    <!-- Gear pearl-white metallic satin gradient -->
+    <linearGradient id="gear-fill" gradientUnits="userSpaceOnUse" x1="128" y1="100" x2="128" y2="206">
+      <stop offset="0%" stop-color="#F4F5F7"/>
+      <stop offset="50%" stop-color="#E2E4E8"/>
+      <stop offset="100%" stop-color="#CBCDD2"/>
+    </linearGradient>
+
+    <!-- Gear crisp top-edge bevel highlight -->
+    <linearGradient id="gear-rim" gradientUnits="userSpaceOnUse" x1="128" y1="100" x2="128" y2="206">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="60%" stop-color="#FFFFFF" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#8B91A0" stop-opacity="0.55"/>
+    </linearGradient>
+  </defs>
+
+  <g id="icon">
+    <!-- Layer 1: Back Package -->
+    <rect x="48" y="21" width="160" height="44" rx="14" fill="url(#bg-back)" stroke="url(#rim-sub)" stroke-width="1.5"/>
+
+    <!-- Layer 2: Middle Package -->
+    <rect x="34.5" y="48" width="187" height="44" rx="14" fill="url(#bg-mid)" stroke="url(#rim-sub)" stroke-width="1.5"/>
+
+    <!-- Layer 3: Front Main Package -->
+    <rect x="21" y="75" width="214" height="160" rx="15" fill="url(#bg-front)"/>
+    <!-- Subtle inner border / top bevel highlight -->
+    <rect x="22" y="76" width="212" height="158" rx="14" fill="none" stroke="url(#rim-light)" stroke-width="2"/>
+
+    <!-- Soft vector-only elevation shadow under gear (zero SVG filters for max compatibility) -->
+    <path fill="#05070E" fill-opacity="0.38" fill-rule="evenodd" d="M 116.84 116.92 A 4.00 4.00 0 0 0 119.30 113.47 L 119.67 107.39 A 3.80 3.80 0 0 1 123.47 103.82 L 132.53 103.82 A 3.80 3.80 0 0 1 136.33 107.39 L 136.70 113.47 A 4.00 4.00 0 0 0 139.16 116.92 L 147.89 120.53 A 4.00 4.00 0 0 0 152.07 119.83 L 156.62 115.80 A 3.80 3.80 0 0 1 161.83 115.96 L 168.24 122.37 A 3.80 3.80 0 0 1 168.40 127.58 L 164.37 132.13 A 4.00 4.00 0 0 0 163.67 136.31 L 167.28 145.04 A 4.00 4.00 0 0 0 170.73 147.50 L 176.81 147.87 A 3.80 3.80 0 0 1 180.38 151.67 L 180.38 160.73 A 3.80 3.80 0 0 1 176.81 164.53 L 170.73 164.90 A 4.00 4.00 0 0 0 167.28 167.36 L 163.67 176.09 A 4.00 4.00 0 0 0 164.37 180.27 L 168.40 184.82 A 3.80 3.80 0 0 1 168.24 190.03 L 161.83 196.44 A 3.80 3.80 0 0 1 156.62 196.60 L 152.07 192.57 A 4.00 4.00 0 0 0 147.89 191.87 L 139.16 195.48 A 4.00 4.00 0 0 0 136.70 198.93 L 136.33 205.01 A 3.80 3.80 0 0 1 132.53 208.58 L 123.47 208.58 A 3.80 3.80 0 0 1 119.67 205.01 L 119.30 198.93 A 4.00 4.00 0 0 0 116.84 195.48 L 108.11 191.87 A 4.00 4.00 0 0 0 103.93 192.57 L 99.38 196.60 A 3.80 3.80 0 0 1 94.17 196.44 L 87.76 190.03 A 3.80 3.80 0 0 1 87.60 184.82 L 91.63 180.27 A 4.00 4.00 0 0 0 92.33 176.09 L 88.72 167.36 A 4.00 4.00 0 0 0 85.27 164.90 L 79.19 164.53 A 3.80 3.80 0 0 1 75.62 160.73 L 75.62 151.67 A 3.80 3.80 0 0 1 79.19 147.87 L 85.27 147.50 A 4.00 4.00 0 0 0 88.72 145.04 L 92.33 136.31 A 4.00 4.00 0 0 0 91.63 132.13 L 87.60 127.58 A 3.80 3.80 0 0 1 87.76 122.37 L 94.17 115.96 A 3.80 3.80 0 0 1 99.38 115.80 L 103.93 119.83 A 4.00 4.00 0 0 0 108.11 120.53 Z M 149.60 156.20 A 21.60 21.60 0 1 0 106.40 156.20 A 21.60 21.60 0 1 0 149.60 156.20 Z"/>
+
+    <!-- 8-Tooth Provisioning Gear -->
+    <path id="gear" fill="url(#gear-fill)" stroke="url(#gear-rim)" stroke-width="1.2" fill-rule="evenodd" d="M 116.84 113.72 A 4.00 4.00 0 0 0 119.30 110.27 L 119.67 104.19 A 3.80 3.80 0 0 1 123.47 100.62 L 132.53 100.62 A 3.80 3.80 0 0 1 136.33 104.19 L 136.70 110.27 A 4.00 4.00 0 0 0 139.16 113.72 L 147.89 117.33 A 4.00 4.00 0 0 0 152.07 116.63 L 156.62 112.60 A 3.80 3.80 0 0 1 161.83 112.76 L 168.24 119.17 A 3.80 3.80 0 0 1 168.40 124.38 L 164.37 128.93 A 4.00 4.00 0 0 0 163.67 133.11 L 167.28 141.84 A 4.00 4.00 0 0 0 170.73 144.30 L 176.81 144.67 A 3.80 3.80 0 0 1 180.38 148.47 L 180.38 157.53 A 3.80 3.80 0 0 1 176.81 161.33 L 170.73 161.70 A 4.00 4.00 0 0 0 167.28 164.16 L 163.67 172.89 A 4.00 4.00 0 0 0 164.37 177.07 L 168.40 181.62 A 3.80 3.80 0 0 1 168.24 186.83 L 161.83 193.24 A 3.80 3.80 0 0 1 156.62 193.40 L 152.07 189.37 A 4.00 4.00 0 0 0 147.89 188.67 L 139.16 192.28 A 4.00 4.00 0 0 0 136.70 195.73 L 136.33 201.81 A 3.80 3.80 0 0 1 132.53 205.38 L 123.47 205.38 A 3.80 3.80 0 0 1 119.67 201.81 L 119.30 195.73 A 4.00 4.00 0 0 0 116.84 192.28 L 108.11 188.67 A 4.00 4.00 0 0 0 103.93 189.37 L 99.38 193.40 A 3.80 3.80 0 0 1 94.17 193.24 L 87.76 186.83 A 3.80 3.80 0 0 1 87.60 181.62 L 91.63 177.07 A 4.00 4.00 0 0 0 92.33 172.89 L 88.72 164.16 A 4.00 4.00 0 0 0 85.27 161.70 L 79.19 161.33 A 3.80 3.80 0 0 1 75.62 157.53 L 75.62 148.47 A 3.80 3.80 0 0 1 79.19 144.67 L 85.27 144.30 A 4.00 4.00 0 0 0 88.72 141.84 L 92.33 133.11 A 4.00 4.00 0 0 0 91.63 128.93 L 87.60 124.38 A 3.80 3.80 0 0 1 87.76 119.17 L 94.17 112.76 A 3.80 3.80 0 0 1 99.38 112.60 L 103.93 116.63 A 4.00 4.00 0 0 0 108.11 117.33 Z M 149.60 153.00 A 21.60 21.60 0 1 0 106.40 153.00 A 21.60 21.60 0 1 0 149.60 153.00 Z"/>
+  </g>
+</svg>
