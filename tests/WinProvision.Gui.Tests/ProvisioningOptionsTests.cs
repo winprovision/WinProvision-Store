@@ -77,6 +77,19 @@ public sealed class ProvisioningOptionsTests : IDisposable
     }
 
     [Fact]
+    public void TaskbarColorFollowsTheTargetWindows()
+    {
+        var vm = Create();
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        vm.IsWindows10Target = true;
+
+        Assert.Equal("#101010", vm.TaskbarColor);
+        Assert.Contains(nameof(vm.TaskbarColor), changed);
+    }
+
+    [Fact]
     public async Task OfflineChoiceKeepsTheProfileUntouched()
     {
         _server.Offline = true;

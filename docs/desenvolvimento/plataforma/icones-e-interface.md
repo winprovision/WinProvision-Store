@@ -12,6 +12,7 @@ Este guia cobre `Platform.Icons`, `CanvasAssetCache`, `Platform.ManagerHealth` e
 
 Na aba **Configurações** de **Provisionamento**, o controle `DesktopPreviewCanvas` baixa os PNGs da barra de tarefas sob demanda do R2 (`https://cdn.winprovisionstore.com.br/v3/windows/barra-de-tarefas/`) via `CanvasAssetCache`:
 
+- Os do Windows 10 ficam na subpasta `windows-10/`; os da raiz do prefixo são os do Windows 11.
 - Nada é distribuído com o aplicativo.
 - Os arquivos validam assinatura PNG, ficam em cache em disco e em memória e falhas devolvem `null` para nova tentativa futura.
 - Os ícones só aparecem quando todos os do tema atual (`dark`/`light`) foram carregados, mantendo **fallback vetorial offline** quando não há conexão com a internet.

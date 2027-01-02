@@ -21,7 +21,7 @@ public sealed partial class DesktopPreviewCanvas : UserControl
     private ProvisioningViewModel? _model;
     private Bitmap? _bitmap;
     private (string? Path, bool FullSize) _loaded;
-    private string? _theme;
+    private string? _bar;
     private bool _loadingTaskbar;
 
     public DesktopPreviewCanvas()
@@ -52,27 +52,25 @@ public sealed partial class DesktopPreviewCanvas : UserControl
     {
         if (_model is null)
             return;
-        if (_model.IsWindows10Target)
-        {
-            _theme = null;
-            _loadingTaskbar = false;
-            UseAssets(false);
-            return;
-        }
+
+        var windows10 = _model.IsWindows10Target;
+        Taskbar.Height = windows10 ? 15 : 19;
         var theme = _model.IsSystemLight ? "light" : "dark";
-        if (theme == _theme && (_loadingTaskbar || AssetBar.IsVisible))
+        var bar = windows10 ? $"10-{theme}" : theme;
+        if (bar == _bar && (_loadingTaskbar || (windows10 ? AssetBar10 : AssetBar).IsVisible))
             return;
 
-        _theme = theme;
+        _bar = bar;
         _loadingTaskbar = true;
-        UseAssets(false);
+        UseAssets(false, windows10);
 
-        var images = AssetBar.GetLogicalDescendants().Concat(AssetTray.GetLogicalDescendants()).OfType<Image>().ToArray();
+        Control[] panels = windows10 ? [AssetBar10] : [AssetBar, AssetTray];
+        var images = panels.SelectMany(panel => panel.GetLogicalDescendants()).OfType<Image>().ToArray();
         var bitmaps = await Task.WhenAll(images.Select(image =>
             CanvasAssetCache.Shared.GetAsync(((string)image.Tag!).Replace("{0}", theme, StringComparison.Ordinal))));
 
         // O tema ou o Windows alvo mudou durante o download: a chamada mais nova cuida da barra.
-        if (theme != _theme || _model.IsWindows10Target)
+        if (bar != _bar)
             return;
         _loadingTaskbar = false;
         if (bitmaps.Any(bitmap => bitmap is null))
@@ -80,13 +78,16 @@ public sealed partial class DesktopPreviewCanvas : UserControl
 
         for (var i = 0; i < images.Length; i++)
             images[i].Source = bitmaps[i];
-        UseAssets(true);
+        UseAssets(true, windows10);
     }
 
-    private void UseAssets(bool on)
+    private void UseAssets(bool on, bool windows10)
     {
-        AssetBar.IsVisible = AssetTray.IsVisible = on;
+        AssetBar.IsVisible = AssetTray.IsVisible = on && !windows10;
+        AssetBar10.IsVisible = on && windows10;
         VectorApps.IsVisible = VectorTray.IsVisible = VectorWidgets.IsVisible = !on;
+        // A bandeja do Windows 10 vem junto com a barra dele.
+        TrayArea.IsVisible = !(on && windows10);
     }
 
     private void Draw()
