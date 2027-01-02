@@ -50,7 +50,7 @@ public sealed partial class ProvisioningViewModel
 
     public bool HasGallery => _wallpapers is not null;
 
-    /// <summary>A troca de papel de parede disparada pela última mudança do seletor.</summary>
+    /// <summary>A troca de papel de parede e o download das miniaturas disparados pela última mudança do seletor.</summary>
     public Task PendingWallpaperSwap { get; private set; } = Task.CompletedTask;
 
     /// <summary>A galeria segue o Windows do seletor do topo, e a imagem do outro Windows dá lugar à padrão.</summary>
@@ -61,7 +61,7 @@ public sealed partial class ProvisioningViewModel
             return;
         _gallery = null;
         OnPropertyChanged(nameof(Gallery));
-        _ = LoadWallpaperGalleryAsync();
+        PendingWallpaperSwap = Task.WhenAll(PendingWallpaperSwap, LoadWallpaperGalleryAsync());
     }
 
     /// <summary>Baixa o que falta, poucos por vez; sem rede os espaços ficam vazios até a próxima visita.</summary>
