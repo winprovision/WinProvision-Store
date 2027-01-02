@@ -23,6 +23,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Alterado
 
+- **Aba Gerar mídia:** **Conferir plano** à esquerda (a linha com erro fica marcada) com as exportações; à direita, o tipo de saída em botões e o instalador. O que impede gerar aparece no rodapé, ao lado do botão.
 - **Aba Programas:** coleção, Office e perfil em cartões, com os programas e os aplicativos do app em etiquetas; uma chave liga ou desliga o perfil, com um arquivo JSON como alternativa. À direita, **Online/Offline** e **Aplicar neste PC**.
 - **Aba Arquivo de Resposta:** duas colunas. À esquerda, o essencial da imagem e a privacidade; à direita, **Requisitos e modo offline** (com chaves de ligar e a chave do produto) e **Avançado** (origem do arquivo, SHA-256, janelas do PowerShell, nome do arquivo, armazenamento e scripts).
 - **Disco e particionamento:** um mapa mostra as partições do disco do Windows (EFI, MSR, Windows e recuperação) com os tamanhos escolhidos. O escopo de formatação, o disco de destino e o aviso de apagamento ficam à vista; desempate, tamanho mínimo, disco sem partições e mídia desconhecida ficam em **Opções avançadas do disco**.

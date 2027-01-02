@@ -297,5 +297,6 @@
   "Version and edition are chosen in WinPE.": "Version and edition are chosen in WinPE.",
   "Partition layout on the Windows disk": "Partition layout on the Windows disk",
   "Windows (rest of the disk)": "Windows (rest of the disk)",
-  "Advanced disk options": "Advanced disk options"
+  "Advanced disk options": "Advanced disk options",
+  "Review the plan": "Review the plan"
 }

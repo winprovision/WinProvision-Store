@@ -310,6 +310,12 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
         ? $"{Settings.Unattend.Plan.OutputOptions.FileName} · {Status(Settings.Readiness[0].IsOk)}"
         : Localizer.T("No answer file");
 
+    public bool WinPeHasErrors => !WinPe.IsReady;
+
+    public bool WindowsHasErrors => WinPe.Config.HasAnswerFile && !Settings.Readiness[0].IsOk;
+
+    public bool SettingsHasErrors => !Settings.Readiness[1].IsOk;
+
     public string WindowsDetail => WinPe.Config.HasAnswerFile ? Settings.InstallationSummary : "";
 
     /// <summary>A pasta App escolhida à mão vai no lugar do que está nas abas.</summary>
@@ -556,6 +562,9 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
         OnPropertyChanged(nameof(ProgramsStatus));
         OnPropertyChanged(nameof(ProgramsModeText));
         OnPropertyChanged(nameof(WindowsStatus));
+        OnPropertyChanged(nameof(WinPeHasErrors));
+        OnPropertyChanged(nameof(WindowsHasErrors));
+        OnPropertyChanged(nameof(SettingsHasErrors));
         OnPropertyChanged(nameof(WindowsDetail));
         OnPropertyChanged(nameof(HasAppFolderWarning));
         OnPropertyChanged(nameof(HasProgramsProfileNotice));

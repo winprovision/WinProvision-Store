@@ -5,9 +5,16 @@
              xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningMediaCardsView"
              x:DataType="vm:ProvisioningHubViewModel">
-  <!-- Resumo das quatro abas, um cartão por aba com atalho Editar. -->
-  <UniformGrid Columns="2" RowSpacing="8" ColumnSpacing="8">
-    <Border Classes="pv-card">
+  <UserControl.Styles>
+    <Style Selector="Border.pv-card.invalid">
+      <Setter Property="Background" Value="{DynamicResource StatusErrorBackground}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource StatusErrorBorderBrush}"/>
+    </Style>
+  </UserControl.Styles>
+
+  <!-- Resumo das quatro abas, uma linha por aba com atalho Editar; o que está com erro fica marcado. -->
+  <StackPanel Spacing="8">
+    <Border Classes="pv-card" Classes.invalid="{Binding WinPeHasErrors}">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
         <StackPanel Spacing="4">
           <StackPanel Orientation="Horizontal" Spacing="8">
@@ -22,7 +29,7 @@
         <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="0"/>
       </Grid>
     </Border>
-    <Border Classes="pv-card">
+    <Border Classes="pv-card" Classes.invalid="{Binding WindowsHasErrors}">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
         <StackPanel Spacing="4">
           <StackPanel Orientation="Horizontal" Spacing="8">
@@ -37,7 +44,7 @@
         <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="1"/>
       </Grid>
     </Border>
-    <Border Classes="pv-card">
+    <Border Classes="pv-card" Classes.invalid="{Binding SettingsHasErrors}">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
         <StackPanel Spacing="4">
           <StackPanel Orientation="Horizontal" Spacing="8">
@@ -64,5 +71,5 @@
         <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="3"/>
       </Grid>
     </Border>
-  </UniformGrid>
+  </StackPanel>
 </UserControl>

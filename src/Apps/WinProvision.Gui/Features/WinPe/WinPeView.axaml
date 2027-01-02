@@ -12,12 +12,8 @@
 
   <!-- Aba Gerar Mídia: conferir resumo das quatro abas, escolher saída/MSI/pasta App, exportações e gerar. -->
   <Grid RowDefinitions="Auto,*,Auto,Auto">
-    <!-- Cabeçalho compacto -->
     <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,0,0,10">
-      <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-        <TextBlock Text="{t:Translate Review and generate media}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-        <c:StatusBadge Text="{Binding HealthText}" Severity="{Binding HealthTone}" VerticalAlignment="Center"/>
-      </StackPanel>
+      <TextBlock Text="{t:Translate Review the plan}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
       <Button Grid.Column="1" Classes="winpe-action" Command="{Binding CheckCommand}" IsVisible="{Binding CanShowInstallAction}">
         <StackPanel Orientation="Horizontal" Spacing="6">
           <c:SvgIcon Path="icon:action.refresh" Width="16" Height="16"/>
@@ -28,125 +24,128 @@
 
     <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="10" Margin="0,0,10,0" HorizontalAlignment="Stretch">
-        <!-- Os 4 cartões de resumo com Editar (injetados pelo ProvisioningHubView). -->
-        <ContentControl x:Name="CardsHost"/>
-
-        <!-- Saída (pendrive USB, ISO ou pasta) -->
-        <Border Classes="winpe-card" IsEnabled="{Binding !IsBusy}">
-          <StackPanel Spacing="12">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:action.open-folder" Width="18" Height="18" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{t:Translate Output target}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.OutputSummary}"/>
-            </Grid>
-            <TextBlock Classes="winpe-hint" Text="{t:Translate 'Generate a bootable USB flash drive (FAT32 + NTFS), an ISO image or a local media folder.'}"/>
-            <StackPanel Spacing="4" MaxWidth="360" HorizontalAlignment="Left">
-              <TextBlock Classes="winpe-label" Text="{t:Translate Output type}"/>
-              <ComboBox ItemsSource="{Binding Config.OutputTargets}" SelectedItem="{Binding Config.OutputTarget}" HorizontalAlignment="Stretch"/>
-            </StackPanel>
-
-            <!-- Saída ISO -->
-            <StackPanel Spacing="8" IsVisible="{Binding Config.IsIsoOutput}">
-              <StackPanel Spacing="4">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Destination ISO file}"/>
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                  <TextBox Text="{Binding Config.IsoOutputPath}" PlaceholderText="C:\Output\WinProvision-WinPE.iso"/>
-                  <Button Grid.Column="1" Content="{t:Translate Browse...}" Command="{Binding BrowseIsoOutputCommand}"/>
-                </Grid>
-              </StackPanel>
-              <CheckBox Content="{t:Translate Boot ISO without the key-press prompt}" IsChecked="{Binding Config.IsoBootWithoutPrompt}"/>
-            </StackPanel>
-
-            <!-- Saída Pasta -->
-            <StackPanel Spacing="4" IsVisible="{Binding Config.IsFolderOutput}">
-              <TextBlock Classes="winpe-label" Text="{t:Translate Destination folder}"/>
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <TextBox Text="{Binding Config.FolderOutputPath}" PlaceholderText="C:\Output\WinPE-Media"/>
-                <Button Grid.Column="1" Content="{t:Translate Browse...}" Command="{Binding BrowseFolderOutputCommand}"/>
-              </Grid>
-            </StackPanel>
-
-            <!-- Saída Pendrive USB -->
-            <StackPanel Spacing="10" IsVisible="{Binding Config.IsUsbOutput}">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                <CheckBox Content="{t:Translate Allow large USB drives over 512 GB (up to 2 TB)}"
-                          IsChecked="{Binding Usb.AllowLargeDisk}" VerticalAlignment="Center"/>
-                <Button Grid.Column="1" Command="{Binding Usb.RefreshCommand}">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <c:SvgIcon Path="icon:action.refresh" Width="16" Height="16"/>
-                    <TextBlock Text="{t:Translate Refresh USB drives}" VerticalAlignment="Center"/>
-                  </StackPanel>
-                </Button>
-              </Grid>
-
-              <TextBlock Text="{Binding Usb.StatusMessage}" Classes="winpe-hint"
-                         IsVisible="{Binding Usb.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-
-              <Border Classes="winpe-error" IsVisible="{Binding Usb.HasError}">
-                <TextBlock Text="{Binding Usb.ErrorMessage}" TextWrapping="Wrap"/>
-              </Border>
-
-              <ItemsControl ItemsSource="{Binding Usb.Candidates}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <StackPanel Spacing="8"/>
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:WinPeUsbCandidateItem">
-                    <Border Classes="winpe-usb-row" Classes.selected="{Binding IsSelected}" Classes.refused="{Binding IsRefused}">
-                      <StackPanel Spacing="6">
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-                          <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                          <c:StatusBadge Grid.Column="1" Text="{Binding StatusText}" Severity="{Binding StatusTone}"/>
-                          <Button Grid.Column="2" Content="{Binding SelectButtonText}" Command="{Binding SelectCommand}"
-                                  IsEnabled="{Binding IsEligible}" MinWidth="92"/>
-                        </Grid>
-
-                        <WrapPanel Orientation="Horizontal">
-                          <TextBlock FontSize="12" Opacity="0.8" Margin="0,0,16,2">
-                            <Run Text="{t:Translate Serial number: }"/>
-                            <Run Text="{Binding SerialText}"/>
-                          </TextBlock>
-                          <TextBlock FontSize="12" Opacity="0.8" Margin="0,0,16,2">
-                            <Run Text="{t:Translate Bus: }"/>
-                            <Run Text="{Binding BusText}"/>
-                          </TextBlock>
-                          <TextBlock FontSize="12" Opacity="0.8" Margin="0,0,16,2">
-                            <Run Text="{t:Translate Volumes: }"/>
-                            <Run Text="{Binding VolumeRootsText}"/>
-                          </TextBlock>
-                        </WrapPanel>
-
-                        <ItemsControl ItemsSource="{Binding VolumeDetails}">
-                          <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                              <StackPanel Spacing="2"/>
-                            </ItemsPanelTemplate>
-                          </ItemsControl.ItemsPanel>
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="x:String">
-                              <TextBlock Text="{Binding .}" FontFamily="Cascadia Mono,Consolas" FontSize="11" Opacity="0.8" TextWrapping="Wrap"/>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-
-                        <TextBlock Text="{Binding RejectionReason}" FontSize="12" Foreground="{DynamicResource StatusErrorForeground}"
-                                   TextWrapping="Wrap" IsVisible="{Binding HasRejectionReason}"/>
-                      </StackPanel>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+          <StackPanel Spacing="10">
+            <!-- Os 4 cartões de resumo com Editar e as exportações (injetados pelo ProvisioningHubView). -->
+            <ContentControl x:Name="CardsHost"/>
+            <ContentControl x:Name="ExportsHost"/>
           </StackPanel>
-        </Border>
 
-        <!-- Instalador MSI e pasta App manual (injetado pelo ProvisioningHubView) -->
-        <ContentControl x:Name="AppHost"/>
+          <StackPanel Grid.Column="1" Spacing="10">
+            <!-- Saída (pendrive USB, ISO ou pasta) -->
+            <Border Classes="winpe-card" IsEnabled="{Binding !IsBusy}">
+              <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                  <c:SvgIcon Path="icon:action.open-folder" Width="18" Height="18" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="{t:Translate Output target}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                  <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.OutputSummary}"/>
+                </Grid>
+                <TextBlock Classes="winpe-hint" Text="{t:Translate 'Generate a bootable USB flash drive (FAT32 + NTFS), an ISO image or a local media folder.'}"/>
+                <ListBox Classes="un-segment" SelectionMode="AlwaysSelected" AutoScrollToSelectedItem="False"
+                         ItemsSource="{Binding Config.OutputTargets}" SelectedItem="{Binding Config.OutputTarget}"
+                         AutomationProperties.Name="{t:Translate Output type}"/>
 
-        <!-- Exportações avulsas (injetado pelo ProvisioningHubView) -->
-        <ContentControl x:Name="ExportsHost"/>
+                <!-- Saída ISO -->
+                <StackPanel Spacing="8" IsVisible="{Binding Config.IsIsoOutput}">
+                  <StackPanel Spacing="4">
+                    <TextBlock Classes="winpe-label" Text="{t:Translate Destination ISO file}"/>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                      <TextBox Text="{Binding Config.IsoOutputPath}" PlaceholderText="C:\Output\WinProvision-WinPE.iso"/>
+                      <Button Grid.Column="1" Content="{t:Translate Browse...}" Command="{Binding BrowseIsoOutputCommand}"/>
+                    </Grid>
+                  </StackPanel>
+                  <CheckBox Content="{t:Translate Boot ISO without the key-press prompt}" IsChecked="{Binding Config.IsoBootWithoutPrompt}"/>
+                </StackPanel>
+
+                <!-- Saída Pasta -->
+                <StackPanel Spacing="4" IsVisible="{Binding Config.IsFolderOutput}">
+                  <TextBlock Classes="winpe-label" Text="{t:Translate Destination folder}"/>
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox Text="{Binding Config.FolderOutputPath}" PlaceholderText="C:\Output\WinPE-Media"/>
+                    <Button Grid.Column="1" Content="{t:Translate Browse...}" Command="{Binding BrowseFolderOutputCommand}"/>
+                  </Grid>
+                </StackPanel>
+
+                <!-- Saída Pendrive USB -->
+                <StackPanel Spacing="10" IsVisible="{Binding Config.IsUsbOutput}">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <CheckBox Content="{t:Translate Allow large USB drives over 512 GB (up to 2 TB)}"
+                              IsChecked="{Binding Usb.AllowLargeDisk}" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" Command="{Binding Usb.RefreshCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <c:SvgIcon Path="icon:action.refresh" Width="16" Height="16"/>
+                        <TextBlock Text="{t:Translate Refresh USB drives}" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </Button>
+                  </Grid>
+
+                  <TextBlock Text="{Binding Usb.StatusMessage}" Classes="winpe-hint"
+                             IsVisible="{Binding Usb.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+                  <Border Classes="winpe-error" IsVisible="{Binding Usb.HasError}">
+                    <TextBlock Text="{Binding Usb.ErrorMessage}" TextWrapping="Wrap"/>
+                  </Border>
+
+                  <ItemsControl ItemsSource="{Binding Usb.Candidates}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Spacing="8"/>
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:WinPeUsbCandidateItem">
+                        <Border Classes="winpe-usb-row" Classes.selected="{Binding IsSelected}" Classes.refused="{Binding IsRefused}">
+                          <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                              <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                              <c:StatusBadge Grid.Column="1" Text="{Binding StatusText}" Severity="{Binding StatusTone}"/>
+                              <Button Grid.Column="2" Content="{Binding SelectButtonText}" Command="{Binding SelectCommand}"
+                                      IsEnabled="{Binding IsEligible}" MinWidth="92"/>
+                            </Grid>
+
+                            <WrapPanel Orientation="Horizontal">
+                              <TextBlock FontSize="12" Opacity="0.8" Margin="0,0,16,2">
+                                <Run Text="{t:Translate Serial number: }"/>
+                                <Run Text="{Binding SerialText}"/>
+                              </TextBlock>
+                              <TextBlock FontSize="12" Opacity="0.8" Margin="0,0,16,2">
+                                <Run Text="{t:Translate Bus: }"/>
+                                <Run Text="{Binding BusText}"/>
+                              </TextBlock>
+                              <TextBlock FontSize="12" Opacity="0.8" Margin="0,0,16,2">
+                                <Run Text="{t:Translate Volumes: }"/>
+                                <Run Text="{Binding VolumeRootsText}"/>
+                              </TextBlock>
+                            </WrapPanel>
+
+                            <ItemsControl ItemsSource="{Binding VolumeDetails}">
+                              <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                  <StackPanel Spacing="2"/>
+                                </ItemsPanelTemplate>
+                              </ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                  <TextBlock Text="{Binding .}" FontFamily="Cascadia Mono,Consolas" FontSize="11" Opacity="0.8" TextWrapping="Wrap"/>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="{Binding RejectionReason}" FontSize="12" Foreground="{DynamicResource StatusErrorForeground}"
+                                       TextWrapping="Wrap" IsVisible="{Binding HasRejectionReason}"/>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Instalador MSI e pasta App manual (injetado pelo ProvisioningHubView) -->
+            <ContentControl x:Name="AppHost"/>
+          </StackPanel>
+        </Grid>
       </StackPanel>
     </ScrollViewer>
 
@@ -200,24 +199,6 @@
           </StackPanel>
         </Border>
 
-        <Border Classes="winpe-error" IsVisible="{Binding HasValidationErrors}">
-          <StackPanel Spacing="6">
-            <TextBlock Text="{t:Translate Fix the following issues before generating:}" FontWeight="SemiBold" FontSize="13"/>
-            <ItemsControl ItemsSource="{Binding ValidationErrors}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <StackPanel Spacing="4"/>
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:WinPeValidationMessage">
-                  <TextBlock Text="{Binding Message}" FontSize="12" TextWrapping="Wrap"/>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </Border>
-
         <Border Classes="winpe-warning" IsVisible="{Binding HasValidationWarnings}">
           <StackPanel Spacing="6">
             <TextBlock Text="{t:Translate Configuration warnings:}" FontWeight="SemiBold" FontSize="13"/>
@@ -235,16 +216,25 @@
             </ItemsControl>
           </StackPanel>
         </Border>
-
-        <TextBlock Classes="winpe-hint" Text="{Binding EstimateText}"
-                   IsVisible="{Binding EstimateText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
       </StackPanel>
     </ScrollViewer>
 
     <Border Grid.Row="3" Classes="pv-footer">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-        <TextBlock Classes="winpe-hint" VerticalAlignment="Center"
-                   Text="{t:Translate Windows will request administrator permission (UAC) when starting media generation.}"/>
+        <StackPanel Spacing="3" VerticalAlignment="Center">
+          <ScrollViewer MaxHeight="72" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasValidationErrors}">
+            <ItemsControl ItemsSource="{Binding ValidationErrors}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:WinPeValidationMessage">
+                  <TextBlock Text="{Binding Message}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusErrorForeground}"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <TextBlock Classes="winpe-hint" Text="{Binding EstimateText}"
+                     IsVisible="{Binding EstimateText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <TextBlock Classes="winpe-hint" Text="{t:Translate Windows will request administrator permission (UAC) when starting media generation.}"/>
+        </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
           <Button Classes="winpe-action" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}">
             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -252,7 +242,7 @@
               <TextBlock Text="{t:Translate Cancel}" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
-          <Button Classes="winpe-action accent" Command="{Binding GenerateMediaCommand}">
+          <Button Classes="winpe-action accent" Command="{Binding GenerateMediaCommand}" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <c:SvgIcon Path="icon:action.play" Width="16" Height="16"
                          Foreground="{Binding $parent[Button].Foreground}"/>
