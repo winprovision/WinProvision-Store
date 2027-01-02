@@ -535,11 +535,15 @@ public partial class App : Application
                 GetAppCollectionCount = () => bundlesService.PackageCount,
                 GetAppCollectionNames = () => bundlesService.PackageNames,
                 GetAppOfficeNames = () => officeView.Model.SelectedNames(),
+                GetChipImage = name => officeView.Model.ImageOf(name)
+                    ?? (bundlesService.IconPathOf(name) is { } icon && File.Exists(icon) ? new Avalonia.Media.Imaging.Bitmap(icon) : null),
                 SerializeAppCollection = bundlesService.Serialize,
                 GetAppOfficeCount = () => officeView.Model.SelectedIds().Count,
                 IsAppOfficeChosen = () => officeView.Model.HasUserSelection,
                 BuildAppOfficeXmls = officeView.Model.BuildConfigurationXmls,
             };
+            // A opção fica na aba Configurações e vale para "Aplicar agora", em Programas.
+            services.AppLauncher!.IncludeNewUsers = () => provisioningModel.ApplyToNewUsers;
             officeView.Model.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(officeView.Model.SelectedCountText))

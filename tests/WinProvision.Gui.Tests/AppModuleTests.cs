@@ -34,7 +34,7 @@ public sealed class AppModuleTests : IDisposable
         });
 
     [Fact]
-    public void TheProfileSwitchAndTheChipsFollowTheSources()
+    public void TheChipsFollowTheSources()
     {
         using var orchestrator = new MultiProviderOrchestrator(new ProviderRegistry());
         var app = new AppViewModel(orchestrator, (_, _, _, _) => throw new NotSupportedException())
@@ -44,16 +44,9 @@ public sealed class AppModuleTests : IDisposable
         };
 
         Assert.Equal(13, app.CollectionChips.Count);
-        Assert.Equal("+2", app.CollectionChips[^1]);
+        Assert.Equal("+2", app.CollectionChips[^1].Name);
         app.RemoveCollectionCommand.Execute(null);
         Assert.False(app.HasCollectionChips);
-
-        Assert.True(app.ApplyProfile);
-        app.ApplyProfile = false;
-        Assert.False(app.HasEffectiveProfile);
-        Assert.Equal(AppProfileSource.None, app.SelectedProfileSource!.Value);
-        app.ApplyProfile = true;
-        Assert.Equal(AppProfileSource.FromSettingsTab, app.SelectedProfileSource!.Value);
     }
 
     [Fact]
@@ -279,6 +272,26 @@ public sealed class AppModuleTests : IDisposable
         Assert.Equal(expected, result.Status);
         Assert.Equal([staged, ProvisioningMediaLayout.OfficeXmlFileName], files);
         Assert.False(Directory.Exists(folder), "a pasta de trabalho é apagada depois");
+    }
+
+    [Fact]
+    public async Task ApplyPassesTheNewUsersOptionToTheCommand()
+    {
+        var arguments = new List<string>();
+        var runner = new Runner(options =>
+        {
+            arguments = [.. options.Arguments];
+            return new ProcessRunResult(0, "", "", false);
+        });
+        var launcher = new AppCollectionLauncher(new Elevation(), runner, "winprovision.exe", Path.Combine(_root, "work"))
+        {
+            IncludeNewUsers = () => true,
+        };
+
+        var result = await launcher.ApplyAsync(NewFile("c.ubundle", Bundle), [], null);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("--new-users", arguments[^1]);
     }
 
     [Fact]

@@ -38,5 +38,10 @@
   "Mode on media": "Modo na mídia",
   "Apply the settings profile": "Aplicar o perfil de ajustes",
   "Use the Settings tab profile": "Usar o perfil da aba Configurações",
-  "Installs the collection and Office and applies the profile chosen here on this computer, without generating media.": "Instala a coleção e o Office e aplica o perfil escolhido aqui neste computador, sem gerar mídia."
+  "Installs the collection and Office and applies the profile chosen here on this computer, without generating media.": "Instala a coleção e o Office e aplica o perfil escolhido aqui neste computador, sem gerar mídia.",
+  "Installs what is chosen here ({0}) and applies the selected profile directly on this computer, without generating media.": "Instala o que está escolhido aqui ({0}) e aplica o perfil selecionado diretamente neste computador, sem gerar mídia.",
+  "The new Windows downloads the programs during installation. Internet required.": "O Windows novo baixa os programas durante a instalação. Exige internet.",
+  "Packs the installers on the media. Office is downloaded during installation.": "Empacota os instaladores na mídia. O Office é baixado durante a instalação.",
+  "Local apply (this PC)": "Aplicação local (neste PC)",
+  "Apply now": "Aplicar agora"
 }

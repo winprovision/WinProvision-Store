@@ -42,6 +42,9 @@ public sealed class BundlesService(MultiProviderOrchestrator orchestrator, ISett
 
     public IReadOnlyList<PackageRow> Rows => _items.Select(item => item.Row).ToList();
 
+    /// <summary>Caminho do ícone em cache do pacote com esse nome, se já foi obtido.</summary>
+    public string? IconPathOf(string name) => _items.FirstOrDefault(item => item.Row.Name == name)?.Row.IconPath;
+
     /// <summary>Pacotes que o <see cref="Serialize"/> leva como instaláveis.</summary>
     public int PackageCount => _items.Count(item => !item.Incompatible);
 

@@ -38,5 +38,10 @@
   "Mode on media": "Mode on media",
   "Apply the settings profile": "Apply the settings profile",
   "Use the Settings tab profile": "Use the Settings tab profile",
-  "Installs the collection and Office and applies the profile chosen here on this computer, without generating media.": "Installs the collection and Office and applies the profile chosen here on this computer, without generating media."
+  "Installs the collection and Office and applies the profile chosen here on this computer, without generating media.": "Installs the collection and Office and applies the profile chosen here on this computer, without generating media.",
+  "Installs what is chosen here ({0}) and applies the selected profile directly on this computer, without generating media.": "Installs what is chosen here ({0}) and applies the selected profile directly on this computer, without generating media.",
+  "The new Windows downloads the programs during installation. Internet required.": "The new Windows downloads the programs during installation. Internet required.",
+  "Packs the installers on the media. Office is downloaded during installation.": "Packs the installers on the media. Office is downloaded during installation.",
+  "Local apply (this PC)": "Local apply (this PC)",
+  "Apply now": "Apply now"
 }

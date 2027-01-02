@@ -306,5 +306,15 @@
   "Product key →": "Product key →",
   "Origin and integrity": "Origin and integrity",
   "Storage and XML": "Storage & XML",
-  "Integrity (SHA-256)": "Integrity (SHA-256)"
+  "Integrity (SHA-256)": "Integrity (SHA-256)",
+  "+ New": "+ New",
+  "Lock screen:": "Lock screen:",
+  "Wallpaper and lock screen": "Wallpaper and lock screen",
+  "Theme: Light": "Theme: Light",
+  "Theme: Dark": "Theme: Dark",
+  "Theme: System": "Theme: System",
+  "Taskbar: default": "Taskbar: default",
+  "Taskbar: custom": "Taskbar: custom",
+  "Lock screen: default": "Lock screen: default",
+  "Lock screen: custom": "Lock screen: custom"
 }

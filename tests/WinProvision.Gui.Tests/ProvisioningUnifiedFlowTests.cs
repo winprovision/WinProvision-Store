@@ -164,7 +164,7 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
     }
 
     [Fact]
-    public void SettingsTabIsFlattenedAndKeepsProfilesCloudAndFooterActions()
+    public void SettingsTabIsFlattenedAndKeepsProfilesAndCloud()
     {
         var view = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
             "src", "Apps", "WinProvision.Gui", "Features", "Provisioning", "ProvisioningPageView.axaml"));
@@ -173,16 +173,15 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
             "src", "Apps", "WinProvision.Gui", "Features", "Provisioning", "ProvisioningTabActionsView.axaml"));
 
         Assert.DoesNotContain("pv-step", view, StringComparison.Ordinal);
-        // Perfil, importação e nuvem ficam na linha das abas.
+        // Na linha das abas fica o perfil; importar e sincronizar, em "Gerenciar perfis e nuvem".
         Assert.Contains("NewProfileCommand", actions, StringComparison.Ordinal);
-        Assert.Contains("ImportJsonCommand", actions, StringComparison.Ordinal);
-        Assert.Contains("SyncNowCommand", actions, StringComparison.Ordinal);
+        Assert.Contains("ImportJsonCommand", view, StringComparison.Ordinal);
+        Assert.Contains("SyncNowCommand", view, StringComparison.Ordinal);
         Assert.Contains("ItemsSource=\"{Binding Cards}\"", view, StringComparison.Ordinal);
         Assert.Contains("ProvisioningGeneralView", view, StringComparison.Ordinal);
         Assert.Contains("ProvisioningAppearanceView", view, StringComparison.Ordinal);
         Assert.Contains("ApplyToNewUsers", view, StringComparison.Ordinal);
-        Assert.Contains("OpenHistoryPageCommand", view, StringComparison.Ordinal);
-        Assert.Contains("OpenLogsPageCommand", view, StringComparison.Ordinal);
-        Assert.Contains("ApplyCommand", view, StringComparison.Ordinal);
+        // Aplicar no PC fica só na aba Programas.
+        Assert.DoesNotContain("{Binding ApplyCommand}", view, StringComparison.Ordinal);
     }
 }

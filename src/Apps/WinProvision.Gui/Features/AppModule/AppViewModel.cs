@@ -19,6 +19,9 @@ public enum AppProfileSource
     CustomFile,
 }
 
+/// <summary>Uma etiqueta de programa: nome e, se houver, o ícone.</summary>
+public sealed record ProgramChip(string Name, object? Image);
+
 /// <summary>Item de escolha da origem do perfil na aba Programas.</summary>
 public sealed record AppProfileSourceOption(AppProfileSource Value, string Label)
 {
@@ -45,8 +48,7 @@ public sealed partial class AppViewModel(
     ];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ProfileText), nameof(IsCustomProfileSource), nameof(IsUsingSettingsProfile), nameof(HasEffectiveProfile),
-        nameof(ApplyProfile))]
+    [NotifyPropertyChangedFor(nameof(ProfileText), nameof(IsCustomProfileSource), nameof(IsUsingSettingsProfile), nameof(HasEffectiveProfile))]
     [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(RemoveProfileCommand))]
     private AppProfileSourceOption? _selectedProfileSource;
 
@@ -85,33 +87,30 @@ public sealed partial class AppViewModel(
     private const int ChipLimit = 12;
 
     /// <summary>Os programas da coleção do app; de um arquivo escolhido aparece só o nome do arquivo.</summary>
-    public IReadOnlyList<string> CollectionChips => UsesAppCollection ? Chips(GetAppCollectionNames) : [];
+    public IReadOnlyList<ProgramChip> CollectionChips => UsesAppCollection ? Chips(GetAppCollectionNames) : [];
 
-    public IReadOnlyList<string> OfficeChips => UsesAppOffice ? Chips(GetAppOfficeNames) : [];
+    public IReadOnlyList<ProgramChip> OfficeChips => UsesAppOffice ? Chips(GetAppOfficeNames) : [];
 
     public bool HasCollectionChips => CollectionChips.Count > 0;
 
     public bool HasOfficeChips => OfficeChips.Count > 0;
 
-    private static IReadOnlyList<string> Chips(Func<IReadOnlyList<string>>? source) => source?.Invoke() switch
+    private IReadOnlyList<ProgramChip> Chips(Func<IReadOnlyList<string>>? source)
     {
-        null => [],
-        { Count: > ChipLimit } names => [.. names.Take(ChipLimit), $"+{names.Count - ChipLimit}"],
-        var names => names,
-    };
+        if (source?.Invoke() is not { } names)
+            return [];
 
-    /// <summary>A chave "Aplicar o perfil": desligada, nenhum perfil vai; ligada, vale o arquivo escolhido ou a aba Configurações.</summary>
-    public bool ApplyProfile
-    {
-        get => SelectedProfileSource?.Value != AppProfileSource.None;
-        set
-        {
-            var source = !value ? AppProfileSource.None
-                : ProfilePath is null ? AppProfileSource.FromSettingsTab
-                : AppProfileSource.CustomFile;
-            SelectedProfileSource = ProfileSources.First(option => option.Value == source);
-        }
+        List<ProgramChip> chips = [.. names.Take(ChipLimit).Select(name => new ProgramChip(name, GetChipImage?.Invoke(name)))];
+        if (names.Count > ChipLimit)
+            chips.Add(new($"+{names.Count - ChipLimit}", null));
+        return chips;
     }
+
+    /// <summary>Ícone de um programa ou aplicativo do Office, quando já foi obtido.</summary>
+    public Func<string, object?>? GetChipImage { get; set; }
+
+    /// <summary>O texto do cartão "Aplicação local".</summary>
+    public string ApplyText => string.Format(Localizer.T("Installs what is chosen here ({0}) and applies the selected profile directly on this computer, without generating media."), ProgramsSummary);
 
     private void RaiseChips()
     {
@@ -119,6 +118,7 @@ public sealed partial class AppViewModel(
         OnPropertyChanged(nameof(HasCollectionChips));
         OnPropertyChanged(nameof(OfficeChips));
         OnPropertyChanged(nameof(HasOfficeChips));
+        OnPropertyChanged(nameof(ApplyText));
     }
 
     partial void OnCollectionPathChanged(string? value) => RaiseChips();
@@ -404,8 +404,6 @@ public sealed partial class AppViewModel(
     private void RemoveProfile()
     {
         ProfilePath = null;
-        if (IsCustomProfileSource)
-            ApplyProfile = true;
     }
 
     [RelayCommand(CanExecute = nameof(IsIdle))]

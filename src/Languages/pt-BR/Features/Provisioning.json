@@ -306,5 +306,15 @@
   "Product key →": "Chave de produto →",
   "Origin and integrity": "Origem e integridade",
   "Storage and XML": "Armazenamento & XML",
-  "Integrity (SHA-256)": "Integridade (SHA-256)"
+  "Integrity (SHA-256)": "Integridade (SHA-256)",
+  "+ New": "+ Novo",
+  "Lock screen:": "Tela de bloqueio:",
+  "Wallpaper and lock screen": "Papel de parede e bloqueio",
+  "Theme: Light": "Tema: Claro",
+  "Theme: Dark": "Tema: Escuro",
+  "Theme: System": "Tema: Sistema",
+  "Taskbar: default": "Barra: Padrão",
+  "Taskbar: custom": "Barra: Personalizada",
+  "Lock screen: default": "Bloqueio: Padrão",
+  "Lock screen: custom": "Bloqueio: Personalizado"
 }

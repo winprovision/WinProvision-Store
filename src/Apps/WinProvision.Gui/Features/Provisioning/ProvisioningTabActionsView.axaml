@@ -45,10 +45,8 @@
       <ComboBox ItemsSource="{Binding Settings.Profiles}" SelectedItem="{Binding Settings.SelectedProfile}" MinWidth="180" MaxWidth="300"
                 IsEnabled="{Binding !Settings.IsBusy}" VerticalAlignment="Center" Margin="0,0,8,0"
                 AutomationProperties.Name="{t:Translate Profile:}"/>
-      <Button Content="{t:Translate + New profile}" Command="{Binding Settings.NewProfileCommand}" IsEnabled="{Binding !Settings.IsBusy}" MinHeight="32" Margin="0,0,8,0"/>
-      <Button Content="{t:Translate Import JSON}" Command="{Binding Settings.ImportJsonCommand}" IsEnabled="{Binding !Settings.IsBusy}" MinHeight="32" Margin="0,0,8,0"/>
+      <Button Content="{t:Translate + New}" Command="{Binding Settings.NewProfileCommand}" IsEnabled="{Binding !Settings.IsBusy}" MinHeight="32" Margin="0,0,8,0"/>
       <c:StatusBadge Text="{Binding Settings.SyncText}" Severity="{Binding Settings.SyncTone}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-      <Button Content="{t:Translate Sync now}" Command="{Binding Settings.SyncNowCommand}" IsEnabled="{Binding Settings.HasCloudSync}" MinHeight="32"/>
     </WrapPanel>
 
     <StackPanel Orientation="Horizontal" IsVisible="{Binding IsMediaTab}">

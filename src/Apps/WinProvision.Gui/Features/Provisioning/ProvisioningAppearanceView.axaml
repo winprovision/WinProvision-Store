@@ -93,7 +93,7 @@
               <Grid ColumnDefinitions="*,Auto">
                 <StackPanel Orientation="Horizontal" Spacing="12">
                   <vm:RowIcon Path="icon:view.icons"/>
-                  <TextBlock Text="{t:Translate Wallpaper}" VerticalAlignment="Center"/>
+                  <TextBlock Text="{t:Translate Wallpaper and lock screen}" VerticalAlignment="Center"/>
                 </StackPanel>
                 <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding Changes.WallpaperText}"/></Border>
               </Grid>
@@ -116,18 +116,18 @@
                 </ComboBox>
               </Grid>
 
-              <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="{Binding HasGallery}">
+              <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" MaxHeight="168" IsVisible="{Binding HasGallery}">
                 <ItemsControl ItemsSource="{Binding Gallery}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                      <StackPanel Orientation="Horizontal"/>
+                      <UniformGrid Columns="4"/>
                     </ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:OemWallpaperTile">
-                      <Button Classes="pa-tile" Classes.on="{Binding IsSelected}" Command="{Binding Select}"
-                              ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
-                        <Panel Width="100" Height="58">
+                      <Button Classes="pa-tile" Classes.on="{Binding IsSelected}" Command="{Binding Select}" Width="NaN"
+                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                        <Panel Height="62">
                           <Border Background="#20808080" CornerRadius="3"/>
                           <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
                           <Border IsVisible="{Binding IsSelected}" Background="{DynamicResource PvAccentBrush}" CornerRadius="9" Width="18" Height="18" Margin="3"
@@ -176,22 +176,13 @@
                 <NumericUpDown Grid.Column="1" Height="34" VerticalAlignment="Center" ShowButtonSpinner="False" Value="{Binding IntervalMinutes}" Minimum="1" Maximum="10080" FormatString="0"/>
                 <ToggleSwitch Grid.Column="2" Content="{t:Translate Shuffle}" IsChecked="{Binding Shuffle}" OnContent="" OffContent="" HorizontalAlignment="Right"/>
               </Grid>
-            </StackPanel>
-          </Border>
 
-          <Border Classes="pv-card" Padding="16,12">
-            <StackPanel Spacing="4">
-              <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                  <vm:RowIcon Path="icon:pv.lock"/>
-                  <TextBlock Text="{t:Translate Lock screen}" VerticalAlignment="Center"/>
-                </StackPanel>
-                <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding Changes.LockScreenText}"/></Border>
-              </Grid>
-
-              <!-- Imagem: bloco isolado. -->
+              <!-- Tela de bloqueio, no mesmo cartão. -->
               <Grid Classes="pa-row" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                <TextBlock Text="{Binding LockScreenImageName}" TextTrimming="CharacterEllipsis"/>
+                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                  <TextBlock Text="{t:Translate Lock screen:}"/>
+                  <TextBlock Text="{Binding LockScreenImageName}" TextTrimming="CharacterEllipsis" MaxWidth="260"/>
+                </StackPanel>
                 <Button Grid.Column="1" Content="{t:Translate Remove}" Command="{Binding RemoveLockScreenImageCommand}"
                         IsVisible="{Binding HasLockScreenImage}" MinHeight="32"/>
                 <Button Grid.Column="2" Content="{t:Translate Choose image}" MinHeight="32">
@@ -202,12 +193,6 @@
                     </MenuFlyout>
                   </Button.Flyout>
                 </Button>
-              </Grid>
-
-              <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
-                <TextBlock Text="{t:Translate Turn off tips and ads on the lock screen}"/>
-                <ToggleSwitch Grid.Column="1" IsChecked="{Binding DisableLockScreenTips}" OnContent="" OffContent=""
-                              AutomationProperties.Name="{t:Translate Turn off tips and ads on the lock screen}"/>
               </Grid>
             </StackPanel>
           </Border>
@@ -326,6 +311,11 @@
                            Text="{t:Translate Windows 11 policy for all accounts: pins added later may be removed again.}"/>
               </Panel>
               <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{t:Translate Turn off tips and ads on the lock screen}"/>
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding DisableLockScreenTips}" OnContent="" OffContent=""
+                              AutomationProperties.Name="{t:Translate Turn off tips and ads on the lock screen}"/>
+              </Grid>
+              <Grid Classes="pa-row" ColumnDefinitions="*,Auto">
                 <TextBlock Text="{t:Translate Disable Bing results in search}"/>
                 <ToggleSwitch Grid.Column="1" IsChecked="{Binding DisableBing}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Disable Bing results in search}"/>
               </Grid>
@@ -387,10 +377,31 @@
       <Border Grid.Column="1" Classes="pv-card" VerticalAlignment="Top">
         <StackPanel Spacing="12">
           <StackPanel Orientation="Horizontal" Spacing="10">
-            <TextBlock Text="🖥" FontSize="18" VerticalAlignment="Center"/>
+            <vm:RowIcon Path="icon:pv.monitor-small"/>
             <TextBlock Classes="pv-title" Text="{t:Translate Desktop preview}"/>
           </StackPanel>
           <vm:DesktopPreviewCanvas HorizontalAlignment="Stretch"/>
+          <WrapPanel HorizontalAlignment="Center">
+            <Border Classes="pv-chip" Padding="12,6" Margin="4">
+              <Panel>
+                <TextBlock Text="{t:Translate 'Theme: Light'}" IsVisible="{Binding IsThemeLight}"/>
+                <TextBlock Text="{t:Translate 'Theme: Dark'}" IsVisible="{Binding IsThemeDark}"/>
+                <TextBlock Text="{t:Translate 'Theme: System'}" IsVisible="{Binding IsThemeSystem}"/>
+              </Panel>
+            </Border>
+            <Border Classes="pv-chip" Padding="12,6" Margin="4">
+              <Panel>
+                <TextBlock Text="{t:Translate 'Taskbar: default'}" IsVisible="{Binding !Changes.HasTaskbarChanges}"/>
+                <TextBlock Text="{t:Translate 'Taskbar: custom'}" IsVisible="{Binding Changes.HasTaskbarChanges}"/>
+              </Panel>
+            </Border>
+            <Border Classes="pv-chip" Padding="12,6" Margin="4">
+              <Panel>
+                <TextBlock Text="{t:Translate 'Lock screen: default'}" IsVisible="{Binding !HasLockScreenImage}"/>
+                <TextBlock Text="{t:Translate 'Lock screen: custom'}" IsVisible="{Binding HasLockScreenImage}"/>
+              </Panel>
+            </Border>
+          </WrapPanel>
           <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" IsVisible="{Binding HasSlides}">
             <Button Content="‹" Command="{Binding PreviousSlideCommand}" AutomationProperties.Name="{t:Translate Previous}"/>
             <TextBlock Text="{Binding SlideLabel}" VerticalAlignment="Center"/>

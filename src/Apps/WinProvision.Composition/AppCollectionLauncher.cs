@@ -17,6 +17,9 @@ public sealed class AppCollectionLauncher(
     private const int RebootRequiredExitCode = 3010;
     private const int WarningsExitCode = 4;
 
+    /// <summary>Se os ajustes do usuário também vão para as contas criadas depois.</summary>
+    public Func<bool>? IncludeNewUsers { get; set; }
+
     /// <summary>A coleção pode ser <c>.ubundle</c>/<c>.json</c> (online) ou <c>.zip</c> (offline).</summary>
     public async Task<OperationResult> ApplyAsync(
         string? collectionPath, IReadOnlyList<string> officeXmlPaths, string? profilePath, CancellationToken cancellationToken = default)
@@ -51,7 +54,9 @@ public sealed class AppCollectionLauncher(
                 ProfileFolder.Copy(profile.Value, folder);
             }
 
-            var prepared = await elevation.PrepareAsync(cliExecutable, ["collection", "apply", folder], cancellationToken)
+            var prepared = await elevation.PrepareAsync(cliExecutable,
+                    IncludeNewUsers?.Invoke() == true ? ["collection", "apply", folder, "--new-users"] : ["collection", "apply", folder],
+                    cancellationToken)
                 .ConfigureAwait(false);
             if (!prepared.IsSuccess || prepared.Value is null)
                 return OperationResult.Fail(prepared.ErrorCode, prepared.Message ?? "não foi possível pedir privilégios de administrador.");
