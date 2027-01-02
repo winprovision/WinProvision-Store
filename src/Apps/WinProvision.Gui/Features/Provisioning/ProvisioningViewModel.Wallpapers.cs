@@ -43,12 +43,22 @@ public sealed partial class ProvisioningViewModel
 
     private IReadOnlyList<OemWallpaperTile> CreateGallery() => _wallpapers is null
         ? []
-        : [.. OemWallpaperCatalog.All.Select(wallpaper => new OemWallpaperTile(wallpaper, NameOf(wallpaper))
+        : [.. OemWallpaperCatalog.For(IsWindows10Target).Select(wallpaper => new OemWallpaperTile(wallpaper, NameOf(wallpaper))
         {
             Select = new AsyncRelayCommand(() => SelectOemWallpaperAsync(wallpaper)),
         })];
 
     public bool HasGallery => _wallpapers is not null;
+
+    /// <summary>A galeria segue o Windows do seletor do topo; o papel de parede já escolhido fica no perfil.</summary>
+    partial void OnIsWindows10TargetChanged(bool value)
+    {
+        if (_gallery is null)
+            return;
+        _gallery = null;
+        OnPropertyChanged(nameof(Gallery));
+        _ = LoadWallpaperGalleryAsync();
+    }
 
     /// <summary>Baixa o que falta, poucos por vez; sem rede os espaços ficam vazios até a próxima visita.</summary>
     public async Task LoadWallpaperGalleryAsync()
@@ -126,6 +136,9 @@ public sealed partial class ProvisioningViewModel
         OemWallpaperSeries.Dark => Localizer.T("Windows dark"),
         OemWallpaperSeries.Glow => string.Format(Localizer.T("Glow {0}"), wallpaper.Number),
         OemWallpaperSeries.Motion => string.Format(Localizer.T("Motion {0}"), wallpaper.Number),
+        OemWallpaperSeries.SMode => "Windows 10 S",
+        OemWallpaperSeries.Cloud => "Windows 365",
+        OemWallpaperSeries.Flowers => string.Format(Localizer.T("Flower {0}"), wallpaper.Number),
         OemWallpaperSeries.Landscape => string.Format(Localizer.T("Landscape {0}"), wallpaper.Number),
         _ => string.Format(Localizer.T("Flow {0}"), wallpaper.Number),
     };

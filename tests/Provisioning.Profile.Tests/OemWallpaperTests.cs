@@ -26,8 +26,17 @@ public sealed class OemWallpaperTests
     [Fact]
     public void CatalogResolvesUniqueUrlsStartingWithImg0()
     {
-        Assert.Equal("https://cdn.winprovisionstore.com.br/v3/windows/wallpaper/img0.jpg", First.Url.ToString());
-        Assert.Equal(18, OemWallpaperCatalog.All.Select(w => w.Url).Distinct().Count());
+        Assert.Equal("https://cdn.winprovisionstore.com.br/v3/windows/wallpaper/windows-11/img0.jpg", First.Url.ToString());
+        Assert.Equal(33, OemWallpaperCatalog.All.Select(w => w.Url).Distinct().Count());
+    }
+
+    [Fact]
+    public void EachWindowsVersionHasItsOwnFolder()
+    {
+        Assert.Equal(18, OemWallpaperCatalog.For(windows10: false).Count);
+        Assert.All(OemWallpaperCatalog.For(windows10: false), w => Assert.Contains("/wallpaper/windows-11/", w.Url.AbsoluteUri));
+        Assert.Equal(15, OemWallpaperCatalog.For(windows10: true).Count);
+        Assert.All(OemWallpaperCatalog.For(windows10: true), w => Assert.Contains("/wallpaper/windows-10/", w.Url.AbsoluteUri));
     }
 
     [Fact]

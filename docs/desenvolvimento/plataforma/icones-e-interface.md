@@ -16,6 +16,8 @@ Na aba **Configurações** de **Provisionamento**, o controle `DesktopPreviewCan
 - Os arquivos validam assinatura PNG, ficam em cache em disco e em memória e falhas devolvem `null` para nova tentativa futura.
 - Os ícones só aparecem quando todos os do tema atual (`dark`/`light`) foram carregados, mantendo **fallback vetorial offline** quando não há conexão com a internet.
 
+A galeria de papéis de parede (`OemWallpaperCatalog`) vem de `v3/windows/wallpaper/windows-10/` e `windows-11/`, conforme o seletor do topo. As imagens na raiz de `v3/windows/wallpaper/` atendem a versão 2.0.0 e não podem ser removidas enquanto ela for usada.
+
 ## Saúde dos gerenciadores (`Platform.ManagerHealth`)
 
 Avalia e persiste a saúde operacional dos gerenciadores de pacotes em `managers.json` (`Healthy`, `Failing`, `Malfunctioning`, `Disabled`, `NotFound`), alimentando o comando `health` na CLI e o painel **Integridade dos gerenciadores** na GUI.

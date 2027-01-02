@@ -39,6 +39,25 @@ public sealed class ProvisioningOptionsTests : IDisposable
     }
 
     [Fact]
+    public async Task GalleryFollowsTheTargetWindowsAndKeepsTheChosenWallpaper()
+    {
+        var vm = Create();
+        await vm.SelectOemWallpaperAsync(OemWallpaperCatalog.Windows11[0]);
+        Assert.Equal(OemWallpaperCatalog.Windows11, vm.Gallery.Select(tile => tile.Wallpaper));
+        var chosen = vm.PreviewImagePath;
+
+        vm.IsWindows10Target = true;
+
+        Assert.Equal(OemWallpaperCatalog.Windows10, vm.Gallery.Select(tile => tile.Wallpaper));
+        Assert.DoesNotContain(vm.Gallery, tile => tile.IsSelected);
+        Assert.Equal(chosen, vm.PreviewImagePath);
+
+        vm.IsWindows10Target = false;
+
+        Assert.True(vm.Gallery[0].IsSelected);
+    }
+
+    [Fact]
     public async Task OfflineChoiceKeepsTheProfileUntouched()
     {
         _server.Offline = true;
