@@ -104,7 +104,7 @@
             </StackPanel>
           </Border>
 
-          <!-- Barra de tarefas do Windows 11: y=332..351 (altura 19 no viewBox 640×462). -->
+          <!-- Barra de tarefas: altura 19 no viewBox 640×462 no Windows 11 e 15 no Windows 10. -->
           <Panel x:Name="Taskbar" Height="19" VerticalAlignment="Bottom" Margin="{Binding TaskbarMargin}">
             <Border Background="{Binding TaskbarColor}" Opacity="{Binding TaskbarOpacity}"/>
             <Border Height="0.5" VerticalAlignment="Top" Background="{Binding TaskbarForeground}" Opacity="0.15"/>
@@ -198,8 +198,45 @@
               </StackPanel>
             </Panel>
 
+            <!-- Windows 10: sempre à esquerda, com a bandeja e o relógio próprios -->
+            <Panel x:Name="AssetBar10" IsVisible="False">
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                <Image Tag="windows-10/sistema/start-{0}.png" Width="18" Height="15" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                <Image Tag="windows-10/pesquisa/search-box-{0}.png" Width="129" Height="15" IsVisible="{Binding IsSearchBox}" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                <Image Tag="windows-10/pesquisa/search-icon-{0}.png" Width="18" Height="15" IsVisible="{Binding IsSearchIcon}" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                <Image Tag="windows-10/sistema/cortana-{0}.png" Width="18" Height="15" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                <Image Tag="windows-10/sistema/task-view-{0}.png" Width="18" Height="15" IsVisible="{Binding ShowPreviewTaskView}" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                <Panel>
+                  <Image Tag="windows-10/estados/active-{0}.png" Width="18" Height="15" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                  <Image Tag="windows-10/aplicativos/edge.png" Width="18" Height="15" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                </Panel>
+                <Panel>
+                  <Image Tag="windows-10/estados/running-{0}.png" Width="18" Height="15" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                  <Image Tag="windows-10/aplicativos/explorer.png" Width="18" Height="15" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                </Panel>
+                <Image Tag="windows-10/aplicativos/store-{0}.png" Width="18" Height="15" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                <Image Tag="windows-10/aplicativos/mail.png" Width="18" Height="15" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                <Image Tag="windows-10/aplicativos/settings.png" Width="18" Height="15" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Image Tag="windows-10/widgets/weather-{0}.png" Width="51" Height="15" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                <Image Tag="windows-10/bandeja-sistema/chevron-up-{0}.png" Width="9" Height="15" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                <Image Tag="windows-10/bandeja-sistema/meet-now-{0}.png" Width="9" Height="15" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                <Image Tag="windows-10/bandeja-sistema/battery-full-{0}.png" Width="9" Height="15" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                <Image Tag="windows-10/bandeja-sistema/wifi-{0}.png" Width="9" Height="15" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                <Image Tag="windows-10/bandeja-sistema/volume-high-{0}.png" Width="9" Height="15" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                <Image Tag="windows-10/bandeja-sistema/input-ptb2-{0}.png" Width="16.5" Height="15" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                <StackPanel VerticalAlignment="Center" Margin="3,0,0,0">
+                  <TextBlock Text="{Binding ClockText}" FontSize="5.5" LineHeight="6.6" Foreground="{Binding TaskbarForeground}" HorizontalAlignment="Center"/>
+                  <TextBlock Text="01/01/2026" FontSize="5.5" LineHeight="6.6" Foreground="{Binding TaskbarForeground}" HorizontalAlignment="Center"/>
+                </StackPanel>
+                <Image Tag="windows-10/bandeja-sistema/action-center-{0}.png" Width="15" Height="15" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                <Image Tag="windows-10/bandeja-sistema/show-desktop-{0}.png" Width="2.25" Height="15" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              </StackPanel>
+            </Panel>
+
             <!-- Bandeja e relógio -->
-            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0">
+            <StackPanel x:Name="TrayArea" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0">
               <StackPanel x:Name="VectorTray" Orientation="Horizontal" Spacing="3.5">
                 <Path Data="M0,3 L3,0 L6,3" Width="5" Height="2.5" Stroke="{Binding TaskbarForeground}" StrokeThickness="0.9"
                       VerticalAlignment="Center"/>

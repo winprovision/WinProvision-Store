@@ -20,7 +20,7 @@ public sealed class CanvasAssetCache(HttpClient http, string directory)
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "WinProvision", "cache", "canvas-assets", "barra-de-tarefas"));
 
-    private const int MaxBitmaps = 32;
+    private const int MaxBitmaps = 64;
 
     /// <summary>Bitmap em memória, compartilhado: quem recebe não deve descartá-lo.</summary>
     public Task<Bitmap?> GetAsync(string relative)

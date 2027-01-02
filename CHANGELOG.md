@@ -24,8 +24,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Alterado
 
+- **Barra de tarefas do Windows 10 na prévia:** com os ícones do próprio Windows 10 (Iniciar, caixa de pesquisa, Cortana, Visão de Tarefas, aplicativos, clima e bandeja), nos temas claro e escuro.
+- **Papéis de parede por versão:** a galeria mostra as imagens do Windows 10 ou do Windows 11, conforme o seletor do topo; ao trocar de versão, uma imagem da galeria da outra dá lugar à padrão, e a imagem própria continua.
 - **Ícone novo:** três camadas com uma engrenagem, no aplicativo, no instalador e no WinPE.
-- **Seletores de arquivo do Provisionamento:** **Procurar**, **Importar**, **Carregar config** e **Salvar config** abrem o Explorer em qualquer aba.\n- **Origem do arquivo de resposta:** três opções, **Automático**, **Importar** (já abre o Explorer; desistir sem arquivo volta à opção anterior) e **Nenhum**.\n- **Aba WinPE:** o estado do WinPE, **Carregar config**, **Salvar config** e **Verificar novamente** ficam na linha das abas; em **Disco e particionamento**, o disco que recebe o Windows, a recuperação e os demais ajustes ficam em **Opções avançadas do disco**.
+- **Seletores de arquivo do Provisionamento:** **Procurar**, **Importar**, **Carregar config** e **Salvar config** abrem o Explorer em qualquer aba.
+- **Origem do arquivo de resposta:** três opções, **Automático**, **Importar** (já abre o Explorer; desistir sem arquivo volta à opção anterior) e **Nenhum**.
+- **Aba WinPE:** o estado do WinPE, **Carregar config**, **Salvar config** e **Verificar novamente** ficam na linha das abas; em **Disco e particionamento**, o disco que recebe o Windows, a recuperação e os demais ajustes ficam em **Opções avançadas do disco**.
 - **Aba Arquivo de Resposta, revisada:** **Origem e integridade**, **Requisitos e modo offline** e **Avançado** (**Scripts de implantação**, **Armazenamento & XML** e **Integridade (SHA-256)**); o rodapé mostra só as pendências. A exportação do `autounattend.xml` fica em **Gerar mídia**.
 - **Configurações e Programas, revisadas:** **Papel de parede e bloqueio** num cartão, com a galeria em grade e etiquetas abaixo da prévia; **Aplicar neste PC** fica só em **Programas** (**Aplicar agora**) e respeita **Aplicar também a novos usuários**; **Importar JSON** e **Sincronizar agora** ficam em **Gerenciar perfis e nuvem**.
 - **Gerar mídia, revisada:** plano em linhas com marcador de estado, **Exportações avulsas** à vista, saída em três botões e **Corrija antes de gerar** abaixo do instalador.

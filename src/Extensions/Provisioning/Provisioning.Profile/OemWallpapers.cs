@@ -5,20 +5,25 @@ using WinProvision.Contracts.Operations;
 namespace WinProvision.Providers.Provisioning.Profile;
 
 /// <summary>Coleção visual de um papel de parede OEM; o nome exibido é responsabilidade da interface.</summary>
-public enum OemWallpaperSeries { Light, Dark, Glow, Motion, Landscape, Flow }
+public enum OemWallpaperSeries { Light, Dark, Glow, Motion, Landscape, Flow, SMode, Cloud, Flowers }
 
 /// <summary>Um papel de parede original do Windows servido pela CDN.</summary>
-public sealed record OemWallpaper(string FileName, OemWallpaperSeries Series, int Number = 0)
+public sealed record OemWallpaper(string FileName, OemWallpaperSeries Series, int Number = 0, bool Windows10 = false)
 {
-    public Uri Url => new(OemWallpaperCatalog.BaseUrl + FileName);
+    public string Folder => Windows10 ? "windows-10" : "windows-11";
+
+    public Uri Url => new($"{OemWallpaperCatalog.BaseUrl}{Folder}/{FileName}");
 }
 
-/// <summary>Catálogo fixo do prefixo <c>v3/windows/wallpaper/</c>.</summary>
+/// <summary>
+/// Catálogo fixo do prefixo <c>v3/windows/wallpaper/</c>, com uma pasta por versão do Windows. As imagens na raiz do
+/// prefixo continuam na CDN para as versões já publicadas do aplicativo.
+/// </summary>
 public static class OemWallpaperCatalog
 {
     public const string BaseUrl = "https://cdn.winprovisionstore.com.br/v3/windows/wallpaper/";
 
-    public static IReadOnlyList<OemWallpaper> All { get; } =
+    public static IReadOnlyList<OemWallpaper> Windows11 { get; } =
     [
         new("img0.jpg", OemWallpaperSeries.Light),
         new("img19.jpg", OemWallpaperSeries.Dark),
@@ -28,8 +33,28 @@ public static class OemWallpaperCatalog
         .. Series(OemWallpaperSeries.Flow, 32),
     ];
 
+    public static IReadOnlyList<OemWallpaper> Windows10 { get; } =
+    [
+        new("01-hero-dark-2015-2018.jpg", OemWallpaperSeries.Dark, Windows10: true),
+        new("02-hero-light-1903-22h2-4k.jpg", OemWallpaperSeries.Light, Windows10: true),
+        new("03-windows-10-s.jpg", OemWallpaperSeries.SMode, Windows10: true),
+        new("04-windows-365.jpg", OemWallpaperSeries.Cloud, Windows10: true),
+        .. Windows10Series(OemWallpaperSeries.Landscape, 1, 2, 3, 4, 13),
+        .. Windows10Series(OemWallpaperSeries.Flowers, 7, 8, 9, 10, 11, 12),
+    ];
+
+    public static IReadOnlyList<OemWallpaper> All { get; } = [.. Windows11, .. Windows10];
+
+    public static IReadOnlyList<OemWallpaper> For(bool windows10) => windows10 ? Windows10 : Windows11;
+
+    /// <summary>A imagem que o Windows traz escolhida: a clara do 11 e, no 10 22H2, o logotipo claro.</summary>
+    public static OemWallpaper Default(bool windows10) => windows10 ? Windows10[1] : Windows11[0];
+
     private static IEnumerable<OemWallpaper> Series(OemWallpaperSeries series, int first) =>
         Enumerable.Range(0, 4).Select(i => new OemWallpaper($"img{first + i}.jpg", series, i + 1));
+
+    private static IEnumerable<OemWallpaper> Windows10Series(OemWallpaperSeries series, params int[] images) =>
+        images.Select((image, i) => new OemWallpaper($"img{image}.jpg", series, i + 1, Windows10: true));
 }
 
 /// <summary>
@@ -52,11 +77,12 @@ public sealed class OemWallpaperCache(HttpClient http, string cacheDirectory)
     public async Task<OperationResult<string>> GetFileAsync(OemWallpaper wallpaper, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(wallpaper);
-        var download = _downloads.GetOrAdd(wallpaper.FileName,
+        var key = $"{wallpaper.Folder}/{wallpaper.FileName}";
+        var download = _downloads.GetOrAdd(key,
             _ => new Lazy<Task<string?>>(() => Task.Run(() => DownloadAsync(wallpaper))));
         var path = await download.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
         // Concluído sai do mapa: falha é tentada de novo e arquivo apagado é baixado outra vez.
-        _downloads.TryRemove(new KeyValuePair<string, Lazy<Task<string?>>>(wallpaper.FileName, download));
+        _downloads.TryRemove(new KeyValuePair<string, Lazy<Task<string?>>>(key, download));
         return path is null
             ? OperationResults.Fail<string>(OperationErrorCode.NetworkUnavailable, "não foi possível baixar o papel de parede.")
             : OperationResults.Ok(path);
@@ -91,7 +117,7 @@ public sealed class OemWallpaperCache(HttpClient http, string cacheDirectory)
 
     private async Task<string?> DownloadAsync(OemWallpaper wallpaper)
     {
-        var path = Path.Combine(cacheDirectory, wallpaper.FileName);
+        var path = Path.Combine(cacheDirectory, wallpaper.Folder, wallpaper.FileName);
         try
         {
             if (File.Exists(path))

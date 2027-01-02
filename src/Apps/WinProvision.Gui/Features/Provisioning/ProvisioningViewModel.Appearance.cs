@@ -169,7 +169,9 @@ public sealed partial class ProvisioningViewModel
 
     public string AccentPreview => Theme?.AccentColorHex ?? WindowsAccent;
 
-    public string TaskbarColor => IsSystemLight ? "#F3F3F3" : "#202020";
+    public string TaskbarColor => IsSystemLight
+        ? IsWindows10Target ? "#EEEEEE" : "#F3F3F3"
+        : IsWindows10Target ? "#101010" : "#202020";
 
     public string TaskbarForeground => IsSystemLight ? "#1A1A1A" : "#FFFFFF";
 

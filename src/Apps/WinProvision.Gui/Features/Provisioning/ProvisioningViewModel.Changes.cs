@@ -18,6 +18,7 @@ public sealed partial class ProvisioningViewModel
     [NotifyPropertyChangedFor(nameof(ShowPreviewWidgets))]
     [NotifyPropertyChangedFor(nameof(IsSearchBox))]
     [NotifyPropertyChangedFor(nameof(IsSearchPill))]
+    [NotifyPropertyChangedFor(nameof(TaskbarColor))]
     private bool _isWindows10Target;
 
     /// <summary>Verdadeiro quando o seletor do topo aponta para um Windows diferente do instalado neste PC.</summary>
