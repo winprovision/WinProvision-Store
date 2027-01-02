@@ -9,6 +9,17 @@ public partial class WinPeConfigView : UserControl
     public WinPeConfigView()
     {
         InitializeComponent();
+        var list = this.FindControl<ListBox>("SectionList")!;
+        var host = this.FindControl<Panel>("SectionHost")!;
+        list.SelectionChanged += (_, e) =>
+        {
+            // Os combos das seções disparam o mesmo evento; só a lista troca de seção.
+            if (e.Source != list)
+                return;
+
+            for (var i = 0; i < host.Children.Count; i++)
+                host.Children[i].IsVisible = i == list.SelectedIndex;
+        };
         DataContextChanged += (_, _) =>
         {
             if (DataContext is not WinPeViewModel model)
@@ -18,6 +29,12 @@ public partial class WinPeConfigView : UserControl
             model.PickSaveFile ??= PickSaveAsync;
             model.PickFolder ??= PickFolderAsync;
             model.ConfirmUsbErase ??= candidate => WinPeUsbConfirmDialog.ShowAsync(this, candidate);
+            // Sem o ADK, a primeira coisa a fazer está na seção dele.
+            model.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(WinPeViewModel.CanShowInstallAction) && model.CanShowInstallAction)
+                    list.SelectedIndex = 0;
+            };
         };
     }
 

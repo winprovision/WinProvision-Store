@@ -52,8 +52,18 @@
   <Style Selector="Button.winpe-action">
     <Setter Property="MinHeight" Value="34"/>
   </Style>
+  <!-- Componentes do ADK continuam num expansor dentro da seção. -->
   <Style Selector="Expander.winpe-section">
     <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+  </Style>
+  <Style Selector="ListBox.winpe-nav">
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="ListBox.winpe-nav > ListBoxItem">
+    <Setter Property="Padding" Value="12,9"/>
+    <Setter Property="Margin" Value="0,0,0,4"/>
+    <Setter Property="CornerRadius" Value="8"/>
     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
   </Style>
   <Style Selector="TextBlock.winpe-summary">

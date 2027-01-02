@@ -55,7 +55,7 @@
   "Volumes and root contents:": "Volumes and root contents:",
   "Type APAGAR below to confirm:": "Type APAGAR below to confirm:",
   "Erase and create USB": "Erase and create USB",
-  "Autonomous (unattended)": "Autonomous (unattended)",
+  "Autonomous (unattended)": "Autonomous",
   "Download official ESD in WinPE": "Download official ESD in WinPE",
   "Local image file (ESD / WIM / SWM)": "Local image file (ESD / WIM / SWM)",
   "Download to target disk before wiping (safer)": "Download to target disk before wiping (safer)",

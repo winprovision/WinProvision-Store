@@ -11,31 +11,109 @@
   </UserControl.Styles>
 
   <Grid RowDefinitions="*,Auto">
-    <ScrollViewer Grid.Row="0" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Spacing="8" Margin="0,0,10,0" HorizontalAlignment="Stretch">
-        <!-- Modo de execução -->
-        <Border Classes="winpe-card" Padding="16,10" IsEnabled="{Binding !IsBusy}">
-          <WrapPanel>
-            <TextBlock Text="{t:Translate Execution mode}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
-            <ListBox Classes="un-segment" SelectionMode="AlwaysSelected" ItemsSource="{Binding Config.ExecutionModes}" SelectedItem="{Binding Config.ExecutionMode}"
-                     AutoScrollToSelectedItem="False"
-                     AutomationProperties.Name="{t:Translate Execution mode}"
-                     ToolTip.Tip="{t:Translate 'Autonomous installs without asking in WinPE. Interactive asks you to confirm key choices on screen.'}"/>
-          </WrapPanel>
-        </Border>
-        <Border Classes="winpe-info" IsVisible="{Binding Config.IsInteractiveMode}">
-          <TextBlock TextWrapping="Wrap" FontSize="12"
-                     Text="{t:Translate 'In WinPE you choose the system, the Windows disk, what to erase, the extras and the final action, and you must type APAGAR. Only what WinPE does not ask is shown here.'}"/>
-        </Border>
-
-        <!-- Pré-requisitos (ADK) -->
-        <Expander Classes="winpe-section" IsExpanded="{Binding CanShowInstallAction, Mode=OneWay}">
-          <Expander.Header>
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-              <TextBlock Text="Windows ADK" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
-              <c:StatusBadge Grid.Column="1" Text="{Binding HealthText}" Severity="{Binding HealthTone}"/>
+    <Grid ColumnDefinitions="300,*" ColumnSpacing="12">
+      <!-- Lista de seções: o modo de execução fica no topo, com o resumo de cada seção embaixo do nome. -->
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
+          <!-- Modo de execução -->
+          <Border Classes="winpe-card" Padding="12,10" IsEnabled="{Binding !IsBusy}">
+            <WrapPanel>
+              <TextBlock Text="{t:Translate Execution mode}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+              <ListBox Classes="un-segment" SelectionMode="AlwaysSelected" ItemsSource="{Binding Config.ExecutionModes}" SelectedItem="{Binding Config.ExecutionMode}"
+                       AutoScrollToSelectedItem="False"
+                       AutomationProperties.Name="{t:Translate Execution mode}"
+                       ToolTip.Tip="{t:Translate 'Autonomous installs without asking in WinPE. Interactive asks you to confirm key choices on screen.'}"/>
+            </WrapPanel>
+          </Border>
+          <Border Classes="winpe-info" IsVisible="{Binding Config.IsInteractiveMode}">
+            <TextBlock TextWrapping="Wrap" FontSize="12"
+                       Text="{t:Translate 'In WinPE you choose the system, the Windows disk, what to erase, the extras and the final action, and you must type APAGAR. Only what WinPE does not ask is shown here.'}"/>
+          </Border>
+        </StackPanel>
+        <ListBox x:Name="SectionList" Classes="winpe-nav" SelectionMode="AlwaysSelected" SelectedIndex="1">
+          <ListBoxItem AutomationProperties.Name="Windows ADK">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <c:SvgIcon Path="icon:pv.winpe-drive" Width="18" Height="18" VerticalAlignment="Center"/>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="Windows ADK" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <c:StatusBadge Text="{Binding HealthText}" Severity="{Binding HealthTone}" HorizontalAlignment="Left"/>
+              </StackPanel>
             </Grid>
-          </Expander.Header>
+          </ListBoxItem>
+          <ListBoxItem AutomationProperties.Name="{t:Translate Windows image and locale}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <c:SvgIcon Path="icon:action.download" Width="18" Height="18" VerticalAlignment="Center"/>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="{t:Translate Windows image and locale}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Classes="winpe-summary" Text="{Binding Config.ImageSummary}"/>
+              </StackPanel>
+            </Grid>
+          </ListBoxItem>
+          <ListBoxItem AutomationProperties.Name="{t:Translate Disk and partitioning}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <c:SvgIcon Path="icon:pv.disk-partition" Width="18" Height="18" VerticalAlignment="Center"/>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="{t:Translate Disk and partitioning}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Classes="winpe-summary" Text="{Binding Config.DiskSummary}"/>
+              </StackPanel>
+            </Grid>
+          </ListBoxItem>
+          <ListBoxItem AutomationProperties.Name="{t:Translate 'Network, proxy and NTP'}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <c:SvgIcon Path="icon:pv.globe" Width="18" Height="18" VerticalAlignment="Center"/>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="{t:Translate 'Network, proxy and NTP'}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Classes="winpe-summary" Text="{Binding Config.NetworkSummary}"/>
+              </StackPanel>
+            </Grid>
+          </ListBoxItem>
+          <ListBoxItem AutomationProperties.Name="{t:Translate '$OEM$, drivers and MSU packages'}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <c:SvgIcon Path="icon:pv.document-file" Width="18" Height="18" VerticalAlignment="Center"/>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="{t:Translate '$OEM$, drivers and MSU packages'}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Classes="winpe-summary" Text="{Binding Config.OemDriversMsuSummary}"/>
+              </StackPanel>
+            </Grid>
+          </ListBoxItem>
+          <ListBoxItem AutomationProperties.Name="{t:Translate Optional FFU disk backup}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <c:SvgIcon Path="icon:object.archive" Width="18" Height="18" VerticalAlignment="Center"/>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="{t:Translate Optional FFU disk backup}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Classes="winpe-summary" Text="{Binding Config.FfuSummary}"/>
+              </StackPanel>
+            </Grid>
+          </ListBoxItem>
+          <ListBoxItem AutomationProperties.Name="{t:Translate Safety guards and behavior}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <c:SvgIcon Path="icon:pv.shield" Width="18" Height="18" VerticalAlignment="Center"/>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="{t:Translate Safety guards and behavior}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Classes="winpe-summary" Text="{Binding Config.SafetySummary}"/>
+              </StackPanel>
+            </Grid>
+          </ListBoxItem>
+          <ListBoxItem AutomationProperties.Name="{t:Translate WinPE image options}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <c:SvgIcon Path="icon:pv.winpe-drive" Width="18" Height="18" VerticalAlignment="Center"/>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="{t:Translate WinPE image options}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Classes="winpe-summary" Text="{Binding Config.WinPeSummary}"/>
+              </StackPanel>
+            </Grid>
+          </ListBoxItem>
+        </ListBox>
+      </DockPanel>
+
+      <Panel x:Name="SectionHost" Grid.Column="1">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="False">
+          <Border Classes="winpe-card" Margin="0,0,10,0" VerticalAlignment="Top">
+            <StackPanel>
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,0,0,4">
+                <c:SvgIcon Path="icon:pv.winpe-drive" Width="22" Height="22" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="Windows ADK" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              </Grid>
           <StackPanel Spacing="10" Margin="0,8,0,0">
             <TextBlock Classes="winpe-hint" Text="{t:Translate Windows ADK and the WinPE add-on status on this computer.}"/>
             <WrapPanel>
@@ -96,17 +174,16 @@
               </ItemsControl>
             </Expander>
           </StackPanel>
-        </Expander>
-
-        <!-- Imagem e localidade (versão, edição e arquitetura vêm do seletor único acima) -->
-        <Expander Classes="winpe-section" IsExpanded="True" IsEnabled="{Binding !IsBusy}">
-          <Expander.Header>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:action.download" Width="18" Height="18" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{t:Translate Windows image and locale}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.ImageSummary}"/>
-            </Grid>
-          </Expander.Header>
+            </StackPanel>
+          </Border>
+        </ScrollViewer>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="True">
+          <Border Classes="winpe-card" Margin="0,0,10,0" VerticalAlignment="Top" IsEnabled="{Binding !IsBusy}">
+            <StackPanel>
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,0,0,4">
+                <c:SvgIcon Path="icon:action.download" Width="22" Height="22" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{t:Translate Windows image and locale}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              </Grid>
           <StackPanel Spacing="12" Margin="0,8,0,0">
             <TextBlock Classes="winpe-hint" IsVisible="{Binding !Config.IsInteractiveMode}" Text="{t:Translate 'Official ESD download in WinPE or local ESD/WIM/SWM file. Windows system, version and edition follow the selector at the top (x64).'}"/>
             <StackPanel Spacing="6">
@@ -191,17 +268,16 @@
               </UniformGrid>
             </StackPanel>
           </StackPanel>
-        </Expander>
-
-        <!-- Disco e particionamento -->
-        <Expander Classes="winpe-section" IsEnabled="{Binding !IsBusy}">
-          <Expander.Header>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:pv.disk-partition" Width="18" Height="18" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{t:Translate Disk and partitioning}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.DiskSummary}"/>
-            </Grid>
-          </Expander.Header>
+            </StackPanel>
+          </Border>
+        </ScrollViewer>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="False">
+          <Border Classes="winpe-card" Margin="0,0,10,0" VerticalAlignment="Top" IsEnabled="{Binding !IsBusy}">
+            <StackPanel>
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,0,0,4">
+                <c:SvgIcon Path="icon:pv.disk-partition" Width="22" Height="22" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{t:Translate Disk and partitioning}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              </Grid>
           <StackPanel Spacing="12" Margin="0,8,0,0">
             <TextBlock Classes="winpe-hint" Text="{Binding Config.DiskSectionSubtitle}"/>
             <Border Classes="winpe-warning" IsVisible="{Binding Config.HasDestructiveDiskWarning}">
@@ -269,17 +345,16 @@
               <CheckBox Content="CompactOS" IsChecked="{Binding Config.CompactOs}" Margin="0,0,16,6"/>
             </WrapPanel>
           </StackPanel>
-        </Expander>
-
-        <!-- Rede, proxy e NTP -->
-        <Expander Classes="winpe-section" IsEnabled="{Binding !IsBusy}">
-          <Expander.Header>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:pv.globe" Width="18" Height="18" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{t:Translate 'Network, proxy and NTP'}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.NetworkSummary}"/>
-            </Grid>
-          </Expander.Header>
+            </StackPanel>
+          </Border>
+        </ScrollViewer>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="False">
+          <Border Classes="winpe-card" Margin="0,0,10,0" VerticalAlignment="Top" IsEnabled="{Binding !IsBusy}">
+            <StackPanel>
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,0,0,4">
+                <c:SvgIcon Path="icon:pv.globe" Width="22" Height="22" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{t:Translate 'Network, proxy and NTP'}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              </Grid>
           <StackPanel Spacing="12" Margin="0,8,0,0">
             <TextBlock Classes="winpe-hint" Text="{t:Translate 'Connectivity test before formatting, optional HTTP proxy and clock synchronization.'}"/>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -331,17 +406,16 @@
               </UniformGrid>
             </StackPanel>
           </StackPanel>
-        </Expander>
-
-        <!-- $OEM$, drivers e pacotes MSU (controle único de $OEM$) -->
-        <Expander Classes="winpe-section" IsEnabled="{Binding !IsBusy}">
-          <Expander.Header>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:pv.document-file" Width="18" Height="18" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{t:Translate '$OEM$, drivers and MSU packages'}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.OemDriversMsuSummary}"/>
-            </Grid>
-          </Expander.Header>
+            </StackPanel>
+          </Border>
+        </ScrollViewer>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="False">
+          <Border Classes="winpe-card" Margin="0,0,10,0" VerticalAlignment="Top" IsEnabled="{Binding !IsBusy}">
+            <StackPanel>
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,0,0,4">
+                <c:SvgIcon Path="icon:pv.document-file" Width="22" Height="22" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{t:Translate '$OEM$, drivers and MSU packages'}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              </Grid>
           <StackPanel Spacing="12" Margin="0,8,0,0">
             <TextBlock Classes="winpe-hint" Text="{t:Translate 'Optional $OEM$ folder copied to the new Windows (also marks UseConfigurationSet in the generated XML), WinPE drivers and MSU update packages.'}"/>
 
@@ -392,17 +466,16 @@
               </StackPanel>
             </UniformGrid>
           </StackPanel>
-        </Expander>
-
-        <!-- Backup FFU opcional -->
-        <Expander Classes="winpe-section" IsEnabled="{Binding !IsBusy}">
-          <Expander.Header>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:object.archive" Width="18" Height="18" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{t:Translate Optional FFU disk backup}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.FfuSummary}"/>
-            </Grid>
-          </Expander.Header>
+            </StackPanel>
+          </Border>
+        </ScrollViewer>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="False">
+          <Border Classes="winpe-card" Margin="0,0,10,0" VerticalAlignment="Top" IsEnabled="{Binding !IsBusy}">
+            <StackPanel>
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,0,0,4">
+                <c:SvgIcon Path="icon:object.archive" Width="22" Height="22" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{t:Translate Optional FFU disk backup}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              </Grid>
           <StackPanel Spacing="12" Margin="0,8,0,0">
             <TextBlock Classes="winpe-hint" Text="{t:Translate Capture a full-flash backup of the Windows disk before formatting.}"/>
             <CheckBox Content="{t:Translate Capture FFU backup before formatting}" IsChecked="{Binding Config.FfuEnabled}"/>
@@ -453,17 +526,16 @@
               </WrapPanel>
             </StackPanel>
           </StackPanel>
-        </Expander>
-
-        <!-- Proteções e comportamento -->
-        <Expander Classes="winpe-section" IsEnabled="{Binding !IsBusy}">
-          <Expander.Header>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:pv.shield" Width="18" Height="18" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{t:Translate Safety guards and behavior}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.SafetySummary}"/>
-            </Grid>
-          </Expander.Header>
+            </StackPanel>
+          </Border>
+        </ScrollViewer>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="False">
+          <Border Classes="winpe-card" Margin="0,0,10,0" VerticalAlignment="Top" IsEnabled="{Binding !IsBusy}">
+            <StackPanel>
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,0,0,4">
+                <c:SvgIcon Path="icon:pv.shield" Width="22" Height="22" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{t:Translate Safety guards and behavior}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              </Grid>
           <StackPanel Spacing="12" Margin="0,8,0,0">
             <TextBlock Classes="winpe-hint" Text="{Binding Config.SafetySectionSubtitle}"/>
             <UniformGrid Rows="1" ColumnSpacing="10">
@@ -496,17 +568,16 @@
               <CheckBox Content="{t:Translate Pause before rebooting}" IsChecked="{Binding Config.PauseBeforeReboot}" Margin="0,0,16,6"/>
             </WrapPanel>
           </StackPanel>
-        </Expander>
-
-        <!-- Opções da imagem WinPE -->
-        <Expander Classes="winpe-section" IsEnabled="{Binding !IsBusy}">
-          <Expander.Header>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <c:SvgIcon Path="icon:pv.winpe-drive" Width="18" Height="18" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="{t:Translate WinPE image options}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              <TextBlock Grid.Column="2" Classes="winpe-summary" Text="{Binding Config.WinPeSummary}"/>
-            </Grid>
-          </Expander.Header>
+            </StackPanel>
+          </Border>
+        </ScrollViewer>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="False">
+          <Border Classes="winpe-card" Margin="0,0,10,0" VerticalAlignment="Top" IsEnabled="{Binding !IsBusy}">
+            <StackPanel>
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,0,0,4">
+                <c:SvgIcon Path="icon:pv.winpe-drive" Width="22" Height="22" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{t:Translate WinPE image options}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              </Grid>
           <StackPanel Spacing="12" Margin="0,8,0,0">
             <TextBlock Classes="winpe-hint" Text="{t:Translate 'Optional WinPE components (with automatic dependencies), pt-BR language pack and scratch space.'}"/>
             <UniformGrid Columns="2">
@@ -551,9 +622,11 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
-        </Expander>
-      </StackPanel>
-    </ScrollViewer>
+            </StackPanel>
+          </Border>
+        </ScrollViewer>
+      </Panel>
+    </Grid>
 
     <!-- Status / progresso de verificação, instalação ou carregar/salvar configuração -->
     <StackPanel Grid.Row="1" Spacing="6" Margin="0,8,0,0">

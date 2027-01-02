@@ -55,7 +55,7 @@
   "Volumes and root contents:": "Volumes e conteúdo da raiz:",
   "Type APAGAR below to confirm:": "Digite APAGAR abaixo para confirmar:",
   "Erase and create USB": "Apagar e gravar pendrive",
-  "Autonomous (unattended)": "Autônomo (sem intervenção)",
+  "Autonomous (unattended)": "Autônomo",
   "Download official ESD in WinPE": "Baixar ESD oficial no WinPE",
   "Local image file (ESD / WIM / SWM)": "Arquivo local de imagem (ESD / WIM / SWM)",
   "Download to target disk before wiping (safer)": "Baixar no disco de destino antes de formatar (mais seguro)",

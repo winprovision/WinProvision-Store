@@ -23,6 +23,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Alterado
 
+- **Aba WinPE:** as seções viram uma lista à esquerda, com o resumo de cada uma e o modo de execução no topo; o conteúdo da seção escolhida aparece à direita. Sem o ADK, a aba abre em **Windows ADK**.
 - **Provisionamento — topo:** o seletor de sistema, versão e edição fica na linha do título. Carregar e salvar a configuração do WinPE, a **Predefinição** e o perfil (com a nuvem) ficam na linha das abas, sempre no mesmo lugar; **Gerar mídia** mostra ali quantas pendências há. **Verificar novamente** e **Instalar ou reparar o WinPE** ficam dentro de **Windows ADK**.
 - **Programas usa o Office marcado no app:** os aplicativos marcados na página **Office** vão para a mídia, a exportação ou este PC sem exportar o XML. O que é marcado sozinho por já estar instalado só vai a pedido. Escolher um `office.xml` continua como alternativa; Visio e Project em outro canal vão em `office-2.xml`.
 - **Programas usa a coleção aberta no app:** não é mais preciso salvar a coleção em arquivo para levá-la à mídia, exportá-la ou aplicá-la neste PC. Escolher um arquivo continua como alternativa.
