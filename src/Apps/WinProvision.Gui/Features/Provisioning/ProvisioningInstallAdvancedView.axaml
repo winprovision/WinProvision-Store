@@ -10,7 +10,7 @@
     <Expander Classes="pv-row" IsExpanded="{Binding Unattend.IsStorageExpanded, Mode=TwoWay}">
       <Expander.Header>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-          <vm:RowHeader Icon="icon:pv.sliders" Title="{t:Translate Advanced}" Subtitle="{t:Translate Storage · deployment scripts}"/>
+          <vm:RowHeader Icon="icon:pv.sliders" Title="{t:Translate Storage · deployment scripts}"/>
           <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding WindowsChanges.AdvancedText}"/></Border>
         </Grid>
       </Expander.Header>

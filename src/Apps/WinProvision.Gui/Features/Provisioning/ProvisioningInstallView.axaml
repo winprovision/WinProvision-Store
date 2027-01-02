@@ -2,12 +2,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
              xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
-             xmlns:un="using:WinProvision.Gui.Features.Unattend"
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningInstallView"
              x:DataType="vm:ProvisioningViewModel">
   <StackPanel Spacing="8">
-    <un:UnattendProblemsView DataContext="{Binding Unattend}"/>
-
     <Border Classes="pv-card">
       <StackPanel Spacing="10">
         <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10">
