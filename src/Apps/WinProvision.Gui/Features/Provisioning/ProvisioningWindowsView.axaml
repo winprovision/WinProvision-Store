@@ -42,10 +42,10 @@
               <Border Classes="pv-head"><TextBlock Classes="pv-section" Text="{t:Translate Advanced}"/></Border>
               <StackPanel Classes="pv-body" Spacing="12">
                 <WrapPanel>
-                  <ToggleButton Classes="pv-seg" Margin="0,0,8,4" Content="{t:Translate Deployment scripts}" IsChecked="{Binding Settings.Unattend.IsScriptsExpanded}"
+                  <ToggleButton MinHeight="32" Margin="0,0,8,4" Content="{t:Translate Deployment scripts}" IsChecked="{Binding Settings.Unattend.IsScriptsExpanded}"
                                 IsVisible="{Binding WinPe.Config.IsAnswerFromProvisioning}"/>
-                  <ToggleButton Classes="pv-seg" Margin="0,0,8,4" Content="{t:Translate Storage and XML}" IsChecked="{Binding Settings.Unattend.IsStorageExpanded}"/>
-                  <ToggleButton Classes="pv-seg" Margin="0,0,0,4" Content="{t:Translate Integrity (SHA-256)}" IsChecked="{Binding Settings.Unattend.IsIntegrityExpanded}"/>
+                  <ToggleButton MinHeight="32" Margin="0,0,8,4" Content="{t:Translate Storage and XML}" IsChecked="{Binding Settings.Unattend.IsStorageExpanded}"/>
+                  <ToggleButton MinHeight="32" Margin="0,0,0,4" Content="{t:Translate Integrity (SHA-256)}" IsChecked="{Binding Settings.Unattend.IsIntegrityExpanded}"/>
                 </WrapPanel>
 
                 <StackPanel Spacing="4" IsVisible="{Binding Settings.Unattend.IsIntegrityExpanded}" IsEnabled="{Binding !WinPe.IsBusy}">

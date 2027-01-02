@@ -308,5 +308,5 @@
   "USB drive": "Pendrive USB",
   "⚠ No USB drive selected": "⚠ Nenhum pendrive selecionado",
   "⚠ Fix before generating:": "⚠ Corrija antes de gerar:",
-  "· Requires administrator permission (UAC)": "· Exige permissão de administrador (UAC)"
+  "Requires administrator permission (UAC).": "Exige permissão de administrador (UAC)."
 }

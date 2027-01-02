@@ -116,7 +116,7 @@
                 </ComboBox>
               </Grid>
 
-              <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" MaxHeight="168" IsVisible="{Binding HasGallery}">
+              <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" MaxHeight="150" IsVisible="{Binding HasGallery}">
                 <ItemsControl ItemsSource="{Binding Gallery}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -382,20 +382,20 @@
           </StackPanel>
           <vm:DesktopPreviewCanvas HorizontalAlignment="Stretch"/>
           <WrapPanel HorizontalAlignment="Center">
-            <Border Classes="pv-chip" Padding="12,6" Margin="4">
+            <Border Padding="12,6" Margin="4" CornerRadius="6" Background="{DynamicResource SettingsCardHoverBackground}">
               <Panel>
                 <TextBlock Text="{t:Translate 'Theme: Light'}" IsVisible="{Binding IsThemeLight}"/>
                 <TextBlock Text="{t:Translate 'Theme: Dark'}" IsVisible="{Binding IsThemeDark}"/>
                 <TextBlock Text="{t:Translate 'Theme: System'}" IsVisible="{Binding IsThemeSystem}"/>
               </Panel>
             </Border>
-            <Border Classes="pv-chip" Padding="12,6" Margin="4">
+            <Border Padding="12,6" Margin="4" CornerRadius="6" Background="{DynamicResource SettingsCardHoverBackground}">
               <Panel>
                 <TextBlock Text="{t:Translate 'Taskbar: default'}" IsVisible="{Binding !Changes.HasTaskbarChanges}"/>
                 <TextBlock Text="{t:Translate 'Taskbar: custom'}" IsVisible="{Binding Changes.HasTaskbarChanges}"/>
               </Panel>
             </Border>
-            <Border Classes="pv-chip" Padding="12,6" Margin="4">
+            <Border Padding="12,6" Margin="4" CornerRadius="6" Background="{DynamicResource SettingsCardHoverBackground}">
               <Panel>
                 <TextBlock Text="{t:Translate 'Lock screen: default'}" IsVisible="{Binding !HasLockScreenImage}"/>
                 <TextBlock Text="{t:Translate 'Lock screen: custom'}" IsVisible="{Binding HasLockScreenImage}"/>
