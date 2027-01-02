@@ -316,5 +316,10 @@
   "Taskbar: default": "Taskbar: default",
   "Taskbar: custom": "Taskbar: custom",
   "Lock screen: default": "Lock screen: default",
-  "Lock screen: custom": "Lock screen: custom"
+  "Lock screen: custom": "Lock screen: custom",
+  "Standalone exports": "Standalone exports",
+  "Profile JSON": "Profile JSON",
+  "MSI installer": "MSI installer",
+  "Official release default": "Official release default",
+  "Uses the Settings and Programs tabs": "Uses the Settings and Programs tabs"
 }

@@ -15,60 +15,60 @@
   <!-- Resumo das quatro abas, uma linha por aba com atalho Editar; o que está com erro fica marcado. -->
   <StackPanel Spacing="8">
     <Border Classes="pv-card" Classes.invalid="{Binding WinPeHasErrors}">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-        <StackPanel Spacing="4">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:pv.winpe-drive" Width="18" Height="18"/>
-            <TextBlock Text="WinPE" FontWeight="SemiBold"/>
-          </StackPanel>
-          <StackPanel Spacing="2">
-            <TextBlock Classes="pv-hint" Text="{Binding WinPeStatus}" TextWrapping="Wrap"/>
-            <TextBlock Classes="pv-hint" Text="{Binding WinPeDetail}" TextWrapping="Wrap"/>
-          </StackPanel>
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <Panel VerticalAlignment="Center" Width="14">
+          <Ellipse Width="8" Height="8" Fill="{DynamicResource StatusSuccessForeground}" IsVisible="{Binding !WinPeHasErrors}"/>
+          <c:SvgIcon Path="icon:status.warning-filled" Width="14" Height="14" Foreground="{DynamicResource StatusErrorForeground}" IsVisible="{Binding WinPeHasErrors}"/>
+        </Panel>
+        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="WinPE" FontWeight="SemiBold"/>
+          <TextBlock Classes="pv-hint" TextWrapping="Wrap">
+            <Run Text="{Binding WinPeStatus}"/><Run Text=" · "/><Run Text="{Binding WinPeDetail}"/>
+          </TextBlock>
         </StackPanel>
-        <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="0"/>
+        <Button Grid.Column="2" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="0"/>
       </Grid>
     </Border>
     <Border Classes="pv-card" Classes.invalid="{Binding WindowsHasErrors}">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-        <StackPanel Spacing="4">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:pv.document-file" Width="18" Height="18"/>
-            <TextBlock Text="{t:Translate Answer file}" FontWeight="SemiBold"/>
-          </StackPanel>
-          <StackPanel Spacing="2">
-            <TextBlock Classes="pv-hint" Text="{Binding WindowsStatus}" TextWrapping="Wrap"/>
-            <TextBlock Classes="pv-hint" Text="{Binding WindowsDetail}" TextWrapping="Wrap"/>
-          </StackPanel>
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <Panel VerticalAlignment="Center" Width="14">
+          <Ellipse Width="8" Height="8" Fill="{DynamicResource StatusSuccessForeground}" IsVisible="{Binding !WindowsHasErrors}"/>
+          <c:SvgIcon Path="icon:status.warning-filled" Width="14" Height="14" Foreground="{DynamicResource StatusErrorForeground}" IsVisible="{Binding WindowsHasErrors}"/>
+        </Panel>
+        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="{t:Translate Answer file}" FontWeight="SemiBold"/>
+          <TextBlock Classes="pv-hint" TextWrapping="Wrap">
+            <Run Text="{Binding WindowsStatus}"/><Run Text=" · "/><Run Text="{Binding WindowsDetail}"/>
+          </TextBlock>
         </StackPanel>
-        <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="1"/>
+        <Button Grid.Column="2" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="1"/>
       </Grid>
     </Border>
     <Border Classes="pv-card" Classes.invalid="{Binding SettingsHasErrors}">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-        <StackPanel Spacing="4">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:pv.settings-gear" Width="18" Height="18"/>
-            <TextBlock Text="{t:Translate Settings}" FontWeight="SemiBold"/>
-          </StackPanel>
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <Panel VerticalAlignment="Center" Width="14">
+          <Ellipse Width="8" Height="8" Fill="{DynamicResource StatusSuccessForeground}" IsVisible="{Binding !SettingsHasErrors}"/>
+          <c:SvgIcon Path="icon:status.warning-filled" Width="14" Height="14" Foreground="{DynamicResource StatusErrorForeground}" IsVisible="{Binding SettingsHasErrors}"/>
+        </Panel>
+        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="{t:Translate Settings}" FontWeight="SemiBold"/>
           <TextBlock Classes="pv-hint" Text="{Binding SettingsStatus}" TextWrapping="Wrap"/>
         </StackPanel>
-        <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="2"/>
+        <Button Grid.Column="2" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="2"/>
       </Grid>
     </Border>
     <Border Classes="pv-card">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-        <StackPanel Spacing="4">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:nav.collection" Width="18" Height="18"/>
-            <TextBlock Text="{t:Translate Programs}" FontWeight="SemiBold"/>
-          </StackPanel>
-          <StackPanel Spacing="2">
-            <TextBlock Classes="pv-hint" Text="{Binding ProgramsStatus}" TextWrapping="Wrap"/>
-            <TextBlock Classes="pv-hint" Text="{Binding ProgramsModeText}" TextWrapping="Wrap"/>
-          </StackPanel>
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <Panel VerticalAlignment="Center" Width="14">
+          <Ellipse Width="8" Height="8" Fill="{DynamicResource StatusSuccessForeground}"/>
+        </Panel>
+        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="{t:Translate Programs}" FontWeight="SemiBold"/>
+          <TextBlock Classes="pv-hint" TextWrapping="Wrap">
+            <Run Text="{Binding ProgramsStatus}"/><Run Text=" · "/><Run Text="{Binding ProgramsModeText}"/>
+          </TextBlock>
         </StackPanel>
-        <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="3"/>
+        <Button Grid.Column="2" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="3"/>
       </Grid>
     </Border>
   </StackPanel>

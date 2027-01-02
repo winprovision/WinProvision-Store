@@ -118,7 +118,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         ];
         OutputTargets =
         [
-            new(WinPeOutputTarget.UsbDualPartition, Localizer.T("USB flash drive (FAT32 + NTFS)")),
+            new(WinPeOutputTarget.UsbDualPartition, Localizer.T("USB drive")),
             new(WinPeOutputTarget.Iso, Localizer.T("ISO image (.iso)")),
             new(WinPeOutputTarget.Folder, Localizer.T("Local folder")),
         ];

@@ -1,33 +1,49 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:WinProvision.Gui.Shared.Controls"
              xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
              xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningExportsView"
              x:DataType="vm:ProvisioningHubViewModel">
-  <Expander x:Name="Exports" Classes="pv-row">
-    <Expander.Header>
-      <vm:RowHeader Icon="icon:action.download" Title="{t:Translate Exports}"
-                    Subtitle="{t:Translate autounattend.xml · profile · App folder}"/>
-    </Expander.Header>
-    <StackPanel Spacing="6">
-      <TextBlock Classes="pv-section" Text="{t:Translate Files of the selected profile}"/>
-      <TextBlock Classes="pv-hint" Text="{Binding Settings.SelectedProfile.Name}"/>
-      <WrapPanel IsEnabled="{Binding !Settings.IsBusy}">
-        <Button Content="{t:Translate Export autounattend.xml}" Command="{Binding Settings.ExportAutounattendCommand}" MinHeight="34" Margin="0,0,8,8"/>
-        <Button Content="{t:Translate Export profile (JSON)}" Command="{Binding Settings.ExportJsonCommand}" MinHeight="34" Margin="0,0,8,8"/>
-        <Button Content="{t:Translate Copy FirstLogon command}" Command="{Binding Settings.CopyFirstLogonCommand}" MinHeight="34" Margin="0,0,8,8"/>
+  <Border x:Name="Exports" Classes="pv-card">
+    <StackPanel Spacing="10">
+      <TextBlock Classes="pv-section" Text="{t:Translate Standalone exports}"/>
+      <WrapPanel>
+        <Button Command="{Binding Settings.ExportAutounattendCommand}" IsEnabled="{Binding !Settings.IsBusy}" MinHeight="34" Margin="0,0,8,6">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <c:SvgIcon Path="icon:action.download" Width="15" Height="15"/>
+            <TextBlock Text="autounattend.xml" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        <Button IsEnabled="{Binding !Settings.IsBusy}" MinHeight="34" Margin="0,0,8,6">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <c:SvgIcon Path="icon:action.download" Width="15" Height="15"/>
+            <TextBlock Text="{t:Translate Profile JSON}" VerticalAlignment="Center"/>
+          </StackPanel>
+          <Button.Flyout>
+            <MenuFlyout>
+              <MenuItem Header="{t:Translate Export profile (JSON)}" Command="{Binding Settings.ExportJsonCommand}"/>
+              <MenuItem Header="{t:Translate Copy FirstLogon command}" Command="{Binding Settings.CopyFirstLogonCommand}"/>
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+        <Button MinHeight="34" Margin="0,0,0,6">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <c:SvgIcon Path="icon:action.download" Width="15" Height="15"/>
+            <TextBlock Text="{t:Translate App folder}" VerticalAlignment="Center"/>
+          </StackPanel>
+          <Button.Flyout>
+            <MenuFlyout>
+              <MenuItem Header="{t:Translate Export online}" Command="{Binding App.ExportOnlineCommand}"/>
+              <MenuItem Header="{t:Translate Export offline (ZIP)}" Command="{Binding App.ExportOfflineCommand}"/>
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
       </WrapPanel>
       <SelectableTextBlock Classes="pv-hint" Text="{Binding Settings.StatusMessage}" TextWrapping="Wrap"
                            IsVisible="{Binding Settings.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-
-      <TextBlock Classes="pv-section" Text="{t:Translate Take it to another computer}" Margin="0,10,0,0"/>
-      <TextBlock Classes="pv-hint" Text="{t:Translate 'Takes the profile, collection and Office chosen on the Programs tab.'}"/>
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Content="{t:Translate Export online}" Command="{Binding App.ExportOnlineCommand}" MinHeight="34"/>
-        <Button Content="{t:Translate Export offline (ZIP)}" Command="{Binding App.ExportOfflineCommand}" MinHeight="34"/>
-      </StackPanel>
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding App.IsBusy}"/>
-      <SelectableTextBlock Text="{Binding App.StatusMessage}" IsVisible="{Binding App.HasStatus}" TextWrapping="Wrap"/>
+      <SelectableTextBlock Classes="pv-hint" Text="{Binding App.StatusMessage}" IsVisible="{Binding App.HasStatus}" TextWrapping="Wrap"/>
     </StackPanel>
-  </Expander>
+  </Border>
 </UserControl>

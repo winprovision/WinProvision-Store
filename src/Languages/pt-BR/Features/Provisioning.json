@@ -316,5 +316,10 @@
   "Taskbar: default": "Barra: Padrão",
   "Taskbar: custom": "Barra: Personalizada",
   "Lock screen: default": "Bloqueio: Padrão",
-  "Lock screen: custom": "Bloqueio: Personalizado"
+  "Lock screen: custom": "Bloqueio: Personalizado",
+  "Standalone exports": "Exportações avulsas",
+  "Profile JSON": "Perfil JSON",
+  "MSI installer": "Instalador MSI",
+  "Official release default": "Padrão da release oficial",
+  "Uses the Settings and Programs tabs": "Usa as abas Configurações e Programas"
 }

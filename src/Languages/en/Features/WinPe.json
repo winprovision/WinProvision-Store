@@ -303,5 +303,10 @@
   "Compresses the operating system to save disk space": "Compresses the operating system to save disk space",
   "EFI partition size": "EFI partition size",
   "Recovery partition size (WinRE)": "Recovery partition size (WinRE)",
-  "Partitioning preview (Windows disk)": "Partitioning preview (Windows disk)"
+  "Partitioning preview (Windows disk)": "Partitioning preview (Windows disk)",
+  "Media output": "Media output",
+  "USB drive": "USB drive",
+  "⚠ No USB drive selected": "⚠ No USB drive selected",
+  "⚠ Fix before generating:": "⚠ Fix before generating:",
+  "· Requires administrator permission (UAC)": "· Requires administrator permission (UAC)"
 }

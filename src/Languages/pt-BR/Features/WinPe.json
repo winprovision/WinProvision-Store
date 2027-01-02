@@ -303,5 +303,10 @@
   "Compresses the operating system to save disk space": "Compacta o sistema operacional para economizar espaço em disco",
   "EFI partition size": "Tamanho da partição EFI",
   "Recovery partition size (WinRE)": "Tamanho da partição de recuperação (WinRE)",
-  "Partitioning preview (Windows disk)": "Visualização do particionamento (disco do Windows)"
+  "Partitioning preview (Windows disk)": "Visualização do particionamento (disco do Windows)",
+  "Media output": "Saída da mídia",
+  "USB drive": "Pendrive USB",
+  "⚠ No USB drive selected": "⚠ Nenhum pendrive selecionado",
+  "⚠ Fix before generating:": "⚠ Corrija antes de gerar:",
+  "· Requires administrator permission (UAC)": "· Exige permissão de administrador (UAC)"
 }

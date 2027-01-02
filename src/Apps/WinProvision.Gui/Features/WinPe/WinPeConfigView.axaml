@@ -701,7 +701,7 @@
         <SelectableTextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap"/>
       </Border>
       <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="12" Opacity="0.8"
-                 IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                 IsVisible="{Binding ShowStatusMessage}"/>
     </StackPanel>
   </Grid>
 </UserControl>

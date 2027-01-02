@@ -215,7 +215,11 @@ public sealed partial class WinPeViewModel : ObservableObject
     private StatusBadgeSeverity _healthTone = StatusBadgeSeverity.Info;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStatusMessage))]
     private string _statusMessage = Localizer.T("WinPE environment not checked yet.");
+
+    /// <summary>"Ambiente pronto" já aparece na linha das abas; aqui só o que for novidade.</summary>
+    public bool ShowStatusMessage => StatusMessage.Length > 0 && StatusMessage != Localizer.T("WinPE environment is ready.");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
