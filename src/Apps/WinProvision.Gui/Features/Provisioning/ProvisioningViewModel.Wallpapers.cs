@@ -50,9 +50,13 @@ public sealed partial class ProvisioningViewModel
 
     public bool HasGallery => _wallpapers is not null;
 
-    /// <summary>A galeria segue o Windows do seletor do topo; o papel de parede já escolhido fica no perfil.</summary>
+    /// <summary>A troca de papel de parede disparada pela última mudança do seletor.</summary>
+    public Task PendingWallpaperSwap { get; private set; } = Task.CompletedTask;
+
+    /// <summary>A galeria segue o Windows do seletor do topo, e a imagem do outro Windows dá lugar à padrão.</summary>
     partial void OnIsWindows10TargetChanged(bool value)
     {
+        PendingWallpaperSwap = UseDefaultWallpaperAsync(value);
         if (_gallery is null)
             return;
         _gallery = null;
@@ -120,6 +124,38 @@ public sealed partial class ProvisioningViewModel
             _slide = index;
             SaveWallpaper();
         }
+    }
+
+    // Só as imagens da galeria do outro Windows saem; a imagem própria do usuário fica.
+    private async Task UseDefaultWallpaperAsync(bool windows10)
+    {
+        var other = OemWallpaperCatalog.For(!windows10).Select(wallpaper => wallpaper.FileName).ToHashSet(StringComparer.Ordinal);
+        bool FromOther(WallpaperItem item) =>
+            item.RelativePath?.StartsWith(OemWallpaperCache.StoreFolder + "/", StringComparison.Ordinal) == true
+            && item.FileName is { } name && other.Contains(name);
+
+        if (_wallpapers is null || !_images.Any(FromOther))
+            return;
+
+        var request = ++_oemRequest;
+        var wallpaper = OemWallpaperCatalog.Default(windows10);
+        var file = await _wallpapers.GetFileAsync(wallpaper);
+        var stored = file.IsSuccess && request == _oemRequest
+            ? await OemWallpaperCache.StoreAsync(wallpaper, file.Value!, _library.Directory)
+            : null;
+        // Outra escolha, outro perfil ou outro Windows chegou no meio: esta troca não vale mais.
+        if (request != _oemRequest)
+            return;
+        if (stored is not { IsSuccess: true })
+        {
+            StatusMessage = Localizer.T("Could not get this wallpaper. Check your connection and try again.");
+            return;
+        }
+
+        var shown = FromOther(_images[_slide]) ? stored.Value! : _images[_slide];
+        _images = [.. _images.Select(item => FromOther(item) ? stored.Value! : item).DistinctBy(item => item.RelativePath ?? item.RemoteRef)];
+        _slide = Math.Max(0, _images.FindIndex(item => item.RelativePath == shown.RelativePath && item.RemoteRef == shown.RemoteRef));
+        SaveWallpaper();
     }
 
     private void MarkSelectedWallpaper()

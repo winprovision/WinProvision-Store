@@ -24,7 +24,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Alterado
 
-- **Papéis de parede por versão:** a galeria mostra as imagens do Windows 10 ou do Windows 11, conforme o seletor do topo; a imagem já escolhida continua no perfil.
+- **Papéis de parede por versão:** a galeria mostra as imagens do Windows 10 ou do Windows 11, conforme o seletor do topo; ao trocar de versão, uma imagem da galeria da outra dá lugar à padrão, e a imagem própria continua.
 - **Ícone novo:** três camadas com uma engrenagem, no aplicativo, no instalador e no WinPE.
 - **Seletores de arquivo do Provisionamento:** **Procurar**, **Importar**, **Carregar config** e **Salvar config** abrem o Explorer em qualquer aba.
 - **Origem do arquivo de resposta:** três opções, **Automático**, **Importar** (já abre o Explorer; desistir sem arquivo volta à opção anterior) e **Nenhum**.

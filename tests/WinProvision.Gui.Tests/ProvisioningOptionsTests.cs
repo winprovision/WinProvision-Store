@@ -39,22 +39,41 @@ public sealed class ProvisioningOptionsTests : IDisposable
     }
 
     [Fact]
-    public async Task GalleryFollowsTheTargetWindowsAndKeepsTheChosenWallpaper()
+    public async Task GalleryFollowsTheTargetWindowsAndSwapsToItsDefaultWallpaper()
     {
         var vm = Create();
-        await vm.SelectOemWallpaperAsync(OemWallpaperCatalog.Windows11[0]);
+        _server.Unique = true;
+        await vm.SelectOemWallpaperAsync(OemWallpaperCatalog.Windows11[1]);
         Assert.Equal(OemWallpaperCatalog.Windows11, vm.Gallery.Select(tile => tile.Wallpaper));
+
+        vm.IsWindows10Target = true;
+        await vm.PendingWallpaperSwap;
+
+        Assert.Equal(OemWallpaperCatalog.Windows10, vm.Gallery.Select(tile => tile.Wallpaper));
+        var item = Assert.Single(vm.SelectedProfile.Profile.Appearance.Wallpaper!.Items);
+        Assert.Equal(OemWallpaperCatalog.Default(windows10: true).FileName, item.FileName);
+        Assert.True(vm.Gallery[1].IsSelected);
+
+        vm.IsWindows10Target = false;
+        await vm.PendingWallpaperSwap;
+
+        item = Assert.Single(vm.SelectedProfile.Profile.Appearance.Wallpaper!.Items);
+        Assert.Equal(OemWallpaperCatalog.Default(windows10: false).FileName, item.FileName);
+    }
+
+    [Fact]
+    public async Task SwitchingWindowsKeepsTheUsersOwnImage()
+    {
+        var vm = Create();
+        var own = Path.Combine(_directory, "minha.jpg");
+        await File.WriteAllBytesAsync(own, [0xFF, 0xD8, 0xFF, 9]);
+        vm.AddImageFile(own);
         var chosen = vm.PreviewImagePath;
 
         vm.IsWindows10Target = true;
+        await vm.PendingWallpaperSwap;
 
-        Assert.Equal(OemWallpaperCatalog.Windows10, vm.Gallery.Select(tile => tile.Wallpaper));
-        Assert.DoesNotContain(vm.Gallery, tile => tile.IsSelected);
         Assert.Equal(chosen, vm.PreviewImagePath);
-
-        vm.IsWindows10Target = false;
-
-        Assert.True(vm.Gallery[0].IsSelected);
     }
 
     [Fact]

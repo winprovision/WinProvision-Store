@@ -47,6 +47,9 @@ public static class OemWallpaperCatalog
 
     public static IReadOnlyList<OemWallpaper> For(bool windows10) => windows10 ? Windows10 : Windows11;
 
+    /// <summary>A imagem que o Windows traz escolhida: a clara do 11 e, no 10 22H2, o logotipo claro.</summary>
+    public static OemWallpaper Default(bool windows10) => windows10 ? Windows10[1] : Windows11[0];
+
     private static IEnumerable<OemWallpaper> Series(OemWallpaperSeries series, int first) =>
         Enumerable.Range(0, 4).Select(i => new OemWallpaper($"img{first + i}.jpg", series, i + 1));
 
