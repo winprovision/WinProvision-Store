@@ -173,6 +173,8 @@ internal sealed class CollectionCommands(CliContext context)
         var hasZip = File.Exists(zipPath);
         var hasBundle = !hasZip && File.Exists(bundlePath);
         var hasOffice = File.Exists(officePath);
+        var officeFiles = !hasOffice ? []
+            : ProvisioningMediaLayout.OfficeXmlFileNames.Select(name => Path.Combine(folder, name)).Where(File.Exists).ToList();
         var profilePath = Path.Combine(folder, ProvisioningMediaLayout.ProfileFileName);
         var hasProfile = File.Exists(profilePath);
 
@@ -221,7 +223,7 @@ internal sealed class CollectionCommands(CliContext context)
             hasZip ? zipPath : null,
             hasBundle ? bundlePath : null,
             hasOffice ? officePath : null,
-            profileFiles);
+            [.. officeFiles.Skip(1), .. profileFiles]);
         if (waitsForAdministrator)
         {
             var armedPath = Path.Combine(resumeFolder, ProvisioningMediaLayout.ResumeArmedFileName);
@@ -332,7 +334,7 @@ internal sealed class CollectionCommands(CliContext context)
         }
 
         if (_setup)
-            await PublishPlanAsync(cli, folder, hasBundle ? bundlePath : null, hasOffice, hasProfile ? profilePath : null, newUsers, ct);
+            await PublishPlanAsync(cli, folder, hasBundle ? bundlePath : null, officeFiles, hasProfile ? profilePath : null, newUsers, ct);
 
         Func<Task>? pendingSettings = null;
         try
@@ -368,17 +370,18 @@ internal sealed class CollectionCommands(CliContext context)
             if (pendingSettings is not null)
                 await pendingSettings();
 
-            if (hasOffice && !relaunched)
+            foreach (var file in relaunched ? [] : officeFiles)
             {
-                if (!alreadyDone.Contains(ItemKey(OfficeProvider, ProvisioningMediaLayout.OfficeXmlFileName))
+                var name = Path.GetFileName(file);
+                if (!alreadyDone.Contains(ItemKey(OfficeProvider, name))
                     && !await WaitForInternetAsync(AppCollectionGroup.Programs, ct))
                 {
-                    Record(OfficeProvider, ProvisioningMediaLayout.OfficeXmlFileName, "Microsoft Office",
+                    Record(OfficeProvider, name, "Microsoft Office",
                         AppCollectionItemStatus.Failed, LeftForResume, ExitCodes.Failure);
                 }
                 else
                 {
-                    await ApplyOfficeAsync(officePath, alreadyDone, Record, cli, ct);
+                    await ApplyOfficeAsync(file, alreadyDone, Record, cli, ct);
                 }
             }
         }
@@ -751,7 +754,7 @@ internal sealed class CollectionCommands(CliContext context)
         CliArguments cli,
         CancellationToken ct)
     {
-        const string id = ProvisioningMediaLayout.OfficeXmlFileName;
+        var id = Path.GetFileName(officePath);
         if (alreadyDone.Contains(ItemKey(OfficeProvider, id)))
         {
             record(OfficeProvider, id, "Microsoft Office", AppCollectionItemStatus.Skipped, "já processado anteriormente.", ExitCodes.Success);
@@ -1577,7 +1580,8 @@ internal sealed class CollectionCommands(CliContext context)
 
         Directory.CreateDirectory(destination);
         foreach (var name in new[] { ProvisioningMediaLayout.OfflineCollectionFileName, ProvisioningMediaLayout.OnlineCollectionFileName,
-                     ProvisioningMediaLayout.OfficeXmlFileName, ProvisioningMediaLayout.ProfileFileName })
+                     ProvisioningMediaLayout.OfficeXmlFileName, ProvisioningMediaLayout.SecondOfficeXmlFileName,
+                     ProvisioningMediaLayout.ProfileFileName })
         {
             var file = Path.Combine(source, name);
             var copy = Path.Combine(destination, name);
@@ -1698,7 +1702,7 @@ internal sealed class CollectionCommands(CliContext context)
 
     /// <summary>O que se sabe antes de começar, para a tela contar "N de M" e mostrar as etapas.</summary>
     private async Task PublishPlanAsync(
-        CliArguments cli, string folder, string? bundlePath, bool hasOffice, string? profilePath, bool newUsers, CancellationToken ct)
+        CliArguments cli, string folder, string? bundlePath, IReadOnlyList<string> officeFiles, string? profilePath, bool newUsers, CancellationToken ct)
     {
         var items = new List<CollectionPlanItem>();
         string? profileName = null;
@@ -1729,8 +1733,8 @@ internal sealed class CollectionCommands(CliContext context)
             context.Stderr.WriteLine($"aviso: a lista de itens está incompleta: {ex.Message}");
         }
 
-        if (hasOffice)
-            items.Add(Planned(OfficeProvider, ProvisioningMediaLayout.OfficeXmlFileName, "Microsoft Office"));
+        foreach (var file in officeFiles)
+            items.Add(Planned(OfficeProvider, Path.GetFileName(file), "Microsoft Office"));
 
         // O que "Tentar de novo" repete; a tela acrescenta o canal dela.
         List<string> retry = ["collection", "apply", folder, "--yes", "--setup-screen"];

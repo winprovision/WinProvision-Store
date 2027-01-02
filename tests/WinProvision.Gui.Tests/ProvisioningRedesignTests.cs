@@ -280,12 +280,46 @@ public sealed class ProvisioningRedesignTests : IDisposable
     [Fact]
     public void TheMediaViewKeepsTheStatusVisibleAndOneModeSelected()
     {
-        var view = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
-            "src", "Apps", "WinProvision.Gui", "Features", "WinPe", "WinPeView.axaml"));
+        var root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "src", "Apps", "WinProvision.Gui", "Features", "WinPe");
+        var mediaView = File.ReadAllText(Path.Combine(root, "WinPeView.axaml"));
+        var configView = File.ReadAllText(Path.Combine(root, "WinPeConfigView.axaml"));
 
-        Assert.True(view.IndexOf("{Binding StatusMessage}", StringComparison.Ordinal)
-            > view.IndexOf("<ScrollViewer Grid.Row=\"2\"", StringComparison.Ordinal));
-        Assert.Contains("SelectionMode=\"AlwaysSelected\" ItemsSource=\"{Binding Config.ExecutionModes}\"", view, StringComparison.Ordinal);
+        Assert.True(mediaView.IndexOf("{Binding StatusMessage}", StringComparison.Ordinal)
+            > mediaView.IndexOf("<ScrollViewer Grid.Row=\"2\"", StringComparison.Ordinal));
+        Assert.Contains("SelectionMode=\"AlwaysSelected\" ItemsSource=\"{Binding Config.ExecutionModes}\"", configView, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheWinPePickersBelongToTheTabContainer()
+    {
+        var root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "src", "Apps", "WinProvision.Gui", "Features");
+
+        // Uma aba fora da tela não tem janela: um seletor ligado nela não abre.
+        Assert.Contains("Attach(model.WinPe);", File.ReadAllText(Path.Combine(root, "Provisioning", "ProvisioningHubView.axaml.cs")), StringComparison.Ordinal);
+        foreach (var view in new[] { "WinPeView.axaml.cs", "WinPeConfigView.axaml.cs" })
+            Assert.DoesNotContain("PickOpenFile", File.ReadAllText(Path.Combine(root, "WinPe", view)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ThePartitionMapFollowsSizesAndHidesForMbr()
+    {
+        var config = Media().Config;
+        var changed = new List<string?>();
+        config.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        config.SystemPartitionMb = 500;
+        config.RecoveryPartitionMb = 1500;
+
+        Assert.Equal("EFI · 500 MB", config.EfiPartitionText);
+        Assert.Equal("WinRE · 1500 MB", config.RecoveryPartitionText);
+        Assert.Contains(nameof(config.EfiPartitionText), changed);
+        Assert.Contains(nameof(config.RecoveryPartitionText), changed);
+        Assert.True(config.ShowPartitionMap);
+
+        config.PartitionLayout = config.PartitionLayouts.First(c => c.Value == WinPePartitionLayout.Mbr);
+        Assert.False(config.ShowPartitionMap);
     }
 
     private static WinPeViewModel Media(WinPeEnvironmentStatus? status = null) => new(

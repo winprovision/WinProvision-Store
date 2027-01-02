@@ -28,11 +28,12 @@ Na mesma página, você também pode gerar um arquivo `.zip` com os instaladores
 
 ## Aba Programas
 
-A aba **Programas** da página **Provisionamento** aplica um perfil de configurações, uma coleção já pronta (sem abri-la para edição) e o Office. Cada um é opcional:
+A aba **Programas** da página **Provisionamento** define o que será instalado junto com o Windows ou aplicado neste computador:
 
-- **Perfil de configurações (opcional):** o `.json` de um [perfil](../provisionamento/perfis-de-provisionamento.md). As imagens que ele cita precisam estar ao lado dele.
-- **Coleção:** um `.ubundle`, um `.json` do WinGet ou um `.zip` offline.
-- **Office (opcional):** um `office.xml` gerado na [página Office](../provisionamento/microsoft-office.md).
+- **Coleção (opcional):** a que está aberta na página **Coleção de pacotes** entra sozinha. **Escolher arquivo...** troca por um `.ubundle`, um `.json` do WinGet ou um `.zip` offline; **Remover** tira a coleção daqui sem apagá-la do app, e **Usar a do app** a traz de volta.
+- **Office (opcional):** os aplicativos marcados na [página Office](../provisionamento/microsoft-office.md) (com atalho **Configurar Office...**) entram sozinhos, com as opções de lá; não é preciso exportar o XML. O que a página marca sozinha por já estar instalado neste PC só vai se você mexer na seleção ou usar **Usar o do app**. **Escolher office.xml...** troca por um arquivo, e **Remover** tira o Office daqui. Visio e Project em um canal diferente do da suíte vão em um segundo XML (`office-2.xml`). A seleção não é gravada: vale enquanto o app está aberto.
+- **Perfil de configurações:** por padrão usa o perfil aberto na aba **Configurações**. Também é possível escolher **Não aplicar perfil** ou **Escolher outro arquivo JSON...**.
+- **Modo na mídia:** **Online** (padrão: o Windows novo baixa os programas durante a instalação) ou **Offline** (os pacotes são baixados ao gerar e levados em `collection.zip`; o Office continua sendo baixado na instalação).
 - **Aplicar neste PC:** depois da sua confirmação, pede administrador uma vez e roda `winprovision collection apply`, que aplica as configurações, depois os programas e por fim o Office. Uma janela mostra o andamento e o resumo; se a rede faltar ou o computador reiniciar, a instalação é retomada. É preciso estar numa conta de administrador; numa conta comum o botão não instala nada, mesmo que você tenha a senha de um administrador.
 
 Para **levar para outra máquina**, abra a aba **Gerar mídia**, expanda **Exportações**, escolha o MSI do WinProvision Store e use **Exportar online** ou **Exportar offline (ZIP)**. A pasta `WinProvision\App\` leva o perfil, a coleção e o Office escolhidos na aba **Programas** e é aplicada no primeiro logon pela [mídia WinPE](../provisionamento/instalacao-automatizada-windows.md#winprovision-no-windows-novo). Um `.zip` já é offline e só permite a segunda. Sem coleção, com o perfil, o Office ou os dois, use **Exportar online**. **Gerar mídia** também leva sozinho o que está nas abas, com a escolha **Online** ou **Offline** para os programas.

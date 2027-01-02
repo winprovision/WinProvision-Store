@@ -44,6 +44,7 @@ public sealed partial class ProvisioningViewModel
 
     private void RaiseWindowsSettings()
     {
+        OnPropertyChanged(nameof(FilteredProfileTweaks));
         OnPropertyChanged(nameof(FilteredProfileApps));
         OnPropertyChanged(nameof(ProfileTweaksSummary));
         OnPropertyChanged(nameof(ProfileAppsSummary));

@@ -28,7 +28,7 @@ public static partial class UnattendValidator
 
     private delegate void Report(string code, string message, params string[] args);
 
-    public static UnattendValidationResult Validate(UnattendPlan plan)
+    public static UnattendValidationResult Validate(UnattendPlan plan, bool isWindows10 = false)
     {
         ArgumentNullException.ThrowIfNull(plan);
         var errors = new List<UnattendIssue>();
@@ -40,7 +40,7 @@ public static partial class UnattendValidator
             args.Length == 0 ? new(code, message) : UnattendIssue.Format(code, message, args);
 
         CheckCharacters(plan, Error);
-        CheckGeneral(plan, Error, Warn);
+        CheckGeneral(plan, isWindows10, Error, Warn);
         CheckAccounts(plan, Error, Warn);
         CheckSystem(plan, Error);
         CheckScripts(plan, Error);
@@ -90,7 +90,7 @@ public static partial class UnattendValidator
         }
     }
 
-    private static void CheckGeneral(UnattendPlan plan, Report error, Action<string, string> warn)
+    private static void CheckGeneral(UnattendPlan plan, bool isWindows10, Report error, Action<string, string> warn)
     {
         var g = plan.General;
 
@@ -118,7 +118,7 @@ public static partial class UnattendValidator
         if (g.ProductKey.Length > 0 && !ProductKeyPattern().IsMatch(g.ProductKey))
             error("general.productKey", "The product key must look like XXXXX-XXXXX-XXXXX-XXXXX-XXXXX.");
 
-        if (g.Architecture == UnattendArchitecture.X86)
+        if (g.Architecture == UnattendArchitecture.X86 && !isWindows10)
             warn("general.x86", "Windows 11 has no 32-bit edition; use x86 only for Windows 10 images.");
     }
 

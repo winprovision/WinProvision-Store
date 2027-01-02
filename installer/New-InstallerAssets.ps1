@@ -4,8 +4,6 @@ Add-Type -AssemblyName System.Drawing
 $out = Join-Path $PSScriptRoot 'assets'
 New-Item -ItemType Directory -Force $out | Out-Null
 $logo = [System.Drawing.Image]::FromFile((Join-Path $PSScriptRoot 'assets\package-logo.png'))
-# Desenho de uma tela só: as três telas viram borrão até 32 px.
-$small = [System.Drawing.Image]::FromFile((Join-Path $PSScriptRoot 'assets\package-logo-small.png'))
 
 function New-Canvas([int]$w, [int]$h) {
     $bmp = [System.Drawing.Bitmap]::new($w, $h, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
@@ -54,7 +52,7 @@ $bmp.Save((Join-Path $out 'banner.bmp'), [System.Drawing.Imaging.ImageFormat]::B
 $sizes = 16, 24, 32, 48, 64, 128, 256
 $images = foreach ($s in $sizes) {
     $b = [System.Drawing.Bitmap]::new($s, $s); $g = [System.Drawing.Graphics]::FromImage($b)
-    $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($(if ($s -le 32) { $small } else { $logo }), 0, 0, $s, $s)
+    $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($logo, 0, 0, $s, $s)
     $ms = [System.IO.MemoryStream]::new(); $b.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
     $g.Dispose(); $b.Dispose()
     , $ms.ToArray()
@@ -68,7 +66,7 @@ for ($i = 0; $i -lt $sizes.Count; $i++) {
     $w.Write([uint32]$images[$i].Length); $w.Write([uint32]$offset); $offset += $images[$i].Length
 }
 foreach ($img in $images) { $w.Write([byte[]]$img) }
-$w.Dispose(); $logo.Dispose(); $small.Dispose()
+$w.Dispose(); $logo.Dispose()
 
 # Licença em RTF, a partir do LICENSE do repositório.
 $text = (Get-Content (Join-Path $PSScriptRoot '..\LICENSE') -Raw) -replace '\\', '\\' -replace '\{', '\{' -replace '\}', '\}' -replace "`r?`n", "\par`r`n"

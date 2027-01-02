@@ -1,0 +1,121 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style Selector="Border.winpe-card">
+    <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="12"/>
+    <Setter Property="Padding" Value="20,16"/>
+  </Style>
+  <Style Selector="Border.winpe-error">
+    <Setter Property="Background" Value="{DynamicResource StatusErrorBackground}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource StatusErrorBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Padding" Value="16,12"/>
+  </Style>
+  <Style Selector="Border.winpe-warning">
+    <Setter Property="Background" Value="{DynamicResource WarningBannerBackground}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource WarningBannerBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Padding" Value="16,12"/>
+  </Style>
+  <Style Selector="Border.winpe-success">
+    <Setter Property="Background" Value="{DynamicResource StatusSuccessBackground}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource StatusSuccessBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Padding" Value="16,12"/>
+  </Style>
+  <Style Selector="Border.winpe-info">
+    <Setter Property="Background" Value="{DynamicResource StatusInfoBackground}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource StatusInfoBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Padding" Value="14,10"/>
+  </Style>
+  <Style Selector="Border.winpe-usb-row">
+    <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Padding" Value="14,10"/>
+  </Style>
+  <Style Selector="Border.winpe-usb-row.selected">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+    <Setter Property="BorderThickness" Value="2"/>
+  </Style>
+  <Style Selector="Border.winpe-usb-row.refused">
+    <Setter Property="Opacity" Value="0.72"/>
+  </Style>
+  <Style Selector="Button.winpe-action">
+    <Setter Property="MinHeight" Value="34"/>
+  </Style>
+  <!-- Componentes do ADK continuam num expansor dentro da seção. -->
+  <Style Selector="Expander.winpe-section">
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+  </Style>
+  <!-- Blocos do mapa de partições: largura fixa nas pequenas, o Windows ocupa o resto. -->
+  <Style Selector="Border.winpe-part">
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="Padding" Value="14,8"/>
+    <Setter Property="MinWidth" Value="90"/>
+  </Style>
+  <Style Selector="Border.winpe-part > TextBlock">
+    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="HorizontalAlignment" Value="Center"/>
+    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+  </Style>
+  <Style Selector="Border.winpe-part.efi">
+    <Setter Property="Background" Value="#0E6FA8"/>
+  </Style>
+  <Style Selector="Border.winpe-part.msr">
+    <Setter Property="Background" Value="#6B3FA0"/>
+  </Style>
+  <Style Selector="Border.winpe-part.windows">
+    <Setter Property="Background" Value="#47528F"/>
+  </Style>
+  <Style Selector="Border.winpe-part.recovery">
+    <Setter Property="Background" Value="#1B7F5F"/>
+  </Style>
+  <Style Selector="ListBox.winpe-nav">
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="ListBox.winpe-nav > ListBoxItem">
+    <Setter Property="Padding" Value="12,9"/>
+    <Setter Property="Margin" Value="0,0,0,4"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+  </Style>
+  <Style Selector="ListBox.winpe-nav > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SettingsCardBackground}"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="BorderThickness" Value="3,0,0,0"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+  </Style>
+  <Style Selector="ListBox.winpe-nav > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SettingsCardHoverBackground}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentButtonBackground}"/>
+  </Style>
+  <Style Selector="TextBlock.winpe-summary">
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Opacity" Value="0.7"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    <Setter Property="MaxWidth" Value="420"/>
+    <Setter Property="Margin" Value="0,0,8,0"/>
+  </Style>
+  <Style Selector="TextBlock.winpe-label">
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Opacity" Value="0.8"/>
+  </Style>
+  <Style Selector="TextBlock.winpe-hint">
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Opacity" Value="0.65"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+</Styles>

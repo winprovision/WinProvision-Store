@@ -356,7 +356,7 @@ public sealed partial class ProvisioningViewModel
                 nameof(AutoHideIndex),
                 nameof(TaskbarAlignmentPreview), nameof(WidgetsAlignment), nameof(WidgetsMargin),
                 nameof(ShowPreviewWidgets), nameof(ShowPreviewTaskView), nameof(IsSearchIcon), nameof(IsSearchBox),
-                nameof(IsSearchPill), nameof(ClockText), nameof(TaskbarMargin),
+                nameof(IsSearchPill), nameof(ClockText), nameof(TaskbarMargin), nameof(PreviewWindowCornerRadius),
             ])
             OnPropertyChanged(name);
     }

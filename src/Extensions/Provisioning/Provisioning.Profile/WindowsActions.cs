@@ -19,6 +19,9 @@ public sealed record RegistryValueAction(WindowsScopes Scopes, string Key, strin
 {
     /// <summary>Chave que o Windows pode proteger: não gravar na máquina é aviso, não falha do item.</summary>
     public bool Optional { get; init; }
+
+    /// <summary>Valor que só existe no Windows 11: ignorado em builds anteriores a 22000.</summary>
+    public bool Windows11Only { get; init; }
 }
 
 public sealed record RegistryDeleteAction(WindowsScopes Scopes, string Key, string Name) : WindowsAction(Scopes);
@@ -107,7 +110,7 @@ public static class WindowsChanges
         ]),
         "DisableSmartAppControl" => new(
             [Dword(Machine, @"SYSTEM\CurrentControlSet\Control\CI\Policy", "VerifiedAndReputablePolicyState", 0)])
-        { NeedsReboot = true },
+        { NeedsReboot = true, Windows11Only = true },
         "DisableSystemRestore" => new([Script(Machine, "Disable-ComputerRestore -Drive \"$env:SystemDrive\\\"")]),
         "TurnOffSystemSounds" => new(
         [
@@ -178,6 +181,7 @@ public static class WindowsChanges
                 : [Script(Machine, Removal(step))]),
         ])
         {
+            Windows11Only = WindowsCompatibility.IsWindows11OnlyApp(app.Id),
             Warning = app.Id == "Teams"
                 ? "o Windows não deixou bloquear a instalação automática do Teams Chat (chave protegida)."
                 : null,

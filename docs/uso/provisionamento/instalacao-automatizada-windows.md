@@ -13,7 +13,7 @@ O **WinProvision Store** gera o arquivo `autounattend.xml` usado pelo instalador
 ## Gerar pela interface
 
 1. Abra **Provisionamento** na barra lateral e a aba **Windows**.
-2. Escolha uma **Predefinição**, **Idioma**, **Teclado**, **Fuso horário**, **Edição**, **Arquitetura**, **Nome do PC (opcional)**, contas locais em **Gerenciar contas** (incluindo **Login automático** e **Configurar Wi-Fi** se desejar), **Privacidade expressa**, **Pular requisitos do Windows 11** e **Prevenir criptografia BitLocker automática** (em **Requisitos e modo offline**). O grupo **Avançado** reúne o **Armazenamento** e os **Scripts de implantação**. Use **Prévia XML** para conferir o arquivo.
+2. Escolha uma **Predefinição**, **Idioma**, **Teclado**, **Fuso horário**, **Edição**, **Arquitetura**, **Nome do PC (opcional)**, contas locais em **Gerenciar contas** (incluindo **Login automático** e **Configurar Wi-Fi** se desejar), **Privacidade expressa**, **Pular requisitos do Windows 11** e **Prevenir criptografia BitLocker automática** (em **Requisitos e modo offline**). O grupo **Avançado** reúne a origem do arquivo de resposta, o SHA-256 esperado, **Ocultar janelas do PowerShell**, o nome `notautounattend.xml`, o **Armazenamento** e os **Scripts de implantação**. Use **Prévia XML** para conferir o arquivo.
 
    Com contas locais, a primeira é sempre administradora, e o Windows entra uma vez sozinho como ela (ou como o `Administrator` interno, se você escolher).
 3. Em **Avançado**, na parte **Armazenamento**, defina se deseja desativar nomes curtos 8.3 e configurar o arquivo de paginação (aplicados no `specialize`). O disco, as partições e a imagem do Windows são escolhidos pelo Instalador do Windows ou pela **mídia WinPE**.
@@ -46,17 +46,21 @@ Use `--not-autounattend` se quiser gerar o arquivo sem o nome automático `autou
 
 ## Mídia WinPE própria
 
-A aba **Gerar mídia** da página **Provisionamento** cria uma mídia que instala o Windows 11 (`x64`) pelo próprio WinProvision, sem passar pelo instalador da Microsoft. Ela pode usar o arquivo de resposta do plano salvo na aba **Windows**.
+A página **Provisionamento** separa a configuração do sistema de instalação (aba **WinPE**) da conferência e geração (aba **Gerar Mídia**). O seletor único no topo define **Sistema**, **Versão** e **Edição** para todas as abas (somente `x64`): **Windows 11** (`24H2`, `25H2` ou `26H2` — padrão na versão mais recente para PCs em geral) ou **Windows 10** (`22H2`). O suporte padrão do Windows 10 22H2 encerrou em 14/10/2025 (ESU e LTSC seguem calendários próprios). A mídia gerada grava um snapshot da lista de versões (`WinProvision\WinPE\windows-releases.json`) e o `winpe-config.json` (`schemaVersion: 3`, sem leitura de versões anteriores), para funcionar no WinPE sem depender do GitHub.
 
-No topo, três cartões (**Configurações**, **Programas** e **Windows**) mostram o que está escolhido em cada aba, com o botão **Editar**. **Gerar mídia** leva sozinho o que está nas abas (veja [WinProvision no Windows novo](#winprovision-no-windows-novo)). Um aviso acima do rodapé aparece quando uma pasta App escolhida na seção 4 vai no lugar delas. As seções ficam fechadas, com o resumo do que está escolhido à direita. Acima do rodapé aparecem os erros e avisos e o tamanho estimado da mídia, calculado pelos arquivos do ADK e pelos que você apontou (a imagem baixada no WinPE e a pasta App montada a partir das abas não entram).
+Na seção **Imagem do Windows e localidade** da aba **WinPE**, há três origens: **Baixar no WinPE** (baixa durante a instalação), **Baixar e incluir na mídia** (baixa para `%LocalAppData%\WinProvision\Cache\WindowsImages`, antes do UAC, grava em `sources\install.esd` fora do `boot.wim`, inclui a imagem no tamanho estimado e oferece botões para **Abrir pasta** e **Limpar cache**) e **Usar arquivo local** (`.esd`, `.wim` ou `.swm`). Para arquivos ou ISOs de 4 GB ou mais, o destino deve ser NTFS ou exFAT (no pendrive USB a partição de dados já é NTFS; recomenda-se 16 GB ou mais).
+
+Na aba **WinPE** ficam o estado do Windows ADK, **Carregar/Salvar config**, o modo de execução, a origem da imagem (download ESD ou arquivo local), idioma e teclado (com opção de seguir o Arquivo de Resposta), disco e partições, rede/proxy/NTP, a seção única de **`$OEM$`, drivers e pacotes MSU** (incluindo injetar drivers no `boot.wim`), backup FFU, proteções e opções da imagem WinPE. O controle de `$OEM$` fica só nessa aba: quando ligado com uma pasta escolhida, o `autounattend.xml` gerado também sai com `UseConfigurationSet = true`.
+
+Na aba **Gerar Mídia**, quatro cartões (**WinPE**, **Arquivo de Resposta**, **Configurações** e **Programas**) mostram o resumo com o botão **Editar**, e a linha com erro fica marcada; abaixo delas, **Exportações avulsas**. À direita ficam a **Saída da mídia** (pendrive, ISO ou pasta) e o cartão **Instalador MSI e pasta App** (com expansor opcional para pasta App manual). Abaixo do instalador aparece o que impede gerar; o rodapé mostra o tamanho estimado e o botão **Gerar mídia**.
 
 **Requisitos:** Windows ADK e complemento WinPE (a aba mostra o estado e oferece **Instalar ou reparar**), permissão de administrador e, no computador de destino, firmware UEFI. Instalações em BIOS/MBR não são suportadas.
 
 1. Escolha o **Modo de execução**:
    - **Autônomo:** instala sem perguntar. Antes de alterar o disco há uma contagem que pode ser cancelada, e a mesma mídia não reinstala um computador que ela já instalou (proteção que vem ligada).
-   - **Interativo:** no WinPE você escolhe o sistema, o disco, o que apagar e os extras, revisa e digita `APAGAR`. O que foi definido no aplicativo serve de valor inicial.
+   - **Interativo:** no WinPE você escolhe o sistema, o disco, o que apagar, os extras e a ação final, revisa e digita `APAGAR`. O aplicativo mostra só o que o WinPE não pergunta: versão e edição aparecem no seletor apenas quando a imagem vai incluída na mídia, e a limpeza, o disco do Windows, o índice da edição e a ação final ficam ocultos.
 2. Defina a imagem: baixar a oficial durante a instalação (exige internet no destino) ou levar na mídia um arquivo `.esd`, `.wim` ou `.swm` (instala sem internet).
-3. Ajuste o que precisar: disco e partições, rede e proxy, arquivo de resposta, `$OEM$`, drivers, backup FFU, proteções e ação ao terminar.
+3. Ajuste o que precisar: disco e partições, rede e proxy, arquivo de resposta, `$OEM$`, drivers, backup FFU, proteções e ação ao terminar. Em **Origem e integridade**, a origem é **Automático** (o que está montado na aba), **Importar** (abre o Explorer) ou **Nenhum**. Um XML importado é conferido ao ser escolhido e antes de gerar a mídia: passes de configuração, arquitetura dos componentes, ordem e tamanho dos comandos, codificação das senhas e contas. Erros bloqueiam a geração. Os ajustes dentro de cada componente não são conferidos; isso só o Windows SIM faz, com o catálogo da imagem.
 4. Em **Saída da mídia**, escolha pendrive (FAT32 + NTFS), imagem ISO ou pasta e use **Gerar mídia**, no rodapé. Uma ISO que já existe não é substituída: escolha outro nome ou apague o arquivo antes. Se algum driver não puder ser incluído na inicialização, a mídia é gerada e o resultado mostra um aviso.
 
 > [!WARNING]
@@ -67,7 +71,7 @@ No topo, três cartões (**Configurações**, **Programas** e **Windows**) mostr
 Para o computador instalado já sair com o WinProvision, **Gerar mídia** monta a pasta `WinProvision\App\` sozinho quando há o que levar:
 
 - o perfil aberto na aba **Configurações**, se tiver alguma alteração (o perfil escolhido na aba **Programas** não vale aqui);
-- a coleção e o `office.xml` da aba **Programas**. Em **Programas**, na aba **Gerar mídia**, escolha **Online** (padrão) ou **Offline** (veja abaixo);
+- a coleção (a aberta no app ou a de um arquivo) e o Office (os aplicativos marcados na página Office ou um `office.xml`) da aba **Programas**. Em **Programas**, na aba **Gerar mídia**, escolha **Online** (padrão) ou **Offline** (veja abaixo);
 - o MSI escolhido em **Exportações**. Sem escolha, o da [release oficial no GitHub](https://github.com/winprovision/WinProvision-Store/releases) com a mesma versão do aplicativo em execução, conferido pelo SHA-256 publicado nela. Se não der para obtê-lo, a mídia não é gerada. Até a versão 2.0.0 não há download, porque essa release não aplica a pasta App: escolha o MSI em **Exportações**.
 
 Sem perfil alterado, coleção nem Office, a mídia sai sem a pasta App. Um perfil escolhido só na aba **Programas** não vai, e a tela avisa.

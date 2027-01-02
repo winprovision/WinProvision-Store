@@ -4,20 +4,14 @@ A aba **Configurações** da página **Provisionamento** permite montar um perfi
 
 ## Abrir na interface
 
-**Provisionamento** fica na barra lateral e abre também pelo atalho `Ctrl+5`, na última aba usada (na primeira vez, **Configurações**).
+**Provisionamento** fica na barra lateral (`Ctrl+5`) e abre sempre na aba **WinPE**. Os ajustes do perfil ficam na aba **Configurações**, nas sub-abas **Sistema**, **Ajustes e bloatware**, **Tema e fundo** e **Barra e Explorador**:
 
-## O assistente em 4 etapas
+- **Perfis e nuvem:** na linha das abas, seletor do perfil ativo, **+ Novo** e selo da nuvem privada; na sub-aba **Sistema**, o expansor **Gerenciar perfis e nuvem** (**Importar JSON**, **Sincronizar agora**, selecionar, renomear pelo menu de contexto e excluir para a Lixeira do Windows).
+- **Sistema** e **Ajustes e bloatware:** **Caminhos longos (Long Paths)**, **Scripts do PowerShell**, plano de energia, DNS, **Computador** (tempos de tela e suspensão, data/hora e informações do fabricante), **Ajustes do Windows no perfil** (**Ajustes do Windows** e **Remover bloatware**, com busca) e **Opções avançadas** (**Num Lock, Caps Lock, Scroll Lock e teclas de aderência**, **Desativar Isolamento de Núcleo**, Windows Terminal, variáveis de ambiente, associações de arquivos e unidades de rede sem salvar senhas). O nome do computador é escolhido na aba **Arquivo de Resposta**; o valor vai para o perfil e **Aplicar neste PC** o usa.
+- **Tema e fundo** e **Barra e Explorador:** tema (**Claro**, **Escuro** ou **Sistema**), cor de destaque, transparência (**Não alterar**, **Sim** ou **Não**), papel de parede (galeria, **Arquivo local** ou **Slideshow (múltiplos)**, com **Bloquear alteração**), **Barra de tarefas**, **Explorador de Arquivos**, **Opções avançadas de aparência** (arquivos do sistema, **Finalizar tarefa**, aplicativos fixados no Iniciar, resultados do Bing, efeitos visuais, ícones da Área de Trabalho e pastas do Iniciar) e **Tela de bloqueio**, com **Prévia da área de trabalho** ao vivo.
+- **Rodapé fixo:** caixa **Aplicar também a novos usuários** (desmarcada por padrão). Para aplicar neste computador, use **Aplicar agora** na aba **Programas**.
 
-O editor guia todas as escolhas em sequência. O rodapé fica fixo, com **Voltar** e o botão da etapa (**Próximo** ou **Aplicar neste PC agora**). Cada seção mostra quantas alterações tem, isto é, o que difere de **Não alterar** ou do padrão:
-
-1. **Perfis:** use **+ Novo perfil**, **Importar JSON**, **Editar perfil** (no menu de contexto) ou **Excluir perfil** (enviado para a Lixeira do Windows). Quando conectado à sua conta GitHub, você também pode sincronizar perfis pelo cartão **Sincronização na nuvem** (**Nuvem privada**, botão **Sincronizar agora**).
-2. **Sistema e Privacidade:** reúne **Caminhos longos (Long Paths)**, **Scripts do PowerShell**, plano de energia, DNS, tempos de tela e suspensão, data/hora, informações do fabricante, **Ajustes do Windows no perfil** (**Ajustes do Windows** e **Remover bloatware**, com busca) e, no grupo **Opções avançadas**, **Num Lock, Caps Lock, Scroll Lock e teclas de aderência**, **Desativar Isolamento de Núcleo**, Windows Terminal, variáveis de ambiente, associações de arquivos e unidades de rede (sem salvar senhas). O nome do computador é escolhido na aba **Windows**; o valor vai para o perfil e **Aplicar neste PC** o usa.
-3. **Personalização:** ajusta tema (**Claro**, **Escuro** ou **Sistema**), cor de destaque, transparência (**Não alterar**, **Sim** ou **Não**, como os widgets, a Visão de Tarefas, os segundos do relógio e ocultar a barra), papel de parede (galeria, **Arquivo local** ou **Slideshow (múltiplos)**, com opção **Bloquear alteração**), **Barra de tarefas**, **Explorador de Arquivos**, **Opções avançadas de aparência** (arquivos do sistema, **Finalizar tarefa**, aplicativos fixados no Iniciar, resultados do Bing, efeitos visuais, ícones da Área de Trabalho e pastas do Iniciar) e **Tela de bloqueio** (imagem e desligar dicas e anúncios), com **Prévia da área de trabalho** ao vivo.
-4. **Revisar e Aplicar:** mostra os cartões clicáveis de **Sistema e Privacidade** e **Personalização** (a instalação é resumida em **Gerar mídia**) e as opções finais:
-   - **Aplicar neste PC agora** (pode ser cancelado em andamento), com a caixa **Aplicar também a novos usuários**, desmarcada por padrão.
-   - Atalhos para **Ver histórico** e **Ver logs** da execução.
-
-As exportações (**Exportar `autounattend.xml`**, **Exportar perfil (JSON)** e **Copiar comando FirstLogon**) ficam na aba **Gerar mídia**, em **Exportações**.
+As exportações (**Exportar `autounattend.xml`**, **Exportar perfil (JSON)** e **Copiar comando FirstLogon**) ficam na aba **Gerar Mídia**, em **Exportações**.
 
 ## Ajustes do Windows, bloatware e tela de bloqueio
 

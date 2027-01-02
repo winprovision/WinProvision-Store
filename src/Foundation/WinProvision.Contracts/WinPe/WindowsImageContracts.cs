@@ -2,12 +2,36 @@ using WinProvision.Contracts.Operations;
 
 namespace WinProvision.Contracts.WinPe;
 
-/// <summary>Versões do Windows 11 com catálogo oficial.</summary>
-public enum WindowsRelease
+/// <summary>Formato do catálogo oficial publicado pela Microsoft.</summary>
+public enum WindowsCatalogFormat
 {
-    Windows11Version24H2 = 0,
-    Windows11Version25H2 = 1,
-    Windows11Version26H2 = 2,
+    Xml,
+    Cab,
+}
+
+/// <summary>Definição de uma versão do Windows carregada de <c>windows-releases.json</c>.</summary>
+/// <remarks>Usa <c>set</c> para preservar valores padrão na desserialização source-generated (NativeAOT).</remarks>
+public sealed record WindowsReleaseInfo
+{
+    public string Id { get; set; } = string.Empty;
+    public string OsFamily { get; set; } = string.Empty;
+    public string Version { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public bool IsDefault { get; set; }
+    public string CatalogUrl { get; set; } = string.Empty;
+    public WindowsCatalogFormat CatalogFormat { get; set; } = WindowsCatalogFormat.Xml;
+}
+
+/// <summary>Documento versionado da lista de versões do Windows suportadas.</summary>
+public sealed record WindowsReleaseCatalogDocument
+{
+    public const int CurrentSchemaVersion = 1;
+    public const string Windows11Family = "win11";
+    public const string Windows10Family = "win10";
+
+    public int SchemaVersion { get; set; } = CurrentSchemaVersion;
+    public string UpdatedAt { get; set; } = string.Empty;
+    public IReadOnlyList<WindowsReleaseInfo> Releases { get; set; } = [];
 }
 
 /// <summary>Um ESD do catálogo oficial da Microsoft; o mesmo arquivo atende a várias edições.</summary>
@@ -24,7 +48,7 @@ public sealed record WindowsImage(
 public interface IWindowsImageCatalog
 {
     Task<OperationResult<IReadOnlyList<WindowsImage>>> GetImagesAsync(
-        WindowsRelease release,
+        WindowsReleaseInfo release,
         CancellationToken cancellationToken = default);
 }
 

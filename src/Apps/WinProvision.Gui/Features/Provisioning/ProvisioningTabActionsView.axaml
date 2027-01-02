@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:WinProvision.Gui.Shared.Controls"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
+             x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningTabActionsView"
+             x:DataType="vm:ProvisioningHubViewModel">
+  <!-- Um lugar só para salvar, carregar e escolher o que vale para a aba aberta. -->
+  <Panel VerticalAlignment="Center">
+    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right" IsVisible="{Binding IsWinPeTab}">
+      <c:StatusBadge Text="{Binding WinPe.HealthText, StringFormat='WinPE {0}'}" Severity="{Binding WinPe.HealthTone}"
+                     VerticalAlignment="Center" Margin="0,0,10,0"/>
+      <Button Command="{Binding WinPe.LoadConfigCommand}" MinHeight="32" Margin="0,0,8,0">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <c:SvgIcon Path="icon:action.open-folder" Width="15" Height="15"/>
+          <TextBlock Text="{t:Translate Load config}" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
+      <Button Command="{Binding WinPe.SaveConfigCommand}" MinHeight="32" Margin="0,0,8,0">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <c:SvgIcon Path="icon:action.download" Width="15" Height="15"/>
+          <TextBlock Text="{t:Translate Save config}" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
+      <Button Command="{Binding WinPe.CheckCommand}" MinHeight="32" Margin="0,0,8,0">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <c:SvgIcon Path="icon:action.refresh" Width="15" Height="15"/>
+          <TextBlock Text="{t:Translate Check again}" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
+      <Button Content="{t:Translate Cancel}" Command="{Binding WinPe.CancelCommand}" IsVisible="{Binding WinPe.IsBusy}" MinHeight="32"/>
+    </WrapPanel>
+
+    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsAnswerFileTab}">
+      <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding WinPe.Config.IsAnswerFromProvisioning}"
+                  IsEnabled="{Binding !Settings.IsBusy}">
+        <TextBlock Text="{t:Translate Preset}" VerticalAlignment="Center"/>
+        <ComboBox ItemsSource="{Binding Settings.Unattend.Presets}" SelectedItem="{Binding Settings.Unattend.SelectedPreset}" MinWidth="170"
+                  PlaceholderText="{t:Translate Custom}" AutomationProperties.Name="{t:Translate Preset}"/>
+      </StackPanel>
+    </StackPanel>
+
+    <WrapPanel Orientation="Horizontal" IsVisible="{Binding IsSettingsTab}">
+      <TextBlock Text="{t:Translate Profile:}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+      <ComboBox ItemsSource="{Binding Settings.Profiles}" SelectedItem="{Binding Settings.SelectedProfile}" MinWidth="180" MaxWidth="300"
+                IsEnabled="{Binding !Settings.IsBusy}" VerticalAlignment="Center" Margin="0,0,8,0"
+                AutomationProperties.Name="{t:Translate Profile:}"/>
+      <Button Content="{t:Translate + New}" Command="{Binding Settings.NewProfileCommand}" IsEnabled="{Binding !Settings.IsBusy}" MinHeight="32" Margin="0,0,8,0"/>
+      <c:StatusBadge Text="{Binding Settings.SyncText}" Severity="{Binding Settings.SyncTone}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+    </WrapPanel>
+
+    <StackPanel Orientation="Horizontal" IsVisible="{Binding IsMediaTab}">
+      <c:StatusBadge Text="{Binding MediaPendingText}" Severity="Warning" IsVisible="{Binding HasMediaPending}" VerticalAlignment="Center"/>
+    </StackPanel>
+  </Panel>
+</UserControl>

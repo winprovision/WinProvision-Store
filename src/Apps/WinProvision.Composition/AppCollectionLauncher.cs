@@ -17,11 +17,14 @@ public sealed class AppCollectionLauncher(
     private const int RebootRequiredExitCode = 3010;
     private const int WarningsExitCode = 4;
 
+    /// <summary>Se os ajustes do usuário também vão para as contas criadas depois.</summary>
+    public Func<bool>? IncludeNewUsers { get; set; }
+
     /// <summary>A coleção pode ser <c>.ubundle</c>/<c>.json</c> (online) ou <c>.zip</c> (offline).</summary>
     public async Task<OperationResult> ApplyAsync(
-        string? collectionPath, string? officeXmlPath, string? profilePath, CancellationToken cancellationToken = default)
+        string? collectionPath, IReadOnlyList<string> officeXmlPaths, string? profilePath, CancellationToken cancellationToken = default)
     {
-        if (collectionPath is null && officeXmlPath is null && profilePath is null)
+        if (collectionPath is null && officeXmlPaths.Count == 0 && profilePath is null)
             return OperationResult.Fail(OperationErrorCode.InvalidArgument, "nenhum perfil, coleção ou office.xml foi escolhido.");
 
         // Com a senha de outro administrador no UAC, os programas por usuário iriam para a conta errada.
@@ -40,8 +43,8 @@ public sealed class AppCollectionLauncher(
                     offline ? ProvisioningMediaLayout.OfflineCollectionFileName : ProvisioningMediaLayout.OnlineCollectionFileName));
             }
 
-            if (officeXmlPath is not null)
-                File.Copy(officeXmlPath, Path.Combine(folder, ProvisioningMediaLayout.OfficeXmlFileName));
+            foreach (var (source, name) in officeXmlPaths.Zip(ProvisioningMediaLayout.OfficeXmlFileNames))
+                File.Copy(source, Path.Combine(folder, name));
 
             if (profilePath is not null)
             {
@@ -51,7 +54,9 @@ public sealed class AppCollectionLauncher(
                 ProfileFolder.Copy(profile.Value, folder);
             }
 
-            var prepared = await elevation.PrepareAsync(cliExecutable, ["collection", "apply", folder], cancellationToken)
+            var prepared = await elevation.PrepareAsync(cliExecutable,
+                    IncludeNewUsers?.Invoke() == true ? ["collection", "apply", folder, "--new-users"] : ["collection", "apply", folder],
+                    cancellationToken)
                 .ConfigureAwait(false);
             if (!prepared.IsSuccess || prepared.Value is null)
                 return OperationResult.Fail(prepared.ErrorCode, prepared.Message ?? "não foi possível pedir privilégios de administrador.");

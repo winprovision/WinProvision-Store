@@ -26,6 +26,25 @@ public sealed record ReadinessItem(string Text, bool IsOk)
 /// </summary>
 public sealed partial class ProvisioningViewModel
 {
+    // ---- Sub-abas de Configurações ----
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSystemSection), nameof(IsTweaksSection), nameof(IsThemeSection), nameof(IsTaskbarSection),
+        nameof(IsGeneralSection), nameof(IsAppearanceSection))]
+    private int _settingsSection;
+
+    public bool IsSystemSection => SettingsSection == 0;
+
+    public bool IsTweaksSection => SettingsSection == 1;
+
+    public bool IsThemeSection => SettingsSection == 2;
+
+    public bool IsTaskbarSection => SettingsSection == 3;
+
+    public bool IsGeneralSection => IsSystemSection || IsTweaksSection;
+
+    public bool IsAppearanceSection => IsThemeSection || IsTaskbarSection;
+
     public const int StepCount = 4;
 
     public const int ProfilesStep = 0;
@@ -101,6 +120,13 @@ public sealed partial class ProvisioningViewModel
     }
 
     private bool HasUnattendProblem() => Unattend.Problems.Count > 0;
+
+    /// <summary>Carrega a galeria de papéis de parede e o histórico recente quando a aba Configurações é aberta.</summary>
+    public void OnEnterSettingsTab()
+    {
+        ShowHistory();
+        _ = LoadWallpaperGalleryAsync();
+    }
 
     partial void OnStepIndexChanged(int value)
     {

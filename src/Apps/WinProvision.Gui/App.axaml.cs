@@ -478,15 +478,29 @@ public partial class App : Application
             {
                 GoBack = () => viewModel.NavigateBackCommand.Execute(null),
             };
+            var imageCacheHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+            var imageProcessRunner = new WinProvision.Core.Process.ProcessRunner();
+            var imageTools = new WinProvision.Core.Tools.ToolRegistry(
+                Path.Combine(AppContext.BaseDirectory, "Tools"),
+                pins: WinProvision.Core.Tools.ToolPins.Official);
+            var imageCacheService = new WinProvision.Extensions.WinPe.WindowsImageCacheService(
+                new WinProvision.Extensions.WinPe.WindowsImageCatalog(imageProcessRunner, imageCacheHttp),
+                new WinProvision.Extensions.WinPe.WindowsImageDownloader(imageTools, imageProcessRunner, imageCacheHttp));
             var winPeModel = new WinPeViewModel(
                 services.WinPeDetector,
                 services.WinPeInstaller,
                 action => Dispatcher.UIThread.Post(action),
                 mediaClient: services.WinPeMediaClient,
                 answerFileService: services.WinPeAnswerFileService,
-                usbMediaCreator: services.WinPeUsbMediaCreator)
+                usbMediaCreator: services.WinPeUsbMediaCreator,
+                imageCacheService: imageCacheService)
             {
                 GoBack = () => viewModel.NavigateBackCommand.Execute(null),
+                OpenFolder = folder =>
+                {
+                    if (Directory.Exists(folder))
+                        Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true })?.Dispose();
+                },
             };
 
             accountModel.SessionChanged += () => _ = settingsModel.RefreshCloudStatusAsync();
@@ -516,9 +530,31 @@ public partial class App : Application
                 viewModel.Navigate(NavKeys.History);
             };
 
-            var appModel = new AppViewModel(orchestrator, services.AppLauncher!.ApplyAsync);
+            var appModel = new AppViewModel(orchestrator, services.AppLauncher!.ApplyAsync)
+            {
+                GetAppCollectionCount = () => bundlesService.PackageCount,
+                GetAppCollectionNames = () => bundlesService.PackageNames,
+                GetAppOfficeNames = () => officeView.Model.SelectedNames(),
+                GetChipImage = name => officeView.Model.ImageOf(name)
+                    ?? (bundlesService.IconPathOf(name) is { } icon && File.Exists(icon) ? new Avalonia.Media.Imaging.Bitmap(icon) : null),
+                SerializeAppCollection = bundlesService.Serialize,
+                GetAppOfficeCount = () => officeView.Model.SelectedIds().Count,
+                IsAppOfficeChosen = () => officeView.Model.HasUserSelection,
+                BuildAppOfficeXmls = officeView.Model.BuildConfigurationXmls,
+            };
+            // A opção fica na aba Configurações e vale para "Aplicar agora", em Programas.
+            services.AppLauncher!.IncludeNewUsers = () => provisioningModel.ApplyToNewUsers;
+            officeView.Model.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(officeView.Model.SelectedCountText))
+                    appModel.RefreshAppSources();
+            };
+            bundlesService.UnsavedChangesStateChanged += (_, _) => Dispatcher.UIThread.Post(appModel.RefreshAppSources);
+            var releaseCatalogClient = new WinProvision.Extensions.WinPe.WindowsReleaseCatalogClient();
             var provisioningHub = new ProvisioningHubViewModel(provisioningModel, appModel, winPeModel,
-                services.OfficialInstaller is { } installer ? installer.GetAsync : null);
+                services.OfficialInstaller is { } installer ? installer.GetAsync : null,
+                releaseCatalogClient: releaseCatalogClient,
+                dispatch: action => Dispatcher.UIThread.Post(action));
 
             var window = new MainWindow(
                 discover,

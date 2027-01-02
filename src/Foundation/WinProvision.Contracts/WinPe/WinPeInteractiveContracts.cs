@@ -9,28 +9,32 @@ namespace WinProvision.Contracts.WinPe;
 public sealed record WinPeDiskOption(WinPeDiskInfo Disk, bool Selectable, string? BlockedReason = null, string? Warning = null);
 
 /// <summary>Uma edição dentro da imagem local.</summary>
-public sealed record WinPeImageEdition(int Index, string Name, string? EditionId);
+public sealed record WinPeImageEdition(int Index, string Name, string? EditionId, IReadOnlyList<string>? Languages = null);
 
 /// <summary>De onde vem o Windows e qual edição instalar.</summary>
 /// <param name="EditionIndex">Índice na imagem local; <see langword="null"/> resolve pelo EditionId.</param>
 public sealed record WinPeSystemChoice(
     WinPeImageSource Source,
-    WindowsRelease Release,
+    string ReleaseId,
     string LanguageCode,
     string EditionId,
     int? EditionIndex = null);
 
 /// <summary>Dados para o usuário escolher o sistema.</summary>
 /// <param name="LoadCatalog">Imagens do catálogo oficial de uma versão; espera a rede na primeira chamada.</param>
+/// <param name="AvailableReleases">Versões disponíveis (carregadas da mídia ou da cópia embutida).</param>
 /// <param name="LocalImageName">Arquivo da imagem local encontrada; <see langword="null"/> quando não há.</param>
 /// <param name="LocalEditions">Edições da imagem local; vazia quando não foi possível listá-las.</param>
 /// <param name="Error">Por que a escolha anterior não pôde ser usada.</param>
+/// <param name="RestrictToMediaImage">Quando verdadeiro, a imagem já está incluída na mídia e o modo interativo não oferece download nem opções ausentes.</param>
 public sealed record WinPeSystemQuestion(
     WinPeSystemChoice Default,
-    Func<WindowsRelease, CancellationToken, Task<OperationResult<IReadOnlyList<WindowsImage>>>> LoadCatalog,
+    Func<WindowsReleaseInfo, CancellationToken, Task<OperationResult<IReadOnlyList<WindowsImage>>>> LoadCatalog,
+    IReadOnlyList<WindowsReleaseInfo> AvailableReleases,
     string? LocalImageName = null,
     IReadOnlyList<WinPeImageEdition>? LocalEditions = null,
-    string? Error = null);
+    string? Error = null,
+    bool RestrictToMediaImage = false);
 
 /// <summary>Dados para o usuário escolher o disco do Windows e o que mais será apagado.</summary>
 /// <param name="Error">Por que a escolha anterior não pôde ser usada.</param>

@@ -21,6 +21,9 @@ namespace WinProvision.Extensions.WinPe.Build;
 /// </summary>
 public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerator
 {
+    private const long Fat32LimitBytes = 4L * 1024 * 1024 * 1024;
+    private const long EstimatedWinPeOverheadBytes = 1024L * 1024 * 1024;
+
     private readonly IWinPeEnvironmentDetector _environmentDetector;
     private readonly IWinPeBootImageBuilder _bootImageBuilder;
     private readonly IWinPeAutonomousMediaStager _mediaStager;
@@ -30,6 +33,8 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
     private readonly IWinPeProtectedWorkRoot _protectedWorkRoot;
     private readonly IWinPeBuildFileSystem _fileSystem;
     private readonly Func<string?> _peAgentExecutableResolver;
+    private readonly WindowsImageCacheService? _imageCacheService;
+    private readonly Func<string, (long FreeBytes, string? DriveFormat)?> _volumeProbe;
 
     public WinPeAutonomousMediaGenerator(
         IWinPeEnvironmentDetector environmentDetector,
@@ -40,7 +45,9 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
         IExecutionEnvironment executionEnvironment,
         Func<string?> peAgentExecutableResolver,
         IWinPeBuildFileSystem? fileSystem = null,
-        IWinPeProtectedWorkRoot? protectedWorkRoot = null)
+        IWinPeProtectedWorkRoot? protectedWorkRoot = null,
+        WindowsImageCacheService? imageCacheService = null,
+        Func<string, (long FreeBytes, string? DriveFormat)?>? volumeProbe = null)
     {
         _environmentDetector = environmentDetector ?? throw new ArgumentNullException(nameof(environmentDetector));
         _bootImageBuilder = bootImageBuilder ?? throw new ArgumentNullException(nameof(bootImageBuilder));
@@ -51,6 +58,8 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
         _peAgentExecutableResolver = peAgentExecutableResolver ?? throw new ArgumentNullException(nameof(peAgentExecutableResolver));
         _fileSystem = fileSystem ?? RealWinPeBuildFileSystem.Instance;
         _protectedWorkRoot = protectedWorkRoot ?? new WindowsWinPeProtectedWorkRoot(fileSystem: _fileSystem);
+        _imageCacheService = imageCacheService;
+        _volumeProbe = volumeProbe ?? ProbeVolumeDefault;
     }
 
     public async Task<OperationResult<WinPeAutonomousMediaGenerationResult>> GenerateAsync(
@@ -210,6 +219,64 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
                 }
             }
 
+            // 9b. Imagem oficial incluída na mídia: baixar se ainda não veio pronta da GUI, e checar espaço/FAT32 antes do boot.wim.
+            var effectiveLocalImagePath = request.LocalImageSourcePath;
+            var effectiveOfficialHash = request.OfficialImageExpectedHash;
+            long imageSizeBytes = !string.IsNullOrWhiteSpace(effectiveLocalImagePath) && _fileSystem.FileExists(effectiveLocalImagePath)
+                ? _fileSystem.GetFileLength(effectiveLocalImagePath)
+                : 0;
+
+            if (request.Config.Image.Source == WinPeImageSource.IncludeOfficialEsd && string.IsNullOrWhiteSpace(effectiveLocalImagePath))
+            {
+                if (_imageCacheService is null)
+                {
+                    outcome = Fail(OperationErrorCode.InvalidArgument, "O serviço de download da imagem oficial não está configurado neste processo.");
+                    return await FinalizeWithCleanupAsync(env, session, bootBuildStarted, outcome, unhandled).ConfigureAwait(false);
+                }
+
+                var resolved = await _imageCacheService.ResolveImageAsync(request.Config.Image.Download, cancellationToken).ConfigureAwait(false);
+                if (!resolved.IsSuccess || resolved.Value is null)
+                {
+                    outcome = PropagateFailure(resolved, "Não foi possível localizar a imagem oficial no catálogo.");
+                    return await FinalizeWithCleanupAsync(env, session, bootBuildStarted, outcome, unhandled).ConfigureAwait(false);
+                }
+
+                imageSizeBytes = resolved.Value.SizeBytes;
+                var earlySpaceCheck = ValidateStorageAndFileSystem(target, protectedRoot, normalizedIsoPath, normalizedFolderOutput, request.Usb, imageSizeBytes);
+                if (!earlySpaceCheck.IsSuccess)
+                {
+                    outcome = Fail(earlySpaceCheck.ErrorCode, earlySpaceCheck.Message!);
+                    return await FinalizeWithCleanupAsync(env, session, bootBuildStarted, outcome, unhandled).ConfigureAwait(false);
+                }
+
+                var cacheDir = !string.IsNullOrWhiteSpace(request.ImageCacheDirectory)
+                    ? request.ImageCacheDirectory
+                    : Path.Combine(session.RunDirectory, "official-image");
+                var dlResult = await _imageCacheService.EnsureDownloadedAsync(
+                    request.Config.Image.Download,
+                    cacheDir,
+                    ScaleProgress(progress, "esd.download", 5, 25),
+                    cancellationToken).ConfigureAwait(false);
+                if (!dlResult.IsSuccess)
+                {
+                    outcome = PropagateFailure(dlResult, "Falha ao baixar a imagem oficial do Windows.");
+                    return await FinalizeWithCleanupAsync(env, session, bootBuildStarted, outcome, unhandled).ConfigureAwait(false);
+                }
+
+                effectiveLocalImagePath = dlResult.Value.FilePath;
+                effectiveOfficialHash = dlResult.Value.Image.Hash;
+                imageSizeBytes = dlResult.Value.Image.SizeBytes;
+            }
+            else if (imageSizeBytes > 0)
+            {
+                var spaceCheck = ValidateStorageAndFileSystem(target, protectedRoot, normalizedIsoPath, normalizedFolderOutput, request.Usb, imageSizeBytes);
+                if (!spaceCheck.IsSuccess)
+                {
+                    outcome = Fail(spaceCheck.ErrorCode, spaceCheck.Message!);
+                    return await FinalizeWithCleanupAsync(env, session, bootBuildStarted, outcome, unhandled).ConfigureAwait(false);
+                }
+            }
+
             progress?.Report(new OperationProgress("winpe.validate", 5, "Pré-validação concluída. Iniciando construção do boot.wim..."));
 
             // 10. Se houver drivers para injetar no boot.wim, copia-os para pasta protegida pulando reparse points.
@@ -263,7 +330,9 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
                     DriversSourceDirectory: request.DriversSourceDirectory,
                     PackagesSourceDirectory: request.PackagesSourceDirectory,
                     BootstrapSourceDirectory: request.BootstrapSourceDirectory,
-                    LocalImageSourcePath: request.LocalImageSourcePath),
+                    LocalImageSourcePath: effectiveLocalImagePath,
+                    WindowsReleasesCatalogJson: request.WindowsReleasesCatalogJson,
+                    OfficialImageExpectedHash: effectiveOfficialHash),
                 ScaleProgress(progress, "winpe.stage", 55, 80),
                 cancellationToken).ConfigureAwait(false);
 
@@ -676,18 +745,30 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
                     $"A imagem local '{request.LocalImageSourcePath}' é um link simbólico (reparse point) e foi recusada por segurança.");
             }
 
-            var extOk = request.LocalImageSourcePath.EndsWith(".esd", StringComparison.OrdinalIgnoreCase)
-                || request.LocalImageSourcePath.EndsWith(".wim", StringComparison.OrdinalIgnoreCase)
-                || request.LocalImageSourcePath.EndsWith(".swm", StringComparison.OrdinalIgnoreCase);
+            var isIncludeOfficial = request.Config.Image.Source == WinPeImageSource.IncludeOfficialEsd;
+            var extOk = isIncludeOfficial
+                ? request.LocalImageSourcePath.EndsWith(".esd", StringComparison.OrdinalIgnoreCase)
+                : request.LocalImageSourcePath.EndsWith(".esd", StringComparison.OrdinalIgnoreCase)
+                    || request.LocalImageSourcePath.EndsWith(".wim", StringComparison.OrdinalIgnoreCase)
+                    || request.LocalImageSourcePath.EndsWith(".swm", StringComparison.OrdinalIgnoreCase);
             if (!extOk)
-                return OperationResult.Fail(OperationErrorCode.InvalidArgument, "A imagem local deve ter extensão .esd, .wim ou .swm.");
+            {
+                return OperationResult.Fail(
+                    OperationErrorCode.InvalidArgument,
+                    isIncludeOfficial
+                        ? "A imagem oficial incluída na mídia deve ter extensão .esd."
+                        : "A imagem local deve ter extensão .esd, .wim ou .swm.");
+            }
 
             if (_fileSystem.GetFileLength(request.LocalImageSourcePath) <= 0)
                 return OperationResult.Fail(OperationErrorCode.InvalidArgument, $"A imagem local '{request.LocalImageSourcePath}' está vazia.");
 
-            var naming = WinPeLocalImageNaming.Validate(request.Config.Image.Local, request.LocalImageSourcePath);
-            if (!naming.IsSuccess)
-                return naming;
+            if (!isIncludeOfficial)
+            {
+                var naming = WinPeLocalImageNaming.Validate(request.Config.Image.Local, request.LocalImageSourcePath);
+                if (!naming.IsSuccess)
+                    return naming;
+            }
         }
 
         if (request.Config.Oem.Enabled
@@ -973,6 +1054,101 @@ public sealed class WinPeAutonomousMediaGenerator : IWinPeAutonomousMediaGenerat
             failed.ErrorCode == OperationErrorCode.None ? OperationErrorCode.Unknown : failed.ErrorCode,
             failed.Message ?? fallbackMessage,
             failed.NativeExitCode);
+
+    private OperationResult ValidateStorageAndFileSystem(
+        WinPeOutputTarget target,
+        string protectedRoot,
+        string? normalizedIsoPath,
+        string? normalizedFolderOutput,
+        WinPeUsbTarget? usb,
+        long imageSizeBytes)
+    {
+        var requiredBytes = imageSizeBytes + EstimatedWinPeOverheadBytes;
+
+        if (_volumeProbe(protectedRoot) is { } workVol && workVol.FreeBytes < requiredBytes)
+        {
+            return OperationResult.Fail(
+                OperationErrorCode.Unknown,
+                $"Espaço livre insuficiente em '{Path.GetPathRoot(protectedRoot)}' para montar a mídia com a imagem ({FormatGib(requiredBytes)} necessários, {FormatGib(workVol.FreeBytes)} disponíveis).");
+        }
+
+        switch (target)
+        {
+            case WinPeOutputTarget.Folder when !string.IsNullOrWhiteSpace(normalizedFolderOutput):
+                if (_volumeProbe(normalizedFolderOutput) is { } folderVol)
+                {
+                    if (imageSizeBytes >= Fat32LimitBytes && IsFatFormat(folderVol.DriveFormat))
+                    {
+                        return OperationResult.Fail(
+                            OperationErrorCode.InvalidArgument,
+                            $"A unidade de destino ('{folderVol.DriveFormat}') não suporta arquivos de 4 GB ou mais. Escolha uma pasta em unidade NTFS ou exFAT.");
+                    }
+
+                    if (folderVol.FreeBytes < requiredBytes)
+                    {
+                        return OperationResult.Fail(
+                            OperationErrorCode.Unknown,
+                            $"Espaço livre insuficiente na pasta de destino ({FormatGib(requiredBytes)} necessários, {FormatGib(folderVol.FreeBytes)} disponíveis).");
+                    }
+                }
+                break;
+
+            case WinPeOutputTarget.Iso when !string.IsNullOrWhiteSpace(normalizedIsoPath):
+                if (_volumeProbe(normalizedIsoPath) is { } isoVol)
+                {
+                    if (requiredBytes >= Fat32LimitBytes && IsFatFormat(isoVol.DriveFormat))
+                    {
+                        return OperationResult.Fail(
+                            OperationErrorCode.InvalidArgument,
+                            $"A unidade onde a ISO seria salva ('{isoVol.DriveFormat}') não suporta arquivos de 4 GB ou mais. Escolha uma unidade NTFS ou exFAT.");
+                    }
+
+                    if (isoVol.FreeBytes < requiredBytes)
+                    {
+                        return OperationResult.Fail(
+                            OperationErrorCode.Unknown,
+                            $"Espaço livre insuficiente para gerar a imagem ISO ({FormatGib(requiredBytes)} necessários, {FormatGib(isoVol.FreeBytes)} disponíveis).");
+                    }
+                }
+                break;
+
+            case WinPeOutputTarget.UsbDualPartition when usb is not null:
+                var availableNtfsBytes = usb.ExpectedSizeBytes - WinPeUsbMediaCreator.Fat32PartitionSizeBytes - WinPeUsbMediaCreator.NtfsOverheadMarginBytes;
+                if (availableNtfsBytes < imageSizeBytes)
+                {
+                    return OperationResult.Fail(
+                        OperationErrorCode.InvalidArgument,
+                        $"O pendrive selecionado não comporta a imagem do Windows ({FormatGib(imageSizeBytes)} na partição NTFS, mas apenas {FormatGib(Math.Max(0, availableNtfsBytes))} disponíveis). Use um pendrive maior.");
+                }
+                break;
+        }
+
+        return OperationResult.Ok();
+    }
+
+    private static bool IsFatFormat(string? format) =>
+        !string.IsNullOrWhiteSpace(format)
+        && (format.Equals("FAT32", StringComparison.OrdinalIgnoreCase)
+            || format.Equals("FAT", StringComparison.OrdinalIgnoreCase));
+
+    private static string FormatGib(long bytes) =>
+        $"{bytes / (1024.0 * 1024.0 * 1024.0):0.0} GB";
+
+    private static (long FreeBytes, string? DriveFormat)? ProbeVolumeDefault(string path)
+    {
+        try
+        {
+            var root = Path.GetPathRoot(Path.GetFullPath(path));
+            if (root is not [_, ':', ..])
+                return null;
+            var info = new DriveInfo(root);
+            return info.IsReady ? (info.AvailableFreeSpace, info.DriveFormat) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+    }
 
     private static OperationResult<WinPeAutonomousMediaGenerationResult> Fail(
         OperationErrorCode code,

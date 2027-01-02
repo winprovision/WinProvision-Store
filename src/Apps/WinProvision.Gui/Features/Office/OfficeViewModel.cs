@@ -324,6 +324,27 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
                 Environment.NewLine + string.Format(Localizer.T("{0} without: {1}"),
                     ProductName(product.ProductId), string.Join(", ", product.ExcludedApps))));
 
+    /// <summary>O usuário marcou ou desmarcou algo: o que vem marcado do Office já instalado não é escolha dele.</summary>
+    public bool HasUserSelection { get; private set; }
+
+    private bool _preselecting;
+
+    /// <summary>Um <c>configuration.xml</c> por plano dos aplicativos marcados, na ordem da instalação.</summary>
+    public OperationResult<IReadOnlyList<string>> BuildConfigurationXmls()
+    {
+        var files = new List<string>();
+        foreach (var plan in BuildPlans(SelectedIds()))
+        {
+            var xml = OfficeConfigurationBuilder.Build(plan);
+            if (!xml.IsSuccess || xml.Value is null)
+                return OperationResults.Fail<IReadOnlyList<string>>(xml.ErrorCode, xml.Message ?? Localizer.T("Invalid Office configuration."));
+
+            files.Add(xml.Value);
+        }
+
+        return OperationResults.Ok<IReadOnlyList<string>>(files);
+    }
+
     /// <summary>Lê o Office instalado e marca o que já está nele, para uma instalação não removê-lo.</summary>
     public void Refresh()
     {
@@ -339,8 +360,10 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
         PublishApps();
         if (first && _installed is not null)
         {
+            _preselecting = true;
             foreach (var row in _apps.Where(row => _installed.HasApp((string)row.Source!)))
                 row.IsSelected = true;
+            _preselecting = false;
         }
 
         OnPropertyChanged(nameof(VersionChoices));
@@ -352,6 +375,10 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
     }
 
     public IReadOnlyList<string> SelectedIds() => [.. _apps.Where(row => row.IsSelected).Select(row => (string)row.Source!)];
+
+    public IReadOnlyList<string> SelectedNames() => [.. _apps.Where(row => row.IsSelected).Select(row => row.Title)];
+
+    public object? ImageOf(string name) => _apps.FirstOrDefault(row => row.Title == name)?.Image;
 
     partial void OnSelectedProductChanged(OfficeChoice value) => PublishApps();
 
@@ -401,6 +428,7 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
                 {
                     if (e.PropertyName != nameof(ExtensionItemViewModel.IsSelected))
                         return;
+                    HasUserSelection |= !_preselecting;
                     Describe(row, app);
                     SelectionChanged();
                 };

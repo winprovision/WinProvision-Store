@@ -214,7 +214,7 @@ public sealed class WinPeGenerateWorkerTests
     [Fact]
     public void WorkerProtocol_WhenJsonOmitsOptionalProperties_PreservesDefaultValues()
     {
-        var partialJson = """{"config":{"schemaVersion":1,"mediaId":"11111111-2222-3333-4444-555555555555"}}"""u8.ToArray();
+        var partialJson = """{"config":{"schemaVersion":3,"mediaId":"11111111-2222-3333-4444-555555555555"}}"""u8.ToArray();
         var sha = WinPeWorkerProtocol.ComputeSha256Hex(partialJson);
 
         var parsed = WinPeWorkerProtocol.VerifyAndDeserializeRequest(partialJson, sha);

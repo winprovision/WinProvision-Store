@@ -11,7 +11,7 @@ using WinProvision.Platform.Localization;
 namespace WinProvision.Gui.Features.Provisioning;
 
 /// <summary>
-/// Monta as quatro abas uma vez só (o estado de cada uma sobrevive à troca) e liga os diálogos e seletores de arquivo.
+/// Monta as cinco abas uma vez só (o estado de cada uma sobrevive à troca) e liga os diálogos e seletores de arquivo.
 /// Os ligados são ancorados aqui, e não nas abas: uma exportação pode partir de uma aba enquanto a dona do comando está fora da tela.
 /// </summary>
 public sealed partial class ProvisioningHubView : UserControl
@@ -24,16 +24,30 @@ public sealed partial class ProvisioningHubView : UserControl
 
         Attach(model.Settings);
         Attach(model.App);
+        Attach(model.WinPe);
 
         var media = new WinPeView { DataContext = model.WinPe };
         media.FindControl<ContentControl>("CardsHost")!.Content = new ProvisioningMediaCardsView { DataContext = model };
+        media.FindControl<ContentControl>("AppHost")!.Content = new ProvisioningMediaAppView { DataContext = model };
         media.FindControl<ContentControl>("WarningHost")!.Content = new ProvisioningMediaWarningView { DataContext = model };
         media.FindControl<ContentControl>("ExportsHost")!.Content = new ProvisioningExportsView { DataContext = model };
 
-        this.FindControl<TabItem>("SettingsTabItem")!.Content = new ProvisioningPageView { DataContext = model.Settings };
-        this.FindControl<TabItem>("ProgramsTabItem")!.Content = new AppPageView { DataContext = model.App };
-        this.FindControl<TabItem>("WindowsTabItem")!.Content = new ProvisioningWindowsView { DataContext = model.Settings };
-        this.FindControl<TabItem>("MediaTabItem")!.Content = media;
+        // Criadas uma vez; só a aba escolhida fica na árvore, como num TabControl.
+        Control[] views =
+        [
+            new WinPeConfigView { DataContext = model.WinPe },
+            new ProvisioningWindowsView { DataContext = model },
+            new ProvisioningPageView { DataContext = model.Settings },
+            new AppPageView { DataContext = model },
+            media,
+        ];
+        var host = this.FindControl<ContentControl>("TabHost")!;
+        host.Content = views[model.SelectedTab];
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ProvisioningHubViewModel.SelectedTab))
+                host.Content = views[model.SelectedTab];
+        };
     }
 
     public ProvisioningHubViewModel Model { get; }
@@ -60,6 +74,15 @@ public sealed partial class ProvisioningHubView : UserControl
         model.Confirm = () => MessageDialog.ShowAsync(this, Localizer.T("Apply to this PC"),
             Localizer.T("The chosen settings, collection and Office will be applied to this computer now. Continue?"),
             Localizer.T("Apply to this PC"));
+        model.OpenOffice = () => (TopLevel.GetTopLevel(this)?.DataContext as MainWindowViewModel)?.Navigate(NavKeys.Office);
+    }
+
+    private void Attach(WinPeViewModel model)
+    {
+        model.PickOpenFile = patterns => PickOpenAsync(null, patterns);
+        model.PickSaveFile = PickSaveAsync;
+        model.PickFolder = PickFolderAsync;
+        model.ConfirmUsbErase = candidate => WinPeUsbConfirmDialog.ShowAsync(this, candidate);
     }
 
     private Task<string?> PromptAsync(string title, string label, string initial) =>
@@ -101,7 +124,9 @@ public sealed partial class ProvisioningHubView : UserControl
         var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             SuggestedFileName = name,
-            FileTypeChoices = [new FilePickerFileType(extension.ToUpperInvariant()) { Patterns = [$"*.{extension}"] }],
+            FileTypeChoices = string.IsNullOrWhiteSpace(extension)
+                ? null
+                : [new FilePickerFileType(extension.ToUpperInvariant()) { Patterns = [$"*.{extension}"] }],
         });
         return file?.TryGetLocalPath();
     }

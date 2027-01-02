@@ -51,7 +51,7 @@ public sealed partial class WaitPageViewModel : ObservableObject
     [ObservableProperty] private string _message = "Preparando...";
 }
 
-public sealed record ReleaseOption(WindowsRelease Value, string Label);
+public sealed record ReleaseOption(WindowsReleaseInfo Value, string Label);
 
 /// <summary>Etapa 1 "Sistema": origem da imagem, versão/idioma (download) e edição.</summary>
 public sealed partial class SystemPageViewModel : ObservableObject
@@ -62,6 +62,13 @@ public sealed partial class SystemPageViewModel : ObservableObject
     public required string LocalImageSubtitle { get; init; }
     public required bool HasLocalEditionList { get; init; }
     public string? LocalDefaultEditionText { get; init; }
+    public bool RestrictToMediaImage { get; init; }
+    public string? MediaLanguageText { get; init; }
+    public bool IsSingleFixedLocalChoice { get; init; }
+    public bool ShowSourceSelector => !RestrictToMediaImage;
+    public bool HasMediaLanguageText => !string.IsNullOrWhiteSpace(MediaLanguageText);
+    public bool ShowLocalEditionSelector => HasLocalEditionList && !IsSingleFixedLocalChoice;
+    public bool ShowLocalFixedEdition => !HasLocalEditionList || IsSingleFixedLocalChoice;
 
     public required ICommand SelectDownloadCommand { get; init; }
     public required ICommand SelectLocalCommand { get; init; }

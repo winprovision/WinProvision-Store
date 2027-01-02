@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
+             xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
+             x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningMediaAppView"
+             x:DataType="vm:ProvisioningHubViewModel">
+  <Border Classes="pv-card split" IsEnabled="{Binding !WinPe.IsBusy}">
+    <StackPanel>
+      <Border Classes="pv-head"><TextBlock Classes="pv-section" Text="{t:Translate MSI installer and App folder}"/></Border>
+      <StackPanel Classes="pv-body" Spacing="12">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="{t:Translate MSI installer}"/>
+            <TextBlock Classes="pv-hint" Text="{Binding App.MsiText}" IsVisible="{Binding App.HasMsi}"/>
+            <TextBlock Classes="pv-hint" Text="{t:Translate Official release default}" IsVisible="{Binding !App.HasMsi}"/>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            <Button Content="{t:Translate Remove}" Command="{Binding App.RemoveMsiCommand}" IsVisible="{Binding App.HasMsi}" MinHeight="32"/>
+            <Button Content="{t:Translate Choose MSI...}" Command="{Binding App.PickMsiCommand}" MinHeight="32"/>
+          </StackPanel>
+        </Grid>
+        <Border Height="1" Background="{DynamicResource SettingsCardBorderBrush}"/>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="{t:Translate Custom App folder (optional)}"/>
+            <TextBlock Classes="pv-hint" Text="{t:Translate Uses the Settings and Programs tabs}"
+                       IsVisible="{Binding WinPe.Config.BootstrapSourceDirectory, Converter={x:Static StringConverters.IsNullOrEmpty}}"/>
+          </StackPanel>
+          <Button Grid.Column="1" Content="{t:Translate Choose folder...}" Command="{Binding WinPe.BrowseBootstrapFolderCommand}" MinHeight="32"/>
+        </Grid>
+        <!-- Só aparece com uma pasta escolhida: apagar o campo volta a usar as abas. -->
+        <TextBox Text="{Binding WinPe.Config.BootstrapSourceDirectory}"
+                 IsVisible="{Binding WinPe.Config.BootstrapSourceDirectory, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

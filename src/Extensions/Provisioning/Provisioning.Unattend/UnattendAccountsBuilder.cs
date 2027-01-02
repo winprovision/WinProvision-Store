@@ -29,7 +29,7 @@ internal static class UnattendAccountsBuilder
         else if (c.Accounts.Lockout == UnattendLockoutMode.Custom)
             c.System.Add(Invariant($"net.exe accounts /lockoutthreshold:{c.Accounts.LockoutThreshold} /lockoutduration:{c.Accounts.LockoutDurationMinutes} /lockoutwindow:{c.Accounts.LockoutWindowMinutes};"));
 
-        if (c.General.BypassNetworkRequirement)
+        if (c.General.BypassNetworkRequirement && !c.IsWindows10)
             c.MachineRegistry(@"SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE", "BypassNRO", 1);
     }
 

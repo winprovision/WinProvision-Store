@@ -71,5 +71,10 @@
   "Once per user": "Once per user",
   "PowerShell (.ps1)": "PowerShell (.ps1)",
   "3. System": "3. System",
-  "4. Advanced": "4. Advanced"
+  "4. Advanced": "4. Advanced",
+  "Answer file source": "Answer file source",
+  "Edition in XML": "Edition in XML",
+  "Use selector edition": "Use selector edition",
+  "Disable all or Enable all skips the express OOBE privacy screens automatically.": "Disable all or Enable all skips the express OOBE privacy screens automatically.",
+  "Windows 11 requirements · offline install · product key · PowerShell windows": "Windows 11 requirements · offline install · product key · PowerShell windows"
 }

@@ -23,6 +23,7 @@
   "Enterprise N": "Enterprise N",
   "The {0} XML must have a '{1}' root element.": "O XML de {0} precisa ter '{1}' como elemento raiz.",
   "The {0} XML is not well-formed.": "O XML de {0} está malformado.",
+  "The XML file is too large.": "O arquivo XML é grande demais.",
   "The file is not valid XML: {0}": "O arquivo não é um XML válido: {0}",
   "Unknown configuration pass: '{0}'.": "Fase de configuração desconhecida: '{0}'.",
   "The configuration pass '{0}' appears more than once.": "A fase de configuração '{0}' aparece mais de uma vez.",

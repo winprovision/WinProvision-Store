@@ -40,7 +40,10 @@ public sealed class WinPeConfigTests
                 Source = WinPeImageSource.DownloadEsd,
                 Download = new WinPeDownloadImageConfig
                 {
-                    Release = WindowsRelease.Windows11Version26H2,
+                    ReleaseId = "win11-26h2",
+                    ReleaseLabel = "Windows 11 26H2",
+                    CatalogUrl = "https://download.microsoft.com/download/94d0e279-394d-40cf-a23a-3f466694fe27/products.xml",
+                    CatalogFormat = WindowsCatalogFormat.Xml,
                     LanguageCode = "en-us",
                     Architecture = "x64",
                     EditionId = "Enterprise",
@@ -141,7 +144,7 @@ public sealed class WinPeConfigTests
     {
         const string validJson = """
         {
-          "schemaVersion": 2,
+          "schemaVersion": 3,
           "mode": "autonomous",
           "mediaId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
           "image": {
@@ -173,7 +176,8 @@ public sealed class WinPeConfigTests
 
         const string unknownFieldJson = """
         {
-          "schemaVersion": 1,
+          "schemaVersion": 3,
+          "mediaId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
           "campoInexistente": true
         }
         """;
@@ -182,9 +186,32 @@ public sealed class WinPeConfigTests
         Assert.False(rejected.IsSuccess);
     }
 
+    [Fact]
+    public void ConfigDeserializationRejectsSchemaVersion2WithClearMessage()
+    {
+        const string legacyV2 = """
+        {
+          "schemaVersion": 2,
+          "mediaId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+          "image": {
+            "source": "downloadEsd",
+            "download": {
+              "release": "Windows11Version25H2"
+            }
+          }
+        }
+        """;
+
+        var rejected = WinPeConfigSerializer.DeserializeConfig(legacyV2);
+        Assert.False(rejected.IsSuccess);
+        Assert.Contains("não suportada", rejected.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("2", rejected.Message, StringComparison.Ordinal);
+        Assert.Contains("3", rejected.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("""{ "mediaId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" }""")]
-    [InlineData("""{ "schemaVersion": 1 }""")]
+    [InlineData("""{ "schemaVersion": 3 }""")]
     public void ConfigDeserializationRequiresSchemaVersionAndMediaId(string json)
     {
         Assert.False(WinPeConfigSerializer.DeserializeConfig(json).IsSuccess);
@@ -194,7 +221,7 @@ public sealed class WinPeConfigTests
     public void ConfigDeserializationKeepsSafeDefaultsForAbsentFields()
     {
         var parsed = WinPeConfigSerializer.DeserializeConfig(
-            """{ "schemaVersion": 1, "mediaId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "disk": {}, "safety": {} }""");
+            """{ "schemaVersion": 3, "mediaId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "disk": {}, "safety": {} }""");
 
         Assert.True(parsed.IsSuccess, parsed.Message);
         Assert.Equal(30, parsed.Value!.Safety.CountdownSeconds);

@@ -36,6 +36,9 @@ public static partial class WinPeConfigValidator
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9]*$")]
     private static partial Regex EditionIdPattern();
 
+    [GeneratedRegex("^[a-z0-9-]+$")]
+    private static partial Regex ReleaseIdPattern();
+
     public static WinPeConfigValidationResult Validate(WinPeAutonomousConfig config)
     {
         ArgumentNullException.ThrowIfNull(config);
@@ -99,13 +102,19 @@ public static partial class WinPeConfigValidator
         }
         else
         {
-            if (!Enum.IsDefined(image.Download.Release))
-                error("image.download.release", "Versão do Windows inválida.");
+            if (string.IsNullOrWhiteSpace(image.Download.ReleaseId) || !ReleaseIdPattern().IsMatch(image.Download.ReleaseId))
+                error("image.download.releaseId", $"Identificador de versão inválido: '{image.Download.ReleaseId}'.");
+
+            if (!Enum.IsDefined(image.Download.CatalogFormat))
+                error("image.download.catalogFormat", "Formato de catálogo inválido.");
+
+            if (!WindowsReleaseCatalog.IsTrustedCatalogUrl(image.Download.CatalogUrl))
+                error("image.download.catalogUrl", $"URL de catálogo não confiável: '{image.Download.CatalogUrl}'. Use HTTPS em download.microsoft.com ou go.microsoft.com.");
 
             if (!Enum.IsDefined(image.Download.Strategy))
                 error("image.download.strategy", "Estratégia de download inválida.");
 
-            if (image.Source == WinPeImageSource.DownloadEsd)
+            if (image.Source is WinPeImageSource.DownloadEsd or WinPeImageSource.IncludeOfficialEsd)
             {
                 if (string.IsNullOrWhiteSpace(image.Download.LanguageCode)
                     || !CatalogLanguagePattern().IsMatch(image.Download.LanguageCode))

@@ -236,4 +236,29 @@ public sealed class UiLayoutStoreTests : IDisposable
             UiLayoutStore.Current = previous;
         }
     }
+
+    [Fact]
+    public void LegacyProvisioningTargetWithoutVersionPinnedFollowsLatestInsteadOf25H2()
+    {
+        Directory.CreateDirectory(_tempDir);
+        File.WriteAllText(_layoutPath, """
+        {
+          "SchemaVersion": 1,
+          "ProvisioningTarget": {
+            "OsFamily": "win11",
+            "Version": "25H2",
+            "Edition": "enterprise",
+            "Architecture": "x64"
+          }
+        }
+        """, new UTF8Encoding(false));
+
+        var store = new UiLayoutStore(_layoutPath);
+        var saved = store.GetProvisioningTarget();
+
+        Assert.NotNull(saved);
+        Assert.False(saved.VersionPinned);
+        Assert.Null(saved.Version);
+        Assert.Equal("enterprise", saved.Edition);
+    }
 }

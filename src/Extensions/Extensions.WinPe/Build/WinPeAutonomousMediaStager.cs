@@ -101,14 +101,17 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
             answerBytes = answerLoad.Value;
         }
 
-        // 4. Validar imagem local (obrigatória no modo LocalMedia, opcional no modo DownloadEsd).
+        // 4. Validar imagem local (obrigatória no modo LocalMedia/IncludeOfficialEsd, opcional no modo DownloadEsd).
         IReadOnlyList<string> localImageParts = [];
-        if (request.Config.Image.Source == WinPeImageSource.LocalMedia
+        var isIncludeOfficial = request.Config.Image.Source == WinPeImageSource.IncludeOfficialEsd;
+        if (request.Config.Image.Source is WinPeImageSource.LocalMedia or WinPeImageSource.IncludeOfficialEsd
             && string.IsNullOrWhiteSpace(request.LocalImageSourcePath))
         {
             return Fail(
                 OperationErrorCode.InvalidArgument,
-                "O modo de imagem local exige informar o caminho do arquivo .esd, .wim ou .swm.");
+                isIncludeOfficial
+                    ? "O modo de imagem oficial incluída exige o caminho do arquivo .esd já baixado."
+                    : "O modo de imagem local exige informar o caminho do arquivo .esd, .wim ou .swm.");
         }
 
         if (!string.IsNullOrWhiteSpace(request.LocalImageSourcePath))
@@ -119,24 +122,31 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
 
             localImageParts = localValidation.Value;
 
-            var namingValidation = WinPeLocalImageNaming.Validate(
-                request.Config.Image.Local,
-                localImageParts[0]);
-            if (!namingValidation.IsSuccess)
-                return Fail(namingValidation.ErrorCode, namingValidation.Message!);
-
-            var expectedSha256 = request.Config.Image.Local.ExpectedSha256;
-            if (!string.IsNullOrWhiteSpace(expectedSha256))
+            if (!isIncludeOfficial)
             {
-                var actualSha256 = await _fileSystem
-                    .ComputeSha256HexAsync(localImageParts[0], cancellationToken)
-                    .ConfigureAwait(false);
-                if (!string.Equals(actualSha256, expectedSha256, StringComparison.OrdinalIgnoreCase))
+                var namingValidation = WinPeLocalImageNaming.Validate(
+                    request.Config.Image.Local,
+                    localImageParts[0]);
+                if (!namingValidation.IsSuccess)
+                    return Fail(namingValidation.ErrorCode, namingValidation.Message!);
+
+                var expectedSha256 = request.Config.Image.Local.ExpectedSha256;
+                if (!string.IsNullOrWhiteSpace(expectedSha256))
                 {
-                    return Fail(
-                        OperationErrorCode.HashMismatch,
-                        $"O SHA-256 da imagem local '{localImageParts[0]}' não confere (esperado {expectedSha256.ToLowerInvariant()}, obtido {actualSha256}).");
+                    var actualSha256 = await _fileSystem
+                        .ComputeSha256HexAsync(localImageParts[0], cancellationToken)
+                        .ConfigureAwait(false);
+                    if (!string.Equals(actualSha256, expectedSha256, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Fail(
+                            OperationErrorCode.HashMismatch,
+                            $"O SHA-256 da imagem local '{localImageParts[0]}' não confere (esperado {expectedSha256.ToLowerInvariant()}, obtido {actualSha256}).");
+                    }
                 }
+            }
+            else if (!localImageParts[0].EndsWith(".esd", StringComparison.OrdinalIgnoreCase))
+            {
+                return Fail(OperationErrorCode.InvalidArgument, "A imagem oficial incluída na mídia deve ser um arquivo .esd.");
             }
         }
 
@@ -290,14 +300,16 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
                 cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
-        // 11. Copiar imagem local opcional (.esd, .wim ou sequência .swm).
+        // 11. Copiar imagem local opcional (.esd, .wim ou sequência .swm) — sempre fora do boot.wim.
         var copiedLocalImages = new List<string>();
         if (localImageParts.Count > 0)
         {
-            progress?.Report(new OperationProgress("media.image", 70, "Copiando imagem local do Windows para a mídia..."));
-            var targetSearchDir = request.Config.Image.Local.SearchDirs is { Count: > 0 }
-                ? request.Config.Image.Local.SearchDirs[0]
-                : "sources";
+            progress?.Report(new OperationProgress("media.image", 70, "Copiando imagem do Windows para a mídia..."));
+            var targetSearchDir = isIncludeOfficial
+                ? "sources"
+                : request.Config.Image.Local.SearchDirs is { Count: > 0 }
+                    ? request.Config.Image.Local.SearchDirs[0]
+                    : "sources";
             var targetImageDir = ResolveSafeSubpath(outputDir, targetSearchDir);
             if (targetImageDir is null)
                 return Fail(OperationErrorCode.InvalidArgument, $"Diretório de imagem local inseguro: '{targetSearchDir}'.");
@@ -308,12 +320,52 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
             {
                 var sourceFile = localImageParts[0];
                 var extension = Path.GetExtension(sourceFile);
-                var targetFileName = !string.IsNullOrWhiteSpace(request.Config.Image.Local.FileName)
-                    ? request.Config.Image.Local.FileName
-                    : $"install{extension.ToLowerInvariant()}";
+                var targetFileName = isIncludeOfficial
+                    ? "install.esd"
+                    : !string.IsNullOrWhiteSpace(request.Config.Image.Local.FileName)
+                        ? request.Config.Image.Local.FileName
+                        : $"install{extension.ToLowerInvariant()}";
                 var destination = Path.Combine(targetImageDir, targetFileName);
                 await _fileSystem.CopyFileAsync(sourceFile, destination, overwrite: true, cancellationToken).ConfigureAwait(false);
                 copiedLocalImages.Add(destination);
+
+                // Para imagem oficial incluída, confere o hash do arquivo que DE FATO foi gravado na mídia (sem TOCTOU)
+                // e normaliza o winpe-config.json da mídia para LocalMedia resolvido por EditionId (nunca índice fixo).
+                if (isIncludeOfficial)
+                {
+                    progress?.Report(new OperationProgress("media.image.verify", 80, "Conferindo integridade da imagem gravada na mídia..."));
+                    var stagedSha256 = await _fileSystem.ComputeSha256HexAsync(destination, cancellationToken).ConfigureAwait(false);
+                    var expectedHash = request.OfficialImageExpectedHash;
+                    if (!string.IsNullOrWhiteSpace(expectedHash))
+                    {
+                        var hashMatches = expectedHash.Length == 64
+                            ? string.Equals(stagedSha256, expectedHash, StringComparison.OrdinalIgnoreCase)
+                            : await WindowsImageCacheService.VerifyHashAsync(destination, expectedHash, cancellationToken).ConfigureAwait(false);
+                        if (!hashMatches)
+                        {
+                            TryDeleteFile(destination);
+                            return Fail(
+                                OperationErrorCode.HashMismatch,
+                                "A imagem oficial gravada na mídia não confere com o hash do catálogo e foi removida.");
+                        }
+                    }
+
+                    effectiveConfig = effectiveConfig with
+                    {
+                        Image = effectiveConfig.Image with
+                        {
+                            Source = WinPeImageSource.LocalMedia,
+                            Local = new WinPeLocalImageConfig
+                            {
+                                FileName = "install.esd",
+                                SearchDirs = ["sources"],
+                                EditionId = effectiveConfig.Image.Download.EditionId,
+                                EditionIndex = null,
+                                ExpectedSha256 = stagedSha256,
+                            },
+                        },
+                    };
+                }
             }
             else
             {
@@ -332,11 +384,18 @@ public sealed class WinPeAutonomousMediaStager : IWinPeAutonomousMediaStager
             }
         }
 
-        // 12. Gravar WinProvision\WinPE\winpe-config.json.
+        // 12. Gravar WinProvision\WinPE\winpe-config.json e snapshot de windows-releases.json.
         progress?.Report(new OperationProgress("media.config", 88, $"Gravando {ProvisioningMediaLayout.WinPeConfigRelativePath}..."));
         var configPath = Path.Combine(winPeDir, WinPeAutonomousConfig.DefaultFileName);
         var configJson = WinPeConfigSerializer.SerializeConfig(effectiveConfig);
         await _fileSystem.WriteAllTextAsync(configPath, configJson, Utf8NoBom, cancellationToken).ConfigureAwait(false);
+
+        var releasesJson = !string.IsNullOrWhiteSpace(request.WindowsReleasesCatalogJson)
+            && WindowsReleaseCatalog.TryParseAndValidate(request.WindowsReleasesCatalogJson).IsSuccess
+            ? request.WindowsReleasesCatalogJson
+            : WindowsReleaseCatalog.GetEmbeddedJson();
+        var releasesPath = Path.Combine(winPeDir, ProvisioningMediaLayout.WinPeWindowsReleasesFileName);
+        await _fileSystem.WriteAllTextAsync(releasesPath, releasesJson, Utf8NoBom, cancellationToken).ConfigureAwait(false);
 
         // 13. Gerar e gravar WinProvision\WinPE\winpe-manifest.json com SHA-256 de todos os arquivos protegidos.
         progress?.Report(new OperationProgress("media.manifest", 95, $"Gerando {ProvisioningMediaLayout.WinPeManifestRelativePath}..."));

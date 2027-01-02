@@ -1,3 +1,4 @@
+using WinProvision.Extensions.WinPe.Disk;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -5,6 +6,7 @@ using WinProvision.Contracts.Provisioning;
 using WinProvision.Contracts.WinPe;
 using WinProvision.Extensions.WinPe;
 using WinProvision.Platform.Localization;
+using WinProvision.Providers.Provisioning.Unattend;
 
 namespace WinProvision.Gui.Features.WinPe;
 
@@ -27,14 +29,14 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         ];
         ImageSources =
         [
-            new(WinPeImageSource.DownloadEsd, Localizer.T("Download official ESD in WinPE")),
-            new(WinPeImageSource.LocalMedia, Localizer.T("Local image file (ESD / WIM / SWM)")),
+            new(WinPeImageSource.DownloadEsd, Localizer.T("Download in WinPE")),
+            new(WinPeImageSource.IncludeOfficialEsd, Localizer.T("Download and include on media")),
+            new(WinPeImageSource.LocalMedia, Localizer.T("Use local file")),
         ];
         WindowsReleases =
         [
-            new(WindowsRelease.Windows11Version24H2, "Windows 11 24H2"),
-            new(WindowsRelease.Windows11Version25H2, "Windows 11 25H2"),
-            new(WindowsRelease.Windows11Version26H2, "Windows 11 26H2"),
+            .. WindowsReleaseCatalog.LoadEmbedded().Releases
+                .Select(r => new WinPeChoice<WindowsReleaseInfo>(r, r.DisplayName)),
         ];
         DownloadStrategies =
         [
@@ -84,8 +86,8 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         ];
         AnswerFileModes =
         [
-            new(WinPeAnswerFileMode.FromProvisioning, Localizer.T("From Provisioning saved plan")),
-            new(WinPeAnswerFileMode.ImportedFile, Localizer.T("Imported XML file")),
+            new(WinPeAnswerFileMode.FromProvisioning, Localizer.T("Automatic")),
+            new(WinPeAnswerFileMode.ImportedFile, Localizer.T("Import")),
             new(WinPeAnswerFileMode.None, Localizer.T("None")),
         ];
         PostInstallActions =
@@ -116,14 +118,30 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         ];
         OutputTargets =
         [
-            new(WinPeOutputTarget.UsbDualPartition, Localizer.T("USB flash drive (FAT32 + NTFS)")),
+            new(WinPeOutputTarget.UsbDualPartition, Localizer.T("USB drive")),
             new(WinPeOutputTarget.Iso, Localizer.T("ISO image (.iso)")),
             new(WinPeOutputTarget.Folder, Localizer.T("Local folder")),
         ];
+        LanguageOptions =
+        [
+            new(FollowAnswerFileOption, Localizer.T("Follow Answer File")),
+            .. UnattendCatalogs.Languages
+                .Where(l => !string.IsNullOrWhiteSpace(l.Id))
+                .Select(l => new WinPeChoice<string>(l.Id, Localizer.T(l.Name))),
+        ];
+        KeyboardOptions =
+        [
+            new(FollowAnswerFileOption, Localizer.T("Follow Answer File")),
+            .. UnattendCatalogs.Keyboards
+                .Where(k => !string.IsNullOrWhiteSpace(k.Id))
+                .Select(k => new WinPeChoice<string>(k.Id, Localizer.T(k.Name))),
+        ];
 
         _executionMode = ExecutionModes[0];
+        _selectedLanguageOption = LanguageOptions[0];
+        _selectedKeyboardOption = KeyboardOptions[0];
         _imageSource = ImageSources[0];
-        _downloadRelease = WindowsReleases[1];
+        _downloadRelease = WindowsReleases.FirstOrDefault(r => r.Value.IsDefault && r.Value.OsFamily == WindowsReleaseCatalogDocument.Windows11Family) ?? WindowsReleases[0];
         _downloadStrategy = DownloadStrategies[0];
         _wipeScope = WipeScopes[0];
         _osDiskPolicy = OsDiskPolicies[0];
@@ -148,6 +166,16 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         }
 
         ApplyConfig(new WinPeAutonomousConfig());
+        _suppressChangedEvent = true;
+        try
+        {
+            SelectedLanguageOption = LanguageOptions[0];
+            SelectedKeyboardOption = KeyboardOptions[0];
+        }
+        finally
+        {
+            _suppressChangedEvent = false;
+        }
     }
 
     public event Action? ConfigChanged;
@@ -155,7 +183,32 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     // ---- Listas de opções ----
     public IReadOnlyList<WinPeChoice<WinPeExecutionMode>> ExecutionModes { get; }
     public IReadOnlyList<WinPeChoice<WinPeImageSource>> ImageSources { get; }
-    public IReadOnlyList<WinPeChoice<WindowsRelease>> WindowsReleases { get; }
+    public IReadOnlyList<WinPeChoice<WindowsReleaseInfo>> WindowsReleases { get; private set; }
+
+    /// <summary>Atualiza a lista de versões suportadas preservando a escolha atual quando possível.</summary>
+    public void ApplyCatalog(WindowsReleaseCatalogDocument catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (!WindowsReleaseCatalog.Validate(catalog).IsSuccess)
+            return;
+
+        var currentId = DownloadRelease?.Value.Id;
+        _suppressChangedEvent = true;
+        try
+        {
+            WindowsReleases = [.. catalog.Releases.Select(r => new WinPeChoice<WindowsReleaseInfo>(r, r.DisplayName))];
+            OnPropertyChanged(nameof(WindowsReleases));
+            DownloadRelease = WindowsReleases.FirstOrDefault(r => string.Equals(r.Value.Id, currentId, StringComparison.OrdinalIgnoreCase))
+                ?? WindowsReleases.FirstOrDefault(r => r.Value.IsDefault && r.Value.OsFamily == WindowsReleaseCatalogDocument.Windows11Family)
+                ?? WindowsReleases[0];
+        }
+        finally
+        {
+            _suppressChangedEvent = false;
+        }
+
+        RaiseSummaries();
+    }
     public IReadOnlyList<WinPeChoice<WinPeDownloadStrategy>> DownloadStrategies { get; }
     public IReadOnlyList<WinPeChoice<WinPeWipeScope>> WipeScopes { get; }
     public IReadOnlyList<WinPeChoice<WinPeOsDiskPolicy>> OsDiskPolicies { get; }
@@ -169,7 +222,11 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     public IReadOnlyList<WinPeChoice<WinPeFatalErrorShell>> FatalErrorShells { get; }
     public IReadOnlyList<WinPeChoice<WinPeProfilePreset>> ProfilePresets { get; }
     public IReadOnlyList<WinPeChoice<int>> ScratchSpaceOptions { get; }
+    public const string FollowAnswerFileOption = "__follow__";
+
     public IReadOnlyList<WinPeChoice<WinPeOutputTarget>> OutputTargets { get; }
+    public IReadOnlyList<WinPeChoice<string>> LanguageOptions { get; }
+    public IReadOnlyList<WinPeChoice<string>> KeyboardOptions { get; }
 
     public ObservableCollection<WinPeOptionalComponentItem> OptionalComponents { get; } = [];
 
@@ -178,39 +235,78 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsInteractiveMode))]
     [NotifyPropertyChangedFor(nameof(HasDestructiveDiskWarning))]
     [NotifyPropertyChangedFor(nameof(DownloadEditionIdLabel))]
-    [NotifyPropertyChangedFor(nameof(WipeScopeLabel))]
     [NotifyPropertyChangedFor(nameof(BlockRepeatInstallLabel))]
     [NotifyPropertyChangedFor(nameof(DiskSectionSubtitle))]
     [NotifyPropertyChangedFor(nameof(SafetySectionSubtitle))]
-    [NotifyPropertyChangedFor(nameof(ShowDiskTieBreakerOrSecondaryRow))]
+    [NotifyPropertyChangedFor(nameof(ShowSecondaryDataLabel))]
     private WinPeChoice<WinPeExecutionMode> _executionMode;
     [ObservableProperty] private string _localeLanguage = "pt-BR";
     [ObservableProperty] private string _localeKeyboard = "0416:00010416";
+    [ObservableProperty] private WinPeChoice<string> _selectedLanguageOption;
+    [ObservableProperty] private WinPeChoice<string> _selectedKeyboardOption;
+
+    public bool IsFollowingAnswerFileLanguage => SelectedLanguageOption.Value == FollowAnswerFileOption;
+    public bool IsFollowingAnswerFileKeyboard => SelectedKeyboardOption.Value == FollowAnswerFileOption;
+
+    partial void OnSelectedLanguageOptionChanged(WinPeChoice<string> value)
+    {
+        if (_suppressChangedEvent || value is null || value.Value == FollowAnswerFileOption)
+            return;
+
+        LocaleLanguage = value.Value;
+        DownloadLanguageCode = value.Value.ToLowerInvariant();
+    }
+
+    partial void OnSelectedKeyboardOptionChanged(WinPeChoice<string> value)
+    {
+        if (_suppressChangedEvent || value is null || value.Value == FollowAnswerFileOption)
+            return;
+
+        LocaleKeyboard = value.Value;
+    }
+
+    /// <summary>Aplica idioma e teclado vindos da aba Arquivo de Resposta quando o WinPE está configurado para segui-los.</summary>
+    public void SyncLocaleFromAnswerFile(string? language, string? keyboard)
+    {
+        if (IsFollowingAnswerFileLanguage && !string.IsNullOrWhiteSpace(language))
+        {
+            LocaleLanguage = language.Trim();
+            DownloadLanguageCode = language.Trim().ToLowerInvariant();
+        }
+
+        if (IsFollowingAnswerFileKeyboard && !string.IsNullOrWhiteSpace(keyboard))
+            LocaleKeyboard = keyboard.Trim();
+    }
+
+    partial void OnLocaleLanguageChanged(string value)
+    {
+        if (!_suppressChangedEvent && !string.IsNullOrWhiteSpace(value))
+            DownloadLanguageCode = value.Trim().ToLowerInvariant();
+    }
 
     public bool IsInteractiveMode => ExecutionMode.Value == WinPeExecutionMode.Interactive;
     public string DownloadEditionIdLabel => IsInteractiveMode
         ? Localizer.T("Default edition")
         : Localizer.T("Edition ID");
-    public string WipeScopeLabel => IsInteractiveMode
-        ? Localizer.T("Default wipe scope")
-        : Localizer.T("Format scope");
     public string BlockRepeatInstallLabel => IsInteractiveMode
         ? Localizer.T("Warn about repeat installation on same disk")
         : Localizer.T("Block repeat installation on same disk");
     public string DiskSectionSubtitle => IsInteractiveMode
-        ? Localizer.T("Default wipe scope, partitions, CompactOS and paging file.")
+        ? Localizer.T("Partitions, CompactOS and paging file.")
         : Localizer.T("Wipe scope, Windows disk selection, partitions, CompactOS and paging file.");
     public string SafetySectionSubtitle => IsInteractiveMode
-        ? Localizer.T("Repeat-install warning, battery checks, post-install action and error shell.")
+        ? Localizer.T("Repeat-install warning, battery checks, reboot countdown and error shell.")
         : Localizer.T("Countdown before wiping, repeat-install protection, battery checks, post-install action and error shell.");
 
     // ---- 1. Imagem ----
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDownloadImage))]
+    [NotifyPropertyChangedFor(nameof(IsIncludeOfficialImage))]
     [NotifyPropertyChangedFor(nameof(IsLocalImage))]
+    [NotifyPropertyChangedFor(nameof(HasDestructiveDiskWarning))]
     private WinPeChoice<WinPeImageSource> _imageSource;
 
-    [ObservableProperty] private WinPeChoice<WindowsRelease> _downloadRelease;
+    [ObservableProperty] private WinPeChoice<WindowsReleaseInfo> _downloadRelease;
     [ObservableProperty] private string _downloadLanguageCode = "pt-br";
     [ObservableProperty] private string _downloadArchitecture = "x64";
     [ObservableProperty] private string _downloadEditionId = "Professional";
@@ -229,24 +325,31 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [ObservableProperty] private string _localExpectedSha256 = string.Empty;
 
     public bool IsDownloadImage => ImageSource.Value == WinPeImageSource.DownloadEsd;
+    public bool IsIncludeOfficialImage => ImageSource.Value == WinPeImageSource.IncludeOfficialEsd;
     public bool IsLocalImage => ImageSource.Value == WinPeImageSource.LocalMedia;
 
     // ---- 2. Disco ----
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsMultiDiskWipe))]
     [NotifyPropertyChangedFor(nameof(HasDestructiveDiskWarning))]
-    [NotifyPropertyChangedFor(nameof(ShowDiskTieBreakerOrSecondaryRow))]
+    [NotifyPropertyChangedFor(nameof(ShowSecondaryDataLabel))]
     private WinPeChoice<WinPeWipeScope> _wipeScope;
 
     [ObservableProperty] private WinPeChoice<WinPeOsDiskPolicy> _osDiskPolicy;
     [ObservableProperty] private WinPeChoice<WinPeOsDiskTieBreaker> _osDiskTieBreaker;
     [ObservableProperty] private string _secondaryDataLabelPrefix = "Data";
-    [ObservableProperty] private WinPeChoice<WinPePartitionLayout> _partitionLayout;
-    [ObservableProperty] private decimal? _systemPartitionMb = 300;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowPartitionMap))]
+    private WinPeChoice<WinPePartitionLayout> _partitionLayout;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EfiPartitionText))]
+    private decimal? _systemPartitionMb = 300;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasRecoveryPartition))]
     private WinPeChoice<WinPeRecoveryMode> _recoveryMode;
-    [ObservableProperty] private decimal? _recoveryPartitionMb = 1000;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RecoveryPartitionText))]
+    private decimal? _recoveryPartitionMb = 1000;
     [ObservableProperty] private decimal? _minimumOsDiskGb = 64;
     [ObservableProperty] private bool _requireEmptyDisk;
     [ObservableProperty]
@@ -255,11 +358,20 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [ObservableProperty] private bool _compactOs;
 
     public bool IsMultiDiskWipe => WipeScope.Value != WinPeWipeScope.OsDiskOnly;
-    public bool ShowDiskTieBreakerOrSecondaryRow => !IsInteractiveMode || IsMultiDiskWipe;
+    // No interativo o escopo é escolhido no WinPE, então o rótulo pode ser necessário.
+    public bool ShowSecondaryDataLabel => IsInteractiveMode || IsMultiDiskWipe;
     public bool HasRecoveryPartition => RecoveryMode.Value == WinPeRecoveryMode.Partition;
+
+    /// <summary>O WinPE só particiona em GPT; com MBR escolhido não há mapa para mostrar.</summary>
+    public bool ShowPartitionMap => PartitionLayout.Value != WinPePartitionLayout.Mbr;
+
+    public string EfiPartitionText => $"EFI · {ToInt(SystemPartitionMb, 300)} MB";
+
+    public string MsrPartitionText => $"MSR · {WinPeDiskpartScriptBuilder.MsrPartitionMb} MB";
+
+    public string RecoveryPartitionText => $"WinRE · {ToInt(RecoveryPartitionMb, 1000)} MB";
     public bool HasDestructiveDiskWarning =>
-        WipeScope.Value != WinPeWipeScope.OsDiskOnly
-        || (!IsInteractiveMode && AllowUnknownMediaType)
+        (!IsInteractiveMode && (WipeScope.Value != WinPeWipeScope.OsDiskOnly || AllowUnknownMediaType))
         || (IsDownloadImage && DownloadStrategy.Value == WinPeDownloadStrategy.WipeThenDownload);
 
     // ---- 3. Rede ----
@@ -308,6 +420,15 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [ObservableProperty] private string _packagesRelativePath = "$WinPEPackage$";
 
     [ObservableProperty] private string _bootstrapSourceDirectory = string.Empty;
+
+    /// <summary>A pessoa escolheu importar: recebe a opção anterior, para voltar a ela se desistir. Carregar uma config não dispara.</summary>
+    public event Action<WinPeChoice<WinPeAnswerFileMode>>? AnswerFileImportRequested;
+
+    partial void OnAnswerFileModeChanged(WinPeChoice<WinPeAnswerFileMode> oldValue, WinPeChoice<WinPeAnswerFileMode> newValue)
+    {
+        if (!_suppressChangedEvent && newValue?.Value == WinPeAnswerFileMode.ImportedFile && oldValue is not null)
+            AnswerFileImportRequested?.Invoke(oldValue);
+    }
 
     public bool IsAnswerFromProvisioning => AnswerFileMode.Value == WinPeAnswerFileMode.FromProvisioning;
     public bool IsAnswerImportedFile => AnswerFileMode.Value == WinPeAnswerFileMode.ImportedFile;
@@ -421,7 +542,10 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
                 Source = ImageSource.Value,
                 Download = new WinPeDownloadImageConfig
                 {
-                    Release = DownloadRelease.Value,
+                    ReleaseId = DownloadRelease.Value.Id,
+                    ReleaseLabel = DownloadRelease.Value.DisplayName,
+                    CatalogUrl = DownloadRelease.Value.CatalogUrl,
+                    CatalogFormat = DownloadRelease.Value.CatalogFormat,
                     LanguageCode = DownloadLanguageCode.Trim(),
                     Architecture = DownloadArchitecture.Trim(),
                     EditionId = DownloadEditionId.Trim(),
@@ -434,7 +558,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             },
             Disk = new WinPeDiskConfig
             {
-                WipeScope = WipeScope.Value,
+                WipeScope = isInteractive ? defaultDisk.WipeScope : WipeScope.Value,
                 OsDisk = isInteractive ? defaultDisk.OsDisk : OsDiskPolicy.Value,
                 OsDiskTieBreaker = isInteractive ? defaultDisk.OsDiskTieBreaker : OsDiskTieBreaker.Value,
                 SecondaryDataLabelPrefix = SecondaryDataLabelPrefix.Trim(),
@@ -517,7 +641,7 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
                 LogToMedia = LogToMedia,
                 PauseBeforeWipe = isInteractive ? defaultBehavior.PauseBeforeWipe : PauseBeforeWipe,
                 PauseBeforeReboot = PauseBeforeReboot,
-                PostInstallAction = PostInstallAction.Value,
+                PostInstallAction = isInteractive ? defaultBehavior.PostInstallAction : PostInstallAction.Value,
                 RebootCountdownSeconds = ToInt(RebootCountdownSeconds, 10),
                 OpenShellOnFatalError = FatalErrorShell.Value,
             },
@@ -568,9 +692,13 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             ExecutionMode = Find(ExecutionModes, config.Mode);
             LocaleLanguage = config.Locale.Language;
             LocaleKeyboard = config.Locale.Keyboard;
+            SelectedLanguageOption = LanguageOptions.FirstOrDefault(o => string.Equals(o.Value, config.Locale.Language, StringComparison.OrdinalIgnoreCase)) ?? LanguageOptions[0];
+            SelectedKeyboardOption = KeyboardOptions.FirstOrDefault(o => string.Equals(o.Value, config.Locale.Keyboard, StringComparison.OrdinalIgnoreCase)) ?? KeyboardOptions[0];
 
             ImageSource = Find(ImageSources, config.Image.Source);
-            DownloadRelease = Find(WindowsReleases, config.Image.Download.Release);
+            DownloadRelease = WindowsReleases.FirstOrDefault(r => string.Equals(r.Value.Id, config.Image.Download.ReleaseId, StringComparison.OrdinalIgnoreCase))
+                ?? WindowsReleases.FirstOrDefault(r => r.Value.IsDefault && r.Value.OsFamily == WindowsReleaseCatalogDocument.Windows11Family)
+                ?? WindowsReleases[0];
             DownloadLanguageCode = config.Image.Download.LanguageCode;
             DownloadArchitecture = config.Image.Download.Architecture;
             DownloadEditionId = config.Image.Download.EditionId;
@@ -689,6 +817,12 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         {
             errors.Add(new("ui.answerFile.required", Localizer.T("Select an imported autounattend.xml file.")));
         }
+        else if (config.AnswerFile.Mode == WinPeAnswerFileMode.ImportedFile)
+        {
+            var check = CheckImportedAnswerFile(AnswerFileSourcePath.Trim());
+            errors.AddRange(check.Errors.Select(i => ImportedAnswerFileMessage("ui.answerFile.invalid", i)));
+            warnings.AddRange(check.Warnings.Select(i => ImportedAnswerFileMessage("ui.answerFile.warning", i)));
+        }
 
         if (IsLinkedFolder(BootstrapSourceDirectory))
         {
@@ -720,6 +854,39 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         }
 
         return (errors, warnings);
+    }
+
+    private (string Path, DateTime Written, long Length, UnattendValidationResult Result)? _checkedAnswerFile;
+
+    /// <summary>Estrutura do XML importado. Arquivo ausente não entra aqui: quem gera a mídia já o recusa.</summary>
+    private UnattendValidationResult CheckImportedAnswerFile(string path)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists)
+                return UnattendValidationResult.Empty;
+
+            // A validação roda a cada mudança na tela; o arquivo só é relido quando muda.
+            if (_checkedAnswerFile is { } last && last.Path == path && last.Written == file.LastWriteTimeUtc && last.Length == file.Length)
+                return last.Result;
+
+            var result = UnattendValidator.ValidateXml(UnattendValidator.ReadFile(path));
+            _checkedAnswerFile = (path, file.LastWriteTimeUtc, file.Length, result);
+            return result;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or UnattendException or ArgumentException or NotSupportedException)
+        {
+            return new([new("xml.read", exception.Message)], []);
+        }
+    }
+
+    private static WinPeValidationMessage ImportedAnswerFileMessage(string code, UnattendIssue issue)
+    {
+        var text = issue.Arguments.Count == 0
+            ? Localizer.T(issue.Template)
+            : string.Format(CultureInfo.CurrentCulture, Localizer.T(issue.Template), [.. issue.Arguments]);
+        return new(code, string.Format(CultureInfo.CurrentCulture, Localizer.T("Imported answer file: {0}"), text));
     }
 
     private void OnOptionalComponentToggled(WinPeOptionalComponentItem item, bool isSelected)
@@ -864,6 +1031,8 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
             EditionIndex = TryParseNullableInt(LocalEditionIndexText, out var parsedEditionIndex) ? parsedEditionIndex : -1,
             ExpectedSha256 = NullIfWhiteSpace(LocalExpectedSha256),
         };
+        if (IsInteractiveMode)
+            local = local with { EditionIndex = null };
         if (IsLocalImage)
             return local;
 

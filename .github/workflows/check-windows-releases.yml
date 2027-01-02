@@ -1,0 +1,95 @@
+name: Verificar versões do Windows
+
+on:
+  schedule:
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Versão nova do Windows 11 (ex.: 27H2) para atualizar data/windows-releases.json'
+        required: false
+        type: string
+      download_center_id:
+        description: 'ID do Microsoft Download Center (ex.: 108844) para resolver o products.xml'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: check-windows-releases
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  check:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true
+
+      - name: Validar catálogos e procurar versão nova
+        id: check
+        env:
+          INPUT_VERSION: ${{ inputs.release_version }}
+          INPUT_DC_ID: ${{ inputs.download_center_id }}
+        run: |
+          $argsList = @('-OutputJsonPath', 'artifacts/windows-releases-check.json')
+          if (-not [string]::IsNullOrWhiteSpace($env:INPUT_VERSION) -and -not [string]::IsNullOrWhiteSpace($env:INPUT_DC_ID)) {
+            $argsList += @('-OverrideVersion', $env:INPUT_VERSION, '-OverrideDownloadCenterId', $env:INPUT_DC_ID)
+          }
+          .\scripts\ci\Check-WindowsReleases.ps1 @argsList
+          $result = Get-Content -LiteralPath 'artifacts/windows-releases-check.json' -Raw -Encoding UTF8 | ConvertFrom-Json
+          "action=$($result.action)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding ascii
+          "version=$($result.detectedVersion)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding ascii
+          "branch=$($result.branchName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding ascii
+          $result.summaryMarkdown | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Abrir ou atualizar Pull Request
+        if: steps.check.outputs.action == 'pr_ready'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.check.outputs.branch }}
+          VER: ${{ steps.check.outputs.version }}
+        run: |
+          $result = Get-Content -LiteralPath 'artifacts/windows-releases-check.json' -Raw -Encoding UTF8 | ConvertFrom-Json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -B $env:BRANCH
+          git add data/windows-releases.json
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host 'Nenhuma alteração em data/windows-releases.json.'
+            exit 0
+          }
+          git commit -m "chore: atualiza catálogo do Windows para $env:VER"
+          git push --force-with-lease origin $env:BRANCH
+          $existing = gh pr list --head $env:BRANCH --state open --json number --jq '.[0].number'
+          if ([string]::IsNullOrWhiteSpace($existing)) {
+            gh pr create --base main --head $env:BRANCH --title "Atualizar catálogo do Windows para $env:VER" --body $result.summaryMarkdown
+          } else {
+            gh pr edit $existing --body $result.summaryMarkdown
+          }
+
+      - name: Abrir ou atualizar Issue única de acompanhamento
+        if: steps.check.outputs.action == 'issue_needed'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $result = Get-Content -LiteralPath 'artifacts/windows-releases-check.json' -Raw -Encoding UTF8 | ConvertFrom-Json
+          $issueTitle = 'Verificação de versões do Windows requer atenção'
+          $existing = gh issue list --state open --search "`"$issueTitle`" in:title" --json number,title | ConvertFrom-Json | Where-Object { $_.title -eq $issueTitle } | Select-Object -First 1
+          if ($null -eq $existing) {
+            gh issue create --title $issueTitle --body $result.summaryMarkdown
+          } else {
+            gh issue comment $existing.number --body $result.summaryMarkdown
+          }

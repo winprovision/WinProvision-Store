@@ -39,6 +39,9 @@ public sealed record WinPeAutonomousMediaGenerationRequest
     public string? PackagesSourceDirectory { get; set; }
     public string? BootstrapSourceDirectory { get; set; }
     public string? LocalImageSourcePath { get; set; }
+    public string? OfficialImageExpectedHash { get; set; }
+    public string? ImageCacheDirectory { get; set; }
+    public string? WindowsReleasesCatalogJson { get; set; }
     public WinPeIsoTarget? Iso { get; set; }
     public WinPeUsbTarget? Usb { get; set; }
     public WinPeFolderTarget? Folder { get; set; }

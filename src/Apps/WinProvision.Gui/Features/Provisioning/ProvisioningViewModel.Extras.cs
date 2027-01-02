@@ -161,7 +161,7 @@ public sealed partial class ProvisioningViewModel
                 nameof(ShowProtectedFiles), nameof(EndTask), nameof(RemoveStartPins), nameof(DisableBing),
                 nameof(DisableCoreIsolation), nameof(CustomizeDesktopIcons), nameof(CustomizeStartFolders), nameof(EffectModeIndex),
                 nameof(IsCustomEffects), nameof(NumLockIndex), nameof(CapsLockIndex), nameof(ScrollLockIndex), nameof(StickyIndex),
-                nameof(IsCustomSticky),
+                nameof(IsCustomSticky), nameof(FilteredDesktopIconChoices),
             ])
             OnPropertyChanged(name);
     }

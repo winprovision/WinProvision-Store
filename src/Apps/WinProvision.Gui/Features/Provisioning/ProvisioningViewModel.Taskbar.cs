@@ -53,8 +53,10 @@ public sealed partial class ProvisioningViewModel
 
     // ---- Prévia ----
 
+    public CornerRadius PreviewWindowCornerRadius => IsWindows10Target ? new CornerRadius(0) : new CornerRadius(6);
+
     public HorizontalAlignment TaskbarAlignmentPreview =>
-        Bar?.Alignment == TaskbarAlignment.Left ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        IsWindows10Target || Bar?.Alignment == TaskbarAlignment.Left ? HorizontalAlignment.Left : HorizontalAlignment.Center;
 
     // Com os ícones à esquerda, o Windows leva os widgets para perto da bandeja.
     public HorizontalAlignment WidgetsAlignment =>
@@ -62,15 +64,17 @@ public sealed partial class ProvisioningViewModel
 
     public Thickness WidgetsMargin => Bar?.Alignment == TaskbarAlignment.Left ? new(0, 0, 120, 0) : new(6, 0, 0, 0);
 
-    public bool ShowPreviewWidgets => Bar?.ShowWidgets != false;
+    public bool ShowPreviewWidgets => !IsWindows10Target && Bar?.ShowWidgets != false;
 
     public bool ShowPreviewTaskView => Bar?.ShowTaskView != false;
 
     public bool IsSearchIcon => Bar?.Search == TaskbarSearch.Icon;
 
-    public bool IsSearchBox => Bar?.Search == TaskbarSearch.Box;
+    public bool IsSearchBox => IsWindows10Target
+        ? Bar?.Search is null or TaskbarSearch.Box or TaskbarSearch.IconAndLabel
+        : Bar?.Search == TaskbarSearch.Box;
 
-    public bool IsSearchPill => Bar?.Search is null or TaskbarSearch.IconAndLabel;
+    public bool IsSearchPill => !IsWindows10Target && Bar?.Search is null or TaskbarSearch.IconAndLabel;
 
     public string ClockText => Bar?.ShowClockSeconds == true ? "12:00:00" : "12:00";
 

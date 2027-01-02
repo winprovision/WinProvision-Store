@@ -29,7 +29,7 @@
             </Border>
 
             <!-- Origem da imagem -->
-            <Border Classes="pe-card" Padding="18,14">
+            <Border Classes="pe-card" Padding="18,14" IsVisible="{Binding ShowSourceSelector}">
                 <StackPanel Spacing="12">
                     <TextBlock Text="Origem da imagem"
                                FontSize="15.5"
@@ -299,7 +299,7 @@
                         </StackPanel>
                     </Border>
 
-                    <StackPanel Spacing="10" IsVisible="{Binding HasLocalEditionList}">
+                    <StackPanel Spacing="10" IsVisible="{Binding ShowLocalEditionSelector}">
                         <TextBlock Text="Edição do Windows"
                                    FontSize="12.5"
                                    Foreground="{StaticResource PeTextMuted}" />
@@ -346,7 +346,7 @@
                         </ItemsControl>
                     </StackPanel>
 
-                    <StackPanel Spacing="6" IsVisible="{Binding !HasLocalEditionList}">
+                    <StackPanel Spacing="6" IsVisible="{Binding ShowLocalFixedEdition}">
                         <TextBlock Text="Edição do Windows"
                                    FontSize="12.5"
                                    Foreground="{StaticResource PeTextMuted}" />
@@ -356,6 +356,23 @@
                                 CornerRadius="6"
                                 Padding="12,10">
                             <TextBlock Text="{Binding LocalDefaultEditionText}"
+                                       FontSize="13.5"
+                                       FontWeight="Medium"
+                                       Foreground="{StaticResource PeTextPrimary}"
+                                       TextWrapping="Wrap" />
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Spacing="6" IsVisible="{Binding HasMediaLanguageText}">
+                        <TextBlock Text="Idioma da imagem"
+                                   FontSize="12.5"
+                                   Foreground="{StaticResource PeTextMuted}" />
+                        <Border Background="{StaticResource PeBgItem}"
+                                BorderBrush="{StaticResource PeBorderItem}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="12,10">
+                            <TextBlock Text="{Binding MediaLanguageText}"
                                        FontSize="13.5"
                                        FontWeight="Medium"
                                        Foreground="{StaticResource PeTextPrimary}"

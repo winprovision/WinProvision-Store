@@ -82,7 +82,10 @@ public sealed class WinPeAutonomousMediaStagerTests
         Assert.True(fs.FileExists($@"{OutputDir}\$WinPEPackage$\kb.msu"));
         Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\App\winprovision-profile.json"));
         Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\WinPE\winpe-config.json"));
+        Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\WinPE\windows-releases.json"));
         Assert.True(fs.FileExists($@"{OutputDir}\WinProvision\WinPE\winpe-manifest.json"));
+        var manifestJson = fs.ReadAllText($@"{OutputDir}\WinProvision\WinPE\winpe-manifest.json");
+        Assert.Contains("windows-releases.json", manifestJson, StringComparison.OrdinalIgnoreCase);
 
         // Integração real com WinPeConfigLoader (valida schema, manifesto SHA-256 e autounattend.xml):
         var loader = new WinPeConfigLoader(fs);

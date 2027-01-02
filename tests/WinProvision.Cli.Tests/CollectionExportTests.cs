@@ -123,6 +123,11 @@ public sealed class CollectionExportTests : IDisposable
         Assert.True(File.Exists(Path.Combine(appDir, ProvisioningMediaLayout.OfficeXmlFileName)));
         Assert.True(File.Exists(Path.Combine(appDir, "WinProvision.Store-2.0.0-x64.msi")));
 
+        // Visio e Project em outro canal: o segundo XML vai ao lado do primeiro.
+        Assert.True(AppFolderExporter.Export(new AppFolderExportRequest(
+            outRoot, msiV1, OfficeXmlPath: office, SecondOfficeXmlPath: office)).IsSuccess);
+        Assert.True(File.Exists(Path.Combine(appDir, ProvisioningMediaLayout.SecondOfficeXmlFileName)));
+
         // Segunda exportação: online + sem office.xml + MSI v2.
         var second = AppFolderExporter.Export(new AppFolderExportRequest(
             outRoot, msiV2, OnlineBundlePath: bundle));
@@ -130,6 +135,7 @@ public sealed class CollectionExportTests : IDisposable
 
         Assert.False(File.Exists(Path.Combine(appDir, ProvisioningMediaLayout.OfflineCollectionFileName)));
         Assert.False(File.Exists(Path.Combine(appDir, ProvisioningMediaLayout.OfficeXmlFileName)));
+        Assert.False(File.Exists(Path.Combine(appDir, ProvisioningMediaLayout.SecondOfficeXmlFileName)));
         Assert.False(File.Exists(Path.Combine(appDir, "WinProvision.Store-2.0.0-x64.msi")));
         Assert.True(File.Exists(Path.Combine(appDir, ProvisioningMediaLayout.OnlineCollectionFileName)));
         Assert.True(File.Exists(Path.Combine(appDir, "WinProvision.Store-2.1.0-x64.msi")));

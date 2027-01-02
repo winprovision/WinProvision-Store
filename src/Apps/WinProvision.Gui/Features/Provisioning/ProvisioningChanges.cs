@@ -28,6 +28,7 @@ public sealed record ProfileChanges(
     public string WallpaperText => ChangeText.Of(Wallpaper);
     public string LockScreenText => ChangeText.Of(LockScreen);
     public string TaskbarText => ChangeText.Of(Taskbar);
+    public bool HasTaskbarChanges => Taskbar > 0;
     public string ExplorerText => ChangeText.Of(Explorer);
     public string AppearanceAdvancedText => ChangeText.Of(AppearanceAdvanced);
 

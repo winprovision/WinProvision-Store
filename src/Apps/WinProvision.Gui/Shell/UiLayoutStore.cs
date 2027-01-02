@@ -27,11 +27,22 @@ public sealed class PageLayoutData
     public double? FilterPaneWidth { get; set; }
 }
 
+/// <summary>Última seleção do seletor único de sistema na página Provisionamento.</summary>
+public sealed class ProvisioningTargetData
+{
+    public string OsFamily { get; set; } = "win11";
+    public string? Version { get; set; }
+    public bool VersionPinned { get; set; }
+    public string Edition { get; set; } = "pro";
+    public string Architecture { get; set; } = "x64";
+}
+
 /// <summary>Documento JSON versionado de layout da interface.</summary>
 public sealed class UiLayoutDocument
 {
     public int SchemaVersion { get; set; } = 1;
     public WindowLayoutData? Window { get; set; }
+    public ProvisioningTargetData? ProvisioningTarget { get; set; }
     public Dictionary<string, PageLayoutData> Pages { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
@@ -96,6 +107,22 @@ public sealed class UiLayoutStore
         }
     }
 
+    public ProvisioningTargetData? GetProvisioningTarget()
+    {
+        lock (_gate)
+            return _document.ProvisioningTarget is { } target ? CloneTarget(target) : null;
+    }
+
+    public void SaveProvisioningTarget(ProvisioningTargetData data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        lock (_gate)
+        {
+            _document.ProvisioningTarget = CloneTarget(data);
+            Save();
+        }
+    }
+
     private UiLayoutDocument Load()
     {
         try
@@ -119,6 +146,7 @@ public sealed class UiLayoutStore
                     {
                         SchemaVersion = stored.SchemaVersion > 0 ? stored.SchemaVersion : 1,
                         Window = stored.Window is not null ? CloneWindow(stored.Window) : null,
+                        ProvisioningTarget = stored.ProvisioningTarget is not null ? CloneTarget(stored.ProvisioningTarget) : null,
                         Pages = pages,
                     };
                 }
@@ -170,6 +198,15 @@ public sealed class UiLayoutStore
         X = source.X,
         Y = source.Y,
         IsMaximized = source.IsMaximized,
+    };
+
+    private static ProvisioningTargetData CloneTarget(ProvisioningTargetData source) => new()
+    {
+        OsFamily = string.IsNullOrWhiteSpace(source.OsFamily) ? "win11" : source.OsFamily,
+        Version = source.VersionPinned && !string.IsNullOrWhiteSpace(source.Version) ? source.Version : null,
+        VersionPinned = source.VersionPinned && !string.IsNullOrWhiteSpace(source.Version),
+        Edition = string.IsNullOrWhiteSpace(source.Edition) ? "pro" : source.Edition,
+        Architecture = string.IsNullOrWhiteSpace(source.Architecture) ? "x64" : source.Architecture,
     };
 
     private static PageLayoutData ClonePage(PageLayoutData source) => new()

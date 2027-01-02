@@ -12,7 +12,8 @@ public sealed record WinPeMediaSizeInputs(
     string? DriversFolder,
     string? PackagesFolder,
     string? OemFolder,
-    string? AppFolder);
+    string? AppFolder,
+    long? OfficialImageBytes = null);
 
 /// <summary>
 /// Estimativa do tamanho da mídia antes de gerar, pela soma dos arquivos reais: <c>winpe.wim</c>, a pasta <c>Media</c>
@@ -46,6 +47,7 @@ public static class WinPeMediaSizeEstimator
         // Injetados no boot.wim, os drivers ocupam espaço duas vezes.
         total += inputs.InjectDrivers ? drivers * 2 : drivers;
         total += ImageSize(inputs.LocalImageFile)
+            + (inputs.OfficialImageBytes is { } official && official > 0 ? official : 0)
             + FolderSize(inputs.PackagesFolder, cancellationToken)
             + FolderSize(inputs.OemFolder, cancellationToken)
             + FolderSize(inputs.AppFolder, cancellationToken);

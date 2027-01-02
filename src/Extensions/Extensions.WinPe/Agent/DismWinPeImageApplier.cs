@@ -8,7 +8,7 @@ using WinProvision.Extensions.WinPe.Ffu;
 namespace WinProvision.Extensions.WinPe.Agent;
 
 /// <summary>Metadados de um índice dentro de um arquivo <c>.wim</c>, <c>.esd</c> ou <c>.swm</c>.</summary>
-public sealed record WinPeImageIndexEntry(int Index, string Name, string? EditionId = null);
+public sealed record WinPeImageIndexEntry(int Index, string Name, string? EditionId = null, IReadOnlyList<string>? Languages = null);
 
 /// <summary>
 /// Implementação real de <see cref="IWinPeImageApplier"/> usando <c>dism.exe</c>:
@@ -169,14 +169,14 @@ public sealed partial class DismWinPeImageApplier : IWinPeImageApplier
 
         var detailed = listed.Value;
 
-        // 1. Preferência: casamento exato pelo EditionId oficial do DISM.
-        var editionMatches = detailed
-            .Where(e => !string.IsNullOrWhiteSpace(e.EditionId)
-                && string.Equals(WindowsImageCatalog.NormalizeEditionId(e.EditionId), normalizedEdition, StringComparison.OrdinalIgnoreCase))
+        // 1. Preferência: casamento exato pelo EditionId oficial do DISM (ignora índices de Setup/WinPE sem EditionId).
+        var installable = detailed.Where(e => !string.IsNullOrWhiteSpace(e.EditionId)).ToList();
+        var editionMatches = installable
+            .Where(e => string.Equals(WindowsImageCatalog.NormalizeEditionId(e.EditionId), normalizedEdition, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
-        // 2. Fallback: casamento pelo Name normalizado caso /Index não tenha exposto 'Edition'.
-        var matches = editionMatches.Count > 0
+        // 2. Fallback: casamento pelo Name normalizado apenas quando a imagem não expõe 'Edition' em nenhum índice.
+        var matches = editionMatches.Count > 0 || installable.Count > 0
             ? editionMatches
             : detailed
                 .Where(e => string.Equals(WindowsImageCatalog.NormalizeEditionId(e.Name), normalizedEdition, StringComparison.OrdinalIgnoreCase))
@@ -184,7 +184,7 @@ public sealed partial class DismWinPeImageApplier : IWinPeImageApplier
 
         if (matches.Count == 0)
         {
-            var available = string.Join(", ", detailed.Select(e => $"[{e.Index}] {e.EditionId ?? e.Name}"));
+            var available = string.Join(", ", (installable.Count > 0 ? installable : detailed).Select(e => $"[{e.Index}] {e.EditionId ?? e.Name}"));
             return OperationResults.Fail<int>(
                 OperationErrorCode.PackageNotFound,
                 $"Edição '{normalizedEdition}' não encontrada em '{request.ImagePath}'. Índices disponíveis: {available}.");
@@ -222,9 +222,14 @@ public sealed partial class DismWinPeImageApplier : IWinPeImageApplier
         CancellationToken cancellationToken = default)
     {
         var listed = await ReadEntriesAsync(imagePath, cancellationToken).ConfigureAwait(false);
-        return listed.IsSuccess && listed.Value is { } entries
-            ? OperationResults.Ok<IReadOnlyList<WinPeImageEdition>>([.. entries.Select(e => new WinPeImageEdition(e.Index, e.Name, e.EditionId))])
-            : new OperationResult<IReadOnlyList<WinPeImageEdition>>(listed.Status, default, listed.ErrorCode, listed.Message, listed.NativeExitCode);
+        if (!listed.IsSuccess || listed.Value is not { } entries)
+            return new OperationResult<IReadOnlyList<WinPeImageEdition>>(listed.Status, default, listed.ErrorCode, listed.Message, listed.NativeExitCode);
+
+        // ESDs oficiais da Microsoft incluem índices 1–3 de Setup Media / Windows PE / Windows Setup (sem EditionId).
+        var withEditionId = entries.Where(e => !string.IsNullOrWhiteSpace(e.EditionId)).ToList();
+        var effective = withEditionId.Count > 0 ? withEditionId : entries;
+        return OperationResults.Ok<IReadOnlyList<WinPeImageEdition>>(
+            [.. effective.Select(e => new WinPeImageEdition(e.Index, e.Name, e.EditionId, e.Languages))]);
     }
 
     private async Task<OperationResult<IReadOnlyList<WinPeImageIndexEntry>>> ReadEntriesAsync(
@@ -278,10 +283,14 @@ public sealed partial class DismWinPeImageApplier : IWinPeImageApplier
                 cancellationToken).ConfigureAwait(false);
 
             string? editionId = null;
+            IReadOnlyList<string>? languages = null;
             if (!detailRun.TimedOut && detailRun.ExitCode == 0)
+            {
                 editionId = ParseDetailedEditionId(detailRun.StandardOutput);
+                languages = ParseDetailedLanguages(detailRun.StandardOutput);
+            }
 
-            detailed.Add(entry with { EditionId = editionId });
+            detailed.Add(entry with { EditionId = editionId, Languages = languages });
         }
 
         return OperationResults.Ok<IReadOnlyList<WinPeImageIndexEntry>>(detailed);
@@ -340,6 +349,38 @@ public sealed partial class DismWinPeImageApplier : IWinPeImageApplier
         return null;
     }
 
+    /// <summary>Extrai os idiomas da seção <c>Languages :</c> de <c>dism /English /Get-WimInfo /Index:N</c>.</summary>
+    public static IReadOnlyList<string> ParseDetailedLanguages(string? output)
+    {
+        if (string.IsNullOrWhiteSpace(output))
+            return [];
+
+        var langs = new List<string>();
+        var inLanguages = false;
+        foreach (var rawLine in output.Split(['\r', '\n']))
+        {
+            var line = rawLine.Trim();
+            if (line.Length == 0)
+                continue;
+
+            if (!inLanguages)
+            {
+                if (LanguagesHeaderPattern().IsMatch(line))
+                    inLanguages = true;
+                continue;
+            }
+
+            if (line.Contains(':', StringComparison.Ordinal))
+                break;
+
+            var lang = DefaultSuffixPattern().Replace(line, string.Empty).Trim();
+            if (lang.Length > 0 && !langs.Contains(lang, StringComparer.OrdinalIgnoreCase))
+                langs.Add(lang);
+        }
+
+        return langs;
+    }
+
     private static void ReportProgress(
         string line,
         ref double? lastReported,
@@ -368,4 +409,10 @@ public sealed partial class DismWinPeImageApplier : IWinPeImageApplier
 
     [GeneratedRegex(@"^Edition\s*:\s*(.+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex EditionLinePattern();
+
+    [GeneratedRegex(@"^Languages\s*:\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LanguagesHeaderPattern();
+
+    [GeneratedRegex(@"\s*\(Default\)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DefaultSuffixPattern();
 }

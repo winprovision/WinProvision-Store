@@ -24,6 +24,11 @@ public sealed partial class UnattendViewModel : ObservableObject
     private UnattendPlan _saved;
 
     [ObservableProperty]
+    private bool _isWindows10;
+
+    partial void OnIsWindows10Changed(bool value) => Refresh();
+
+    [ObservableProperty]
     private string _statusMessage = "";
 
     [ObservableProperty]
@@ -66,6 +71,46 @@ public sealed partial class UnattendViewModel : ObservableObject
 
     /// <summary>A tela hospedeira leva à etapa que corrige o problema clicado.</summary>
     public Action<int>? ProblemOpened { get; set; }
+
+    /// <summary>Retorna a edição concreta escolhida no seletor único do topo.</summary>
+    public Func<string>? SelectorEdition { get; set; }
+
+    /// <summary>Resumo curto do Wi-Fi para exibir na aba Arquivo de Resposta sem repetir o seletor.</summary>
+    public string WifiSummary => _plan.AccountsAndNetwork.Wifi.Mode switch
+    {
+        UnattendWifiMode.Configure when !string.IsNullOrWhiteSpace(_plan.AccountsAndNetwork.Wifi.Ssid) =>
+            $"{WifiMode?.Label} · {_plan.AccountsAndNetwork.Wifi.Ssid}",
+        _ => WifiMode?.Label ?? "",
+    };
+
+    public IReadOnlyList<UnattendChoice> EditionModes { get; } = Choices(
+        ("selector", "Use selector edition"),
+        (UnattendCatalogs.FirmwareEdition, "Use the key stored in firmware"),
+        (UnattendCatalogs.InteractiveEdition, "Ask during Setup"));
+
+    public UnattendChoice? EditionMode
+    {
+        get => _plan.General.Edition switch
+        {
+            UnattendCatalogs.FirmwareEdition => EditionModes[1],
+            UnattendCatalogs.InteractiveEdition => EditionModes[2],
+            _ => EditionModes[0],
+        };
+        set
+        {
+            if (value is null)
+                return;
+
+            var target = (string)value.Value switch
+            {
+                UnattendCatalogs.FirmwareEdition => UnattendCatalogs.FirmwareEdition,
+                UnattendCatalogs.InteractiveEdition => UnattendCatalogs.InteractiveEdition,
+                _ => SelectorEdition?.Invoke() is { Length: > 0 } selected ? selected : "pro",
+            };
+            General(g => g with { Edition = target });
+            OnPropertyChanged(nameof(Edition));
+        }
+    }
 
     [RelayCommand]
     private Task ManageAccountsAsync() => ShowAccounts?.Invoke() ?? Task.CompletedTask;
@@ -423,6 +468,13 @@ public sealed partial class UnattendViewModel : ObservableObject
     [ObservableProperty]
     private bool _isAdvancedOpen;
     [ObservableProperty] private bool _isStorageExpanded;
+    [ObservableProperty] private bool _isScriptsExpanded;
+    [ObservableProperty] private bool _isIntegrityExpanded;
+
+    public bool MissingAdministrator => Problems.Any(problem => problem.Code == "accounts.administrator");
+
+    /// <summary>A linha de pendências do rodapé da aba.</summary>
+    public string PendingCountText => string.Format(System.Globalization.CultureInfo.CurrentCulture, Localizer.T("Pending items: {0}"), Problems.Count);
 
     /// <summary>Abre a aba onde o problema se corrige; os que valem para o arquivo todo não têm aba.</summary>
     [RelayCommand]
@@ -463,15 +515,19 @@ public sealed partial class UnattendViewModel : ObservableObject
         if (_file is not null && !_plan.Equals(_saved))
             _file.Save(_saved = _plan);
 
-        var validation = UnattendValidator.Validate(_plan);
+        var validation = UnattendValidator.Validate(_plan, IsWindows10);
         Fill(Problems, validation.Errors.Select(i => ToProblem(i, isError: true)));
         Fill(Warnings, validation.Warnings.Select(i => ToProblem(i, isError: false)));
         Fill(Summary, SummaryLines());
         OnPropertyChanged(nameof(HasIssues));
         OnPropertyChanged(nameof(IsXmlValid));
         OnPropertyChanged(nameof(HasProblems));
+        OnPropertyChanged(nameof(MissingAdministrator));
+        OnPropertyChanged(nameof(PendingCountText));
         OnPropertyChanged(nameof(ValidationText));
         OnPropertyChanged(nameof(AccountSummary));
+        OnPropertyChanged(nameof(WifiSummary));
+        OnPropertyChanged(nameof(EditionMode));
     }
 
     private static void Fill<T>(ObservableCollection<T> target, IEnumerable<T> lines)
@@ -489,7 +545,7 @@ public sealed partial class UnattendViewModel : ObservableObject
     private static UnattendProblem ToProblem(UnattendIssue issue, bool isError) =>
         new(Translate(issue), issue.Section == UnattendSection.File ? null : (int)issue.Section, isError, issue.Code);
 
-    private IEnumerable<string> SummaryLines() => UnattendPlanSummary.Describe(_plan).Select(line => string.Format(
+    private IEnumerable<string> SummaryLines() => UnattendPlanSummary.Describe(_plan, IsWindows10).Select(line => string.Format(
         System.Globalization.CultureInfo.CurrentCulture,
         Localizer.T(line.Template),
         [.. line.Arguments.Select(a => Localizer.T(a))]));
@@ -501,14 +557,14 @@ public sealed partial class UnattendViewModel : ObservableObject
     private Task PreviewAsync() => ShowPreview?.Invoke() ?? Task.CompletedTask;
 
     /// <summary>XML da prévia, ou a lista de erros quando o plano é inválido.</summary>
-    public string PreviewText() => IsXmlValid ? UnattendXmlBuilder.Build(_plan) : string.Join(Environment.NewLine, Problems);
+    public string PreviewText() => IsXmlValid ? UnattendXmlBuilder.Build(_plan, IsWindows10) : string.Join(Environment.NewLine, Problems);
 
     [RelayCommand]
     private Task DownloadAsync() => SaveAnswerFileAsync(_plan);
 
     /// <summary>Grava o XML de um plano derivado do da tela; falso quando nada foi gravado.</summary>
     public Task<bool> SaveAnswerFileAsync(UnattendPlan plan) =>
-        SaveAsync(plan.OutputOptions.FileName, "xml", () => UnattendXmlBuilder.BuildBytes(plan));
+        SaveAsync(plan.OutputOptions.FileName, "xml", () => UnattendXmlBuilder.BuildBytes(plan, IsWindows10));
 
     private async Task<bool> SaveAsync(string name, string extension, Func<byte[]> content)
     {

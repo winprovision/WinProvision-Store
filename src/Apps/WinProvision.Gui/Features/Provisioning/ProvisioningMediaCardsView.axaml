@@ -5,67 +5,71 @@
              xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningMediaCardsView"
              x:DataType="vm:ProvisioningHubViewModel">
-  <!-- O que está escolhido em cada aba, um cartão por aba. -->
+  <UserControl.Styles>
+    <Style Selector="Border.pv-card.invalid">
+      <Setter Property="Background" Value="{DynamicResource StatusErrorBackground}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource StatusErrorBorderBrush}"/>
+    </Style>
+  </UserControl.Styles>
+
+  <!-- Resumo das quatro abas, uma linha por aba com atalho Editar; o que está com erro fica marcado. -->
   <StackPanel Spacing="8">
-  <UniformGrid Rows="1" ColumnSpacing="8">
-    <Border Classes="pv-card">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-        <StackPanel Spacing="4">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:pv.settings-gear" Width="18" Height="18"/>
-            <TextBlock Text="{t:Translate Settings}" FontWeight="SemiBold"/>
-          </StackPanel>
-        <TextBlock Classes="pv-hint" Text="{Binding SettingsStatus}" TextWrapping="Wrap"/>
+    <Border Classes="pv-card" Classes.invalid="{Binding WinPeHasErrors}">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <Panel VerticalAlignment="Center" Width="14">
+          <Ellipse Width="8" Height="8" Fill="{DynamicResource StatusSuccessForeground}" IsVisible="{Binding !WinPeHasErrors}"/>
+          <c:SvgIcon Path="icon:status.warning-filled" Width="14" Height="14" Foreground="{DynamicResource StatusErrorForeground}" IsVisible="{Binding WinPeHasErrors}"/>
+        </Panel>
+        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="WinPE" FontWeight="SemiBold"/>
+          <TextBlock Classes="pv-hint" TextWrapping="Wrap">
+            <Run Text="{Binding WinPeStatus}"/><Run Text=" · "/><Run Text="{Binding WinPeDetail}"/>
+          </TextBlock>
         </StackPanel>
-        <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="0"/>
+        <Button Grid.Column="2" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="0"/>
+      </Grid>
+    </Border>
+    <Border Classes="pv-card" Classes.invalid="{Binding WindowsHasErrors}">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <Panel VerticalAlignment="Center" Width="14">
+          <Ellipse Width="8" Height="8" Fill="{DynamicResource StatusSuccessForeground}" IsVisible="{Binding !WindowsHasErrors}"/>
+          <c:SvgIcon Path="icon:status.warning-filled" Width="14" Height="14" Foreground="{DynamicResource StatusErrorForeground}" IsVisible="{Binding WindowsHasErrors}"/>
+        </Panel>
+        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="{t:Translate Answer file}" FontWeight="SemiBold"/>
+          <TextBlock Classes="pv-hint" TextWrapping="Wrap">
+            <Run Text="{Binding WindowsStatus}"/><Run Text=" · "/><Run Text="{Binding WindowsDetail}"/>
+          </TextBlock>
+        </StackPanel>
+        <Button Grid.Column="2" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="1"/>
+      </Grid>
+    </Border>
+    <Border Classes="pv-card" Classes.invalid="{Binding SettingsHasErrors}">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <Panel VerticalAlignment="Center" Width="14">
+          <Ellipse Width="8" Height="8" Fill="{DynamicResource StatusSuccessForeground}" IsVisible="{Binding !SettingsHasErrors}"/>
+          <c:SvgIcon Path="icon:status.warning-filled" Width="14" Height="14" Foreground="{DynamicResource StatusErrorForeground}" IsVisible="{Binding SettingsHasErrors}"/>
+        </Panel>
+        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="{t:Translate Settings}" FontWeight="SemiBold"/>
+          <TextBlock Classes="pv-hint" Text="{Binding SettingsStatus}" TextWrapping="Wrap"/>
+        </StackPanel>
+        <Button Grid.Column="2" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="2"/>
       </Grid>
     </Border>
     <Border Classes="pv-card">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-        <StackPanel Spacing="4">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:nav.collection" Width="18" Height="18"/>
-            <TextBlock Text="{t:Translate Programs}" FontWeight="SemiBold"/>
-          </StackPanel>
-        <TextBlock Classes="pv-hint" Text="{Binding ProgramsStatus}" TextWrapping="Wrap"/>
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <Panel VerticalAlignment="Center" Width="14">
+          <Ellipse Width="8" Height="8" Fill="{DynamicResource StatusSuccessForeground}"/>
+        </Panel>
+        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="{t:Translate Programs}" FontWeight="SemiBold"/>
+          <TextBlock Classes="pv-hint" TextWrapping="Wrap">
+            <Run Text="{Binding ProgramsStatus}"/><Run Text=" · "/><Run Text="{Binding ProgramsModeText}"/>
+          </TextBlock>
         </StackPanel>
-        <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="1"/>
+        <Button Grid.Column="2" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="3"/>
       </Grid>
     </Border>
-    <Border Classes="pv-card">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-        <StackPanel Spacing="4">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:SvgIcon Path="icon:pv.cpu-chip" Width="18" Height="18"/>
-            <TextBlock Text="Windows" FontWeight="SemiBold"/>
-          </StackPanel>
-        <StackPanel Spacing="2">
-          <TextBlock Classes="pv-hint" Text="{Binding WindowsStatus}" TextWrapping="Wrap"/>
-          <TextBlock Classes="pv-hint" Text="{Binding WindowsDetail}" TextWrapping="Wrap"/>
-        </StackPanel>
-        </StackPanel>
-        <Button Grid.Column="1" VerticalAlignment="Center" Content="{t:Translate Edit}" Command="{Binding EditCommand}" CommandParameter="2"/>
-      </Grid>
-    </Border>
-  </UniformGrid>
-    <StackPanel Orientation="Horizontal" Spacing="12" IsEnabled="{Binding !WinPe.IsBusy}">
-      <TextBlock Text="{t:Translate Programs}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-      <RadioButton GroupName="MediaPrograms" Content="Online" IsChecked="{Binding OnlinePrograms}"/>
-      <RadioButton GroupName="MediaPrograms" Content="Offline" IsChecked="{Binding OfflinePrograms}"/>
-    </StackPanel>
-    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OnlinePrograms}"
-               Text="{t:Translate 'Online: the new Windows downloads the programs during installation (internet required).'}"/>
-    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflinePrograms}"
-               Text="{t:Translate 'Offline: the packages are downloaded now and carried in the media. Office is not included offline: it is downloaded during installation. The offline installers are not counted in the estimated size.'}"/>
-    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding SkipsNetworkTest}"
-               Text="{t:Translate 'With a local image, this media does not test the network connection before formatting, even if the option in the Network section is checked. Your choice is kept.'}"/>
-    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflineStillDownloadsImage}"
-               Text="{t:Translate 'Internet is still required: the Windows image is downloaded in WinPE. Choose a local image file so that WinPE does not need internet.'}"/>
-    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflineStillNeedsNetworkBackup}"
-               Text="{t:Translate 'Network is still required: the FFU backup goes to a network share, so WinPE tests the addresses of the Network section before formatting (the default ones need internet).'}"/>
-    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflineStillDownloadsOffice}"
-               Text="{t:Translate 'Internet is still required: Microsoft Office is downloaded on the new Windows at the first sign-in.'}"/>
-    <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflinePrograms}"
-               Text="{t:Translate 'Without the option Allow setup without internet (Windows tab), the first Windows setup (OOBE) may require a network.'}"/>
   </StackPanel>
 </UserControl>

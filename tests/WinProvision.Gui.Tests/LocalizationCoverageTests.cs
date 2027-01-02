@@ -90,6 +90,32 @@ public sealed class LocalizationCoverageTests
     }
 
     [Fact]
+    public void XamlTranslateKeysDoNotContainRawBackslashes()
+    {
+        var offenders = new List<string>();
+        foreach (string file in Directory.EnumerateFiles(GuiRoot, "*.axaml", SearchOption.AllDirectories))
+        {
+            if (file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") ||
+                file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")) continue;
+
+            string text = File.ReadAllText(file);
+            string rel = Path.GetRelativePath(RepoRoot, file).Replace('\\', '/');
+            foreach (Match match in XamlKey.Matches(text))
+            {
+                string raw = match.Groups[1].Value.Trim();
+                if (raw.Length >= 2 && raw[0] == '\'' && raw[^1] == '\'')
+                    raw = raw[1..^1];
+                if (raw.Replace("\\'", "'", StringComparison.Ordinal).Contains('\\'))
+                    offenders.Add($"{rel}: {match.Value}");
+            }
+        }
+
+        Assert.True(offenders.Count == 0,
+            "O parser de MarkupExtension do Avalonia consome '\\' como escape dentro de {t:Translate ...}, removendo a barra e quebrando a tradução em tempo de execução. Use Localizer.T(...) em C# para textos com barra invertida:\n  "
+            + string.Join("\n  ", offenders));
+    }
+
+    [Fact]
     public void WritesTranslationBacklogForReview()
     {
         var locales = ReadLocales();
