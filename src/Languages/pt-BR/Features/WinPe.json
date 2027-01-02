@@ -294,5 +294,8 @@
   "Partitions, CompactOS and paging file.": "Partições, CompactOS e paginação.",
   "Repeat-install warning, battery checks, reboot countdown and error shell.": "Aviso de reinstalação, bateria, contagem do reinício e shell em erro.",
   "Chosen in WinPE": "Escolhido no WinPE",
-  "Version and edition are chosen in WinPE.": "Versão e edição são escolhidas no WinPE."
+  "Version and edition are chosen in WinPE.": "Versão e edição são escolhidas no WinPE.",
+  "Partition layout on the Windows disk": "Partições no disco do Windows",
+  "Windows (rest of the disk)": "Windows (resto do disco)",
+  "Advanced disk options": "Opções avançadas do disco"
 }

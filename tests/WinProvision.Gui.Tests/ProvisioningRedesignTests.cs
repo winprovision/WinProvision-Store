@@ -290,6 +290,26 @@ public sealed class ProvisioningRedesignTests : IDisposable
         Assert.Contains("SelectionMode=\"AlwaysSelected\" ItemsSource=\"{Binding Config.ExecutionModes}\"", configView, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ThePartitionMapFollowsSizesAndHidesForMbr()
+    {
+        var config = Media().Config;
+        var changed = new List<string?>();
+        config.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        config.SystemPartitionMb = 500;
+        config.RecoveryPartitionMb = 1500;
+
+        Assert.Equal("EFI · 500 MB", config.EfiPartitionText);
+        Assert.Equal("WinRE · 1500 MB", config.RecoveryPartitionText);
+        Assert.Contains(nameof(config.EfiPartitionText), changed);
+        Assert.Contains(nameof(config.RecoveryPartitionText), changed);
+        Assert.True(config.ShowPartitionMap);
+
+        config.PartitionLayout = config.PartitionLayouts.First(c => c.Value == WinPePartitionLayout.Mbr);
+        Assert.False(config.ShowPartitionMap);
+    }
+
     private static WinPeViewModel Media(WinPeEnvironmentStatus? status = null) => new(
         new WinPeViewModelTests.FakeDetector(() => status ?? new WinPeEnvironmentStatus(WinPeEnvironmentHealth.Missing, null,
             new WinPeComponentStatus(WinPeComponentKind.DeploymentTools, false),

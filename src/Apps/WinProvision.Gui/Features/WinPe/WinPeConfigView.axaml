@@ -291,6 +291,7 @@
 
             <TextBlock Classes="winpe-hint" Text="{t:Translate Safety guarantee: the WinPE USB flash drive is never formatted by the installer.}"/>
 
+            <!-- À vista: o que é apagado, onde o Windows vai e como o disco fica. -->
             <UniformGrid Rows="1" ColumnSpacing="12" IsVisible="{Binding !Config.IsInteractiveMode}">
               <StackPanel Spacing="4">
                 <TextBlock Classes="winpe-label" Text="{t:Translate Format scope}"/>
@@ -303,47 +304,70 @@
             </UniformGrid>
 
             <UniformGrid Rows="1" ColumnSpacing="12">
-              <StackPanel Spacing="4" IsVisible="{Binding !Config.IsInteractiveMode}">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Tie-breaker when multiple disks match}"/>
-                <ComboBox ItemsSource="{Binding Config.OsDiskTieBreakers}" SelectedItem="{Binding Config.OsDiskTieBreaker}" HorizontalAlignment="Stretch"/>
-              </StackPanel>
-              <StackPanel Spacing="4" IsVisible="{Binding Config.ShowSecondaryDataLabel}">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Secondary disk label prefix}"/>
-                <TextBox Text="{Binding Config.SecondaryDataLabelPrefix}" PlaceholderText="Data"/>
-              </StackPanel>
-            </UniformGrid>
-
-            <UniformGrid Columns="3">
-              <StackPanel Spacing="4" Margin="0,0,10,0">
+              <StackPanel Spacing="4">
                 <TextBlock Classes="winpe-label" Text="{t:Translate Partition layout}"/>
                 <ComboBox ItemsSource="{Binding Config.PartitionLayouts}" SelectedItem="{Binding Config.PartitionLayout}" HorizontalAlignment="Stretch"/>
               </StackPanel>
-              <StackPanel Spacing="4" Margin="0,0,10,0">
-                <TextBlock Classes="winpe-label" Text="{t:Translate System partition (MB)}"/>
-                <NumericUpDown Value="{Binding Config.SystemPartitionMb}" Minimum="100" Maximum="4096" Increment="50" FormatString="0"/>
-              </StackPanel>
               <StackPanel Spacing="4">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Minimum Windows disk size (GB)}"/>
-                <NumericUpDown Value="{Binding Config.MinimumOsDiskGb}" Minimum="32" Maximum="16384" Increment="16" FormatString="0"/>
+                <TextBlock Classes="winpe-label" Text="{t:Translate 'System partition (MB)'}"/>
+                <NumericUpDown Value="{Binding Config.SystemPartitionMb}" Minimum="100" Maximum="4096" Increment="50" FormatString="0"/>
               </StackPanel>
             </UniformGrid>
 
-            <UniformGrid Columns="2">
-              <StackPanel Spacing="4" Margin="0,0,12,0">
+            <UniformGrid Rows="1" ColumnSpacing="12">
+              <StackPanel Spacing="4">
                 <TextBlock Classes="winpe-label" Text="{t:Translate Recovery partition}"/>
                 <ComboBox ItemsSource="{Binding Config.RecoveryModes}" SelectedItem="{Binding Config.RecoveryMode}" HorizontalAlignment="Stretch"/>
               </StackPanel>
               <StackPanel Spacing="4" IsEnabled="{Binding Config.HasRecoveryPartition}">
-                <TextBlock Classes="winpe-label" Text="{t:Translate Recovery partition size (MB)}"/>
+                <TextBlock Classes="winpe-label" Text="{t:Translate 'Recovery partition size (MB)'}"/>
                 <NumericUpDown Value="{Binding Config.RecoveryPartitionMb}" Minimum="300" Maximum="20000" Increment="100" FormatString="0"/>
               </StackPanel>
             </UniformGrid>
 
-            <WrapPanel Orientation="Horizontal">
-              <CheckBox Content="{t:Translate Only install on a disk without partitions (autonomous mode)}" IsChecked="{Binding Config.RequireEmptyDisk}" IsVisible="{Binding !Config.IsInteractiveMode}" Margin="0,0,16,6"/>
-              <CheckBox Content="{t:Translate Allow unknown media type (SSD/HDD)}" IsChecked="{Binding Config.AllowUnknownMediaType}" IsVisible="{Binding !Config.IsInteractiveMode}" Margin="0,0,16,6"/>
-              <CheckBox Content="CompactOS" IsChecked="{Binding Config.CompactOs}" Margin="0,0,16,6"/>
-            </WrapPanel>
+            <CheckBox Content="CompactOS" IsChecked="{Binding Config.CompactOs}"/>
+
+            <!-- Mesma ordem em que o WinPE cria as partições (WinPeDiskpartScriptBuilder). -->
+            <StackPanel Spacing="6" IsVisible="{Binding Config.ShowPartitionMap}">
+              <TextBlock Classes="winpe-label" Text="{t:Translate Partition layout on the Windows disk}"/>
+              <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="2">
+                <Border Classes="winpe-part efi">
+                  <TextBlock Text="{Binding Config.EfiPartitionText}"/>
+                </Border>
+                <Border Grid.Column="1" Classes="winpe-part msr">
+                  <TextBlock Text="{Binding Config.MsrPartitionText}"/>
+                </Border>
+                <Border Grid.Column="2" Classes="winpe-part windows">
+                  <TextBlock Text="{t:Translate 'Windows (rest of the disk)'}"/>
+                </Border>
+                <Border Grid.Column="3" Classes="winpe-part recovery" IsVisible="{Binding Config.HasRecoveryPartition}">
+                  <TextBlock Text="{Binding Config.RecoveryPartitionText}"/>
+                </Border>
+              </Grid>
+            </StackPanel>
+
+            <Expander Classes="winpe-section" Header="{t:Translate Advanced disk options}">
+              <StackPanel Spacing="12">
+                <UniformGrid Rows="1" ColumnSpacing="12">
+                <StackPanel Spacing="4" IsVisible="{Binding !Config.IsInteractiveMode}">
+                  <TextBlock Classes="winpe-label" Text="{t:Translate Tie-breaker when multiple disks match}"/>
+                  <ComboBox ItemsSource="{Binding Config.OsDiskTieBreakers}" SelectedItem="{Binding Config.OsDiskTieBreaker}" HorizontalAlignment="Stretch"/>
+                </StackPanel>
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="winpe-label" Text="{t:Translate 'Minimum Windows disk size (GB)'}"/>
+                  <NumericUpDown Value="{Binding Config.MinimumOsDiskGb}" Minimum="32" Maximum="16384" Increment="16" FormatString="0"/>
+                </StackPanel>
+                </UniformGrid>
+                <StackPanel Spacing="4" IsVisible="{Binding Config.ShowSecondaryDataLabel}">
+                  <TextBlock Classes="winpe-label" Text="{t:Translate Secondary disk label prefix}"/>
+                  <TextBox Text="{Binding Config.SecondaryDataLabelPrefix}" PlaceholderText="Data"/>
+                </StackPanel>
+                <WrapPanel Orientation="Horizontal" IsVisible="{Binding !Config.IsInteractiveMode}">
+                  <CheckBox Content="{t:Translate Only install on a disk without partitions (autonomous mode)}" IsChecked="{Binding Config.RequireEmptyDisk}" Margin="0,0,16,6"/>
+                  <CheckBox Content="{t:Translate Allow unknown media type (SSD/HDD)}" IsChecked="{Binding Config.AllowUnknownMediaType}" Margin="0,0,16,6"/>
+                </WrapPanel>
+              </StackPanel>
+            </Expander>
           </StackPanel>
             </StackPanel>
           </Border>

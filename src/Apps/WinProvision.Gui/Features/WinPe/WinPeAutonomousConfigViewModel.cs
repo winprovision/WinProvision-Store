@@ -1,3 +1,4 @@
+using WinProvision.Extensions.WinPe.Disk;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -337,12 +338,18 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [ObservableProperty] private WinPeChoice<WinPeOsDiskPolicy> _osDiskPolicy;
     [ObservableProperty] private WinPeChoice<WinPeOsDiskTieBreaker> _osDiskTieBreaker;
     [ObservableProperty] private string _secondaryDataLabelPrefix = "Data";
-    [ObservableProperty] private WinPeChoice<WinPePartitionLayout> _partitionLayout;
-    [ObservableProperty] private decimal? _systemPartitionMb = 300;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowPartitionMap))]
+    private WinPeChoice<WinPePartitionLayout> _partitionLayout;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EfiPartitionText))]
+    private decimal? _systemPartitionMb = 300;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasRecoveryPartition))]
     private WinPeChoice<WinPeRecoveryMode> _recoveryMode;
-    [ObservableProperty] private decimal? _recoveryPartitionMb = 1000;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RecoveryPartitionText))]
+    private decimal? _recoveryPartitionMb = 1000;
     [ObservableProperty] private decimal? _minimumOsDiskGb = 64;
     [ObservableProperty] private bool _requireEmptyDisk;
     [ObservableProperty]
@@ -354,6 +361,15 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     // No interativo o escopo é escolhido no WinPE, então o rótulo pode ser necessário.
     public bool ShowSecondaryDataLabel => IsInteractiveMode || IsMultiDiskWipe;
     public bool HasRecoveryPartition => RecoveryMode.Value == WinPeRecoveryMode.Partition;
+
+    /// <summary>O WinPE só particiona em GPT; com MBR escolhido não há mapa para mostrar.</summary>
+    public bool ShowPartitionMap => PartitionLayout.Value != WinPePartitionLayout.Mbr;
+
+    public string EfiPartitionText => $"EFI · {ToInt(SystemPartitionMb, 300)} MB";
+
+    public string MsrPartitionText => $"MSR · {WinPeDiskpartScriptBuilder.MsrPartitionMb} MB";
+
+    public string RecoveryPartitionText => $"WinRE · {ToInt(RecoveryPartitionMb, 1000)} MB";
     public bool HasDestructiveDiskWarning =>
         (!IsInteractiveMode && (WipeScope.Value != WinPeWipeScope.OsDiskOnly || AllowUnknownMediaType))
         || (IsDownloadImage && DownloadStrategy.Value == WinPeDownloadStrategy.WipeThenDownload);

@@ -57,6 +57,31 @@
     <Setter Property="HorizontalAlignment" Value="Stretch"/>
     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
   </Style>
+  <!-- Blocos do mapa de partições: largura fixa nas pequenas, o Windows ocupa o resto. -->
+  <Style Selector="Border.winpe-part">
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="Padding" Value="14,8"/>
+    <Setter Property="MinWidth" Value="90"/>
+  </Style>
+  <Style Selector="Border.winpe-part > TextBlock">
+    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="HorizontalAlignment" Value="Center"/>
+    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+  </Style>
+  <Style Selector="Border.winpe-part.efi">
+    <Setter Property="Background" Value="#0E6FA8"/>
+  </Style>
+  <Style Selector="Border.winpe-part.msr">
+    <Setter Property="Background" Value="#6B3FA0"/>
+  </Style>
+  <Style Selector="Border.winpe-part.windows">
+    <Setter Property="Background" Value="#47528F"/>
+  </Style>
+  <Style Selector="Border.winpe-part.recovery">
+    <Setter Property="Background" Value="#1B7F5F"/>
+  </Style>
   <Style Selector="ListBox.winpe-nav">
     <Setter Property="Background" Value="Transparent"/>
   </Style>
