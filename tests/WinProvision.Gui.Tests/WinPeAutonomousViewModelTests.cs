@@ -813,6 +813,35 @@ public sealed class WinPeAutonomousViewModelTests
         }
     }
 
+    [Fact]
+    public async Task ChoosingImportOpensThePickerAndGivingUpGoesBack()
+    {
+        var vm = CreateViewModel(ReadyStatus());
+        await vm.CheckAsync();
+        var picks = 0;
+        string? answer = null;
+        vm.PickOpenFile = _ => { picks++; return Task.FromResult(answer); };
+        var automatic = vm.Config.AnswerFileModes.Single(m => m.Value == WinPeAnswerFileMode.FromProvisioning);
+        var import = vm.Config.AnswerFileModes.Single(m => m.Value == WinPeAnswerFileMode.ImportedFile);
+
+        vm.Config.AnswerFileMode = import;
+        Assert.Equal(1, picks);
+        Assert.Equal(automatic, vm.Config.AnswerFileMode);
+
+        answer = @"D:\Config\autounattend.xml";
+        vm.Config.AnswerFileMode = import;
+        Assert.Equal(2, picks);
+        Assert.Equal(import, vm.Config.AnswerFileMode);
+        Assert.Equal(answer, vm.Config.AnswerFileSourcePath);
+
+        // Carregar uma configuração salva não abre o Explorer.
+        var saved = vm.Config.BuildConfig();
+        vm.Config.AnswerFileMode = automatic;
+        vm.Config.ApplyConfig(saved);
+        Assert.Equal(import, vm.Config.AnswerFileMode);
+        Assert.Equal(2, picks);
+    }
+
     private static WinPeViewModel CreateViewModel(
         WinPeEnvironmentStatus status,
         FakeMediaClient? mediaClient = null,

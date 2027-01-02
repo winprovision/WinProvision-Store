@@ -86,8 +86,8 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         ];
         AnswerFileModes =
         [
-            new(WinPeAnswerFileMode.FromProvisioning, Localizer.T("From Provisioning saved plan")),
-            new(WinPeAnswerFileMode.ImportedFile, Localizer.T("Imported XML file")),
+            new(WinPeAnswerFileMode.FromProvisioning, Localizer.T("Automatic")),
+            new(WinPeAnswerFileMode.ImportedFile, Localizer.T("Import")),
             new(WinPeAnswerFileMode.None, Localizer.T("None")),
         ];
         PostInstallActions =
@@ -420,6 +420,15 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
     [ObservableProperty] private string _packagesRelativePath = "$WinPEPackage$";
 
     [ObservableProperty] private string _bootstrapSourceDirectory = string.Empty;
+
+    /// <summary>A pessoa escolheu importar: recebe a opção anterior, para voltar a ela se desistir. Carregar uma config não dispara.</summary>
+    public event Action<WinPeChoice<WinPeAnswerFileMode>>? AnswerFileImportRequested;
+
+    partial void OnAnswerFileModeChanged(WinPeChoice<WinPeAnswerFileMode> oldValue, WinPeChoice<WinPeAnswerFileMode> newValue)
+    {
+        if (!_suppressChangedEvent && newValue?.Value == WinPeAnswerFileMode.ImportedFile && oldValue is not null)
+            AnswerFileImportRequested?.Invoke(oldValue);
+    }
 
     public bool IsAnswerFromProvisioning => AnswerFileMode.Value == WinPeAnswerFileMode.FromProvisioning;
     public bool IsAnswerImportedFile => AnswerFileMode.Value == WinPeAnswerFileMode.ImportedFile;

@@ -102,6 +102,7 @@ public sealed partial class WinPeViewModel : ObservableObject
         Usb = new WinPeUsbSelectionViewModel(usbMediaCreator, volumeInspector, _dispatch);
 
         Config.ConfigChanged += Revalidate;
+        Config.AnswerFileImportRequested += previous => _ = ImportAnswerFileAsync(previous);
         Usb.SelectionChanged += Revalidate;
 
         BackCommand = new RelayCommand(() => GoBack());
@@ -114,12 +115,7 @@ public sealed partial class WinPeViewModel : ObservableObject
         CheckProvisioningAnswerFileCommand = new AsyncRelayCommand(CheckProvisioningAnswerFileAsync, () => !IsBusy && _answerFileService is not null);
 
         BrowseLocalImageCommand = new AsyncRelayCommand(() => PickOpenIntoAsync(["*.esd", "*.wim", "*.swm"], path => Config.LocalImageSourcePath = path), () => !IsBusy);
-        BrowseAnswerFileCommand = new AsyncRelayCommand(() => PickOpenIntoAsync(["*.xml"], path =>
-        {
-            Config.AnswerFileSourcePath = path;
-            // Escolher o mesmo arquivo de novo, já corrigido, não muda o caminho.
-            Revalidate();
-        }), () => !IsBusy);
+        BrowseAnswerFileCommand = new AsyncRelayCommand(PickAnswerFileAsync, () => !IsBusy);
         BrowseOemFolderCommand = new AsyncRelayCommand(() => PickFolderIntoAsync(path => Config.OemSourceDirectory = path), () => !IsBusy);
         BrowseDriversFolderCommand = new AsyncRelayCommand(() => PickFolderIntoAsync(path => Config.DriversSourceDirectory = path), () => !IsBusy);
         BrowsePackagesFolderCommand = new AsyncRelayCommand(() => PickFolderIntoAsync(path => Config.PackagesSourceDirectory = path), () => !IsBusy);
@@ -1027,6 +1023,24 @@ public sealed partial class WinPeViewModel : ObservableObject
         var selected = await PickOpenFile(patterns);
         if (!string.IsNullOrWhiteSpace(selected))
             assign(selected);
+    }
+
+    private Task PickAnswerFileAsync() => PickOpenIntoAsync(["*.xml"], path =>
+    {
+        Config.AnswerFileSourcePath = path;
+        // Escolher o mesmo arquivo de novo, já corrigido, não muda o caminho.
+        Revalidate();
+    });
+
+    /// <summary>Escolher <b>Importar</b> já abre o Explorer; desistir sem nenhum arquivo volta à opção anterior.</summary>
+    private async Task ImportAnswerFileAsync(WinPeChoice<WinPeAnswerFileMode> previous)
+    {
+        if (PickOpenFile is null)
+            return;
+
+        await PickAnswerFileAsync();
+        if (Config.IsAnswerImportedFile && string.IsNullOrWhiteSpace(Config.AnswerFileSourcePath))
+            Config.AnswerFileMode = previous;
     }
 
     private async Task PickSaveIntoAsync(string suggestedName, Action<string> assign)

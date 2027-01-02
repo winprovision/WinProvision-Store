@@ -76,8 +76,6 @@
   "Network share (SMB)": "Compartilhamento de rede (SMB)",
   "Default (compressed)": "Padrão (comprimido)",
   "None (required for splitting)": "Sem compressão (obrigatório para dividir)",
-  "From Provisioning saved plan": "Do plano salvo do Provisionamento",
-  "Imported XML file": "Arquivo XML importado",
   "Reboot": "Reiniciar",
   "Shut down": "Desligar",
   "Stay in WinPE": "Permanecer no WinPE",
