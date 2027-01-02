@@ -35,5 +35,8 @@
   "Do not apply a profile": "Do not apply a profile",
   "Choose another JSON file...": "Choose another JSON file...",
   "Settings tab profile: {0}": "Settings tab profile: {0}",
-  "Mode on media": "Mode on media"
+  "Mode on media": "Mode on media",
+  "Apply the settings profile": "Apply the settings profile",
+  "Use the Settings tab profile": "Use the Settings tab profile",
+  "Installs the collection and Office and applies the profile chosen here on this computer, without generating media.": "Installs the collection and Office and applies the profile chosen here on this computer, without generating media."
 }

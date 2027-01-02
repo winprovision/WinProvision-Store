@@ -1,62 +1,108 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:WinProvision.Gui.Shared.Controls"
              xmlns:t="using:WinProvision.Gui.Shared.MarkupExtensions"
              xmlns:pv="using:WinProvision.Gui.Features.Provisioning"
              x:Class="WinProvision.Gui.Features.AppModule.AppPageView"
              x:DataType="pv:ProvisioningHubViewModel">
 
-  <UserControl.Styles>
-    <Style Selector="pv|SettingsRow Border.settings-card">
-      <Setter Property="Margin" Value="0"/>
-    </Style>
-  </UserControl.Styles>
-
-  <Grid RowDefinitions="*,Auto">
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Spacing="10" Margin="0,0,10,12">
-        <TextBlock Text="{t:Translate Applies settings and programs}" Opacity="0.7"/>
-
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="10" Margin="0,0,10,12">
+      <Grid ColumnDefinitions="3*,2*" ColumnSpacing="12">
         <!-- O que instalar -->
-        <StackPanel Spacing="6">
-          <pv:SettingsRow Icon="icon:nav.collection" Header="{t:Translate Collection}" Description="{Binding App.CollectionText}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Content="{t:Translate Remove}" Command="{Binding App.RemoveCollectionCommand}" IsVisible="{Binding App.HasCollection}" MinHeight="32"/>
-              <Button Content="{t:Translate Use the one from the app}" Command="{Binding App.UseAppCollectionCommand}" IsVisible="{Binding App.CanUseAppCollection}" MinHeight="32"/>
-              <Button Content="{t:Translate Choose file...}" Command="{Binding App.PickCollectionCommand}" MinHeight="32"/>
+        <StackPanel Spacing="10">
+          <Border Classes="pv-card">
+            <StackPanel Spacing="10">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <c:SvgIcon Path="icon:nav.collection" Width="20" Height="20" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Spacing="2">
+                  <TextBlock Classes="pv-section" Text="{t:Translate Collection}"/>
+                  <TextBlock Classes="pv-hint" Text="{Binding App.CollectionText}"/>
+                </StackPanel>
+              </Grid>
+              <WrapPanel Orientation="Horizontal">
+                <Button Content="{t:Translate Remove}" Command="{Binding App.RemoveCollectionCommand}" IsVisible="{Binding App.HasCollection}" MinHeight="32" Margin="0,0,8,0"/>
+                <Button Content="{t:Translate Use the one from the app}" Command="{Binding App.UseAppCollectionCommand}" IsVisible="{Binding App.CanUseAppCollection}" MinHeight="32" Margin="0,0,8,0"/>
+                <Button Content="{t:Translate Choose file...}" Command="{Binding App.PickCollectionCommand}" MinHeight="32" Margin="0,0,8,0"/>
+              </WrapPanel>
+              <ItemsControl ItemsSource="{Binding App.CollectionChips}" IsVisible="{Binding App.HasCollectionChips}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Border Classes="pv-chip" Margin="0,0,6,6" Padding="10,5"><TextBlock Text="{Binding .}"/></Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
             </StackPanel>
-          </pv:SettingsRow>
+          </Border>
+          <Border Classes="pv-card">
+            <StackPanel Spacing="10">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <c:SvgIcon Path="icon:nav.apps" Width="20" Height="20" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Spacing="2">
+                  <TextBlock Classes="pv-section" Text="Microsoft Office"/>
+                  <TextBlock Classes="pv-hint" Text="{Binding App.OfficeText}"/>
+                </StackPanel>
+              </Grid>
+              <WrapPanel Orientation="Horizontal">
+                <Button Content="{t:Translate Configure Office...}" Command="{Binding App.ConfigureOfficeCommand}" MinHeight="32" Margin="0,0,8,0"/>
+                <Button Content="{t:Translate Remove}" Command="{Binding App.RemoveOfficeCommand}" IsVisible="{Binding App.HasOffice}" MinHeight="32" Margin="0,0,8,0"/>
+                <Button Content="{t:Translate Use the Office from the app}" Command="{Binding App.UseAppOfficeCommand}" IsVisible="{Binding App.CanUseAppOffice}" MinHeight="32" Margin="0,0,8,0"/>
+                <Button Content="{t:Translate Choose office.xml...}" Command="{Binding App.PickOfficeCommand}" MinHeight="32" Margin="0,0,8,0"/>
+              </WrapPanel>
+              <ItemsControl ItemsSource="{Binding App.OfficeChips}" IsVisible="{Binding App.HasOfficeChips}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Border Classes="pv-chip" Margin="0,0,6,6" Padding="10,5"><TextBlock Text="{Binding .}"/></Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+          <Border Classes="pv-card">
+            <StackPanel Spacing="10">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <c:SvgIcon Path="icon:pv.settings-gear" Width="20" Height="20" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Spacing="2">
+                  <TextBlock Classes="pv-section" Text="{t:Translate Apply the settings profile}"/>
+                  <TextBlock Classes="pv-hint" Text="{Binding App.ProfileText}"/>
+                </StackPanel>
+                <ToggleSwitch Grid.Column="2" IsChecked="{Binding App.ApplyProfile}" OnContent="" OffContent="" MinWidth="0"
+                              AutomationProperties.Name="{t:Translate Apply the settings profile}"/>
+              </Grid>
+              <WrapPanel Orientation="Horizontal" IsVisible="{Binding App.ApplyProfile}">
+                <Button Content="{t:Translate Choose profile...}" Command="{Binding App.PickProfileCommand}" MinHeight="32" Margin="0,0,8,0"/>
+                <Button Content="{t:Translate Use the Settings tab profile}" Command="{Binding App.RemoveProfileCommand}" IsVisible="{Binding App.HasProfile}" MinHeight="32"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
 
-          <pv:SettingsRow Icon="icon:nav.apps" Header="Office" Description="{Binding App.OfficeText}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Content="{t:Translate Configure Office...}" Command="{Binding App.ConfigureOfficeCommand}" MinHeight="32"/>
-              <Button Content="{t:Translate Remove}" Command="{Binding App.RemoveOfficeCommand}" IsVisible="{Binding App.HasOffice}" MinHeight="32"/>
-              <Button Content="{t:Translate Use the Office from the app}" Command="{Binding App.UseAppOfficeCommand}" IsVisible="{Binding App.CanUseAppOffice}" MinHeight="32"/>
-              <Button Content="{t:Translate Choose office.xml...}" Command="{Binding App.PickOfficeCommand}" MinHeight="32"/>
-            </StackPanel>
-          </pv:SettingsRow>
-
-          <pv:SettingsRow Icon="icon:pv.settings-gear" Header="{t:Translate Settings profile}" Description="{Binding App.ProfileText}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <ComboBox ItemsSource="{Binding App.ProfileSources}" SelectedItem="{Binding App.SelectedProfileSource}" MinWidth="220"
-                        AutomationProperties.Name="{t:Translate Settings profile}"/>
-              <Button Content="{t:Translate Remove}" Command="{Binding App.RemoveProfileCommand}" IsVisible="{Binding App.HasProfile}" MinHeight="32"/>
-              <Button Content="{t:Translate Choose profile...}" Command="{Binding App.PickProfileCommand}" IsVisible="{Binding App.IsCustomProfileSource}" MinHeight="32"/>
-            </StackPanel>
-          </pv:SettingsRow>
+          <ProgressBar IsIndeterminate="True" IsVisible="{Binding App.IsBusy}"/>
+          <SelectableTextBlock Text="{Binding App.StatusMessage}" IsVisible="{Binding App.HasStatus}" TextWrapping="Wrap"/>
         </StackPanel>
 
-        <!-- Modo na mídia (Online ou Offline) -->
-        <Border Classes="pv-card" IsEnabled="{Binding !WinPe.IsBusy}">
-          <StackPanel Spacing="8">
-            <StackPanel Orientation="Horizontal" Spacing="12">
+        <StackPanel Grid.Column="1" Spacing="10">
+          <!-- Modo na mídia (Online ou Offline) -->
+          <Border Classes="pv-card" IsEnabled="{Binding !WinPe.IsBusy}">
+            <StackPanel Spacing="10">
               <TextBlock Classes="pv-section" Text="{t:Translate Mode on media}"/>
-              <RadioButton GroupName="MediaPrograms" Content="Online" IsChecked="{Binding OnlinePrograms}"/>
-              <RadioButton GroupName="MediaPrograms" Content="Offline" IsChecked="{Binding OfflinePrograms}"/>
-            </StackPanel>
-            <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OnlinePrograms}"
-                       Text="{t:Translate 'Online: the new Windows downloads the programs during installation (internet required).'}"/>
-            <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflinePrograms}"
-                       Text="{t:Translate 'Offline: the packages are downloaded now and carried in the media. Office is not included offline: it is downloaded during installation. The offline installers are not counted in the estimated size.'}"/>
+              <RadioButton GroupName="MediaPrograms" IsChecked="{Binding OnlinePrograms}" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="Online" FontWeight="SemiBold"/>
+                  <TextBlock Classes="pv-hint" Text="{t:Translate 'Online: the new Windows downloads the programs during installation (internet required).'}"/>
+                </StackPanel>
+              </RadioButton>
+              <RadioButton GroupName="MediaPrograms" IsChecked="{Binding OfflinePrograms}" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="Offline" FontWeight="SemiBold"/>
+                  <TextBlock Classes="pv-hint" Text="{t:Translate 'Offline: the packages are downloaded now and carried in the media. Office is not included offline: it is downloaded during installation. The offline installers are not counted in the estimated size.'}"/>
+                </StackPanel>
+              </RadioButton>
             <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding SkipsNetworkTest}"
                        Text="{t:Translate 'With a local image, this media does not test the network connection before formatting, even if the option in the Network section is checked. Your choice is kept.'}"/>
             <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflineStillDownloadsImage}"
@@ -67,20 +113,20 @@
                        Text="{t:Translate 'Internet is still required: Microsoft Office is downloaded on the new Windows at the first sign-in.'}"/>
             <TextBlock Classes="pv-hint" TextWrapping="Wrap" IsVisible="{Binding OfflinePrograms}"
                        Text="{t:Translate 'Without the option Allow setup without internet (Answer File tab), the first Windows setup (OOBE) may require a network.'}"/>
-          </StackPanel>
-        </Border>
+            </StackPanel>
+          </Border>
 
-        <ProgressBar IsIndeterminate="True" IsVisible="{Binding App.IsBusy}"/>
-        <SelectableTextBlock Text="{Binding App.StatusMessage}" IsVisible="{Binding App.HasStatus}" TextWrapping="Wrap"/>
-      </StackPanel>
-    </ScrollViewer>
-
-    <Border Grid.Row="1" Classes="pv-footer">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-        <TextBlock Classes="pv-hint" VerticalAlignment="Center" IsVisible="{Binding Settings.HasTargetOsMismatchWithCurrentPc}"
-                   Text="{t:Translate 'Apply to this PC always follows the Windows version installed on this computer, not the top selector.'}"/>
-        <Button Grid.Column="1" Classes="accent" Content="{t:Translate Apply to this PC}" Command="{Binding App.ApplyCommand}" HorizontalAlignment="Right"/>
+          <Border Classes="pv-card">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="pv-section" Text="{t:Translate Apply to this PC}"/>
+              <TextBlock Classes="pv-hint" Text="{t:Translate 'Installs the collection and Office and applies the profile chosen here on this computer, without generating media.'}"/>
+              <TextBlock Classes="pv-hint" IsVisible="{Binding Settings.HasTargetOsMismatchWithCurrentPc}"
+                         Text="{t:Translate 'Apply to this PC always follows the Windows version installed on this computer, not the top selector.'}"/>
+              <Button Classes="accent" Content="{t:Translate Apply to this PC}" Command="{Binding App.ApplyCommand}" MinHeight="34"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
       </Grid>
-    </Border>
-  </Grid>
+    </StackPanel>
+  </ScrollViewer>
 </UserControl>

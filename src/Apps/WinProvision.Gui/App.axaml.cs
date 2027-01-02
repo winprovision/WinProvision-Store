@@ -533,6 +533,8 @@ public partial class App : Application
             var appModel = new AppViewModel(orchestrator, services.AppLauncher!.ApplyAsync)
             {
                 GetAppCollectionCount = () => bundlesService.PackageCount,
+                GetAppCollectionNames = () => bundlesService.PackageNames,
+                GetAppOfficeNames = () => officeView.Model.SelectedNames(),
                 SerializeAppCollection = bundlesService.Serialize,
                 GetAppOfficeCount = () => officeView.Model.SelectedIds().Count,
                 IsAppOfficeChosen = () => officeView.Model.HasUserSelection,

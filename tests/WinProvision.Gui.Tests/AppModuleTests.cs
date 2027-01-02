@@ -34,6 +34,29 @@ public sealed class AppModuleTests : IDisposable
         });
 
     [Fact]
+    public void TheProfileSwitchAndTheChipsFollowTheSources()
+    {
+        using var orchestrator = new MultiProviderOrchestrator(new ProviderRegistry());
+        var app = new AppViewModel(orchestrator, (_, _, _, _) => throw new NotSupportedException())
+        {
+            GetAppCollectionCount = () => 14,
+            GetAppCollectionNames = () => [.. Enumerable.Range(1, 14).Select(i => $"App {i}")],
+        };
+
+        Assert.Equal(13, app.CollectionChips.Count);
+        Assert.Equal("+2", app.CollectionChips[^1]);
+        app.RemoveCollectionCommand.Execute(null);
+        Assert.False(app.HasCollectionChips);
+
+        Assert.True(app.ApplyProfile);
+        app.ApplyProfile = false;
+        Assert.False(app.HasEffectiveProfile);
+        Assert.Equal(AppProfileSource.None, app.SelectedProfileSource!.Value);
+        app.ApplyProfile = true;
+        Assert.Equal(AppProfileSource.FromSettingsTab, app.SelectedProfileSource!.Value);
+    }
+
+    [Fact]
     public async Task OpeningACollectionShowsItsPackagesAndAnUnreadableFileKeepsThePreviousOne()
     {
         var model = NewModel([]);

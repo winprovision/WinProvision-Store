@@ -376,6 +376,8 @@ public sealed partial class OfficeViewModel : ExtensionPageViewModelBase
 
     public IReadOnlyList<string> SelectedIds() => [.. _apps.Where(row => row.IsSelected).Select(row => (string)row.Source!)];
 
+    public IReadOnlyList<string> SelectedNames() => [.. _apps.Where(row => row.IsSelected).Select(row => row.Title)];
+
     partial void OnSelectedProductChanged(OfficeChoice value) => PublishApps();
 
     partial void OnSelectedChannelChanged(OfficeChoice value) => PublishApps();

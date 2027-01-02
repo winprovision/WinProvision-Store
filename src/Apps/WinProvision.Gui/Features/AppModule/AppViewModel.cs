@@ -45,7 +45,8 @@ public sealed partial class AppViewModel(
     ];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ProfileText), nameof(IsCustomProfileSource), nameof(IsUsingSettingsProfile), nameof(HasEffectiveProfile))]
+    [NotifyPropertyChangedFor(nameof(ProfileText), nameof(IsCustomProfileSource), nameof(IsUsingSettingsProfile), nameof(HasEffectiveProfile),
+        nameof(ApplyProfile))]
     [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(ExportOnlineCommand), nameof(RemoveProfileCommand))]
     private AppProfileSourceOption? _selectedProfileSource;
 
@@ -71,12 +72,58 @@ public sealed partial class AppViewModel(
 
     /// <summary>A coleção aberta na página Coleções: quantos pacotes ela leva e o <c>.ubundle</c> dela.</summary>
     public Func<int>? GetAppCollectionCount { get; set; }
+    public Func<IReadOnlyList<string>>? GetAppCollectionNames { get; set; }
+    public Func<IReadOnlyList<string>>? GetAppOfficeNames { get; set; }
     public Func<byte[]>? SerializeAppCollection { get; set; }
 
     /// <summary>A coleção do app foi tirada daqui; ela continua aberta na página Coleções.</summary>
     private bool _excludeAppCollection;
 
     private int AppPackageCount => GetAppCollectionCount?.Invoke() ?? 0;
+
+    /// <summary>Quantos nomes aparecem nas etiquetas antes do "+N".</summary>
+    private const int ChipLimit = 12;
+
+    /// <summary>Os programas da coleção do app; de um arquivo escolhido aparece só o nome do arquivo.</summary>
+    public IReadOnlyList<string> CollectionChips => UsesAppCollection ? Chips(GetAppCollectionNames) : [];
+
+    public IReadOnlyList<string> OfficeChips => UsesAppOffice ? Chips(GetAppOfficeNames) : [];
+
+    public bool HasCollectionChips => CollectionChips.Count > 0;
+
+    public bool HasOfficeChips => OfficeChips.Count > 0;
+
+    private static IReadOnlyList<string> Chips(Func<IReadOnlyList<string>>? source) => source?.Invoke() switch
+    {
+        null => [],
+        { Count: > ChipLimit } names => [.. names.Take(ChipLimit), $"+{names.Count - ChipLimit}"],
+        var names => names,
+    };
+
+    /// <summary>A chave "Aplicar o perfil": desligada, nenhum perfil vai; ligada, vale o arquivo escolhido ou a aba Configurações.</summary>
+    public bool ApplyProfile
+    {
+        get => SelectedProfileSource?.Value != AppProfileSource.None;
+        set
+        {
+            var source = !value ? AppProfileSource.None
+                : ProfilePath is null ? AppProfileSource.FromSettingsTab
+                : AppProfileSource.CustomFile;
+            SelectedProfileSource = ProfileSources.First(option => option.Value == source);
+        }
+    }
+
+    private void RaiseChips()
+    {
+        OnPropertyChanged(nameof(CollectionChips));
+        OnPropertyChanged(nameof(HasCollectionChips));
+        OnPropertyChanged(nameof(OfficeChips));
+        OnPropertyChanged(nameof(HasOfficeChips));
+    }
+
+    partial void OnCollectionPathChanged(string? value) => RaiseChips();
+
+    partial void OnOfficePathChanged(string? value) => RaiseChips();
 
     /// <summary>Sem arquivo escolhido, vale a coleção do app.</summary>
     public bool UsesAppCollection => CollectionPath is null && !_excludeAppCollection && AppPackageCount > 0;
@@ -130,6 +177,7 @@ public sealed partial class AppViewModel(
         OnPropertyChanged(nameof(HasOffice));
         OnPropertyChanged(nameof(CanUseAppOffice));
         OnPropertyChanged(nameof(OfficeText));
+        RaiseChips();
         RemoveOfficeCommand.NotifyCanExecuteChanged();
         UseAppOfficeCommand.NotifyCanExecuteChanged();
         ApplyCommand.NotifyCanExecuteChanged();
@@ -353,7 +401,12 @@ public sealed partial class AppViewModel(
     }
 
     [RelayCommand(CanExecute = nameof(CanRemoveProfile))]
-    private void RemoveProfile() => ProfilePath = null;
+    private void RemoveProfile()
+    {
+        ProfilePath = null;
+        if (IsCustomProfileSource)
+            ApplyProfile = true;
+    }
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private async Task PickOfficeAsync()

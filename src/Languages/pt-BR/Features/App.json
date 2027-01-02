@@ -35,5 +35,8 @@
   "Do not apply a profile": "Não aplicar perfil",
   "Choose another JSON file...": "Escolher outro arquivo JSON...",
   "Settings tab profile: {0}": "Perfil da aba Configurações: {0}",
-  "Mode on media": "Modo na mídia"
+  "Mode on media": "Modo na mídia",
+  "Apply the settings profile": "Aplicar o perfil de ajustes",
+  "Use the Settings tab profile": "Usar o perfil da aba Configurações",
+  "Installs the collection and Office and applies the profile chosen here on this computer, without generating media.": "Instala a coleção e o Office e aplica o perfil escolhido aqui neste computador, sem gerar mídia."
 }

@@ -45,6 +45,8 @@ public sealed class BundlesService(MultiProviderOrchestrator orchestrator, ISett
     /// <summary>Pacotes que o <see cref="Serialize"/> leva como instaláveis.</summary>
     public int PackageCount => _items.Count(item => !item.Incompatible);
 
+    public IReadOnlyList<string> PackageNames => [.. _items.Where(item => !item.Incompatible).Select(item => item.Row.Name)];
+
     public bool HasUnsavedChanges
     {
         get => _hasUnsavedChanges;
