@@ -24,6 +24,7 @@ public sealed partial class ProvisioningHubView : UserControl
 
         Attach(model.Settings);
         Attach(model.App);
+        Attach(model.WinPe);
 
         var media = new WinPeView { DataContext = model.WinPe };
         media.FindControl<ContentControl>("CardsHost")!.Content = new ProvisioningMediaCardsView { DataContext = model };
@@ -76,6 +77,14 @@ public sealed partial class ProvisioningHubView : UserControl
         model.OpenOffice = () => (TopLevel.GetTopLevel(this)?.DataContext as MainWindowViewModel)?.Navigate(NavKeys.Office);
     }
 
+    private void Attach(WinPeViewModel model)
+    {
+        model.PickOpenFile = patterns => PickOpenAsync(null, patterns);
+        model.PickSaveFile = PickSaveAsync;
+        model.PickFolder = PickFolderAsync;
+        model.ConfirmUsbErase = candidate => WinPeUsbConfirmDialog.ShowAsync(this, candidate);
+    }
+
     private Task<string?> PromptAsync(string title, string label, string initial) =>
         ModalDialog.ShowAsync<string?>(this, title, close =>
         {
@@ -115,7 +124,9 @@ public sealed partial class ProvisioningHubView : UserControl
         var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             SuggestedFileName = name,
-            FileTypeChoices = [new FilePickerFileType(extension.ToUpperInvariant()) { Patterns = [$"*.{extension}"] }],
+            FileTypeChoices = string.IsNullOrWhiteSpace(extension)
+                ? null
+                : [new FilePickerFileType(extension.ToUpperInvariant()) { Patterns = [$"*.{extension}"] }],
         });
         return file?.TryGetLocalPath();
     }

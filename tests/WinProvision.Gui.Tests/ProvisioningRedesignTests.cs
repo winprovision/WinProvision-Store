@@ -291,6 +291,18 @@ public sealed class ProvisioningRedesignTests : IDisposable
     }
 
     [Fact]
+    public void TheWinPePickersBelongToTheTabContainer()
+    {
+        var root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "src", "Apps", "WinProvision.Gui", "Features");
+
+        // Uma aba fora da tela não tem janela: um seletor ligado nela não abre.
+        Assert.Contains("Attach(model.WinPe);", File.ReadAllText(Path.Combine(root, "Provisioning", "ProvisioningHubView.axaml.cs")), StringComparison.Ordinal);
+        foreach (var view in new[] { "WinPeView.axaml.cs", "WinPeConfigView.axaml.cs" })
+            Assert.DoesNotContain("PickOpenFile", File.ReadAllText(Path.Combine(root, "WinPe", view)), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ThePartitionMapFollowsSizesAndHidesForMbr()
     {
         var config = Media().Config;
