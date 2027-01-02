@@ -192,6 +192,24 @@
     <Style Selector="ListBox.pv-tabs > ListBoxItem:selected StackPanel.pv-tab > c|SvgIcon">
       <Setter Property="Foreground" Value="{DynamicResource PvOnAccentBrush}"/>
     </Style>
+    <!-- Sub-abas: só o sublinhado marca a atual. -->
+    <Style Selector="ListBox.pv-sub">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="ListBox.pv-sub > ListBoxItem">
+      <Setter Property="Padding" Value="4,8"/>
+      <Setter Property="Margin" Value="0,0,20,0"/>
+    </Style>
+    <Style Selector="ListBox.pv-sub > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0,0,0,2"/>
+      <Setter Property="CornerRadius" Value="0"/>
+    </Style>
+    <Style Selector="ListBox.pv-sub > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource PvAccentBrush}"/>
+    </Style>
     <Style Selector="Border.settings-card">
       <Setter Property="CornerRadius" Value="12"/>
     </Style>

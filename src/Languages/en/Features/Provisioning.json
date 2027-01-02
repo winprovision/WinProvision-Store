@@ -297,5 +297,8 @@
   "Standard support for Windows 10 22H2 ended on October 14, 2025. ESU and LTSC follow separate lifecycles.": "Standard support for Windows 10 22H2 ended on October 14, 2025. ESU and LTSC follow separate lifecycles.",
   "Apply to this PC always follows the Windows version installed on this computer, not the top selector.": "Apply to this PC always follows the Windows version installed on this computer, not the top selector.",
   "Pending items: {0}": "Pending items: {0}",
-  "The Windows Setup options are edited here only when this tab generates the answer file.": "The Windows Setup options are edited here only when this tab generates the answer file."
+  "The Windows Setup options are edited here only when this tab generates the answer file.": "The Windows Setup options are edited here only when this tab generates the answer file.",
+  "Tweaks and bloatware": "Tweaks and bloatware",
+  "Theme and background": "Theme and background",
+  "Taskbar and Explorer": "Taskbar and Explorer"
 }

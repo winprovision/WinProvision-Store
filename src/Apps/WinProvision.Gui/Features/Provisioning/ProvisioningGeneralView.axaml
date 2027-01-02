@@ -6,9 +6,7 @@
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningGeneralView"
              x:DataType="vm:ProvisioningViewModel">
   <StackPanel Spacing="8">
-    <TextBlock Classes="pv-title" Text="{t:Translate System and Privacy}"/>
-
-    <Border Classes="pv-card">
+    <Border Classes="pv-card" IsVisible="{Binding IsSystemSection}">
       <StackPanel Spacing="6">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="pv-section" Text="{t:Translate System and development}"/>
@@ -56,7 +54,7 @@
       </StackPanel>
     </Border>
 
-    <Border Classes="pv-card">
+    <Border Classes="pv-card" IsVisible="{Binding IsSystemSection}">
       <StackPanel Spacing="6">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="pv-section" Text="{t:Translate Computer}"/>
@@ -66,7 +64,7 @@
       </StackPanel>
     </Border>
 
-    <Border Classes="pv-card">
+    <Border Classes="pv-card" IsVisible="{Binding IsTweaksSection}">
       <StackPanel Spacing="6">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="pv-section" Text="{t:Translate Windows settings in the profile}"/>
@@ -119,7 +117,7 @@
       </StackPanel>
     </Border>
 
-    <Expander Classes="pv-row">
+    <Expander Classes="pv-row" IsVisible="{Binding IsSystemSection}">
       <Expander.Header>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
           <vm:RowHeader Icon="icon:pv.sliders" Title="{t:Translate Advanced options}"

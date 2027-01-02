@@ -7,9 +7,36 @@
              x:DataType="vm:ProvisioningViewModel">
 
   <!-- Aba Configurações (achatada, sem sub-wizard): Perfis e nuvem, Sistema e privacidade, Computador, Aparência com prévia e Avançado. -->
-  <Grid RowDefinitions="Auto,*,Auto">
+  <Grid RowDefinitions="Auto,Auto,*,Auto">
+    <ListBox Classes="pv-sub" SelectionMode="AlwaysSelected" SelectedIndex="{Binding SettingsSection}" Margin="0,0,0,8">
+      <ListBox.ItemsPanel>
+        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+      </ListBox.ItemsPanel>
+        <ListBoxItem AutomationProperties.Name="{t:Translate System}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{t:Translate System}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </ListBoxItem>
+        <ListBoxItem AutomationProperties.Name="{t:Translate Tweaks and bloatware}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{t:Translate Tweaks and bloatware}" VerticalAlignment="Center"/>
+            <TextBlock Classes="pv-hint" Text="{Binding Changes.WindowsSettingsText}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </ListBoxItem>
+        <ListBoxItem AutomationProperties.Name="{t:Translate Theme and background}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{t:Translate Theme and background}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </ListBoxItem>
+        <ListBoxItem AutomationProperties.Name="{t:Translate Taskbar and Explorer}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{t:Translate Taskbar and Explorer}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </ListBoxItem>
+    </ListBox>
+
     <!-- Progresso e status -->
-    <StackPanel Spacing="4" Margin="0,2,0,4">
+    <StackPanel Grid.Row="1" Spacing="4" Margin="0,2,0,4">
       <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsBusy}">
         <ProgressBar IsIndeterminate="True" VerticalAlignment="Center"/>
         <Button Grid.Column="1" Margin="10,0,0,0" Content="{t:Translate Cancel}" Command="{Binding CancelApplyCommand}"
@@ -20,7 +47,7 @@
     </StackPanel>
 
     <!-- Conteúdo em rolagem única -->
-    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="12" Margin="0,0,10,12" IsEnabled="{Binding !IsBusy}">
         <Border Classes="pv-warning" IsVisible="{Binding HasUnreadableProfiles}">
           <StackPanel Orientation="Horizontal" Spacing="10">
@@ -30,7 +57,7 @@
         </Border>
 
         <!-- Gerenciamento completo dos perfis e detalhes da nuvem privada -->
-        <Expander Classes="pv-row">
+        <Expander Classes="pv-row" IsVisible="{Binding IsSystemSection}">
           <Expander.Header>
             <vm:RowHeader Icon="icon:pv.laptop" Title="{t:Translate Manage profiles and cloud}"
                           Subtitle="{Binding CloudSyncText}"/>
@@ -72,28 +99,28 @@
           </StackPanel>
         </Expander>
 
-        <vm:ProvisioningGeneralView/>
-
-        <TextBlock Classes="pv-title" Text="{t:Translate Personalization}" Margin="0,4,0,0"/>
-        <vm:ProvisioningAppearanceView/>
+        <vm:ProvisioningGeneralView IsVisible="{Binding IsGeneralSection}"/>
+        <vm:ProvisioningAppearanceView IsVisible="{Binding IsAppearanceSection}"/>
       </StackPanel>
     </ScrollViewer>
 
     <!-- Rodapé fixo: novos usuários, histórico, logs e Aplicar neste PC -->
-    <Border Grid.Row="2" Classes="pv-footer">
+    <Border Grid.Row="3" Classes="pv-footer">
       <StackPanel Spacing="6">
         <TextBlock Classes="pv-hint" IsVisible="{Binding HasTargetOsMismatchWithCurrentPc}"
                    Text="{t:Translate 'Apply to this PC always follows the Windows version installed on this computer, not the top selector.'}"/>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
           <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <CheckBox Content="{t:Translate Also apply to new users}" IsChecked="{Binding ApplyToNewUsers}"
-                      ToolTip.Tip="{t:Translate Saves the user settings in the Default profile for accounts created from now on.}"
-                      Margin="0,0,16,0" VerticalAlignment="Center"/>
             <Button Content="{t:Translate View history}" Command="{Binding OpenHistoryPageCommand}" MinHeight="32" Margin="0,0,8,0"/>
             <Button Content="{t:Translate View logs}" Command="{Binding OpenLogsPageCommand}" MinHeight="32"/>
           </WrapPanel>
-          <Button Grid.Column="1" Classes="accent" Content="{t:Translate Apply to this PC}" Command="{Binding ApplyCommand}"
-                  IsEnabled="{Binding !IsBusy}" VerticalAlignment="Center"/>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
+            <CheckBox Content="{t:Translate Also apply to new users}" IsChecked="{Binding ApplyToNewUsers}"
+                      ToolTip.Tip="{t:Translate Saves the user settings in the Default profile for accounts created from now on.}"
+                      VerticalAlignment="Center"/>
+            <Button Classes="accent" Content="{t:Translate Apply to this PC}" Command="{Binding ApplyCommand}"
+                    IsEnabled="{Binding !IsBusy}" VerticalAlignment="Center"/>
+          </StackPanel>
         </Grid>
       </StackPanel>
     </Border>
