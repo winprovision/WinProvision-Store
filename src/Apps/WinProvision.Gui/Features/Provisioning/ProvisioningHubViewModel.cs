@@ -113,6 +113,12 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
 
         winPe.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName == nameof(WinPeViewModel.HasValidationErrors))
+            {
+                OnPropertyChanged(nameof(HasMediaPending));
+                OnPropertyChanged(nameof(MediaPendingText));
+            }
+
             if (e.PropertyName is nameof(WinPeViewModel.IsReady) or nameof(WinPeViewModel.HealthText))
                 RaiseCards();
         };
@@ -152,7 +158,22 @@ public sealed partial class ProvisioningHubViewModel : ObservableObject
     public WinPeViewModel WinPe { get; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWinPeTab), nameof(IsAnswerFileTab), nameof(IsSettingsTab), nameof(IsMediaTab))]
     private int _selectedTab = WinPeTab;
+
+    // ---- Ações da aba atual, ao lado das abas ----
+
+    public bool IsWinPeTab => SelectedTab == WinPeTab;
+
+    public bool IsAnswerFileTab => SelectedTab == AnswerFileTab;
+
+    public bool IsSettingsTab => SelectedTab == SettingsTab;
+
+    public bool IsMediaTab => SelectedTab == MediaTab;
+
+    public bool HasMediaPending => WinPe.HasValidationErrors;
+
+    public string MediaPendingText => string.Format(Localizer.T("Pending items: {0}"), WinPe.ValidationErrors.Count);
 
     private void SyncTargetToModules()
     {

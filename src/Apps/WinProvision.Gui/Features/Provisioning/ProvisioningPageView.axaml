@@ -7,23 +7,9 @@
              x:DataType="vm:ProvisioningViewModel">
 
   <!-- Aba Configurações (achatada, sem sub-wizard): Perfis e nuvem, Sistema e privacidade, Computador, Aparência com prévia e Avançado. -->
-  <Grid RowDefinitions="Auto,Auto,*,Auto">
-    <!-- Barra superior: perfil ativo, ações rápidas e nuvem -->
-    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
-      <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,12,4">
-        <TextBlock Text="{t:Translate Profile:}" VerticalAlignment="Center"/>
-        <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" MinWidth="180" MaxWidth="300"
-                  IsEnabled="{Binding !IsBusy}" VerticalAlignment="Center"
-                  AutomationProperties.Name="{t:Translate Profile:}"/>
-      </StackPanel>
-      <Button Content="{t:Translate + New profile}" Command="{Binding NewProfileCommand}" IsEnabled="{Binding !IsBusy}" MinHeight="32" Margin="0,0,8,4"/>
-      <Button Content="{t:Translate Import JSON}" Command="{Binding ImportJsonCommand}" IsEnabled="{Binding !IsBusy}" MinHeight="32" Margin="0,0,12,4"/>
-      <c:StatusBadge Text="{Binding SyncText}" Severity="{Binding SyncTone}" VerticalAlignment="Center" Margin="0,0,8,4"/>
-      <Button Content="{t:Translate Sync now}" Command="{Binding SyncNowCommand}" IsEnabled="{Binding HasCloudSync}" MinHeight="32" Margin="0,0,0,4"/>
-    </WrapPanel>
-
+  <Grid RowDefinitions="Auto,*,Auto">
     <!-- Progresso e status -->
-    <StackPanel Grid.Row="1" Spacing="4" Margin="0,2,0,4">
+    <StackPanel Spacing="4" Margin="0,2,0,4">
       <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsBusy}">
         <ProgressBar IsIndeterminate="True" VerticalAlignment="Center"/>
         <Button Grid.Column="1" Margin="10,0,0,0" Content="{t:Translate Cancel}" Command="{Binding CancelApplyCommand}"
@@ -34,7 +20,7 @@
     </StackPanel>
 
     <!-- Conteúdo em rolagem única -->
-    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="12" Margin="0,0,10,12" IsEnabled="{Binding !IsBusy}">
         <Border Classes="pv-warning" IsVisible="{Binding HasUnreadableProfiles}">
           <StackPanel Orientation="Horizontal" Spacing="10">
@@ -94,7 +80,7 @@
     </ScrollViewer>
 
     <!-- Rodapé fixo: novos usuários, histórico, logs e Aplicar neste PC -->
-    <Border Grid.Row="3" Classes="pv-footer">
+    <Border Grid.Row="2" Classes="pv-footer">
       <StackPanel Spacing="6">
         <TextBlock Classes="pv-hint" IsVisible="{Binding HasTargetOsMismatchWithCurrentPc}"
                    Text="{t:Translate 'Apply to this PC always follows the Windows version installed on this computer, not the top selector.'}"/>

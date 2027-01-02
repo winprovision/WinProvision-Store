@@ -169,10 +169,14 @@ public sealed class ProvisioningUnifiedFlowTests : IDisposable
         var view = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
             "src", "Apps", "WinProvision.Gui", "Features", "Provisioning", "ProvisioningPageView.axaml"));
 
+        var actions = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "src", "Apps", "WinProvision.Gui", "Features", "Provisioning", "ProvisioningTabActionsView.axaml"));
+
         Assert.DoesNotContain("pv-step", view, StringComparison.Ordinal);
-        Assert.Contains("NewProfileCommand", view, StringComparison.Ordinal);
-        Assert.Contains("ImportJsonCommand", view, StringComparison.Ordinal);
-        Assert.Contains("SyncNowCommand", view, StringComparison.Ordinal);
+        // Perfil, importação e nuvem ficam na linha das abas.
+        Assert.Contains("NewProfileCommand", actions, StringComparison.Ordinal);
+        Assert.Contains("ImportJsonCommand", actions, StringComparison.Ordinal);
+        Assert.Contains("SyncNowCommand", actions, StringComparison.Ordinal);
         Assert.Contains("ItemsSource=\"{Binding Cards}\"", view, StringComparison.Ordinal);
         Assert.Contains("ProvisioningGeneralView", view, StringComparison.Ordinal);
         Assert.Contains("ProvisioningAppearanceView", view, StringComparison.Ordinal);

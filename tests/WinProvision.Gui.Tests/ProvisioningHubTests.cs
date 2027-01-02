@@ -58,6 +58,21 @@ public sealed class ProvisioningHubTests : IDisposable
     }
 
     [Fact]
+    public void TabActionsFollowTheSelectedTab()
+    {
+        var hub = Create(new WinPeViewModelTests.FakeDetector(() => Missing));
+        var changed = new List<string?>();
+        hub.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        hub.SelectedTab = ProvisioningHubViewModel.SettingsTab;
+
+        Assert.True(hub.IsSettingsTab);
+        Assert.False(hub.IsWinPeTab || hub.IsAnswerFileTab || hub.IsMediaTab);
+        Assert.Contains(nameof(ProvisioningHubViewModel.IsSettingsTab), changed);
+        Assert.Equal(hub.WinPe.HasValidationErrors, hub.HasMediaPending);
+    }
+
+    [Fact]
     public async Task ItOpensOnWinPeAndChecksTheAdkOnWinPeAndMediaTabs()
     {
         var detector = new WinPeViewModelTests.FakeDetector(() => Missing);

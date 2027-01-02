@@ -11,7 +11,7 @@ using WinProvision.Platform.Localization;
 namespace WinProvision.Gui.Features.Provisioning;
 
 /// <summary>
-/// Monta as quatro abas uma vez só (o estado de cada uma sobrevive à troca) e liga os diálogos e seletores de arquivo.
+/// Monta as cinco abas uma vez só (o estado de cada uma sobrevive à troca) e liga os diálogos e seletores de arquivo.
 /// Os ligados são ancorados aqui, e não nas abas: uma exportação pode partir de uma aba enquanto a dona do comando está fora da tela.
 /// </summary>
 public sealed partial class ProvisioningHubView : UserControl
@@ -31,11 +31,22 @@ public sealed partial class ProvisioningHubView : UserControl
         media.FindControl<ContentControl>("WarningHost")!.Content = new ProvisioningMediaWarningView { DataContext = model };
         media.FindControl<ContentControl>("ExportsHost")!.Content = new ProvisioningExportsView { DataContext = model };
 
-        this.FindControl<TabItem>("WinPeTabItem")!.Content = new WinPeConfigView { DataContext = model.WinPe };
-        this.FindControl<TabItem>("AnswerFileTabItem")!.Content = new ProvisioningWindowsView { DataContext = model };
-        this.FindControl<TabItem>("SettingsTabItem")!.Content = new ProvisioningPageView { DataContext = model.Settings };
-        this.FindControl<TabItem>("ProgramsTabItem")!.Content = new AppPageView { DataContext = model };
-        this.FindControl<TabItem>("MediaTabItem")!.Content = media;
+        // Criadas uma vez; só a aba escolhida fica na árvore, como num TabControl.
+        Control[] views =
+        [
+            new WinPeConfigView { DataContext = model.WinPe },
+            new ProvisioningWindowsView { DataContext = model },
+            new ProvisioningPageView { DataContext = model.Settings },
+            new AppPageView { DataContext = model },
+            media,
+        ];
+        var host = this.FindControl<ContentControl>("TabHost")!;
+        host.Content = views[model.SelectedTab];
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ProvisioningHubViewModel.SelectedTab))
+                host.Content = views[model.SelectedTab];
+        };
     }
 
     public ProvisioningHubViewModel Model { get; }
