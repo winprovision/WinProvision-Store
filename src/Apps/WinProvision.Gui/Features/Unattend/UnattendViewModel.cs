@@ -468,6 +468,13 @@ public sealed partial class UnattendViewModel : ObservableObject
     [ObservableProperty]
     private bool _isAdvancedOpen;
     [ObservableProperty] private bool _isStorageExpanded;
+    [ObservableProperty] private bool _isScriptsExpanded;
+    [ObservableProperty] private bool _isIntegrityExpanded;
+
+    public bool MissingAdministrator => Problems.Any(problem => problem.Code == "accounts.administrator");
+
+    /// <summary>A linha de pendências do rodapé da aba.</summary>
+    public string PendingCountText => string.Format(System.Globalization.CultureInfo.CurrentCulture, Localizer.T("Pending items: {0}"), Problems.Count);
 
     /// <summary>Abre a aba onde o problema se corrige; os que valem para o arquivo todo não têm aba.</summary>
     [RelayCommand]
@@ -515,6 +522,8 @@ public sealed partial class UnattendViewModel : ObservableObject
         OnPropertyChanged(nameof(HasIssues));
         OnPropertyChanged(nameof(IsXmlValid));
         OnPropertyChanged(nameof(HasProblems));
+        OnPropertyChanged(nameof(MissingAdministrator));
+        OnPropertyChanged(nameof(PendingCountText));
         OnPropertyChanged(nameof(ValidationText));
         OnPropertyChanged(nameof(AccountSummary));
         OnPropertyChanged(nameof(WifiSummary));

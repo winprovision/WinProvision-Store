@@ -300,5 +300,11 @@
   "The Windows Setup options are edited here only when this tab generates the answer file.": "The Windows Setup options are edited here only when this tab generates the answer file.",
   "Tweaks and bloatware": "Tweaks and bloatware",
   "Theme and background": "Theme and background",
-  "Taskbar and Explorer": "Taskbar and Explorer"
+  "Taskbar and Explorer": "Taskbar and Explorer",
+  "⚠ Missing admin account": "⚠ Missing admin account",
+  "Express privacy": "Express privacy",
+  "Product key →": "Product key →",
+  "Origin and integrity": "Origin and integrity",
+  "Storage and XML": "Storage & XML",
+  "Integrity (SHA-256)": "Integrity (SHA-256)"
 }

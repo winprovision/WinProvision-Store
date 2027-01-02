@@ -4,17 +4,15 @@
              xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningInstallAdvancedView"
              x:DataType="vm:ProvisioningViewModel">
-  <StackPanel Spacing="8">
-    <CheckBox Content="{t:Translate Hide PowerShell windows}" IsChecked="{Binding Unattend.HidePowerShell}"/>
-    <CheckBox Content="{t:Translate Name the file notautounattend.xml}" IsChecked="{Binding Unattend.UseNotAutounattendName}"/>
-    <Expander Classes="pv-row" IsExpanded="{Binding Unattend.IsStorageExpanded, Mode=TwoWay}">
-      <Expander.Header>
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-          <vm:RowHeader Icon="icon:pv.sliders" Title="{t:Translate Storage · deployment scripts}"/>
-          <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding WindowsChanges.AdvancedText}"/></Border>
-        </Grid>
-      </Expander.Header>
-      <StackPanel Spacing="10">
+  <StackPanel>
+      <StackPanel Spacing="10" IsVisible="{Binding Unattend.IsStorageExpanded}">
+        <CheckBox Content="{t:Translate Prevent automatic BitLocker encryption}" IsChecked="{Binding Unattend.PreventDeviceEncryption}"/>
+        <CheckBox Content="{t:Translate Name the file notautounattend.xml}" IsChecked="{Binding Unattend.UseNotAutounattendName}"/>
+        <StackPanel Spacing="2">
+          <TextBlock Classes="pv-hint" Text="{t:Translate Edition in XML}"/>
+          <ComboBox ItemsSource="{Binding Unattend.EditionModes}" SelectedItem="{Binding Unattend.EditionMode}" Width="260"
+                    AutomationProperties.Name="{t:Translate Edition in XML}"/>
+        </StackPanel>
         <TextBlock Classes="pv-section" Text="{t:Translate Storage}"/>
         <TextBlock Classes="pv-hint" Text="{t:Translate Applied during specialize.}"/>
         <StackPanel Spacing="10">
@@ -37,6 +35,8 @@
             </UniformGrid>
           </StackPanel>
         </StackPanel>
+      </StackPanel>
+      <StackPanel Spacing="10" IsVisible="{Binding Unattend.IsScriptsExpanded}">
         <TextBlock Classes="pv-section" Text="{t:Translate Deployment scripts}" Margin="0,8,0,0"/>
         <TextBlock Classes="pv-hint" Text="{t:Translate System · default user · first logon · once per user}"/>
         <StackPanel Spacing="10">
@@ -51,6 +51,5 @@
           </Grid>
         </StackPanel>
       </StackPanel>
-    </Expander>
   </StackPanel>
 </UserControl>

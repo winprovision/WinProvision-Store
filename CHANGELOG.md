@@ -24,6 +24,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 ### Alterado
 
 - **Aba WinPE:** o estado do WinPE, **Carregar config**, **Salvar config** e **Verificar novamente** ficam na linha das abas; em **Disco e particionamento**, o disco que recebe o Windows, a recuperação e os demais ajustes ficam em **Opções avançadas do disco**.
+- **Aba Arquivo de Resposta, revisada:** **Origem e integridade**, **Requisitos e modo offline** e **Avançado** (**Scripts de implantação**, **Armazenamento & XML** e **Integridade (SHA-256)**); o rodapé mostra só as pendências. A exportação do `autounattend.xml` fica em **Gerar mídia**.
 - **Aba Gerar mídia:** **Conferir plano** à esquerda (a linha com erro fica marcada) com as exportações; à direita, o tipo de saída em botões e o instalador. O que impede gerar aparece no rodapé, ao lado do botão.
 - **Aba Programas:** coleção, Office e perfil em cartões, com os programas e os aplicativos do app em etiquetas; uma chave liga ou desliga o perfil, com um arquivo JSON como alternativa. À direita, **Online/Offline** e **Aplicar neste PC**.
 - **Aba Arquivo de Resposta:** duas colunas. À esquerda, o essencial da imagem e a privacidade; à direita, **Requisitos e modo offline** (com chaves de ligar e a chave do produto) e **Avançado** (origem do arquivo, SHA-256, janelas do PowerShell, nome do arquivo, armazenamento e scripts). Os erros que impedem gerar o arquivo ficam no rodapé, junto dos botões.

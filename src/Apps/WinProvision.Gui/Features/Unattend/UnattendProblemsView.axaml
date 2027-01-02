@@ -3,12 +3,21 @@
              xmlns:vm="using:WinProvision.Gui.Features.Unattend"
              x:Class="WinProvision.Gui.Features.Unattend.UnattendProblemsView"
              x:DataType="vm:UnattendViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.problem">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="4,2"/>
+    </Style>
+  </UserControl.Styles>
+
   <!-- Erros e avisos do plano; clicar abre a aba que corrige. -->
-  <StackPanel Spacing="4" IsVisible="{Binding HasIssues}">
+  <StackPanel IsVisible="{Binding HasIssues}">
+    <TextBlock FontSize="12" Opacity="0.8" Margin="4,0,0,2" Text="{Binding PendingCountText}" IsVisible="{Binding HasProblems}"/>
     <ItemsControl ItemsSource="{Binding Problems}">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:UnattendProblem">
-          <Button HorizontalAlignment="Stretch" Margin="0,0,0,4"
+          <Button Classes="problem"
                   Command="{Binding $parent[UserControl].((vm:UnattendViewModel)DataContext).OpenProblemCommand}" CommandParameter="{Binding}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock Text="{Binding Glyph}" Foreground="#D9534F"/>
@@ -21,7 +30,7 @@
     <ItemsControl ItemsSource="{Binding Warnings}">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:UnattendProblem">
-          <Button HorizontalAlignment="Stretch" Margin="0,0,0,4"
+          <Button Classes="problem"
                   Command="{Binding $parent[UserControl].((vm:UnattendViewModel)DataContext).OpenProblemCommand}" CommandParameter="{Binding}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock Text="{Binding Glyph}" Foreground="#C9871F"/>

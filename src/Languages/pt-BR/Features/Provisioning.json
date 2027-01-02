@@ -300,5 +300,11 @@
   "The Windows Setup options are edited here only when this tab generates the answer file.": "As opções do Windows Setup só são editadas aqui quando esta aba gera o arquivo de resposta.",
   "Tweaks and bloatware": "Ajustes e bloatware",
   "Theme and background": "Tema e fundo",
-  "Taskbar and Explorer": "Barra e Explorador"
+  "Taskbar and Explorer": "Barra e Explorador",
+  "⚠ Missing admin account": "⚠ Falta conta admin",
+  "Express privacy": "Privacidade expressa",
+  "Product key →": "Chave de produto →",
+  "Origin and integrity": "Origem e integridade",
+  "Storage and XML": "Armazenamento & XML",
+  "Integrity (SHA-256)": "Integridade (SHA-256)"
 }

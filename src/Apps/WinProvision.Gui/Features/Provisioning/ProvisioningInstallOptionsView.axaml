@@ -4,29 +4,40 @@
              xmlns:vm="using:WinProvision.Gui.Features.Provisioning"
              x:Class="WinProvision.Gui.Features.Provisioning.ProvisioningInstallOptionsView"
              x:DataType="vm:ProvisioningViewModel">
-  <Border Classes="pv-card">
-    <StackPanel Spacing="6">
-      <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10">
-        <TextBlock Classes="pv-section" Text="{t:Translate Requirements and offline mode}"/>
-        <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding WindowsChanges.RequirementsText}"/></Border>
-      </Grid>
-        <Grid Classes="pv-line" ColumnDefinitions="*,Auto" IsVisible="{Binding !Unattend.IsWindows10}">
-          <TextBlock Text="{t:Translate Skip Windows 11 requirements}"/>
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.BypassRequirements}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Skip Windows 11 requirements}"/>
-        </Grid>
-        <Grid Classes="pv-line" ColumnDefinitions="*,Auto" IsVisible="{Binding !Unattend.IsWindows10}">
-          <TextBlock Text="{t:Translate Allow setup without internet}"/>
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.BypassNetwork}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Allow setup without internet}"/>
-        </Grid>
-        <Grid Classes="pv-line" ColumnDefinitions="*,Auto">
-          <TextBlock Text="{t:Translate Prevent automatic BitLocker encryption}"/>
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Unattend.PreventDeviceEncryption}" OnContent="" OffContent="" AutomationProperties.Name="{t:Translate Prevent automatic BitLocker encryption}"/>
-        </Grid>
-      <StackPanel Spacing="4" Margin="0,6,0,0">
-        <TextBlock Text="{t:Translate Product key (optional)}"/>
-        <TextBox Text="{Binding Unattend.ProductKey}" MaxLength="29" PlaceholderText="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
-                 AutomationProperties.Name="{t:Translate Product key (optional)}"/>
+    <Border Classes="pv-card split">
+      <StackPanel>
+        <Border Classes="pv-head">
+          <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="12">
+            <TextBlock Classes="pv-section" Text="{t:Translate Requirements and offline mode}" VerticalAlignment="Center"/>
+          <Border Grid.Column="1" Classes="pv-count"><TextBlock Text="{Binding WindowsChanges.RequirementsText}"/></Border>
+          </Grid>
+        </Border>
+        <StackPanel Classes="pv-body" Spacing="12">
+          <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding !Unattend.IsWindows10}">
+            <ToggleSwitch IsChecked="{Binding Unattend.BypassRequirements}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Skip Windows 11 requirements}"/>
+            <TextBlock Text="{t:Translate Skip Windows 11 requirements}" VerticalAlignment="Center"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding !Unattend.IsWindows10}">
+            <ToggleSwitch IsChecked="{Binding Unattend.BypassNetwork}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Allow setup without internet}"/>
+            <TextBlock Text="{t:Translate Allow setup without internet}" VerticalAlignment="Center"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ToggleSwitch IsChecked="{Binding Unattend.HidePowerShell}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{t:Translate Hide PowerShell windows}"/>
+            <TextBlock Text="{t:Translate Hide PowerShell windows}" VerticalAlignment="Center"/>
+          </StackPanel>
+          <Border Height="1" Background="{DynamicResource SettingsCardBorderBrush}"/>
+          <Button HorizontalAlignment="Left" Content="{t:Translate Product key →}" Background="Transparent">
+            <Button.Flyout>
+              <Flyout Placement="Bottom">
+                <StackPanel Spacing="6" Width="300">
+                  <TextBlock Classes="pv-hint" Text="{t:Translate Product key (optional)}"/>
+                  <TextBox Text="{Binding Unattend.ProductKey}" MaxLength="29" PlaceholderText="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+                           AutomationProperties.Name="{t:Translate Product key (optional)}"/>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
       </StackPanel>
-    </StackPanel>
-  </Border>
+    </Border>
 </UserControl>
