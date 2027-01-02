@@ -781,6 +781,38 @@ public sealed class WinPeAutonomousViewModelTests
         Assert.Equal(0, mediaClient.Calls);
     }
 
+    [Fact]
+    public async Task AnImportedAnswerFileWithStructuralProblemsBlocksTheMediaUntilItIsFixed()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"wp-answer-{Guid.NewGuid():N}.xml");
+        const string Xmlns = "urn:schemas-microsoft-com:unattend";
+        File.WriteAllText(path, $"<unattend xmlns=\"{Xmlns}\"><settings pass=\"oobe\"/></unattend>");
+        try
+        {
+            var mediaClient = new FakeMediaClient();
+            var vm = CreateViewModel(ReadyStatus(), mediaClient: mediaClient);
+            await vm.CheckAsync();
+            vm.Config.AnswerFileMode = vm.Config.AnswerFileModes.First(c => c.Value == WinPeAnswerFileMode.ImportedFile);
+            vm.Config.AnswerFileSourcePath = path;
+
+            Assert.Contains(vm.ValidationErrors, e => e.Code == "ui.answerFile.invalid" && e.Message.Contains("oobe"));
+            Assert.Contains("oobe", vm.ImportedAnswerFileProblems);
+            await vm.GenerateMediaAsync();
+            Assert.Equal(0, mediaClient.Calls);
+
+            // Corrigido no disco: a próxima validação relê o arquivo.
+            File.WriteAllText(path, $"<unattend xmlns=\"{Xmlns}\"><settings pass=\"oobeSystem\"/></unattend>");
+            vm.Revalidate();
+
+            Assert.DoesNotContain(vm.ValidationErrors, e => e.Code == "ui.answerFile.invalid");
+            Assert.False(vm.HasImportedAnswerFileProblems);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     private static WinPeViewModel CreateViewModel(
         WinPeEnvironmentStatus status,
         FakeMediaClient? mediaClient = null,

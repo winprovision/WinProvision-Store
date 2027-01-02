@@ -30,6 +30,9 @@
                   <TextBox Text="{Binding WinPe.Config.AnswerFileSourcePath}" PlaceholderText="C:\Config\autounattend.xml"/>
                   <Button Grid.Column="1" Content="{t:Translate Browse...}" Command="{Binding WinPe.BrowseAnswerFileCommand}" MinHeight="32"/>
                 </Grid>
+                <TextBlock Classes="pv-hint" Text="{Binding WinPe.ImportedAnswerFileProblems}" TextWrapping="Wrap"
+                           Foreground="{DynamicResource StatusErrorBorderBrush}"
+                           IsVisible="{Binding WinPe.HasImportedAnswerFileProblems}"/>
               </StackPanel>
             </StackPanel>
           </Border>

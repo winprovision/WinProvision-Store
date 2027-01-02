@@ -114,7 +114,12 @@ public sealed partial class WinPeViewModel : ObservableObject
         CheckProvisioningAnswerFileCommand = new AsyncRelayCommand(CheckProvisioningAnswerFileAsync, () => !IsBusy && _answerFileService is not null);
 
         BrowseLocalImageCommand = new AsyncRelayCommand(() => PickOpenIntoAsync(["*.esd", "*.wim", "*.swm"], path => Config.LocalImageSourcePath = path), () => !IsBusy);
-        BrowseAnswerFileCommand = new AsyncRelayCommand(() => PickOpenIntoAsync(["*.xml"], path => Config.AnswerFileSourcePath = path), () => !IsBusy);
+        BrowseAnswerFileCommand = new AsyncRelayCommand(() => PickOpenIntoAsync(["*.xml"], path =>
+        {
+            Config.AnswerFileSourcePath = path;
+            // Escolher o mesmo arquivo de novo, já corrigido, não muda o caminho.
+            Revalidate();
+        }), () => !IsBusy);
         BrowseOemFolderCommand = new AsyncRelayCommand(() => PickFolderIntoAsync(path => Config.OemSourceDirectory = path), () => !IsBusy);
         BrowseDriversFolderCommand = new AsyncRelayCommand(() => PickFolderIntoAsync(path => Config.DriversSourceDirectory = path), () => !IsBusy);
         BrowsePackagesFolderCommand = new AsyncRelayCommand(() => PickFolderIntoAsync(path => Config.PackagesSourceDirectory = path), () => !IsBusy);
@@ -254,6 +259,13 @@ public sealed partial class WinPeViewModel : ObservableObject
 
     public bool HasValidationErrors => ValidationErrors.Count > 0;
 
+    /// <summary>Problemas do XML importado, mostrados junto do campo em que ele é escolhido.</summary>
+    public string ImportedAnswerFileProblems => string.Join(Environment.NewLine, ValidationErrors.Concat(ValidationWarnings)
+        .Where(m => m.Code is "ui.answerFile.invalid" or "ui.answerFile.warning")
+        .Select(m => m.Message));
+
+    public bool HasImportedAnswerFileProblems => ImportedAnswerFileProblems.Length > 0;
+
     public bool HasValidationWarnings => ValidationWarnings.Count > 0;
 
     public bool HasResult => LastResult is not null;
@@ -307,6 +319,8 @@ public sealed partial class WinPeViewModel : ObservableObject
 
         OnPropertyChanged(nameof(HasValidationErrors));
         OnPropertyChanged(nameof(HasValidationWarnings));
+        OnPropertyChanged(nameof(ImportedAnswerFileProblems));
+        OnPropertyChanged(nameof(HasImportedAnswerFileProblems));
         OnPropertyChanged(nameof(CanGenerate));
         GenerateMediaCommand.NotifyCanExecuteChanged();
         RefreshImageCacheInfo();

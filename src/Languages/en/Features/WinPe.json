@@ -308,5 +308,6 @@
   "USB drive": "USB drive",
   "⚠ No USB drive selected": "⚠ No USB drive selected",
   "⚠ Fix before generating:": "⚠ Fix before generating:",
-  "Requires administrator permission (UAC).": "Requires administrator permission (UAC)."
+  "Requires administrator permission (UAC).": "Requires administrator permission (UAC).",
+  "Imported answer file: {0}": "Imported answer file: {0}"
 }

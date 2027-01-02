@@ -60,7 +60,7 @@ Na aba **Gerar Mídia**, quatro cartões (**WinPE**, **Arquivo de Resposta**, **
    - **Autônomo:** instala sem perguntar. Antes de alterar o disco há uma contagem que pode ser cancelada, e a mesma mídia não reinstala um computador que ela já instalou (proteção que vem ligada).
    - **Interativo:** no WinPE você escolhe o sistema, o disco, o que apagar, os extras e a ação final, revisa e digita `APAGAR`. O aplicativo mostra só o que o WinPE não pergunta: versão e edição aparecem no seletor apenas quando a imagem vai incluída na mídia, e a limpeza, o disco do Windows, o índice da edição e a ação final ficam ocultos.
 2. Defina a imagem: baixar a oficial durante a instalação (exige internet no destino) ou levar na mídia um arquivo `.esd`, `.wim` ou `.swm` (instala sem internet).
-3. Ajuste o que precisar: disco e partições, rede e proxy, arquivo de resposta, `$OEM$`, drivers, backup FFU, proteções e ação ao terminar.
+3. Ajuste o que precisar: disco e partições, rede e proxy, arquivo de resposta, `$OEM$`, drivers, backup FFU, proteções e ação ao terminar. Um XML importado é conferido ao ser escolhido e antes de gerar a mídia: passes de configuração, arquitetura dos componentes, ordem e tamanho dos comandos, codificação das senhas e contas. Erros bloqueiam a geração. Os ajustes dentro de cada componente não são conferidos; isso só o Windows SIM faz, com o catálogo da imagem.
 4. Em **Saída da mídia**, escolha pendrive (FAT32 + NTFS), imagem ISO ou pasta e use **Gerar mídia**, no rodapé. Uma ISO que já existe não é substituída: escolha outro nome ou apague o arquivo antes. Se algum driver não puder ser incluído na inicialização, a mídia é gerada e o resultado mostra um aviso.
 
 > [!WARNING]

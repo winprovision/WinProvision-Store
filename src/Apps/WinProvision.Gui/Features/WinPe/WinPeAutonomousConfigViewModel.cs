@@ -808,6 +808,12 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         {
             errors.Add(new("ui.answerFile.required", Localizer.T("Select an imported autounattend.xml file.")));
         }
+        else if (config.AnswerFile.Mode == WinPeAnswerFileMode.ImportedFile)
+        {
+            var check = CheckImportedAnswerFile(AnswerFileSourcePath.Trim());
+            errors.AddRange(check.Errors.Select(i => ImportedAnswerFileMessage("ui.answerFile.invalid", i)));
+            warnings.AddRange(check.Warnings.Select(i => ImportedAnswerFileMessage("ui.answerFile.warning", i)));
+        }
 
         if (IsLinkedFolder(BootstrapSourceDirectory))
         {
@@ -839,6 +845,39 @@ public sealed partial class WinPeAutonomousConfigViewModel : ObservableObject
         }
 
         return (errors, warnings);
+    }
+
+    private (string Path, DateTime Written, long Length, UnattendValidationResult Result)? _checkedAnswerFile;
+
+    /// <summary>Estrutura do XML importado. Arquivo ausente não entra aqui: quem gera a mídia já o recusa.</summary>
+    private UnattendValidationResult CheckImportedAnswerFile(string path)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists)
+                return UnattendValidationResult.Empty;
+
+            // A validação roda a cada mudança na tela; o arquivo só é relido quando muda.
+            if (_checkedAnswerFile is { } last && last.Path == path && last.Written == file.LastWriteTimeUtc && last.Length == file.Length)
+                return last.Result;
+
+            var result = UnattendValidator.ValidateXml(UnattendValidator.ReadFile(path));
+            _checkedAnswerFile = (path, file.LastWriteTimeUtc, file.Length, result);
+            return result;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or UnattendException or ArgumentException or NotSupportedException)
+        {
+            return new([new("xml.read", exception.Message)], []);
+        }
+    }
+
+    private static WinPeValidationMessage ImportedAnswerFileMessage(string code, UnattendIssue issue)
+    {
+        var text = issue.Arguments.Count == 0
+            ? Localizer.T(issue.Template)
+            : string.Format(CultureInfo.CurrentCulture, Localizer.T(issue.Template), [.. issue.Arguments]);
+        return new(code, string.Format(CultureInfo.CurrentCulture, Localizer.T("Imported answer file: {0}"), text));
     }
 
     private void OnOptionalComponentToggled(WinPeOptionalComponentItem item, bool isSelected)
